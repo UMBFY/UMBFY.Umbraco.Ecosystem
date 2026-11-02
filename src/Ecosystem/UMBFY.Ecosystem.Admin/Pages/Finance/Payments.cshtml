@@ -1,0 +1,38 @@
+@page "/finance/payments"
+@model UMBFY.Ecosystem.Admin.Pages.Finance.PaymentsModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = "Payments";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else
+{
+    <div class="panel">
+        <table class="data-table">
+            <thead><tr><th>Status</th><th>Amount</th><th>Refunded</th><th>Refundable</th><th>Method</th><th>Provider</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Items)
+            {
+                <tr>
+                    <td>@row.Status</td>
+                    <td class="mono">@row.AmountMinor @row.Currency</td>
+                    <td class="mono">@row.AmountRefundedMinor</td>
+                    <td class="mono">@row.RefundableMinor</td>
+                    <td>@(row.PaymentMethodBrand ?? "—") @(row.PaymentMethodLast4)</td>
+                    <td class="mono">@(row.ProviderPaymentReference ?? "—")</td>
+                    <td>
+                        @if (AdminSession.CanMutateFinance && row.RefundableMinor > 0)
+                        {
+                            <a asp-page="./Refund" asp-route-paymentId="@row.Id">Refund</a>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

@@ -17,6 +17,8 @@ internal static class CollaborationDistributedRegistration
     public static void AddCollaborationPresenceStore(IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton<ICollaborationRedisConnection, CollaborationRedisConnection>();
+        services.TryAddSingleton<ICollaborationDistributedStatus>(sp =>
+            sp.GetRequiredService<ICollaborationRedisConnection>());
 
         services.AddSingleton<IPresenceStore>(sp =>
         {

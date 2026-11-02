@@ -1,0 +1,76 @@
+@page "/support/{id:guid}"
+@model UMBFY.Ecosystem.Admin.Pages.Support.DetailsModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = "Support case";
+}
+
+<p><a asp-page="./Index">← Support</a></p>
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="success-banner">@Model.Message</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Detail is not null)
+{
+    var s = Model.Detail.Summary;
+    <div class="panel">
+        <h2>@s.Title</h2>
+        <p class="muted">@s.Type · @s.Status · Severity @(s.Severity ?? "—") · Assigned @(s.AssignedOperatorEmail ?? "unassigned")</p>
+        <p>@Model.Detail.Description</p>
+    </div>
+
+    @if (AdminSession.CanMutateSupport)
+    {
+        <div class="panel">
+            <h2>Update</h2>
+            <form method="post" asp-page-handler="Status" class="toolbar">
+                @Html.AntiForgeryToken()
+                <div class="form-field"><label>Status</label><input name="status" class="form-control" value="@s.Status" required /></div>
+                <button type="submit" class="btn btn-primary">Set status</button>
+            </form>
+            <form method="post" asp-page-handler="Assign" class="toolbar">
+                @Html.AntiForgeryToken()
+                <div class="form-field"><label>Operator id</label><input name="operatorId" class="form-control" value="@(AdminSession.OperatorId?.ToString("D"))" required /></div>
+                <button type="submit" class="btn btn-primary">Assign</button>
+            </form>
+            <form method="post" asp-page-handler="Note" class="stack">
+                @Html.AntiForgeryToken()
+                <div class="form-field"><label>Internal note</label><textarea name="body" class="form-control" rows="3" required></textarea></div>
+                <button type="submit" class="btn btn-primary">Add note</button>
+            </form>
+            <form method="post" asp-page-handler="PublicReply" class="stack">
+                @Html.AntiForgeryToken()
+                <div class="form-field"><label>Public reply (notifies customer)</label><textarea name="body" class="form-control" rows="3" required></textarea></div>
+                <button type="submit" class="btn btn-primary">Send public reply</button>
+            </form>
+        </div>
+    }
+
+    <div class="panel">
+        <h2>Public replies</h2>
+        @foreach (var r in Model.Detail.PublicReplies)
+        {
+            <p><strong>@(r.AuthorOperatorEmail ?? "operator")</strong> <span class="muted mono">@r.CreatedUtc.ToString("u")</span><br />@r.Body</p>
+        }
+        @if (Model.Detail.PublicReplies.Count == 0)
+        {
+            <p class="muted">No public replies.</p>
+        }
+    </div>
+
+    <div class="panel">
+        <h2>Internal notes</h2>
+        @foreach (var n in Model.Detail.InternalNotes)
+        {
+            <p><strong>@n.AuthorEmail</strong> <span class="muted mono">@n.CreatedUtc.ToString("u")</span><br />@n.Body</p>
+        }
+        @if (Model.Detail.InternalNotes.Count == 0)
+        {
+            <p class="muted">No notes.</p>
+        }
+    </div>
+}

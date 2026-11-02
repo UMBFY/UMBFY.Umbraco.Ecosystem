@@ -1,12 +1,18 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Collaboration.Changes;
 using UMBFY.Umbraco.Collaboration.Configuration;
 using UMBFY.Umbraco.Collaboration.Conflicts;
 using UMBFY.Umbraco.Collaboration.Contracts;
+using UMBFY.Umbraco.Collaboration.HubConfiguration;
+using UMBFY.Umbraco.Collaboration.HubDiagnostics;
 using UMBFY.Umbraco.Collaboration.Notifications;
+using UMBFY.Umbraco.Collaboration.HubRegistration;
 using UMBFY.Umbraco.Collaboration.Presence;
 using UMBFY.Umbraco.Collaboration.Realtime;
 using UMBFY.Umbraco.Collaboration.Services;
+using UMBFY.Umbraco.Shared.Configuration;
+using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
@@ -55,9 +61,21 @@ public sealed class CollaborationComposer : IComposer
             }, "UMBFY Collaboration distributed options are invalid.")
             .ValidateOnStart();
 
+        builder.Services.AddSingleton<UmbfyOptionsOverrideStore<CollaborationOptions>>();
+        builder.Services.AddSingleton<UmbfyOptionsOverrideStore<PresenceOptions>>();
+        builder.Services.AddSingleton<UmbfyOptionsOverrideStore<DistributedCollaborationOptions>>();
+        builder.Services.AddSingleton<UmbfyOptionsOverrideStore<CollaborationPrivacyOptions>>();
+        builder.Services.AddSingleton<IConfigureOptions<CollaborationOptions>, CollaborationOptionsOverrideConfigurer>();
+        builder.Services.AddSingleton<IConfigureOptions<PresenceOptions>, PresenceOptionsOverrideConfigurer>();
+        builder.Services.AddSingleton<IConfigureOptions<DistributedCollaborationOptions>, DistributedCollaborationOptionsOverrideConfigurer>();
+        builder.Services.AddSingleton<IConfigureOptions<CollaborationPrivacyOptions>, CollaborationPrivacyOptionsOverrideConfigurer>();
+
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ICollaborationModule, CollaborationModule>();
+        builder.Services.AddUmbfyPackage<CollaborationUmbfyPackage>();
+        builder.Services.AddUmbfyPackageConfigurationProvider<CollaborationConfigurationProvider>();
+        builder.Services.AddUmbfyPackageDiagnosticsProvider<CollaborationDiagnosticsProvider>();
         builder.Services.AddSingleton<ICollaborationResourceDisplayNameLookup, UmbracoCollaborationResourceDisplayNameLookup>();
         builder.Services.AddSingleton<ICollaborationResourceAuthorizationService, UmbracoCollaborationResourceAuthorizationService>();
         builder.Services.AddSingleton<ICollaborationResourceResolver, CollaborationResourceResolver>();

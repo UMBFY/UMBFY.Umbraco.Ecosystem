@@ -10,6 +10,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+  <PackageVersion Include="Clean" Version="7.0.8" Condition="'$(UmbracoChannel)' == '17'"/>
+    <PackageVersion Include="Clean" Version="8.0.1" Condition="'$(UmbracoChannel)' == '18'"/>
+    
     <PackageVersion Include="Umbraco.Cms" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Core" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="$(UmbracoHostVersion)" />
@@ -17,6 +20,7 @@
     <PackageVersion Include="Umbraco.Cms.Api.Management" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.10" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
@@ -27,5 +31,16 @@
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.8" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.8" />
     <PackageVersion Include="StackExchange.Redis" Version="2.8.41" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.10" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.10" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
+    <PackageVersion Include="Testcontainers" Version="4.6.0" />
+    <PackageVersion Include="Testcontainers.MsSql" Version="4.6.0" />
+    <PackageVersion Include="NuGet.Versioning" Version="6.14.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.8" />
+    <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.14.0" />
   </ItemGroup>
 </Project>

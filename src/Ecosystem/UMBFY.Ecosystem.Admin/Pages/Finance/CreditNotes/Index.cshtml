@@ -1,0 +1,31 @@
+@page "/finance/credit-notes"
+@model UMBFY.Ecosystem.Admin.Pages.Finance.CreditNotes.IndexModel
+@{
+    ViewData["Title"] = "Credit notes";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else
+{
+    <div class="panel">
+        <h1>Credit notes</h1>
+        <table class="data-table">
+            <thead><tr><th>Created</th><th>Invoice</th><th>Status</th><th>Amount</th><th>Reason</th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Items)
+            {
+                <tr>
+                    <td class="mono">@row.CreatedUtc.ToString("u")</td>
+                    <td><a asp-page="/Finance/Invoices/Details" asp-route-id="@row.InvoiceId">@row.InvoiceId.ToString("N")[..8]</a></td>
+                    <td>@row.Status</td>
+                    <td>@row.AmountMinor @row.Currency</td>
+                    <td>@(row.Reason ?? "—")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

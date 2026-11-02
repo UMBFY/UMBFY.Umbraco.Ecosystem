@@ -1,0 +1,20 @@
+{
+  "id": "UMBFY.Umbraco.EnvironmentManager",
+  "name": "UMBFY Environment Manager",
+  "version": "1.0.0-rc.1",
+  "allowTelemetry": true,
+  "extensions": [
+    {
+      "name": "UMBFY Environment Manager Bundle",
+      "alias": "UMBFY.EnvironmentManager.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/UMBFY.EnvironmentManager/umbfy-environment-manager.js"
+    },
+    {
+      "name": "UMBFY Environment Manager Entrypoint",
+      "alias": "UMBFY.EnvironmentManager.Entrypoint",
+      "type": "backofficeEntryPoint",
+      "js": "/App_Plugins/UMBFY.EnvironmentManager/umbfy-environment-manager.js"
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+@page "/commerce/plans/{id:guid}"
+@model UMBFY.Ecosystem.Admin.Pages.Commerce.Plans.DetailsModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = Model.Item?.Name ?? "Plan";
+}
+
+@if (Model.Item is not null)
+{
+    <p><a asp-page="/Commerce/Products/Details" asp-route-id="@Model.Item.ProductId">← @Model.Item.ProductName</a></p>
+}
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="success-banner">@Model.Message</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Item is not null)
+{
+    var plan = Model.Item;
+    <div class="panel">
+        <h2>@plan.Name</h2>
+        <p class="muted">@plan.Code · @plan.BillingType / @plan.BillingInterval · <span class="badge badge-muted">@plan.Status</span></p>
+        <p>@(plan.Description ?? "No description.")</p>
+        <p class="muted">Trial @plan.TrialDays day(s) · Installations @plan.InstallationLimit · Entitlement @plan.EntitlementType@(plan.RequiresManualProvisioning ? " · Manual provisioning" : "")</p>
+        @if (plan.Features.Count > 0)
+        {
+            <ul>
+                @foreach (var feature in plan.Features)
+                {
+                    <li>@feature</li>
+                }
+            </ul>
+        }
+        @if (AdminSession.CanMutateFinance)
+        {
+            <div class="toolbar">
+                @if (!string.Equals(plan.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                {
+                    <form method="post" asp-page-handler="Activate">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-secondary">Activate plan</button>
+                    </form>
+                }
+                @if (!string.Equals(plan.Status, "Retired", StringComparison.OrdinalIgnoreCase))
+                {
+                    <form method="post" asp-page-handler="Retire">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-ghost">Retire plan</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="panel">
+        <h2>Prices</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Amount</th>
+                    <th>Interval</th>
+                    <th>Status</th>
+                    <th>Sync</th>
+                    <th>Provider ref</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (plan.Prices.Count == 0)
+            {
+                <tr><td colspan="6" class="muted">No prices.</td></tr>
+            }
+            else
+            {
+                @foreach (var price in plan.Prices)
+                {
+                    <tr>
+                        <td class="mono">@price.AmountMinor @price.Currency</td>
+                        <td>@price.BillingInterval</td>
+                        <td><span class="badge badge-muted">@price.Status</span></td>
+                        <td>@price.SyncStatus@(string.IsNullOrWhiteSpace(price.SyncError) ? "" : $" · {price.SyncError}")</td>
+                        <td class="mono">@(price.ProviderPriceReference ?? "—")</td>
+                        <td>
+                            @if (AdminSession.CanMutateFinance && !string.Equals(price.Status, "Retired", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <form method="post" asp-page-handler="PublishPrice" class="toolbar" style="margin-bottom:0.35rem;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="PriceId" value="@price.Id" />
+                                    <div class="form-field"><label for="confirm-publish-@price.Id">Confirm</label><input id="confirm-publish-@price.Id" name="ConfirmText" class="form-control" placeholder="PUBLISH" /></div>
+                                    <button type="submit" class="btn btn-primary">Publish</button>
+                                </form>
+                                <form method="post" asp-page-handler="SyncPrice" style="display:inline;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="PriceId" value="@price.Id" />
+                                    <button type="submit" class="btn btn-secondary">Sync</button>
+                                </form>
+                                <form method="post" asp-page-handler="RetirePrice" class="toolbar" style="margin-top:0.35rem;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="PriceId" value="@price.Id" />
+                                    <div class="form-field"><label for="confirm-retire-@price.Id">Confirm</label><input id="confirm-retire-@price.Id" name="ConfirmText" class="form-control" placeholder="RETIRE" /></div>
+                                    <button type="submit" class="btn btn-ghost">Retire</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+            </tbody>
+        </table>
+    </div>
+
+    @if (AdminSession.CanMutateFinance && !string.Equals(plan.Status, "Retired", StringComparison.OrdinalIgnoreCase))
+    {
+        <div class="panel">
+            <h2>Add price</h2>
+            <form method="post" asp-page-handler="AddPrice" class="form-stack">
+                @Html.AntiForgeryToken()
+                <div class="toolbar">
+                    <div class="form-field"><label for="Currency">Currency</label><input id="Currency" name="Currency" class="form-control" value="@Model.Currency" required /></div>
+                    <div class="form-field"><label for="AmountMinor">Amount (minor)</label><input id="AmountMinor" name="AmountMinor" type="number" class="form-control" value="@Model.AmountMinor" required /></div>
+                    <div class="form-field"><label for="BillingInterval">Interval</label><input id="BillingInterval" name="BillingInterval" class="form-control" value="@Model.BillingInterval" required /></div>
+                </div>
+                <button type="submit" class="btn btn-primary">Add price</button>
+            </form>
+        </div>
+    }
+}

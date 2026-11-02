@@ -25,6 +25,55 @@ describe("COL-12 realtime hardening", () => {
     expect(collaborationRealtimeClient.currentResourceActivity).toBe("UnsavedChanges");
   });
 
+  it("preserves resource intent and identity across stop/teardown for retry reclaim", async () => {
+    collaborationRealtimeClient.seedCurrentResourceForTests(
+      "content:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "UnsavedChanges",
+    );
+    collaborationRealtimeClient.setAuthenticatedUserKeyForTests(
+      "11111111-2222-3333-4444-555555555555",
+    );
+
+    await collaborationRealtimeClient.stop();
+
+    expect(collaborationRealtimeClient.currentResourceKey).toBe(
+      "content:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    );
+    expect(collaborationRealtimeClient.currentResourceActivity).toBe("UnsavedChanges");
+    expect(collaborationRealtimeClient.authenticatedUserKey).toBe(
+      "11111111-2222-3333-4444-555555555555",
+    );
+  });
+
+  it("seeds authenticated user key from presence snapshot before heartbeat", async () => {
+    const invoke = vi.fn(async (method: string) => {
+      if (method === "GetPresenceSnapshot") {
+        return {
+          users: [],
+          selfUserKey: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          serverUtc: new Date().toISOString(),
+        };
+      }
+      if (method === "Heartbeat") {
+        // Heartbeat may also carry identity later; snapshot must already have seeded self.
+        return {};
+      }
+      return {};
+    });
+
+    collaborationRealtimeClient.attachConnectionForTests({
+      state: HubConnectionState.Connected,
+      invoke: invoke as (...args: unknown[]) => Promise<unknown>,
+    });
+
+    await collaborationRealtimeClient.onConnectedForTests();
+
+    expect(invoke.mock.calls[0]?.[0]).toBe("GetPresenceSnapshot");
+    expect(collaborationRealtimeClient.authenticatedUserKey).toBe(
+      "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    );
+  });
+
   it("ignores stale resource responses after newer navigation", async () => {
     let resolveHome: ((value: unknown) => void) | undefined;
     let resolveAbout: ((value: unknown) => void) | undefined;

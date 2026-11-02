@@ -1,0 +1,33 @@
+@page "/commerce/subscriptions/{id:guid}"
+@model UMBFY.Ecosystem.Admin.Pages.Commerce.Subscriptions.DetailsModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = "Subscription";
+}
+
+<p><a asp-page="./Index">← Subscriptions</a></p>
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="success-banner">@Model.Message</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Item is not null)
+{
+    var s = Model.Item;
+    <div class="panel">
+        <h2>@(s.ProductName ?? "Subscription")</h2>
+        <p class="muted">@s.OrganizationName · @s.Status · Provider @s.Provider</p>
+        <p>Entitlement: @(s.EntitlementStatus ?? "—") · Reconciliation: @(s.ReconciliationRequired ? s.ReconciliationHint ?? "Required" : "OK")</p>
+        @if (AdminSession.CanMutateFinance)
+        {
+            <form method="post" asp-page-handler="Reconcile" class="toolbar">
+                @Html.AntiForgeryToken()
+                <div class="form-field"><label for="reason">Reason</label><input id="reason" name="reason" class="form-control" /></div>
+                <button type="submit" class="btn btn-primary">Reconcile</button>
+            </form>
+        }
+    </div>
+}

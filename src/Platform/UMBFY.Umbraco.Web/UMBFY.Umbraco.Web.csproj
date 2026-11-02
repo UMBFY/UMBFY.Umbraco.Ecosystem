@@ -14,7 +14,17 @@
     <UmbracoAppLocalIcuVersion Condition="'$(UmbracoAppLocalIcuVersion)' == ''">72.1.0.3</UmbracoAppLocalIcuVersion>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(IncludeCleanStarterKit)' == 'false'">
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(UmbracoChannel).noclean.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+
+  <!-- Production images build with -p:IncludeDockerE2e=false so the disposable E2E control surface is not compiled in. -->
+  <ItemGroup Condition="'$(IncludeDockerE2e)' == 'false'">
+    <Compile Remove="DockerE2e/**" />
+  </ItemGroup>
+
   <ItemGroup>
+    <PackageReference Include="Clean" Condition="'$(IncludeCleanStarterKit)' != 'false'" />
     <PackageReference Include="Umbraco.Cms" />
     <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" />
     <!--
@@ -36,9 +46,11 @@
   <ItemGroup>
     <ProjectReference Include="..\UMBFY.Umbraco.Core\UMBFY.Umbraco.Core.csproj" />
     <ProjectReference Include="..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\Extensions\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
     <ProjectReference Include="..\..\Extensions\MediaOrder\UMBFY.Umbraco.MediaOrder\UMBFY.Umbraco.MediaOrder.csproj" />
     <ProjectReference Include="..\..\Extensions\Collaboration\UMBFY.Umbraco.Collaboration\UMBFY.Umbraco.Collaboration.csproj" />
     <ProjectReference Include="..\..\Extensions\ContentGuard\UMBFY.Umbraco.ContentGuard\UMBFY.Umbraco.ContentGuard.csproj" />
+    <ProjectReference Include="..\..\Extensions\EnvironmentManager\UMBFY.Umbraco.EnvironmentManager\UMBFY.Umbraco.EnvironmentManager.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -53,4 +65,22 @@
     <InternalsVisibleTo Include="UMBFY.Umbraco.Architecture.Tests" />
     <InternalsVisibleTo Include="UMBFY.Umbraco.Integration.Tests" />
   </ItemGroup>
+
+  <!--
+    Clean starter kit may copy Views/home.cshtml (lowercase) beside tracked Views/Home.cshtml.
+    On case-sensitive filesystems the SDK then reports NETSDK1022 duplicate Content items.
+  -->
+  <ItemGroup>
+    <Content Remove="Views/home.cshtml" />
+    <None Remove="Views/home.cshtml" />
+    <Content Remove="Views/article.cshtml;Views/articleList.cshtml;Views/Author.cshtml;Views/AuthorList.cshtml;Views/contact.cshtml;Views/content.cshtml;Views/error.cshtml;Views/master.cshtml;Views/search.cshtml;Views/xMLSitemap.cshtml" />
+    <None Remove="Views/article.cshtml;Views/articleList.cshtml;Views/Author.cshtml;Views/AuthorList.cshtml;Views/contact.cshtml;Views/content.cshtml;Views/error.cshtml;Views/master.cshtml;Views/search.cshtml;Views/xMLSitemap.cshtml" />
+  </ItemGroup>
+
+  <Target Name="RemoveCleanCaseConflictingViews" BeforeTargets="PrepareForBuild">
+    <ItemGroup>
+      <_CleanConflictViews Include="Views/home.cshtml;Views/article.cshtml;Views/articleList.cshtml;Views/Author.cshtml;Views/AuthorList.cshtml;Views/contact.cshtml;Views/content.cshtml;Views/error.cshtml;Views/master.cshtml;Views/search.cshtml;Views/xMLSitemap.cshtml" />
+    </ItemGroup>
+    <Delete Files="@(_CleanConflictViews)" TreatErrorsAsWarnings="true" />
+  </Target>
 </Project>

@@ -1,0 +1,63 @@
+namespace UMBFY.Umbraco.EnvironmentManager;
+
+public static class EnvironmentManagerConstants
+{
+    public const string PackageId = "UMBFY.Umbraco.EnvironmentManager";
+    public const string PackageTitle = "UMBFY Environment Manager";
+    public const string AliasPrefix = "UMBFY.EnvironmentManager.";
+    public const string StaticAssetsPath = "/App_Plugins/UMBFY.EnvironmentManager/";
+    public const string OptionsSectionName = "UMBFY:EnvironmentManager";
+    public const string EnvironmentsTableName = "umbfyEnvironmentManagerEnvironments";
+    public const string CredentialsTableName = "umbfyEnvironmentManagerCredentials";
+    public const string SnapshotsTableName = "umbfyEnvironmentManagerSnapshots";
+    public const string SnapshotItemsTableName = "umbfyEnvironmentManagerSnapshotItems";
+    public const string ComparisonsTableName = "umbfyEnvironmentManagerComparisons";
+    public const string ComparisonDifferencesTableName = "umbfyEnvironmentManagerComparisonDifferences";
+    public const string BaselinesTableName = "umbfyEnvironmentManagerBaselines";
+    public const string BaselineHistoryTableName = "umbfyEnvironmentManagerBaselineHistory";
+    public const string DriftChecksTableName = "umbfyEnvironmentManagerDriftChecks";
+    public const string DriftFindingsTableName = "umbfyEnvironmentManagerDriftFindings";
+    public const string DriftEventsTableName = "umbfyEnvironmentManagerDriftEvents";
+    public const string DependencyAnalysesTableName = "umbfyEnvironmentManagerDependencyAnalyses";
+    public const string ImpactAnalysesTableName = "umbfyEnvironmentManagerImpactAnalyses";
+    public const string PromotionPlansTableName = "umbfyEnvironmentManagerPromotionPlans";
+    public const string ApprovalRequestsTableName = "umbfyEnvironmentManagerApprovalRequests";
+    public const string ApiRoutePrefix = "umbfy/environment-manager";
+    public const int DefaultMaxComparisonFieldDifferences = 200;
+    public const int DefaultMaxComparisonSnapshotItems = 50_000;
+    public const int MaxAcknowledgementNoteLength = 1000;
+    public const int DefaultMaxDependencyNodes = 50_000;
+    public const int DefaultMaxDependencyEdges = 200_000;
+
+    /// <summary>Read-only inter-environment protocol route (outside Management API cookie auth).</summary>
+    public const string RemoteProtocolRoutePrefix = "umbraco/umbfy/environment-manager/v1";
+
+    public const string ApiKeyHeaderName = "X-UMBFY-EM-ApiKey";
+    public const string CredentialReferencePrefix = "envcred:";
+    public const string DataProtectionPurpose = "UMBFY.EnvironmentManager.Credentials.v1";
+    public const int DefaultSnapshotRetentionCount = 20;
+    public const string DeploymentsTableName = "umbfyEnvironmentManagerDeployments";
+    public const string DeploymentLocksTableName = "umbfyEnvironmentManagerDeploymentLocks";
+    public const string RemoteExecutionReceiptsTableName = "umbfyEnvironmentManagerRemoteReceipts";
+    public const string VerificationsTableName = "umbfyEnvironmentManagerVerifications";
+    public const string RecoveryAssessmentsTableName = "umbfyEnvironmentManagerRecoveryAssessments";
+    public const string RecoveryPlansTableName = "umbfyEnvironmentManagerRecoveryPlans";
+    public const string RecoveryExecutionsTableName = "umbfyEnvironmentManagerRecoveryExecutions";
+    public const string RecoveryApprovalsTableName = "umbfyEnvironmentManagerRecoveryApprovals";
+    public const string PromotionRoutesTableName = "umbfyEnvironmentManagerPromotionRoutes";
+    public const string CredentialAuditsTableName = "umbfyEnvironmentManagerCredentialAudits";
+    public const string SetupStateTableName = "umbfyEnvironmentManagerSetupState";
+    public const string ClusterNodesTableName = "umbfyEnvironmentManagerClusterNodes";
+
+    /// <summary>
+    /// Sentinel environment id for inbound RemoteProtocol API keys stored in the credentials table.
+    /// Distinct from registered peer environments; never used as a promotion source/target.
+    /// </summary>
+    public static readonly Guid LocalInboundCredentialEnvironmentId = Guid.Empty;
+
+    public const int DefaultDashboardRecentTake = 20;
+    public const int BootstrapNearZeroManagedItemThreshold = 2;
+
+    /// <summary>Heartbeats older than this are marked Stale and never reported as Healthy.</summary>
+    public static readonly TimeSpan DefaultNodeHeartbeatStale = TimeSpan.FromMinutes(2);
+}

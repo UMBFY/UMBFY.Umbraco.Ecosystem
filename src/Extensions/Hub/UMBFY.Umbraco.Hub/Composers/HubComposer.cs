@@ -1,0 +1,69 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.Hub.Configuration;
+using UMBFY.Umbraco.Hub.Diagnostics;
+using UMBFY.Umbraco.Hub.Ecosystem;
+using UMBFY.Umbraco.Hub.HubRegistration;
+using UMBFY.Umbraco.Hub.Persistence;
+using UMBFY.Umbraco.Hub.Services;
+using UMBFY.Umbraco.Shared.DependencyInjection;
+using UMBFY.Umbraco.Shared.Ecosystem;
+using UMBFY.Umbraco.Shared.Feedback;
+using UMBFY.Umbraco.Shared.Licensing;
+using UMBFY.Umbraco.Shared.PackageRegistry;
+using UMBFY.Umbraco.Shared.Ratings;
+using Umbraco.Cms.Core.Composing;
+using Umbraco.Cms.Core.DependencyInjection;
+
+namespace UMBFY.Umbraco.Hub.Composers;
+
+/// <summary>
+/// Registers the shared Hub shell and registry exactly once, even when multiple packages depend on Hub.
+/// </summary>
+public sealed class HubComposer : IComposer
+{
+    public void Compose(IUmbracoBuilder builder)
+    {
+        // TryAdd* keeps registration idempotent if composition runs more than once.
+        builder.Services.TryAddSingleton<IHubModule, HubModule>();
+        builder.Services.TryAddSingleton<IUmbfyPackageRegistry, UmbfyPackageRegistry>();
+        builder.Services.TryAddSingleton<HubConfigurationCatalog>();
+        builder.Services.AddUmbfyPackage<HubUmbfyPackage>();
+
+        builder.Services
+            .AddOptions<UmbfyEcosystemOptions>()
+            .Bind(builder.Config.GetSection(UmbfyEcosystemOptions.SectionName));
+
+        builder.Services.TryAddSingleton<IUmbfyFeedbackStore, JsonFileUmbfyFeedbackStore>();
+        builder.Services.TryAddSingleton<IUmbfyRatingStore, JsonFileUmbfyRatingStore>();
+        builder.Services.TryAddSingleton<FileUmbfyAttachmentStore>();
+        builder.Services.TryAddSingleton<UmbfyEcosystemInstallStore>();
+        builder.Services.TryAddSingleton<UmbfyDiagnosticsAggregator>();
+        builder.Services.TryAddSingleton<UmbfyFeedbackService>();
+        builder.Services.TryAddSingleton<UmbfyRatingService>();
+
+        builder.Services.TryAddSingleton<IUmbfyEcosystemClient>(sp =>
+        {
+            UmbfyEcosystemOptions options = sp.GetRequiredService<IOptions<UmbfyEcosystemOptions>>().Value;
+            if (HttpUmbfyEcosystemClient.IsEnabled(options))
+            {
+                IHttpClientFactory factory = sp.GetRequiredService<IHttpClientFactory>();
+                HttpClient client = factory.CreateClient(nameof(HttpUmbfyEcosystemClient));
+                return ActivatorUtilities.CreateInstance<HttpUmbfyEcosystemClient>(sp, client);
+            }
+
+            return ActivatorUtilities.CreateInstance<LocalUmbfyEcosystemClient>(sp);
+        });
+
+        builder.Services.TryAddSingleton<IUmbfyPackageUpdateService, CachedUmbfyPackageUpdateService>();
+        builder.Services.TryAddSingleton<IUmbfyLicenseContext, CachedUmbfyLicenseContext>();
+
+        builder.Services.AddHttpClient(nameof(HttpUmbfyEcosystemClient));
+        builder.Services.AddHostedService<UmbfyEcosystemRegistrationHostedService>();
+        builder.Services.AddHostedService<UmbfyEcosystemSyncHostedService>();
+        builder.Services.AddHostedService<UmbfyEcosystemHeartbeatHostedService>();
+
+        builder.Services.AddUmbfyPackageDiagnosticsProvider<UmbfyHubDiagnosticsProvider>();
+    }
+}

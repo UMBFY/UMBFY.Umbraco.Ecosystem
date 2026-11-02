@@ -13,7 +13,7 @@ namespace UMBFY.Umbraco.Collaboration.Realtime;
 /// Authenticated Collaboration SignalR hub. Identity is always server-derived.
 /// </summary>
 [Authorize(Policy = "BackOfficeAccess")]
-public sealed class CollaborationHub : Hub
+public sealed class CollaborationHub : Microsoft.AspNetCore.SignalR.Hub
 {
     private static readonly TimeSpan HeartbeatMinInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ResourceMinInterval = TimeSpan.FromMilliseconds(200);
@@ -252,6 +252,7 @@ public sealed class CollaborationHub : Hub
         return new PresenceSnapshotDto
         {
             Users = users.Select(PresenceUserDto.From).ToArray(),
+            SelfUserKey = context.UserKey,
             ServerUtc = _timeProvider.GetUtcNow(),
         };
     }

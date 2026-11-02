@@ -66,6 +66,17 @@ export interface ContentHealthResponseDto {
   visibleTotal: number;
   skip: number;
   take: number;
+  license?: ContentGuardLicenseStatusDto | null;
+}
+
+export interface ContentGuardLicenseStatusDto {
+  state: string;
+  isUsable: boolean;
+  reason?: string | null;
+  validUntil?: string | null;
+  lastValidatedUtc?: string | null;
+  planName?: string | null;
+  manageSubscriptionUrl?: string | null;
 }
 
 export interface ContentHealthQuery {

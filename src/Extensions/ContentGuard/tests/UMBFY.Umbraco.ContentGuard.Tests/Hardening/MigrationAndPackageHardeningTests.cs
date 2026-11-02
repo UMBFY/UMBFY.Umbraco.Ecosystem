@@ -54,7 +54,13 @@ public sealed class MigrationAndPackageHardeningTests
             FindRepoRoot(),
             "src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard/UMBFY.Umbraco.ContentGuard.csproj"));
         Assert.DoesNotContain("ContentGuard.Tests", csproj, StringComparison.Ordinal);
-        Assert.DoesNotContain("<ProjectReference", csproj, StringComparison.Ordinal);
+        Assert.DoesNotContain("UMBFY.Umbraco.MediaOrder", csproj, StringComparison.Ordinal);
+        Assert.DoesNotContain("UMBFY.Umbraco.Collaboration", csproj, StringComparison.Ordinal);
+        Assert.DoesNotContain("UMBFY.Umbraco.Web", csproj, StringComparison.Ordinal);
+        Assert.DoesNotContain("UMBFY.Umbraco.Core", csproj, StringComparison.Ordinal);
+        Assert.Contains("UMBFY.Umbraco.Shared", csproj, StringComparison.Ordinal);
+        // Hub is optional at install time; packages must not hard-reference it.
+        Assert.DoesNotContain("UMBFY.Umbraco.Hub", csproj, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -242,6 +242,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
 
     const response = this._response;
     return html`
+      ${this.#renderLicenseAlert(response)}
       ${this.#renderAlert(response)}
       ${this.#renderIndexCard(response)}
       ${this.#renderSummary(response)}
@@ -262,6 +263,32 @@ export class ContentGuardDashboardElement extends UmbLitElement {
       ${this.#renderHelp()}
       ${this.#renderRebuildConfirm()}
     `;
+  }
+
+  #renderLicenseAlert(response: ContentHealthResponseDto) {
+    const license = response.license;
+    if (!license || license.isUsable) {
+      return nothing;
+    }
+
+    const state = license.state || "Unlicensed";
+    const reason =
+      license.reason ||
+      "Content Guard premium features require an active license.";
+    const manage = license.manageSubscriptionUrl
+      ? html`<p class="license-manage">
+          <a href=${license.manageSubscriptionUrl} target="_blank" rel="noopener noreferrer"
+            >Manage subscription</a
+          >
+        </p>`
+      : nothing;
+
+    return html`<umbfy-status-alert
+      tone="warning"
+      .title=${`License: ${state}`}
+      .message=${reason}
+    ></umbfy-status-alert>
+    ${manage}`;
   }
 
   #renderAlert(response: ContentHealthResponseDto) {

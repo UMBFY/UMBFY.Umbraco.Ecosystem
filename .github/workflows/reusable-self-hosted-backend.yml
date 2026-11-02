@@ -1,0 +1,43 @@
+name: Reusable self-hosted backend
+
+on:
+  workflow_call:
+    inputs:
+      full_solution:
+        description: Run the solution test filter instead of the bounded domain and architecture projects
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare evidence directory
+        run: |
+          $evidence = Join-Path $env:RUNNER_TEMP "umbfy-evidence-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)-backend"
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          "UMBFY_EVIDENCE=$evidence" >> $env:GITHUB_ENV
+      - name: Backend validation
+        run: |
+          $arguments = @('./scripts/ci/Invoke-BackendValidation.ps1', '-EvidenceDirectory', $env:UMBFY_EVIDENCE)
+          if ('${{ inputs.full_solution }}' -eq 'true') { $arguments += '-FullSolution' }
+          & pwsh @arguments
+      - name: Upload backend evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.UMBFY_EVIDENCE }}
+          retention-days: 14
+          if-no-files-found: warn

@@ -43,12 +43,11 @@ dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserPassword" "<local-
 
 | Package | Marketplace title | Path | Docs |
 | --- | --- | --- | --- |
+| `UMBFY.Umbraco.Hub` | UMBFY Hub for Umbraco | `src/Extensions/Hub` | [package README](src/Extensions/Hub/README.md) |
 | `UMBFY.Umbraco.MediaOrder` | Media Order for Umbraco | `src/Extensions/MediaOrder` | [docs/packages/MediaOrder](docs/packages/MediaOrder/README.md) |
 | `UMBFY.Umbraco.Collaboration` | UMBFY Collaboration for Umbraco | `src/Extensions/Collaboration` | [package README](src/Extensions/Collaboration/README.md) |
 | `UMBFY.Umbraco.ContentGuard` | UMBFY Content Guard | `src/Extensions/ContentGuard` | [package README](src/Extensions/ContentGuard/README.md) |
-
-Package index and install guidance: [docs/packages/README.md](docs/packages/README.md).
-| `UMBFY.Umbraco.Collaboration` | UMBFY Collaboration for Umbraco | `src/Extensions/Collaboration` | [package README](src/Extensions/Collaboration/README.md) |
+| `UMBFY.Umbraco.EnvironmentManager` | UMBFY Environment Manager | `src/Extensions/EnvironmentManager` | [package README](src/Extensions/EnvironmentManager/README.md) |
 
 Package index and install guidance: [docs/packages/README.md](docs/packages/README.md).
 

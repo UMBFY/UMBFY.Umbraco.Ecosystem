@@ -5,9 +5,9 @@
     <RootNamespace>UMBFY.Umbraco.Collaboration</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.Collaboration</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Company>UMBFY</Company>
     <Authors>UMBFY</Authors>
@@ -43,6 +43,11 @@
     <PackageReference Include="Umbraco.Cms.Web.Common" />
     <PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Shared is a required published NuGet dependency. Hub is optional and must not be a package dependency. -->
+    <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

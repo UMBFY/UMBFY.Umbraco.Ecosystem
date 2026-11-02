@@ -513,6 +513,8 @@ public sealed class ProductionHardeningTests
 
         public bool IsDistributedEnabled => true;
 
+        public bool IsStoreReachable => _multiplexer.IsConnected;
+
         public string KeyPrefix { get; }
 
         public string NodeId { get; }

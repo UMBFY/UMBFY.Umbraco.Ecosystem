@@ -5,8 +5,10 @@ using UMBFY.Umbraco.ContentGuard.Api.Models;
 using UMBFY.Umbraco.ContentGuard.ContentHealth;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
 using UMBFY.Umbraco.ContentGuard.Findings;
+using UMBFY.Umbraco.ContentGuard.Licensing;
 using UMBFY.Umbraco.ContentGuard.Tests.WhereUsed;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
+using UMBFY.Umbraco.Shared.Licensing;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
 using Xunit;
@@ -170,8 +172,21 @@ public sealed class ContentHealthControllerTests
         var effectiveUser = useDefaultUser ? user ?? FakeUser.Instance : user;
         return new ContentHealthController(
             service,
+            new FakeLicenseGate(),
             new FakeBackOfficeSecurityAccessor(effectiveUser),
             NullLogger<ContentHealthController>.Instance);
+    }
+
+    private sealed class FakeLicenseGate : IContentGuardLicenseGate
+    {
+        public Task<UmbfyLicenseInfo> EvaluateAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new UmbfyLicenseInfo
+            {
+                PackageId = ContentGuardConstants.PackageId,
+                State = UmbfyLicenseState.Active,
+                IsUsable = true,
+                Reason = "test",
+            });
     }
 
     private sealed class RecordingHealth : IContentHealthService

@@ -1,0 +1,55 @@
+@page "/account/verify-email"
+@model UMBFY.Ecosystem.Portal.Pages.Account.VerifyEmailModel
+@{
+    ViewData["Title"] = "Verify email";
+    Layout = "_AuthLayout";
+}
+
+<div class="auth-card">
+    <h1>Verify your email</h1>
+
+    @if (Model.Registered)
+    {
+        <p class="muted">Check your inbox for a verification link, then return here or use the link in the email.</p>
+    }
+    else
+    {
+        <p class="muted">Confirm your email address to activate portal access.</p>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+    {
+        <div class="state-panel state-ok" role="status" style="margin-bottom:1rem;text-align:left;padding:0.85rem 1rem;">
+            <p style="margin:0;">@Model.StatusMessage</p>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="state-panel state-error" role="alert" style="margin-bottom:1rem;text-align:left;padding:0.85rem 1rem;">
+            <p style="margin:0;">@Model.ErrorMessage</p>
+        </div>
+    }
+
+    @if (Model.Verified)
+    {
+        <p class="auth-footer muted">
+            <a asp-page="/Account/Login">Continue to sign in</a>
+        </p>
+    }
+    else
+    {
+        <form method="post" asp-page-handler="Resend" class="form-grid">
+            @Html.AntiForgeryToken()
+            <div class="form-field">
+                <label for="Email">Email</label>
+                <input id="Email" name="Email" type="email" class="form-control" autocomplete="username" maxlength="320" value="@Model.Email" />
+            </div>
+            <button type="submit" class="btn btn-primary">Resend verification email</button>
+        </form>
+
+        <p class="auth-footer muted">
+            Already verified? <a asp-page="/Account/Login">Sign in</a>
+        </p>
+    }
+</div>

@@ -24,6 +24,9 @@ mono_crash.*
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
+# Keep Hub V1 release-gate documentation under docs/release/
+!docs/release/
+!docs/release/**
 x64/
 x86/
 [Ww][Ii][Nn]32/
@@ -212,6 +215,9 @@ PublishScripts/
 # Ecosystem package guides (not NuGet restore folders)
 !docs/packages/
 !docs/packages/**
+# Release checklists live under docs/release (not build Release/)
+!docs/release/
+!docs/release/**
 # Uncomment if necessary however generally it will be regenerated when needed
 #!**/[Pp]ackages/repositories.config
 # NuGet v3's project.json files produces more ignorable files
@@ -507,8 +513,31 @@ appsettings.*.local.json
 **/umbraco/Logs/
 **/umbraco/mediacache/
 **/umbraco/models/
-src/Platform/UMBFY.Umbraco.Web/wwwroot/media/
-src/Platform/UMBFY.Umbraco.Web/wwwroot/umbraco/
+src/Platform/UMBFY.Umbraco.Web/wwwroot/
+# Clean starter kit assets can also leak into test projects that reference the web host.
+tests/**/wwwroot/
+tests/**/Views/Components/
+# Clean starter kit may materialize these into the validation host on first run/build.
+# Keep tracked Views/Home.cshtml + Partials; ignore case-conflicting Clean copies.
+src/Platform/UMBFY.Umbraco.Web/Views/home.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/article.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/articleList.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/Author.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/AuthorList.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/contact.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/content.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/error.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/master.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/search.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/xMLSitemap.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/Components/
+src/Platform/UMBFY.Umbraco.Web/Views/Partials/authors.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/Partials/footer.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/Partials/mainNavigation.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/Partials/metaData.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/Partials/pageHeader.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/Partials/xmlSitemap.cshtml
+src/Platform/UMBFY.Umbraco.Web/Views/Partials/blocklist/Components/
 appsettings-schema.json
 *.sqlite
 *.sqlite-shm
@@ -522,3 +551,10 @@ src/Extensions/**/wwwroot/App_Plugins/
 .DS_Store
 /.cursor/*
 dump.rdb
+
+# Local ecosystem SQLite
+**/umbfy-ecosystem.db
+
+# Production Docker secrets and settings
+deploy/docker/secrets/
+deploy/docker/.env

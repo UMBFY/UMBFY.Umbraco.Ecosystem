@@ -20,6 +20,9 @@ public sealed class ContentHealthResponseModel
     public required int VisibleTotal { get; init; }
     public required int Skip { get; init; }
     public required int Take { get; init; }
+
+    /// <summary>Package license usability for premium Content Guard features.</summary>
+    public ContentGuardLicenseStatusResponseModel? License { get; init; }
 }
 
 public sealed class ContentHealthSummaryResponseModel

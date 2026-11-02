@@ -1,0 +1,141 @@
+@page "/account"
+@model UMBFY.Ecosystem.Portal.Pages.Account.IndexModel
+@{
+    ViewData["Title"] = "Account";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Account</h1>
+        <p>Profile, security, and active sessions.</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+{
+    <div class="state-panel state-ok" role="status" style="margin-bottom:1rem;text-align:left;padding:0.85rem 1rem;">
+        <p style="margin:0;">@Model.StatusMessage</p>
+    </div>
+}
+
+@if (Model.HasError)
+{
+    <div class="state-panel state-error" role="alert"><p>@Model.ErrorMessage</p></div>
+}
+else if (Model.UserProfile is null)
+{
+    <div class="state-panel state-empty">
+        <h2>No profile found</h2>
+        <p>We could not load your account details.</p>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="panel-head"><h2>Profile</h2></div>
+        <div class="detail-grid">
+            <div class="detail-item">
+                <span class="label">Display name</span>
+                <strong>@Model.UserProfile.DisplayName</strong>
+            </div>
+            <div class="detail-item">
+                <span class="label">Email</span>
+                <strong>@Model.UserProfile.Email</strong>
+            </div>
+            <div class="detail-item">
+                <span class="label">Status</span>
+                <strong>@Model.UserProfile.Status</strong>
+            </div>
+            <div class="detail-item">
+                <span class="label">Email verified</span>
+                <strong>@(Model.UserProfile.EmailVerified ? "Yes" : "No")</strong>
+            </div>
+            <div class="detail-item">
+                <span class="label">Created</span>
+                <strong>@Model.UserProfile.CreatedUtc.ToString("u")</strong>
+            </div>
+            <div class="detail-item">
+                <span class="label">Last login</span>
+                <strong>@(Model.UserProfile.LastLoginUtc?.ToString("u") ?? "-")</strong>
+            </div>
+            <div class="detail-item">
+                <span class="label">Password changed</span>
+                <strong>@(Model.UserProfile.PasswordChangedUtc?.ToString("u") ?? "-")</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel section-gap">
+        <div class="panel-head"><h2>Security</h2></div>
+        <p class="muted">Update your password. New passwords must be at least 12 characters.</p>
+        <form method="post" asp-page-handler="ChangePassword" class="form-grid" style="max-width:28rem;">
+            @Html.AntiForgeryToken()
+            <div class="form-field">
+                <label for="ChangePassword_CurrentPassword">Current password</label>
+                <input id="ChangePassword_CurrentPassword" name="ChangePassword.CurrentPassword" type="password" class="form-control" autocomplete="current-password" />
+            </div>
+            <div class="form-field">
+                <label for="ChangePassword_NewPassword">New password</label>
+                <input id="ChangePassword_NewPassword" name="ChangePassword.NewPassword" type="password" class="form-control" autocomplete="new-password" />
+            </div>
+            <button type="submit" class="btn btn-primary">Change password</button>
+        </form>
+    </div>
+
+    <div class="panel section-gap">
+        <div class="panel-head" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
+            <h2>Sessions</h2>
+            @if (Model.Sessions.Count > 1)
+            {
+                <form method="post" asp-page-handler="RevokeOthers">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-ghost btn-sm">Revoke other sessions</button>
+                </form>
+            }
+        </div>
+        @if (Model.Sessions.Count == 0)
+        {
+            <p class="muted" style="margin:0;">No active sessions found.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Created</th>
+                            <th>Last seen</th>
+                            <th>Expires</th>
+                            <th>Client</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var session in Model.Sessions)
+                    {
+                        <tr>
+                            <td>@session.CreatedUtc.ToString("u")</td>
+                            <td>@(session.LastSeenUtc?.ToString("u") ?? "-")</td>
+                            <td>@session.ExpiresUtc.ToString("u")</td>
+                            <td>
+                                @(string.IsNullOrWhiteSpace(session.UserAgent) ? "-" : session.UserAgent)
+                                @if (session.IsCurrent)
+                                {
+                                    <span class="muted"> (current)</span>
+                                }
+                            </td>
+                            <td>
+                                <form method="post" asp-page-handler="RevokeSession">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="sessionId" value="@session.Id" />
+                                    <button type="submit" class="btn btn-ghost btn-sm">Revoke</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}

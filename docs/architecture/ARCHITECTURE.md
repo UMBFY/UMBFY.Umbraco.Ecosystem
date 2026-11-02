@@ -7,8 +7,8 @@ One repository for development and ecosystem validation; independently installab
 | Layer | Projects | Role |
 | --- | --- | --- |
 | Platform | `UMBFY.Umbraco.Web`, `UMBFY.Umbraco.Core` | Real Umbraco validation host (18 by default, 17 via `-p:UmbracoChannel=17`) and host-only logic |
-| Shared | `UMBFY.Umbraco.Shared`, `@umbfy/umbraco-shared-backoffice` | Small reusable helpers. Not a design system |
-| Extensions | `src/Extensions/<Name>` | Independently buildable, packable, installable packages |
+| Shared | `UMBFY.Umbraco.Shared`, `@umbfy/umbraco-shared-backoffice` | Small reusable helpers and Hub package-registry contracts. Not a design system |
+| Extensions | `src/Extensions/<Name>` | Independently buildable, packable, installable packages (including `UMBFY.Umbraco.Hub`) |
 
 There is no umbrella NuGet package for the ecosystem.
 
@@ -42,19 +42,35 @@ Backoffice UI is TypeScript + Lit + Vite. Umbraco/UUI packages stay external to 
 ```text
 Web -> Core
 Web -> Shared
-Web -> Extensions
+Web -> Extensions (including Hub)
 Core -> Shared
-Extension -> Shared   (only when required)
+Extension -> Shared   (required NuGet dependency: contracts, licensing SDK, registry helpers)
+Hub -> Shared         (required NuGet dependency)
+Host/consumer -> Hub  (optional: install Hub separately for the shared backoffice shell)
 
 Extension -/-> Web
 Extension -/-> Core
-Extension -/-> Extension
+Extension -/-> Hub    (no hard ProjectReference / NuGet dependency on Hub)
+Extension -/-> sibling Extension packages
 Shared -/-> Web
 Shared -/-> Extension
+Hub -/-> sibling Extension packages
 Core -/-> Web
 ```
 
 `tests/UMBFY.Umbraco.Architecture.Tests` fails the build if these rules are broken.
+
+## NuGet packaging rules
+
+- Every public UMBFY package must restore from NuGet with all required dependencies resolvable on configured public sources.
+- `UMBFY.Umbraco.Shared` is a published package. Extension packages declare a compatible Shared range (`[1.0.0,2.0.0)`).
+- `UMBFY.Umbraco.Hub` remains independently installable and depends on Shared. Extension Free capabilities must work without a running Hub.
+- Never reference unpublished packages in a public release. Publish Shared before Hub, and Shared before any extension that depends on it.
+- Do not pack Hub as a mandatory dependency of Environment Manager, Collaboration, Content Guard, or Media Order.
+
+## Hub / package versioning
+
+Hub `1.x` is compatible with UMBFY packages `1.x` that implement the Shared registry and configuration contracts. Packages depend on Shared for registry participation; Hub is an optional shell that discovers those registrations. Breaking Hub shell or Shared contract changes require a major bump; additive configuration fields and new package capabilities stay within `1.x`.
 
 ## Identity example: Media Order
 

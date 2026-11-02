@@ -1,0 +1,30 @@
+@page "/billing/payment-method"
+@model UMBFY.Ecosystem.Portal.Pages.Billing.PaymentMethodModel
+@{
+    ViewData["Title"] = "Payment method";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Payment method</h1>
+        <p>Update your card using the provider-hosted secure flow.</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" asp-page="/Billing/Index">Overview</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Banner))
+{
+    <div class="panel attention-panel"><p class="healthy-copy">@Model.Banner</p></div>
+}
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+
+<div class="panel">
+    <p>Card details are never collected or stored by UMBFY. You will be redirected to the payment provider.</p>
+    <form method="post">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-primary">Update payment method</button>
+    </form>
+</div>

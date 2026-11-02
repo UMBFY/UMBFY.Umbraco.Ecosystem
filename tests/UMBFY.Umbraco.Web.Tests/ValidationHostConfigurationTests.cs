@@ -36,11 +36,11 @@ public sealed class ValidationHostConfigurationTests
     [Fact]
     public void ChannelConnectionStrings_AreDefinedInCodePerChannel()
     {
-        Assert.Contains("Umbraco_v17.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("17"), StringComparison.Ordinal);
-        Assert.Contains("Umbraco_v18.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("18"), StringComparison.Ordinal);
+        Assert.Contains("Umbraco_v17_001.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("17"), StringComparison.Ordinal);
+        Assert.Contains("Umbraco_v18_001.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("18"), StringComparison.Ordinal);
         Assert.Equal("Microsoft.Data.Sqlite", UMBFY.Umbraco.Web.ChannelConnectionStrings.SqliteProviderName);
-        Assert.Equal("Umbraco_v17.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteDatabaseFileName("17"));
-        Assert.Equal("Umbraco_v18.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteDatabaseFileName("18"));
+        Assert.Equal("Umbraco_v17_001.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteDatabaseFileName("17"));
+        Assert.Equal("Umbraco_v18_001.sqlite.db", UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteDatabaseFileName("18"));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class ValidationHostConfigurationTests
         ConfigurationBuilder builder = new();
         UMBFY.Umbraco.Web.ChannelConnectionStrings.EnsureDefaults(builder.Build(), builder, "17");
         IConfiguration configuration = builder.Build();
-        Assert.Contains("Umbraco_v17.sqlite.db", configuration.GetConnectionString("umbracoDbDSN"), StringComparison.Ordinal);
+        Assert.Contains("Umbraco_v17_001.sqlite.db", configuration.GetConnectionString("umbracoDbDSN"), StringComparison.Ordinal);
         Assert.Equal("Microsoft.Data.Sqlite", configuration["ConnectionStrings:umbracoDbDSN_ProviderName"]);
     }
 
@@ -80,6 +80,73 @@ public sealed class ValidationHostConfigurationTests
     }
 
     [Fact]
+    public void ChannelFile_DoesNotOverrideEnvironmentOrCommandLine()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "umbfy-channel-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "appsettings.Umbraco17.json"), """
+                {
+                  "Umbraco": { "CMS": { "WebRouting": { "UmbracoApplicationUrl": "https://localhost:44372/" } } }
+                }
+                """);
+            ConfigurationManager configuration = new();
+            configuration.SetBasePath(root);
+            configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Umbraco:CMS:WebRouting:UmbracoApplicationUrl"] = "http://127.0.0.1:8085/",
+            });
+            UMBFY.Umbraco.Web.ValidationHostConfiguration.ApplyChannelFiles(
+                configuration,
+                "17",
+                ["Umbraco:CMS:WebRouting:UmbracoApplicationUrl=http://127.0.0.1:44373/"]);
+            Assert.Equal("http://127.0.0.1:44373/", configuration["Umbraco:CMS:WebRouting:UmbracoApplicationUrl"]);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SecretFiles_BecomeConfiguration()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "umbfy-secrets-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "ConnectionStrings__umbracoDbDSN"), "Server=sql;Database=umbfy");
+            ConfigurationManager configuration = new();
+            configuration.SetBasePath(root);
+            configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["UMBFY_SECRETS_DIR"] = root });
+            UMBFY.Umbraco.Web.ValidationHostConfiguration.ApplyChannelFiles(configuration, "17", []);
+            Assert.Equal("Server=sql;Database=umbfy", configuration.GetConnectionString("umbracoDbDSN"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ProductionBuild_CanLeaveTheDockerE2eControlSurfaceOut()
+    {
+        string project = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "UMBFY.Umbraco.Web.csproj"));
+        Assert.Contains("<Compile Remove=\"DockerE2e/**\" />", project, StringComparison.Ordinal);
+        string dockerfile = File.ReadAllText(Path.Combine(FindRepoRoot(), "deploy", "docker", "Dockerfile"));
+        Assert.Contains("-p:IncludeDockerE2e=false", dockerfile, StringComparison.Ordinal);
+        Assert.Contains("ASPNETCORE_ENVIRONMENT=Production", dockerfile, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WebProject_KeepsCleanUnlessTheTestBuildOptsOut()
+    {
+        string project = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "UMBFY.Umbraco.Web.csproj"));
+        Assert.Contains("PackageReference Include=\"Clean\" Condition=\"'$(IncludeCleanStarterKit)' != 'false'\"", project, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ChannelSettings_ConfigureInstallBehavior()
     {
         AssertUpgradeUnattended("appsettings.Umbraco17.json", expected: false);
@@ -100,7 +167,7 @@ public sealed class ValidationHostConfigurationTests
         {
             string dsn = UMBFY.Umbraco.Web.ChannelConnectionStrings.DefaultSqliteConnectionString("17");
             string? path = UMBFY.Umbraco.Web.UmbracoSqlitePath.ResolveFilePath(temp, dsn);
-            Assert.Contains(Path.Combine("umbraco", "Data", "Umbraco_v17.sqlite.db"), path);
+            Assert.Contains(Path.Combine("umbraco", "Data", "Umbraco_v17_001.sqlite.db"), path);
             UMBFY.Umbraco.Web.UmbracoSqlitePath.EnsureParentDirectory(temp, dsn);
             Assert.True(Directory.Exists(Path.Combine(temp, "umbraco", "Data")));
         }

@@ -116,7 +116,7 @@ describe("CollaborationConflictGuard", () => {
     expect(a).toBe(b);
   });
 
-  it("quietly refreshes baseline for ConflictRisk when workspace is already clean", () => {
+  it("quietly refreshes baseline for own-write races when workspace is clean", () => {
     expect(
       CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
         state: "ConflictRisk",
@@ -129,10 +129,46 @@ describe("CollaborationConflictGuard", () => {
         workspaceDirty: true,
       }),
     ).toBe(false);
+    // Other collaborators' clean RemoteChangeAvailable must still prompt review.
     expect(
       CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
         state: "RemoteChangeAvailable",
         workspaceDirty: false,
+      }),
+    ).toBe(false);
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "RemoteChangeAvailable",
+        workspaceDirty: false,
+        ownPersistGrace: true,
+      }),
+    ).toBe(true);
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "RemoteChangeAvailable",
+        workspaceDirty: true,
+        ownPersistGrace: true,
+      }),
+    ).toBe(false);
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "ConflictRisk",
+        workspaceDirty: false,
+        soloEditor: true,
+      }),
+    ).toBe(true);
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "RemoteChangeAvailable",
+        workspaceDirty: false,
+        soloEditor: true,
+      }),
+    ).toBe(true);
+    expect(
+      CollaborationConflictGuard.shouldQuietlyRefreshBaseline({
+        state: "ConflictRisk",
+        workspaceDirty: true,
+        soloEditor: true,
       }),
     ).toBe(false);
   });

@@ -16,6 +16,8 @@
     "build:media-order": "npm run build --workspace @umbfy/umbraco-media-order",
     "build:collaboration": "npm run build --workspace @umbfy/umbraco-collaboration",
     "build:content-guard": "npm run build --workspace @umbfy/umbraco-content-guard",
+    "build:environment-manager": "npm run build --workspace @umbfy/umbraco-environment-manager",
+    "build:hub": "npm run build --workspace @umbfy/umbraco-hub",
     "check": "npm run check --workspaces --if-present",
     "typecheck": "npm run check --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",

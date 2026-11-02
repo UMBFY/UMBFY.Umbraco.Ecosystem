@@ -119,6 +119,7 @@ export function parseLocationLabel(raw: string | undefined): TeamPulseLocationLi
 export function buildTeamRows(
   users: readonly PresenceUser[],
   locations: PresenceLocationMap,
+  selfUserKey?: string,
 ): TeamPulseUserRow[] {
   return users
     .map((user) => {
@@ -132,10 +133,11 @@ export function buildTeamRows(
           ? `${formatActivityLabel(parsed.activity)} · ${parsed.label}`
           : parsed.label
         : formatStatusLabel(user.status);
+      const isSelf = Boolean(selfUserKey && user.userKey === selfUserKey);
 
       return {
         userKey: user.userKey,
-        displayName: user.displayName,
+        displayName: isSelf ? "You" : user.displayName,
         status: user.status,
         primaryLine,
         secondaryCount,
@@ -143,7 +145,16 @@ export function buildTeamRows(
         hasUnsavedChanges: parsed.activity === "UnsavedChanges",
       } satisfies TeamPulseUserRow;
     })
-    .sort((a, b) => a.displayName.localeCompare(b.displayName));
+    .sort((a, b) => {
+      // Keep the current session first as "You", then alphabetical.
+      if (a.displayName === "You") {
+        return -1;
+      }
+      if (b.displayName === "You") {
+        return 1;
+      }
+      return a.displayName.localeCompare(b.displayName);
+    });
 }
 
 export function buildCurrentResourceRows(
@@ -240,25 +251,32 @@ export function buildTeamPulseViewModel(input: {
 
   const teamRows = isResourceFiltered
     ? []
-    : buildTeamRows(onlineUsers, input.locations);
+    : buildTeamRows(onlineUsers, input.locations, input.selfUserKey);
 
   let emptyTeamMessage: string | undefined;
   let emptyResourceMessage: string | undefined;
   let connectionMessage: string | undefined;
   let presenceStatusLabel: string | undefined;
 
+  // Never treat an in-progress connect as Unavailable — that false status made solo
+  // editors think Collaboration had blocked authoring. Only Disconnected is Unavailable.
   const initializing =
-    !input.presenceReady &&
-    (input.transportState === "Connecting" ||
-      input.transportState === "Reconnecting");
+    input.transportState === "Connecting" ||
+    (input.transportState === "Connected" && !input.presenceReady) ||
+    (input.transportState === "Reconnecting" && !input.presenceReady);
 
   if (initializing) {
     presenceStatusLabel = "Connecting…";
-    connectionMessage = undefined;
-  } else if (!input.presenceReady || input.transportState === "Disconnected") {
+    connectionMessage =
+      input.transportState === "Reconnecting"
+        ? "Reconnecting to Collaboration…"
+        : undefined;
+  } else if (input.transportState === "Disconnected") {
     presenceStatusLabel = "Unavailable";
-    emptyTeamMessage = "Collaboration is temporarily unavailable.";
-    connectionMessage = "Collaboration is temporarily unavailable.";
+    emptyTeamMessage =
+      "Collaboration is temporarily unavailable. You can keep editing and publishing.";
+    connectionMessage =
+      "Collaboration is temporarily unavailable. You can keep editing and publishing.";
   } else if (input.transportState === "Reconnecting") {
     presenceStatusLabel = formatOnlineCount(onlineCount) + " online";
     connectionMessage = "Reconnecting to Collaboration…";

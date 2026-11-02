@@ -1,0 +1,36 @@
+@page "/support"
+@model UMBFY.Ecosystem.Admin.Pages.Support.IndexModel
+@{
+    ViewData["Title"] = "Support";
+}
+
+<form method="get" class="toolbar">
+    <div class="form-field"><label for="status">Status</label><input id="status" name="status" class="form-control" value="@Model.Status" /></div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+</form>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.PageData is not null)
+{
+    <div class="panel">
+        <table class="data-table">
+            <thead><tr><th>Title</th><th>Org</th><th>Status</th><th>Severity</th><th>Assignee</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.PageData.Items)
+            {
+                <tr>
+                    <td>@row.Title</td>
+                    <td>@(row.OrganizationName ?? "—")</td>
+                    <td><span class="badge badge-muted">@row.Status</span></td>
+                    <td>@(row.Severity ?? "—")</td>
+                    <td>@(row.AssignedOperatorEmail ?? "—")</td>
+                    <td><a asp-page="./Details" asp-route-id="@row.Id">Open</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

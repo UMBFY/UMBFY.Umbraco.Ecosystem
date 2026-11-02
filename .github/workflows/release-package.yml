@@ -3,9 +3,10 @@ name: Release Package
 # Publishes an extension NuGet package to nuget.org when a package-scoped tag is pushed.
 # Auth: NuGet Trusted Publishing (GitHub OIDC → short-lived API key). No NUGET_API_KEY secret.
 #
-# Canonical tag format: <Extension>/v<MAJOR>.<MINOR>.<PATCH>[ -<pre-release> ]
-# Examples: MediaOrder/v0.1.0 | Collaboration/v1.0.0 | Collaboration/v1.1.0-rc.1 | ContentGuard/v1.0.0
+# Canonical tag format: <Package>/v<MAJOR>.<MINOR>.<PATCH>[ -<pre-release> ]
+# Examples: Shared/v1.0.0 | Hub/v1.0.0-rc.1 | MediaOrder/v0.1.0 | Collaboration/v1.0.0 | ContentGuard/v1.0.0 | EnvironmentManager/v1.0.0-rc.1
 #
+# Publish order: Shared first, then Hub (optional), then dependent extensions.
 # Do not use legacy shapes such as collaboration-v1.0.0 — recreate as Collaboration/v1.0.0.
 on:
   push:
@@ -54,16 +55,22 @@ jobs:
           NAME="${BASH_REMATCH[1]}"
           VERSION="${BASH_REMATCH[2]}"
           EXPECTED_PACKAGE_ID="UMBFY.Umbraco.${NAME}"
-          EXTENSION_DIR="src/Extensions/${NAME}"
 
-          if [[ ! -d "$EXTENSION_DIR" ]]; then
-            echo "Extension folder ${EXTENSION_DIR} was not found."
+          # Shared lives under src/Shared; all other public packages live under src/Extensions/<Name>.
+          if [[ "$NAME" == "Shared" ]]; then
+            SEARCH_DIR="src/Shared"
+          else
+            SEARCH_DIR="src/Extensions/${NAME}"
+          fi
+
+          if [[ ! -d "$SEARCH_DIR" ]]; then
+            echo "Package folder ${SEARCH_DIR} was not found."
             exit 1
           fi
 
-          mapfile -t PROJECTS < <(find "$EXTENSION_DIR" -type f -name "UMBFY.Umbraco.${NAME}.csproj" ! -path '*/tests/*' ! -path '*/Tests/*' | sort)
+          mapfile -t PROJECTS < <(find "$SEARCH_DIR" -type f -name "UMBFY.Umbraco.${NAME}.csproj" ! -path '*/tests/*' ! -path '*/Tests/*' | sort)
           if [[ ${#PROJECTS[@]} -ne 1 ]]; then
-            echo "Expected exactly one packable project UMBFY.Umbraco.${NAME}.csproj under ${EXTENSION_DIR}, found ${#PROJECTS[@]}."
+            echo "Expected exactly one packable project UMBFY.Umbraco.${NAME}.csproj under ${SEARCH_DIR}, found ${#PROJECTS[@]}."
             exit 1
           fi
           PROJECT_PATH="${PROJECTS[0]}"
@@ -155,6 +162,12 @@ jobs:
 
       - name: Validate package
         run: pwsh ./scripts/Validate-Package.ps1 -Name ${{ steps.tag.outputs.name }} -Version ${{ steps.tag.outputs.version }}
+
+      - name: Validate required dependency availability
+        if: ${{ steps.tag.outputs.name != 'Shared' }}
+        run: |
+          pwsh ./scripts/Validate-ReleaseDependencies.ps1 \
+            -NupkgPath "artifacts/packages/${{ steps.tag.outputs.name }}/${{ steps.tag.outputs.nupkg_name }}"
 
       - name: Select exact package artifacts
         id: package

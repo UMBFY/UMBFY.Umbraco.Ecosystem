@@ -1,0 +1,28 @@
+@page "/finance/refund"
+@model UMBFY.Ecosystem.Admin.Pages.Finance.RefundModel
+@{
+    ViewData["Title"] = "Create refund";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.Banner))
+{
+    <div class="success-banner">@Model.Banner</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+
+<form method="post" class="form-stack">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="PaymentId" value="@Model.PaymentId" />
+    <div class="form-field">
+        <label for="AmountMinor">Amount (minor units)</label>
+        <input id="AmountMinor" name="AmountMinor" class="form-control" value="@Model.AmountMinor" />
+    </div>
+    <div class="form-field">
+        <label for="Reason">Reason</label>
+        <input id="Reason" name="Reason" class="form-control" value="@Model.Reason" />
+    </div>
+    <button type="submit" class="btn btn-primary">Create refund</button>
+</form>

@@ -1,0 +1,11 @@
+@page
+@model UMBFY.Ecosystem.Admin.Pages.ErrorModel
+@{
+    ViewData["Title"] = "Error";
+    Layout = "_AuthLayout";
+}
+<div class="auth-card">
+    <h1>Something went wrong</h1>
+    <p class="muted">An error occurred while processing your request.</p>
+    <a class="btn btn-primary" asp-page="/Dashboard/Index">Back to dashboard</a>
+</div>

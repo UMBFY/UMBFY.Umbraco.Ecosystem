@@ -1,0 +1,1746 @@
+import { css, html, nothing, customElement, state, repeat } from "@umbraco-cms/backoffice/external/lit";
+import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import {
+  createComparison,
+  fetchComparisonDetail,
+  formatRelativeUtc,
+  type ComparisonDetailDto,
+  type ComparisonDifferenceDto,
+  type ComparisonSummaryDto,
+} from "../api/comparisons.api.js";
+import {
+  fetchComparisonDependencies,
+  fetchMissingDependencies,
+  type DependencyAnalysisDto,
+  type MissingDependencyDto,
+} from "../api/dependencies.api.js";
+import { fetchComparisonImpact, type ImpactAnalysisDto, type ImpactFindingDto } from "../api/impact.api.js";
+import { createPromotionPlan, runPlanPreflight, type PreflightDto, type PromotionPlanDto } from "../api/plans.api.js";
+import {
+  approveApprovalRequest,
+  fetchExecutionEligibility,
+  fetchPlanApproval,
+  rejectApprovalRequest,
+  requestPlanApproval,
+  type ApprovalRequestDto,
+  type ExecutionEligibilityDto,
+} from "../api/approvals.api.js";
+import { executePlan, type DeploymentDto } from "../api/deployments.api.js";
+import {
+  listVerifications,
+  verifyDeployment,
+  type VerificationDto,
+} from "../api/verifications.api.js";
+import {
+  approveRecovery,
+  assessRecovery,
+  createRecoveryPlan,
+  executeRecovery,
+  requestRecoveryApproval,
+  type RecoveryApprovalDto,
+  type RecoveryAssessmentDto,
+  type RecoveryExecutionDto,
+  type RecoveryPlanDto,
+} from "../api/recovery.api.js";
+import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
+
+type StateFilter = "" | "Added" | "Modified" | "Removed" | "Conflict" | "Unchanged" | "Unknown";
+
+@customElement("umbfy-environment-manager-compare")
+export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
+  @state() private _loading = true;
+  @state() private _error = "";
+  @state() private _items: EnvironmentDto[] = [];
+  @state() private _sourceId = "";
+  @state() private _targetId = "";
+  @state() private _sourceSnapshot: SnapshotDetailDto | null = null;
+  @state() private _targetSnapshot: SnapshotDetailDto | null = null;
+  @state() private _comparing = false;
+  @state() private _summary: ComparisonSummaryDto | null = null;
+  @state() private _detail: ComparisonDetailDto | null = null;
+  @state() private _stateFilter: StateFilter = "";
+  @state() private _kindFilter = "";
+  @state() private _search = "";
+  @state() private _selected: ComparisonDifferenceDto | null = null;
+  @state() private _dependencyAnalysis: DependencyAnalysisDto | null = null;
+  @state() private _missingDependencies: MissingDependencyDto[] = [];
+  @state() private _impact: ImpactAnalysisDto | null = null;
+  @state() private _plan: PromotionPlanDto | null = null;
+  @state() private _preflight: PreflightDto | null = null;
+  @state() private _planning = false;
+  @state() private _approval: ApprovalRequestDto | null = null;
+  @state() private _eligibility: ExecutionEligibilityDto | null = null;
+  @state() private _destructiveAck = false;
+  @state() private _criticalAck = false;
+  @state() private _rejectReason = "";
+  @state() private _approving = false;
+  @state() private _deployment: DeploymentDto | null = null;
+  @state() private _executing = false;
+  @state() private _productionConfirmed = false;
+  @state() private _verification: VerificationDto | null = null;
+  @state() private _verifications: VerificationDto[] = [];
+  @state() private _verifying = false;
+  @state() private _verifyPhase = "";
+  @state() private _recoveryAssessment: RecoveryAssessmentDto | null = null;
+  @state() private _recoveryPlan: RecoveryPlanDto | null = null;
+  @state() private _recoveryApproval: RecoveryApprovalDto | null = null;
+  @state() private _recoveryExecution: RecoveryExecutionDto | null = null;
+  @state() private _recovering = false;
+  @state() private _recoveryPhase = "";
+  @state() private _recoveryDestructiveAck = false;
+  @state() private _recoveryCriticalAck = false;
+  @state() private _recoveryProductionConfirmed = false;
+
+  #abort?: AbortController;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    void this.#load();
+  }
+
+  override disconnectedCallback(): void {
+    this.#abort?.abort();
+    super.disconnectedCallback();
+  }
+
+  async #withAuth<T>(run: (getConfig: () => Promise<{ base?: string; token: () => Promise<string | undefined> }>) => Promise<T>): Promise<T> {
+    const auth = await this.getContext(UMB_AUTH_CONTEXT);
+    if (!auth) {
+      throw new Error("Missing auth context");
+    }
+    return run(async () => auth.getOpenApiConfiguration());
+  }
+
+  async #load(): Promise<void> {
+    this.#abort?.abort();
+    this.#abort = new AbortController();
+    this._loading = true;
+    this._error = "";
+    try {
+      const result = await this.#withAuth((getConfig) => fetchEnvironments(getConfig, this.#abort?.signal));
+      this._items = result.items;
+      if (!this._sourceId && result.items[0]) this._sourceId = result.items[0].id;
+      if (!this._targetId && result.items[1]) this._targetId = result.items[1].id;
+      await this.#refreshFreshness();
+    } catch {
+      this._error = this.localize.term("environmentManager_compareLoadError");
+    } finally {
+      this._loading = false;
+    }
+  }
+
+  async #refreshFreshness(): Promise<void> {
+    this._sourceSnapshot = null;
+    this._targetSnapshot = null;
+    if (this._sourceId) {
+      try {
+        this._sourceSnapshot = await this.#withAuth((getConfig) => fetchLatestSnapshot(getConfig, this._sourceId, this.#abort?.signal));
+      } catch {
+        this._sourceSnapshot = null;
+      }
+    }
+    if (this._targetId) {
+      try {
+        this._targetSnapshot = await this.#withAuth((getConfig) => fetchLatestSnapshot(getConfig, this._targetId, this.#abort?.signal));
+      } catch {
+        this._targetSnapshot = null;
+      }
+    }
+  }
+
+  async #onSourceChange(e: Event): Promise<void> {
+    this._sourceId = (e.target as HTMLSelectElement).value;
+    this._summary = null;
+    this._detail = null;
+    this._selected = null;
+    this._dependencyAnalysis = null;
+    this._missingDependencies = [];
+    this._impact = null;
+    await this.#refreshFreshness();
+  }
+
+  async #onTargetChange(e: Event): Promise<void> {
+    this._targetId = (e.target as HTMLSelectElement).value;
+    this._summary = null;
+    this._detail = null;
+    this._selected = null;
+    this._dependencyAnalysis = null;
+    this._missingDependencies = [];
+    this._impact = null;
+    await this.#refreshFreshness();
+  }
+
+  async #compare(): Promise<void> {
+    if (!this._sourceId || !this._targetId || this._sourceId === this._targetId) {
+      this._error = this.localize.term("environmentManager_compareSameEnvironment");
+      return;
+    }
+    this._comparing = true;
+    this._error = "";
+    this._selected = null;
+    this._plan = null;
+    this._preflight = null;
+    this._approval = null;
+    this._eligibility = null;
+    try {
+      const summary = await this.#withAuth((getConfig) =>
+        createComparison(
+          getConfig,
+          {
+            sourceEnvironmentId: this._sourceId,
+            targetEnvironmentId: this._targetId,
+            useLatestSuccessfulSnapshots: true,
+          },
+          this.#abort?.signal,
+        ),
+      );
+      this._summary = summary;
+      this._stateFilter = "";
+      await this.#loadDifferences();
+      await this.#loadDependencies();
+      await this.#loadImpact();
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+      this._summary = null;
+      this._detail = null;
+      this._dependencyAnalysis = null;
+      this._missingDependencies = [];
+      this._impact = null;
+      this._plan = null;
+      this._preflight = null;
+      this._approval = null;
+      this._eligibility = null;
+    } finally {
+      this._comparing = false;
+    }
+  }
+
+  async #loadDependencies(): Promise<void> {
+    if (!this._summary) return;
+    try {
+      const [analysis, missing] = await Promise.all([
+        this.#withAuth((getConfig) => fetchComparisonDependencies(getConfig, this._summary!.id, this.#abort?.signal)),
+        this.#withAuth((getConfig) => fetchMissingDependencies(getConfig, this._summary!.id, this.#abort?.signal)),
+      ]);
+      this._dependencyAnalysis = analysis;
+      this._missingDependencies = missing.items;
+    } catch {
+      this._dependencyAnalysis = null;
+      this._missingDependencies = [];
+    }
+  }
+
+  async #loadImpact(): Promise<void> {
+    if (!this._summary) return;
+    try {
+      this._impact = await this.#withAuth((getConfig) =>
+        fetchComparisonImpact(getConfig, this._summary!.id, this.#abort?.signal),
+      );
+    } catch {
+      this._impact = null;
+    }
+  }
+
+  async #createPlan(): Promise<void> {
+    if (!this._summary) return;
+    this._planning = true;
+    this._plan = null;
+    this._preflight = null;
+    this._approval = null;
+    this._eligibility = null;
+    try {
+      this._plan = await this.#withAuth((getConfig) =>
+        createPromotionPlan(getConfig, this._summary!.id, "all", [], this.#abort?.signal),
+      );
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    } finally {
+      this._planning = false;
+    }
+  }
+
+  async #runPreflight(): Promise<void> {
+    if (!this._plan) return;
+    try {
+      this._preflight = await this.#withAuth((getConfig) =>
+        runPlanPreflight(getConfig, this._plan!.id, this.#abort?.signal),
+      );
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    }
+  }
+
+  async #requestApproval(): Promise<void> {
+    if (!this._plan) return;
+    try {
+      if (!this._preflight) {
+        await this.#runPreflight();
+      }
+      this._approval = await this.#withAuth((getConfig) =>
+        requestPlanApproval(getConfig, this._plan!.id, this.#abort?.signal),
+      );
+      await this.#refreshEligibility();
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    }
+  }
+
+  async #approve(): Promise<void> {
+    if (!this._approval) return;
+    if (this._approval.destructiveAcknowledgementRequired && !this._destructiveAck) return;
+    if (this._approval.criticalAcknowledgementRequired && !this._criticalAck) return;
+    this._approving = true;
+    try {
+      this._approval = await this.#withAuth((getConfig) =>
+        approveApprovalRequest(
+          getConfig,
+          this._approval!.id,
+          {
+            destructiveAcknowledged: this._destructiveAck,
+            criticalRiskAcknowledged: this._criticalAck,
+          },
+          this.#abort?.signal,
+        ),
+      );
+      await this.#refreshEligibility();
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    } finally {
+      this._approving = false;
+    }
+  }
+
+  async #reject(): Promise<void> {
+    if (!this._approval || !this._rejectReason.trim()) return;
+    try {
+      this._approval = await this.#withAuth((getConfig) =>
+        rejectApprovalRequest(getConfig, this._approval!.id, this._rejectReason.trim(), this.#abort?.signal),
+      );
+      await this.#refreshEligibility();
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    }
+  }
+
+  async #execute(): Promise<void> {
+    if (!this._plan || this._eligibility?.status !== "Eligible") return;
+    this._executing = true;
+    this._error = "";
+    this._verification = null;
+    this._verifications = [];
+    this._verifyPhase = "";
+    this.#resetRecoveryState();
+    try {
+      this._deployment = await this.#withAuth((getConfig) =>
+        executePlan(getConfig, this._plan!.id, this._productionConfirmed, this.#abort?.signal),
+      );
+      await this.#refreshEligibility();
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    } finally {
+      this._executing = false;
+    }
+  }
+
+  async #verify(): Promise<void> {
+    if (!this._deployment) return;
+    this._verifying = true;
+    this._error = "";
+    try {
+      this._verifyPhase = this.localize.term("environmentManager_verifyPhaseCapture");
+      await Promise.resolve();
+      this._verifyPhase = this.localize.term("environmentManager_verifyPhasePlanned");
+      await Promise.resolve();
+      this._verifyPhase = this.localize.term("environmentManager_verifyPhaseUnexpected");
+      await Promise.resolve();
+      this._verifyPhase = this.localize.term("environmentManager_verifyPhaseDependencies");
+      this._verification = await this.#withAuth((getConfig) =>
+        verifyDeployment(getConfig, this._deployment!.id, this.#abort?.signal),
+      );
+      this._verifications = await this.#withAuth((getConfig) =>
+        listVerifications(getConfig, this._deployment!.id, this.#abort?.signal),
+      );
+      this._verifyPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_verifyFailed");
+      this._verifyPhase = "";
+    } finally {
+      this._verifying = false;
+    }
+  }
+
+  #resetRecoveryState(): void {
+    this._recoveryAssessment = null;
+    this._recoveryPlan = null;
+    this._recoveryApproval = null;
+    this._recoveryExecution = null;
+    this._recoveryPhase = "";
+    this._recoveryDestructiveAck = false;
+    this._recoveryCriticalAck = false;
+    this._recoveryProductionConfirmed = false;
+  }
+
+  #shouldOfferRecovery(): boolean {
+    if (!this._deployment) return false;
+    const status = this._deployment.status;
+    if (status === "PartiallyApplied" || status === "Failed") return true;
+    if (status === "Succeeded") {
+      const v = this._verification?.status;
+      return v === "Mismatch" || v === "Incomplete" || v === "Failed" || !v;
+    }
+    return true;
+  }
+
+  #recoveryEligible(status: string): boolean {
+    return status === "Eligible" || status === "EligibleWithWarnings";
+  }
+
+  async #assessRecovery(): Promise<void> {
+    if (!this._deployment) return;
+    this._recovering = true;
+    this._error = "";
+    this._recoveryPlan = null;
+    this._recoveryApproval = null;
+    this._recoveryExecution = null;
+    try {
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhaseAssess");
+      this._recoveryAssessment = await this.#withAuth((getConfig) =>
+        assessRecovery(getConfig, this._deployment!.id, this.#abort?.signal),
+      );
+      this._recoveryPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_recoveryFailed");
+      this._recoveryPhase = "";
+    } finally {
+      this._recovering = false;
+    }
+  }
+
+  async #createRecoveryPlan(): Promise<void> {
+    if (!this._recoveryAssessment || !this.#recoveryEligible(this._recoveryAssessment.status)) return;
+    this._recovering = true;
+    this._error = "";
+    try {
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhasePlan");
+      this._recoveryPlan = await this.#withAuth((getConfig) =>
+        createRecoveryPlan(getConfig, this._recoveryAssessment!.id, this.#abort?.signal),
+      );
+      this._recoveryApproval = null;
+      this._recoveryExecution = null;
+      this._recoveryPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_recoveryFailed");
+      this._recoveryPhase = "";
+    } finally {
+      this._recovering = false;
+    }
+  }
+
+  async #requestRecoveryApproval(): Promise<void> {
+    if (!this._recoveryPlan) return;
+    this._recovering = true;
+    this._error = "";
+    try {
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhaseApprove");
+      this._recoveryApproval = await this.#withAuth((getConfig) =>
+        requestRecoveryApproval(getConfig, this._recoveryPlan!.id, this.#abort?.signal),
+      );
+      this._recoveryPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_recoveryFailed");
+      this._recoveryPhase = "";
+    } finally {
+      this._recovering = false;
+    }
+  }
+
+  async #approveRecovery(): Promise<void> {
+    if (!this._recoveryApproval || this._recoveryApproval.status !== "Pending") return;
+    this._recovering = true;
+    this._error = "";
+    try {
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhaseApprove");
+      this._recoveryApproval = await this.#withAuth((getConfig) =>
+        approveRecovery(
+          getConfig,
+          this._recoveryApproval!.id,
+          {
+            destructiveAcknowledged: this._recoveryDestructiveAck,
+            criticalAcknowledged: this._recoveryCriticalAck,
+          },
+          this.#abort?.signal,
+        ),
+      );
+      this._recoveryPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_recoveryFailed");
+      this._recoveryPhase = "";
+    } finally {
+      this._recovering = false;
+    }
+  }
+
+  async #executeRecovery(): Promise<void> {
+    if (!this._recoveryPlan || this._recoveryApproval?.status !== "Approved") return;
+    this._recovering = true;
+    this._error = "";
+    try {
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhaseExecute");
+      this._recoveryExecution = await this.#withAuth((getConfig) =>
+        executeRecovery(
+          getConfig,
+          this._recoveryPlan!.id,
+          this._recoveryProductionConfirmed,
+          this.#abort?.signal,
+        ),
+      );
+      this._recoveryPhase = this.localize.term("environmentManager_recoveryPhaseVerify");
+      await Promise.resolve();
+      this._recoveryPhase = "";
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_recoveryFailed");
+      this._recoveryPhase = "";
+    } finally {
+      this._recovering = false;
+    }
+  }
+
+  #verificationStatusLabel(status: string): string {
+    switch (status) {
+      case "Verified":
+        return this.localize.term("environmentManager_verifyStatusVerified");
+      case "VerifiedWithWarnings":
+        return this.localize.term("environmentManager_verifyStatusWarnings");
+      case "Mismatch":
+        return this.localize.term("environmentManager_verifyStatusMismatch");
+      case "Incomplete":
+        return this.localize.term("environmentManager_verifyStatusIncomplete");
+      case "Failed":
+        return this.localize.term("environmentManager_verifyStatusFailed");
+      default:
+        return status;
+    }
+  }
+
+  #recoveryExecutionStatusLabel(status: string): string {
+    switch (status) {
+      case "Restored":
+        return this.localize.term("environmentManager_recoveryStatusRestored");
+      case "PartiallyRestored":
+        return this.localize.term("environmentManager_recoveryStatusPartial");
+      case "Failed":
+        return this.localize.term("environmentManager_recoveryStatusFailed");
+      default:
+        return status;
+    }
+  }
+
+  async #refreshEligibility(): Promise<void> {
+    if (!this._plan) return;
+    try {
+      this._eligibility = await this.#withAuth((getConfig) =>
+        fetchExecutionEligibility(getConfig, this._plan!.id, this.#abort?.signal),
+      );
+      this._approval = await this.#withAuth((getConfig) =>
+        fetchPlanApproval(getConfig, this._plan!.id, this.#abort?.signal),
+      );
+    } catch {
+      // optional
+    }
+  }
+
+  #findingFor(d: ComparisonDifferenceDto): ImpactFindingDto | undefined {
+    return this._impact?.findings.find((f) => f.differenceStableKey === d.stableKey && f.differenceState === d.state);
+  }
+
+  async #loadDifferences(): Promise<void> {
+    if (!this._summary) return;
+    this._detail = await this.#withAuth((getConfig) =>
+      fetchComparisonDetail(
+        getConfig,
+        this._summary!.id,
+        {
+          state: this._stateFilter || undefined,
+          kind: this._kindFilter || undefined,
+          search: this._search || undefined,
+          skip: 0,
+          take: 100,
+        },
+        this.#abort?.signal,
+      ),
+    );
+  }
+
+  async #onFilterChange(): Promise<void> {
+    try {
+      await this.#loadDifferences();
+    } catch (err) {
+      this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
+    }
+  }
+
+  #envName(id: string): string {
+    return this._items.find((i) => i.id === id)?.name ?? id;
+  }
+
+  #stateLabel(state: string): string {
+    switch (state) {
+      case "Added":
+        return "+";
+      case "Removed":
+        return "−";
+      case "Modified":
+        return "~";
+      case "Conflict":
+        return "!";
+      case "Unchanged":
+        return "=";
+      default:
+        return "?";
+    }
+  }
+
+  override render() {
+    if (this._loading) {
+      return html`<p>${this.localize.term("environmentManager_compareLoading")}</p>`;
+    }
+
+    return html`
+      <section class="shell">
+        <header>
+          <h1>${this.localize.term("environmentManager_compareTitle")}</h1>
+          <p>${this.localize.term("environmentManager_compareSubtitle")}</p>
+          <p class="readonly">${this.localize.term("environmentManager_compareReadOnly")}</p>
+        </header>
+
+        <div class="selectors">
+          <label>
+            <span>${this.localize.term("environmentManager_compareSource")}</span>
+            <select .value=${this._sourceId} @change=${this.#onSourceChange}>
+              ${repeat(
+                this._items,
+                (e) => e.id,
+                (e) => html`<option value=${e.id}>${e.name}</option>`,
+              )}
+            </select>
+            <small>
+              ${this._sourceSnapshot
+                ? html`${this.localize.term("environmentManager_compareSnapshotFreshness")}:
+                  ${formatRelativeUtc(this._sourceSnapshot.capturedUtc)}`
+                : this.localize.term("environmentManager_snapshotNone")}
+            </small>
+          </label>
+
+          <div class="arrow" aria-hidden="true">→</div>
+
+          <label>
+            <span>${this.localize.term("environmentManager_compareTarget")}</span>
+            <select .value=${this._targetId} @change=${this.#onTargetChange}>
+              ${repeat(
+                this._items,
+                (e) => e.id,
+                (e) => html`<option value=${e.id}>${e.name}</option>`,
+              )}
+            </select>
+            <small>
+              ${this._targetSnapshot
+                ? html`${this.localize.term("environmentManager_compareSnapshotFreshness")}:
+                  ${formatRelativeUtc(this._targetSnapshot.capturedUtc)}`
+                : this.localize.term("environmentManager_snapshotNone")}
+            </small>
+          </label>
+        </div>
+
+        <div class="actions">
+          <uui-button
+            look="primary"
+            label=${this.localize.term("environmentManager_compareAction")}
+            ?disabled=${this._comparing || !this._sourceId || !this._targetId}
+            @click=${() => void this.#compare()}
+          ></uui-button>
+        </div>
+
+        ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
+
+        ${this._summary
+          ? html`
+              <section class="results" aria-live="polite">
+                <h2>
+                  ${this.#envName(this._summary.sourceEnvironmentId)} → ${this.#envName(this._summary.targetEnvironmentId)}
+                </h2>
+                <ul class="summary" aria-label=${this.localize.term("environmentManager_compareSummary")}>
+                  <li><span class="badge added" aria-label="Added">+</span> Added ${this._summary.added}</li>
+                  <li><span class="badge modified" aria-label="Modified">~</span> Modified ${this._summary.modified}</li>
+                  <li><span class="badge removed" aria-label="Removed">−</span> Removed ${this._summary.removed}</li>
+                  <li><span class="badge conflict" aria-label="Conflict">!</span> Conflicts ${this._summary.conflict}</li>
+                  <li><span class="badge unchanged" aria-label="Unchanged">=</span> Unchanged ${this._summary.unchanged}</li>
+                </ul>
+
+                ${this._impact
+                  ? html`
+                      <div class="impact-summary" aria-label=${this.localize.term("environmentManager_impactSummary")}>
+                        <p>
+                          <strong>${this.localize.term("environmentManager_impactOverallRisk")}:</strong>
+                          ${this._impact.summary.overallRisk}
+                          · ${this.localize.term("environmentManager_impactPlanning")}:
+                          ${this._impact.summary.planningReadiness}
+                        </p>
+                        <ul>
+                          <li>Blocking ${this._impact.summary.blocking}</li>
+                          <li>Critical ${this._impact.summary.critical}</li>
+                          <li>High ${this._impact.summary.high}</li>
+                          <li>Medium ${this._impact.summary.medium}</li>
+                          <li>Low ${this._impact.summary.low}</li>
+                          <li>Info ${this._impact.summary.info}</li>
+                        </ul>
+                        ${this._impact.summary.planningReadiness === "Blocked"
+                          ? html`<p class="error" role="alert">${this.localize.term("environmentManager_planBlocked")}</p>`
+                          : html`
+                              <uui-button
+                                look="secondary"
+                                label=${this.localize.term("environmentManager_planCreate")}
+                                ?disabled=${this._planning}
+                                @click=${() => void this.#createPlan()}
+                              ></uui-button>
+                            `}
+                      </div>
+                    `
+                  : nothing}
+
+                ${this._plan
+                  ? html`
+                      <div class="plan-summary" aria-label=${this.localize.term("environmentManager_planTitle")}>
+                        <h3>${this.localize.term("environmentManager_planTitle")}</h3>
+                        <p>
+                          ${this.localize.term("environmentManager_planStatus")}: ${this._plan.status}
+                          · ${this.localize.term("environmentManager_planSteps")}: ${this._plan.summary.totalSteps}
+                          · Risk: ${this._plan.summary.overallRisk}
+                        </p>
+                        <p class="readonly">${this.localize.term("environmentManager_planNoDeploy")}</p>
+                        ${this._plan.status === "Stale"
+                          ? html`<p class="error" role="alert">${this.localize.term("environmentManager_planStale")}</p>`
+                          : nothing}
+                        <ol>
+                          ${repeat(
+                            this._plan.steps,
+                            (s) => s.id,
+                            (s) => html`
+                              <li>
+                                <strong>${s.operation}</strong> ${s.displayName}
+                                · Risk ${s.riskLevel}
+                                ${s.destructive ? " · DESTRUCTIVE" : ""}
+                                <br />
+                                <small>
+                                  ${s.selectionReason === "UserSelected" || s.selectionReason === "FullComparison"
+                                    ? this.localize.term("environmentManager_planSelectedByYou")
+                                    : this.localize.term("environmentManager_planRequiredDependency")}
+                                </small>
+                              </li>
+                            `,
+                          )}
+                        </ol>
+                        <uui-button
+                          look="secondary"
+                          label=${this.localize.term("environmentManager_planPreflight")}
+                          @click=${() => void this.#runPreflight()}
+                        ></uui-button>
+                        ${this._preflight
+                          ? html`
+                              <ul>
+                                ${repeat(
+                                  this._preflight.checks,
+                                  (c) => c.code,
+                                  (c) => html`<li>${c.name}: ${c.status}</li>`,
+                                )}
+                              </ul>
+                              <p>Preflight: ${this._preflight.status}</p>
+                            `
+                          : nothing}
+                        <div class="approval-panel" aria-label=${this.localize.term("environmentManager_approvalTitle")}>
+                          <h4>${this.localize.term("environmentManager_approvalTitle")}</h4>
+                          <p class="readonly">${this.localize.term("environmentManager_approvalNoExecute")}</p>
+                          ${!this._approval
+                            ? html`
+                                <uui-button
+                                  look="primary"
+                                  label=${this.localize.term("environmentManager_approvalRequest")}
+                                  ?disabled=${this._plan.status === "Blocked" || this._plan.status === "Stale"}
+                                  @click=${() => void this.#requestApproval()}
+                                ></uui-button>
+                              `
+                            : html`
+                                <p>
+                                  <strong>${this._approval.status}</strong>
+                                  · ${this.localize.term("environmentManager_approvalFingerprint")}:
+                                  <code>${this._approval.planFingerprint.slice(0, 16)}…</code>
+                                </p>
+                                <p>
+                                  ${this._approval.receivedApprovals}/${this._approval.requiredApprovals}
+                                  · Risk ${this._approval.overallRisk}
+                                  · Destructive ${this._approval.destructiveSteps}
+                                </p>
+                                ${this._approval.status === "Invalidated"
+                                  ? html`<p class="error" role="alert">
+                                      ${this.localize.term("environmentManager_approvalInvalidated")}
+                                      ${this._approval.invalidationReason
+                                        ? html` — ${this._approval.invalidationReason}`
+                                        : nothing}
+                                    </p>`
+                                  : nothing}
+                                ${this._approval.status === "Pending"
+                                  ? html`
+                                      ${this._approval.destructiveAcknowledgementRequired
+                                        ? html`<label>
+                                            <input
+                                              type="checkbox"
+                                              .checked=${this._destructiveAck}
+                                              @change=${(e: Event) => {
+                                                this._destructiveAck = (e.target as HTMLInputElement).checked;
+                                              }}
+                                            />
+                                            ${this.localize.term("environmentManager_approvalDestructiveAck")}
+                                          </label>`
+                                        : nothing}
+                                      ${this._approval.criticalAcknowledgementRequired
+                                        ? html`<label>
+                                            <input
+                                              type="checkbox"
+                                              .checked=${this._criticalAck}
+                                              @change=${(e: Event) => {
+                                                this._criticalAck = (e.target as HTMLInputElement).checked;
+                                              }}
+                                            />
+                                            ${this.localize.term("environmentManager_approvalCriticalAck")}
+                                          </label>`
+                                        : nothing}
+                                      <uui-button
+                                        look="primary"
+                                        label=${this.localize.term("environmentManager_approvalApprove")}
+                                        ?disabled=${this._approving ||
+                                        (this._approval.destructiveAcknowledgementRequired && !this._destructiveAck) ||
+                                        (this._approval.criticalAcknowledgementRequired && !this._criticalAck)}
+                                        @click=${() => void this.#approve()}
+                                      ></uui-button>
+                                      <label>
+                                        ${this.localize.term("environmentManager_approvalRejectReason")}
+                                        <input
+                                          type="text"
+                                          .value=${this._rejectReason}
+                                          @input=${(e: Event) => {
+                                            this._rejectReason = (e.target as HTMLInputElement).value;
+                                          }}
+                                        />
+                                      </label>
+                                      <uui-button
+                                        look="secondary"
+                                        label=${this.localize.term("environmentManager_approvalReject")}
+                                        ?disabled=${!this._rejectReason.trim()}
+                                        @click=${() => void this.#reject()}
+                                      ></uui-button>
+                                    `
+                                  : nothing}
+                                <h5>${this.localize.term("environmentManager_approvalHistory")}</h5>
+                                <ul>
+                                  ${repeat(
+                                    this._approval.events,
+                                    (e) => e.id,
+                                    (e) => html`<li>${e.kind} — ${e.actor}${e.reason ? `: ${e.reason}` : ""}</li>`,
+                                  )}
+                                </ul>
+                              `}
+                          ${this._eligibility
+                            ? html`<p>
+                                ${this.localize.term("environmentManager_approvalEligibility")}:
+                                <strong>${this._eligibility.status}</strong>
+                              </p>`
+                            : nothing}
+                          ${this._eligibility?.status === "Eligible"
+                            ? html`
+                                <div class="execute-panel">
+                                  <h4>${this.localize.term("environmentManager_executeTitle")}</h4>
+                                  <p class="readonly">${this.localize.term("environmentManager_executeNoRollback")}</p>
+                                  <label>
+                                    <input
+                                      type="checkbox"
+                                      .checked=${this._productionConfirmed}
+                                      @change=${(e: Event) => {
+                                        this._productionConfirmed = (e.target as HTMLInputElement).checked;
+                                      }}
+                                    />
+                                    ${this.localize.term("environmentManager_executeConfirmProduction")}
+                                  </label>
+                                  <uui-button
+                                    look="primary"
+                                    label=${this.localize.term("environmentManager_executeAction")}
+                                    ?disabled=${this._executing}
+                                    @click=${() => void this.#execute()}
+                                  ></uui-button>
+                                </div>
+                              `
+                            : nothing}
+                          ${this._deployment
+                            ? html`
+                                <div class="deployment-panel">
+                                  <p>
+                                    <strong
+                                      >${this._deployment.status === "Succeeded"
+                                        ? this.localize.term("environmentManager_executeSucceeded")
+                                        : this._deployment.status === "PartiallyApplied"
+                                          ? this.localize.term("environmentManager_executePartial")
+                                          : this._deployment.status === "Failed"
+                                            ? this.localize.term("environmentManager_executeFailed")
+                                            : this._deployment.status}</strong
+                                    >
+                                    · ${this._deployment.succeededSteps}/${this._deployment.totalSteps}
+                                  </p>
+                                  <ul>
+                                    ${repeat(
+                                      this._deployment.steps,
+                                      (s) => s.id,
+                                      (s) => html`<li>${s.sequence}. ${s.status} ${s.operation} ${s.displayName}</li>`,
+                                    )}
+                                  </ul>
+                                  ${this._deployment.failureMessage
+                                    ? html`<p class="error">${this._deployment.failureMessage}</p>`
+                                    : nothing}
+                                  <div class="verify-panel">
+                                    <h4>${this.localize.term("environmentManager_verifyTitle")}</h4>
+                                    <p class="readonly">${this.localize.term("environmentManager_verifyNoRepair")}</p>
+                                    <p class="readonly">${this.localize.term("environmentManager_verifyIndependent")}</p>
+                                    <uui-button
+                                      look="secondary"
+                                      label=${this._verification
+                                        ? this.localize.term("environmentManager_verifyAgain")
+                                        : this.localize.term("environmentManager_verifyAction")}
+                                      ?disabled=${this._verifying}
+                                      @click=${() => void this.#verify()}
+                                    ></uui-button>
+                                    ${this._verifying && this._verifyPhase
+                                      ? html`<p class="meta">${this._verifyPhase}</p>`
+                                      : nothing}
+                                    ${this._verification
+                                      ? html`
+                                          <div class="verify-result">
+                                            <p>
+                                              <strong>${this.#verificationStatusLabel(this._verification.status)}</strong>
+                                              · ${this._verification.summary.matched}/${this._verification.summary.totalPlannedSteps}
+                                              ${this.localize.term("environmentManager_verifyMatched")}
+                                            </p>
+                                            <ul>
+                                              <li>
+                                                ${this.localize.term("environmentManager_verifyMismatched")}:
+                                                ${this._verification.summary.mismatched}
+                                              </li>
+                                              <li>
+                                                ${this.localize.term("environmentManager_verifyUnexpected")}:
+                                                ${this._verification.summary.unexpectedAdded +
+                                                this._verification.summary.unexpectedModified +
+                                                this._verification.summary.unexpectedRemoved}
+                                              </li>
+                                              <li>
+                                                ${this.localize.term("environmentManager_verifyDependencies")}:
+                                                ${this._verification.summary.dependencyIssues}
+                                              </li>
+                                              <li>
+                                                ${this.localize.term("environmentManager_verifyNotExecuted")}:
+                                                ${this._verification.summary.notExecuted}
+                                              </li>
+                                            </ul>
+                                            ${this._verification.unexpectedChanges?.length
+                                              ? html`
+                                                  <p>
+                                                    <strong
+                                                      >${this.localize.term("environmentManager_verifyUnexpectedChanges")}</strong
+                                                    >
+                                                  </p>
+                                                  <ul>
+                                                    ${repeat(
+                                                      this._verification.unexpectedChanges,
+                                                      (u) => `${u.kind}:${u.identity}`,
+                                                      (u) => html`<li>${u.kind} ${u.displayName}</li>`,
+                                                    )}
+                                                  </ul>
+                                                `
+                                              : nothing}
+                                            ${this._verification.findings?.length
+                                              ? html`
+                                                  <p>
+                                                    <strong>${this.localize.term("environmentManager_verifyFindings")}</strong>
+                                                  </p>
+                                                  <ul>
+                                                    ${repeat(
+                                                      this._verification.findings,
+                                                      (f) => `${f.code}:${f.identity ?? ""}:${f.message}`,
+                                                      (f) => html`<li><code>${f.code}</code> ${f.message}</li>`,
+                                                    )}
+                                                  </ul>
+                                                `
+                                              : nothing}
+                                            ${this._verification.failureMessage
+                                              ? html`<p class="error">${this._verification.failureMessage}</p>`
+                                              : nothing}
+                                            ${this._verifications.length
+                                              ? html`
+                                                  <p>
+                                                    <strong>${this.localize.term("environmentManager_verifyHistory")}</strong>
+                                                  </p>
+                                                  <ul>
+                                                    ${repeat(
+                                                      this._verifications,
+                                                      (v) => v.id,
+                                                      (v) =>
+                                                        html`<li>
+                                                          ${this.#verificationStatusLabel(v.status)} ·
+                                                          ${formatRelativeUtc(v.startedUtc)} ·
+                                                          ${v.summary.matched}/${v.summary.totalPlannedSteps}
+                                                        </li>`,
+                                                    )}
+                                                  </ul>
+                                                `
+                                              : nothing}
+                                          </div>
+                                        `
+                                      : nothing}
+                                  </div>
+                                  ${this.#shouldOfferRecovery()
+                                    ? html`
+                                        <div class="recovery-panel">
+                                          <h4>${this.localize.term("environmentManager_recoveryTitle")}</h4>
+                                          <p class="readonly">${this.localize.term("environmentManager_recoveryManagedOnly")}</p>
+                                          <uui-button
+                                            look="secondary"
+                                            label=${this.localize.term("environmentManager_recoveryAssess")}
+                                            ?disabled=${this._recovering}
+                                            @click=${() => void this.#assessRecovery()}
+                                          ></uui-button>
+                                          ${this._recovering && this._recoveryPhase
+                                            ? html`<p class="meta">${this._recoveryPhase}</p>`
+                                            : nothing}
+                                          ${this._recoveryAssessment
+                                            ? html`
+                                                <div class="recovery-result">
+                                                  <p>
+                                                    <strong>${this._recoveryAssessment.status}</strong>
+                                                    · ${this.localize.term("environmentManager_recoveryReadiness")}
+                                                  </p>
+                                                  <ul>
+                                                    <li>
+                                                      ${this.localize.term("environmentManager_recoveryApplied")}:
+                                                      ${this._recoveryAssessment.summary.appliedCount}
+                                                    </li>
+                                                    <li>
+                                                      ${this.localize.term("environmentManager_recoveryUnapplied")}:
+                                                      ${this._recoveryAssessment.summary.unappliedCount}
+                                                    </li>
+                                                    <li>
+                                                      ${this.localize.term("environmentManager_recoverySubsequent")}:
+                                                      ${this._recoveryAssessment.summary.subsequentCount}
+                                                    </li>
+                                                    <li>
+                                                      ${this.localize.term("environmentManager_recoveryConflicts")}:
+                                                      ${this._recoveryAssessment.summary.conflictCount}
+                                                    </li>
+                                                  </ul>
+                                                  ${this._recoveryAssessment.findings?.length
+                                                    ? html`
+                                                        <p>
+                                                          <strong
+                                                            >${this.localize.term("environmentManager_recoveryFindings")}</strong
+                                                          >
+                                                        </p>
+                                                        <ul>
+                                                          ${repeat(
+                                                            this._recoveryAssessment.findings,
+                                                            (f) => `${f.code}:${f.identity ?? ""}:${f.message}`,
+                                                            (f) => html`<li><code>${f.code}</code> ${f.message}</li>`,
+                                                          )}
+                                                        </ul>
+                                                      `
+                                                    : nothing}
+                                                  ${this._recoveryAssessment.status === "Blocked"
+                                                    ? html`<p class="error">
+                                                        ${this.localize.term("environmentManager_recoveryBlocked")}
+                                                      </p>`
+                                                    : nothing}
+                                                  ${this.#recoveryEligible(this._recoveryAssessment.status)
+                                                    ? html`
+                                                        <uui-button
+                                                          look="secondary"
+                                                          label=${this.localize.term("environmentManager_recoveryCreatePlan")}
+                                                          ?disabled=${this._recovering}
+                                                          @click=${() => void this.#createRecoveryPlan()}
+                                                        ></uui-button>
+                                                      `
+                                                    : nothing}
+                                                </div>
+                                              `
+                                            : nothing}
+                                          ${this._recoveryPlan
+                                            ? html`
+                                                <div class="recovery-plan">
+                                                  <p>
+                                                    <strong>${this._recoveryPlan.status}</strong>
+                                                    · ${this.localize.term("environmentManager_recoveryRisk")}:
+                                                    ${this._recoveryPlan.riskLevel}
+                                                    · ${this._recoveryPlan.stepCount}
+                                                    ${this.localize.term("environmentManager_recoverySteps")}
+                                                  </p>
+                                                  <ul>
+                                                    ${repeat(
+                                                      this._recoveryPlan.steps ?? [],
+                                                      (s) => s.id,
+                                                      (s) =>
+                                                        html`<li>
+                                                          ${s.sequence}. ${s.operation} ${s.displayName}
+                                                          ${s.blockedReason ? html` — ${s.blockedReason}` : nothing}
+                                                        </li>`,
+                                                    )}
+                                                  </ul>
+                                                  ${this._recoveryPlan.status !== "Blocked"
+                                                    ? html`
+                                                        <uui-button
+                                                          look="secondary"
+                                                          label=${this.localize.term(
+                                                            "environmentManager_recoveryRequestApproval",
+                                                          )}
+                                                          ?disabled=${this._recovering}
+                                                          @click=${() => void this.#requestRecoveryApproval()}
+                                                        ></uui-button>
+                                                      `
+                                                    : nothing}
+                                                </div>
+                                              `
+                                            : nothing}
+                                          ${this._recoveryApproval
+                                            ? html`
+                                                <div class="recovery-approval">
+                                                  <p>
+                                                    <strong>${this._recoveryApproval.status}</strong>
+                                                  </p>
+                                                  ${this._recoveryApproval.status === "Pending"
+                                                    ? html`
+                                                        ${this._recoveryPlan?.destructive
+                                                          ? html`
+                                                              <label>
+                                                                <input
+                                                                  type="checkbox"
+                                                                  .checked=${this._recoveryDestructiveAck}
+                                                                  @change=${(e: Event) => {
+                                                                    this._recoveryDestructiveAck = (
+                                                                      e.target as HTMLInputElement
+                                                                    ).checked;
+                                                                  }}
+                                                                />
+                                                                ${this.localize.term(
+                                                                  "environmentManager_recoveryDestructiveAck",
+                                                                )}
+                                                              </label>
+                                                            `
+                                                          : nothing}
+                                                        ${this._recoveryPlan?.riskLevel === "Critical" ||
+                                                        this._recoveryPlan?.riskLevel === "High"
+                                                          ? html`
+                                                              <label>
+                                                                <input
+                                                                  type="checkbox"
+                                                                  .checked=${this._recoveryCriticalAck}
+                                                                  @change=${(e: Event) => {
+                                                                    this._recoveryCriticalAck = (
+                                                                      e.target as HTMLInputElement
+                                                                    ).checked;
+                                                                  }}
+                                                                />
+                                                                ${this.localize.term(
+                                                                  "environmentManager_recoveryCriticalAck",
+                                                                )}
+                                                              </label>
+                                                            `
+                                                          : nothing}
+                                                        <uui-button
+                                                          look="primary"
+                                                          label=${this.localize.term("environmentManager_recoveryApprove")}
+                                                          ?disabled=${this._recovering}
+                                                          @click=${() => void this.#approveRecovery()}
+                                                        ></uui-button>
+                                                      `
+                                                    : nothing}
+                                                  ${this._recoveryApproval.status === "Approved"
+                                                    ? html`
+                                                        <label>
+                                                          <input
+                                                            type="checkbox"
+                                                            .checked=${this._recoveryProductionConfirmed}
+                                                            @change=${(e: Event) => {
+                                                              this._recoveryProductionConfirmed = (
+                                                                e.target as HTMLInputElement
+                                                              ).checked;
+                                                            }}
+                                                          />
+                                                          ${this.localize.term(
+                                                            "environmentManager_recoveryConfirmProduction",
+                                                          )}
+                                                        </label>
+                                                        <uui-button
+                                                          look="primary"
+                                                          label=${this.localize.term("environmentManager_recoveryExecute")}
+                                                          ?disabled=${this._recovering}
+                                                          @click=${() => void this.#executeRecovery()}
+                                                        ></uui-button>
+                                                      `
+                                                    : nothing}
+                                                </div>
+                                              `
+                                            : nothing}
+                                          ${this._recoveryExecution
+                                            ? html`
+                                                <div class="recovery-execution">
+                                                  <p>
+                                                    <strong
+                                                      >${this.#recoveryExecutionStatusLabel(
+                                                        this._recoveryExecution.status,
+                                                      )}</strong
+                                                    >
+                                                    · ${this._recoveryExecution.succeededSteps}
+                                                    ${this.localize.term("environmentManager_verifyMatched")}
+                                                    ${this._recoveryExecution.status === "Restored"
+                                                      ? html` ·
+                                                        ${this.localize.term("environmentManager_recoveryStatusVerified")}`
+                                                      : nothing}
+                                                  </p>
+                                                  <ul>
+                                                    ${repeat(
+                                                      this._recoveryExecution.steps ?? [],
+                                                      (s) => s.id,
+                                                      (s) =>
+                                                        html`<li>
+                                                          ${s.sequence}. ${s.status} ${s.operation} ${s.displayName}
+                                                        </li>`,
+                                                    )}
+                                                  </ul>
+                                                  ${this._recoveryExecution.failureMessage
+                                                    ? html`<p class="error">${this._recoveryExecution.failureMessage}</p>`
+                                                    : nothing}
+                                                </div>
+                                              `
+                                            : nothing}
+                                        </div>
+                                      `
+                                    : nothing}
+                                </div>
+                              `
+                            : nothing}
+                        </div>
+                      </div>
+                    `
+                  : nothing}
+
+                <div class="filters">
+                  <select
+                    .value=${this._stateFilter}
+                    @change=${(e: Event) => {
+                      this._stateFilter = (e.target as HTMLSelectElement).value as StateFilter;
+                      void this.#onFilterChange();
+                    }}
+                  >
+                    <option value="">${this.localize.term("environmentManager_compareFilterAll")}</option>
+                    <option value="Added">Added</option>
+                    <option value="Modified">Modified</option>
+                    <option value="Removed">Removed</option>
+                    <option value="Conflict">Conflicts</option>
+                    <option value="Unchanged">Unchanged</option>
+                    <option value="Unknown">Unknown</option>
+                  </select>
+                  <select
+                    .value=${this._kindFilter}
+                    @change=${(e: Event) => {
+                      this._kindFilter = (e.target as HTMLSelectElement).value;
+                      void this.#onFilterChange();
+                    }}
+                  >
+                    <option value="">${this.localize.term("environmentManager_snapshotFilterAll")}</option>
+                    <option value="DocumentType">Document Types</option>
+                    <option value="ElementType">Element Types</option>
+                    <option value="Composition">Compositions</option>
+                    <option value="DataType">Data Types</option>
+                    <option value="Template">Templates</option>
+                    <option value="DictionaryItem">Dictionary Items</option>
+                    <option value="Language">Languages</option>
+                    <option value="Domain">Domains</option>
+                  </select>
+                  <input
+                    type="search"
+                    placeholder=${this.localize.term("environmentManager_compareSearch")}
+                    .value=${this._search}
+                    @change=${(e: Event) => {
+                      this._search = (e.target as HTMLInputElement).value;
+                      void this.#onFilterChange();
+                    }}
+                  />
+                </div>
+
+                <div class="split">
+                  <ul class="diff-list">
+                    ${repeat(
+                      this._detail?.differences ?? [],
+                      (d) => `${d.kind}:${d.stableKey}`,
+                      (d) => {
+                        const finding = this.#findingFor(d);
+                        return html`
+                        <li>
+                          <button
+                            type="button"
+                            class=${this._selected?.stableKey === d.stableKey && this._selected?.kind === d.kind ? "active" : ""}
+                            @click=${() => {
+                              this._selected = d;
+                            }}
+                          >
+                            <span class="badge ${d.state.toLowerCase()}" aria-label=${d.state}>${this.#stateLabel(d.state)}</span>
+                            ${finding
+                              ? html`<span class="risk ${finding.riskLevel.toLowerCase()}" aria-label=${finding.riskLevel}
+                                  >${finding.riskLevel}${finding.blocksAutomaticPlanning ? " · BLOCKING" : ""}</span
+                                >`
+                              : nothing}
+                            <span class="kind">${d.kind}</span>
+                            <strong>${d.name}</strong>
+                          </button>
+                        </li>
+                      `;
+                      },
+                    )}
+                  </ul>
+
+                  <aside class="detail">
+                    ${this._selected ? this.#renderDetail(this._selected) : html`<p>${this.localize.term("environmentManager_compareSelectItem")}</p>`}
+                  </aside>
+                </div>
+              </section>
+            `
+          : nothing}
+      </section>
+    `;
+  }
+
+  #renderDetail(d: ComparisonDifferenceDto) {
+    const finding = this.#findingFor(d);
+    const itemMissing = this._missingDependencies.filter(
+      (m) => m.requiredByStableKey === d.stableKey || m.missingStableKey === d.stableKey,
+    );
+    const ambiguous = (this._dependencyAnalysis?.ambiguousDependencies ?? []).filter(
+      (e) => e.fromStableKey === d.stableKey || e.toStableKey === d.stableKey,
+    );
+    const cycles = (this._dependencyAnalysis?.cycles ?? []).filter((c) => c.path.includes(d.stableKey));
+
+    return html`
+      <h3>${d.name}</h3>
+      <p><span class="badge ${d.state.toLowerCase()}" aria-label=${d.state}>${this.#stateLabel(d.state)}</span> ${d.kind} · ${d.state}</p>
+      <p class="meta">Match: ${d.matchConfidence}${d.logicalIdentity ? html` · Logical: ${d.logicalIdentity}` : nothing}</p>
+      ${d.summary ? html`<p>${d.summary}</p>` : nothing}
+      ${d.state === "Added"
+        ? html`<p>${this.localize.term("environmentManager_compareAddedDetail")}</p>`
+        : nothing}
+      ${d.state === "Removed"
+        ? html`<p>${this.localize.term("environmentManager_compareRemovedDetail")}</p>`
+        : nothing}
+      ${d.conflict
+        ? html`
+            <div class="conflict" role="alert">
+              <strong>${this.localize.term("environmentManager_compareConflict")}</strong>
+              <p>${d.conflict.message}</p>
+              <p>Code: ${d.conflict.code}</p>
+              <ul>
+                ${repeat(
+                  d.conflict.candidateIdentities,
+                  (c) => c,
+                  (c) => html`<li><code>${c}</code></li>`,
+                )}
+              </ul>
+            </div>
+          `
+        : nothing}
+      ${d.fieldDifferences.length
+        ? html`
+            <table>
+              <thead>
+                <tr>
+                  <th>Path</th>
+                  <th>Change</th>
+                  <th>Source</th>
+                  <th>Target</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${repeat(
+                  d.fieldDifferences,
+                  (f) => f.path,
+                  (f) => html`
+                    <tr>
+                      <td><code>${f.path}</code></td>
+                      <td>${f.changeType}</td>
+                      <td><code>${f.sourceValue ?? "null"}</code></td>
+                      <td><code>${f.targetValue ?? "null"}</code></td>
+                    </tr>
+                  `,
+                )}
+              </tbody>
+            </table>
+          `
+        : nothing}
+
+      ${finding
+        ? html`
+            <section class="impact-detail">
+              <h4>${this.localize.term("environmentManager_impactTitle")}</h4>
+              <p>
+                <strong>${finding.riskLevel}</strong> · ${finding.riskScore}/100 · ${finding.changeNature}
+                ${finding.blocksAutomaticPlanning
+                  ? html` · <span class="blocking">${this.localize.term("environmentManager_impactBlocking")}</span>`
+                  : nothing}
+              </p>
+              <p class="meta">
+                ${this.localize.term("environmentManager_impactBlastRadius")}:
+                ${finding.directDependentCount} direct · ${finding.transitiveDependentCount} transitive
+              </p>
+              ${finding.directDependents.length
+                ? html`
+                    <p><strong>${this.localize.term("environmentManager_impactDirectDependents")}</strong></p>
+                    <ul>
+                      ${repeat(
+                        finding.directDependents,
+                        (x) => x,
+                        (x) => html`<li><code>${x}</code></li>`,
+                      )}
+                    </ul>
+                  `
+                : nothing}
+              ${finding.transitiveDependents.length
+                ? html`
+                    <p><strong>${this.localize.term("environmentManager_impactTransitiveDependents")}</strong></p>
+                    <ul>
+                      ${repeat(
+                        finding.transitiveDependents.slice(0, 20),
+                        (x) => x,
+                        (x) => html`<li><code>${x}</code></li>`,
+                      )}
+                    </ul>
+                  `
+                : nothing}
+              ${finding.destructiveChanges.length
+                ? html`
+                    <div class="destructive" role="status">
+                      <strong>${this.localize.term("environmentManager_impactDestructive")}</strong>
+                      <ul>
+                        ${repeat(
+                          finding.destructiveChanges,
+                          (x) => `${x.code}:${x.evidencePath ?? ""}`,
+                          (x) => html`<li>${x.description}${x.evidencePath ? html` · <code>${x.evidencePath}</code>` : nothing}</li>`,
+                        )}
+                      </ul>
+                    </div>
+                  `
+                : nothing}
+              <p><strong>${this.localize.term("environmentManager_impactBreakdown")}</strong></p>
+              <ul class="factors">
+                ${repeat(
+                  finding.riskFactors,
+                  (f) => `${f.code}:${f.message}`,
+                  (f) => html`<li>+${f.contribution} ${f.message}</li>`,
+                )}
+              </ul>
+            </section>
+          `
+        : nothing}
+
+      <section class="deps">
+        <h4>${this.localize.term("environmentManager_dependenciesTitle")}</h4>
+        ${this._dependencyAnalysis
+          ? html`<p class="meta">
+              ${this.localize.term("environmentManager_dependenciesSummary")}:
+              ${this._dependencyAnalysis.summary.nodes} nodes ·
+              ${this._dependencyAnalysis.summary.edges} edges ·
+              ${this._dependencyAnalysis.summary.missing} missing ·
+              ${this._dependencyAnalysis.summary.cycles} cycles
+            </p>`
+          : html`<p class="meta">${this.localize.term("environmentManager_dependenciesUnavailable")}</p>`}
+
+        ${itemMissing.length
+          ? html`
+              <div class="missing" role="alert">
+                <strong>${this.localize.term("environmentManager_dependenciesMissing")}</strong>
+                <ul>
+                  ${repeat(
+                    itemMissing,
+                    (m) => `${m.requiredByStableKey}:${m.missingStableKey}:${m.type}`,
+                    (m) => html`
+                      <li>
+                        <strong>${m.missingDisplayName ?? m.missingStableKey}</strong>
+                        <span class="kind">${m.type}</span>
+                        <p>
+                          ${this.localize.term("environmentManager_dependenciesRequiredBy")}:
+                          ${m.requiredByDisplayName}
+                        </p>
+                        <p class="meta">
+                          ${this.localize.term("environmentManager_dependenciesEvidence")}:
+                          <code>${m.evidencePath}</code>
+                        </p>
+                        <p class="meta">${this.localize.term("environmentManager_dependenciesTargetMissing")}</p>
+                      </li>
+                    `,
+                  )}
+                </ul>
+              </div>
+            `
+          : nothing}
+
+        ${ambiguous.length
+          ? html`
+              <div class="ambiguous" role="status">
+                <strong>${this.localize.term("environmentManager_dependenciesAmbiguous")}</strong>
+                <ul>
+                  ${repeat(
+                    ambiguous,
+                    (e) => `${e.fromStableKey}:${e.toStableKey}:${e.evidencePath}`,
+                    (e) => html`
+                      <li>
+                        <code>${e.toDisplayName ?? e.toStableKey}</code>
+                        <p class="meta">${e.detail ?? this.localize.term("environmentManager_dependenciesNoAutoResolve")}</p>
+                      </li>
+                    `,
+                  )}
+                </ul>
+              </div>
+            `
+          : nothing}
+
+        ${cycles.length
+          ? html`
+              <div class="cycle" role="status">
+                <strong>${this.localize.term("environmentManager_dependenciesCycle")}</strong>
+                <ul>
+                  ${repeat(
+                    cycles,
+                    (c) => c.display,
+                    (c) => html`<li><code>${c.display}</code></li>`,
+                  )}
+                </ul>
+                <p class="meta">${this.localize.term("environmentManager_dependenciesCycleNote")}</p>
+              </div>
+            `
+          : nothing}
+      </section>
+    `;
+  }
+
+  static override styles = css`
+    :host {
+      display: block;
+      padding: var(--uui-size-layout-1);
+    }
+    .shell {
+      display: grid;
+      gap: var(--uui-size-space-5);
+      max-width: 72rem;
+    }
+    header h1 {
+      margin: 0;
+      font-size: var(--uui-type-h3-size);
+    }
+    header p {
+      margin: 0.25rem 0 0;
+      color: var(--uui-color-text-alt);
+    }
+    .readonly {
+      font-weight: 600;
+    }
+    .selectors {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: var(--uui-size-space-4);
+      align-items: start;
+    }
+    label {
+      display: grid;
+      gap: var(--uui-size-space-2);
+    }
+    select,
+    input {
+      padding: 0.5rem;
+    }
+    .arrow {
+      padding-top: 1.75rem;
+      font-size: 1.5rem;
+    }
+    .error {
+      color: var(--uui-color-danger);
+    }
+    .summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-4);
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-3);
+    }
+    .split {
+      display: grid;
+      grid-template-columns: minmax(16rem, 1fr) minmax(18rem, 1.2fr);
+      gap: var(--uui-size-space-4);
+    }
+    .diff-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0.25rem;
+      max-height: 32rem;
+      overflow: auto;
+    }
+    .diff-list button {
+      width: 100%;
+      text-align: left;
+      display: grid;
+      grid-template-columns: auto auto auto 1fr;
+      gap: 0.5rem;
+      align-items: center;
+      padding: 0.5rem;
+      border: 1px solid var(--uui-color-border);
+      background: transparent;
+      cursor: pointer;
+    }
+    .risk {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .risk.critical,
+    .risk.high {
+      color: #c62828;
+    }
+    .risk.medium {
+      color: #ef6c00;
+    }
+    .impact-summary ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      list-style: none;
+      padding: 0;
+      margin: 0.5rem 0 0;
+    }
+    .impact-detail .blocking {
+      color: #c62828;
+      font-weight: 700;
+    }
+    .destructive {
+      border: 2px solid #c62828;
+      padding: var(--uui-size-space-3);
+    }
+    .factors {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .diff-list button.active {
+      outline: 2px solid var(--uui-color-focus);
+    }
+    .badge {
+      display: inline-flex;
+      width: 1.25rem;
+      height: 1.25rem;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--uui-color-border);
+      font-weight: 700;
+    }
+    .badge.added {
+      border-color: #2e7d32;
+    }
+    .badge.removed {
+      border-color: #c62828;
+    }
+    .badge.modified {
+      border-color: #ef6c00;
+    }
+    .badge.conflict {
+      border-color: #6a1b9a;
+      font-weight: 800;
+    }
+    .kind {
+      color: var(--uui-color-text-alt);
+      font-size: 0.85em;
+    }
+    .detail {
+      border: 1px solid var(--uui-color-border);
+      padding: var(--uui-size-space-4);
+      max-height: 32rem;
+      overflow: auto;
+    }
+    .conflict {
+      border: 2px solid #6a1b9a;
+      padding: var(--uui-size-space-3);
+      margin: var(--uui-size-space-3) 0;
+    }
+    .deps {
+      margin-top: var(--uui-size-space-4);
+      display: grid;
+      gap: var(--uui-size-space-3);
+    }
+    .deps h4 {
+      margin: 0;
+    }
+    .missing {
+      border: 2px solid #c62828;
+      padding: var(--uui-size-space-3);
+    }
+    .ambiguous {
+      border: 2px solid #ef6c00;
+      padding: var(--uui-size-space-3);
+    }
+    .cycle {
+      border: 2px solid #6a1b9a;
+      padding: var(--uui-size-space-3);
+    }
+    .missing ul,
+    .ambiguous ul,
+    .cycle ul {
+      margin: 0.5rem 0 0;
+      padding-left: 1.25rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th,
+    td {
+      border-top: 1px solid var(--uui-color-border);
+      padding: 0.35rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    code {
+      word-break: break-word;
+    }
+    @media (max-width: 900px) {
+      .selectors,
+      .split {
+        grid-template-columns: 1fr;
+      }
+      .arrow {
+        padding-top: 0;
+      }
+    }
+  `;
+}
+
+export default UmbfyEnvironmentManagerCompareElement;
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "umbfy-environment-manager-compare": UmbfyEnvironmentManagerCompareElement;
+  }
+}

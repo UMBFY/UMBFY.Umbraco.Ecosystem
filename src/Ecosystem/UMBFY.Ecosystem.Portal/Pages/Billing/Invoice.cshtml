@@ -1,0 +1,88 @@
+@page "/billing/invoices/{id:guid}"
+@model UMBFY.Ecosystem.Portal.Pages.Billing.InvoiceModel
+@{
+    ViewData["Title"] = "Invoice";
+}
+
+<section class="page-header">
+    <div>
+        <h1>Invoice @(Model.Invoice?.InvoiceNumber ?? "detail")</h1>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary btn-sm" asp-page="/Billing/Invoices">All invoices</a>
+    </div>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+else if (Model.Invoice is null)
+{
+    <p class="muted">Invoice not found.</p>
+}
+else
+{
+    <dl class="meta-list">
+        <dt>Status</dt><dd>@Model.Invoice.Status</dd>
+        <dt>Issued</dt><dd>@(Model.Invoice.IssuedUtc?.ToString("u") ?? "—")</dd>
+        <dt>Paid</dt><dd>@(Model.Invoice.PaidUtc?.ToString("u") ?? "—")</dd>
+        <dt>Subtotal</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.SubtotalMinor, Model.Invoice.Currency)</dd>
+        <dt>Tax</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.TaxMinor, Model.Invoice.Currency)</dd>
+        <dt>Tax inclusive</dt><dd>@(Model.Invoice.TaxInclusive ? "Yes" : "No")</dd>
+        <dt>Tax jurisdiction</dt><dd>@(Model.Invoice.TaxJurisdiction ?? "—")</dd>
+        <dt>Discount</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.DiscountMinor, Model.Invoice.Currency)</dd>
+        <dt>Total</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.TotalMinor, Model.Invoice.Currency)</dd>
+        <dt>Paid amount</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.AmountPaidMinor, Model.Invoice.Currency)</dd>
+        <dt>Due</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.AmountDueMinor, Model.Invoice.Currency)</dd>
+        <dt>Refunded</dt><dd>@PortalMoneyDisplay.Format(Model.Invoice.AmountRefundedMinor, Model.Invoice.Currency)</dd>
+    </dl>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Invoice.HostedInvoiceUrl))
+    {
+        <p><a href="@Model.Invoice.HostedInvoiceUrl" rel="noopener" target="_blank">Hosted invoice</a></p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.Invoice.ReceiptUrl))
+    {
+        <p><a href="@Model.Invoice.ReceiptUrl" rel="noopener" target="_blank">Receipt</a></p>
+    }
+
+    <h2 class="h5 mt-4">Lines</h2>
+    @if (Model.Invoice.Lines.Count == 0)
+    {
+        <p class="muted">No line items.</p>
+    }
+    else
+    {
+        <table class="table">
+            <thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Tax</th><th>Total</th></tr></thead>
+            <tbody>
+            @foreach (var line in Model.Invoice.Lines)
+            {
+                <tr>
+                    <td>@line.Description</td>
+                    <td>@line.Quantity</td>
+                    <td>@PortalMoneyDisplay.Format(line.UnitAmountMinor, Model.Invoice.Currency)</td>
+                    <td>@PortalMoneyDisplay.Format(line.TaxMinor, Model.Invoice.Currency)</td>
+                    <td>@PortalMoneyDisplay.Format(line.TotalMinor, Model.Invoice.Currency)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+
+    <h2 class="h5 mt-4">Credit notes</h2>
+    @if (Model.Invoice.CreditNotes.Count == 0)
+    {
+        <p class="muted">No credit notes.</p>
+    }
+    else
+    {
+        <ul>
+        @foreach (var note in Model.Invoice.CreditNotes)
+        {
+            <li>@note.Status — @PortalMoneyDisplay.Format(note.AmountMinor, note.Currency) — @(note.Reason ?? "—")</li>
+        }
+        </ul>
+    }
+}

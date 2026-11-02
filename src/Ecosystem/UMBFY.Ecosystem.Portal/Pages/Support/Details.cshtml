@@ -1,0 +1,49 @@
+@page "/support/{id:guid}"
+@model UMBFY.Ecosystem.Portal.Pages.Support.DetailsModel
+@{ ViewData["Title"] = Model.Submission?.Title ?? "Support request"; }
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+else if (Model.Submission is null)
+{
+    <div>@await Html.PartialAsync("_LoadingState")</div>
+}
+else
+{
+    var s = Model.Submission;
+    var created = s.CreatedUtc.ToString("d MMM yyyy HH:mm");
+    var updated = s.UpdatedUtc.ToString("d MMM yyyy HH:mm");
+    var createdShort = s.CreatedUtc.ToString("d MMM");
+    var updatedShort = s.UpdatedUtc.ToString("d MMM");
+    <div class="page-header">
+        <div>
+            <p class="eyebrow">Support</p>
+            <h1>@s.Title</h1>
+            <p class="lede">@s.Type | @(s.PackageId ?? "General")</p>
+        </div>
+        <div>@await Html.PartialAsync("_StatusBadge", @PortalDisplay.SupportStatusLabel(s.Status))</div>
+    </div>
+    <div class="panel detail-grid">
+        <div><span class="label">Status</span><p>@PortalDisplay.SupportStatusLabel(s.Status)</p></div>
+        <div><span class="label">Package</span><p>@(s.PackageId ?? "-")</p></div>
+        <div><span class="label">Installation</span><p>@(s.InstallationId?.ToString("D") ?? "-")</p></div>
+        <div><span class="label">Severity</span><p>@(s.Severity ?? "-")</p></div>
+        <div><span class="label">Created</span><p>@created UTC</p></div>
+        <div><span class="label">Updated</span><p>@updated UTC</p></div>
+    </div>
+    <div class="panel">
+        <h2>Description</h2>
+        <p style="white-space:pre-wrap;color:var(--umbfy-ink)">@s.Description</p>
+    </div>
+    <div class="panel">
+        <h2>Activity</h2>
+        <ul class="attention-list">
+            <li>@createdShort - Submitted</li>
+            @if (s.UpdatedUtc > s.CreatedUtc.AddMinutes(1))
+            {
+                <li>@updatedShort - Status: @PortalDisplay.SupportStatusLabel(s.Status)</li>
+            }
+        </ul>
+    </div>
+}

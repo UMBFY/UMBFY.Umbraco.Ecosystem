@@ -1,0 +1,46 @@
+@page "/organization/members"
+@model UMBFY.Ecosystem.Portal.Pages.Organization.MembersModel
+@{
+    ViewData["Title"] = "Members";
+}
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <p class="eyebrow">Organization</p>
+            <h1>Members</h1>
+            <p class="lede">People who can manage @(Model.Organization?.Name ?? "this organization").</p>
+        </div>
+    </div>
+
+    <nav class="subnav" aria-label="Organization sections">
+        <a asp-page="/Organization/Index">Overview</a>
+        <a class="is-active" asp-page="/Organization/Members">Members</a>
+        <a asp-page="/Installations/Index">Installations</a>
+    </nav>
+
+    @if (Model.Members.Count == 0)
+    {
+        <div class="state-panel state-empty">
+        <h2>No members found</h2>
+        <p>Membership data could not be loaded.</p>
+    </div>
+    }
+    else
+    {
+        <div class="card-grid">
+            @foreach (var member in Model.Members)
+            {
+                <article class="soft-card">
+                    <h3>@member.DisplayName</h3>
+                    <p class="muted">@member.Email</p>
+                    <div>@await Html.PartialAsync("_StatusBadge", member.Role)</div>
+                </article>
+            }
+        </div>
+    }
+}

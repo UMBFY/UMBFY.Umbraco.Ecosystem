@@ -31,6 +31,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Shared is a required published NuGet dependency. Hub is optional and must not be a package dependency. -->
+    <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <InternalsVisibleTo Include="UMBFY.Umbraco.MediaOrder.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Remove="Client\**" />
     <Content Remove="packages.*.lock.json" />
     <None Remove="packages.*.lock.json" />

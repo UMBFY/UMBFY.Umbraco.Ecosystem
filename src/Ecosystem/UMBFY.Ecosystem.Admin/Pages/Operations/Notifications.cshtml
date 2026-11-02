@@ -1,0 +1,71 @@
+@page "/operations/notifications"
+@model UMBFY.Ecosystem.Admin.Pages.Operations.NotificationsModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = "Notifications";
+}
+
+<p><a asp-page="./Index">← Operations</a></p>
+
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="success-banner">@Model.Message</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+
+<div class="panel toolbar">
+    <form method="get" class="toolbar">
+        <div class="form-field"><label>Status</label><input name="status" class="form-control" value="@Model.Status" /></div>
+        <div class="form-field"><label>Event type</label><input name="eventType" class="form-control" value="@Model.EventType" /></div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+    </form>
+</div>
+
+<div class="panel">
+    <h2>Lifecycle notifications</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Created</th>
+                <th>Event</th>
+                <th>Status</th>
+                <th>Delivery</th>
+                <th>Recipient</th>
+                <th>Attempts</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model.Items)
+        {
+            <tr>
+                <td class="mono">@item.CreatedUtc.ToString("u")</td>
+                <td class="mono">@item.EventType</td>
+                <td>@item.Status</td>
+                <td>@(item.DeliveryStatus ?? "—")</td>
+                <td>@(item.Recipient ?? "—")</td>
+                <td class="mono">@item.AttemptCount</td>
+                <td>
+                    @if (AdminSession.CanRetryOperations
+                         && (item.Status is "Failed" or "DeadLetter"))
+                    {
+                        <form method="post" asp-page-handler="Retry">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="eventId" value="@item.EventId" />
+                            <button type="submit" class="btn btn-ghost btn-sm">Retry</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        @if (Model.Items.Count == 0)
+        {
+            <tr><td colspan="7" class="muted">No notification events.</td></tr>
+        }
+        </tbody>
+    </table>
+    <p class="muted">Total @Model.Total</p>
+</div>

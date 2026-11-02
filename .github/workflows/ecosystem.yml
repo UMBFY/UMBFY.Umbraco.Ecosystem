@@ -40,7 +40,9 @@ jobs:
           npm run build
           dotnet restore UMBFY.Umbraco.Ecosystem.sln
           dotnet build UMBFY.Umbraco.Ecosystem.sln -c Release --no-restore
-          dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build
+          dotnet test UMBFY.Umbraco.Ecosystem.sln -c Release --no-build --filter "FullyQualifiedName!~SqlServerPersistenceTests"
+          pwsh ./scripts/Pack-Extension.ps1 -Name Hub
+          pwsh ./scripts/Validate-Package.ps1 -Name Hub
           pwsh ./scripts/Pack-Extension.ps1 -Name MediaOrder
           pwsh ./scripts/Validate-Package.ps1 -Name MediaOrder
           pwsh ./scripts/Pack-Extension.ps1 -Name Collaboration
@@ -53,3 +55,49 @@ jobs:
           test -f src/Shared/UMBFY.Umbraco.Shared/UMBFY.Umbraco.Shared.csproj
           test -f src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder/UMBFY.Umbraco.MediaOrder.csproj
           test -f src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration/UMBFY.Umbraco.Collaboration.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Domain/UMBFY.Ecosystem.Domain.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Application/UMBFY.Ecosystem.Application.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Infrastructure/UMBFY.Ecosystem.Infrastructure.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Api/UMBFY.Ecosystem.Api.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Api/Dockerfile
+          test -f src/Ecosystem/UMBFY.Ecosystem.Portal/UMBFY.Ecosystem.Portal.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Portal/Dockerfile
+          test -f src/Ecosystem/UMBFY.Ecosystem.Admin/UMBFY.Ecosystem.Admin.csproj
+          test -f src/Ecosystem/UMBFY.Ecosystem.Admin/Dockerfile
+
+      - name: Publish Ecosystem hosts (Release)
+        run: |
+          dotnet publish src/Ecosystem/UMBFY.Ecosystem.Api/UMBFY.Ecosystem.Api.csproj -c Release -o /tmp/ecosystem-publish/api --no-restore
+          dotnet publish src/Ecosystem/UMBFY.Ecosystem.Portal/UMBFY.Ecosystem.Portal.csproj -c Release -o /tmp/ecosystem-publish/portal
+          dotnet publish src/Ecosystem/UMBFY.Ecosystem.Admin/UMBFY.Ecosystem.Admin.csproj -c Release -o /tmp/ecosystem-publish/admin
+
+  ecosystem-sqlserver:
+    runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: "Your_password123"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Your_password123' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 30s
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: SQL Server persistence suite
+        env:
+          ECOSYSTEM_SQLSERVER_TEST_CONNECTION: "Server=127.0.0.1,1433;User Id=sa;Password=Your_password123;TrustServerCertificate=True;Encrypt=True"
+        run: |
+          dotnet restore tests/UMBFY.Ecosystem.Infrastructure.Tests/UMBFY.Ecosystem.Infrastructure.Tests.csproj
+          dotnet build tests/UMBFY.Ecosystem.Infrastructure.Tests/UMBFY.Ecosystem.Infrastructure.Tests.csproj -c Release --no-restore
+          dotnet test tests/UMBFY.Ecosystem.Infrastructure.Tests/UMBFY.Ecosystem.Infrastructure.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~SqlServerPersistenceTests"

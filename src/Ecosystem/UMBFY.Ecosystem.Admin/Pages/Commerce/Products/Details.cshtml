@@ -1,0 +1,161 @@
+@page "/commerce/products/{id:guid}"
+@model UMBFY.Ecosystem.Admin.Pages.Commerce.Products.DetailsModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = Model.Item?.Name ?? "Product";
+    string tab = string.IsNullOrWhiteSpace(Model.Tab) ? "overview" : Model.Tab.Trim().ToLowerInvariant();
+}
+
+<p><a asp-page="./Index">← Products</a></p>
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="success-banner">@Model.Message</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Item is not null)
+{
+    var p = Model.Item;
+    <div class="panel">
+        <h2>@p.Name</h2>
+        <p class="muted mono">@p.Code · @p.Sku · <span class="badge badge-muted">@p.Status</span></p>
+        <div class="toolbar">
+            <a class="btn @(tab == "overview" ? "btn-primary" : "btn-ghost")" asp-page="./Details" asp-route-id="@p.Id" asp-route-tab="overview">Overview</a>
+            <a class="btn @(tab == "plans" ? "btn-primary" : "btn-ghost")" asp-page="./Details" asp-route-id="@p.Id" asp-route-tab="plans">Plans</a>
+            <a class="btn @(tab == "prices" ? "btn-primary" : "btn-ghost")" asp-page="./Details" asp-route-id="@p.Id" asp-route-tab="prices">Prices</a>
+        </div>
+        @if (AdminSession.CanMutateFinance)
+        {
+            <div class="toolbar" style="margin-top:0.75rem;">
+                @if (!string.Equals(p.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                {
+                    <form method="post" asp-page-handler="Activate">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-secondary">Activate</button>
+                    </form>
+                }
+                @if (!string.Equals(p.Status, "Retired", StringComparison.OrdinalIgnoreCase))
+                {
+                    <form method="post" asp-page-handler="Retire">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-ghost">Retire</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+
+    @if (tab == "overview")
+    {
+        <div class="panel">
+            <h2>Overview</h2>
+            <p>@(p.Description ?? "No description.")</p>
+            <p class="muted">Package @(p.PackageId ?? "—") · Sort @p.SortOrder · Updated @p.UpdatedUtc.ToString("u")</p>
+            @if (AdminSession.CanMutateFinance)
+            {
+                <form method="post" asp-page-handler="Update" class="form-stack" style="margin-top:1rem;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Tab" value="overview" />
+                    <div class="form-field"><label for="Name">Name</label><input id="Name" name="Name" class="form-control" value="@Model.Name" required /></div>
+                    <div class="form-field"><label for="Description">Description</label><input id="Description" name="Description" class="form-control" value="@Model.Description" /></div>
+                    <div class="toolbar">
+                        <div class="form-field"><label for="PackageId">Package id</label><input id="PackageId" name="PackageId" class="form-control" value="@Model.PackageId" /></div>
+                        <div class="form-field"><label for="SortOrder">Sort order</label><input id="SortOrder" name="SortOrder" type="number" class="form-control" value="@Model.SortOrder" /></div>
+                    </div>
+                    <div class="toolbar">
+                        <div class="form-field"><label for="DocumentationUrl">Docs URL</label><input id="DocumentationUrl" name="DocumentationUrl" class="form-control" value="@Model.DocumentationUrl" /></div>
+                        <div class="form-field"><label for="IconUrl">Icon URL</label><input id="IconUrl" name="IconUrl" class="form-control" value="@Model.IconUrl" /></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Update product</button>
+                </form>
+            }
+        </div>
+    }
+    else if (tab == "plans")
+    {
+        <div class="panel">
+            <h2>Plans</h2>
+            <table class="data-table">
+                <thead><tr><th>Name</th><th>Code</th><th>Billing</th><th>Status</th><th>Prices</th><th></th></tr></thead>
+                <tbody>
+                @if (p.Plans.Count == 0)
+                {
+                    <tr><td colspan="6" class="muted">No plans.</td></tr>
+                }
+                else
+                {
+                    @foreach (var plan in p.Plans)
+                    {
+                        <tr>
+                            <td>@plan.Name</td>
+                            <td class="mono">@plan.Code</td>
+                            <td>@plan.BillingType / @plan.BillingInterval</td>
+                            <td><span class="badge badge-muted">@plan.Status</span></td>
+                            <td>@plan.PriceCount</td>
+                            <td><a asp-page="/Commerce/Plans/Details" asp-route-id="@plan.Id">Open</a></td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (AdminSession.CanMutateFinance)
+        {
+            <div class="panel">
+                <h2>Add plan</h2>
+                <form method="post" asp-page-handler="AddPlan" class="form-stack">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Tab" value="plans" />
+                    <div class="toolbar">
+                        <div class="form-field"><label for="PlanName">Name</label><input id="PlanName" name="PlanName" class="form-control" value="@Model.PlanName" required /></div>
+                        <div class="form-field"><label for="PlanCode">Code</label><input id="PlanCode" name="PlanCode" class="form-control" value="@Model.PlanCode" required /></div>
+                    </div>
+                    <div class="form-field"><label for="PlanDescription">Description</label><input id="PlanDescription" name="PlanDescription" class="form-control" value="@Model.PlanDescription" /></div>
+                    <div class="toolbar">
+                        <div class="form-field"><label for="BillingType">Billing type</label><input id="BillingType" name="BillingType" class="form-control" value="@Model.BillingType" /></div>
+                        <div class="form-field"><label for="BillingInterval">Interval</label><input id="BillingInterval" name="BillingInterval" class="form-control" value="@Model.BillingInterval" /></div>
+                        <div class="form-field"><label for="EntitlementType">Entitlement</label><input id="EntitlementType" name="EntitlementType" class="form-control" value="@Model.EntitlementType" /></div>
+                    </div>
+                    <div class="toolbar">
+                        <div class="form-field"><label for="TrialDays">Trial days</label><input id="TrialDays" name="TrialDays" type="number" class="form-control" value="@Model.TrialDays" /></div>
+                        <div class="form-field"><label for="InstallationLimit">Installation limit</label><input id="InstallationLimit" name="InstallationLimit" type="number" class="form-control" value="@Model.InstallationLimit" /></div>
+                    </div>
+                    <div class="form-field">
+                        <label><input type="checkbox" name="RequiresManualProvisioning" value="true" @(Model.RequiresManualProvisioning ? "checked" : null) /> Requires manual provisioning</label>
+                    </div>
+                    <div class="form-field"><label for="FeaturesText">Features (one per line)</label><textarea id="FeaturesText" name="FeaturesText" class="form-control" rows="3">@Model.FeaturesText</textarea></div>
+                    <button type="submit" class="btn btn-primary">Add plan</button>
+                </form>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="panel">
+            <h2>Prices summary</h2>
+            <table class="data-table">
+                <thead><tr><th>Plan</th><th>Price count</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                @if (p.Plans.Count == 0)
+                {
+                    <tr><td colspan="4" class="muted">No plans / prices.</td></tr>
+                }
+                else
+                {
+                    @foreach (var plan in p.Plans)
+                    {
+                        <tr>
+                            <td>@plan.Name</td>
+                            <td>@plan.PriceCount</td>
+                            <td><span class="badge badge-muted">@plan.Status</span></td>
+                            <td><a asp-page="/Commerce/Plans/Details" asp-route-id="@plan.Id">Manage prices</a></td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+}

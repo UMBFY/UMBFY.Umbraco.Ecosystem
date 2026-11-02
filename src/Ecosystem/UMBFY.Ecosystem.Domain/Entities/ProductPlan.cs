@@ -1,0 +1,47 @@
+using UMBFY.Ecosystem.Domain.Enums;
+
+namespace UMBFY.Ecosystem.Domain.Entities;
+
+public sealed class ProductPlan
+{
+    public Guid Id { get; set; }
+
+    public Guid ProductId { get; set; }
+
+    public required string Code { get; set; }
+
+    public required string Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public BillingType BillingType { get; set; }
+
+    public BillingInterval BillingInterval { get; set; }
+
+    public int TrialDays { get; set; }
+
+    public int InstallationLimit { get; set; }
+
+    public required string EntitlementType { get; set; }
+
+    /// <summary>JSON array of marketing feature bullets. Not used for authorization.</summary>
+    public string? FeaturesJson { get; set; }
+
+    /// <summary>When true, customer portal shows contact-sales instead of checkout.</summary>
+    public bool RequiresManualProvisioning { get; set; }
+
+    public ProductPlanStatus Status { get; set; } = ProductPlanStatus.Draft;
+
+    /// <summary>Compatibility flag kept in sync with <see cref="Status"/> (Active = true).</summary>
+    public bool IsActive { get; set; }
+
+    public DateTimeOffset CreatedUtc { get; set; }
+
+    public DateTimeOffset UpdatedUtc { get; set; }
+
+    public void ApplyStatus(ProductPlanStatus status)
+    {
+        Status = status;
+        IsActive = status == ProductPlanStatus.Active;
+    }
+}

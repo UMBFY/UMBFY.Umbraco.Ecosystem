@@ -126,17 +126,31 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
         ListViewConfiguration listViewConfiguration = EnsureUmbracoBytesIncludeProperty(
             await ResolveListViewConfigurationAsync(dataTypeKey));
         IQuery<IMedia>? query = BuildNameFilter(filter);
-        bool isCustomField = orderBy.Equals(MediaOrderSortField.FileSize, StringComparison.OrdinalIgnoreCase);
-        Ordering ordering = Ordering.By(orderBy, orderDirection, culture: null, isCustomField: isCustomField);
 
-        long pageIndex = take == 0 ? 0 : skip / take;
-        IEnumerable<IMedia> items = _mediaService.GetPagedChildren(
-            parentId,
-            pageIndex,
-            take,
-            out long totalRecords,
-            query,
-            ordering);
+        IEnumerable<IMedia> items;
+        long totalRecords;
+        if (orderBy.Equals(MediaOrderSortField.FileSize, StringComparison.OrdinalIgnoreCase))
+        {
+            items = GetChildrenOrderedByFileSize(
+                parentId,
+                query,
+                orderDirection,
+                skip,
+                take,
+                out totalRecords);
+        }
+        else
+        {
+            Ordering ordering = Ordering.By(orderBy, orderDirection, culture: null, isCustomField: false);
+            long pageIndex = take == 0 ? 0 : skip / take;
+            items = _mediaService.GetPagedChildren(
+                parentId,
+                pageIndex,
+                take,
+                out totalRecords,
+                query,
+                ordering);
+        }
 
         // Per-item auth keeps compatibility with Umbraco 17.0.0 (no FilterAuthorizedAccessAsync).
         List<IMedia> authorized = [];
@@ -161,6 +175,69 @@ public sealed class MediaOrderMediaListViewService : IMediaListViewService
                 },
                 ListViewConfiguration = listViewConfiguration,
             });
+    }
+
+    private IEnumerable<IMedia> GetChildrenOrderedByFileSize(
+        int parentId,
+        IQuery<IMedia>? query,
+        Direction orderDirection,
+        int skip,
+        int take,
+        out long totalRecords)
+    {
+        // umbracoBytes is an Umbraco.Label value. It represents a byte count but is persisted as text,
+        // so native custom-property ordering is lexicographic (e.g. 100000 sorts before 9000).
+        // Read the raw byte values, sort numerically, then apply paging so ordering is correct globally.
+        int batchSize = Math.Max(1, _options.MaxPageSize);
+        List<IMedia> allItems = [];
+        totalRecords = 0;
+        long pageIndex = 0;
+
+        while (true)
+        {
+            IMedia[] batch = _mediaService.GetPagedChildren(
+                    parentId,
+                    pageIndex,
+                    batchSize,
+                    out long reportedTotal,
+                    query,
+                    Ordering.By(MediaOrderSortField.Name, Direction.Ascending, culture: null, isCustomField: false))
+                .ToArray();
+
+            if (pageIndex == 0)
+            {
+                totalRecords = reportedTotal;
+            }
+
+            if (batch.Length == 0)
+            {
+                break;
+            }
+
+            allItems.AddRange(batch);
+            if (allItems.Count >= totalRecords)
+            {
+                break;
+            }
+
+            pageIndex++;
+        }
+
+        allItems.Sort((left, right) =>
+        {
+            long? leftBytes = MediaFileSizeSort.ParseBytes(left.GetValue(MediaOrderSortField.FileSize));
+            long? rightBytes = MediaFileSizeSort.ParseBytes(right.GetValue(MediaOrderSortField.FileSize));
+            int sizeComparison = MediaFileSizeSort.CompareBytes(leftBytes, rightBytes, orderDirection);
+            if (sizeComparison != 0)
+            {
+                return sizeComparison;
+            }
+
+            int nameComparison = StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name);
+            return nameComparison != 0 ? nameComparison : left.Id.CompareTo(right.Id);
+        });
+
+        return allItems.Skip(skip).Take(take).ToArray();
     }
 
     private IQuery<IMedia>? BuildNameFilter(string? filter)

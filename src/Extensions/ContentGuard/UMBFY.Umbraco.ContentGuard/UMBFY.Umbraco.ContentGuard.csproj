@@ -5,9 +5,9 @@
     <RootNamespace>UMBFY.Umbraco.ContentGuard</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.ContentGuard</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Company>UMBFY</Company>
     <Authors>krishparmar;UMBFY</Authors>
@@ -42,6 +42,11 @@
     <PackageReference Include="Umbraco.Cms.Infrastructure" />
     <PackageReference Include="Umbraco.Cms.Web.Common" />
     <PackageReference Include="Umbraco.Cms.Api.Management" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Shared is a required published NuGet dependency. Hub is optional and must not be a package dependency. -->
+    <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

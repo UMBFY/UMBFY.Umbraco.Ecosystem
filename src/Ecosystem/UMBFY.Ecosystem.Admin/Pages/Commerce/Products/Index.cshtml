@@ -1,0 +1,71 @@
+@page "/commerce/products"
+@model UMBFY.Ecosystem.Admin.Pages.Commerce.Products.IndexModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = "Products";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.Message))
+{
+    <div class="success-banner">@Model.Message</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+
+<div class="panel">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>SKU</th>
+                <th>Package</th>
+                <th>Status</th>
+                <th>Plans</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        @if (Model.Products.Count == 0)
+        {
+            <tr><td colspan="6" class="muted">No products.</td></tr>
+        }
+        else
+        {
+            @foreach (var row in Model.Products)
+            {
+                <tr>
+                    <td>@row.Name</td>
+                    <td class="mono">@row.Sku</td>
+                    <td class="mono">@(row.PackageId ?? "—")</td>
+                    <td><span class="badge badge-muted">@row.Status</span></td>
+                    <td>@row.PlanCount</td>
+                    <td><a asp-page="./Details" asp-route-id="@row.Id">Open</a></td>
+                </tr>
+            }
+        }
+        </tbody>
+    </table>
+</div>
+
+@if (AdminSession.CanMutateFinance)
+{
+    <div class="panel">
+        <h2>Add product</h2>
+        <form method="post" asp-page-handler="Create" class="form-stack">
+            @Html.AntiForgeryToken()
+            <div class="toolbar">
+                <div class="form-field"><label for="Name">Name</label><input id="Name" name="Name" class="form-control" value="@Model.Name" required /></div>
+                <div class="form-field"><label for="Code">Code</label><input id="Code" name="Code" class="form-control" value="@Model.Code" required /></div>
+                <div class="form-field"><label for="Sku">SKU</label><input id="Sku" name="Sku" class="form-control" value="@Model.Sku" required /></div>
+            </div>
+            <div class="toolbar">
+                <div class="form-field"><label for="PackageId">Package id</label><input id="PackageId" name="PackageId" class="form-control" value="@Model.PackageId" /></div>
+                <div class="form-field"><label for="SortOrder">Sort order</label><input id="SortOrder" name="SortOrder" type="number" class="form-control" value="@Model.SortOrder" /></div>
+            </div>
+            <div class="form-field"><label for="Description">Description</label><input id="Description" name="Description" class="form-control" value="@Model.Description" /></div>
+            <button type="submit" class="btn btn-primary">Create product</button>
+        </form>
+    </div>
+}

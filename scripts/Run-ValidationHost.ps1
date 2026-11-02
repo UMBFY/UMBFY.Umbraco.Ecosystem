@@ -1,7 +1,16 @@
 [CmdletBinding()]
 param(
     [ValidateSet('17', '18')]
-    [string]$Channel = '18'
+    [string]$Channel = '18',
+
+    # Disposable unattended install for ENV-02.1 live validation (RuntimeLevel.Run).
+    [switch]$Unattended,
+
+    [string]$LocalIdentity = 'validation-source',
+
+    [string]$RemoteApiKey = 'env02-live-validation-key',
+
+    [string]$SqlitePath = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -49,7 +58,9 @@ $hostGraphProjects = @(
     'src/Shared/UMBFY.Umbraco.Shared',
     'src/Extensions/MediaOrder/UMBFY.Umbraco.MediaOrder',
     'src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration',
-    'src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard'
+    'src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard',
+    'src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager',
+    'src/Extensions/Hub/UMBFY.Umbraco.Hub'
 )
 foreach ($relative in $hostGraphProjects) {
     $objChannel = Join-Path (Join-Path $repo $relative) "obj/$Channel"
@@ -60,6 +71,42 @@ foreach ($relative in $hostGraphProjects) {
 }
 
 Write-Host "Host package pin: Umbraco $hostVersion (channel $Channel)"
+
+if ($Unattended) {
+    if ([string]::IsNullOrWhiteSpace($SqlitePath)) {
+        $SqlitePath = Join-Path ([System.IO.Path]::GetTempPath()) ("umbfy-validation-" + $Channel + ".sqlite.db")
+    }
+
+    $sqliteDir = Split-Path -Parent $SqlitePath
+    if (-not [string]::IsNullOrWhiteSpace($sqliteDir)) {
+        New-Item -ItemType Directory -Path $sqliteDir -Force | Out-Null
+    }
+
+    $adminPassword = if ($env:UMBFY_ENV021_ADMIN_PASSWORD) { $env:UMBFY_ENV021_ADMIN_PASSWORD } else { 'Env02_Val!dation_P@ss1' }
+
+    $env:ASPNETCORE_ENVIRONMENT = 'Development'
+    $env:ConnectionStrings__umbracoDbDSN = "Data Source=$SqlitePath;Cache=Shared;Foreign Keys=True;Pooling=True"
+    $env:ConnectionStrings__umbracoDbDSN_ProviderName = 'Microsoft.Data.Sqlite'
+    $env:Umbraco__CMS__Unattended__InstallUnattended = 'true'
+    $env:Umbraco__CMS__Unattended__UpgradeUnattended = 'true'
+    $env:Umbraco__CMS__Global__InstallMissingDatabase = 'true'
+    $env:Umbraco__CMS__Unattended__UnattendedUserName = 'Administrator'
+    $env:Umbraco__CMS__Unattended__UnattendedUserEmail = 'admin@local.test'
+    $env:Umbraco__CMS__Unattended__UnattendedUserPassword = $adminPassword
+    $env:Umbraco__CMS__Unattended__UnattendedTelemetryLevel = 'Minimal'
+    $env:UMBFY__EnvironmentManager__Enabled = 'true'
+    $env:UMBFY__EnvironmentManager__LocalIdentity = $LocalIdentity
+    $env:UMBFY__EnvironmentManager__LocalEnvironmentType = 'Local'
+    $env:UMBFY__EnvironmentManager__RemoteApiKey = $RemoteApiKey
+    $env:UMBFY__EnvironmentManager__AllowHttpForLocalhost = 'true'
+    $env:UMBFY__EnvironmentManager__LiveValidation__Enabled = 'true'
+
+    Write-Host "Unattended validation mode enabled."
+    Write-Host "  LocalIdentity=$LocalIdentity"
+    Write-Host "  SQLite=$SqlitePath"
+    Write-Host "  LiveValidation=Enabled"
+    Write-Host "  Admin password is sourced from env/default disposable secret (not logged)."
+}
 
 # Channel-isolated obj/bin are under obj/17 and obj/18; force-evaluate so a stale
 # packages.$(Channel).lock.json cannot mix Umbraco 17/18 graphs after switching channels.

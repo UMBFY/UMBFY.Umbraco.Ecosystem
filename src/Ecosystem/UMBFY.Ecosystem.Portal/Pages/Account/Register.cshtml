@@ -1,0 +1,44 @@
+@page "/account/register"
+@model UMBFY.Ecosystem.Portal.Pages.Account.RegisterModel
+@{
+    ViewData["Title"] = "Create account";
+    Layout = "_AuthLayout";
+}
+
+<div class="auth-card">
+    <h1>Create your account</h1>
+    <p class="muted">Register to access the UMBFY customer portal.</p>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="state-panel state-error" role="alert" style="margin-bottom:1rem;text-align:left;padding:0.85rem 1rem;">
+            <p style="margin:0;">@Model.ErrorMessage</p>
+        </div>
+    }
+
+    <form method="post" class="form-grid">
+        @Html.AntiForgeryToken()
+        <div class="form-field">
+            <label for="Input_DisplayName">Display name</label>
+            <input id="Input_DisplayName" name="Input.DisplayName" class="form-control" autocomplete="name" maxlength="120" value="@Model.Input.DisplayName" />
+        </div>
+        <div class="form-field">
+            <label for="Input_Email">Email</label>
+            <input id="Input_Email" name="Input.Email" type="email" class="form-control" autocomplete="username" maxlength="320" value="@Model.Input.Email" />
+        </div>
+        <div class="form-field">
+            <label for="Input_Password">Password</label>
+            <input id="Input_Password" name="Input.Password" type="password" class="form-control" autocomplete="new-password" maxlength="128" />
+            <span class="muted" style="font-size:0.85rem;">At least 12 characters.</span>
+        </div>
+        <div class="form-field">
+            <label for="Input_OrganizationName">Organization name</label>
+            <input id="Input_OrganizationName" name="Input.OrganizationName" class="form-control" maxlength="160" value="@Model.Input.OrganizationName" />
+        </div>
+        <button type="submit" class="btn btn-primary">Create account</button>
+    </form>
+
+    <p class="auth-footer muted">
+        Already have an account? <a asp-page="/Account/Login">Log in</a>
+    </p>
+</div>

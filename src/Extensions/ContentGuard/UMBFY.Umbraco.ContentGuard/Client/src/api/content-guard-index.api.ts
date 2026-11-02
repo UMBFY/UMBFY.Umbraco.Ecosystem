@@ -16,6 +16,15 @@ export interface ContentGuardIndexStatusDto {
   lastErrorSummary?: string | null;
   schemaVersion: string;
   canRebuild: boolean;
+  license?: {
+    state: string;
+    isUsable: boolean;
+    reason?: string | null;
+    validUntil?: string | null;
+    lastValidatedUtc?: string | null;
+    planName?: string | null;
+    manageSubscriptionUrl?: string | null;
+  } | null;
 }
 
 export interface ContentGuardIndexRebuildResponseDto {

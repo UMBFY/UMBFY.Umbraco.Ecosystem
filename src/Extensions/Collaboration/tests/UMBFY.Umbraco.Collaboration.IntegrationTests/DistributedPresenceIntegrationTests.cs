@@ -248,6 +248,7 @@ public sealed class DistributedPresenceIntegrationTests
         }
 
         public bool IsDistributedEnabled => true;
+        public bool IsStoreReachable => _multiplexer.IsConnected;
         public string KeyPrefix { get; }
         public string NodeId { get; }
         public IDatabase? TryGetDatabase() => _multiplexer.GetDatabase();

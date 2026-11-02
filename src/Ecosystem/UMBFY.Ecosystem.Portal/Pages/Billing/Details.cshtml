@@ -1,0 +1,84 @@
+@page "/billing/details"
+@model UMBFY.Ecosystem.Portal.Pages.Billing.DetailsModel
+@{
+    ViewData["Title"] = "Billing details";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Billing details</h1>
+        <p>Legal name, address, and tax identity for invoices.</p>
+    </div>
+    <a class="btn btn-secondary btn-sm" asp-page="/Billing/Index">Overview</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Banner))
+{
+    <div class="panel attention-panel"><p class="healthy-copy">@Model.Banner</p></div>
+}
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+
+<form method="post" class="panel form-grid">
+    @Html.AntiForgeryToken()
+    <div class="form-field">
+        <label for="LegalName">Legal / company name</label>
+        <input id="LegalName" name="LegalName" class="form-control" maxlength="256" value="@Model.LegalName" />
+    </div>
+    <div class="form-field">
+        <label for="BillingEmail">Billing email</label>
+        <input id="BillingEmail" name="BillingEmail" class="form-control" maxlength="320" value="@Model.BillingEmail" />
+    </div>
+    <div class="form-field">
+        <label for="AddressLine1">Address line 1</label>
+        <input id="AddressLine1" name="AddressLine1" class="form-control" maxlength="200" value="@Model.AddressLine1" />
+    </div>
+    <div class="form-field">
+        <label for="AddressLine2">Address line 2</label>
+        <input id="AddressLine2" name="AddressLine2" class="form-control" maxlength="200" value="@Model.AddressLine2" />
+    </div>
+    <div class="form-field">
+        <label for="City">City</label>
+        <input id="City" name="City" class="form-control" maxlength="100" value="@Model.City" />
+    </div>
+    <div class="form-field">
+        <label for="Region">Region</label>
+        <input id="Region" name="Region" class="form-control" maxlength="100" value="@Model.Region" />
+    </div>
+    <div class="form-field">
+        <label for="PostalCode">Postal code</label>
+        <input id="PostalCode" name="PostalCode" class="form-control" maxlength="32" value="@Model.PostalCode" />
+    </div>
+    <div class="form-field">
+        <label for="CountryCode">Country (ISO)</label>
+        <input id="CountryCode" name="CountryCode" class="form-control" maxlength="2" value="@Model.CountryCode" />
+    </div>
+    <div class="form-field">
+        <label for="TaxId">Tax ID</label>
+        <input id="TaxId" name="TaxId" class="form-control" maxlength="64" value="@Model.TaxId" />
+    </div>
+    <div class="form-field">
+        <label>Tax ID verification</label>
+        <p class="muted">@Model.TaxVerificationStatus</p>
+    </div>
+    <div class="form-field">
+        <label for="TaxRegistrationType">Tax type</label>
+        <input id="TaxRegistrationType" name="TaxRegistrationType" class="form-control" maxlength="32" placeholder="VAT / GST / EIN" value="@Model.TaxRegistrationType" />
+    </div>
+    <div class="form-field">
+        <label>
+            @if (Model.TaxExempt)
+            {
+                <input type="checkbox" name="TaxExempt" value="true" checked="checked" />
+            }
+            else
+            {
+                <input type="checkbox" name="TaxExempt" value="true" />
+            }
+            Tax exempt
+        </label>
+    </div>
+    <button type="submit" class="btn btn-primary">Save</button>
+</form>

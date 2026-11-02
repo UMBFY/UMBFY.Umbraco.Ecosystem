@@ -1,0 +1,76 @@
+name: Self-hosted regression
+
+on:
+  workflow_dispatch:
+    inputs:
+      umbraco_channel:
+        description: Channel to execute. both runs 17 and 18 only when selected.
+        required: true
+        type: choice
+        options:
+          - "18"
+          - "17"
+          - both
+        default: "18"
+      include_clean_install:
+        description: Pack and validate NuGet packages. Still not a full website install.
+        required: true
+        type: boolean
+        default: false
+      include_backend:
+        description: Run domain and architecture tests before UI smoke
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umbfy-ci-regression-${{ github.repository }}
+  cancel-in-progress: false
+
+# Scheduled and develop-push execution stay disabled until a self-hosted smoke run
+# has passed on GitHub. A workflow_dispatch file must also be on the default branch
+# before the Actions UI can run it. Do not merge only to expose that button.
+
+jobs:
+  backend:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' && inputs.include_backend
+    uses: ./.github/workflows/reusable-self-hosted-backend.yml
+
+  ui-18:
+    needs: [backend]
+    if: |
+      always() &&
+      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
+      (inputs.umbraco_channel == '18' || inputs.umbraco_channel == 'both') &&
+      (inputs.include_backend == false || needs.backend.result == 'success')
+    uses: ./.github/workflows/reusable-self-hosted-ui-smoke.yml
+    with:
+      umbraco_channel: "18"
+
+  ui-17:
+    needs: [backend]
+    if: |
+      always() &&
+      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
+      (inputs.umbraco_channel == '17' || inputs.umbraco_channel == 'both') &&
+      (inputs.include_backend == false || needs.backend.result == 'success')
+    uses: ./.github/workflows/reusable-self-hosted-ui-smoke.yml
+    with:
+      umbraco_channel: "17"
+
+  clean-install:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' && inputs.include_clean_install
+    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pack and validate Content Guard
+        run: ./scripts/ci/Invoke-CleanPackageInstall.ps1 -Name ContentGuard -Execute

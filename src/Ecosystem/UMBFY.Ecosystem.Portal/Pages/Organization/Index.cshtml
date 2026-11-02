@@ -1,0 +1,38 @@
+@page "/organization"
+@model UMBFY.Ecosystem.Portal.Pages.Organization.IndexModel
+@{
+    ViewData["Title"] = "Organization";
+}
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+else if (Model.Organization is null)
+{
+    <div>@await Html.PartialAsync("_LoadingState")</div>
+}
+else
+{
+    var org = Model.Organization;
+    <div class="page-header">
+        <div>
+            <p class="eyebrow">Organization</p>
+            <h1>@org.Name</h1>
+            <p class="lede">Your company account for installations, packages and support.</p>
+        </div>
+        <div>@await Html.PartialAsync("_StatusBadge", org.Status)</div>
+    </div>
+
+    <nav class="subnav" aria-label="Organization sections">
+        <a class="is-active" asp-page="/Organization/Index">Overview</a>
+        <a asp-page="/Organization/Members">Members</a>
+        <a asp-page="/Installations/Index">Installations</a>
+    </nav>
+
+    <div class="metric-grid">
+        <article class="metric-card"><p class="label">Members</p><p class="metric-value">@org.MemberCount</p></article>
+        <article class="metric-card"><p class="label">Installations</p><p class="metric-value">@org.InstallationCount</p></article>
+        <article class="metric-card"><p class="label">Active packages</p><p class="metric-value">@org.ActivePackageCount</p></article>
+        <article class="metric-card"><p class="label">Your role</p><p class="metric-value metric-text">@org.Role</p></article>
+    </div>
+}

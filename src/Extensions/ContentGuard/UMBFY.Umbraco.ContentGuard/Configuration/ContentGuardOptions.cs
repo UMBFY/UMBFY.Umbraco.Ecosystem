@@ -6,14 +6,14 @@ public sealed class ContentGuardOptions
 {
     public const string SectionName = ContentGuardConstants.OptionsSectionName;
 
-    public bool Enabled { get; init; } = true;
+    public bool Enabled { get; set; } = true;
 
     [Required]
-    public SafeDeleteOptions SafeDelete { get; init; } = new();
+    public SafeDeleteOptions SafeDelete { get; set; } = new();
 
     [Required]
-    public PublishGuardOptions PublishGuard { get; init; } = new();
+    public PublishGuardOptions PublishGuard { get; set; } = new();
 
     [Required]
-    public MultilingualValidationOptions MultilingualValidation { get; init; } = new();
+    public MultilingualValidationOptions MultilingualValidation { get; set; } = new();
 }

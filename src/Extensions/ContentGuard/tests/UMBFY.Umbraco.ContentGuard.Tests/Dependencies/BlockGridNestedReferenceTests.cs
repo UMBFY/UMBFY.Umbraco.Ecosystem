@@ -59,6 +59,28 @@ public sealed class BlockGridNestedReferenceTests
     }
 
     [Fact]
+    public void ModernBlockGrid_MultiUrlPicker_NullUnique_IgnoresInvalid_KeepsValid()
+    {
+        // Nested pageComponents-style Multi URL Picker values can include unique:null (U17.6.x).
+        var linkJson = $$"""
+            [
+              { "unique": "{{About}}" },
+              { "unique": null },
+              { "unique": "{{AnotherPage}}" }
+            ]
+            """;
+
+        var result = CreateEngine().Analyze(Request(ModernGrid(
+            Property("footerLinks", Constants.PropertyEditors.Aliases.MultiUrlPicker, linkJson))));
+
+        Assert.True(result.Diagnostics.IsDefaultOrEmpty
+            || !result.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error));
+        Assert.Equal(2, result.Dependencies.Length);
+        Assert.Contains(result.Dependencies, d => d.Target.Key == About);
+        Assert.Contains(result.Dependencies, d => d.Target.Key == AnotherPage);
+    }
+
+    [Fact]
     public void ModernBlockGrid_NestedRte_DiscoversEdge()
     {
         var rte = TipTapLocalLink(About);

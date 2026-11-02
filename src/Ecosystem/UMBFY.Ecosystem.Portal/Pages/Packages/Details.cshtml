@@ -1,0 +1,205 @@
+@page "/packages/{packageId}"
+@model UMBFY.Ecosystem.Portal.Pages.Packages.DetailsModel
+@{ ViewData["Title"] = Model.Package?.Name ?? "Package"; }
+@if (Model.HasError)
+{
+    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+}
+else if (Model.Package is null)
+{
+    <div>@await Html.PartialAsync("_LoadingState")</div>
+}
+else
+{
+    var pkg = Model.Package;
+    <div class="page-header">
+        <div>
+            <p class="eyebrow">Package</p>
+            <h1>@pkg.Name</h1>
+            <p class="lede">@(pkg.Description ?? "Package details from the UMBFY catalog.")</p>
+        </div>
+        <div class="header-actions">
+            @if (!string.IsNullOrWhiteSpace(pkg.LicenseHumanStatus))
+            {
+                <div>@await Html.PartialAsync("_StatusBadge", pkg.LicenseHumanStatus)</div>
+            }
+            @if (Model.PrimaryAction == "Buy" && Model.Product is not null)
+            {
+                <a class="btn btn-primary btn-sm" asp-page="/Products/Details" asp-route-id="@Model.Product.Id">Buy @Model.Product.Name</a>
+            }
+            else if (Model.PrimaryAction == "Activate" && Model.ActivatableEntitlement is not null && Model.ActivationTarget is not null)
+            {
+                <form method="post" asp-page-handler="Activate" class="stack-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="entitlementId" value="@Model.ActivatableEntitlement.Id" />
+                    <input type="hidden" name="installationId" value="@Model.ActivationTarget.Id" />
+                    <button type="submit" class="btn btn-primary btn-sm">Activate</button>
+                </form>
+            }
+            else if (Model.PrimaryAction == "HowToInstall")
+            {
+                <a class="btn btn-primary btn-sm" href="#installations">How to install</a>
+            }
+            else if (Model.PrimaryAction == "Manage")
+            {
+                <a class="btn btn-primary btn-sm" asp-page="/Licenses/Index">Manage license</a>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+    {
+        <div class="panel attention-panel">
+            <p class="healthy-copy">@Model.StatusMessage</p>
+        </div>
+    }
+
+    <nav class="subnav" aria-label="Package sections">
+        <a class="is-active" href="#overview">Overview</a>
+        <a href="#releases">Releases</a>
+        <a href="#installations">Installations</a>
+        <a href="#license">License</a>
+        @if (!string.IsNullOrWhiteSpace(pkg.DocumentationUrl))
+        {
+            <a href="@pkg.DocumentationUrl" rel="noopener" target="_blank">Documentation</a>
+        }
+        <a asp-page="/Support/New" asp-route-packageId="@pkg.PackageId">Support</a>
+    </nav>
+    <div id="overview" class="panel detail-grid">
+        <div><span class="label">Package id</span><p>@pkg.PackageId</p></div>
+        <div><span class="label">Catalog status</span><p>@pkg.CatalogStatus</p></div>
+        <div><span class="label">Latest stable</span><p>@(pkg.LatestStableVersion ?? "-")</p></div>
+        <div><span class="label">Installed versions</span><p>@(pkg.InstalledVersions.Count == 0 ? "-" : string.Join(", ", pkg.InstalledVersions))</p></div>
+    </div>
+
+    @if (Model.CurrentEntitlement is not null)
+    {
+        var e = Model.CurrentEntitlement;
+        var included = e.Quantity ?? 0;
+        var active = e.AssignedQuantity;
+        var available = Math.Max(0, included - active);
+        <div class="panel">
+            <h2>@(e.PlanName ?? e.ProductName ?? "Plan")</h2>
+            <p>@included sites included · Active sites: @active · Available sites: @available</p>
+            <p>@await Html.PartialAsync("_StatusBadge", e.Status)</p>
+        </div>
+    }
+
+    <div id="releases" class="panel">
+        <h2>Release history</h2>
+        @if (Model.Releases.Count == 0)
+        {
+            <p class="muted">No published releases are registered for this package yet.</p>
+        }
+        else
+        {
+            <ul class="attention-list">
+            @foreach (var release in Model.Releases)
+            {
+                <li>
+                    <strong>@release.Version</strong>
+                    <span> | </span>@release.Channel
+                    <span> | </span>@(release.ReleasedUtc?.ToString("d MMM yyyy") ?? "Unreleased")
+                    <span> | </span>@release.SupportStatus
+                    @if (release.IsSecurityUpdate)
+                    {
+                        <span> | Sec. update</span>
+                    }
+                    @if (release.IsBreakingChange)
+                    {
+                        <span> | Breaking change</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(release.Summary))
+                    {
+                        <p class="muted">@release.Summary</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(release.ChangesMarkdown))
+                    {
+                        <pre class="muted">@release.ChangesMarkdown</pre>
+                    }
+                </li>
+            }
+            </ul>
+        }
+    </div>
+    <div id="installations" class="panel">
+        <h2>Installations</h2>
+        @if (Model.PrimaryAction == "HowToInstall")
+        {
+            <p>Your plan is active. No connected installation is reporting <strong>@pkg.Name</strong> yet.</p>
+            <ol class="muted">
+                <li>Install the NuGet package on your Umbraco site.</li>
+                <li>Install UMBFY Hub and connect this account.</li>
+                <li>Return here to activate the license on that site.</li>
+            </ol>
+            <a class="btn btn-secondary btn-sm" asp-page="/Installations/Index">Browse installations</a>
+            <p class="muted" style="margin-top:0.75rem;">To connect a new site, open UMBFY Hub in Umbraco and choose <strong>Connect UMBFY Account</strong>.</p>
+        }
+        else if (Model.MatchingInstallations.Count == 0)
+        {
+            <p class="muted">@(pkg.Installed ? "This package is installed on one or more sites in this organization." : "Not currently installed on your sites.")</p>
+            <a asp-page="/Installations/Index">Browse installations</a>
+        }
+        else
+        {
+            <ul class="attention-list">
+            @foreach (var installation in Model.MatchingInstallations)
+            {
+                var reported = installation.Packages.FirstOrDefault(p =>
+                    string.Equals(p.PackageId, pkg.PackageId, StringComparison.OrdinalIgnoreCase));
+                <li>
+                    <strong>@(installation.DisplayName ?? installation.Domain ?? installation.Id.ToString("D"))</strong>
+                    <span> | </span>@(reported?.Version ?? "-")
+                    <span> | </span>@(reported?.LicenseHumanStatus ?? "Not activated")
+                    <a asp-page="/Installations/Details" asp-route-id="@installation.Id">Open</a>
+                </li>
+            }
+            </ul>
+            @if (Model.PrimaryAction == "Activate" && Model.ActivatableEntitlement is not null && Model.ActivationTarget is not null)
+            {
+                <p>
+                    @pkg.Name detected on
+                    <strong>@(Model.ActivationTarget.DisplayName ?? Model.ActivationTarget.Domain ?? "your site")</strong>
+                </p>
+                <form method="post" asp-page-handler="Activate" class="stack-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="entitlementId" value="@Model.ActivatableEntitlement.Id" />
+                    <input type="hidden" name="installationId" value="@Model.ActivationTarget.Id" />
+                    <button type="submit" class="btn btn-primary btn-sm">Activate @pkg.Name</button>
+                </form>
+            }
+        }
+    </div>
+    <div id="license" class="panel">
+        <h2>License</h2>
+        @if (pkg.HasLicense)
+        {
+            <p>@await Html.PartialAsync("_StatusBadge", pkg.LicenseHumanStatus ?? "Active")</p>
+            @if (Model.Product is not null && Model.MatchingInstallations.Count > 0)
+            {
+                <p class="muted">
+                    @(Model.Product.Name) active on
+                    @(string.Join(", ", Model.MatchingInstallations.Select(i => i.DisplayName ?? i.Domain ?? i.Id.ToString("D"))))
+                </p>
+            }
+            <a asp-page="/Licenses/Index">View licenses</a>
+        }
+        else if (Model.PrimaryAction == "Buy" && Model.Product is not null)
+        {
+            <p class="muted">No active plan for this package yet.</p>
+            <a class="btn btn-primary btn-sm" asp-page="/Products/Details" asp-route-id="@Model.Product.Id">Buy @Model.Product.Name</a>
+        }
+        else if (Model.CurrentEntitlement is not null && !pkg.Installed)
+        {
+            <p class="muted">Plan active — install the package on a connected Umbraco site to activate.</p>
+        }
+        else
+        {
+            <p class="muted">No license is attached for this package yet.</p>
+            @if (Model.Product is not null)
+            {
+                <a asp-page="/Products/Details" asp-route-id="@Model.Product.Id">View plans</a>
+            }
+        }
+    </div>
+}

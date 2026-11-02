@@ -1,0 +1,77 @@
+@page "/dashboard"
+@model UMBFY.Ecosystem.Admin.Pages.Dashboard.IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.Dashboard is null)
+{
+    <p class="muted">Loading…</p>
+}
+else
+{
+    var d = Model.Dashboard;
+    <div class="metric-grid">
+        <div class="metric-card"><p class="label">Organizations</p><p class="value">@d.ActiveOrganizations</p></div>
+        <div class="metric-card"><p class="label">Installations</p><p class="value">@d.ActiveInstallations</p></div>
+        <div class="metric-card"><p class="label">Subscriptions</p><p class="value">@d.ActiveSubscriptions</p></div>
+        <div class="metric-card"><p class="label">Licenses</p><p class="value">@d.ActiveLicenses</p></div>
+        <div class="metric-card"><p class="label">Open support</p><p class="value">@d.OpenSupportRequests</p></div>
+        <div class="metric-card"><p class="label">Published pkgs</p><p class="value">@d.PublishedPackages</p></div>
+    </div>
+
+    <div class="two-col">
+        <section class="panel">
+            <h2>Needs attention</h2>
+            @if (d.NeedsAttention.Count == 0)
+            {
+                <p class="muted">No open operational alerts.</p>
+            }
+            else
+            {
+                <ul class="attention-list">
+                    @foreach (var item in d.NeedsAttention)
+                    {
+                        <li class="attention-item">
+                            <span class="severity-@item.Severity.ToLowerInvariant()">@item.Severity</span>
+                            <span>
+                                <strong>@item.Kind</strong> — @item.Message
+                                @if (item.Count > 0)
+                                {
+                                    <span class="muted">(@item.Count)</span>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+        <section class="panel">
+            <h2>Recent audit</h2>
+            @if (d.RecentEvents.Count == 0)
+            {
+                <p class="muted">No recent events.</p>
+            }
+            else
+            {
+                <table class="data-table">
+                    <thead><tr><th>When</th><th>Action</th><th>Outcome</th></tr></thead>
+                    <tbody>
+                    @foreach (var e in d.RecentEvents.Take(8))
+                    {
+                        <tr>
+                            <td class="mono">@e.TimestampUtc.ToString("u")</td>
+                            <td>@e.Action</td>
+                            <td><span class="badge badge-@(e.Outcome == "Succeeded" ? "ok" : e.Outcome == "Denied" ? "warn" : "danger")">@e.Outcome</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </section>
+    </div>
+}

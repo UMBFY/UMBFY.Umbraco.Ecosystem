@@ -3,7 +3,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using UMBFY.Umbraco.ContentGuard.Api;
 using UMBFY.Umbraco.ContentGuard.Api.Models;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
+using UMBFY.Umbraco.ContentGuard.Licensing;
 using UMBFY.Umbraco.ContentGuard.Tests.WhereUsed;
+using UMBFY.Umbraco.Shared.Licensing;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
 using Xunit;
@@ -49,6 +51,32 @@ public sealed class ContentGuardIndexControllerTests
         Assert.True(payload.Index.IsRebuilding);
         Assert.True(payload.Index.CanRebuild);
         Assert.Equal(1, rebuild.RequestCount);
+    }
+
+    [Fact]
+    public async Task Rebuild_UnusableLicense_ReturnsDisabledForbidden()
+    {
+        var rebuild = new FakeRebuild
+        {
+            Status = new ContentGuardIndexRebuildStatus
+            {
+                Acceptance = ContentGuardIndexRebuildAcceptance.Accepted,
+                IsRebuilding = false,
+                IsHealthy = true,
+                EdgeCount = 0,
+                SourceCount = 0,
+                SchemaVersion = ContentGuardIndexConstants.SchemaVersion,
+            },
+        };
+        var controller = Create(
+            user: FakeUser.Instance,
+            admin: true,
+            rebuild: rebuild,
+            license: UmbfyLicenseInfo.Unlicensed(ContentGuardConstants.PackageId));
+        var result = await controller.Rebuild();
+        var objectResult = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(403, objectResult.StatusCode);
+        Assert.Equal(0, rebuild.RequestCount);
     }
 
     [Fact]
@@ -98,12 +126,29 @@ public sealed class ContentGuardIndexControllerTests
         Assert.Equal(4, payload.EdgeCount);
         Assert.Equal("Rebuild was interrupted. Retry to recover.", payload.LastErrorSummary);
         Assert.DoesNotContain("Exception", payload.LastErrorSummary);
+        Assert.NotNull(payload.License);
+        Assert.True(payload.License!.IsUsable);
+    }
+
+    [Fact]
+    public async Task GetStatus_UnusableLicense_DisablesRebuildFlag()
+    {
+        var controller = Create(
+            user: FakeUser.Instance,
+            admin: true,
+            license: UmbfyLicenseInfo.Unlicensed(ContentGuardConstants.PackageId));
+        var result = await controller.GetStatus();
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var payload = Assert.IsType<ContentGuardIndexStatusResponseModel>(ok.Value);
+        Assert.False(payload.CanRebuild);
+        Assert.False(payload.License!.IsUsable);
     }
 
     private static ContentGuardIndexController Create(
         IUser? user,
         bool admin,
-        FakeRebuild? rebuild = null)
+        FakeRebuild? rebuild = null,
+        UmbfyLicenseInfo? license = null)
     {
         rebuild ??= new FakeRebuild
         {
@@ -120,8 +165,21 @@ public sealed class ContentGuardIndexControllerTests
         return new ContentGuardIndexController(
             rebuild,
             new FakeAdminAccess(admin),
+            new FakeLicenseGate(license ?? new UmbfyLicenseInfo
+            {
+                PackageId = ContentGuardConstants.PackageId,
+                State = UmbfyLicenseState.Active,
+                IsUsable = true,
+                Reason = "test",
+            }),
             new FakeBackOfficeSecurityAccessor(user),
             NullLogger<ContentGuardIndexController>.Instance);
+    }
+
+    private sealed class FakeLicenseGate(UmbfyLicenseInfo info) : IContentGuardLicenseGate
+    {
+        public Task<UmbfyLicenseInfo> EvaluateAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(info);
     }
 
     private sealed class FakeRebuild : IContentGuardIndexRebuildCoordinator

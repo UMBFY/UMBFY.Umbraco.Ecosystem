@@ -133,9 +133,121 @@ public sealed class MultiUrlPickerScannerTests
     }
 
     [Fact]
+    public void Truncated_Json_Array_Returns_Empty()
+    {
+        Assert.Empty(_scanner.Scan(CreateContext("""[{ "unique":""")));
+    }
+
+    [Fact]
     public void Null_Value_Returns_Empty()
     {
         Assert.Empty(_scanner.Scan(CreateContext(null)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("[]")]
+    public void Empty_Or_Whitespace_Values_Return_Empty(string value)
+    {
+        Assert.Empty(_scanner.Scan(CreateContext(value)));
+    }
+
+    [Fact]
+    public void Null_Unique_Does_Not_Throw_And_Creates_No_Dependency()
+    {
+        // Real Umbraco 17.6.x Multi URL Picker persistence can serialize optional identity as null.
+        var deps = _scanner.Scan(CreateContext("""[{"unique":null}]"""));
+        Assert.Empty(deps);
+    }
+
+    [Fact]
+    public void Missing_Unique_Creates_No_Dependency()
+    {
+        Assert.Empty(_scanner.Scan(CreateContext("""[{"name":"Example"}]""")));
+    }
+
+    [Fact]
+    public void Empty_Unique_Creates_No_Dependency()
+    {
+        Assert.Empty(_scanner.Scan(CreateContext("""[{"unique":""}]""")));
+    }
+
+    [Fact]
+    public void Invalid_Unique_Creates_No_Dependency()
+    {
+        Assert.Empty(_scanner.Scan(CreateContext("""[{"unique":"not-a-guid"}]""")));
+    }
+
+    [Theory]
+    [InlineData("""{"unique":123}""")]
+    [InlineData("""{"unique":true}""")]
+    [InlineData("""{"unique":{}}""")]
+    [InlineData("""{"unique":[]}""")]
+    public void Wrong_Unique_Token_Types_Do_Not_Throw(string entry)
+    {
+        Assert.Empty(_scanner.Scan(CreateContext($"[{entry}]")));
+    }
+
+    [Fact]
+    public void Unique_Media_Type_Creates_Media_Dependency()
+    {
+        var json = JsonSerializer.Serialize(new[]
+        {
+            new { name = "Asset", type = "media", unique = MediaKey.ToString() },
+        });
+
+        var dep = Assert.Single(_scanner.Scan(CreateContext(json)));
+        Assert.Equal(MediaKey, dep.Target.Key);
+        Assert.Equal(DependencyTargetKind.Media, dep.Target.Kind);
+        Assert.Equal(DependencyType.MediaReference, dep.Type);
+    }
+
+    [Fact]
+    public void Mixed_Valid_And_Invalid_Unique_Entries_Retain_Valid_Dependencies()
+    {
+        var json = $$"""
+            [
+              { "unique": "{{About}}" },
+              { "unique": null },
+              { "unique": "invalid" },
+              { "unique": "{{AnotherPage}}" },
+              { "unique": 123 },
+              { "name": "External", "url": "https://example.com", "type": "external" }
+            ]
+            """;
+
+        var deps = _scanner.Scan(CreateContext(json));
+        Assert.Equal(2, deps.Count);
+        Assert.Contains(deps, d => d.Target.Key == About && d.Target.Kind == DependencyTargetKind.Content);
+        Assert.Contains(deps, d => d.Target.Key == AnotherPage && d.Target.Kind == DependencyTargetKind.Content);
+    }
+
+    [Fact]
+    public void Anchor_And_Protocol_Relative_Urls_Do_Not_Create_Internal_Dependencies()
+    {
+        var json = JsonSerializer.Serialize(new object[]
+        {
+            new { name = "Anchor", url = "#section-anchor" },
+            new { name = "Cdn", url = "//cdn.example.com/a.css", type = "external" },
+        });
+
+        Assert.Empty(_scanner.Scan(CreateContext(json)));
+    }
+
+    [Fact]
+    public void JsonElement_Array_With_Null_Unique_Does_Not_Throw()
+    {
+        using var doc = JsonDocument.Parse($$"""
+            [
+              { "unique": "{{About}}" },
+              { "unique": null }
+            ]
+            """);
+
+        var deps = _scanner.Scan(CreateContext(doc.RootElement.Clone()));
+        var dep = Assert.Single(deps);
+        Assert.Equal(About, dep.Target.Key);
     }
 
     private static PropertyScanContext CreateContext(object? value) =>

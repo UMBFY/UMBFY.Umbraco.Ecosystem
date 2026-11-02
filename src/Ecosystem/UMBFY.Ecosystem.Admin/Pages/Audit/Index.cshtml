@@ -1,0 +1,39 @@
+@page "/audit"
+@model UMBFY.Ecosystem.Admin.Pages.Audit.IndexModel
+@{
+    ViewData["Title"] = "Audit";
+}
+
+<form method="get" class="toolbar">
+    <div class="form-field"><label>Operator email</label><input name="operatorEmail" class="form-control" value="@Model.OperatorEmail" /></div>
+    <div class="form-field"><label>Action</label><input name="action" class="form-control" value="@Model.Action" /></div>
+    <div class="form-field"><label>Target type</label><input name="targetType" class="form-control" value="@Model.TargetType" /></div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+</form>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+else if (Model.PageData is not null)
+{
+    <div class="panel">
+        <p class="muted">@Model.PageData.Total events</p>
+        <table class="data-table">
+            <thead><tr><th>When</th><th>Operator</th><th>Action</th><th>Target</th><th>Outcome</th><th>Reason</th></tr></thead>
+            <tbody>
+            @foreach (var e in Model.PageData.Items)
+            {
+                <tr>
+                    <td class="mono">@e.TimestampUtc.ToString("u")</td>
+                    <td>@(e.OperatorEmail ?? "—")</td>
+                    <td class="mono">@e.Action</td>
+                    <td>@e.TargetType @(e.TargetId)</td>
+                    <td><span class="badge badge-@(e.Outcome == "Succeeded" ? "ok" : e.Outcome == "Denied" ? "warn" : "danger")">@e.Outcome</span></td>
+                    <td>@(e.Reason ?? "—")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

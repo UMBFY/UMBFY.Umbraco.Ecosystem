@@ -1,0 +1,13 @@
+using Xunit;
+
+namespace UMBFY.Ecosystem.Api.Tests;
+
+/// <summary>
+/// Portal/commerce API tests share DevelopmentEmailSender.LastMessage and a class-fixture DB;
+/// run them serially to avoid flaky email-token races.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class PortalApiTestCollection : ICollectionFixture<PortalApiFactory>
+{
+    public const string Name = "PortalApi";
+}

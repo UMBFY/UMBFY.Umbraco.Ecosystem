@@ -5,7 +5,9 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.ContentGuard.Api.Models;
 using UMBFY.Umbraco.ContentGuard.ContentHealth;
 using UMBFY.Umbraco.ContentGuard.Findings;
+using UMBFY.Umbraco.ContentGuard.Licensing;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
+using UMBFY.Umbraco.Shared.Licensing;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
 using Umbraco.Cms.Core.Security;
@@ -19,15 +21,18 @@ namespace UMBFY.Umbraco.ContentGuard.Api;
 public sealed class ContentHealthController : ManagementApiControllerBase
 {
     private readonly IContentHealthService _health;
+    private readonly IContentGuardLicenseGate _licenseGate;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly ILogger<ContentHealthController> _logger;
 
     public ContentHealthController(
         IContentHealthService health,
+        IContentGuardLicenseGate licenseGate,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         ILogger<ContentHealthController> logger)
     {
         _health = health;
+        _licenseGate = licenseGate;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _logger = logger;
     }
@@ -68,6 +73,12 @@ public sealed class ContentHealthController : ManagementApiControllerBase
 
         try
         {
+            UmbfyLicenseInfo license = await ContentGuardLicenseResponses
+                .EvaluateSafeAsync(_licenseGate, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Premium boundary is enforced on mutating/admin APIs (index rebuild).
+            // Health remains readable so the UI can surface license status without blocking boot.
             var options = ContentHealthQueryOptions.Create(
                 skip,
                 take,
@@ -78,7 +89,7 @@ public sealed class ContentHealthController : ManagementApiControllerBase
                 srcState,
                 tgtState);
             var result = await _health.QueryAsync(options, user, cancellationToken).ConfigureAwait(false);
-            return Ok(Map(result));
+            return Ok(Map(result, license));
         }
         catch (OperationCanceledException)
         {
@@ -91,7 +102,7 @@ public sealed class ContentHealthController : ManagementApiControllerBase
         }
     }
 
-    private static ContentHealthResponseModel Map(ContentHealthResult result) =>
+    private static ContentHealthResponseModel Map(ContentHealthResult result, UmbfyLicenseInfo license) =>
         new()
         {
             Status = FormatStatus(result.Status),
@@ -101,7 +112,7 @@ public sealed class ContentHealthController : ManagementApiControllerBase
             EdgeCount = result.EdgeCount,
             SourceCount = result.SourceCount,
             LastErrorSummary = result.LastErrorSummary,
-            CanRebuildIndex = result.CanRebuildIndex,
+            CanRebuildIndex = result.CanRebuildIndex && license.IsUsable,
             RebuildRequired = result.RebuildRequired,
             RebuildStartedUtc = result.RebuildStartedUtc,
             RebuildProcessedSources = result.RebuildProcessedSources,
@@ -124,6 +135,7 @@ public sealed class ContentHealthController : ManagementApiControllerBase
             VisibleTotal = result.VisibleTotal,
             Skip = result.Skip,
             Take = result.Take,
+            License = ContentGuardLicenseResponses.Map(license),
         };
 
     private static ContentHealthItemResponseModel MapItem(ContentHealthItem item) =>

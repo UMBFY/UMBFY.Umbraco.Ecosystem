@@ -21,8 +21,12 @@
     <ProjectReference Include="..\..\src\Platform\UMBFY.Umbraco.Web\UMBFY.Umbraco.Web.csproj" />
     <ProjectReference Include="..\..\src\Platform\UMBFY.Umbraco.Core\UMBFY.Umbraco.Core.csproj" />
     <ProjectReference Include="..\..\src\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\src\Extensions\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
     <ProjectReference Include="..\..\src\Extensions\MediaOrder\UMBFY.Umbraco.MediaOrder\UMBFY.Umbraco.MediaOrder.csproj" />
     <ProjectReference Include="..\..\src\Extensions\Collaboration\UMBFY.Umbraco.Collaboration\UMBFY.Umbraco.Collaboration.csproj" />
     <ProjectReference Include="..\..\src\Extensions\ContentGuard\UMBFY.Umbraco.ContentGuard\UMBFY.Umbraco.ContentGuard.csproj" />
+    <ProjectReference Include="..\..\src\Extensions\EnvironmentManager\UMBFY.Umbraco.EnvironmentManager\UMBFY.Umbraco.EnvironmentManager.csproj" />
+    <ProjectReference Include="..\..\src\Ecosystem\UMBFY.Ecosystem.Domain\UMBFY.Ecosystem.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Ecosystem\UMBFY.Ecosystem.Api\UMBFY.Ecosystem.Api.csproj" />
   </ItemGroup>
 </Project>

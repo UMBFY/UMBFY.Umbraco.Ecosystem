@@ -13,6 +13,9 @@ public sealed class ContentGuardIndexStatusResponseModel
     public string? LastErrorSummary { get; init; }
     public required string SchemaVersion { get; init; }
     public required bool CanRebuild { get; init; }
+
+    /// <summary>Package license usability for premium Content Guard features.</summary>
+    public ContentGuardLicenseStatusResponseModel? License { get; init; }
 }
 
 public sealed class ContentGuardIndexRebuildResponseModel
