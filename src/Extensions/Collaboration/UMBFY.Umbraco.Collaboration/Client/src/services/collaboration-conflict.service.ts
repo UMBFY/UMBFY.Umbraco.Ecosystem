@@ -38,8 +38,21 @@ export class CollaborationConflictGuard {
     state: CollaborationConflictInfo["state"] | undefined;
     workspaceDirty: boolean;
     ownPersistGrace?: boolean;
+    soloEditor?: boolean;
   }): boolean {
-    if (options.workspaceDirty || !options.state) {
+    if (!options.state) {
+      return false;
+    }
+    // Solo editor: revision bumps after our own save/publish are not remote conflicts.
+    // Still require a clean workspace (or grace) so we never discard real local edits silently.
+    if (
+      options.soloEditor &&
+      !options.workspaceDirty &&
+      (options.state === "ConflictRisk" || options.state === "RemoteChangeAvailable")
+    ) {
+      return true;
+    }
+    if (options.workspaceDirty) {
       return false;
     }
     if (options.state === "ConflictRisk") {
@@ -183,17 +196,22 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
 
     // Own-save/publish race: evaluation may see UnsavedChanges (ConflictRisk) or land on
     // RemoteChangeAvailable after dirty clears. Settle quietly when this tab is clean
-    // during the own-persist grace window — do not toast "review latest" for our write.
+    // during the own-persist grace window — or when we are the only editor on the page.
+    const solo = collaborationRealtimeClient.isSoloEditorOnCurrentResource();
     if (
       conflict.state === "ConflictRisk" ||
-      (conflict.state === "RemoteChangeAvailable" &&
-        collaborationRealtimeClient.isInOwnPersistGrace())
+      conflict.state === "RemoteChangeAvailable"
     ) {
-      this.#conflictRiskTimer = setTimeout(() => {
-        this.#conflictRiskTimer = undefined;
-        void this.#settleOwnWriteConflict();
-      }, CollaborationConflictWorkspaceContext.conflictRiskSettleMs);
-      return;
+      if (solo) {
+        collaborationRealtimeClient.markOwnPersistGrace();
+      }
+      if (solo || collaborationRealtimeClient.isInOwnPersistGrace()) {
+        this.#conflictRiskTimer = setTimeout(() => {
+          this.#conflictRiskTimer = undefined;
+          void this.#settleOwnWriteConflict();
+        }, CollaborationConflictWorkspaceContext.conflictRiskSettleMs);
+        return;
+      }
     }
 
     this.#presentConflict(conflict);
@@ -214,6 +232,7 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
         state: conflict.state,
         workspaceDirty: this.#isWorkspaceDirty(),
         ownPersistGrace: collaborationRealtimeClient.isInOwnPersistGrace(),
+        soloEditor: collaborationRealtimeClient.isSoloEditorOnCurrentResource(),
       })
     ) {
       await collaborationRealtimeClient.refreshBaseline();
@@ -229,6 +248,7 @@ export class CollaborationConflictWorkspaceContext extends UmbControllerBase {
         state: conflict.state,
         workspaceDirty: this.#isWorkspaceDirty(),
         ownPersistGrace: collaborationRealtimeClient.isInOwnPersistGrace(),
+        soloEditor: collaborationRealtimeClient.isSoloEditorOnCurrentResource(),
       })
     ) {
       void collaborationRealtimeClient.refreshBaseline();

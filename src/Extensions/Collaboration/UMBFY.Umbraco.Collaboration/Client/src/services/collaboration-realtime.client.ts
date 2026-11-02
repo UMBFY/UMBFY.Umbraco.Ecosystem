@@ -467,9 +467,23 @@ export class CollaborationRealtimeClient {
     return true;
   }
 
-  /** Mark a short window after own save/publish clears dirty state. */
-  markOwnPersistGrace(durationMs = 1500): void {
+  /**
+   * Mark a window after own save/publish clears dirty state (or when we can prove
+   * we are the only editor on the resource). Late ConflictRisk pushes settle quietly.
+   */
+  markOwnPersistGrace(durationMs = 3000): void {
     this.#ownPersistGraceUntil = Date.now() + Math.max(0, durationMs);
+  }
+
+  /** True when no other authenticated collaborators are present on the current resource. */
+  isSoloEditorOnCurrentResource(): boolean {
+    const self = this.#authenticatedUserKey;
+    if (!this.#currentResourceKey) {
+      return true;
+    }
+    return this.#currentResourceCollaborators.every(
+      (c) => !self || c.userKey === self,
+    );
   }
 
   isInOwnPersistGrace(): boolean {
