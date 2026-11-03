@@ -1064,11 +1064,14 @@ export class CollaborationRealtimeClient {
       if (selfKey) {
         this.#authenticatedUserKey = selfKey;
       }
-      this.#applySnapshot(snapshot?.users ?? []);
+      // Hydrated must flip BEFORE presence notify — otherwise the header badge stays on
+      // the Connecting loader forever (Connected + presenceReady=false).
       this.#presenceHydrated = true;
+      this.#applySnapshot(snapshot?.users ?? []);
     } catch {
       // Snapshot failure must not tear down the transport; heartbeats may still recover.
       this.#presenceHydrated = true;
+      this.#notifyPresence();
     }
     this.#startHeartbeat(connection);
     await this.#restoreResourceAfterReconnect(connection);
