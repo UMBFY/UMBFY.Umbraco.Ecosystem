@@ -1,0 +1,63 @@
+# UMBFY Inqivo — Engineering Plan (V1)
+
+Status: Foundation started. Brand/logo production is deliberately deferred.
+
+## Product
+UMBFY Inqivo is an independent native Umbraco forms, submission workflows, contacts and business lead-management package.
+- NuGet identity: `UMBFY.Umbraco.Inqivo`
+- Backoffice section: Inqivo
+- Supported host channels: Umbraco 17 and 18 (verify via separate clean-host tests)
+- Main feature branch: `feature/inqivo` (all Inqivo PRs target this branch until full validation; do not merge individual stages directly into develop)
+- Package root: `src/Extensions/Inqivo`
+- Optional adapter for UMBFY Starter Kit; no mandatory Hub, Scheduler or Starter Kit dependency.
+
+## Modules / boundaries
+1. **Forms:** stable form IDs, immutable published versions, field definitions, templates, draft/publish/archive lifecycle, server validation.
+2. **Submissions:** anonymous published-form endpoint, CSRF/origin and abuse controls appropriate to rendering mode, secure durable persistence, site scoping, idempotency, inbox and CSV export.
+3. **Workflows:** form-scoped versioned definitions, ordered action steps, field mappings, typed provider registration, durable outbox, execution log, idempotent retries and dead-letter handling. V1 built-ins: email notification, confirmation email, create/update contact, create/assign lead, update submission state, HTTP webhook, developer action providers.
+4. **CRM-lite:** contact versus lead separation, assignment, statuses, notes, activity timeline, follow-up dates, multi-submission association.
+5. **Analytics:** submission and lead summaries, follow-up SLA indicators; do not claim conversion rate until consent-aware view tracking is implemented.
+6. **Backoffice:** Lit + TypeScript + UUI; Overview / Forms / Submissions / Leads / Settings, per-form Builder / Settings / Workflows / Submissions / Versions.
+7. **Rendering:** independent Razor renderer; Starter Kit integration in optional adapter.
+
+## Data and security invariants
+- Do not store submissions as Umbraco content nodes.
+- Published form versions are immutable, submissions reference the exact version used.
+- Submission acceptance is transactional and never depends on successful email/webhook delivery.
+- No reliance on SMTP availability to return successful submission acceptance.
+- Workflow retries are at-least-once; providers must account for duplicates.
+- Scoped permissions are checked server-side, with site isolation.
+- User-supplied hidden fields never determine site identity or privileged workflow settings.
+- Privacy: configurable retention/export/erasure, consent records, secret protection, no PII in logs, safe CSV export.
+- Never copy production lead/submission data into development by default.
+- Package upgrades need idempotent migrations; multi-node job leasing and recovery tested.
+
+## Proposed persistence model
+`uflForm`, `uflFormVersion`, `uflSubmission`, `uflConsent`, `uflContact`, `uflLead`, `uflLeadSubmission`, `uflLeadActivity`, `uflWorkflowDefinition`, `uflWorkflowExecution`, `uflWorkflowStepExecution`, `uflOutbox`, `uflAudit`, `uflSettings`.
+Table naming is provisional; inspect existing UMBFY conventions and migrations first.
+Use host Umbraco database with supported providers SQLite and SQL Server for V1.
+
+## Milestones
+- INQ-01 Foundation: project, registration, dependencies, migration, permissions and smoke tests.
+- INQ-02 Forms domain: immutable versions, validation, templates and publishing.
+- INQ-03 Backoffice form designer: UUI visual editor and preview.
+- INQ-04 Public renderer/submission engine and inbox.
+- INQ-05 Reliable workflow engine, provider abstraction and outbox.
+- INQ-06 Workflow designer and execution diagnostics.
+- INQ-07 Contacts/leads, ownership and follow-up.
+- INQ-08 Email, webhook, Starter Kit adapter and analytics.
+- INQ-09 Security, accessibility, clean install and release hardening.
+
+## Acceptance gate for INQ-01
+- Projects follow the monorepo conventions and pinned U17/U18 dependency channels.
+- Both fresh Umbraco 17 and 18 hosts install and boot; Inqivo section displays.
+- Initial migrations apply on clean SQLite and SQL Server and are safe on repeat.
+- Backoffice APIs are authorization-protected; section restricted by role.
+- Tests run in available CI, with logs and evidence.
+- No production deployment, no secrets, no premature package release.
+
+## Integration risk to resolve
+The existing Starter Kit V2 backlog includes an Advanced Form Builder item. Align scope and mark Starter Kit as a consumer/integration of Inqivo instead of developing a conflicting form engine.
+
+## Branch and release discipline
+Create small feature PRs against `feature/inqivo`, use labels `package:inqivo` and relevant type/priority labels where they already exist. Require build/test evidence and review. Only merge `feature/inqivo` to `develop` after INQ-09.
