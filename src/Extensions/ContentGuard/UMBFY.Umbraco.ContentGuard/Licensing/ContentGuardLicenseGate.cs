@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.Shared.Licensing;
 
 namespace UMBFY.Umbraco.ContentGuard.Licensing;
@@ -14,13 +15,34 @@ public interface IContentGuardLicenseGate
 
 public sealed class ContentGuardLicenseGate : IContentGuardLicenseGate
 {
-    private readonly IUmbfyLicenseContext _licenses;
+    private readonly IServiceProvider _services;
 
-    public ContentGuardLicenseGate(IUmbfyLicenseContext licenses)
+    public ContentGuardLicenseGate(IServiceProvider services)
     {
-        _licenses = licenses ?? throw new ArgumentNullException(nameof(licenses));
+        _services = services ?? throw new ArgumentNullException(nameof(services));
     }
 
-    public Task<UmbfyLicenseInfo> EvaluateAsync(CancellationToken cancellationToken = default) =>
-        _licenses.GetAsync(ContentGuardConstants.PackageId, cancellationToken);
+    public Task<UmbfyLicenseInfo> EvaluateAsync(CancellationToken cancellationToken = default)
+    {
+        // Hub is optional. Requiring IUmbfyLicenseContext in the constructor broke
+        // standalone Content Guard installs (no Hub) at DI validation / boot.
+        IUmbfyLicenseContext? licenses = _services.GetService<IUmbfyLicenseContext>();
+        if (licenses is null)
+        {
+            return Task.FromResult(StandaloneUsable());
+        }
+
+        return licenses.GetAsync(ContentGuardConstants.PackageId, cancellationToken);
+    }
+
+    internal static UmbfyLicenseInfo StandaloneUsable() =>
+        new()
+        {
+            PackageId = ContentGuardConstants.PackageId,
+            State = UmbfyLicenseState.Active,
+            IsUsable = true,
+            PlanName = "Standalone",
+            Edition = "Free",
+            Reason = "Hub is not installed; Content Guard runs in standalone mode.",
+        };
 }
