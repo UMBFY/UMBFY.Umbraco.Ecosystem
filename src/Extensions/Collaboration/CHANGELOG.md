@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.0.2 - 2026-11-03
+
+### Fixed
+
+- Team Pulse no longer stays on the Connecting loader without an online badge after a successful hub connect (presence hydration was notified before the ready flag flipped).
+- Snapshot failures still clear the Connecting state so the badge can leave the loading spinner.
+
 ## 1.0.1 - 2026-11-02
 
 ### Fixed
