@@ -7,7 +7,7 @@ Final stable artifact for Content Guard **1.0.2**. Rebuild only after re-accepta
 | Package version | `1.0.2` |
 | Filename | `UMBFY.Umbraco.ContentGuard.1.0.2.nupkg` |
 | Path | `artifacts/packages/ContentGuard/UMBFY.Umbraco.ContentGuard.1.0.2.nupkg` |
-| SHA256 | _(refresh after final pack on release commit)_ |
+| SHA256 | `4fc3ea4d0c4ded0bde65a5a0ca7f95ee4ad095ab015449fe80df820f4e869bc9` |
 | Dependency | `UMBFY.Umbraco.Shared` `[1.0.0,2.0.0)` (Hub **not** required) |
 | Proposed for release | Yes (pending human publish approval) |
 
