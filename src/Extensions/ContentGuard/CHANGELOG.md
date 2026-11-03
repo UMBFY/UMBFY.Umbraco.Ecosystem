@@ -5,6 +5,12 @@
 
 All notable changes to UMBFY Content Guard will be documented in this file.
 
+## [1.0.2] — 2026-11-03
+
+### Fixed
+- Standalone installs without Hub no longer fail DI boot (`IUmbfyLicenseContext` missing while activating `ContentGuardLicenseGate`).
+- Without Hub, Content Guard runs in standalone usable mode so index rebuild / core features remain available; when Hub is installed its license context is still preferred.
+
 ## [1.0.1] — 2026-11-02
 
 ### Fixed
