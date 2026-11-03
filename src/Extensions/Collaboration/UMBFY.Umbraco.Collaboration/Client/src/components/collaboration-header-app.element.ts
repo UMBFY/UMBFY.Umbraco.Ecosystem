@@ -74,6 +74,9 @@ export class UmbfyCollaborationHeaderAppElement extends UmbHeaderAppButtonElemen
 
   connectedCallback(): void {
     super.connectedCallback();
+    // Sync current transport/hydration in case the element mounts after connect.
+    this._transport = collaborationRealtimeClient.state;
+    this._presenceReady = collaborationRealtimeClient.presenceHydrated;
     this.#unsubs.push(
       collaborationRealtimeClient.onStateChange((state) => {
         this._transport = state;
