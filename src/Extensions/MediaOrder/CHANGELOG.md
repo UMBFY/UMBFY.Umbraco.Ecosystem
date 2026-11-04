@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.0.0
+
+### Added
+
+- Metadata index (`umbfyMediaOrderMetadata`) with streaming SHA-256 hashing and package migrations for SQL Server/SQLite.
+- Extended sort fields: last modified, image width/height/resolution, extension, media type, manual order (index-backed where required).
+- Server-side media query API with advanced filters, smart collections, and accurate totals.
+- Per-user favorites and saved searches; folder preferences persistence.
+- Bulk rename (with preview), bulk move, and bulk favorite add/remove with per-item authorization and partial-failure reporting.
+- Duplicate detection groups (no automatic deletion).
+- Controlled media replacement preserving media identity (documents URL/crop caveats).
+- Insights dashboard (Media → Insights) and Collections workspace view.
+- Management API surface under `umbfy/media-order/*`.
+- Optional Content Guard usage adapter (Null by default; package runs standalone).
+- Feature flags and limits on `UMBFY:MediaOrder` options.
+
+### Changed
+
+- Package version target `2.0.0`.
+- `MaxPageSize` validated range expanded to 1–200.
+- Configuration endpoint exposes feature flags and full sort option catalog to the backoffice client.
+
+### Compatibility
+
+- Targets Umbraco 17.x and 18.x (`[17.0.0,19.0.0)`).
+- Preserves V1 newest-first default (`createDate` desc) and Name / Upload Date / File Size sorting.
+
+## 0.2.0
+
+### Changed
+
+- **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
+
 ## 0.1.0 - 2026-08-24
 
 ### Added

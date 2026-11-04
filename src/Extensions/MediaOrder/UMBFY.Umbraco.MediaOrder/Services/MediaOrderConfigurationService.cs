@@ -25,26 +25,60 @@ public sealed class MediaOrderConfigurationService : IMediaOrderConfigurationSer
                 ? _options.DefaultSortDirection
                 : MediaOrderSortDirection.Descending,
             RememberUserChoice = _options.RememberUserChoice,
-            SortOptions =
-            [
-                new MediaOrderSortOptionResponse
-                {
-                    Field = MediaOrderSortField.Name,
-                    Label = "Name",
-                    DefaultDirection = MediaOrderSortDirection.Ascending,
-                },
-                new MediaOrderSortOptionResponse
-                {
-                    Field = MediaOrderSortField.CreateDate,
-                    Label = "Upload Date",
-                    DefaultDirection = MediaOrderSortDirection.Descending,
-                },
-                new MediaOrderSortOptionResponse
-                {
-                    Field = MediaOrderSortField.FileSize,
-                    Label = "File Size",
-                    DefaultDirection = MediaOrderSortDirection.Descending,
-                },
-            ],
+            SortOptions = BuildSortOptions(),
+            Features = new MediaOrderFeatureFlagsResponse
+            {
+                FolderPreferences = _options.FolderPreferencesEnabled,
+                AdvancedFilters = _options.AdvancedFiltersEnabled,
+                Favorites = _options.FavoritesEnabled,
+                SmartCollections = _options.SmartCollectionsEnabled,
+                DuplicateDetection = _options.DuplicateDetectionEnabled,
+                MetadataIndexing = _options.MetadataIndexingEnabled,
+                Insights = _options.InsightsEnabled,
+                ContentGuardIntegration = _options.ContentGuardIntegrationEnabled,
+            },
+            Limits = new MediaOrderLimitsResponse
+            {
+                MaxPageSize = _options.MaxPageSize,
+                MaxBatchSize = _options.MaxBatchSize,
+                LargeFileThresholdBytes = _options.LargeFileThresholdBytes,
+            },
+        };
+
+    private IReadOnlyList<MediaOrderSortOptionResponse> BuildSortOptions()
+    {
+        var options = new List<MediaOrderSortOptionResponse>
+        {
+            Sort(MediaOrderSortField.Name, "Name", MediaOrderSortDirection.Ascending),
+            Sort(MediaOrderSortField.CreateDate, "Upload Date", MediaOrderSortDirection.Descending),
+            Sort(MediaOrderSortField.UpdateDate, "Last Modified", MediaOrderSortDirection.Descending),
+            Sort(MediaOrderSortField.FileSize, "File Size", MediaOrderSortDirection.Descending),
+        };
+
+        // Index-backed sort fields are only offered when the metadata index is enabled.
+        if (_options.MetadataIndexingEnabled)
+        {
+            options.Add(Sort(MediaOrderSortField.Width, "Width", MediaOrderSortDirection.Descending, requiresIndex: true));
+            options.Add(Sort(MediaOrderSortField.Height, "Height", MediaOrderSortDirection.Descending, requiresIndex: true));
+            options.Add(Sort(MediaOrderSortField.Resolution, "Resolution", MediaOrderSortDirection.Descending, requiresIndex: true));
+            options.Add(Sort(MediaOrderSortField.Extension, "File Type", MediaOrderSortDirection.Ascending, requiresIndex: true));
+            options.Add(Sort(MediaOrderSortField.MediaType, "Media Type", MediaOrderSortDirection.Ascending, requiresIndex: true));
+            options.Add(Sort(MediaOrderSortField.Manual, "Manual (Sort Order)", MediaOrderSortDirection.Ascending, requiresIndex: true));
+        }
+
+        return options;
+    }
+
+    private static MediaOrderSortOptionResponse Sort(
+        string field,
+        string label,
+        string defaultDirection,
+        bool requiresIndex = false) =>
+        new()
+        {
+            Field = field,
+            Label = label,
+            DefaultDirection = defaultDirection,
+            RequiresIndex = requiresIndex,
         };
 }

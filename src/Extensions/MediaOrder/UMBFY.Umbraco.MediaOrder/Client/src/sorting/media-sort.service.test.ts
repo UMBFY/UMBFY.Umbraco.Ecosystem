@@ -48,7 +48,8 @@ describe("media sort capabilities", () => {
   it("falls back safely for invalid persisted createDate when extended fields disabled", () => {
     const capabilities = {
       configuredAliases: [],
-      packageExtendedFields: [],
+      packageExtendedFields: [] as const,
+      metadataIndexingEnabled: false,
     };
     expect(resolveSafeSortState("createDate", "desc", capabilities)).toEqual({
       field: "name",
@@ -60,9 +61,15 @@ describe("media sort capabilities", () => {
   it("falls back safely for invalid persisted umbracoBytes when extended fields disabled", () => {
     const capabilities = {
       configuredAliases: [],
-      packageExtendedFields: [],
+      packageExtendedFields: [] as const,
+      metadataIndexingEnabled: false,
     };
     expect(resolveSafeSortState("umbracoBytes", "desc", capabilities).field).toBe("name");
+  });
+
+  it("allows index-backed fields when metadata indexing is enabled", () => {
+    expect(canSortByField("umbracoWidth", createDefaultCapabilities([], undefined, true))).toBe(true);
+    expect(canSortByField("umbracoWidth", createDefaultCapabilities([], undefined, false))).toBe(false);
   });
 });
 

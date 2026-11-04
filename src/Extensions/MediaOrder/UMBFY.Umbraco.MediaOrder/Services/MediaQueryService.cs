@@ -1,0 +1,252 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.MediaOrder.Authorization;
+using UMBFY.Umbraco.MediaOrder.Integration;
+using UMBFY.Umbraco.MediaOrder.Models;
+using UMBFY.Umbraco.MediaOrder.Persistence;
+using UMBFY.Umbraco.MediaOrder.Persistence.Dtos;
+using Umbraco.Cms.Core.Models.Membership;
+
+namespace UMBFY.Umbraco.MediaOrder.Services;
+
+public sealed class MediaQueryService : IMediaQueryService
+{
+    private static readonly MediaQueryResult Empty = new()
+    {
+        Items = [],
+        Total = 0,
+        Skip = 0,
+        Take = 0,
+    };
+
+    private readonly IMediaMetadataStore _metadataStore;
+    private readonly IMediaFavoriteStore _favoriteStore;
+    private readonly IMediaOrderAuthorizationService _authorization;
+    private readonly IContentGuardUsageAdapter _usageAdapter;
+    private readonly MediaOrderOptions _options;
+    private readonly ILogger<MediaQueryService> _logger;
+
+    public MediaQueryService(
+        IMediaMetadataStore metadataStore,
+        IMediaFavoriteStore favoriteStore,
+        IMediaOrderAuthorizationService authorization,
+        IContentGuardUsageAdapter usageAdapter,
+        IOptions<MediaOrderOptions> options,
+        ILogger<MediaQueryService> logger)
+    {
+        _metadataStore = metadataStore;
+        _favoriteStore = favoriteStore;
+        _authorization = authorization;
+        _usageAdapter = usageAdapter;
+        _options = options.Value;
+        _logger = logger;
+    }
+
+    public async Task<MediaQueryResult> QueryAsync(
+        IUser user,
+        MediaQueryRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        int take = Math.Clamp(request.Take <= 0 ? _options.MaxPageSize : request.Take, 1, _options.MaxPageSize);
+        int skip = Math.Max(0, request.Skip);
+
+        if (!await AuthorizeScopeAsync(user, request.FolderKey, cancellationToken).ConfigureAwait(false))
+            return WithPaging(Empty, skip, take);
+
+        string smartCollection = request.SmartCollection?.Trim() ?? string.Empty;
+
+        // Usage data (potentially unused) requires a Content Guard adapter. Without one we must
+        // not guess, so return an empty, authoritative result rather than inventing usage.
+        bool unusedRequested = request.PotentiallyUnusedOnly == true
+            || string.Equals(smartCollection, MediaSmartCollection.PotentiallyUnused, StringComparison.OrdinalIgnoreCase);
+
+        IReadOnlyCollection<Guid>? restrictToUnused = null;
+        if (unusedRequested)
+        {
+            if (!_options.ContentGuardIntegrationEnabled || !_usageAdapter.IsAvailable)
+                return WithPaging(Empty, skip, take);
+
+            restrictToUnused = await ResolveUnusedKeysAsync(user, request, cancellationToken).ConfigureAwait(false);
+            if (restrictToUnused.Count == 0)
+                return WithPaging(Empty, skip, take);
+        }
+
+        bool favoritesOnly = request.FavoritesOnly == true
+            || string.Equals(smartCollection, MediaSmartCollection.Favorites, StringComparison.OrdinalIgnoreCase);
+
+        IReadOnlyList<Guid>? favoriteKeys = null;
+        if (favoritesOnly || _options.FavoritesEnabled)
+        {
+            favoriteKeys = await _favoriteStore
+                .ListMediaKeysByUserAsync(user.Key, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        MediaMetadataQuery query = BuildQuery(request, smartCollection, skip, take, favoritesOnly, favoriteKeys, restrictToUnused);
+
+        (IReadOnlyList<MediaMetadataIndexDto> items, long total) =
+            await _metadataStore.QueryAsync(query, cancellationToken).ConfigureAwait(false);
+
+        // Per-item authorization keeps parity with the native media list view (post-paging filter).
+        IReadOnlyList<Guid> authorizedKeys = await _authorization
+            .FilterAuthorizedMediaKeysAsync(user, items.Select(i => i.MediaKey), cancellationToken)
+            .ConfigureAwait(false);
+        var authorizedSet = authorizedKeys.ToHashSet();
+
+        HashSet<Guid> favoriteSet = favoriteKeys?.ToHashSet() ?? [];
+
+        var resultItems = items
+            .Where(i => authorizedSet.Contains(i.MediaKey))
+            .Select(i => Map(i, favoriteSet.Contains(i.MediaKey)))
+            .ToArray();
+
+        return new MediaQueryResult
+        {
+            Items = resultItems,
+            Total = total,
+            Skip = skip,
+            Take = take,
+        };
+    }
+
+    private async Task<bool> AuthorizeScopeAsync(IUser user, Guid? folderKey, CancellationToken cancellationToken)
+    {
+        if (folderKey.HasValue && folderKey.Value != Guid.Empty)
+            return await _authorization.CanAccessMediaAsync(user, folderKey.Value, cancellationToken).ConfigureAwait(false);
+
+        return await _authorization.CanAccessRootAsync(user, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyCollection<Guid>> ResolveUnusedKeysAsync(
+        IUser user,
+        MediaQueryRequest request,
+        CancellationToken cancellationToken)
+    {
+        // Resolve candidate keys from the index (optionally scoped to the folder), then ask the
+        // adapter which are unreferenced. This avoids pulling the whole library into memory.
+        var candidateQuery = BuildQuery(
+            request,
+            smartCollection: string.Empty,
+            skip: 0,
+            take: Math.Max(_options.MaxPageSize, 500),
+            favoritesOnly: false,
+            favoriteKeys: null,
+            restrictToKeys: null);
+
+        (IReadOnlyList<MediaMetadataIndexDto> candidates, _) =
+            await _metadataStore.QueryAsync(candidateQuery, cancellationToken).ConfigureAwait(false);
+
+        if (candidates.Count == 0)
+            return [];
+
+        return await _usageAdapter
+            .GetPotentiallyUnusedAsync(candidates.Select(c => c.MediaKey), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private MediaMetadataQuery BuildQuery(
+        MediaQueryRequest request,
+        string smartCollection,
+        int skip,
+        int take,
+        bool favoritesOnly,
+        IReadOnlyList<Guid>? favoriteKeys,
+        IReadOnlyCollection<Guid>? restrictToKeys)
+    {
+        string sortField = MediaOrderSortField.IsAllowed(request.SortField)
+            ? request.SortField!
+            : _options.DefaultSortField;
+        string sortDirection = MediaOrderSortDirection.IsAllowed(request.SortDirection)
+            ? request.SortDirection!
+            : _options.DefaultSortDirection;
+
+        long? minFileSize = request.MinFileSizeBytes;
+        bool missingMetadataOnly = request.MissingMetadataOnly == true;
+        bool exactDuplicatesOnly = request.ExactDuplicatesOnly == true;
+
+        // Smart collections layer deterministic sort/filter defaults on top of the explicit request.
+        switch (smartCollection)
+        {
+            case MediaSmartCollection.RecentlyUploaded:
+                sortField = MediaOrderSortField.CreateDate;
+                sortDirection = MediaOrderSortDirection.Descending;
+                break;
+            case MediaSmartCollection.RecentlyModified:
+                sortField = MediaOrderSortField.UpdateDate;
+                sortDirection = MediaOrderSortDirection.Descending;
+                break;
+            case MediaSmartCollection.LargeFiles:
+                minFileSize = Math.Max(minFileSize ?? 0, _options.LargeFileThresholdBytes);
+                sortField = MediaOrderSortField.FileSize;
+                sortDirection = MediaOrderSortDirection.Descending;
+                break;
+            case MediaSmartCollection.ExactDuplicates:
+                exactDuplicatesOnly = true;
+                break;
+            case MediaSmartCollection.MissingMetadata:
+                missingMetadataOnly = true;
+                break;
+        }
+
+        return new MediaMetadataQuery
+        {
+            ParentKey = request.FolderKey,
+            IncludeDescendants = request.IncludeDescendants,
+            Search = request.Search,
+            SortField = sortField,
+            SortDirection = sortDirection,
+            Skip = skip,
+            Take = take,
+            MediaTypeAliases = request.MediaTypeAliases,
+            Extensions = request.Extensions,
+            MimeTypes = request.MimeTypes,
+            MinFileSizeBytes = minFileSize,
+            MaxFileSizeBytes = request.MaxFileSizeBytes,
+            CreatedAfterUtc = request.CreatedAfterUtc,
+            CreatedBeforeUtc = request.CreatedBeforeUtc,
+            UpdatedAfterUtc = request.UpdatedAfterUtc,
+            UpdatedBeforeUtc = request.UpdatedBeforeUtc,
+            MinWidth = request.MinWidth,
+            MaxWidth = request.MaxWidth,
+            MinHeight = request.MinHeight,
+            MaxHeight = request.MaxHeight,
+            AspectRatio = (int?)request.AspectRatio,
+            AnimatedOnly = request.AnimatedOnly,
+            MissingMetadataOnly = missingMetadataOnly ? true : null,
+            ExactDuplicatesOnly = exactDuplicatesOnly ? true : null,
+            FavoritesOnly = favoritesOnly,
+            FavoriteMediaKeys = favoritesOnly ? favoriteKeys : null,
+            RestrictToMediaKeys = restrictToKeys?.ToArray(),
+        };
+    }
+
+    private static MediaQueryResult WithPaging(MediaQueryResult source, int skip, int take) => new()
+    {
+        Items = source.Items,
+        Total = source.Total,
+        Skip = skip,
+        Take = take,
+    };
+
+    private static MediaQueryItem Map(MediaMetadataIndexDto dto, bool isFavorite) => new()
+    {
+        MediaKey = dto.MediaKey,
+        Name = dto.MediaName,
+        MediaTypeAlias = dto.MediaTypeAlias,
+        Extension = dto.Extension,
+        MimeType = dto.MimeType,
+        FileSizeBytes = dto.FileSizeBytes,
+        Width = dto.Width,
+        Height = dto.Height,
+        CreateDateUtc = dto.CreateDateUtc,
+        UpdateDateUtc = dto.UpdateDateUtc,
+        ParentKey = dto.ParentKey,
+        IsFavorite = isFavorite,
+        ContentHash = dto.ContentHash,
+        IndexStatus = dto.IndexStatus,
+    };
+}
