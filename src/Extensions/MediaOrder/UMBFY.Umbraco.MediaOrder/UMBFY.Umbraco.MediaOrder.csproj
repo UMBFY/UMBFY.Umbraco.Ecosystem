@@ -5,10 +5,10 @@
     <RootNamespace>UMBFY.Umbraco.MediaOrder</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.MediaOrder</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.1.0</Version>
+    <Version>2.0.0</Version>
     <PackageId>UMBFY.Umbraco.MediaOrder</PackageId>
     <Title>Media Order for Umbraco</Title>
-    <Description>Adds newest-first ordering and Name, Upload Date, and File Size sorting to the Umbraco Media Library.</Description>
+    <Description>Media Library productivity suite for Umbraco: advanced sorting (name, date, size, dimensions, resolution, type), a metadata index with streaming content hashing, smart collections, duplicate detection, favorites, saved searches, folder preferences, bulk rename/move operations, media replacement, and library insights.</Description>
     <PackageTags>umbraco;umbraco-marketplace;media;sorting;backoffice;editor-tools;umbraco-v17;umbraco-v18</PackageTags>
     <!-- Marketplace loads umbraco-marketplace.json from PackageProjectUrl (extension folder, not repo root). -->
     <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/MediaOrder</PackageProjectUrl>
@@ -28,6 +28,7 @@
     <PackageReference Include="Umbraco.Cms.Core" />
     <PackageReference Include="Umbraco.Cms.Infrastructure" />
     <PackageReference Include="Umbraco.Cms.Web.Common" />
+    <PackageReference Include="Umbraco.Cms.Api.Management" />
   </ItemGroup>
 
   <ItemGroup>
