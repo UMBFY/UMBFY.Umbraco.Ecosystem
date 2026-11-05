@@ -12,7 +12,9 @@ public sealed class Umbraco18CompatibilityTests
     {
         Assert.Equal("UMBFY.Umbraco.MediaOrder", MediaOrderConstants.PackageId);
         Assert.Equal(MediaOrderSortField.CreateDate, MediaOrderSortField.All[1]);
-        Assert.Equal(MediaOrderSortField.FileSize, MediaOrderSortField.All[2]);
+        Assert.Equal(MediaOrderSortField.UpdateDate, MediaOrderSortField.All[2]);
+        Assert.Equal(MediaOrderSortField.FileSize, MediaOrderSortField.All[3]);
+        Assert.Contains(MediaOrderSortField.FileSize, MediaOrderSortField.NativeExtended);
     }
 
     [Fact]

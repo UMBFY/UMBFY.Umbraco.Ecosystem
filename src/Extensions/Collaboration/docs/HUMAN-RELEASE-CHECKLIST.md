@@ -1,16 +1,15 @@
-# Human release checklist — UMBFY.Umbraco.Collaboration 0.1.0
+# Human release checklist — UMBFY.Umbraco.Collaboration 1.0.1
 
 Owner-only. **Do not publish** until every box is explicitly approved.
 
-- [ ] COL-14 PR merged into `package/collaboration` (then promote per release process)
-- [ ] Package version `0.1.0` approved (no unplanned bump)
-- [ ] Release notes approved ([RELEASE-NOTES-v0.1.0.md](RELEASE-NOTES-v0.1.0.md) / CHANGELOG)
-- [ ] Marketplace metadata approved (`umbraco-marketplace.json`)
-- [ ] RC SHA256 matches [RELEASE-ARTIFACT.md](RELEASE-ARTIFACT.md)
-- [ ] U17 customer install gate PASS
-- [ ] U18 customer install gate PASS
-- [ ] Security acceptance PASS
-- [ ] Docs / privacy / rollback reviewed
-- [ ] **Explicit human approval to publish** to NuGet.org and/or Umbraco Marketplace
+- [ ] Collaboration 1.0.1 merged to `develop` and CI green
+- [ ] Version bump to `1.0.1` approved (csproj + client package JSON + CHANGELOG + release notes)
+- [ ] `develop` promoted to `main`
+- [ ] Release notes approved ([RELEASE-NOTES-v1.0.1.md](RELEASE-NOTES-v1.0.1.md))
+- [ ] Artifact record approved ([RELEASE-ARTIFACT.md](RELEASE-ARTIFACT.md))
+- [ ] **Shared 1.0.0** published to nuget.org first (`Shared/v1.0.0`)
+- [ ] Nuspec has `UMBFY.Umbraco.Shared` `[1.0.0,2.0.0)` and **no** `UMBFY.Umbraco.Hub`
+- [ ] nuget.org Trusted Publishing policy confirmed
+- [ ] **Explicit human approval to publish** — then push tag `Collaboration/v1.0.1`
 
-Publish is a separate operation after this checklist. COL-14 does not publish.
+See [RELEASE-1.0.1-COLLABORATION-CONTENTGUARD.md](../../../docs/publishing/RELEASE-1.0.1-COLLABORATION-CONTENTGUARD.md) for the dual-package sequence. **Do not publish Hub.**

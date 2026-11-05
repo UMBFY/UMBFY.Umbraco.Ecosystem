@@ -6,8 +6,24 @@
 
 - **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
 
+## 1.0.2 - 2026-11-03
+
 ### Fixed
 
+- Team Pulse no longer stays on the Connecting loader without an online badge after a successful hub connect (presence hydration was notified before the ready flag flipped).
+- Snapshot failures still clear the Connecting state so the badge can leave the loading spinner.
+
+## 1.0.1 - 2026-11-02
+
+### Fixed
+
+- Solo editor own save/publish no longer surfaces ConflictRisk / “Review latest” when the tab still briefly reports UnsavedChanges (server accepts the new baseline for the only actor session on the resource).
+- Team Pulse “Unavailable” is reserved for a disconnected transport; Connected/Connecting without a snapshot shows “Connecting…” and clarifies that editing/publishing still work when Collaboration is down.
+- Own-persist grace extended; solo-on-resource conflict pushes settle quietly without reload prompts.
+- Team Pulse labels the authenticated session as “You”.
+- Presence snapshot returns server-verified `selfUserKey` so self-filtering works before the first heartbeat.
+- Resource/activity intent and authenticated identity survive hub teardown/retry so reconnect reclaim works after drops.
+- Change actor resolution falls back to the authenticated HTTP principal when `CurrentUser` is missing (avoids originless System treating the editor’s own publish as remote).
 - Own save/publish no longer prompts Conflict Guard “Review latest” for the actor’s clean tab; other collaborators still get review/reload awareness, and the actor’s dirty other tabs still get ConflictRisk.
 - Collaboration `SetActivity`: client coalesce + server soft-ack for duplicate activity so normal editing no longer throws HubException rate-limit noise; unauthorized resource enter/snapshot denials logged at Debug.
 

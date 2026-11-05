@@ -7,15 +7,26 @@
 
 - **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
 
-### Added
-- Universal property reference provider architecture (contracts, registry, resolver, generic JSON/UDI fallback).
-- Public `AddContentGuardReferenceProvider<T>()` registration for custom/third-party editors.
-- Developer docs: `docs/CUSTOM-PROPERTY-EDITOR-REFERENCES.md`.
+## [1.0.2] — 2026-11-03
 
 ### Fixed
-- Multi URL Picker `unique: null` / wrong JSON token kinds no longer throw during dependency rebuild.
+- Standalone installs without Hub no longer fail DI boot (`IUmbfyLicenseContext` missing while activating `ContentGuardLicenseGate`).
+- Without Hub, Content Guard runs in standalone usable mode so index rebuild / core features remain available; when Hub is installed its license context is still preferred.
 
-All notable changes to UMBFY Content Guard will be documented in this file.
+## [1.0.1] — 2026-11-02
+
+### Fixed
+- Multi URL Picker `unique: null` / wrong JSON token kinds no longer throw (`InvalidOperationException` on `JsonValueKind.Null`) during dependency scanning or rebuild.
+- Rich Text TipTap attrs with null/`wrong-type` GUID fields (`unique`, `mediaKey`, …) no longer throw via `JsonElement.TryGetGuid`.
+- Media Picker null/`wrong-type` `mediaKey` entries are skipped safely; valid siblings are retained.
+- Dependency-index save handlers retry once on failure and never cancel Umbraco save/publish when indexing fails.
+- Publish Guard lifecycle evaluation catches unexpected exceptions and fails closed without escaping the notification handler.
+
+### Added
+- Universal property reference provider architecture (contracts, registry, resolver, generic JSON/UDI fallback) — carried from develop unreleased.
+- Public `AddContentGuardReferenceProvider<T>()` registration for custom/third-party editors.
+- Developer docs: `docs/CUSTOM-PROPERTY-EDITOR-REFERENCES.md`.
+- Publishing reliability regression tests (null GUID scanners, index isolation, Publish Guard allow/block/bulk/scheduled paths).
 
 ## [1.0.0] — 2026-09-05
 

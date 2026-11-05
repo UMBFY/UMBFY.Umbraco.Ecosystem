@@ -25,6 +25,102 @@ describe("COL-12 realtime hardening", () => {
     expect(collaborationRealtimeClient.currentResourceActivity).toBe("UnsavedChanges");
   });
 
+  it("preserves resource intent and identity across stop/teardown for retry reclaim", async () => {
+    collaborationRealtimeClient.seedCurrentResourceForTests(
+      "content:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "UnsavedChanges",
+    );
+    collaborationRealtimeClient.setAuthenticatedUserKeyForTests(
+      "11111111-2222-3333-4444-555555555555",
+    );
+
+    await collaborationRealtimeClient.stop();
+
+    expect(collaborationRealtimeClient.currentResourceKey).toBe(
+      "content:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    );
+    expect(collaborationRealtimeClient.currentResourceActivity).toBe("UnsavedChanges");
+    expect(collaborationRealtimeClient.authenticatedUserKey).toBe(
+      "11111111-2222-3333-4444-555555555555",
+    );
+  });
+
+  it("seeds authenticated user key from presence snapshot before heartbeat", async () => {
+    const invoke = vi.fn(async (method: string) => {
+      if (method === "GetPresenceSnapshot") {
+        return {
+          users: [],
+          selfUserKey: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          serverUtc: new Date().toISOString(),
+        };
+      }
+      if (method === "Heartbeat") {
+        // Heartbeat may also carry identity later; snapshot must already have seeded self.
+        return {};
+      }
+      return {};
+    });
+
+    collaborationRealtimeClient.attachConnectionForTests({
+      state: HubConnectionState.Connected,
+      invoke: invoke as (...args: unknown[]) => Promise<unknown>,
+    });
+
+    await collaborationRealtimeClient.onConnectedForTests();
+
+    expect(invoke.mock.calls[0]?.[0]).toBe("GetPresenceSnapshot");
+    expect(collaborationRealtimeClient.authenticatedUserKey).toBe(
+      "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    );
+  });
+
+  it("marks presence hydrated before notifying listeners after snapshot", async () => {
+    const hydratedAtNotify: boolean[] = [];
+    const unsub = collaborationRealtimeClient.onPresenceUsersChange(() => {
+      hydratedAtNotify.push(collaborationRealtimeClient.presenceHydrated);
+    });
+
+    const invoke = vi.fn(async (method: string) => {
+      if (method === "GetPresenceSnapshot") {
+        return { users: [], serverUtc: new Date().toISOString() };
+      }
+      return {};
+    });
+
+    collaborationRealtimeClient.attachConnectionForTests({
+      state: HubConnectionState.Connected,
+      invoke: invoke as (...args: unknown[]) => Promise<unknown>,
+    });
+
+    await collaborationRealtimeClient.onConnectedForTests();
+    unsub();
+
+    expect(collaborationRealtimeClient.presenceHydrated).toBe(true);
+    // Last presence notify (from applySnapshot) must already see hydrated=true,
+    // otherwise Team Pulse stays on the Connecting loader with no online badge.
+    expect(hydratedAtNotify.at(-1)).toBe(true);
+  });
+
+  it("notifies presence hydration after snapshot failure so UI leaves Connecting", async () => {
+    const hydratedAtNotify: boolean[] = [];
+    const unsub = collaborationRealtimeClient.onPresenceUsersChange(() => {
+      hydratedAtNotify.push(collaborationRealtimeClient.presenceHydrated);
+    });
+
+    collaborationRealtimeClient.attachConnectionForTests({
+      state: HubConnectionState.Connected,
+      invoke: async () => {
+        throw new Error("snapshot failed");
+      },
+    });
+
+    await collaborationRealtimeClient.onConnectedForTests();
+    unsub();
+
+    expect(collaborationRealtimeClient.presenceHydrated).toBe(true);
+    expect(hydratedAtNotify.at(-1)).toBe(true);
+  });
+
   it("ignores stale resource responses after newer navigation", async () => {
     let resolveHome: ((value: unknown) => void) | undefined;
     let resolveAbout: ((value: unknown) => void) | undefined;

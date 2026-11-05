@@ -1,6 +1,6 @@
 # Media Order for Umbraco
 
-Adds **Upload Date (newest first by default)**, **Name**, and **File Size** sorting to the native Umbraco Media library using server-side collection ordering.
+**UMBFY.Umbraco.MediaOrder 2.0** turns the native Media library into a productivity suite: advanced sorting and filtering, a metadata index, favorites, smart collections, duplicate detection, bulk rename/move, controlled media replacement, and library insights — without replacing Umbraco’s Media section.
 
 **Documentation:** https://docs.umbfy.com/media-order/  
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
@@ -20,25 +20,29 @@ dotnet add package UMBFY.Umbraco.MediaOrder
 
 Consumers do not need Node.js.
 
-Full install guide: https://docs.umbfy.com/media-order/installation/
+## What’s in 2.0
+
+| Area | Capability |
+| --- | --- |
+| Sorting | Name, upload date, last modified, file size, width, height, resolution, extension, media type, manual |
+| Filtering / search | Server-side query API with pagination (type, extension, size/date/dimension ranges, aspect ratio, duplicates, missing metadata, favorites) |
+| Collections | Virtual smart collections + per-user saved searches (Media → Collections) |
+| Favorites | Per-user favorites |
+| Duplicates | Streaming SHA-256 index + duplicate groups (no auto-delete) |
+| Bulk | Rename preview/execute, move, favorite add/remove with per-item auth |
+| Replacement | Replace binary while preserving media identity (URLs/crops may still change) |
+| Insights | Indexed totals, type distribution, large files, missing metadata, duplicate groups |
+| Content Guard | Optional soft adapter — package works without Content Guard |
 
 ## Usage
 
-Open **Media** in the backoffice. The toolbar layout is:
+Open **Media** in the backoffice:
 
-```text
-[ Create ] [ Search... ] [ Upload Date ▼ ] [ ↓ ] [ View ]
-```
+- **Browse** — native library with the Media Order toolbar (search, sort, direction)
+- **Collections** — smart collections and saved searches
+- **Insights** — library metrics from the metadata index
 
-Available fields:
-
-- Name (`name`, default ASC)
-- Upload Date (`createDate`, default DESC)
-- File Size (`umbracoBytes`, default DESC)
-
-Changing sort resets pagination to page 1. After upload, the listing returns to **Upload Date descending** so newly uploaded images appear first.
-
-Quick start: https://docs.umbfy.com/media-order/quick-start/
+Default sort remains **Upload Date descending** so newly uploaded media appears first.
 
 ## Configuration
 
@@ -49,44 +53,46 @@ Quick start: https://docs.umbfy.com/media-order/quick-start/
       "DefaultSortField": "createDate",
       "DefaultSortDirection": "desc",
       "RememberUserChoice": true,
-      "MaxPageSize": 100
+      "FolderPreferencesEnabled": true,
+      "AdvancedFiltersEnabled": true,
+      "FavoritesEnabled": true,
+      "SmartCollectionsEnabled": true,
+      "DuplicateDetectionEnabled": true,
+      "MetadataIndexingEnabled": true,
+      "InsightsEnabled": true,
+      "ContentGuardIntegrationEnabled": true,
+      "MaxPageSize": 100,
+      "MaxBatchSize": 100,
+      "HashingConcurrency": 2,
+      "MaxIndexedFileSizeBytes": 104857600,
+      "LargeFileThresholdBytes": 10485760,
+      "IndexBatchSize": 50
     }
   }
 }
 ```
 
-| Setting | Default | Description |
-| --- | --- | --- |
-| `DefaultSortField` | `createDate` | Initial sort field |
-| `DefaultSortDirection` | `desc` | Initial sort direction |
-| `RememberUserChoice` | `true` | Persist editor choice in namespaced local storage |
-| `MaxPageSize` | `100` | Upper bound validated for future server endpoints |
+## Upgrade from 0.x / 1.x
 
-Configuration reference: https://docs.umbfy.com/media-order/configuration/
+1. Update the NuGet package to `2.0.0`.
+2. Restart the site so package migrations create `umbfyMediaOrder*` tables (SQL Server and SQLite).
+3. Existing sort preferences in localStorage continue to work for `name` / `createDate` / `umbracoBytes`.
+4. New feature flags default to enabled; disable individually if needed.
+5. Metadata hashing runs asynchronously after save/move; browsing does not block on hashing.
 
-## Documentation
+Breaking / behavioural notes:
 
-| Topic | URL |
-| --- | --- |
-| Sorting | https://docs.umbfy.com/media-order/sorting/ |
-| Upload folders | https://docs.umbfy.com/media-order/upload-folders/ |
-| Troubleshooting | https://docs.umbfy.com/media-order/troubleshooting/ |
-| FAQ | https://docs.umbfy.com/media-order/faq/ |
-
-## Support / Feedback
-
-This package’s public docs and issue tracker live in **UMBFY-Packages** (public):
-
-- Documentation: https://docs.umbfy.com/media-order/
-- Issues / bugs / suggestions: https://github.com/UMBFY/UMBFY-Packages/issues
-- Reporting guide: https://docs.umbfy.com/shared/reporting-issues/
-
-Do not post passwords, connection strings, API keys, license keys, or other secrets in public issues.
+- `MaxPageSize` upper bound is now **200** (was 100).
+- Additional sort fields may require a warm metadata index; until indexed, the list-view falls back safely (no blank collections).
+- Insights totals are **logical indexed sizes**, not guaranteed physical disk usage.
 
 ## Known limitations
 
-- Sorting applies to the native `Umb.Collection.Media` collection only.
-- Upload Date (`createDate`) and File Size (`umbracoBytes`) are enabled by a package `IMediaListViewService` decorator so Media list-view columns are not mutated.
+- Does not replace the native Media section tree, upload, or permissions model.
+- Media Picker uses a package modal override with the same alias — preserve selection values; re-validate after Umbraco upgrades.
+- “Potentially unused” requires Content Guard; without it the query returns empty rather than inventing usage.
+- Exact duplicates are binary (SHA-256); perceptual similarity is an extension point only.
+- Multi-server hashing coordination uses package operation/index status rows — ensure a shared database.
 
 ## Identity
 
@@ -95,6 +101,7 @@ Do not post passwords, connection strings, API keys, license keys, or other secr
 | NuGet | `UMBFY.Umbraco.MediaOrder` |
 | Alias prefix | `Umbfy.MediaOrder` |
 | Static assets | `/App_Plugins/UMBFY.MediaOrder/` |
+| Management API | `/umbraco/management/api/v1/umbfy/media-order/*` |
 
 ## License
 

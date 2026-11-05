@@ -347,28 +347,32 @@ public sealed partial class RichTextScanner : INestedContentScanner
     private static bool TryGetGuidFromProperty(JsonElement element, string name, out Guid result)
     {
         result = Guid.Empty;
-        if (!element.TryGetProperty(name, out var prop))
-            return false;
-
-        if (prop.ValueKind == JsonValueKind.String)
+        if (element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty(name, out var prop))
         {
-            var str = prop.GetString();
-            if (str is null)
-                return false;
-
-            if (Guid.TryParse(str, out result) && result != Guid.Empty)
-                return true;
-
-            if (UdiParser.TryParse(str, out var udi) && udi is GuidUdi guidUdi && guidUdi.Guid != Guid.Empty)
-            {
-                result = guidUdi.Guid;
-                return true;
-            }
-
             return false;
         }
 
-        return prop.TryGetGuid(out result) && result != Guid.Empty;
+        // Persisted CMS JSON is untrusted: Null/Number/Object kinds must not throw.
+        // JsonElement.TryGetGuid throws InvalidOperationException on Null and non-GUID Numbers.
+        // Umbraco stores identity fields as strings (GUID or UDI) — only accept String.
+        if (prop.ValueKind != JsonValueKind.String)
+            return false;
+
+        var str = prop.GetString();
+        if (string.IsNullOrWhiteSpace(str))
+            return false;
+
+        if (Guid.TryParse(str, out result) && result != Guid.Empty)
+            return true;
+
+        if (UdiParser.TryParse(str, out var udi) && udi is GuidUdi guidUdi && guidUdi.Guid != Guid.Empty)
+        {
+            result = guidUdi.Guid;
+            return true;
+        }
+
+        return false;
     }
 
     private static bool TryGetStringProperty(JsonElement element, string name, out string value)

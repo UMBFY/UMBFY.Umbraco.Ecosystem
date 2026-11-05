@@ -10,10 +10,16 @@ import {
 import { UMB_COLLECTION_ALIAS_CONDITION } from "@umbraco-cms/backoffice/collection";
 
 const MEDIA_PICKER_MODAL_ALIAS = "Umb.Modal.MediaPicker";
+const MEDIA_SECTION_ALIAS = "Umb.Section.Media";
 
 const mediaCollectionCondition = {
   alias: UMB_COLLECTION_ALIAS_CONDITION,
   match: UMB_MEDIA_COLLECTION_ALIAS,
+} as const;
+
+const mediaSectionCondition = {
+  alias: "Umb.Condition.SectionAlias",
+  match: MEDIA_SECTION_ALIAS,
 } as const;
 
 export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
@@ -24,7 +30,7 @@ export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
     MEDIA_PICKER_MODAL_ALIAS,
   ]);
 
-  const replacements: Array<UmbExtensionManifest> = [
+  const replacements = [
     {
       type: "collection",
       alias: UMB_MEDIA_COLLECTION_ALIAS,
@@ -67,7 +73,39 @@ export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
       name: "Media Order Media Picker Modal",
       element: () => import("../modals/media-order-media-picker-modal.element.js"),
     },
-  ];
+    {
+      type: "modal",
+      alias: "Umbfy.MediaOrder.MediaPreviewModal",
+      name: "Media Order Preview Modal",
+      element: () => import("../modals/media-order-preview.modal.element.js"),
+    },
+    {
+      type: "sectionView",
+      alias: "Umbfy.MediaOrder.SectionView.Collections",
+      name: "Media Order Collections",
+      element: () => import("../views/media-order-collections.element.js"),
+      weight: 90,
+      meta: {
+        label: "Collections",
+        pathname: "umbfy-collections",
+        icon: "icon-thumbnail-list",
+      },
+      conditions: [mediaSectionCondition],
+    },
+    {
+      type: "sectionView",
+      alias: "Umbfy.MediaOrder.SectionView.Insights",
+      name: "Media Order Insights",
+      element: () => import("../views/media-order-insights.element.js"),
+      weight: 80,
+      meta: {
+        label: "Insights",
+        pathname: "umbfy-insights",
+        icon: "icon-chart-curve",
+      },
+      conditions: [mediaSectionCondition],
+    },
+  ] as unknown as Array<UmbExtensionManifest>;
 
   extensionRegistry.registerMany(replacements);
 };

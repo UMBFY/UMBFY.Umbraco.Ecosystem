@@ -1,6 +1,7 @@
 import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
 import type { UmbMediaCollectionFilterModel } from "@umbraco-cms/backoffice/media";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { createAuthConfigLoader } from "../api/auth.js";
 import { loadMediaOrderConfiguration } from "../compatibility/configuration.js";
 import { getSortOptionLabel } from "../sorting/media-sort.defaults.js";
 import {
@@ -46,12 +47,14 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
 
   #collectionContext?: MediaCollectionContext;
   #initializedForContext = false;
+  #getAuth = createAuthConfigLoader(this);
 
   constructor() {
     super();
 
-    void loadMediaOrderConfiguration().then((configuration) => {
+    void loadMediaOrderConfiguration(this.#getAuth).then((configuration) => {
       this._configuration = configuration;
+      this.#refreshCapabilities();
       this.#tryInitializeSort();
     });
 
@@ -98,6 +101,8 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
   ) {
     this._capabilities = createDefaultCapabilities(
       extractConfiguredAliases(filter, userDefinedProperties),
+      undefined,
+      this._configuration?.features.metadataIndexing ?? true,
     );
   }
 
