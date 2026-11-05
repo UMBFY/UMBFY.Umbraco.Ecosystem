@@ -14,10 +14,6 @@
     <UmbracoAppLocalIcuVersion Condition="'$(UmbracoAppLocalIcuVersion)' == ''">72.1.0.3</UmbracoAppLocalIcuVersion>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(IncludeCleanStarterKit)' == 'false'">
-    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(UmbracoChannel).noclean.lock.json</NuGetLockFilePath>
-  </PropertyGroup>
-
   <!-- Production images build with -p:IncludeDockerE2e=false so the disposable E2E control surface is not compiled in. -->
   <ItemGroup Condition="'$(IncludeDockerE2e)' == 'false'">
     <Compile Remove="DockerE2e/**" />

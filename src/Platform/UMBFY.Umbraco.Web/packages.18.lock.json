@@ -1883,6 +1883,7 @@
         "dependencies": {
           "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
+          "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"

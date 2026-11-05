@@ -153,6 +153,9 @@ export class UmbfyMediaOrderInsightsElement extends UmbLitElement {
   `;
 }
 
+export default UmbfyMediaOrderInsightsElement;
+export { UmbfyMediaOrderInsightsElement as element };
+
 declare global {
   interface HTMLElementTagNameMap {
     "umbfy-media-order-insights": UmbfyMediaOrderInsightsElement;

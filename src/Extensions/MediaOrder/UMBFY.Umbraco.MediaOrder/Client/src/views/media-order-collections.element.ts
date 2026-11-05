@@ -249,6 +249,9 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
   `;
 }
 
+export default UmbfyMediaOrderCollectionsElement;
+export { UmbfyMediaOrderCollectionsElement as element };
+
 declare global {
   interface HTMLElementTagNameMap {
     "umbfy-media-order-collections": UmbfyMediaOrderCollectionsElement;
