@@ -1,5 +1,5 @@
 import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
-import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { createAuthConfigLoader } from "../api/auth.js";
 import {
   executeBulkRename,
@@ -8,9 +8,19 @@ import {
   type MediaRenamePattern,
   type MediaRenamePreviewItemDto,
 } from "../api/media-order-api.js";
+import type { BulkRenameModalData, BulkRenameModalValue } from "./tokens.js";
+
+const PATTERNS: Array<{ value: MediaRenamePattern; label: string; example: string }> = [
+  { value: 2, label: "Original name + number", example: "beach-photo-001" },
+  { value: 0, label: "Product", example: "product-001" },
+  { value: 1, label: "Campaign (dated)", example: "campaign-2026-11-001" },
+];
 
 @customElement("umbfy-media-order-bulk-rename-modal")
-export class UmbfyMediaOrderBulkRenameModalElement extends UmbLitElement {
+export class UmbfyMediaOrderBulkRenameModalElement extends UmbModalBaseElement<
+  BulkRenameModalData,
+  BulkRenameModalValue
+> {
   @state() private _pattern: MediaRenamePattern = 2;
   @state() private _startNumber = 1;
   @state() private _padding = 3;
@@ -22,8 +32,16 @@ export class UmbfyMediaOrderBulkRenameModalElement extends UmbLitElement {
   #getAuth = createAuthConfigLoader(this);
 
   get mediaKeys(): string[] {
-    const data = (this as unknown as { data?: { mediaKeys?: string[] } }).data;
-    return data?.mediaKeys ?? [];
+    return this.data?.mediaKeys ?? [];
+  }
+
+  #close() {
+    if (this._result) {
+      this.value = { result: this._result };
+      this._submitModal();
+    } else {
+      this._rejectModal();
+    }
   }
 
   #buildRequest() {
@@ -64,6 +82,7 @@ export class UmbfyMediaOrderBulkRenameModalElement extends UmbLitElement {
     this._error = undefined;
     try {
       this._result = await executeBulkRename(this.#getAuth, this.#buildRequest());
+      this._preview = [];
     } catch (error) {
       this._result = undefined;
       this._error = error instanceof Error ? error.message : "Rename failed";
@@ -79,19 +98,20 @@ export class UmbfyMediaOrderBulkRenameModalElement extends UmbLitElement {
 
   override render() {
     return html`
+      <umb-body-layout headline="Rename ${this.mediaKeys.length} item(s)">
       <div class="pad">
-        <header>
-          <h2>Bulk rename</h2>
-          <p class="muted">${this.mediaKeys.length} item(s)</p>
-        </header>
+        <p class="muted">Preview the new names first. Only the media name changes; files and URLs stay the same.</p>
 
         <div class="form">
           <label>
             Pattern
             <select .value=${String(this._pattern)} @change=${this.#onPatternChange}>
-              <option value="0">product</option>
-              <option value="1">campaign</option>
-              <option value="2">originalNameNumber</option>
+              ${PATTERNS.map(
+                (pattern) =>
+                  html`<option value=${String(pattern.value)} ?selected=${pattern.value === this._pattern}>
+                    ${pattern.label} (e.g. ${pattern.example})
+                  </option>`,
+              )}
             </select>
           </label>
           <label>
@@ -174,14 +194,17 @@ export class UmbfyMediaOrderBulkRenameModalElement extends UmbLitElement {
             `
           : null}
       </div>
+      <uui-button slot="actions" look="secondary" label="Close" @click=${() => this.#close()}>
+        ${this._result ? "Done" : "Cancel"}
+      </uui-button>
+      </umb-body-layout>
     `;
   }
 
   static override styles = css`
     .pad {
       padding: var(--uui-size-layout-1);
-      min-width: 28rem;
-      max-width: 40rem;
+      max-width: 48rem;
     }
 
     header {

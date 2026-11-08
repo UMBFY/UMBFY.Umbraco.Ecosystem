@@ -77,6 +77,8 @@ export interface MediaQueryRequestDto {
   potentiallyUnusedOnly?: boolean | null;
   favoritesOnly?: boolean | null;
   smartCollection?: string | null;
+  importOperationKey?: string | null;
+  indexFailedOnly?: boolean | null;
 }
 
 export interface MediaQueryItemDto {
@@ -104,15 +106,58 @@ export interface MediaQueryResultDto {
   take: number;
 }
 
+export interface MediaInsightTypeStatDto {
+  mediaTypeAlias: string;
+  count: number;
+  totalBytes: number;
+}
+
+export interface MediaInsightFileItemDto {
+  mediaKey: string;
+  name: string;
+  fileSizeBytes: number;
+  extension?: string | null;
+  mediaTypeAlias?: string | null;
+  createDateUtc?: string | null;
+}
+
 export interface MediaInsightsDto {
   totalItems: number;
   totalBytes: number;
   countByMediaType: Record<string, number>;
+  types?: MediaInsightTypeStatDto[];
   largeFileCount: number;
   missingMetadataCount: number;
   duplicateGroupCount: number;
   largeFileThresholdBytes: number;
   duplicateDetectionEnabled: boolean;
+  isScoped?: boolean;
+  failedCount?: number;
+  largestFiles?: MediaInsightFileItemDto[];
+  recentUploads?: MediaInsightFileItemDto[];
+}
+
+export interface MediaIndexHealthDto {
+  enabled: boolean;
+  rebuildState: "Pending" | "Running" | "Complete" | string;
+  processed: number;
+  total: number;
+  startedUtc?: string | null;
+  completedUtc?: string | null;
+  files: number;
+  folders: number;
+  hashPending: number;
+  failed: number;
+  withoutPath: number;
+  lastIndexedUtc?: string | null;
+  isComplete: boolean;
+}
+
+export interface MediaTypeLabelDto {
+  alias: string;
+  name: string;
+  icon?: string | null;
+  isFolder: boolean;
 }
 
 export interface MediaPreviewDto {
@@ -217,6 +262,67 @@ export function queryMedia(getConfig: () => Promise<AuthConfig>, body: MediaQuer
 
 export function fetchInsights(getConfig: () => Promise<AuthConfig>) {
   return requestJson<MediaInsightsDto>(getConfig, "/insights");
+}
+
+export function fetchIndexStatus(getConfig: () => Promise<AuthConfig>) {
+  return requestJson<MediaIndexHealthDto>(getConfig, "/index/status");
+}
+
+export function requestIndexRebuild(getConfig: () => Promise<AuthConfig>) {
+  return requestJson<void>(getConfig, "/index/rebuild", { method: "POST" });
+}
+
+export function fetchMediaTypeLabels(getConfig: () => Promise<AuthConfig>) {
+  return requestJson<MediaTypeLabelDto[]>(getConfig, "/configuration/media-types");
+}
+
+/** Downloads a CSV endpoint through the authenticated fetch and saves it with the given file name. */
+export async function downloadCsv(getConfig: () => Promise<AuthConfig>, path: string, fileName: string) {
+  const { base, headers, credentials } = await authHeaders(getConfig);
+  const response = await fetch(`${base}/umbraco/management/api/v1/umbfy/media-order${path}`, {
+    credentials,
+    headers: { ...headers, Accept: "text/csv" },
+  });
+  if (!response.ok) {
+    throw new Error(`Export failed (${response.status})`);
+  }
+  saveBlob(await response.blob(), fileName);
+}
+
+export async function exportSelectionCsv(getConfig: () => Promise<AuthConfig>, mediaKeys: string[]) {
+  const { base, headers, credentials } = await authHeaders(getConfig);
+  const response = await fetch(`${base}/umbraco/management/api/v1/umbfy/media-order/bulk/export-csv`, {
+    method: "POST",
+    credentials,
+    headers: { ...headers, Accept: "text/csv", "Content-Type": "application/json" },
+    body: JSON.stringify({ mediaKeys }),
+  });
+  if (!response.ok) {
+    throw new Error(`Export failed (${response.status})`);
+  }
+  saveBlob(await response.blob(), "media-order-selection.csv");
+}
+
+/** Short, user-facing message for a failed request (never raw stack traces or server paths). */
+export function describeError(error: unknown, fallback: string): string {
+  const status = (error as { status?: number } | undefined)?.status;
+  if (status === 401) return "Your session has expired. Sign in again to continue.";
+  if (status === 403) return "You don't have permission for this. Ask an administrator for Media section access.";
+  if (status === 404) return "This item no longer exists.";
+  if (status === 409) return "Someone else changed this at the same time. Refresh and try again.";
+  if (status && status >= 500) return `${fallback} The server reported an error; check the Umbraco log for details.`;
+  return fallback;
+}
+
+export function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function fetchDuplicates(getConfig: () => Promise<AuthConfig>, skip = 0, take = 25) {
