@@ -1,3 +1,4 @@
+using System.Text;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -189,6 +190,51 @@ public sealed class BulkController : ManagementApiControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Media Order bulk move failed");
+            return Problem(statusCode: StatusCodes.Status500InternalServerError);
+        }
+    }
+
+    [HttpPost("export-csv")]
+    [MapToApiVersion("1.0")]
+    [Produces("text/csv")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ExportCsv(
+        [FromBody] MediaKeysRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request is null || request.MediaKeys is null || request.MediaKeys.Count == 0)
+            return BadRequest();
+
+        var user = _backOfficeSecurityAccessor.GetCurrentUser();
+        if (user is null)
+            return Unauthorized();
+
+        try
+        {
+            string csv = await _bulk
+                .ExportMetadataCsvAsync(user, request.MediaKeys, cancellationToken)
+                .ConfigureAwait(false);
+
+            byte[] bytes = Encoding.UTF8.GetBytes(csv);
+            return new FileContentResult(bytes, "text/csv")
+            {
+                FileDownloadName = "media-order-export.csv",
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex, "Media Order bulk CSV export rejected");
+            return BadRequest(new { detail = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Media Order bulk CSV export failed");
             return Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
     }

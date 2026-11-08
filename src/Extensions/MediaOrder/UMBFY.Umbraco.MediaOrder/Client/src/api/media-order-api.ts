@@ -264,3 +264,89 @@ export function createSavedSearch(
 export function deleteSavedSearch(getConfig: () => Promise<AuthConfig>, searchKey: string) {
   return requestJson<void>(getConfig, `/saved-searches/${searchKey}`, { method: "DELETE" });
 }
+
+/** Matches MediaRenamePattern enum: Product=0, Campaign=1, OriginalNameNumber=2 */
+export type MediaRenamePattern = 0 | 1 | 2;
+
+export interface MediaRenameRequestDto {
+  mediaKeys: string[];
+  pattern: MediaRenamePattern;
+  startNumber?: number;
+  numberPadding?: number;
+  campaignDate?: string | null;
+}
+
+export interface MediaRenamePreviewItemDto {
+  mediaKey: string;
+  originalName: string;
+  proposedName: string;
+  authorized: boolean;
+}
+
+export interface MediaBulkItemResultDto {
+  mediaKey: string;
+  success: boolean;
+  errorCode?: string | null;
+  detail?: string | null;
+}
+
+export interface MediaBulkOperationResultDto {
+  operationKey: string;
+  operationType: string;
+  status: string;
+  totalCount: number;
+  successCount: number;
+  failureCount: number;
+  summary?: string | null;
+  items: MediaBulkItemResultDto[];
+}
+
+export function previewBulkRename(
+  getConfig: () => Promise<AuthConfig>,
+  body: MediaRenameRequestDto,
+) {
+  return requestJson<MediaRenamePreviewItemDto[]>(getConfig, "/bulk/rename/preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function executeBulkRename(
+  getConfig: () => Promise<AuthConfig>,
+  body: MediaRenameRequestDto,
+) {
+  return requestJson<MediaBulkOperationResultDto>(getConfig, "/bulk/rename", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function bulkAddFavorites(getConfig: () => Promise<AuthConfig>, mediaKeys: string[]) {
+  return requestJson<MediaBulkOperationResultDto>(getConfig, "/bulk/favorites/add", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mediaKeys }),
+  });
+}
+
+export function bulkRemoveFavorites(getConfig: () => Promise<AuthConfig>, mediaKeys: string[]) {
+  return requestJson<MediaBulkOperationResultDto>(getConfig, "/bulk/favorites/remove", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mediaKeys }),
+  });
+}
+
+export function bulkMove(
+  getConfig: () => Promise<AuthConfig>,
+  mediaKeys: string[],
+  targetFolderKey?: string | null,
+) {
+  return requestJson<MediaBulkOperationResultDto>(getConfig, "/bulk/move", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mediaKeys, targetFolderKey: targetFolderKey ?? null }),
+  });
+}

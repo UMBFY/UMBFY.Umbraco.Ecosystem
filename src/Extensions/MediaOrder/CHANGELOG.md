@@ -4,6 +4,9 @@
 
 ### Added
 
+- Browse filter toolbar (chips + save search → Collections) and bulk rename preview modal.
+- CSV export endpoints for selected media metadata and insights index dumps (authorized, no storage paths).
+- Hub configuration fields for V2 feature flags and job limits.
 - Metadata index (`umbfyMediaOrderMetadata`) with streaming SHA-256 hashing and package migrations for SQL Server/SQLite.
 - Extended sort fields: last modified, image width/height/resolution, extension, media type, manual order (index-backed where required).
 - Server-side media query API with advanced filters, smart collections, and accurate totals.
