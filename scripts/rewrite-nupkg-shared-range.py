@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -50,13 +51,17 @@ def rewrite_nupkg(path: Path, ranges: dict[str, str]) -> bool:
         if not replacements:
             return False
 
-        with TemporaryDirectory() as tmp:
+        # Prefer a temp dir on the same filesystem as the target nupkg so the
+        # final swap does not fail with Errno 18 (Invalid cross-device link) when
+        # /tmp and the workspace live on different mounts (GitHub Actions).
+        with TemporaryDirectory(dir=str(path.parent)) as tmp:
             tmp_path = Path(tmp) / path.name
             with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED) as zout:
                 for item in zin.infolist():
                     payload = replacements.get(item.filename, zin.read(item.filename))
                     zout.writestr(item, payload)
-            tmp_path.replace(path)
+            # shutil.move copies+unlinks across devices if rename is impossible.
+            shutil.move(str(tmp_path), str(path))
 
     return True
 

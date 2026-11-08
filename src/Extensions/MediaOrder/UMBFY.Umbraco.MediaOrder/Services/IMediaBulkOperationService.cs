@@ -30,4 +30,12 @@ public interface IMediaBulkOperationService
         IReadOnlyList<Guid> mediaKeys,
         Guid? targetFolderKey,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Exports indexed metadata for authorized media keys as CSV (no storage paths).
+    /// </summary>
+    Task<string> ExportMetadataCsvAsync(
+        IUser user,
+        IReadOnlyList<Guid> mediaKeys,
+        CancellationToken cancellationToken = default);
 }

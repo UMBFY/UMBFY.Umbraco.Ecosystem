@@ -13,6 +13,7 @@ describe("entrypoint-loaded elements export defaults", () => {
     "views/media-order-collections.element.ts",
     "views/media-order-insights.element.ts",
     "modals/media-order-preview.modal.element.ts",
+    "modals/media-order-bulk-rename.modal.element.ts",
     "views/media-order-grid-collection-view.element.ts",
     "views/media-order-table-collection-view.element.ts",
     "collection/media-order-media-collection.element.ts",

@@ -1,3 +1,4 @@
+using System.Text;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -52,6 +53,43 @@ public sealed class InsightsController : ManagementApiControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Media Order insights query failed");
+            return Problem(statusCode: StatusCodes.Status500InternalServerError);
+        }
+    }
+
+    [HttpGet("export")]
+    [MapToApiVersion("1.0")]
+    [Produces("text/csv")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Export(
+        [FromQuery] int skip = 0,
+        [FromQuery] int take = 0,
+        CancellationToken cancellationToken = default)
+    {
+        var user = _backOfficeSecurityAccessor.GetCurrentUser();
+        if (user is null)
+            return Unauthorized();
+
+        try
+        {
+            string csv = await _insights
+                .ExportIndexCsvAsync(user, skip, take, cancellationToken)
+                .ConfigureAwait(false);
+
+            byte[] bytes = Encoding.UTF8.GetBytes(csv);
+            return new FileContentResult(bytes, "text/csv")
+            {
+                FileDownloadName = "media-order-index-export.csv",
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Media Order insights CSV export failed");
             return Problem(statusCode: StatusCodes.Status500InternalServerError);
         }
     }
