@@ -89,10 +89,14 @@ Breaking / behavioural notes:
 ## Known limitations
 
 - Does not replace the native Media section tree, upload, or permissions model.
+- **Browse vs Collections:** Browse uses the native media collection + Media Order toolbar (search/sort). Advanced filters and smart-collection queries run through the **Collections** view and the query API — Browse filter chips are not fully wired yet.
 - Media Picker uses a package modal override with the same alias — preserve selection values; re-validate after Umbraco upgrades.
 - “Potentially unused” requires Content Guard; without it the query returns empty rather than inventing usage.
 - Exact duplicates are binary (SHA-256); perceptual similarity is an extension point only.
 - Multi-server hashing coordination uses package operation/index status rows — ensure a shared database.
+- CSV exports omit storage paths and only include media keys the current user can access.
+
+See also [`docs/FEATURES.md`](docs/FEATURES.md) and [`docs/UPGRADE.md`](docs/UPGRADE.md).
 
 ## Identity
 

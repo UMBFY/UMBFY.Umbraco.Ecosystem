@@ -23,6 +23,7 @@ public sealed class MediaBulkOperationService : IMediaBulkOperationService
     private readonly IMediaService _mediaService;
     private readonly IMediaOrderAuthorizationService _authorization;
     private readonly IMediaFavoriteStore _favoriteStore;
+    private readonly IMediaMetadataStore _metadataStore;
     private readonly IMediaMetadataIndexService _indexService;
     private readonly IMediaOperationStore _operationStore;
     private readonly MediaOrderOptions _options;
@@ -32,6 +33,7 @@ public sealed class MediaBulkOperationService : IMediaBulkOperationService
         IMediaService mediaService,
         IMediaOrderAuthorizationService authorization,
         IMediaFavoriteStore favoriteStore,
+        IMediaMetadataStore metadataStore,
         IMediaMetadataIndexService indexService,
         IMediaOperationStore operationStore,
         IOptions<MediaOrderOptions> options,
@@ -40,6 +42,7 @@ public sealed class MediaBulkOperationService : IMediaBulkOperationService
         _mediaService = mediaService;
         _authorization = authorization;
         _favoriteStore = favoriteStore;
+        _metadataStore = metadataStore;
         _indexService = indexService;
         _operationStore = operationStore;
         _options = options.Value;
@@ -137,6 +140,58 @@ public sealed class MediaBulkOperationService : IMediaBulkOperationService
         IReadOnlyList<Guid> mediaKeys,
         CancellationToken cancellationToken = default) =>
         RunFavoriteAsync(user, mediaKeys, MediaBulkOperationType.FavoriteRemove, add: false, cancellationToken);
+
+    public async Task<string> ExportMetadataCsvAsync(
+        IUser user,
+        IReadOnlyList<Guid> mediaKeys,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        Guid[] keys = NormalizeKeys(mediaKeys);
+        if (keys.Length == 0)
+            return MediaMetadataCsvWriter.Write([]);
+
+        if (keys.Length > _options.MaxBatchSize)
+        {
+            throw new InvalidOperationException(
+                $"Batch of {keys.Length} exceeds the maximum of {_options.MaxBatchSize}.");
+        }
+
+        IReadOnlyList<Guid> authorized = await _authorization
+            .FilterAuthorizedMediaKeysAsync(user, keys, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Re-check auth per key (FilterAuthorized already does; keep explicit loop for clarity/security).
+        var authorizedSet = new HashSet<Guid>();
+        foreach (Guid key in authorized)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await _authorization.CanAccessMediaAsync(user, key, cancellationToken).ConfigureAwait(false))
+                authorizedSet.Add(key);
+        }
+
+        if (authorizedSet.Count == 0)
+            return MediaMetadataCsvWriter.Write([]);
+
+        IReadOnlyList<MediaMetadataIndexDto> rows = await _metadataStore
+            .GetByMediaKeysAsync(authorizedSet, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Preserve request order for authorized keys that have index rows.
+        Dictionary<Guid, MediaMetadataIndexDto> byKey = rows
+            .GroupBy(r => r.MediaKey)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var ordered = new List<MediaMetadataIndexDto>(byKey.Count);
+        foreach (Guid key in keys)
+        {
+            if (authorizedSet.Contains(key) && byKey.TryGetValue(key, out MediaMetadataIndexDto? row))
+                ordered.Add(row);
+        }
+
+        return MediaMetadataCsvWriter.Write(ordered);
+    }
 
     public async Task<MediaBulkOperationResult> MoveAsync(
         IUser user,
@@ -434,7 +489,7 @@ public sealed class MediaBulkOperationService : IMediaBulkOperationService
     private static Guid[] NormalizeKeys(IReadOnlyList<Guid>? keys) =>
         keys is null ? [] : keys.Where(k => k != Guid.Empty).Distinct().ToArray();
 
-    private static string BuildName(
+    internal static string BuildName(
         MediaRenamePattern pattern,
         string originalName,
         int number,
@@ -450,7 +505,7 @@ public sealed class MediaBulkOperationService : IMediaBulkOperationService
         };
     }
 
-    private static string SanitizeOriginal(string originalName)
+    internal static string SanitizeOriginal(string originalName)
     {
         string trimmed = originalName.Trim();
         return string.IsNullOrEmpty(trimmed) ? "media" : trimmed;

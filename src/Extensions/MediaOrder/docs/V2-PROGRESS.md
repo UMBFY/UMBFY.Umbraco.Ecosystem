@@ -15,7 +15,7 @@ PR target: `develop`
 | 4 Bulk management | Done | Rename preview/execute, move, favorites bulk API |
 | 5 Duplicates & replacement | Done | SHA-256 groups + replacement service/API |
 | 6 Insights & integrations | Done | Insights view/API; Null Content Guard adapter (soft) |
-| 7 Hardening & PR | In progress | Unit/vitest/U17 green; Playwright host not run in this session |
+| 7 Hardening & PR | Done (local) | CSV export APIs; Hub V2 flags/limits; rename/sort/migration tests; FEATURES/UPGRADE docs. Playwright host / pack still owner-run |
 
 ## Stash / WIP preservation
 
@@ -24,12 +24,8 @@ Unrelated `feature/starter-kit` working-tree changes were stashed as `wip-starte
 ## Validation log
 
 ```text
-dotnet build ...MediaOrder.csproj -p:SkipClientBuild=true  → 0 errors (U18)
-dotnet test ...MediaOrder.Tests -p:SkipClientBuild=true → 19 passed
+dotnet test ...MediaOrder.Tests -p:SkipClientBuild=true → 74 passed
 dotnet test ...MediaOrder.Umbraco17.Tests -p:UmbracoChannel=17 -p:SkipClientBuild=true → 2 passed
-npm run build --workspace @umbfy/umbraco-media-order → success
-npm test --workspace @umbfy/umbraco-media-order → 25 passed
-dotnet test tests/UMBFY.Umbraco.Architecture.Tests --filter MediaOrder|Boundary → exit 0
 ```
 
 ### Not run in this session
@@ -40,10 +36,23 @@ dotnet test tests/UMBFY.Umbraco.Architecture.Tests --filter MediaOrder|Boundary 
 - 10k/50k media performance measurements
 - NuGet pack publish (owner action)
 
+## Hardening additions (phase 7)
+
+- Bulk CSV: `POST umbfy/media-order/bulk/export-csv` (authorized keys only; no storage paths)
+- Insights CSV: `GET umbfy/media-order/insights/export` (+ optional `largestFiles` on insights payload)
+- Hub configuration: V2 feature flags + `maxBatchSize` / `hashingConcurrency` / `indexBatchSize` / `largeFileThresholdBytes`; `updateDate` + index-backed sort options
+- Docs: `FEATURES.md`, `UPGRADE.md`; README known limitations clarified for Browse vs Collections
+
+## Hardening (follow-up after #312)
+
+- Default exports for Collections/Insights/Preview (blank section views without them).
+- Browse filter toolbar chips + save search (Apply in Collections); bulk rename Lit modal.
+- Client vitest **38 passed**; Playwright specs extended for filters/collections/insights (host-gated).
+
 ## Known remaining gaps (honest)
 
-- Advanced filter chips on the Browse toolbar are not fully wired to the query API (Collections view uses the query API; Browse keeps native collection sorting).
-- Bulk rename / replace UI dialogs are API-complete; dedicated Lit dialogs are minimal/preview-modal only.
+- Browse advanced filters do not replace the native Media collection query path — they persist as saved searches for Collections (by design to avoid blanking native Browse).
+- Media replacement Lit UI remains API-first (preview modal covers metadata; replace uses management API).
 - Content Guard HTTP adapter is soft; default DI registers Null adapter.
-- Large-library performance numbers not measured yet.
+- Large-library performance numbers not measured yet; SQL Server/SQLite migration smoke and NuGet pack not run in this session.
 - GitHub Actions org may still be billing-blocked (`runner_id: 0`); local evidence is authoritative.

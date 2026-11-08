@@ -80,6 +80,12 @@ export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
       element: () => import("../modals/media-order-preview.modal.element.js"),
     },
     {
+      type: "modal",
+      alias: "Umbfy.MediaOrder.BulkRenameModal",
+      name: "Media Order Bulk Rename Modal",
+      element: () => import("../modals/media-order-bulk-rename.modal.element.js"),
+    },
+    {
       type: "sectionView",
       alias: "Umbfy.MediaOrder.SectionView.Collections",
       name: "Media Order Collections",

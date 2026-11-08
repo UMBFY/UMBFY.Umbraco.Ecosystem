@@ -135,6 +135,9 @@ export class UmbfyMediaOrderPreviewModalElement extends UmbLitElement {
   `;
 }
 
+export default UmbfyMediaOrderPreviewModalElement;
+export { UmbfyMediaOrderPreviewModalElement as element };
+
 declare global {
   interface HTMLElementTagNameMap {
     "umbfy-media-order-preview-modal": UmbfyMediaOrderPreviewModalElement;

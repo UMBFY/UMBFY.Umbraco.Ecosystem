@@ -18,4 +18,20 @@ public sealed class MediaInsights
 
     /// <summary>True when duplicate detection is enabled and figures are meaningful.</summary>
     public required bool DuplicateDetectionEnabled { get; init; }
+
+    /// <summary>Top indexed files by size the caller may access (up to 10).</summary>
+    public IReadOnlyList<MediaInsightFileItem> LargestFiles { get; init; } = [];
+}
+
+public sealed class MediaInsightFileItem
+{
+    public required Guid MediaKey { get; init; }
+
+    public required string Name { get; init; }
+
+    public required long FileSizeBytes { get; init; }
+
+    public string? Extension { get; init; }
+
+    public string? MediaTypeAlias { get; init; }
 }
