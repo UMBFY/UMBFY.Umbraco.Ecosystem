@@ -4,6 +4,7 @@ using UMBFY.Umbraco.MediaOrder.Authorization;
 using UMBFY.Umbraco.MediaOrder.HubConfiguration;
 using UMBFY.Umbraco.MediaOrder.HubDiagnostics;
 using UMBFY.Umbraco.MediaOrder.HubRegistration;
+using UMBFY.Umbraco.MediaOrder.Indexing;
 using UMBFY.Umbraco.MediaOrder.Integration;
 using UMBFY.Umbraco.MediaOrder.Notifications;
 using UMBFY.Umbraco.MediaOrder.Persistence;
@@ -13,6 +14,7 @@ using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.MediaOrder.Composers;
 
@@ -57,12 +59,16 @@ public sealed class MediaOrderComposer : IComposer
         builder.Services.AddSingleton<IMediaFolderPreferenceService, MediaFolderPreferenceService>();
         builder.Services.AddSingleton<IMediaBulkOperationService, MediaBulkOperationService>();
         builder.Services.AddSingleton<IMediaDuplicateService, MediaDuplicateService>();
+        builder.Services.AddSingleton<IMediaUploadPolicy, MediaUploadPolicy>();
         builder.Services.AddSingleton<IMediaReplacementService, MediaReplacementService>();
         builder.Services.AddSingleton<IMediaInsightsService, MediaInsightsService>();
+        builder.Services.AddSingleton<IMediaIndexMaintenanceService, MediaIndexMaintenanceService>();
+        builder.Services.AddRecurringBackgroundJob<MediaOrderIndexJob>();
 
         // Keep the metadata index in sync with the media lifecycle.
         builder.AddNotificationAsyncHandler<MediaSavedNotification, MediaOrderMediaSavedNotificationHandler>();
         builder.AddNotificationAsyncHandler<MediaMovedNotification, MediaOrderMediaMovedNotificationHandler>();
+        builder.AddNotificationAsyncHandler<MediaMovedToRecycleBinNotification, MediaOrderMediaMovedToRecycleBinNotificationHandler>();
         builder.AddNotificationAsyncHandler<MediaDeletedNotification, MediaOrderMediaDeletedNotificationHandler>();
 
         builder.Services.DecorateMediaListViewService();

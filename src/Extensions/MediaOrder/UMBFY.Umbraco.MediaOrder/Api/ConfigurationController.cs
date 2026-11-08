@@ -1,10 +1,12 @@
 using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.MediaOrder.Services;
 using UMBFY.Umbraco.MediaOrder.ViewModels;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Web.Common.Authorization;
 using Umbraco.Cms.Core.Security;
 
 namespace UMBFY.Umbraco.MediaOrder.Api;
@@ -13,6 +15,7 @@ namespace UMBFY.Umbraco.MediaOrder.Api;
 [ApiVersion("1.0")]
 [VersionedApiBackOfficeRoute("umbfy/media-order/configuration")]
 [ApiExplorerSettings(GroupName = "UMBFY Media Order")]
+[Authorize(Policy = AuthorizationPolicies.SectionAccessForMediaTree)]
 public sealed class ConfigurationController : ManagementApiControllerBase
 {
     private readonly IMediaOrderConfigurationService _configuration;

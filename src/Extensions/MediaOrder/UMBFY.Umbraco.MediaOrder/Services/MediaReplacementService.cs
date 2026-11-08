@@ -16,12 +16,7 @@ namespace UMBFY.Umbraco.MediaOrder.Services;
 /// <inheritdoc cref="IMediaReplacementService" />
 public sealed class MediaReplacementService : IMediaReplacementService
 {
-    // Extensions that must never be accepted as a media replacement binary.
-    private static readonly HashSet<string> DisallowedExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "exe", "dll", "bat", "cmd", "com", "msi", "sh", "ps1", "vbs", "js", "jar", "scr",
-    };
-
+    private readonly IMediaUploadPolicy _uploadPolicy;
     private readonly IMediaService _mediaService;
     private readonly IMediaOrderAuthorizationService _authorization;
     private readonly IMediaMetadataIndexService _indexService;
@@ -33,6 +28,7 @@ public sealed class MediaReplacementService : IMediaReplacementService
     private readonly ILogger<MediaReplacementService> _logger;
 
     public MediaReplacementService(
+        IMediaUploadPolicy uploadPolicy,
         IMediaService mediaService,
         IMediaOrderAuthorizationService authorization,
         IMediaMetadataIndexService indexService,
@@ -43,6 +39,7 @@ public sealed class MediaReplacementService : IMediaReplacementService
         IOptions<MediaOrderOptions> options,
         ILogger<MediaReplacementService> logger)
     {
+        _uploadPolicy = uploadPolicy;
         _mediaService = mediaService;
         _authorization = authorization;
         _indexService = indexService;
@@ -68,9 +65,10 @@ public sealed class MediaReplacementService : IMediaReplacementService
         if (mediaKey == Guid.Empty)
             return Fail(mediaKey, MediaReplacementError.NotFound, "Media key missing.");
 
-        string extension = NormalizeExtension(fileName);
-        if (string.IsNullOrEmpty(extension) || DisallowedExtensions.Contains(extension))
-            return Fail(mediaKey, MediaReplacementError.InvalidExtension, "File extension is missing or not permitted.");
+        // The site's own upload rules apply (Umbraco:CMS:Content allowed/disallowed extensions).
+        string extension = _uploadPolicy.GetExtension(fileName);
+        if (!_uploadPolicy.IsExtensionAllowed(extension))
+            return Fail(mediaKey, MediaReplacementError.InvalidExtension, "This file type is not allowed by the site's upload settings.");
 
         if (!content.CanRead)
             return Fail(mediaKey, MediaReplacementError.EmptyFile, "Content stream is not readable.");
@@ -94,6 +92,16 @@ public sealed class MediaReplacementService : IMediaReplacementService
 
         if (!media.HasProperty(Constants.Conventions.Media.File))
             return Fail(mediaKey, MediaReplacementError.TypeMismatch, "Media type has no file property to replace.");
+
+        // The new file must be one the item's media type accepts (an Image stays an image).
+        IReadOnlyList<IMediaType> accepting = await _uploadPolicy.GetMediaTypesForExtensionAsync(extension).ConfigureAwait(false);
+        if (!accepting.Any(t => t.Key == media.ContentType.Key))
+        {
+            return Fail(
+                mediaKey,
+                MediaReplacementError.TypeMismatch,
+                $"A .{extension} file cannot replace this {media.ContentType.Alias} item. Choose a file of the same kind.");
+        }
 
         try
         {
@@ -125,15 +133,6 @@ public sealed class MediaReplacementService : IMediaReplacementService
             _logger.LogError(ex, "Media Order failed to replace media {MediaKey}", mediaKey);
             return Fail(mediaKey, MediaReplacementError.Exception, "Unexpected error replacing media.");
         }
-    }
-
-    private static string NormalizeExtension(string? fileName)
-    {
-        if (string.IsNullOrWhiteSpace(fileName))
-            return string.Empty;
-
-        string ext = Path.GetExtension(fileName);
-        return string.IsNullOrEmpty(ext) ? string.Empty : ext.TrimStart('.').ToLowerInvariant();
     }
 
     private static MediaReplacementResult Fail(Guid mediaKey, string errorCode, string detail) =>

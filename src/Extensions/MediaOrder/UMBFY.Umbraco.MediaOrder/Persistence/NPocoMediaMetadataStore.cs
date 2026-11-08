@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.MediaOrder.Authorization;
 using NPoco;
 using UMBFY.Umbraco.MediaOrder.Persistence.Dtos;
 using Umbraco.Cms.Infrastructure.Scoping;
@@ -101,109 +102,219 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var scope = _scopeProvider.CreateScope();
-        List<MediaMetadataIndexDto> rows = scope.Database.Fetch<MediaMetadataIndexDto>(
-            $"SELECT * FROM {MediaOrderPersistenceConstants.MetadataTableName} WHERE indexStatus = @0 ORDER BY id ASC",
-            MediaIndexStatus.HashPending);
+        List<MediaMetadataIndexDto> rows = scope.Database.SkipTake<MediaMetadataIndexDto>(
+            0,
+            Math.Max(1, take),
+            new Sql($"SELECT * FROM {MediaOrderPersistenceConstants.MetadataTableName} WHERE indexStatus = @0 ORDER BY id ASC", MediaIndexStatus.HashPending));
         scope.Complete();
-        return Task.FromResult<IReadOnlyList<MediaMetadataIndexDto>>(rows.Take(Math.Max(1, take)).ToArray());
+        return Task.FromResult<IReadOnlyList<MediaMetadataIndexDto>>(rows);
     }
 
-    public Task<IReadOnlyDictionary<string, int>> CountByMediaTypeAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
-        List<TypeCountDto> rows = scope.Database.Fetch<TypeCountDto>(
-            $"SELECT mediaTypeAlias AS MediaTypeAlias, COUNT(*) AS Cnt FROM {MediaOrderPersistenceConstants.MetadataTableName} GROUP BY mediaTypeAlias");
-        scope.Complete();
-        return Task.FromResult<IReadOnlyDictionary<string, int>>(
-            rows.ToDictionary(r => r.MediaTypeAlias ?? string.Empty, r => r.Cnt, StringComparer.OrdinalIgnoreCase));
-    }
-
-    public Task<long> SumFileSizeAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
-        long sum = scope.Database.ExecuteScalar<long?>(
-            $"SELECT SUM(fileSizeBytes) FROM {MediaOrderPersistenceConstants.MetadataTableName}") ?? 0;
-        scope.Complete();
-        return Task.FromResult(sum);
-    }
-
-    public Task<long> CountAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
-        long count = scope.Database.ExecuteScalar<long>(
-            $"SELECT COUNT(*) FROM {MediaOrderPersistenceConstants.MetadataTableName}");
-        scope.Complete();
-        return Task.FromResult(count);
-    }
-
-    public Task<long> CountMissingMetadataAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
-        long count = scope.Database.ExecuteScalar<long>(
-            $"""
-             SELECT COUNT(*) FROM {MediaOrderPersistenceConstants.MetadataTableName}
-             WHERE (fileSizeBytes IS NULL AND mediaTypeAlias <> 'Folder')
-                OR (mediaTypeAlias LIKE '%Image%' AND (width IS NULL OR height IS NULL))
-                OR extension IS NULL OR extension = ''
-             """);
-        scope.Complete();
-        return Task.FromResult(count);
-    }
-
-    public Task<long> CountLargeFilesAsync(long thresholdBytes, CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
-        long count = scope.Database.ExecuteScalar<long>(
-            $"SELECT COUNT(*) FROM {MediaOrderPersistenceConstants.MetadataTableName} WHERE fileSizeBytes IS NOT NULL AND fileSizeBytes >= @0",
-            thresholdBytes);
-        scope.Complete();
-        return Task.FromResult(count);
-    }
-
-    public Task<IReadOnlyList<(string ContentHash, int Count, long TotalBytes)>> GetDuplicateGroupsAsync(
-        int skip,
-        int take,
+    public Task UpdateHashAsync(
+        Guid mediaKey,
+        string? contentHash,
+        string? hashAlgorithm,
+        string? fileFingerprint,
+        string? errorCode,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var scope = _scopeProvider.CreateScope();
-        List<DuplicateGroupDto> rows = scope.Database.Fetch<DuplicateGroupDto>(
+        scope.Database.Execute(
             $"""
-             SELECT contentHash AS ContentHash, COUNT(*) AS Cnt, COALESCE(SUM(fileSizeBytes), 0) AS TotalBytes
-             FROM {MediaOrderPersistenceConstants.MetadataTableName}
-             WHERE contentHash IS NOT NULL AND contentHash <> ''
-             GROUP BY contentHash
-             HAVING COUNT(*) > 1
-             ORDER BY Cnt DESC, ContentHash ASC
-             """);
+             UPDATE {MediaOrderPersistenceConstants.MetadataTableName}
+             SET contentHash = @0, hashAlgorithm = @1, fileFingerprint = @2, errorCode = @3, indexStatus = @4, lastIndexedUtc = @5
+             WHERE mediaKey = @6
+             """,
+            (object?)contentHash ?? DBNull.Value,
+            (object?)hashAlgorithm ?? DBNull.Value,
+            (object?)fileFingerprint ?? DBNull.Value,
+            (object?)errorCode ?? DBNull.Value,
+            MediaIndexStatus.Indexed,
+            DateTime.UtcNow,
+            mediaKey);
         scope.Complete();
-        return Task.FromResult<IReadOnlyList<(string, int, long)>>(
-            rows.Skip(Math.Max(0, skip)).Take(Math.Max(1, take))
-                .Select(r => (r.ContentHash ?? string.Empty, r.Cnt, r.TotalBytes))
+        return Task.CompletedTask;
+    }
+
+    public async Task<IReadOnlyDictionary<string, int>> CountByMediaTypeAsync(
+        MediaAccessScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<MediaTypeStats> stats = await GetTypeStatsAsync(scope, cancellationToken).ConfigureAwait(false);
+        return stats.ToDictionary(s => s.MediaTypeAlias, s => s.Count, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public Task<IReadOnlyList<MediaTypeStats>> GetTypeStatsAsync(
+        MediaAccessScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var scopeDb = _scopeProvider.CreateScope();
+        Sql sql = new Sql($"SELECT mediaTypeAlias AS MediaTypeAlias, COUNT(*) AS Cnt, COALESCE(SUM(fileSizeBytes), 0) AS TotalBytes FROM {MediaOrderPersistenceConstants.MetadataTableName}")
+            .Append(ScopeWhere(scope))
+            .Append("GROUP BY mediaTypeAlias");
+        List<TypeCountDto> rows = scopeDb.Database.Fetch<TypeCountDto>(sql);
+        scopeDb.Complete();
+        return Task.FromResult<IReadOnlyList<MediaTypeStats>>(
+            rows.Select(r => new MediaTypeStats(r.MediaTypeAlias ?? string.Empty, r.Cnt, r.TotalBytes))
+                .OrderByDescending(r => r.Count)
                 .ToArray());
     }
 
-    public Task<long> CountDuplicateGroupsAsync(CancellationToken cancellationToken = default)
+    public Task<long> SumFileSizeAsync(MediaAccessScope scope, CancellationToken cancellationToken = default) =>
+        Scalar($"SELECT SUM(fileSizeBytes) FROM {MediaOrderPersistenceConstants.MetadataTableName}", ScopeWhere(scope), cancellationToken);
+
+    public Task<long> CountAsync(MediaAccessScope scope, CancellationToken cancellationToken = default) =>
+        Scalar($"SELECT COUNT(*) FROM {MediaOrderPersistenceConstants.MetadataTableName}", ScopeWhere(scope), cancellationToken);
+
+    public Task<long> CountMissingMetadataAsync(MediaAccessScope scope, CancellationToken cancellationToken = default) =>
+        Scalar($"SELECT COUNT(*) FROM {MediaOrderPersistenceConstants.MetadataTableName}", ScopeWhere(scope).Append(MissingMetadataClause), cancellationToken);
+
+    public Task<long> CountLargeFilesAsync(long thresholdBytes, MediaAccessScope scope, CancellationToken cancellationToken = default) =>
+        Scalar(
+            $"SELECT COUNT(*) FROM {MediaOrderPersistenceConstants.MetadataTableName}",
+            ScopeWhere(scope).Append("AND fileSizeBytes IS NOT NULL AND fileSizeBytes >= @0", thresholdBytes),
+            cancellationToken);
+
+    public Task<IReadOnlyList<(string ContentHash, int Count, long TotalBytes)>> GetDuplicateGroupsAsync(
+        int skip,
+        int take,
+        MediaAccessScope scope,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
-        long count = scope.Database.ExecuteScalar<long>(
-            $"""
-             SELECT COUNT(*) FROM (
-               SELECT contentHash
-               FROM {MediaOrderPersistenceConstants.MetadataTableName}
-               WHERE contentHash IS NOT NULL AND contentHash <> ''
-               GROUP BY contentHash
-               HAVING COUNT(*) > 1
-             ) d
-             """);
-        scope.Complete();
-        return Task.FromResult(count);
+        using var scopeDb = _scopeProvider.CreateScope();
+        Sql sql = new Sql($"SELECT contentHash AS ContentHash, COUNT(*) AS Cnt, COALESCE(SUM(fileSizeBytes), 0) AS TotalBytes FROM {MediaOrderPersistenceConstants.MetadataTableName}")
+            .Append(ScopeWhere(scope))
+            .Append("AND contentHash IS NOT NULL AND contentHash <> ''")
+            .Append("GROUP BY contentHash HAVING COUNT(*) > 1")
+            .Append("ORDER BY COUNT(*) DESC, contentHash ASC");
+        List<DuplicateGroupDto> rows = scopeDb.Database.SkipTake<DuplicateGroupDto>(Math.Max(0, skip), Math.Max(1, take), sql);
+        scopeDb.Complete();
+        return Task.FromResult<IReadOnlyList<(string, int, long)>>(
+            rows.Select(r => (r.ContentHash ?? string.Empty, r.Cnt, r.TotalBytes)).ToArray());
+    }
+
+    public Task<long> CountDuplicateGroupsAsync(MediaAccessScope scope, CancellationToken cancellationToken = default)
+    {
+        Sql inner = new Sql($"SELECT contentHash FROM {MediaOrderPersistenceConstants.MetadataTableName}")
+            .Append(ScopeWhere(scope))
+            .Append("AND contentHash IS NOT NULL AND contentHash <> ''")
+            .Append("GROUP BY contentHash HAVING COUNT(*) > 1");
+        return Scalar("SELECT COUNT(*) FROM (", new Sql().Append(inner).Append(") d"), cancellationToken);
+    }
+
+    public Task<MediaIndexHealthCounts> GetHealthCountsAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var scopeDb = _scopeProvider.CreateScope();
+        var db = scopeDb.Database;
+        string trashed = MediaOrderPersistenceConstants.RecycleBinPathPrefix + "%";
+        long Count(string where, params object[] args) =>
+            db.ExecuteScalar<long>(new Sql($"SELECT COUNT(*) FROM {MediaOrderPersistenceConstants.MetadataTableName} WHERE " + where, args));
+
+        var counts = new MediaIndexHealthCounts(
+            Files: Count("isFolder = @0 AND (path IS NULL OR path NOT LIKE @1)", false, trashed),
+            Folders: Count("isFolder = @0 AND (path IS NULL OR path NOT LIKE @1)", true, trashed),
+            HashPending: Count("indexStatus = @0 AND (path IS NULL OR path NOT LIKE @1)", MediaIndexStatus.HashPending, trashed),
+            Failed: Count("(indexStatus = @0 OR errorCode IS NOT NULL) AND (path IS NULL OR path NOT LIKE @1)", MediaIndexStatus.Failed, trashed),
+            WithoutPath: Count("path IS NULL"),
+            Trashed: Count("path LIKE @0", trashed),
+            LastIndexedUtc: db.ExecuteScalar<DateTime?>(new Sql($"SELECT MAX(lastIndexedUtc) FROM {MediaOrderPersistenceConstants.MetadataTableName}")));
+        scopeDb.Complete();
+        return Task.FromResult(counts);
+    }
+
+    public Task<int> ReplacePathPrefixAsync(string oldPath, string newPath, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(oldPath) || string.IsNullOrWhiteSpace(newPath) || oldPath == newPath)
+            return Task.FromResult(0);
+
+        using var scopeDb = _scopeProvider.CreateScope();
+        var db = scopeDb.Database;
+        List<PathRowDto> rows = db.Fetch<PathRowDto>(
+            new Sql($"SELECT id AS Id, path AS Path FROM {MediaOrderPersistenceConstants.MetadataTableName} WHERE path LIKE @0", oldPath + ",%"));
+        foreach (PathRowDto row in rows)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string updated = newPath + row.Path![oldPath.Length..];
+            db.Execute($"UPDATE {MediaOrderPersistenceConstants.MetadataTableName} SET path = @0 WHERE id = @1", updated, row.Id);
+        }
+
+        scopeDb.Complete();
+        return Task.FromResult(rows.Count);
+    }
+
+    public Task<IReadOnlyList<Guid>> GetKeysNotIndexedSinceAsync(DateTime cutoffUtc, int take, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var scopeDb = _scopeProvider.CreateScope();
+        List<GuidKeyDto> rows = scopeDb.Database.SkipTake<GuidKeyDto>(
+            0,
+            Math.Max(1, take),
+            new Sql(
+                $"SELECT mediaKey FROM {MediaOrderPersistenceConstants.MetadataTableName} WHERE lastIndexedUtc IS NULL OR lastIndexedUtc < @0 ORDER BY id ASC",
+                cutoffUtc));
+        scopeDb.Complete();
+        return Task.FromResult<IReadOnlyList<Guid>>(rows.Select(r => r.MediaKey).ToArray());
+    }
+
+    private Task<long> Scalar(string select, Sql where, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var scopeDb = _scopeProvider.CreateScope();
+        long value = scopeDb.Database.ExecuteScalar<long?>(new Sql(select).Append(where)) ?? 0;
+        scopeDb.Complete();
+        return Task.FromResult(value);
+    }
+
+    private const string MissingMetadataClause =
+        """
+        AND (
+          fileSizeBytes IS NULL
+          OR (mediaTypeAlias LIKE '%Image%' AND (width IS NULL OR height IS NULL))
+          OR extension IS NULL OR extension = ''
+        )
+        """;
+
+    /// <summary>
+    /// Files (not folders) outside the recycle bin, inside the user's start nodes. Rows without a path (indexed before
+    /// 2.0.0-final, not yet rebuilt) are only visible to users with root access.
+    /// </summary>
+    internal static Sql ScopeWhere(MediaAccessScope scope, bool includeFolders = false)
+    {
+        var sql = new Sql("WHERE 1=1");
+        AppendScope(sql, scope, includeFolders);
+        return sql;
+    }
+
+    internal static void AppendScope(Sql sql, MediaAccessScope scope, bool includeFolders)
+    {
+        sql.Append("AND (path IS NULL OR path NOT LIKE @0)", MediaOrderPersistenceConstants.RecycleBinPathPrefix + "%");
+        if (!includeFolders)
+            sql.Append("AND isFolder = @0", false);
+
+        if (scope.IsEmpty)
+        {
+            sql.Append("AND 1=0");
+            return;
+        }
+
+        if (scope.Unrestricted)
+            return;
+
+        var clauses = new List<string>();
+        var args = new List<object>();
+        foreach (string path in scope.StartNodePaths)
+        {
+            clauses.Add($"path = @{args.Count} OR path LIKE @{args.Count + 1}");
+            args.Add(path);
+            args.Add(path + ",%");
+        }
+
+        sql.Append("AND (" + string.Join(" OR ", clauses) + ")", args.ToArray());
     }
 
     public Task SetMetaAsync(string key, string? value, CancellationToken cancellationToken = default)
@@ -258,12 +369,32 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
         db.Update(existing);
     }
 
-    private static Sql BuildWhere(MediaMetadataQuery query)
+    internal static Sql BuildWhere(MediaMetadataQuery query)
     {
         var sql = new Sql("WHERE 1=1");
+        AppendScope(sql, query.Scope, query.IncludeFolders);
 
-        if (query.ParentKey.HasValue && !query.IncludeDescendants)
+        if (query.ParentKey.HasValue && query.IncludeDescendants)
+        {
+            // Descendants by path prefix; an unknown folder path returns nothing rather than the whole library.
+            if (string.IsNullOrWhiteSpace(query.DescendantOfPath))
+                sql.Append("AND 1=0");
+            else
+                sql.Append("AND path LIKE @0", query.DescendantOfPath.TrimEnd(',') + ",%");
+        }
+        else if (query.ParentKey.HasValue)
+        {
             sql.Append("AND parentKey = @0", query.ParentKey.Value);
+        }
+
+        if (query.ImportOperationKey.HasValue)
+            sql.Append("AND importOperationKey = @0", query.ImportOperationKey.Value);
+
+        if (query.ContentHashes is { Count: > 0 })
+            sql.Append("AND contentHash IN (@0)", query.ContentHashes.ToArray());
+
+        if (query.IndexFailedOnly == true)
+            sql.Append("AND (indexStatus = @0 OR errorCode IS NOT NULL)", MediaIndexStatus.Failed);
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -329,26 +460,19 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
 
         if (query.MissingMetadataOnly == true)
         {
-            sql.Append(
-                """
-                AND (
-                  (fileSizeBytes IS NULL AND mediaTypeAlias <> 'Folder')
-                  OR (mediaTypeAlias LIKE '%Image%' AND (width IS NULL OR height IS NULL))
-                  OR extension IS NULL OR extension = ''
-                )
-                """);
+            sql.Append(MissingMetadataClause);
         }
 
         if (query.ExactDuplicatesOnly == true)
         {
-            sql.Append(
-                $"""
-                 AND contentHash IS NOT NULL AND contentHash <> '' AND contentHash IN (
-                   SELECT contentHash FROM {MediaOrderPersistenceConstants.MetadataTableName}
-                   WHERE contentHash IS NOT NULL AND contentHash <> ''
-                   GROUP BY contentHash HAVING COUNT(*) > 1
-                 )
-                 """);
+            // Duplicates within what the user can see; a copy outside their start nodes is not disclosed.
+            Sql inner = new Sql($"SELECT contentHash FROM {MediaOrderPersistenceConstants.MetadataTableName}")
+                .Append(ScopeWhere(query.Scope))
+                .Append("AND contentHash IS NOT NULL AND contentHash <> ''")
+                .Append("GROUP BY contentHash HAVING COUNT(*) > 1");
+            sql.Append("AND contentHash IS NOT NULL AND contentHash <> '' AND contentHash IN (")
+                .Append(inner)
+                .Append(")");
         }
 
         if (query.FavoritesOnly && query.FavoriteMediaKeys is { Count: > 0 })
@@ -395,6 +519,19 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
 
         [Column("Cnt")]
         public int Cnt { get; set; }
+
+        [Column("TotalBytes")]
+        public long TotalBytes { get; set; }
+    }
+
+    [ExplicitColumns]
+    private sealed class PathRowDto
+    {
+        [Column("Id")]
+        public int Id { get; set; }
+
+        [Column("Path")]
+        public string? Path { get; set; }
     }
 
     [ExplicitColumns]

@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.MediaOrder.Authorization;
@@ -8,6 +9,7 @@ using UMBFY.Umbraco.MediaOrder.Persistence.Dtos;
 using UMBFY.Umbraco.MediaOrder.Services;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Web.Common.Authorization;
 using Umbraco.Cms.Core.Security;
 
 namespace UMBFY.Umbraco.MediaOrder.Api;
@@ -16,6 +18,7 @@ namespace UMBFY.Umbraco.MediaOrder.Api;
 [ApiVersion("1.0")]
 [VersionedApiBackOfficeRoute("umbfy/media-order/media")]
 [ApiExplorerSettings(GroupName = "UMBFY Media Order")]
+[Authorize(Policy = AuthorizationPolicies.SectionAccessForMediaTree)]
 public sealed class PreviewController : ManagementApiControllerBase
 {
     private readonly IMediaMetadataStore _metadataStore;
