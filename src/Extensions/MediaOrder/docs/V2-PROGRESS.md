@@ -56,3 +56,61 @@ dotnet test ...MediaOrder.Umbraco17.Tests -p:UmbracoChannel=17 -p:SkipClientBuil
 - Content Guard HTTP adapter is soft; default DI registers Null adapter.
 - Large-library performance numbers not measured yet; SQL Server/SQLite migration smoke and NuGet pack not run in this session.
 - GitHub Actions org may still be billing-blocked (`runner_id: 0`); local evidence is authoritative.
+
+## 2.0 finalization (`feature/media-order-v2-finalization`)
+
+Audit: [`V2-FINALIZATION-AUDIT.md`](V2-FINALIZATION-AUDIT.md). Folder import guide: [`FOLDER-IMPORT.md`](FOLDER-IMPORT.md).
+
+| Phase | Status | Evidence |
+| --- | --- | --- |
+| 0 Audit | Done | Defects D1–D10 confirmed in code |
+| 1 Security + index reliability | Done | Section policies, SQL scoping, upload policy, background index job; unit tests |
+| 2+3 Collections + Insights | Done | Live screenshots (17 and 18) |
+| 4+5 Smart Folder Import | Done | Planner unit tests; live imports on 17 and 18, SQLite and SQL Server |
+| 6 Browse filters, replace, labels | Done | Live Browse/Collections checks |
+| 7 Validation | Done (local) | See below |
+| 8 Docs + PR | Done | README, FEATURES, UPGRADE, TESTING, FOLDER-IMPORT, CHANGELOG |
+
+### Validation (measured in this session)
+
+| Check | Result |
+| --- | --- |
+| `UMBFY.Umbraco.MediaOrder.Tests` (Umbraco 18 / 17) | 116 / 116 passed on each channel |
+| `UMBFY.Umbraco.MediaOrder.Umbraco17.Tests` | 2 / 2 passed |
+| Client `tsc`, `eslint --max-warnings=0`, vitest | clean; 61 / 61 passed |
+| Package migration on a fresh database | Reaches `media-order-v2-path-scope-import` on SQLite (18) and SQL Server 2022 (17 and 18) |
+| `dotnet pack` | `UMBFY.Umbraco.MediaOrder.2.0.0.nupkg`, Umbraco range `[17.0.0, 19.0.0)`, no Hub dependency (not published) |
+| Live UI, Umbraco 18.1.1 + SQL Server 2022 | Import 4 folders + 13 files (2 system files skipped, 1 `.exe` rejected); re-import merge + rename → 13 `name (1)`; merge + skip → nothing to import; Collections and Insights correct |
+| Live UI, Umbraco 17.6.2 + SQL Server 2022 | Same scenario, same results |
+| Live UI, Umbraco 18.1.1 + SQLite | Same scenario, same results |
+
+Folder import timing (browser → finished, Playwright, single container, small generated PNGs, upload concurrency 3,
+Umbraco 18.1.1 + SQL Server 2022 in Docker on the same machine):
+
+| Files | Folders | Time | Failed |
+| --- | --- | --- | --- |
+| 100 | 2 | 6.8 s | 0 |
+| 500 | 6 | 31.4 s | 0 |
+| 1000 | 11 | 58.2 s | 0 |
+
+SQLite (Umbraco 18.1.1, after start-up indexing settled): 100 files in 5.1 s and 500 in 29.2 s in one run. Under
+sustained creation (from ~70 to 1000 items, run-dependent) Umbraco's cache-instruction messenger on SQLite stalls: the
+blocked stacks are Umbraco core only (`BatchedDatabaseServerMessenger.SendMessages` vs
+`CacheInstructionService.ProcessAllInstructions` → `LastSyncedRepository`). Affected items fail with a retryable error.
+Mitigations in the package: uploads one at a time on SQLite, media creation serialised, index job paused during
+imports. **Use SQL Server for large imports**; SQLite is fine for small folders and development.
+
+Bugs found by live validation and fixed before the PR:
+
+- Chrome sends a folder-picked file's relative path as the multipart file name → Umbraco `InvalidFileName`.
+- The temporary-file value must be a `JsonObject`; a `JsonElement` is rejected by the upload value editors.
+- Hash-queue database writes ran inside parallel tasks (Umbraco scopes are not safe there) → sequential writes.
+- Store writes now take the media-tree write lock first; media creation is serialised per server.
+- Checkbox labels rendered as visible text on Collections cards; the "index is being built" banner showed while only
+  fingerprints were pending.
+
+### Not done / owner actions
+
+- GitHub Actions is billing-blocked for the org; CI evidence is the local run above.
+- 10k+ media library performance (query/Insights) not measured.
+- NuGet publish, release and deployment are owner actions.

@@ -2,6 +2,29 @@
 
 ## 2.0.0
 
+### Added (finalization)
+
+- **Smart Folder Import:** upload a whole folder and keep its hierarchy — destination choice, include/omit root,
+  folder (merge / unique name / skip) and file (rename / keep both / skip) conflict policies, preview tree, progress,
+  cancel, retry failed, completion summary and CSV report. Idempotent per item; import history persisted.
+- Insights health center: index state and progress, admin **Rebuild index**, action cards that open the matching
+  collection, type breakdown with sizes, largest files and recent uploads.
+- Collections redesign: grid with thumbnails and table, server pagination, search, friendly media type names,
+  selection with bulk favorite / rename / move / CSV export, empty states, *Needs attention* collection.
+- *Replace file…* and *Import folder…* actions; save-search dialog.
+- Background index job: initial backfill, rebuild, stale-row reconciliation and SHA-256 hashing off the request path.
+
+### Fixed (finalization)
+
+- Endpoints had no section policy: any backoffice user could rename, move or replace media.
+- Replacement accepted file types the site disallows and files that did not match the media type.
+- "Include sub-folders" returned the whole library; totals and aggregates ignored media start nodes; trashed media and
+  folders were counted; existing media were never indexed ("Insights shows 3 items").
+- Hashing up to 100 MB ran synchronously inside media save.
+- Browse "Apply in Collections" created a new saved search per click; "Save search" used `window.prompt`;
+  "Open Collections" used a hash URL that does not route.
+- CSV exports now escape spreadsheet formulas.
+
 ### Added
 
 - Browse filter toolbar (chips + save search → Collections) and bulk rename preview modal.

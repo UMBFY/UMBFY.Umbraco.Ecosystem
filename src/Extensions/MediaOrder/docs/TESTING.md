@@ -61,3 +61,35 @@ Exercise the Media library with the sort control visible:
 3. Upload one or more images — they appear at the beginning of the listing (Upload Date descending)
 4. Confirm pagination resets to page 1 on sort change
 5. Confirm search, folders, selection, bulk actions, list/grid, and Create still work
+
+### 2.0 finalization checklist
+
+Browse, Collections and Insights:
+
+1. **Insights:** the health card says *Index is up to date* within a minute or two of start; *Rebuild index* (admin)
+   shows progress and finishes; action cards open the matching collection.
+2. **Collections:** grid shows thumbnails; table shows type names (never `umbracoMedia…` aliases); paging (25/50/100)
+   and search work; select items → Favorite / Rename / Move / Export CSV.
+3. **Browse:** set a filter → *Apply in Collections* opens Collections with that filter and creates no saved search;
+   *Save search* opens a dialog; *Open Collections* navigates.
+4. **Restricted user** (media start node = one folder): Collections/Insights show only that folder; *Import folder*
+   into the Media root is refused with a clear message.
+5. **Content-only user** (no Media section): every `umbfy/media-order/*` endpoint returns 403.
+
+Smart Folder Import (use a folder with sub-folders, a `.DS_Store`, an `.exe` and two files with the same base name):
+
+1. Preview shows folders to create, files to upload, the `.exe` as *Not allowed*, system files skipped, and
+   `logo (1)` for the same-name pair.
+2. Import completes; the tree and Browse refresh; *View imported media* lists exactly the imported files.
+3. Re-import the same folder with *Merge* + *Rename*: folders are merged, files arrive as `name (1)`.
+4. Re-import with *Merge* + *Skip*: nothing to import (Start disabled).
+5. Cancel mid-import: in-flight uploads stop; the summary says *Cancelled*; already-imported items remain.
+6. Kill the network for one upload (DevTools offline) → *Retry failed* imports only that file, without duplicates.
+7. *Download report* contains paths, actions, statuses and media keys — no server paths.
+
+### Live validation script used for the finalization PR
+
+`artifacts/media-order-v2/` (git-ignored) holds the screenshots. The run used the disposable validation host
+(`UMBFY_CI_DISPOSABLE=true`, SQLite, unattended install with generated credentials that are not logged) and a
+Playwright script that drives the real backoffice: Browse → Import folder → preview → import → Collections → Insights,
+then imports of 100 / 500 / 1000 generated files for timing.

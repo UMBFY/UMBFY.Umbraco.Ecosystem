@@ -5,15 +5,17 @@ Module index for V2. Status is honest about Browse vs Collections wiring.
 | Module | Area | Status | Notes |
 | --- | --- | --- | --- |
 | A | Sorting | Done | Native + index-backed fields; list-view decorator; Hub default sort includes `updateDate` |
-| B | Filtering / search | Partial | Server query API complete; Collections uses it; Browse advanced filter chips not fully wired |
-| C | Grid / table / preview | Done | Metadata enrichment + preview modal |
+| B | Filtering / search | Done | Server query API; Browse filters open Collections once (or save as a named search); scoped to the user's start nodes |
+| C | Grid / table / preview | Done | Browse table shows media type names; Collections grid (thumbnails) and table |
 | D | Media Picker | Done | Package modal override reuses list/query path |
-| E | Bulk management | Done | Rename preview/execute, move, favorites; CSV export API (`bulk/export-csv`) |
-| F | Favorites / collections | Done | Per-user favorites + saved searches / smart collections workspace |
-| G | Duplicates | Done | SHA-256 groups; no auto-delete |
-| H | Replacement | Done | Binary replace preserving media identity |
-| I | Insights | Done | Aggregates + optional largest-files list; index CSV export (`insights/export`) |
-| J | Content Guard | Partial | Soft adapter; Null registered by default |
+| E | Bulk management | Done | Collections selection: favorite, rename (modal), move (folder picker), CSV export |
+| F | Favorites / collections | Done | Per-user favorites, saved searches (create/delete), smart collections incl. *Needs attention*, server pagination |
+| G | Duplicates | Done | SHA-256 groups (hashed in the background); no auto-delete |
+| H | Replacement | Done | *Replace file…* action; site upload rules and media type enforced |
+| I | Insights | Done | Index health center, admin rebuild, action cards, type breakdown, largest/recent files, CSV report |
+| J | Content Guard | Partial | Soft adapter; Null registered by default (package works without it) |
+| K | Smart Folder Import | Done | Folder upload with hierarchy, conflicts, preview, progress, retry, report — see [FOLDER-IMPORT.md](FOLDER-IMPORT.md) |
+| L | Security | Done | Section policies on every endpoint; SQL-scoped to media start nodes; recycle bin excluded |
 
 ## CSV export
 
