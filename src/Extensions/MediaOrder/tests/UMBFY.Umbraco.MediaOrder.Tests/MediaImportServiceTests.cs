@@ -334,4 +334,57 @@ public sealed class MediaImportServiceTests
         Assert.Equal(1, plan.Summary.DuplicatesInSelection);
         Assert.Contains(plan.Warnings, w => w.Contains("identical content"));
     }
+
+    // ----- destination folders (Smart Media Picker) -------------------------------------------------------------
+
+    private static IMedia FakeMedia(Guid key, string name) =>
+        Fake<IMedia>.Create((m, _) => m.Name switch
+        {
+            "get_Key" => key,
+            "get_Name" => name,
+            "get_Path" => $"-1,10,{Math.Abs(key.GetHashCode())}",
+            _ => null,
+        });
+
+    [Theory]
+    [InlineData("..")]
+    [InlineData("a/b")]
+    [InlineData(".hidden")]
+    [InlineData("")]
+    public async Task DestinationPath_RejectsUnsafeFolderNames(string segment)
+    {
+        MediaImportException ex = await Assert.ThrowsAsync<MediaImportException>(
+            () => new Harness().Service().ResolveFolderPathAsync(User(), Allowed.Key, ["Products", segment]));
+        Assert.Equal(MediaImportErrorCode.InvalidPath, ex.Code);
+    }
+
+    [Fact]
+    public async Task DestinationPath_LimitsDepth_AndRespectsStartNodes()
+    {
+        Assert.Equal(
+            MediaImportErrorCode.InvalidPath,
+            (await Assert.ThrowsAsync<MediaImportException>(() => new Harness().Service().ResolveFolderPathAsync(User(), Allowed.Key, ["a", "b", "c", "d", "e", "f"]))).Code);
+
+        var restricted = new Harness { Scope = MediaAccessScope.FromStartNodePaths(["-1,10"]) };
+        MediaImportException root = await Assert.ThrowsAsync<MediaImportException>(() => restricted.Service().ResolveFolderPathAsync(User(), null, ["Products"]));
+        Assert.Equal(403, root.StatusCode);
+    }
+
+    [Fact]
+    public async Task DestinationPath_CreatesTheChainParentFirst()
+    {
+        var h = new Harness
+        {
+            OnCreate = m => Attempt.SucceedWithStatus(
+                ContentEditingOperationStatus.Success,
+                new MediaCreateResult { Content = FakeMedia(Guid.NewGuid(), m.Variants.First().Name) }),
+        };
+
+        MediaImportDestinationResponse result = await h.Service().ResolveFolderPathAsync(User(), Allowed.Key, ["Products", "6f1c"]);
+
+        Assert.Equal(2, h.CreateCalls.Count);
+        Assert.Equal(Allowed.Key, h.CreateCalls[0].ParentKey);
+        Assert.NotEqual(Allowed.Key, h.CreateCalls[1].ParentKey);
+        Assert.Equal("6f1c", result.Name);
+    }
 }

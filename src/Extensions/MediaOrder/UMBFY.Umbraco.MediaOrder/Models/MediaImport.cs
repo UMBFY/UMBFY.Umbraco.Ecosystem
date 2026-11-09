@@ -152,6 +152,9 @@ public sealed class MediaImportPlanFile
 
     public string? MediaTypeName { get; init; }
 
+    /// <summary>Key of the media type the file becomes (lets a property check its accepted types before upload).</summary>
+    public Guid? MediaTypeKey { get; init; }
+
     public long SizeBytes { get; init; }
 
     public string? ErrorCode { get; init; }
@@ -261,3 +264,14 @@ public sealed class MediaImportException(string code, string message, int status
 
     public int StatusCode { get; } = statusCode;
 }
+
+/// <summary>Folder chain to resolve (or create) below a base folder, e.g. ["Products", "{content key}"].</summary>
+public sealed class MediaImportDestinationRequest
+{
+    /// <summary>Base folder; null = Media root.</summary>
+    public Guid? BaseKey { get; init; }
+
+    public IReadOnlyList<string> Segments { get; init; } = [];
+}
+
+public sealed record MediaImportDestinationResponse(Guid Key, string Name);

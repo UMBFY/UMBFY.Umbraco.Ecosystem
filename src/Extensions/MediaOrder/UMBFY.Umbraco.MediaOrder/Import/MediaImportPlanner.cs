@@ -309,6 +309,7 @@ public sealed class MediaImportPlanner
                 Action = action,
                 MediaTypeAlias = type.Alias,
                 MediaTypeName = type.Name,
+                MediaTypeKey = type.Key,
                 SizeBytes = file.SizeBytes,
                 Reason = reason,
             });

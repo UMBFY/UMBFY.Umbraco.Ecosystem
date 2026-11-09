@@ -48,6 +48,16 @@ public interface IMediaImportService
     Task<string> GetReportCsvAsync(IUser user, Guid operationKey, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<MediaImportStatusResponse>> GetHistoryAsync(IUser user, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Finds or creates a chain of folders below <paramref name="baseKey"/> (null = Media root) and returns the last one.
+    /// Used by the Smart Media Picker for per-content upload folders. Same permission rules as an import destination.
+    /// </summary>
+    Task<MediaImportDestinationResponse> ResolveFolderPathAsync(
+        IUser user,
+        Guid? baseKey,
+        IReadOnlyList<string> segments,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -575,6 +585,69 @@ public sealed class MediaImportService : IMediaImportService
     {
         IReadOnlyList<MediaImportDto> operations = await _store.ListRecentAsync(user.Key, take, cancellationToken).ConfigureAwait(false);
         return operations.Select(op => ToStatus(op, [], includeItems: false)).ToList();
+    }
+
+    public const int MaxDestinationSegments = 5;
+
+    public async Task<MediaImportDestinationResponse> ResolveFolderPathAsync(
+        IUser user,
+        Guid? baseKey,
+        IReadOnlyList<string> segments,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureEnabled();
+        if (segments.Count == 0 || segments.Count > MaxDestinationSegments)
+            throw new MediaImportException(MediaImportErrorCode.InvalidPath, $"Use between 1 and {MaxDestinationSegments} folder names.");
+
+        var names = new List<string>(segments.Count);
+        foreach (string segment in segments)
+        {
+            string[]? parts = MediaImportPathRules.TrySplit(segment, out string? reason);
+            if (parts is not { Length: 1 } || MediaImportPathRules.IsSystemOrHidden(parts[0]))
+                throw new MediaImportException(MediaImportErrorCode.InvalidPath, reason ?? $"\"{segment}\" is not a valid folder name.");
+            names.Add(parts[0]);
+        }
+
+        ImportNode? parent = await ResolveDestinationAsync(user, baseKey, cancellationToken).ConfigureAwait(false);
+
+        await CreateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            foreach (string name in names)
+            {
+                ImportNode? existing = (await _tree.GetChildrenAsync(parent?.Key, cancellationToken).ConfigureAwait(false))
+                    .FirstOrDefault(c => c.IsFolder && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (existing is not null)
+                {
+                    parent = existing;
+                    continue;
+                }
+
+                ImportMediaType folderType = await _tree.GetFolderTypeAsync(parent?.TypeKey, cancellationToken).ConfigureAwait(false)
+                    ?? throw new MediaImportException(MediaImportErrorCode.TypeNotAllowedHere, "Folders are not allowed in the upload folder.");
+                Attempt<MediaCreateResult, ContentEditingOperationStatus> attempt = await _mediaEditingService
+                    .CreateAsync(
+                        new MediaCreateModel
+                        {
+                            ContentTypeKey = folderType.Key,
+                            ParentKey = parent?.Key,
+                            Variants = [new VariantModel { Name = name }],
+                        },
+                        user.Key)
+                    .ConfigureAwait(false);
+                if (!attempt.Success || attempt.Result.Content is null)
+                    throw new MediaImportException(MediaImportErrorCode.CreateFailed, FriendlyStatus(attempt.Status));
+
+                IMedia folder = attempt.Result.Content;
+                parent = new ImportNode(folder.Key, folder.Name ?? name, folder.Path, folderType.Key, IsFolder: true);
+            }
+        }
+        finally
+        {
+            CreateLock.Release();
+        }
+
+        return new MediaImportDestinationResponse(parent!.Key, parent.Name);
     }
 
     private async Task<MediaImportPlan> BuildStoredPlanAsync(MediaImportDto operation, CancellationToken cancellationToken)

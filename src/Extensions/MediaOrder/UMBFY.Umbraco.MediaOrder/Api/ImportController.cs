@@ -102,6 +102,12 @@ public sealed class ImportController : ManagementApiControllerBase
         }
     }
 
+    [HttpPost("destination")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(MediaImportDestinationResponse), StatusCodes.Status200OK)]
+    public Task<IActionResult> Destination([FromBody] MediaImportDestinationRequest request, CancellationToken cancellationToken = default) =>
+        Run(user => _imports.ResolveFolderPathAsync(user, request.BaseKey, request.Segments ?? [], cancellationToken));
+
     [HttpGet("history")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(IReadOnlyList<MediaImportStatusResponse>), StatusCodes.Status200OK)]
