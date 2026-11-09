@@ -19,7 +19,7 @@ public sealed class NPocoMediaFavoriteStore : IMediaFavoriteStore
         if (userKey == Guid.Empty || mediaKey == Guid.Empty)
             return Task.CompletedTask;
 
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         var db = scope.Database;
 
         MediaFavoriteDto? existing = db.FirstOrDefault<MediaFavoriteDto>(
@@ -44,7 +44,7 @@ public sealed class NPocoMediaFavoriteStore : IMediaFavoriteStore
     public Task RemoveAsync(Guid userKey, Guid mediaKey, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute(
             $"DELETE FROM {MediaOrderPersistenceConstants.FavoriteTableName} WHERE userKey = @0 AND mediaKey = @1",
             userKey,
@@ -122,7 +122,7 @@ public sealed class NPocoMediaFavoriteStore : IMediaFavoriteStore
     public Task DeleteByMediaKeyAsync(Guid mediaKey, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute(
             $"DELETE FROM {MediaOrderPersistenceConstants.FavoriteTableName} WHERE mediaKey = @0",
             mediaKey);

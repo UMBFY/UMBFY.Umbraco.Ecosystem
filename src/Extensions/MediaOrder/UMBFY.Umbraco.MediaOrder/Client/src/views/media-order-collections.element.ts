@@ -454,7 +454,8 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
 
   #renderIndexBanner() {
     const index = this._index;
-    if (!index || !index.enabled || index.isComplete) return nothing;
+    // Only a running/queued rebuild affects what Collections can find; pending fingerprints only affect duplicates.
+    if (!index || !index.enabled || (index.rebuildState !== "Running" && index.rebuildState !== "Pending")) return nothing;
     const progress =
       index.rebuildState === "Running" && index.total > 0
         ? ` (${index.processed.toLocaleString()} of ${index.total.toLocaleString()} checked)`
@@ -580,7 +581,7 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
                   label=${`Select ${item.name}`}
                   ?checked=${selected}
                   @change=${() => this.#toggle(item.mediaKey)}
-                ></uui-checkbox>
+                ><span class="sr-only">${`Select ${item.name}`}</span></uui-checkbox>
                 <button
                   type="button"
                   class=${item.isFavorite ? "fav on" : "fav"}
@@ -613,7 +614,7 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
           <thead>
             <tr>
               <th class="col-check">
-                <uui-checkbox label="Select all on this page" ?checked=${allSelected} @change=${() => this.#toggleAllOnPage()}></uui-checkbox>
+                <uui-checkbox label="Select all on this page" ?checked=${allSelected} @change=${() => this.#toggleAllOnPage()}><span class="sr-only">Select all on this page</span></uui-checkbox>
               </th>
               <th class="col-thumb"><span class="sr-only">Preview</span></th>
               <th>Name</th>
@@ -632,7 +633,7 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
                 <tr class=${this._selection.has(item.mediaKey) ? "selected" : ""}>
                   <td class="col-check">
                     <uui-checkbox label=${`Select ${item.name}`} ?checked=${this._selection.has(item.mediaKey)}
-                      @change=${() => this.#toggle(item.mediaKey)}></uui-checkbox>
+                      @change=${() => this.#toggle(item.mediaKey)}><span class="sr-only">${`Select ${item.name}`}</span></uui-checkbox>
                   </td>
                   <td class="col-thumb">
                     <umb-imaging-thumbnail .unique=${item.mediaKey} .width=${80} .height=${80} mode="Crop"

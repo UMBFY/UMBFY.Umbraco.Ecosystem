@@ -115,13 +115,21 @@ public sealed class MediaMetadataIndexService : IMediaMetadataIndexService
             .GetByIds(pending.Select(p => p.MediaKey).ToArray())
             .ToDictionary(m => m.Key);
 
+        // Hash files in parallel (file I/O only, no database), then write the results one by one on this flow.
+        // Umbraco scopes are ambient per async flow and must never be created from parallel tasks.
         using var gate = new SemaphoreSlim(Math.Clamp(_options.HashingConcurrency, 1, 16));
-        await Task.WhenAll(pending.Select(async row =>
+        (MediaMetadataIndexDto Row, IMedia? Media, string? Hash)[] results = await Task.WhenAll(pending.Select(async row =>
         {
+            IMedia? item = media.GetValueOrDefault(row.MediaKey);
+            if (item is null)
+                return (row, (IMedia?)null, (string?)null);
+
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await HashOneAsync(row, media.GetValueOrDefault(row.MediaKey), cancellationToken).ConfigureAwait(false);
+                string? filePath = ResolveMediaFilePath(item);
+                string? hash = filePath is null ? null : await TryComputeHashAsync(filePath, cancellationToken).ConfigureAwait(false);
+                return (row, item, hash);
             }
             finally
             {
@@ -129,29 +137,27 @@ public sealed class MediaMetadataIndexService : IMediaMetadataIndexService
             }
         })).ConfigureAwait(false);
 
-        return pending.Count;
-    }
-
-    private async Task HashOneAsync(MediaMetadataIndexDto row, IMedia? media, CancellationToken cancellationToken)
-    {
-        if (media is null)
+        foreach ((MediaMetadataIndexDto row, IMedia? item, string? hash) in results)
         {
-            // Deleted since it was queued.
-            await _metadataStore.DeleteByMediaKeyAsync(row.MediaKey, cancellationToken).ConfigureAwait(false);
-            return;
+            cancellationToken.ThrowIfCancellationRequested();
+            if (item is null)
+            {
+                // Deleted since it was queued.
+                await _metadataStore.DeleteByMediaKeyAsync(row.MediaKey, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            await _metadataStore.UpdateHashAsync(
+                    row.MediaKey,
+                    hash,
+                    hash is null ? null : MediaContentHashCalculator.AlgorithmName,
+                    hash is null ? null : BuildFingerprint(row.FileSizeBytes, row.Extension, hash),
+                    hash is null ? MediaIndexErrorCode.HashUnavailable : null,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
 
-        string? filePath = ResolveMediaFilePath(media);
-        string? hash = filePath is null ? null : await TryComputeHashAsync(filePath, cancellationToken).ConfigureAwait(false);
-
-        await _metadataStore.UpdateHashAsync(
-                row.MediaKey,
-                hash,
-                hash is null ? null : MediaContentHashCalculator.AlgorithmName,
-                hash is null ? null : BuildFingerprint(row.FileSizeBytes, row.Extension, hash),
-                hash is null ? MediaIndexErrorCode.HashUnavailable : null,
-                cancellationToken)
-            .ConfigureAwait(false);
+        return pending.Count;
     }
 
     private static bool FileUnchanged(MediaMetadataIndexDto existing, MediaMetadataIndexDto current) =>

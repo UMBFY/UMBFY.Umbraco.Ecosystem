@@ -29,7 +29,7 @@ public sealed class NPocoMediaImportStore : IMediaImportStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         var db = scope.Database;
 
         MediaImportDto? existing = db.FirstOrDefault<MediaImportDto>(
@@ -85,7 +85,7 @@ public sealed class NPocoMediaImportStore : IMediaImportStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         item.UpdatedUtc = DateTime.UtcNow;
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Update(item);
         scope.Complete();
         return Task.CompletedTask;
@@ -94,7 +94,7 @@ public sealed class NPocoMediaImportStore : IMediaImportStore
     public Task UpdateAsync(MediaImportDto operation, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Update(operation);
         scope.Complete();
         return Task.CompletedTask;
@@ -114,5 +114,17 @@ public sealed class NPocoMediaImportStore : IMediaImportStore
                 new NPoco.Sql($"SELECT * FROM {Ops} WHERE initiatedBy = @0 ORDER BY startedUtc DESC, id DESC", userKey));
         scope.Complete();
         return Task.FromResult<IReadOnlyList<MediaImportDto>>(rows);
+    }
+
+    public Task<bool> HasRunningImportAsync(DateTime sinceUtc, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        int count = scope.Database.ExecuteScalar<int>(
+            $"SELECT COUNT(*) FROM {Ops} WHERE status = @0 AND startedUtc > @1",
+            MediaImportStatus.Running,
+            sinceUtc);
+        scope.Complete();
+        return Task.FromResult(count > 0);
     }
 }

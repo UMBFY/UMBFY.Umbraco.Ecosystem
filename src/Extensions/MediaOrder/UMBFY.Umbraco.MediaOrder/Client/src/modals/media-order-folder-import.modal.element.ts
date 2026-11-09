@@ -49,6 +49,11 @@ const FILE_CONFLICTS: Array<{ value: FileConflictPolicy; label: string; hint: st
 ];
 
 const MAX_TREE_NODES = 400;
+
+function bareFile(file: File): File {
+  const name = file.name.split(/[\\/]/).pop() || file.name;
+  return new File([file], name, { type: file.type, lastModified: file.lastModified });
+}
 const MAX_ISSUES = 100;
 
 @customElement("umbfy-media-order-folder-import-modal")
@@ -212,7 +217,9 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
       signal.addEventListener("abort", onAbort);
       try {
         const result = await this.#tempFiles.uploadOne({
-          file,
+          // Chrome sends a folder-picked file's relative path ("Shoot/a.jpg") as the multipart file name, which
+          // Umbraco rejects (InvalidFileName). Re-wrap it under its bare name; the blob data is not copied.
+          file: bareFile(file),
           temporaryUnique: newOperationKey(),
           abortController,
           onProgress: (percent: number) => onProgress((percent / 100) * file.size),

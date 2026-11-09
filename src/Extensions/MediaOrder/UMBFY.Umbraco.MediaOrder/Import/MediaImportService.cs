@@ -1,5 +1,5 @@
 using System.Text;
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.MediaOrder.Authorization;
@@ -58,8 +58,10 @@ public interface IMediaImportService
 /// </summary>
 public sealed class MediaImportService : IMediaImportService
 {
-    // Serialises folder creation on this server so two imports cannot both create "Photos" under the same parent.
-    private static readonly SemaphoreSlim FolderLock = new(1, 1);
+    // Serialises media creation on this server: folders (so two imports cannot both create "Photos" under the same
+    // parent) and files (as Umbraco's own dropzone does). Uploads to temporary files still run in parallel; only the
+    // short create step is one at a time, which keeps SQLite from contending on the media tree lock.
+    private static readonly SemaphoreSlim CreateLock = new(1, 1);
 
     private readonly IMediaImportStore _store;
     private readonly IMediaImportTreeReader _tree;
@@ -191,7 +193,7 @@ public sealed class MediaImportService : IMediaImportService
             .ToDictionary(r => r.RelativePath, StringComparer.OrdinalIgnoreCase);
 
         var results = new List<MediaImportItemResult>();
-        await FolderLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await CreateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             foreach (MediaImportItemDto folder in folders.Values.OrderBy(f => f.RelativePath.Count(c => c == '/')).ThenBy(f => f.Id))
@@ -275,7 +277,7 @@ public sealed class MediaImportService : IMediaImportService
         }
         finally
         {
-            FolderLock.Release();
+            CreateLock.Release();
         }
 
         return results;
@@ -341,10 +343,12 @@ public sealed class MediaImportService : IMediaImportService
         }
 
         Guid key = DeterministicKey(operationKey, item.ClientItemId);
-        Attempt<MediaCreateResult, ContentEditingOperationStatus> attempt;
+        Attempt<MediaCreateResult, ContentEditingOperationStatus>? created = null;
+        Exception? createError = null;
+        await CreateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            attempt = await _mediaEditingService
+            created = await _mediaEditingService
                 .CreateAsync(
                     new MediaCreateModel
                     {
@@ -357,8 +361,9 @@ public sealed class MediaImportService : IMediaImportService
                             new PropertyValueModel
                             {
                                 Alias = Constants.Conventions.Media.File,
-                                // Same shape the backoffice sends: { "temporaryFileId": "…" }.
-                                Value = JsonSerializer.SerializeToElement(new { temporaryFileId }),
+                                // Same value the Management API hands to the editor: a JsonObject { "temporaryFileId": "…" }
+                                // (a JsonElement is rejected by the image cropper / file upload value editors).
+                                Value = new JsonObject { ["temporaryFileId"] = temporaryFileId.ToString("D") },
                             },
                         ],
                     },
@@ -367,10 +372,21 @@ public sealed class MediaImportService : IMediaImportService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Media Order folder import {OperationKey}: creating {ClientItemId} failed", operationKey, item.ClientItemId);
+            createError = ex;
+        }
+        finally
+        {
+            CreateLock.Release();
+        }
+
+        if (createError is not null || created is null)
+        {
+            _logger.LogWarning(createError, "Media Order folder import {OperationKey}: creating {ClientItemId} failed", operationKey, item.ClientItemId);
             await FailAsync(item, MediaImportErrorCode.CreateFailed, "The media item could not be created.", cancellationToken).ConfigureAwait(false);
             return ToResult(item);
         }
+
+        Attempt<MediaCreateResult, ContentEditingOperationStatus> attempt = created.Value;
 
         if (attempt.Status == ContentEditingOperationStatus.DuplicateKey)
         {

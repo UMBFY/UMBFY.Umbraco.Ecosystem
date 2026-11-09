@@ -22,7 +22,7 @@ public sealed class NPocoMediaSavedSearchStore : IMediaSavedSearchStore
         dto.CreatedUtc = now;
         dto.UpdatedUtc = now;
 
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(dto);
         scope.Complete();
         return Task.FromResult(dto);
@@ -31,7 +31,7 @@ public sealed class NPocoMediaSavedSearchStore : IMediaSavedSearchStore
     public Task<bool> UpdateAsync(MediaSavedSearchDto dto, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         var db = scope.Database;
 
         MediaSavedSearchDto? existing = db.FirstOrDefault<MediaSavedSearchDto>(
@@ -57,7 +57,7 @@ public sealed class NPocoMediaSavedSearchStore : IMediaSavedSearchStore
     public Task<bool> DeleteAsync(Guid searchKey, Guid userKey, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"DELETE FROM {MediaOrderPersistenceConstants.SavedSearchTableName} WHERE searchKey = @0 AND userKey = @1",
             searchKey,

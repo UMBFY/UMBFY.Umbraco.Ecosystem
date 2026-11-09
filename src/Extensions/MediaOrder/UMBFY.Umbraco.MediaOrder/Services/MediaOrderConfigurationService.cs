@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.MediaOrder.ViewModels;
+using Umbraco.Cms.Infrastructure.Persistence;
 
 namespace UMBFY.Umbraco.MediaOrder.Services;
 
@@ -11,9 +12,24 @@ public interface IMediaOrderConfigurationService
 public sealed class MediaOrderConfigurationService : IMediaOrderConfigurationService
 {
     private readonly MediaOrderOptions _options;
+    private readonly bool _sqlite;
 
-    public MediaOrderConfigurationService(IOptions<MediaOrderOptions> options) =>
+    public MediaOrderConfigurationService(IOptions<MediaOrderOptions> options)
+        : this(options, null)
+    {
+    }
+
+    public MediaOrderConfigurationService(IOptions<MediaOrderOptions> options, IUmbracoDatabaseFactory? databaseFactory)
+    {
         _options = options.Value;
+        _sqlite = databaseFactory?.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    /// <summary>
+    /// SQLite has a single writer; parallel uploads only queue up behind it and, at volume, starve Umbraco's own
+    /// background tasks. One upload at a time keeps large imports steady there.
+    /// </summary>
+    private int UploadConcurrency => _sqlite ? 1 : _options.ImportUploadConcurrency;
 
     public MediaOrderConfigurationResponse GetConfiguration() =>
         new()
@@ -46,7 +62,7 @@ public sealed class MediaOrderConfigurationService : IMediaOrderConfigurationSer
                 MaxImportFiles = _options.MaxImportFiles,
                 MaxImportFolders = _options.MaxImportFolders,
                 MaxImportDepth = _options.MaxImportDepth,
-                ImportUploadConcurrency = _options.ImportUploadConcurrency,
+                ImportUploadConcurrency = UploadConcurrency,
             },
         };
 

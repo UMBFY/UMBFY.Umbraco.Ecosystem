@@ -25,4 +25,7 @@ public interface IMediaImportStore
     Task UpdateAsync(MediaImportDto operation, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<MediaImportDto>> ListRecentAsync(Guid userKey, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>True while an import started after <paramref name="sinceUtc"/> is still running (any user).</summary>
+    Task<bool> HasRunningImportAsync(DateTime sinceUtc, CancellationToken cancellationToken = default);
 }

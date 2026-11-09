@@ -70,7 +70,11 @@ public sealed class MediaIndexMaintenanceService : IMediaIndexMaintenanceService
 {
     private static readonly TimeSpan RunBudget = TimeSpan.FromSeconds(20);
 
+    // An import abandoned in a closed tab stays "Running"; after this long it no longer pauses the job.
+    private static readonly TimeSpan ImportPauseWindow = TimeSpan.FromMinutes(30);
+
     private readonly IMediaMetadataStore _store;
+    private readonly IMediaImportStore _imports;
     private readonly IMediaMetadataIndexService _index;
     private readonly IMediaService _mediaService;
     private readonly MediaOrderOptions _options;
@@ -79,12 +83,14 @@ public sealed class MediaIndexMaintenanceService : IMediaIndexMaintenanceService
 
     public MediaIndexMaintenanceService(
         IMediaMetadataStore store,
+        IMediaImportStore imports,
         IMediaMetadataIndexService index,
         IMediaService mediaService,
         IOptions<MediaOrderOptions> options,
         ILogger<MediaIndexMaintenanceService> logger)
     {
         _store = store;
+        _imports = imports;
         _index = index;
         _mediaService = mediaService;
         _options = options.Value;
@@ -132,6 +138,10 @@ public sealed class MediaIndexMaintenanceService : IMediaIndexMaintenanceService
 
         try
         {
+            // Let a folder import have the database; new items are hashed on the first run after it finishes.
+            if (await _imports.HasRunningImportAsync(DateTime.UtcNow - ImportPauseWindow, cancellationToken).ConfigureAwait(false))
+                return;
+
             var clock = Stopwatch.StartNew();
             string? state = await _store.GetMetaAsync(MediaOrderPersistenceConstants.MetaRebuildState, cancellationToken).ConfigureAwait(false);
 

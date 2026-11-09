@@ -17,7 +17,7 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
     public Task UpsertAsync(MediaMetadataIndexDto dto, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         Upsert(scope.Database, dto);
         scope.Complete();
         return Task.CompletedTask;
@@ -25,7 +25,7 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
 
     public Task UpsertManyAsync(IEnumerable<MediaMetadataIndexDto> dtos, CancellationToken cancellationToken = default)
     {
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         foreach (MediaMetadataIndexDto dto in dtos)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -39,7 +39,7 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
     public Task DeleteByMediaKeyAsync(Guid mediaKey, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute(
             $"DELETE FROM {MediaOrderPersistenceConstants.MetadataTableName} WHERE mediaKey = @0",
             mediaKey);
@@ -119,7 +119,7 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute(
             $"""
              UPDATE {MediaOrderPersistenceConstants.MetadataTableName}
@@ -232,7 +232,7 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
         if (string.IsNullOrWhiteSpace(oldPath) || string.IsNullOrWhiteSpace(newPath) || oldPath == newPath)
             return Task.FromResult(0);
 
-        using var scopeDb = _scopeProvider.CreateScope();
+        using var scopeDb = _scopeProvider.CreateWriteScope();
         var db = scopeDb.Database;
         List<PathRowDto> rows = db.Fetch<PathRowDto>(
             new Sql($"SELECT id AS Id, path AS Path FROM {MediaOrderPersistenceConstants.MetadataTableName} WHERE path LIKE @0", oldPath + ",%"));
@@ -320,7 +320,7 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
     public Task SetMetaAsync(string key, string? value, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         UpsertMeta(scope.Database, key, value);
         scope.Complete();
         return Task.CompletedTask;
