@@ -57,6 +57,8 @@ app.MapGet("/__umbfy/validation/starter-kit", (
         packageId = module.PackageId,
         aliasPrefix = module.AliasPrefix,
         activeThemeId = active.Metadata.Id,
+        defaultThemeId = StarterKitConstants.DefaultThemeId,
+        textSectionComponentId = textSection?.Id,
         registeredThemeCount = themes.GetAll().Count(),
         registeredComponentCount = components.GetAll().Count(),
         catalogCategoryCount = catalog.Categories.Count,
@@ -258,12 +260,32 @@ app.MapGet("/__umbfy/validation/inventory", async (
     Umbraco.Cms.Core.Models.IDataType? buttonGroup =
         await dataTypes.GetAsync(ComponentSchemaAliases.ButtonGroupDataTypeKey).ConfigureAwait(false);
 
+    // Same third-party "Clean" starter kit detection as the vanilla host: the validation script asserts
+    // cleanStarterKitDetected for both scenarios (it runs under Set-StrictMode, so the field must exist).
+    string[] forbiddenAliases =
+    [
+        "home", "article", "articleList", "author", "authorList", "contact", "contentPage", "error", "search", "xmlSitemap"
+    ];
+    string[] forbiddenTemplates =
+    [
+        "home", "article", "articleList", "author", "authorList", "contact", "content", "error", "master", "search", "xMLSitemap"
+    ];
+    string[] unexpectedDocTypes = docTypes
+        .Where(a => forbiddenAliases.Contains(a, StringComparer.OrdinalIgnoreCase))
+        .ToArray();
+    string[] unexpectedTemplates = templateAliases
+        .Where(a => forbiddenTemplates.Contains(a, StringComparer.OrdinalIgnoreCase))
+        .ToArray();
+
     return Results.Json(new
     {
         documentTypeAliases = docTypes,
         templateAliases,
         rootContentCount = contentTotal,
         rootMediaCount = mediaTotal,
+        cleanStarterKitDetected = unexpectedDocTypes.Length > 0 || unexpectedTemplates.Length > 0,
+        unexpectedDocumentTypes = unexpectedDocTypes,
+        unexpectedTemplates,
         schemaInstallerVersion = ComponentSchemaAliases.SchemaInstallerVersion,
         buttonGroupDataType = buttonGroup is null ? null : new
         {

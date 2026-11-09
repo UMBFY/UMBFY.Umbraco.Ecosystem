@@ -132,6 +132,14 @@ function Invoke-BackOfficeAuthOnce([string]$BaseUrl) {
     }
 }
 
+# Optional smoke sections of the validation host's /starter-kit payload. Under Set-StrictMode a missing
+# property throws, so read them through PSObject.Properties: absent sections are recorded as pending.
+function Get-OptionalProperty($Object, [string]$Name) {
+    $prop = $Object.PSObject.Properties[$Name]
+    if ($null -eq $prop) { return $null }
+    return $prop.Value
+}
+
 function Assert-InventoryClean($Inventory, $Label) {
     if ($Inventory.cleanStarterKitDetected -eq $true) {
         throw "${Label}: third-party Clean starter kit schema/content detected. unexpectedDocTypes=$($Inventory.unexpectedDocumentTypes | ConvertTo-Json -Compress) unexpectedTemplates=$($Inventory.unexpectedTemplates | ConvertTo-Json -Compress)"
@@ -227,7 +235,7 @@ function Invoke-ScenarioValidation {
             if ($sk.textSectionComponentId -ne $installedFixture.textSectionComponentId) {
                 throw "Text section component missing: $($sk | ConvertTo-Json -Compress)"
             }
-            if ($null -ne $sk.designSystem) {
+            if ($null -ne (Get-OptionalProperty $sk 'designSystem')) {
                 if ($sk.designSystem.lightValid -ne $true -or $sk.designSystem.darkValid -ne $true) {
                     throw "Design System presets failed validation: $($sk.designSystem | ConvertTo-Json -Compress)"
                 }
@@ -235,7 +243,7 @@ function Invoke-ScenarioValidation {
                     throw "CSS generation missing --umbfy-color-primary"
                 }
             }
-            if ($null -ne $sk.themeEngine) {
+            if ($null -ne (Get-OptionalProperty $sk 'themeEngine')) {
                 if ([int]$sk.themeEngine.inheritanceChainLength -lt 1) {
                     throw "Theme Engine inheritance missing: $($sk.themeEngine | ConvertTo-Json -Compress)"
                 }
@@ -246,7 +254,7 @@ function Invoke-ScenarioValidation {
                     throw "Theme Engine site fallback expected neutral: $($sk.themeEngine | ConvertTo-Json -Compress)"
                 }
             }
-            if ($null -ne $sk.propertyEditors) {
+            if ($null -ne (Get-OptionalProperty $sk 'propertyEditors')) {
                 if ([int]$sk.propertyEditors.catalogCount -lt 10) {
                     throw "Property editor catalog incomplete: $($sk.propertyEditors | ConvertTo-Json -Compress)"
                 }
@@ -261,7 +269,7 @@ function Invoke-ScenarioValidation {
                     throw "Property editor harness page missing"
                 }
             }
-            if ($null -ne $sk.assetPipeline) {
+            if ($null -ne (Get-OptionalProperty $sk 'assetPipeline')) {
                 if ($sk.assetPipeline.assetExists -ne $true -or $sk.assetPipeline.hashesMatch -ne $true) {
                     throw "Asset pipeline publish/resolve failed: $($sk.assetPipeline | ConvertTo-Json -Compress)"
                 }
@@ -292,7 +300,7 @@ function Invoke-ScenarioValidation {
                 $result.pending += 'SK-04 asset pipeline CMS smoke (endpoint missing)'
             }
 
-            if ($null -ne $sk.componentFramework) {
+            if ($null -ne (Get-OptionalProperty $sk 'componentFramework')) {
                 $cf = $sk.componentFramework
                 if ($cf.schemaSuccess -ne $true) {
                     throw "Component schema install failed: $($cf | ConvertTo-Json -Depth 6 -Compress)"
@@ -332,7 +340,7 @@ function Invoke-ScenarioValidation {
                 $result.pending += 'SK-05 component framework CMS smoke (endpoint missing)'
             }
 
-            if ($null -ne $sk.foundationComponents) {
+            if ($null -ne (Get-OptionalProperty $sk 'foundationComponents')) {
                 $fc = $sk.foundationComponents
                 if ($fc.heroRegistered -ne $true -or $fc.headerRegistered -ne $true -or $fc.footerRegistered -ne $true) {
                     throw "Foundation components missing from registry: $($fc | ConvertTo-Json -Compress)"
@@ -362,7 +370,7 @@ function Invoke-ScenarioValidation {
                 $result.pending += 'SK-06 foundation components CMS smoke (endpoint missing)'
             }
 
-            if ($null -ne $sk.marketingComponents) {
+            if ($null -ne (Get-OptionalProperty $sk 'marketingComponents')) {
                 $mc = $sk.marketingComponents
                 if ($mc.featureGridRegistered -ne $true -or $mc.ctaRegistered -ne $true -or $mc.faqRegistered -ne $true) {
                     throw "Marketing components missing from registry: $($mc | ConvertTo-Json -Compress)"
