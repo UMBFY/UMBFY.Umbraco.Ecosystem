@@ -12,7 +12,7 @@ public sealed class StarterKitUmbfyPackage : IUmbfyPackage
     public string Name => "Starter Kit";
 
     public string Description =>
-        "Reusable website-building foundation for Umbraco: design tokens, themes, and component contracts.";
+        "Build complete websites from ready-made starter sites, themes, headers, footers and Block Grid components.";
 
     public string Version => UmbfyPackageVersion.FromType(typeof(StarterKitUmbfyPackage));
 

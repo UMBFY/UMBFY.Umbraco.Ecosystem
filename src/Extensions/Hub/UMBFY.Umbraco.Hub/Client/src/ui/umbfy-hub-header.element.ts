@@ -1,6 +1,5 @@
 import { css, html, nothing, customElement, property } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
-import "./umbfy-hub-brand-mark.element.js";
 
 @customElement("umbfy-hub-header")
 export class UmbfyHubHeaderElement extends UmbLitElement {
@@ -13,13 +12,7 @@ export class UmbfyHubHeaderElement extends UmbLitElement {
   override render() {
     return html`
       <header class="header">
-        <div class="brand">
-          <umbfy-hub-brand-mark size="lg"></umbfy-hub-brand-mark>
-          <div class="titles">
-            <p class="eyebrow">UMBFY</p>
-            ${this.title ? html`<h2 class="title">${this.title}</h2>` : nothing}
-          </div>
-        </div>
+        ${this.title ? html`<h2 class="title">${this.title}</h2>` : nothing}
         ${this.subtitle ? html`<p class="subtitle">${this.subtitle}</p>` : nothing}
       </header>
     `;
@@ -33,7 +26,7 @@ export class UmbfyHubHeaderElement extends UmbLitElement {
     .header {
       display: flex;
       flex-direction: column;
-      gap: var(--uui-size-space-3);
+      gap: var(--uui-size-space-2);
     }
 
     .brand {
