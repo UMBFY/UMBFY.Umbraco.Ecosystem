@@ -93,3 +93,17 @@ Smart Folder Import (use a folder with sub-folders, a `.DS_Store`, an `.exe` and
 (`UMBFY_CI_DISPOSABLE=true`, SQLite, unattended install with generated credentials that are not logged) and a
 Playwright script that drives the real backoffice: Browse → Import folder → preview → import → Collections → Insights,
 then imports of 100 / 500 / 1000 generated files for timing.
+
+### Smart Media Picker checklist
+
+1. Create a data type with *UMBFY Smart Media Picker*; set *Upload folder* and `Pages/{ContentKey}`.
+2. On a new (unsaved) page upload a file: it is selected and lands in the upload folder; the notice says why.
+3. Save, upload several files: a `Pages/<page key>` folder appears; files are selected in the order chosen.
+4. *Upload folder*: the wizard opens with the property's destination; *Use imported media* selects the files; with a
+   maximum set, the notice names every file that was not selected.
+5. Remove an item: it leaves the property, the media item stays. Drag cards to reorder; save and reload.
+6. Drop a file onto the property. Try a disallowed extension and a file larger than the property's limit.
+7. Inside a Block List / Block Grid block, repeat an upload; save and reload.
+8. Publish and render `Model.Value<IEnumerable<MediaWithCrops>>("alias")` in a template.
+9. As an editor whose media start node excludes the upload folder: upload is refused, nothing is created. As a
+   Content-only editor: no upload buttons.

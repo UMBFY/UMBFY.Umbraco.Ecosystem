@@ -75,9 +75,9 @@ Audit: [`V2-FINALIZATION-AUDIT.md`](V2-FINALIZATION-AUDIT.md). Folder import gui
 
 | Check | Result |
 | --- | --- |
-| `UMBFY.Umbraco.MediaOrder.Tests` (Umbraco 18 / 17) | 131 / 131 passed on each channel (incl. `MediaImportServiceTests`) |
+| `UMBFY.Umbraco.MediaOrder.Tests` (Umbraco 18 / 17) | 137 / 137 passed on each channel (incl. `MediaImportServiceTests`) |
 | `UMBFY.Umbraco.MediaOrder.Umbraco17.Tests` | 2 / 2 passed |
-| Client `tsc`, `eslint --max-warnings=0`, vitest | clean; 65 / 65 passed |
+| Client `tsc`, `eslint --max-warnings=0`, vitest, production build | clean; 76 / 76 passed |
 | Package migration on a fresh database | Reaches `media-order-v2-path-scope-import` on SQLite (18) and SQL Server 2022 (17 and 18) |
 | `dotnet pack` | `UMBFY.Umbraco.MediaOrder.2.0.0.nupkg`, Umbraco range `[17.0.0, 19.0.0)`, no Hub dependency (not published) |
 | Live UI, Umbraco 18.1.1 + SQL Server 2022 | Import 4 folders + 13 files (2 system files skipped, 1 `.exe` rejected); re-import merge + rename → 13 `name (1)`; merge + skip → nothing to import; Collections and Insights correct |
@@ -125,6 +125,37 @@ Each check passed on **both** versions (Playwright driving the real backoffice; 
 
 Found and fixed by these runs: sorting a collection by name failed on SQL Server ("column specified more than once in
 ORDER BY"; SQLite tolerated it) and the upload byte total was doubled after *Retry failed*.
+
+### Smart Media Picker live checks (25 per run; all passed)
+
+Runs: Umbraco **18.1.1 + SQL Server 2022**, Umbraco **18.1.1 + SQLite**, Umbraco **17.6.2 + SQL Server 2022**, fresh
+databases. Data types, element type, Block Grid and page type were created through the Management API; every
+check reads the **saved** value back (`GET /document/{id}`) or the rendered page, not just the UI.
+
+| # | Check |
+| --- | --- |
+| 1 | Smart Media Picker data types (single, multiple) are created on `Umbraco.MediaPicker3` |
+| 2 | Unsaved page: upload works, goes to the upload folder, the editor is told why (no `{ContentKey}` yet) |
+| 3–4 | Upload 3 files: selected; saved value is native Media Picker entries in upload order |
+| 5 | Destination `Smart Uploads/Pages/{ContentKey}` created from the page key |
+| 6 | Reload restores the selection |
+| 7 | Interrupted upload (one request aborted): the failed file is listed, the other is selected |
+| 8–10 | *Upload folder* from the property: wizard, hierarchy `Pages/{key}/Product Gallery/{Details,Front}`, selection limited to the maximum with each not-selected file named; 6 items saved |
+| 11 | Maximum reached: further uploads refused before anything is sent |
+| 12 | Remove: reference removed, media item still exists |
+| 13 | Choose existing media with the Media Order picker: appended and saved |
+| 14 | Reorder by dragging a card: saved order changes |
+| 15 | Drag and drop a file onto the single picker: uploaded and replaces the selection |
+| 16 | Disallowed type (`.exe`) rejected with a reason |
+| 17 | Single picker: one uploaded file selected |
+| 18 | Block Grid: picker inside a block uploads, selects and saves (value inside the block's content data) |
+| 19 | Publish + value conversion: Razor `Model.Value<IEnumerable<MediaWithCrops>>` / `Model.Value<MediaWithCrops>` render the saved items in order with `/media/…` URLs |
+| 20 | Unpublish keeps the media |
+| 21 | Restricted editor (start node elsewhere): upload refused server-side (*You don't have access to that folder.*), nothing created |
+| 22 | Content-only editor: sees the selection, no upload actions (import API needs the Media section) |
+
+The validation host does not register the Delivery API (`AddDeliveryApi()` is not called), so value conversion was
+verified through Razor; the values are native, so the Delivery API uses Umbraco's own Media Picker output.
 
 ### Not done / owner actions
 

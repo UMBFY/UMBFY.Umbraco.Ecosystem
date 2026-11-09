@@ -13,6 +13,12 @@
    import options (`FolderImportEnabled`, `MaxImportFiles`, `MaxImportFolders`, `MaxImportDepth`,
    `ImportUploadConcurrency`).
 
+### Smart Media Picker (optional)
+
+New property editor UI *UMBFY Smart Media Picker* on the native `Umbraco.MediaPicker3` schema. Nothing is switched
+automatically. An existing Media Picker data type can be switched to it (and back) without migrating content; see
+[SMART-MEDIA-PICKER.md](SMART-MEDIA-PICKER.md#switching-an-existing-property-to-the-smart-media-picker).
+
 ### 2.0 finalization (from a 2.0 preview build)
 
 - Additive migration step `media-order-v2-path-scope-import` adds `path`, `isFolder` and `importOperationKey` to

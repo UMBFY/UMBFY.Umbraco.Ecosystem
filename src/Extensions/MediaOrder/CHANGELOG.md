@@ -4,6 +4,12 @@
 
 ### Added (finalization)
 
+- **UMBFY Smart Media Picker** property editor (`Umbfy.MediaOrder.SmartMediaPicker`, schema `Umbraco.MediaPicker3`):
+  choose existing media, upload files, upload folders (Smart Folder Import wizard) and drag-and-drop from the content
+  editor; configurable upload folder with `{ContentKey}`/`{Year}`/`{Month}` sub-folders; uploads selected within the
+  property's accepted types and limits, with every item that was not selected reported. Values are native Media Picker
+  values (Razor, Delivery API, crops and focal points unchanged). New `import/destination` endpoint.
+
 - **Smart Folder Import:** upload a whole folder and keep its hierarchy — destination choice, include/omit root,
   folder (merge / unique name / skip) and file (rename / keep both / skip) conflict policies, preview tree, progress,
   cancel, retry failed, completion summary and CSV report. Idempotent per item; import history persisted.

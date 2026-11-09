@@ -32,6 +32,7 @@ Consumers do not need Node.js.
 | Bulk | Rename preview/execute, move, favorite add/remove with per-item auth |
 | Replacement | *Replace file…* keeps the media item (URLs/crops may still change); site upload rules enforced |
 | Folder import | Upload a whole folder with its hierarchy, conflict handling, preview, progress, retry and report ([guide](docs/FOLDER-IMPORT.md)) |
+| Smart Media Picker | Property editor: choose media, upload files or folders and drag-and-drop from the content editor; native Media Picker values ([guide](docs/SMART-MEDIA-PICKER.md)) |
 | Insights | Index health and rebuild, totals, type breakdown, large files, missing metadata, duplicate groups, CSV report |
 | Content Guard | Optional soft adapter — package works without Content Guard |
 
@@ -43,6 +44,7 @@ Open **Media** in the backoffice:
 - **Collections** — smart collections and saved searches, grid/table, bulk actions
 - **Insights** — index health and library metrics
 - **Actions menu** on media items: *Replace file…*; on the Media root and folders: *Import folder…*
+- **Settings → Data Types:** *UMBFY Smart Media Picker* for properties that need upload from the content editor
 
 Default sort remains **Upload Date descending** so newly uploaded media appears first.
 

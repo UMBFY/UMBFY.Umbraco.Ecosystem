@@ -19,6 +19,9 @@ Works with **Umbraco 17.x and 18.x**. Standalone: UMBFY Hub and Content Guard ar
 - **Replace file.** Swap the file behind a media item while keeping the item, with a before/after comparison and
   warnings about URL and crop changes.
 - **Media Picker.** The picker gains Media Order sorting and search while keeping native selection behaviour.
+- **Smart Media Picker property editor.** Choose media, upload files or a whole folder, or drag files in — straight from
+  the page being edited. Uploads can go to a folder per page (`Products/{ContentKey}`) and are selected automatically
+  within the property's limits. It stores normal Media Picker values, so templates and the Delivery API need no changes.
 
 ## Security and reliability
 

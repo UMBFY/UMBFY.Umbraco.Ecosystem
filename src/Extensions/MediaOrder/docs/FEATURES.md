@@ -15,6 +15,7 @@ Module index for V2. Status is honest about Browse vs Collections wiring.
 | I | Insights | Done | Index health center, admin rebuild, action cards, type breakdown, largest/recent files, CSV report |
 | J | Content Guard | Partial | Soft adapter; Null registered by default (package works without it) |
 | K | Smart Folder Import | Done | Folder upload with hierarchy, conflicts, preview, progress, retry, report — see [FOLDER-IMPORT.md](FOLDER-IMPORT.md) |
+| M | Smart Media Picker | Done | Property editor UI on the native `Umbraco.MediaPicker3` schema with upload files / folder / drag-and-drop — see [SMART-MEDIA-PICKER.md](SMART-MEDIA-PICKER.md) |
 | L | Security | Done | Section policies on every endpoint; SQL-scoped to media start nodes; recycle bin excluded |
 
 ## CSV export
