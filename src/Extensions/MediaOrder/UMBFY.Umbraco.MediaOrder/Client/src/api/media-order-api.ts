@@ -493,6 +493,7 @@ export interface MediaImportPlanFileDto {
   action: string;
   mediaTypeAlias?: string | null;
   mediaTypeName?: string | null;
+  mediaTypeKey?: string | null;
   sizeBytes: number;
   errorCode?: string | null;
   reason?: string | null;
@@ -653,4 +654,12 @@ export async function replaceMediaFile(getConfig: () => Promise<AuthConfig>, med
   error.userMessage = detail?.detail ?? undefined;
   error.errorCode = detail?.errorCode;
   throw error;
+}
+
+export function resolveImportDestination(
+  getConfig: () => Promise<AuthConfig>,
+  baseKey: string | null,
+  segments: string[],
+) {
+  return postJson<{ key: string; name: string }>(getConfig, "/import/destination", { baseKey, segments });
 }

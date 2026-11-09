@@ -65,6 +65,8 @@ export interface ImportResult {
   phase: ImportPhase;
   failures: ImportFailure[];
   createdKeys: string[];
+  /** Created media per selected file, in the order the files finished. */
+  created: Array<{ clientItemId: string; mediaKey: string }>;
   /** Bytes of the files that became media. */
   bytesUploaded: number;
   durationMs: number;
@@ -104,6 +106,7 @@ export class ImportRunner {
   #bytesUploaded = 0;
   #failures = new Map<string, ImportFailure>();
   #created: string[] = [];
+  #createdItems: Array<{ clientItemId: string; mediaKey: string }> = [];
   #operationKey?: string;
   #cancelled = false;
 
@@ -158,6 +161,7 @@ export class ImportRunner {
         phase: "failed",
         failures: [...this.#failures.values()],
         createdKeys: this.#created,
+        created: this.#createdItems,
         bytesUploaded: this.#bytesUploaded,
         durationMs: Date.now() - this.#startedAt,
       };
@@ -238,6 +242,7 @@ export class ImportRunner {
             });
           } else if (result.mediaKey) {
             this.#created.push(result.mediaKey);
+            this.#createdItems.push({ clientItemId: item.clientItemId, mediaKey: result.mediaKey });
             this.#bytesUploaded += item.file.size;
           }
         } catch (error) {
@@ -281,6 +286,7 @@ export class ImportRunner {
       phase,
       failures: [...this.#failures.values()],
       createdKeys: this.#created,
+      created: this.#createdItems,
       bytesUploaded: this.#bytesUploaded,
       durationMs: Date.now() - this.#startedAt,
     };

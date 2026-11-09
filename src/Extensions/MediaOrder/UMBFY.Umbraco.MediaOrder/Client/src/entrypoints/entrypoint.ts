@@ -10,6 +10,7 @@ import {
   UMB_MEDIA_TABLE_COLLECTION_VIEW_ALIAS,
 } from "@umbraco-cms/backoffice/media";
 import { UMB_COLLECTION_ALIAS_CONDITION } from "@umbraco-cms/backoffice/collection";
+import { smartMediaPickerManifest } from "../smart-media-picker/manifest.js";
 
 const MEDIA_PICKER_MODAL_ALIAS = "Umb.Modal.MediaPicker";
 const MEDIA_SECTION_ALIAS = "Umb.Section.Media";
@@ -162,6 +163,7 @@ export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
       },
       conditions: [mediaSectionCondition],
     },
+    smartMediaPickerManifest,
   ] as unknown as Array<UmbExtensionManifest>;
 
   extensionRegistry.registerMany(replacements);

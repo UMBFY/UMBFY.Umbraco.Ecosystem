@@ -1,20 +1,14 @@
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement, umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { UMB_MEDIA_TREE_PICKER_MODAL, UmbMediaItemRepository } from "@umbraco-cms/backoffice/media";
-import { TemporaryFileStatus, UmbTemporaryFileManager } from "@umbraco-cms/backoffice/temporary-file";
 import { UMB_ACTION_EVENT_CONTEXT } from "@umbraco-cms/backoffice/action";
 import { UmbRequestReloadChildrenOfEntityEvent } from "@umbraco-cms/backoffice/entity-action";
 import { createAuthConfigLoader } from "../api/auth.js";
 import {
-  cancelImport,
-  completeImport,
-  createImportFolders,
   describeError,
   downloadImportReport,
   fetchConfiguration,
-  importFile,
   planImport,
-  startImport,
   type FileConflictPolicy,
   type FolderConflictPolicy,
   type MediaImportPlanDto,
@@ -23,6 +17,7 @@ import {
 } from "../api/media-order-api.js";
 import { selectionFromDrop, selectionFromInput, supportsFolderPicker, type FolderSelection } from "../import/folder-selection.js";
 import { canHash, countFolders, hashFiles } from "../import/file-hash.js";
+import { createImportTransport } from "../import/import-transport.js";
 import { ACTION_LABELS, buildImportTree, type ImportTreeNode } from "../import/import-tree.js";
 import {
   ImportRunner,
@@ -57,10 +52,6 @@ function formatDuration(ms: number): string {
   return `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
 
-function bareFile(file: File): File {
-  const name = file.name.split(/[\\/]/).pop() || file.name;
-  return new File([file], name, { type: file.type, lastModified: file.lastModified });
-}
 const MAX_ISSUES = 100;
 
 @customElement("umbfy-media-order-folder-import-modal")
@@ -91,12 +82,16 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
   #getAuth = createAuthConfigLoader(this);
   #runner?: ImportRunner;
   #operationKey = newOperationKey();
-  #tempFiles = new UmbTemporaryFileManager(this);
+  #createdItems: Array<{ clientItemId: string; mediaKey: string }> = [];
   #folderPicker = supportsFolderPicker();
 
   override connectedCallback() {
     super.connectedCallback();
     this._destinationKey = this.data?.destinationKey ?? null;
+    if (this.data?.includeRoot !== undefined) this._includeRoot = this.data.includeRoot;
+    if (this.data?.folderConflict) this._folderConflict = this.data.folderConflict;
+    if (this.data?.fileConflict) this._fileConflict = this.data.fileConflict;
+    if (this.data?.initialSelection) queueMicrotask(() => this.#setSelection(this.data!.initialSelection!));
     this._destinationName = this.data?.destinationName ?? undefined;
     if (this._destinationKey && !this._destinationName) void this.#loadDestinationName(this._destinationKey);
     void fetchConfiguration(this.#getAuth)
@@ -241,52 +236,17 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
 
   // ----- Run -------------------------------------------------------------------------------------------------
 
-  #uploader() {
-    return async (file: File, signal: AbortSignal, onProgress: (loaded: number) => void) => {
-      const abortController = new AbortController();
-      const onAbort = () => abortController.abort();
-      signal.addEventListener("abort", onAbort);
-      try {
-        const result = await this.#tempFiles.uploadOne({
-          // Chrome sends a folder-picked file's relative path ("Shoot/a.jpg") as the multipart file name, which
-          // Umbraco rejects (InvalidFileName). Re-wrap it under its bare name; the blob data is not copied.
-          file: bareFile(file),
-          temporaryUnique: newOperationKey(),
-          abortController,
-          onProgress: (percent: number) => onProgress((percent / 100) * file.size),
-        });
-        if (signal.aborted || result.status === TemporaryFileStatus.CANCELLED) {
-          throw Object.assign(new Error("Cancelled"), { name: "AbortError" });
-        }
-        if (result.status !== TemporaryFileStatus.SUCCESS) {
-          throw Object.assign(new Error("Upload failed"), {
-            userMessage: "The file was rejected by the server (type or size not allowed) or the connection dropped.",
-          });
-        }
-        return result.temporaryUnique;
-      } finally {
-        signal.removeEventListener("abort", onAbort);
-      }
-    };
-  }
-
   async #start() {
     if (!this._selection || !this._plan) return;
     this._step = "running";
     this._failures = [];
     this.#runner = new ImportRunner(
-      {
-        start: (request) => startImport(this.#getAuth, request),
-        createFolders: (op) => createImportFolders(this.#getAuth, op),
-        upload: this.#uploader(),
-        importFile: (op, id, tmp) => importFile(this.#getAuth, op, id, tmp),
-        complete: (op, failures) => completeImport(this.#getAuth, op, failures),
-        cancel: (op) => cancelImport(this.#getAuth, op),
-      },
+      createImportTransport(this, this.#getAuth),
       this._limits.concurrency,
       (progress) => (this._progress = progress),
     );
     const result = await this.#runner.run(this.#request(), this._selection.files);
+    this.#createdItems = result.created;
     this._result = { bytesUploaded: result.bytesUploaded, durationMs: result.durationMs };
     this.#finish(result.phase, result.failures, result.status);
   }
@@ -295,6 +255,7 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
     if (!this.#runner || !this._selection) return;
     this._step = "running";
     const result = await this.#runner.retry(this._selection.files);
+    this.#createdItems = result.created;
     // The runner's byte count already covers the whole import; only the retry's time is added.
     this._result = {
       bytesUploaded: result.bytesUploaded,
@@ -336,6 +297,26 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
     } catch (error) {
       this._error = describeError(error, "The report could not be downloaded.");
     }
+  }
+
+  /** Selection mode: created media in the order the files were selected (deterministic, not completion order). */
+  #useImported() {
+    const byId = new Map(this.#createdItems.map((c) => [c.clientItemId, c.mediaKey]));
+    const planned = new Map((this._plan?.files ?? []).map((f) => [f.clientItemId, f]));
+    const created = (this._selection?.files ?? [])
+      .filter((f) => byId.has(f.clientItemId))
+      .map((f) => {
+        const plan = planned.get(f.clientItemId);
+        return {
+          mediaKey: byId.get(f.clientItemId)!,
+          mediaTypeAlias: plan?.mediaTypeAlias ?? "",
+          mediaTypeKey: plan?.mediaTypeKey ?? null,
+          name: plan?.finalName ?? f.relativePath,
+          path: f.relativePath,
+        };
+      });
+    this.value = { operationKey: this.#operationKey, created };
+    this._submitModal();
   }
 
   #viewImported() {
@@ -433,8 +414,10 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
           <div class="destination">
             <uui-icon name=${this._destinationKey ? "icon-folder" : "icon-home"}></uui-icon>
             <strong>${this._destinationKey ? (this._destinationName ?? "Selected folder") : "Media root"}</strong>
-            <uui-button compact look="secondary" label="Choose a folder" @click=${() => this.#chooseDestination()}>Change</uui-button>
-            ${this._destinationKey
+            ${this.data?.lockDestination
+              ? html`<small class="muted">Set by this property</small>`
+              : html`<uui-button compact look="secondary" label="Choose a folder" @click=${() => this.#chooseDestination()}>Change</uui-button>`}
+            ${this._destinationKey && !this.data?.lockDestination
               ? html`<uui-button compact look="placeholder" label="Use the Media root" @click=${() => this.#useRoot()}>Use root</uui-button>`
               : nothing}
           </div>
@@ -618,9 +601,13 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
           ? html`<uui-button slot="actions" look="secondary" label="Retry failed" @click=${() => this.#retry()}>Retry failed</uui-button>`
           : nothing}
         <uui-button slot="actions" look="secondary" label="Close" @click=${() => this.#close()}>Close</uui-button>
-        <uui-button slot="actions" look="primary" color="positive" label="View imported media" @click=${() => this.#viewImported()}>
-          View imported media
-        </uui-button>
+        ${this.data?.selectionMode
+          ? html`<uui-button slot="actions" look="primary" color="positive" label="Use imported media" @click=${() => this.#useImported()}>
+              Use imported media
+            </uui-button>`
+          : html`<uui-button slot="actions" look="primary" color="positive" label="View imported media" @click=${() => this.#viewImported()}>
+              View imported media
+            </uui-button>`}
       `;
     }
     const canStart = !!this._plan && !this._planning && this._plan.summary.filesToUpload + this._plan.summary.foldersToCreate > 0;

@@ -24,10 +24,29 @@ export interface FolderImportModalData {
   /** Pre-selected destination folder (null = Media root). */
   destinationKey?: string | null;
   destinationName?: string | null;
+  /** Smart Media Picker: the editor may not change the destination configured on the property. */
+  lockDestination?: boolean;
+  /** Smart Media Picker: finish with "Use imported media" and return what was created. */
+  selectionMode?: boolean;
+  /** A folder already chosen elsewhere (e.g. dropped on a property); skips the selection step. */
+  initialSelection?: import("../import/folder-selection.js").FolderSelection;
+  includeRoot?: boolean;
+  folderConflict?: import("../api/media-order-api.js").FolderConflictPolicy;
+  fileConflict?: import("../api/media-order-api.js").FileConflictPolicy;
+}
+
+export interface FolderImportCreatedItem {
+  mediaKey: string;
+  mediaTypeAlias: string;
+  mediaTypeKey?: string | null;
+  name: string;
+  path: string;
 }
 
 export interface FolderImportModalValue {
   operationKey?: string;
+  /** Selection mode: created media in file order (only when the editor chose "Use imported media"). */
+  created?: FolderImportCreatedItem[];
 }
 
 export const UMBFY_FOLDER_IMPORT_MODAL = new UmbModalToken<FolderImportModalData, FolderImportModalValue>(
