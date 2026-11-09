@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.103.0
+
+**Getting Started: a setup checklist for every website and a Help guide, in a Content dashboard you can reopen any
+time.** V1 issue #267. No schema change; nothing is stored. See `docs/packages/StarterKit/GETTING-STARTED.md`.
+
+- **Content › Getting Started** (the tab after Starter Sites, never opened automatically): for each website, whether it has
+  its company name and logo, a theme, a main menu with items, a Website Header and Footer, blocks on Home, a domain
+  (optional) and a published Home without pending changes. Each step says what is missing and opens the editor where
+  it is done; the next step is highlighted. With no website yet, it points to Starter Sites.
+- **Read from content**, not tracked: a step is done however it was done (starter site, clone, by hand), so partial
+  progress and existing sites need nothing. **Check again** re-reads.
+- **Permissions:** Content section access; administrators see every website, other users only those inside their
+  content start nodes. Creating websites stays an administrator action.
+- **Help:** seven short topics (pages and blocks, the look, menus/header/footer, forms, SEO, several websites and
+  domains, upgrades), inside the package, keyboard-accessible disclosures.
+- **API:** `GET umbfy/starter-kit/getting-started` (read-only).
+- **Versions in sync:** the backoffice bundle (`package.json`, `umbraco-package.json`) and both READMEs said 0.100 /
+  0.68 / 0.69; all now say 0.103.0 (V1 issue #269).
+
 ## 0.102.0
 
 **Sitemaps and structured data: an XML sitemap and a Site Map block for visitors, each with its own per-page

@@ -2,9 +2,9 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.69.0`. Shipped: SK-00 → SK-08.13 (item Design settings + field polish), the 0.37–0.69 Theme Designer releases (see CHANGELOG), SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)). Component library QA: [QA-REPORT-0.36.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.36.0-COMPONENT-LIBRARY.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
+**Package:** `0.103.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
 
-**Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
+**Start here:** [GETTING-STARTED.md](./GETTING-STARTED.md) (setup checklist and Help) · [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
 ## Product purpose
 
@@ -174,6 +174,26 @@ shipped under other names; those plans are listed under their new IDs below.
 | SK-08.12 | 0.34 | Shared design editors: colour schemes with automatic AA text, typography semantics vs looks, background/button/card/grid editors, section overlap, unified settings tabs, component field review ([PROPERTY-EDITORS.md](./PROPERTY-EDITORS.md#shared-design-editor-framework-0340-sk-0812)) |
 | SK-08.13.1 | 0.35 | Feature item Design settings (per-item scheme, typography, Design & Motion, span) |
 | SK-08.13 | 0.36 | Statistics / Testimonials / Pricing plan item Design settings; catalogue field labels; Blank kit Expand polish ([QA-REPORT-0.36.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.36.0-COMPONENT-LIBRARY.md)) |
+| Theme Designer | 0.37 – 0.69 | Designs gallery, Theme Designer 2.0, one theme model ([THEME-DESIGNER.md](./THEME-DESIGNER.md)) |
+| V1 component pass | 0.70 – 0.98 | Every block production-ready, one at a time (Hero 0.72–0.80 … Text Section 0.94), Bottom Dock 0.95, Map & Location 0.96, Safe Embed / Code Block 0.97, kit refresh 0.98 |
+| V1 platform | 0.99 – 0.103 | Licensing plans 0.99, Instagram Feed 0.100, HTML Embed 0.101, sitemaps and structured data 0.102, Getting Started checklist and Help 0.103 ([GETTING-STARTED.md](./GETTING-STARTED.md)) |
+
+### V1 release checklist
+
+Tracked as GitHub issues labelled `starter-kit` + `v1`. "Built" means the feature exists in the package; an issue
+closes only with the release-candidate evidence it asks for (both Umbraco channels).
+
+| Issue | Item | State |
+| --- | --- | --- |
+| #267 | First-run setup and Help guide | Built in 0.103 (Getting Started dashboard) |
+| #270 | Header burger menu and mobile Bottom Dock | Built (mobile navigation, 0.95 Bottom Dock); RC evidence open |
+| #271 | Maps and locations | Built (0.96 Map & Location); RC evidence open |
+| #272 | Safe Embed and approved widgets | Built (0.97 Safe Embed, 0.101 HTML Embed, ADR-0017); RC evidence open |
+| #265 | Release-candidate audit and component acceptance matrix | Open |
+| #266 | Fresh NuGet install and upgrade regression, Umbraco 17/18 | Open (CI runs `starter-kit-cms-validation` on every PR) |
+| #268 | Security, accessibility, SEO and performance gates | Open |
+| #269 | NuGet and Marketplace release preparation | In progress (versions synced in 0.103) |
+| #273 | UMBFY website pilot on the packaged kit | Open |
 
 ### Next
 

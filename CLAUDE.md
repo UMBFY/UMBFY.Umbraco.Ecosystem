@@ -99,7 +99,7 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
 
 ## Current state (verify before relying on it; update when it changes)
 
-- Starter Kit is at `0.102.0` (sitemaps + structured data), not yet published to nuget.org; integration branch `feature/starter-kit`.
+- Starter Kit is at `0.103.0` (Getting Started checklist + Help), not yet published to nuget.org; integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
 - Hub `1.0.0` is a dependency of every package; Shared `[1.1.0,2.0.0)`.
 - GitHub Actions for the org has been billing-blocked (jobs fail in ~2 s with `runner_id: 0`). Local validation is
   the evidence; say so once on the PR (see `steward`).

@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, CSS asset pipeline, component registry, and foundation / global components.
 
-**Status:** package `0.68.0`: SK-00 → SK-08.13 plus the 0.37–0.68 Theme Designer work (Designs gallery, button / text / section style registries, header and footer appearance, dark mode, Text Colour retired, 0.68 clean-up); through SK-08.12 shared design editors, Header/Footer Builders, Website Header/Footer, Layout Preview, Global Defaults removed; SK-09 marketing, SK-10 schema audit and audit close-out. Not yet published to NuGet.org. What shipped when: [CHANGELOG.md](./CHANGELOG.md); roadmap: [docs](../../../docs/packages/StarterKit/README.md#roadmap). QA: [SK-08-12-VALIDATION.md](../../../docs/packages/StarterKit/SK-08-12-VALIDATION.md). MCP: [BACKOFFICE-MCP.md](../../../docs/packages/StarterKit/BACKOFFICE-MCP.md).
+**Status:** package `0.103.0` (see [CHANGELOG.md](./CHANGELOG.md) for what shipped when): site builder, starter sites, Theme Designer, header/footer builders, 40+ Block Grid components each production-ready (0.70–0.102), licensing plans, Instagram, HTML/Safe Embed, Map & Location, sitemaps and structured data, and a **Getting Started** checklist and Help guide (0.103). Not yet published to NuGet.org. Roadmap: [docs](../../../docs/packages/StarterKit/README.md#roadmap). MCP: [BACKOFFICE-MCP.md](../../../docs/packages/StarterKit/BACKOFFICE-MCP.md).
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
@@ -24,6 +24,8 @@ Consumers do not need Node.js. The package ships compiled App_Plugins assets.
 ## Quick start — a working website in minutes
 
 1. Install the package and start the site. The schema (document types, blocks, pickers) installs automatically.
+   **Content › Getting Started** then lists what each website still needs (branding, look, menu, header and footer,
+   home page, domain, publish) and opens the right editor for each step.
 2. In the backoffice create a **Home (Website)** node at the root and publish it. Its settings are created
    automatically (Content › Global Configuration › your site): set the site name and logo on the Company tab, publish.
    Or skip steps 2–3: **Content › Starter Sites** creates a complete website from a kit in one click.
