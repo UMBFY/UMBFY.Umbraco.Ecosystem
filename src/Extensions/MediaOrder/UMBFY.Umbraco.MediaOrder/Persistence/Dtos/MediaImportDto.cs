@@ -100,6 +100,16 @@ public sealed class MediaImportItemDto
     [Length(1000)]
     public string RelativePath { get; set; } = string.Empty;
 
+    /// <summary>Planned action: create, reuse, rename, skip (folders) or create, rename, keepBoth, skip, reject (files).</summary>
+    [Column("action")]
+    [Length(32)]
+    public string Action { get; set; } = string.Empty;
+
+    /// <summary>Media name the item is created with (may differ from the source name after conflict handling).</summary>
+    [Column("finalName")]
+    [Length(255)]
+    public string FinalName { get; set; } = string.Empty;
+
     [Column("mediaKey")]
     [NullSetting(NullSetting = NullSettings.Null)]
     public Guid? MediaKey { get; set; }

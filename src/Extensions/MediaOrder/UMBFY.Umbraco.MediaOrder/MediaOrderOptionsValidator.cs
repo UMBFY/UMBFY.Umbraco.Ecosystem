@@ -50,6 +50,26 @@ public sealed class MediaOrderOptionsValidator : IValidateOptions<MediaOrderOpti
             failures.Add($"{nameof(MediaOrderOptions.IndexBatchSize)} must be between 1 and 500.");
         }
 
+        if (options.MaxImportFiles is < 1 or > 10000)
+        {
+            failures.Add($"{nameof(MediaOrderOptions.MaxImportFiles)} must be between 1 and 10000.");
+        }
+
+        if (options.MaxImportFolders is < 1 or > 5000)
+        {
+            failures.Add($"{nameof(MediaOrderOptions.MaxImportFolders)} must be between 1 and 5000.");
+        }
+
+        if (options.MaxImportDepth is < 1 or > 32)
+        {
+            failures.Add($"{nameof(MediaOrderOptions.MaxImportDepth)} must be between 1 and 32.");
+        }
+
+        if (options.ImportUploadConcurrency is < 1 or > 8)
+        {
+            failures.Add($"{nameof(MediaOrderOptions.ImportUploadConcurrency)} must be between 1 and 8.");
+        }
+
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);

@@ -1,4 +1,5 @@
-import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, property, state } from "@umbraco-cms/backoffice/external/lit";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import type { UmbMediaCollectionFilterModel } from "@umbraco-cms/backoffice/media";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { createAuthConfigLoader } from "../api/auth.js";
@@ -13,7 +14,9 @@ import {
   type MediaAspectRatio,
   type MediaFilterState,
 } from "../filtering/media-filter.model.js";
+import { UMBFY_FOLDER_IMPORT_MODAL } from "../modals/tokens.js";
 import { getSortOptionLabel } from "../sorting/media-sort.defaults.js";
+import { openCollectionsWith } from "../utils/navigation.js";
 import {
   applyCollectionSort,
   canSortByField,
@@ -44,6 +47,10 @@ import type {
  */
 @customElement("umbfy-media-order-toolbar")
 export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
+  /** Folder currently shown in Browse (null = Media root); the default destination for folder import. */
+  @property({ attribute: false })
+  folderKey: string | null = null;
+
   @state()
   private _configuration?: MediaOrderConfiguration;
 
@@ -317,6 +324,17 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
     }
   }
 
+  async #importFolder() {
+    try {
+      const value = await umbOpenModal(this, UMBFY_FOLDER_IMPORT_MODAL, { data: { destinationKey: this.folderKey } });
+      if (value?.operationKey) {
+        openCollectionsWith({ importOperationKey: value.operationKey }, "Imported media");
+      }
+    } catch {
+      // Closed.
+    }
+  }
+
   #renderFilterChips() {
     const labels = chipLabels(this._filter);
     if (!labels.length) {
@@ -572,6 +590,15 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
             @click=${() => this.#resetSort()}
           >
             Reset sort
+          </uui-button>
+          <uui-button
+            data-mark="button:import-folder"
+            look="secondary"
+            label="Import a folder into this location"
+            title="Import a folder into this location"
+            @click=${() => this.#importFolder()}
+          >
+            <uui-icon name="icon-folder"></uui-icon> Import folder
           </uui-button>
           <uui-button
             data-mark="button:open-collections"

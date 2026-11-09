@@ -3,6 +3,8 @@ import type {
   UmbEntryPointOnUnload,
 } from "@umbraco-cms/backoffice/extension-api";
 import {
+  UMB_MEDIA_ENTITY_TYPE,
+  UMB_MEDIA_ROOT_ENTITY_TYPE,
   UMB_MEDIA_COLLECTION_ALIAS,
   UMB_MEDIA_GRID_COLLECTION_VIEW_ALIAS,
   UMB_MEDIA_TABLE_COLLECTION_VIEW_ALIAS,
@@ -84,6 +86,26 @@ export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
       alias: "Umbfy.MediaOrder.BulkRenameModal",
       name: "Media Order Bulk Rename Modal",
       element: () => import("../modals/media-order-bulk-rename.modal.element.js"),
+    },
+    {
+      type: "modal",
+      alias: "Umbfy.MediaOrder.FolderImportModal",
+      name: "Media Order Folder Import Modal",
+      element: () => import("../modals/media-order-folder-import.modal.element.js"),
+    },
+    {
+      type: "entityAction",
+      kind: "default",
+      alias: "Umbfy.MediaOrder.EntityAction.ImportFolder",
+      name: "Media Order Import Folder Entity Action",
+      weight: 850,
+      api: () => import("../entity-actions/import-folder.action.js"),
+      forEntityTypes: [UMB_MEDIA_ROOT_ENTITY_TYPE, UMB_MEDIA_ENTITY_TYPE],
+      meta: {
+        icon: "icon-folder",
+        label: "Import folder…",
+      },
+      conditions: [{ alias: "Umb.Condition.SectionUserPermission", match: MEDIA_SECTION_ALIAS }],
     },
     {
       type: "sectionView",

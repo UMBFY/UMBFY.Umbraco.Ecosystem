@@ -23,7 +23,7 @@ public sealed class MediaOrderSecurityTests
     private static readonly string[] MediaSectionOnly =
     [
         nameof(BulkController), nameof(ReplacementController), nameof(InsightsController),
-        nameof(DuplicatesController), nameof(IndexController),
+        nameof(DuplicatesController), nameof(IndexController), nameof(ImportController),
     ];
 
     [Fact]

@@ -36,12 +36,17 @@ public sealed class MediaOrderConfigurationService : IMediaOrderConfigurationSer
                 MetadataIndexing = _options.MetadataIndexingEnabled,
                 Insights = _options.InsightsEnabled,
                 ContentGuardIntegration = _options.ContentGuardIntegrationEnabled,
+                FolderImport = _options.FolderImportEnabled,
             },
             Limits = new MediaOrderLimitsResponse
             {
                 MaxPageSize = _options.MaxPageSize,
                 MaxBatchSize = _options.MaxBatchSize,
                 LargeFileThresholdBytes = _options.LargeFileThresholdBytes,
+                MaxImportFiles = _options.MaxImportFiles,
+                MaxImportFolders = _options.MaxImportFolders,
+                MaxImportDepth = _options.MaxImportDepth,
+                ImportUploadConcurrency = _options.ImportUploadConcurrency,
             },
         };
 

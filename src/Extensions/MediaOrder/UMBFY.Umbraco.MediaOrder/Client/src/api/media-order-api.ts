@@ -456,3 +456,160 @@ export function bulkMove(
     body: JSON.stringify({ mediaKeys, targetFolderKey: targetFolderKey ?? null }),
   });
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Smart Folder Import
+// ---------------------------------------------------------------------------------------------------------------
+
+export type FolderConflictPolicy = "merge" | "rename" | "skip";
+export type FileConflictPolicy = "skip" | "rename" | "keepBoth";
+
+export interface MediaImportPlanRequestDto {
+  operationKey: string;
+  destinationKey?: string | null;
+  includeRoot: boolean;
+  folderConflict: FolderConflictPolicy;
+  fileConflict: FileConflictPolicy;
+  files: Array<{ clientItemId: string; relativePath: string; sizeBytes: number }>;
+}
+
+export interface MediaImportPlanFolderDto {
+  clientItemId: string;
+  path: string;
+  parentClientItemId?: string | null;
+  name: string;
+  finalName: string;
+  action: string;
+  depth: number;
+  reason?: string | null;
+}
+
+export interface MediaImportPlanFileDto {
+  clientItemId: string;
+  path: string;
+  parentClientItemId?: string | null;
+  name: string;
+  finalName: string;
+  action: string;
+  mediaTypeAlias?: string | null;
+  mediaTypeName?: string | null;
+  sizeBytes: number;
+  errorCode?: string | null;
+  reason?: string | null;
+}
+
+export interface MediaImportPlanSummaryDto {
+  foldersToCreate: number;
+  foldersReused: number;
+  foldersSkipped: number;
+  filesToUpload: number;
+  filesRenamed: number;
+  filesSkipped: number;
+  filesRejected: number;
+  bytesToUpload: number;
+}
+
+export interface MediaImportPlanDto {
+  operationKey: string;
+  destinationName?: string | null;
+  rootName?: string | null;
+  folders: MediaImportPlanFolderDto[];
+  files: MediaImportPlanFileDto[];
+  summary: MediaImportPlanSummaryDto;
+  warnings: string[];
+}
+
+export interface MediaImportItemResultDto {
+  clientItemId: string;
+  status: "Pending" | "Created" | "Reused" | "Skipped" | "Failed" | string;
+  mediaKey?: string | null;
+  errorCode?: string | null;
+  detail?: string | null;
+}
+
+export interface MediaImportStatusDto {
+  operationKey: string;
+  status: "Planned" | "Running" | "Completed" | "CompletedWithErrors" | "Cancelled" | string;
+  rootName?: string | null;
+  destinationKey?: string | null;
+  startedUtc: string;
+  completedUtc?: string | null;
+  totalFiles: number;
+  totalFolders: number;
+  totalBytes: number;
+  created: number;
+  reused: number;
+  skipped: number;
+  failed: number;
+  pending: number;
+  cancelRequested: boolean;
+  items: MediaImportItemResultDto[];
+}
+
+async function postJson<T>(getConfig: () => Promise<AuthConfig>, path: string, body?: unknown): Promise<T> {
+  const { base, headers, credentials } = await authHeaders(getConfig);
+  const response = await fetch(`${base}/umbraco/management/api/v1/umbfy/media-order${path}`, {
+    method: "POST",
+    credentials,
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let title: string | undefined;
+    try {
+      title = ((await response.json()) as { title?: string }).title;
+    } catch {
+      title = undefined;
+    }
+    const error = new Error(title ?? `Request failed (${response.status})`) as Error & { status?: number; userMessage?: string };
+    error.status = response.status;
+    error.userMessage = title;
+    throw error;
+  }
+  return (await response.json()) as T;
+}
+
+export function planImport(getConfig: () => Promise<AuthConfig>, request: MediaImportPlanRequestDto) {
+  return postJson<MediaImportPlanDto>(getConfig, "/import/plan", request);
+}
+
+export function startImport(getConfig: () => Promise<AuthConfig>, request: MediaImportPlanRequestDto) {
+  return postJson<MediaImportPlanDto>(getConfig, "/import/start", request);
+}
+
+export function createImportFolders(getConfig: () => Promise<AuthConfig>, operationKey: string) {
+  return postJson<MediaImportItemResultDto[]>(getConfig, `/import/${operationKey}/folders`);
+}
+
+export function importFile(
+  getConfig: () => Promise<AuthConfig>,
+  operationKey: string,
+  clientItemId: string,
+  temporaryFileId: string,
+) {
+  return postJson<MediaImportItemResultDto>(
+    getConfig,
+    `/import/${operationKey}/files/${encodeURIComponent(clientItemId)}`,
+    { temporaryFileId },
+  );
+}
+
+export function completeImport(
+  getConfig: () => Promise<AuthConfig>,
+  operationKey: string,
+  failures: Array<{ clientItemId: string; reason?: string }>,
+) {
+  return postJson<MediaImportStatusDto>(getConfig, `/import/${operationKey}/complete`, { failures });
+}
+
+export function cancelImport(getConfig: () => Promise<AuthConfig>, operationKey: string) {
+  return postJson<MediaImportStatusDto>(getConfig, `/import/${operationKey}/cancel`);
+}
+
+export function fetchImportHistory(getConfig: () => Promise<AuthConfig>, take = 10) {
+  return requestJson<MediaImportStatusDto[]>(getConfig, `/import/history?take=${take}`);
+}
+
+export function downloadImportReport(getConfig: () => Promise<AuthConfig>, operationKey: string) {
+  return downloadCsv(getConfig, `/import/${operationKey}/report`, "media-folder-import-report.csv");
+}
