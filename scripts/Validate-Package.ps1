@@ -76,9 +76,15 @@ try {
             }
         }
 
-        $hubDependency = $dependencies | Where-Object { $_.id -eq 'UMBFY.Umbraco.Hub' } | Select-Object -First 1
-        if ($Name -ne 'Hub' -and $hubDependency) {
-            $failures.Add("UMBFY.Umbraco.Hub must not be a mandatory NuGet dependency (found version '$($hubDependency.version)')")
+        # Every extension installs the UMBFY Hub with it (backoffice section, portal connection, licences, updates).
+        if ($Name -ne 'Shared' -and $Name -ne 'Hub') {
+            $hubDependency = $dependencies | Where-Object { $_.id -eq 'UMBFY.Umbraco.Hub' } | Select-Object -First 1
+            if (-not $hubDependency) {
+                $failures.Add('UMBFY.Umbraco.Hub dependency missing from nuspec')
+            }
+            elseif ($hubDependency.version -ne $UmbfyHubDependencyRange) {
+                $failures.Add("UMBFY.Umbraco.Hub version is '$($hubDependency.version)', expected $UmbfyHubDependencyRange")
+            }
         }
 
         if ($Name -ne 'Shared') {
@@ -86,8 +92,8 @@ try {
             if (-not $sharedDependency) {
                 $failures.Add('UMBFY.Umbraco.Shared dependency missing from nuspec')
             }
-            elseif ($sharedDependency.version -notmatch '\[1\.0\.0,\s*2\.0\.0\)') {
-                $failures.Add("UMBFY.Umbraco.Shared version is '$($sharedDependency.version)', expected [1.0.0,2.0.0)")
+            elseif ($sharedDependency.version -ne $UmbfySharedDependencyRange) {
+                $failures.Add("UMBFY.Umbraco.Shared version is '$($sharedDependency.version)', expected $UmbfySharedDependencyRange")
             }
         }
     }

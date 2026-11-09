@@ -15,6 +15,7 @@ using UMBFY.Umbraco.Shared.PackageRegistry;
 using UMBFY.Umbraco.Shared.Ratings;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
 
 namespace UMBFY.Umbraco.Hub.Composers;
 
@@ -57,7 +58,7 @@ public sealed class HubComposer : IComposer
         });
 
         builder.Services.TryAddSingleton<IUmbfyPackageUpdateService, CachedUmbfyPackageUpdateService>();
-        builder.Services.TryAddSingleton<IUmbfyLicenseContext, CachedUmbfyLicenseContext>();
+        AddLicenseContext(builder.Services);
 
         builder.Services.AddHttpClient(nameof(HttpUmbfyEcosystemClient));
         builder.Services.AddHostedService<UmbfyEcosystemRegistrationHostedService>();
@@ -65,5 +66,22 @@ public sealed class HubComposer : IComposer
         builder.Services.AddHostedService<UmbfyEcosystemHeartbeatHostedService>();
 
         builder.Services.AddUmbfyPackageDiagnosticsProvider<UmbfyHubDiagnosticsProvider>();
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, HubSectionAccessHandler>();
+    }
+
+    /// <summary>
+    /// The Hub's licence context is the installation's licence authority: it replaces a package's stand-in
+    /// (<see cref="IUmbfyFallbackLicenseContext"/>) whichever composer ran first, and leaves any other registration
+    /// (a host's own context) alone.
+    /// </summary>
+    public static void AddLicenseContext(IServiceCollection services)
+    {
+        ServiceDescriptor? existing = services.LastOrDefault(d => d.ServiceType == typeof(IUmbfyLicenseContext));
+        if (existing?.ImplementationType is { } type && typeof(IUmbfyFallbackLicenseContext).IsAssignableFrom(type))
+        {
+            services.RemoveAll<IUmbfyLicenseContext>();
+        }
+
+        services.TryAddSingleton<IUmbfyLicenseContext, CachedUmbfyLicenseContext>();
     }
 }

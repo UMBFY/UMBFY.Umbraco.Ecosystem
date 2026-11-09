@@ -1,0 +1,47 @@
+@* UMBFY Site Builder master layout. Copy to your site at the same path to customise. *@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
+@using UMBFY.Umbraco.StarterKit.SiteBuilder
+@using UMBFY.Umbraco.StarterKit.SiteBuilder.Site
+@{
+    var site = await Html.UmbfySiteAsync();
+    var crumbs = site.BreadcrumbChrome;
+}
+<!DOCTYPE html>
+<html lang="@site.Seo.Language" dir="@(site.Render.Rtl ? "rtl" : "ltr")" data-umbfy-theme="@site.Render.ThemeScope">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    @await Html.UmbfyHeadAsync()
+    @RenderSection("head", required: false)
+</head>
+<body class="umbfy-site" data-umbfy-theme="@site.Render.ThemeScope">
+    <a class="umbfy-skip-link" href="#umbfy-main">Skip to content</a>
+    @await Html.UmbfyHeaderAsync()
+    @if (crumbs.Placement == BreadcrumbPlacement.AfterHeader)
+    {
+        @await Html.UmbfyBreadcrumbsAsync()
+    }
+    <main id="umbfy-main" class="@site.MainClass" tabindex="-1">
+        @if (crumbs.Placement == BreadcrumbPlacement.InBanner)
+        {
+            @* Over the opening Hero; a page without one gets a normal trail (the overlay layout covered its title). *@
+            @await Html.UmbfyBreadcrumbsAsync(inBanner: Model.UmbfyStartsWithHero())
+        }
+        else if (crumbs.Placement == BreadcrumbPlacement.AfterBanner && !Model.UmbfyStartsWithHero())
+        {
+            @* After-banner with a hero is injected by the block renderer after the first Hero. *@
+            @await Html.UmbfyBreadcrumbsAsync()
+        }
+        @RenderBody()
+    </main>
+    @if (crumbs.Placement == BreadcrumbPlacement.BeforeFooter)
+    {
+        @await Html.UmbfyBreadcrumbsAsync()
+    }
+    @await Html.UmbfyCommonNoticeAsync()
+    @await Html.UmbfyFooterAsync()
+    @Html.UmbfyScripts()
+    @await Html.UmbfyConsentAsync()
+    @RenderSection("scripts", required: false)
+</body>
+</html>

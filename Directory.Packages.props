@@ -10,9 +10,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-  <PackageVersion Include="Clean" Version="7.0.8" Condition="'$(UmbracoChannel)' == '17'"/>
-    <PackageVersion Include="Clean" Version="8.0.1" Condition="'$(UmbracoChannel)' == '18'"/>
-    
     <PackageVersion Include="Umbraco.Cms" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Core" Version="$(UmbracoHostVersion)" />
     <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="$(UmbracoHostVersion)" />
@@ -42,5 +39,7 @@
     <PackageVersion Include="NuGet.Versioning" Version="6.14.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.8" />
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.14.0" />
+    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+    <PackageVersion Include="Azure.Security.KeyVault.Keys" Version="4.10.2" />
   </ItemGroup>
 </Project>

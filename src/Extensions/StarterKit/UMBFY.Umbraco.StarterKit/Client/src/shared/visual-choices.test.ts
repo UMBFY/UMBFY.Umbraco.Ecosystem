@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import {
+  ASPECT_RATIOS,
+  CARD_TYPES,
+  CARD_WIDTHS,
+  COLUMN_RATIOS,
+  CONTACT_FORM_STYLES,
+  FOOTER_COLUMN_WIDTHS,
+  FOOTER_PHONE_LAYOUTS,
+  GRID_COLUMNS,
+  HEADER_EDGES,
+  HEADER_HEIGHTS,
+  HEADER_SHAPES,
+  IMAGE_POSITIONS,
+  ITEM_ALIGNMENTS,
+  MEDIA_WIDTHS,
+  NEWSLETTER_STYLES,
+  VISUAL_CHOICE_SETS,
+  selectedVisual,
+  visualChoiceSet,
+  visualOptions,
+} from "./visual-choices.js";
+import { readColumns } from "../property-editors/columns-picker.element.js";
+import { designVisual } from "./design-visuals.js";
+import { COMPONENT_CHOICES, ITEM_LOOKS, ITEM_OPTIONS, itemDefault, matchStyleLook } from "./component-design.js";
+
+const CARD_TYPE_ITEMS = ["standard", "icon", "image", "background-image", "featured", "horizontal", "minimal"];
+
+describe("visual choices (0.76)", () => {
+  it("picks the picture set from the data type's setting, else from its items", () => {
+    expect(visualChoiceSet("card-type", [])).toBe(CARD_TYPES);
+    expect(visualChoiceSet(undefined, CARD_TYPE_ITEMS)).toBe(CARD_TYPES);
+    expect(visualChoiceSet(undefined, ["top", "start", "end", "background"])).toBe(IMAGE_POSITIONS);
+    expect(visualChoiceSet(undefined, ["auto", "16-9", "4-3", "3-2", "1-1", "3-4", "21-9"])).toBe(ASPECT_RATIOS);
+    expect(visualChoiceSet(undefined, ["1", "2", "3"])).toBe(CARD_WIDTHS);
+    expect(visualChoiceSet(undefined, ["a", "b"])).toBeUndefined();
+  });
+
+  it("draws every card type and keeps the data type's order and extra values", () => {
+    expect(visualOptions(CARD_TYPES, CARD_TYPE_ITEMS).map((o) => o.value)).toEqual(CARD_TYPE_ITEMS);
+    expect(visualOptions(CARD_TYPES, CARD_TYPE_ITEMS).every((o) => o.visual)).toBe(true);
+    // A value a site added keeps a (plain) tile; values meaning Default are folded into the Default tile.
+    expect(visualOptions(CARD_TYPES, [...CARD_TYPE_ITEMS, "custom"]).at(-1)).toEqual({ value: "custom", label: "custom" });
+    expect(visualOptions(ASPECT_RATIOS, ["auto", "16-9"]).map((o) => o.value)).toEqual(["16-9"]);
+    expect(visualOptions(undefined, ["x"])).toEqual([{ value: "x", label: "x" }]);
+  });
+
+  it("shows stored defaults (auto, one column) as the Default tile", () => {
+    expect(selectedVisual(ASPECT_RATIOS, "auto")).toBeNull();
+    expect(selectedVisual(CARD_WIDTHS, "1")).toBeNull();
+    expect(selectedVisual(CARD_WIDTHS, "2")).toBe("2");
+    expect(selectedVisual(CARD_TYPES, undefined)).toBeNull();
+  });
+
+  it("reads grid columns as a whole number", () => {
+    expect(readColumns(3)).toBe(3);
+    expect(readColumns("4")).toBe(4);
+    expect(readColumns("")).toBeUndefined();
+    expect(readColumns("2.5")).toBeUndefined();
+    expect(GRID_COLUMNS.options.map((o) => o.value)).toEqual(["1", "2", "3", "4", "5", "6"]);
+  });
+});
+
+describe("item design (0.76)", () => {
+  it("draws corners, shadow, border, panel, padding and hover — nothing else", () => {
+    for (const option of ITEM_OPTIONS) {
+      expect(designVisual(option, null)).toBeDefined();
+      for (const [value] of COMPONENT_CHOICES[option]) expect(designVisual(option, value)).toBeDefined();
+    }
+    expect(designVisual("animation", "fade")).toBeUndefined();
+  });
+
+  it("offers looks that only use known choices and says what Default keeps", () => {
+    for (const look of ITEM_LOOKS) {
+      for (const [option, value] of Object.entries(look.values)) {
+        if (value !== null) expect(COMPONENT_CHOICES[option].some(([v]) => v === value)).toBe(true);
+      }
+    }
+    expect(matchStyleLook({}, ITEM_LOOKS)).toBe("theme");
+    expect(matchStyleLook({ preset: "elevated", radius: "medium", shadow: "elevated" }, ITEM_LOOKS)).toBe("elevated");
+    expect(itemDefault("preset")).toBe("Theme card");
+    expect(itemDefault("radius")).toBe("From the theme");
+  });
+});
+
+describe("section and builder settings (0.77)", () => {
+  // The items each data type stores (server: StarterKitComponentSchemaInstaller / FooterBuilderChoices / HeaderBuilderChoices).
+  const sets: Array<[string, string[]]> = [
+    ["column-ratio", ["50-50", "33-67", "67-33", "25-75", "75-25"]],
+    ["media-width", ["narrow", "default", "wide", "full"]],
+    ["footer-columns", ["equal", "wide-first", "wide-middle", "wide-last"]],
+    ["footer-phone", ["stack", "two", "center"]],
+    ["item-align", ["start", "center", "end"]],
+    ["header-shape", ["standard", "floating"]],
+    ["header-height", ["standard", "compact", "tall"]],
+    ["header-edge", ["none", "line", "shadow"]],
+    ["contact-form", ["stacked", "split", "card"]],
+    ["newsletter", ["stacked", "inline", "card", "banner"]],
+  ];
+
+  it("draws every stored value; the value the renderer falls back to is the Default tile", () => {
+    for (const [id, items] of sets) {
+      const set = visualChoiceSet(id, items)!;
+      expect(set, id).toBe(VISUAL_CHOICE_SETS[id]);
+      const tiles = visualOptions(set, items);
+      // Every value but the Default one has its own drawn tile, and nothing unknown is added.
+      expect(tiles.every((o) => o.visual), id).toBe(true);
+      expect([...set.defaultValues!, ...tiles.map((o) => o.value)].sort(), id).toEqual([...items].sort());
+      expect(selectedVisual(set, set.defaultValues![0]), id).toBeNull();
+      expect(set.inherit.visual, id).toBeDefined();
+    }
+  });
+
+  it("keeps the renderers' fallbacks as Default", () => {
+    expect(COLUMN_RATIOS.defaultValues).toEqual(["50-50"]);
+    expect(MEDIA_WIDTHS.defaultValues).toEqual(["default"]);
+    expect(FOOTER_COLUMN_WIDTHS.defaultValues).toEqual(["equal"]);
+    expect(FOOTER_PHONE_LAYOUTS.defaultValues).toEqual(["stack"]);
+    expect(ITEM_ALIGNMENTS.defaultValues).toEqual(["start"]);
+    expect(HEADER_SHAPES.defaultValues).toEqual(["standard"]);
+    expect(HEADER_HEIGHTS.defaultValues).toEqual(["standard"]);
+    expect(HEADER_EDGES.defaultValues).toEqual(["none"]);
+    expect(CONTACT_FORM_STYLES.defaultValues).toEqual(["stacked"]);
+    expect(NEWSLETTER_STYLES.defaultValues).toEqual(["stacked"]);
+    expect(CONTACT_FORM_STYLES.inherit.detail).toBe("Stacked");
+  });
+});
+
+describe("logo cloud choices (0.89)", () => {
+  it("draws colour and size, with Greyscale and Medium as the Default tile", () => {
+    const colour = visualChoiceSet("logo-colour", ["greyscale", "colour", "mono"]);
+    expect(colour?.inherit.label).toBe("Default");
+    expect(visualOptions(colour, ["greyscale", "colour", "mono"]).map((o) => o.label)).toEqual(["Full colour", "One colour"]);
+    const size = visualChoiceSet("logo-size", ["small", "medium", "large"]);
+    expect(visualOptions(size, ["small", "medium", "large"]).map((o) => o.value)).toEqual(["small", "large"]);
+  });
+});

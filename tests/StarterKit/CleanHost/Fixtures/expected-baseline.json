@@ -1,0 +1,35 @@
+{
+  "cleanStarterKitDetected": false,
+  "maxRootContentCount": 0,
+  "forbiddenDocumentTypeAliases": [
+    "home",
+    "article",
+    "articleList",
+    "author",
+    "authorList",
+    "contact",
+    "contentPage",
+    "error",
+    "search",
+    "xmlSitemap"
+  ],
+  "forbiddenTemplateAliases": [
+    "home",
+    "article",
+    "articleList",
+    "author",
+    "authorList",
+    "contact",
+    "content",
+    "error",
+    "master",
+    "search",
+    "xMLSitemap"
+  ],
+  "pendingCorporateChecks": [
+    "Corporate document types provisioned",
+    "Corporate page templates provisioned",
+    "Demo content tree created",
+    "Block Grid compositions installed"
+  ]
+}

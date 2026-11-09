@@ -97,6 +97,8 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<SupportPublicReply> SupportPublicReplies => Set<SupportPublicReply>();
 
+    public DbSet<IssuedLicenceKey> IssuedLicenceKeys => Set<IssuedLicenceKey>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EcosystemDbContext).Assembly);

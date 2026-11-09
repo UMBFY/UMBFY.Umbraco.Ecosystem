@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
+
 ## 1.0.2 - 2026-11-03
 
 ### Fixed

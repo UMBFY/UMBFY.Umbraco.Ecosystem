@@ -44,10 +44,11 @@ public sealed class UmbfyEcosystemOptions
     public int HeartbeatIntervalHours { get; set; } = 6;
 
     /// <summary>
-    /// Bounded cache TTL (minutes) for installation license evaluations. Default 60.
+    /// Bounded cache TTL (minutes) for installation license evaluations. Default 15, so plan changes, suspensions
+    /// and new assignments reach a site within about a quarter of an hour (one small request per package).
     /// Refresh is async; never block Umbraco boot with a synchronous remote call.
     /// </summary>
-    public int LicenseCacheMinutes { get; set; } = 60;
+    public int LicenseCacheMinutes { get; set; } = 15;
 
     /// <summary>
     /// Bounded offline window (hours) where a previously validated usable license remains usable

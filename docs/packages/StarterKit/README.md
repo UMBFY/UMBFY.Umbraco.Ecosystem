@@ -1,0 +1,193 @@
+# UMBFY Starter Kit — documentation
+
+Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
+
+**Package:** `0.69.0`. Shipped: SK-00 → SK-08.13 (item Design settings + field polish), the 0.37–0.69 Theme Designer releases (see CHANGELOG), SK-09 marketing, SK-10 schema audit, audit and core close-out ([roadmap](#roadmap), [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md)). Component library QA: [QA-REPORT-0.36.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.36.0-COMPONENT-LIBRARY.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
+
+**Start here:** [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
+
+## Product purpose
+
+UMBFY Starter Kit provides:
+
+- Typed design-system contracts (tokens, typography, spacing, layout, breakpoints)
+- Theme registration and resolution
+- A reusable component registry
+- Installation / schema-ownership boundaries
+- Backoffice package loading for future Design Studio work
+
+It is installable independently of any UMBFY marketing site.
+
+## Architecture
+
+Logical modules live in one packable RCL (`UMBFY.Umbraco.StarterKit`):
+
+| Module | Role | SK-00 status |
+| --- | --- | --- |
+| Core | Options, schema versions, DI identity | Implemented |
+| DesignSystem | Semantic tokens, presets, appearance resolution, validation, serialization | **SK-01 implemented** |
+| ThemeEngine | Registry, inheritance, built-in themes (`IBuiltInThemes`); Theme nodes design websites | **SK-02 implemented**; store, activation, versioning, import/export retired in 0.69 |
+| PropertyEditors | Lit PE UIs + value contracts + validation | **SK-03 implemented** |
+| Backoffice / Api | Secured theme Management API + mutation gate | **SK-03 implemented** |
+| Components | Registry, Text Section, foundation library (Header/Nav/Footer/Hero/Columns/Button Group/Social/Breadcrumbs) | **SK-05/SK-06 implemented** |
+| PageBuilder | Block Grid Element Types + site-scoped globals | **SK-05/SK-06** |
+| SiteBuilder | Published content → HTML, Home/Page/Article types, layout blocks, contact forms, sitemap/robots/404, site context, page controllers | **SK-07.6 implemented** |
+| StarterSites | Blueprint catalogue, editor-aware value converter, themed SVG media, importer, Management API | **SK-07.6 implemented** |
+| AssetPipeline | CSS compile/minify/hash, immutable storage, manifests, publish, preview, CDN/cache, rollback | **SK-04 implemented** |
+| Installation | Manifest + schema ownership | Implemented |
+| Backoffice | Registration strategy | Entrypoint boundary only |
+| StarterKits | Corporate/Pro/Enterprise package ids | Contracts / ids only |
+
+### Package boundaries
+
+- NuGet id: `UMBFY.Umbraco.StarterKit`
+- Planned later (not scaffolded yet): `.Corporate`, `.Pro`, `.Enterprise`
+- Depends on `UMBFY.Umbraco.Shared` (`[1.1.0,2.0.0)`) and registers via `AddUmbfyPackage<T>()`
+- Must not depend on `UMBFY.Umbraco.Web`, `UMBFY.Umbraco.Core`, Hub, or other extensions
+- Must not embed UMBFY company website content
+
+### Folder structure
+
+```text
+src/Extensions/StarterKit/
+  UMBFY.Umbraco.StarterKit/     # packable RCL + Client
+  tests/
+  docs/
+  README.md
+  CHANGELOG.md
+  umbraco-marketplace.json
+docs/packages/StarterKit/       # contributor documentation
+```
+
+## Setup and build
+
+```powershell
+npm ci
+dotnet restore
+dotnet build src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/UMBFY.Umbraco.StarterKit.csproj -c Release
+.\scripts\Pack-Extension.ps1 -Name Shared
+.\scripts\Pack-Extension.ps1 -Name StarterKit
+.\scripts\Validate-Package.ps1 -Name StarterKit
+.\scripts\Validate-StarterKit-CleanInstall.ps1
+```
+
+## Clean CMS validation (SK-00.1)
+
+Isolated vanilla + NuGet CMS install against fresh SQLite databases (Umbraco 17 and 18). See [CLEAN-VALIDATION.md](./CLEAN-VALIDATION.md).
+
+```powershell
+$env:UMBFY_SK001_ADMIN_PASSWORD = '…'
+.\scripts\Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both
+```
+
+## Design token model
+
+- Schema: `umbfy.starterkit.design-tokens/1` (SK-01 additive; SK-00 JSON remains valid)
+- Stable ids in `DesignTokenIds`
+- Neutral light/dark via `DesignPresets` / `DesignTokens.CreateNeutralDefaults()`
+- Validation via `DesignTokenValidator` (hex/rgba, clamp typography, shadows, breakpoints)
+- Appearance merge via `AppearanceResolver`
+- Deterministic JSON via `DesignTokenSerializer`
+- CSS via `ICssGenerator.GenerateFromDesignTokens`
+- Docs: [DESIGN-SYSTEM.md](./DESIGN-SYSTEM.md), [TOKENS.md](./TOKENS.md), [TYPOGRAPHY.md](./TYPOGRAPHY.md), [RESPONSIVE.md](./RESPONSIVE.md), [STYLING-INHERITANCE.md](./STYLING-INHERITANCE.md), [CSS-GENERATION.md](./CSS-GENERATION.md)
+
+## Theme Engine (SK-02)
+
+- **One theme source (0.69):** websites are designed with **Theme** nodes (Theme Designer), compiled to hashed `themes/*.css`. A page without one uses the built-in theme its website picks under **Fallback Style** (`IBuiltInThemes`: Neutral + four brand themes, read-only, compiled inline)
+- Built-in themes register via `IThemeRegistry` and resolve via `IThemeInheritanceResolver`
+- Neutral theme id: `umbfy.theme.neutral`
+- Visual Theme Designer, Theme nodes and themes per page (SK-08.3): [THEME-DESIGNER.md](./THEME-DESIGNER.md)
+- Newsletter/CRM integrations, consent-gated marketing pixels, UTM attribution (SK-09): [MARKETING.md](./MARKETING.md)
+- Header styles and Header Design (SK-08.4.3): [HEADER-STYLES.md](./HEADER-STYLES.md)
+- Menu Design and structured mega menus (SK-08.4.4): [MENU-STYLES.md](./MENU-STYLES.md)
+- Footer layouts and Footer Design (SK-08.4.5): [FOOTER-STYLES.md](./FOOTER-STYLES.md)
+- Component Design & Motion (SK-08.4.6): [COMPONENT-MOTION.md](./COMPONENT-MOTION.md)
+- Global Configuration, Page Layout and production validation (SK-08.4.7): [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md), [PRODUCTION-VALIDATION.md](./PRODUCTION-VALIDATION.md)
+- Site provisioning: clone a website, domains, editor groups (SK-08.5): [SITE-PROVISIONING.md](./SITE-PROVISIONING.md)
+- Schema audit, removed and now-working fields, upgrade status (SK-10): [SCHEMA-AUDIT.md](./SCHEMA-AUDIT.md)
+- Advanced Design & Layout Engine (SK-08.4): [ADVANCED-DESIGN-SYSTEM.md](./ADVANCED-DESIGN-SYSTEM.md), semantic tokens [GLOBAL-STYLE-TOKENS.md](./GLOBAL-STYLE-TOKENS.md), recipe schema 2 [THEME-MIGRATION.md](./THEME-MIGRATION.md)
+- Docs: [THEME-ENGINE.md](./THEME-ENGINE.md), [THEME-INHERITANCE.md](./THEME-INHERITANCE.md), [BUTTON-STYLE-PRESETS.md](./BUTTON-STYLE-PRESETS.md). History (retired in 0.69): [THEME-PERSISTENCE.md](./THEME-PERSISTENCE.md), [THEME-ACTIVATION.md](./THEME-ACTIVATION.md), [THEME-VERSIONING.md](./THEME-VERSIONING.md), [THEME-IMPORT-EXPORT.md](./THEME-IMPORT-EXPORT.md), [THEME-CACHING.md](./THEME-CACHING.md)
+
+## Component contract
+
+- `IComponentDescriptor` + `IComponentRegistry` (single registry)
+- SK-05: `umbfy.component.text-section`
+- SK-06: Header, Navigation, Footer, Branding, Hero, Section, Columns, Button Group, Social Links, Breadcrumbs
+- Docs: [FOUNDATION-COMPONENTS.md](./FOUNDATION-COMPONENTS.md), [MARKETING-COMPONENTS.md](./MARKETING-COMPONENTS.md), [HERO.md](./HERO.md), [BUTTON-GROUP.md](./BUTTON-GROUP.md)
+- Parked for v2: [ROADMAP-V2.md](./ROADMAP-V2.md) (Hero ideas and follow-ups)
+
+## Installation approach
+
+1. Pack `UMBFY.Umbraco.StarterKit`
+2. Install the nupkg into a clean consumer host (see clean-install script)
+3. Umbraco discovers `StarterKitComposer` and loads App_Plugins
+
+## Version compatibility
+
+| Channel | Host pin | Package range |
+| --- | --- | --- |
+| 17 | 17.6.2 | `[17.0.0,19.0.0)` |
+| 18 | 18.1.1 (default) | `[17.0.0,19.0.0)` |
+
+Use repository `-p:UmbracoChannel=17|18` for host validation.
+
+## Testing
+
+```powershell
+dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests
+dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.ArchitectureTests
+dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Umbraco17.Tests
+.\scripts\Pack-Extension.ps1 -Name StarterKit
+.\scripts\Validate-Package.ps1 -Name StarterKit
+.\scripts\Validate-StarterKit-CleanInstall.ps1 -UmbracoMajor Both
+```
+
+## Roadmap
+
+IDs follow the CHANGELOG. Earlier versions of this table reused SK-08, SK-09 and SK-10 for plans that later
+shipped under other names; those plans are listed under their new IDs below.
+
+### Shipped
+
+| Phase | Version | Focus |
+| --- | --- | --- |
+| SK-00 – SK-00.1 | 0.1 | Foundation, architecture, clean Umbraco baseline and isolated validation |
+| SK-01 – SK-04 | 0.2 – 0.5 | Design system, theme engine, property editors, CSS and asset pipeline |
+| SK-05 – SK-07 | 0.6 – 0.8 | Component framework and Block Grid, global and foundation components, content and marketing components |
+| SK-07.5 – SK-07.6 | 0.9 – 0.12 | Site Builder (rendering, page types, layout blocks, site CSS) and Starter Sites (5 kits, importer, dashboard) |
+| SK-08.1 | 0.13 | Website Settings, multi-site and domains |
+| SK-08.2 | 0.14 | Menus, headers, footers, mega menus |
+| SK-08.3 | 0.15 | Theme Designer, themes as content |
+| SK-09 | 0.16 | Marketing: newsletter/CRM providers, consent-gated pixels, UTM |
+| SK-08.4.1 – SK-08.4.6 | 0.17 – 0.22 | Advanced design engine: tokens, header, menu, footer and component designers, motion |
+| SK-08.4.7 | 0.23 | Global Configuration, Page Layout, production validation |
+| SK-08.5 | 0.24 | Site provisioning: clone, domains, editor groups |
+| SK-10 | 0.25 | Install/upgrade hardening: schema audit, unused fields removed, upgrade status and **Run upgrade now** |
+| Audit close-out | 0.26 | 2026-10-11 audit P0/P1: docs, kit polish, accessibility pass, backoffice gallery automation ([AUDIT-TASKS](./AUDIT-TASKS-2026-10-11.md)) |
+| Core close-out | 0.27 | Footer logo for dark backgrounds, Navigation catalogue entry, stale docs, unattended audit screenshots |
+| SK-08.6 | 0.28 | Footer Builder: footers built from rows of blocks, "Start from this style" ([FOOTER-BUILDER.md](./FOOTER-BUILDER.md)) |
+| SK-08.7 | 0.29 | Header Builder: headers built from rows with start/centre/end zones, floating bars, phone menu from the blocks ([HEADER-BUILDER.md](./HEADER-BUILDER.md)) |
+| SK-08.8 | 0.30 | Website Header / Footer pickers (a Navigation node for every page) and a live Layout Preview above the Custom Layouts |
+| SK-08.9 | 0.31 | Header Search and Language Switcher blocks, Search Results page block, document type clean-up (folders, plain names, unused data types removed) |
+| SK-08.10 | 0.32 | One place to design headers and footers: Header/Footer nodes only, settings keep the Website Header/Footer pickers; automatic upgrade |
+| SK-08.11 | 0.33 | Global Defaults removed: each website's Site Settings are complete (Home picks them, pages override on the Layout tab); automatic upgrade |
+| SK-08.12 | 0.34 | Shared design editors: colour schemes with automatic AA text, typography semantics vs looks, background/button/card/grid editors, section overlap, unified settings tabs, component field review ([PROPERTY-EDITORS.md](./PROPERTY-EDITORS.md#shared-design-editor-framework-0340-sk-0812)) |
+| SK-08.13.1 | 0.35 | Feature item Design settings (per-item scheme, typography, Design & Motion, span) |
+| SK-08.13 | 0.36 | Statistics / Testimonials / Pricing plan item Design settings; catalogue field labels; Blank kit Expand polish ([QA-REPORT-0.36.0-COMPONENT-LIBRARY.md](./QA-REPORT-0.36.0-COMPONENT-LIBRARY.md)) |
+
+### Next
+
+| ID | Focus | Status |
+| --- | --- | --- |
+| SK-08.14 | Core polish: Privacy/Terms slug alignment, Related Content kit sample, Header Search seed, Theme vs Fallback Style clarity | Next |
+| SK-08-CORP | Corporate Starter Kit package (`UMBFY.Umbraco.StarterKit.Corporate`; contract exists) | Planned |
+| SK-11 | Pro package boundaries | Planned |
+| SK-12 | Enterprise package boundaries | Planned |
+| SK-13 | Marketplace / NuGet.org readiness | Planned |
+| SK-14 – SK-15 | Production hardening, release acceptance | Planned |
+| SK-UX-1 | Design Studio / Component Explorer | Deferred |
+| SK-UX-2 | Analytics dispatch runtime (consent-gated) | Not started |
+
+"Theme preview & variants" (the old SK-09 plan) shipped across SK-08.3 – SK-08.4: Theme Designer previews, and
+variants for every component. "Installation / upgrade hardening" (the old SK-10 plan) shipped in 0.23 (upgrade
+gate) and 0.25 (schema audit and upgrade status). Nothing from it remains open.

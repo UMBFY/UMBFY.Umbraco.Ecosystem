@@ -48,6 +48,7 @@ dotnet user-secrets set "Umbraco:CMS:Unattended:UnattendedUserPassword" "<local-
 | `UMBFY.Umbraco.Collaboration` | UMBFY Collaboration for Umbraco | `src/Extensions/Collaboration` | [package README](src/Extensions/Collaboration/README.md) |
 | `UMBFY.Umbraco.ContentGuard` | UMBFY Content Guard | `src/Extensions/ContentGuard` | [package README](src/Extensions/ContentGuard/README.md) |
 | `UMBFY.Umbraco.EnvironmentManager` | UMBFY Environment Manager | `src/Extensions/EnvironmentManager` | [package README](src/Extensions/EnvironmentManager/README.md) |
+| `UMBFY.Umbraco.StarterKit` | UMBFY Starter Kit for Umbraco | `src/Extensions/StarterKit` | [docs/packages/StarterKit](docs/packages/StarterKit/README.md) |
 
 Package index and install guidance: [docs/packages/README.md](docs/packages/README.md).
 

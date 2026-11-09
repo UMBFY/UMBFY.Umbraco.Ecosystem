@@ -907,3 +907,65 @@ p { margin: 0 0 1rem; color: var(--umbfy-muted); }
     padding-inline: 1rem;
   }
 }
+
+/* Plan features (packages that license features per plan) */
+.plan-scope {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+  color: var(--umbfy-accent-deep);
+}
+
+.plan-includes {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.92rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.compare-table th[scope="row"] {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  color: var(--umbfy-ink);
+}
+
+.compare-table .compare-plan,
+.compare-table .compare-cell {
+  text-align: center;
+  width: 9rem;
+}
+
+.compare-table .compare-group th {
+  background: var(--umbfy-surface);
+  color: var(--umbfy-muted);
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+
+.compare-note {
+  display: block;
+  color: var(--umbfy-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.cap-yes {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--umbfy-ok-soft);
+  color: var(--umbfy-ok);
+  font-weight: 700;
+}
+
+.cap-no {
+  color: var(--umbfy-muted);
+}

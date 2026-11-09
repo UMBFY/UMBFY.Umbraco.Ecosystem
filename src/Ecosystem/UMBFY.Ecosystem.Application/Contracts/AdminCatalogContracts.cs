@@ -96,6 +96,12 @@ public sealed class AdminPlanDetailDto
 
     public IReadOnlyList<string> Features { get; init; } = [];
 
+    /// <summary>Feature keys the plan includes, or null when it licenses the whole package.</summary>
+    public IReadOnlyList<string>? Capabilities { get; init; }
+
+    /// <summary>The features the product's package can licence (empty when the package publishes no catalogue).</summary>
+    public IReadOnlyList<AdminCapabilityOptionDto> CapabilityCatalog { get; init; } = [];
+
     public IReadOnlyList<AdminPriceSummaryDto> Prices { get; init; } = [];
 
     public DateTimeOffset CreatedUtc { get; init; }
@@ -206,6 +212,31 @@ public sealed class UpdateAdminPlanRequest
     public bool RequiresManualProvisioning { get; init; }
 
     public IReadOnlyList<string>? Features { get; init; }
+}
+
+/// <summary>Which features a plan includes.</summary>
+public sealed class UpdateAdminPlanCapabilitiesRequest
+{
+    /// <summary>False: the plan licenses the whole package. True: only <see cref="Capabilities"/>.</summary>
+    public bool Restrict { get; init; }
+
+    public IReadOnlyList<string>? Capabilities { get; init; }
+}
+
+/// <summary>A feature a package can licence, as shown in the plan editor.</summary>
+public sealed class AdminCapabilityOptionDto
+{
+    public required string Key { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string Group { get; init; }
+
+    /// <summary>Always included by the package; shown ticked and cannot be removed.</summary>
+    public bool Core { get; init; }
+
+    /// <summary>Other features this one uses (a starter kit's blocks and looks), so a plan can include them too.</summary>
+    public IReadOnlyList<string> Requires { get; init; } = [];
 }
 
 public sealed class CreateAdminPriceRequest

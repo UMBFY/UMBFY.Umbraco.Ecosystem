@@ -5,6 +5,7 @@ using UMBFY.Umbraco.EnvironmentManager;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.MediaOrder;
 using UMBFY.Umbraco.Shared;
+using UMBFY.Umbraco.StarterKit;
 using Umbraco.Cms.Core.Composing;
 
 namespace UMBFY.Umbraco.Web;
@@ -25,7 +26,8 @@ public sealed class ValidationHostMarker
         IMediaOrderModule mediaOrder,
         ICollaborationModule collaboration,
         IContentGuardModule contentGuard,
-        IEnvironmentManagerModule environmentManager)
+        IEnvironmentManagerModule environmentManager,
+        IStarterKitModule starterKit)
     {
         HostName = Ensure.NotEmpty(ecosystem.Name, nameof(ecosystem.Name));
         HubPackageId = Ensure.NotEmpty(hub.PackageId, nameof(hub.PackageId));
@@ -33,6 +35,7 @@ public sealed class ValidationHostMarker
         CollaborationPackageId = Ensure.NotEmpty(collaboration.PackageId, nameof(collaboration.PackageId));
         ContentGuardPackageId = Ensure.NotEmpty(contentGuard.PackageId, nameof(contentGuard.PackageId));
         EnvironmentManagerPackageId = Ensure.NotEmpty(environmentManager.PackageId, nameof(environmentManager.PackageId));
+        StarterKitPackageId = Ensure.NotEmpty(starterKit.PackageId, nameof(starterKit.PackageId));
     }
 
     public string HostName { get; }
@@ -46,4 +49,6 @@ public sealed class ValidationHostMarker
     public string ContentGuardPackageId { get; }
 
     public string EnvironmentManagerPackageId { get; }
+
+    public string StarterKitPackageId { get; }
 }

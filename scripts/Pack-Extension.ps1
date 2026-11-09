@@ -89,12 +89,12 @@ elseif ($nupkg.Name -notlike "$expectedPackageId.*.nupkg") {
     throw "Expected package id prefix '$expectedPackageId' but got '$($nupkg.Name)'."
 }
 
-# ProjectReferences pack as exact Shared versions; rewrite to the compatible public range.
+# ProjectReferences pack as minimum versions; rewrite Shared and Hub to the compatible public ranges.
 if (-not $isShared) {
-    $range = '[1.0.0,2.0.0)'
     Invoke-Native -FilePath 'python3' -ArgumentList @(
         (Join-Path $repo 'scripts/rewrite-nupkg-shared-range.py'),
-        $range,
+        '--dep', "UMBFY.Umbraco.Hub=$UmbfyHubDependencyRange",
+        $UmbfySharedDependencyRange,
         $nupkg.FullName
     ) -WorkingDirectory $repo
 }

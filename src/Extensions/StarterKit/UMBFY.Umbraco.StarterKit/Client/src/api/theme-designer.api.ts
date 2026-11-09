@@ -1,0 +1,89 @@
+import type { DesignScheme } from "./design.api.js";
+import { starterKitFetch, type StarterKitAuthConfigProvider } from "./starter-kit.api.js";
+import type { ThemeRecipe } from "../shared/theme-designer.js";
+
+export interface ThemeDesignerPreset {
+  id: string;
+  name: string;
+  description: string;
+  recipe: ThemeRecipe;
+}
+
+export interface ThemeDesignerFont {
+  id: string;
+  name: string;
+  source: "system" | "google" | "custom";
+  category: "sans" | "serif" | "display" | "mono";
+  stack: string;
+}
+
+export interface ThemeDesignerSite {
+  name: string;
+  ownsTheme: boolean;
+  logoUrl?: string | null;
+  pages: Array<{ name: string; url: string }>;
+}
+
+export interface ThemeDesignerOptions {
+  presets: ThemeDesignerPreset[];
+  fonts: ThemeDesignerFont[];
+  lockablePanels: string[];
+  canManageLocks: boolean;
+  sites: ThemeDesignerSite[];
+}
+
+export interface ThemeDesignerContrast {
+  id: string;
+  label: string;
+  foreground: string;
+  background: string;
+  ratio: number;
+  required: number;
+  passes: boolean;
+  blocking: boolean;
+  field?: string | null;
+  suggestion?: string | null;
+}
+
+export interface ThemeDesignerPreview {
+  token: string;
+  queryKey: string;
+  css: string;
+  fontsHref?: string | null;
+  contrast: ThemeDesignerContrast[];
+  /** SK-08.12: the theme's colour schemes with their readability checks. */
+  schemes?: DesignScheme[];
+  /** 0.71: theme colours the header and footer text fields offer (token id, name, value in this theme). */
+  colors?: ThemeColorChoice[];
+  /** 0.71: what each optional brand colour field is when left on Auto (field → hex). */
+  auto?: Record<string, string>;
+}
+
+export interface ThemeColorChoice {
+  id: string;
+  name: string;
+  value: string;
+}
+
+export function fetchThemeDesignerOptions(
+  getConfig: StarterKitAuthConfigProvider,
+  themeKey: string | undefined,
+  signal?: AbortSignal,
+): Promise<ThemeDesignerOptions> {
+  const query = themeKey ? `?themeKey=${encodeURIComponent(themeKey)}` : "";
+  return starterKitFetch<ThemeDesignerOptions>(getConfig, `theme-designer/options${query}`, { signal });
+}
+
+export function requestThemePreview(
+  getConfig: StarterKitAuthConfigProvider,
+  recipe: ThemeRecipe,
+  themeKey: string | undefined,
+  token: string | undefined,
+  signal?: AbortSignal,
+): Promise<ThemeDesignerPreview> {
+  return starterKitFetch<ThemeDesignerPreview>(getConfig, "theme-designer/preview", {
+    method: "POST",
+    body: JSON.stringify({ recipe, themeKey: themeKey ?? null, token: token ?? null }),
+    signal,
+  });
+}

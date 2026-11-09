@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using UMBFY.Ecosystem.Application.Abstractions;
@@ -12,6 +13,12 @@ namespace UMBFY.Ecosystem.Infrastructure.Services;
 
 public sealed class RefundService : IRefundService
 {
+    /// <summary>
+    /// Serializes refund creation per payment within a process. SQLite deferred transactions
+    /// alone do not reliably prevent concurrent pending reservations on the same payment.
+    /// </summary>
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> PaymentGates = new();
+
     private readonly EcosystemDbContext _db;
     private readonly PaymentProviderFactory _paymentProviders;
     private readonly IAdminAuditService _audit;
@@ -46,6 +53,33 @@ public sealed class RefundService : IRefundService
             reason = reason[..512];
         }
 
+        SemaphoreSlim gate = PaymentGates.GetOrAdd(paymentId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await CreateRefundCoreAsync(
+                    operatorId,
+                    operatorEmail,
+                    paymentId,
+                    request.AmountMinor,
+                    reason,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<AdminRefundSummaryDto> CreateRefundCoreAsync(
+        Guid operatorId,
+        string operatorEmail,
+        Guid paymentId,
+        long amountMinor,
+        string reason,
+        CancellationToken cancellationToken)
+    {
         // Stable RefundId is chosen once per logical operation (or reused on recovery).
         // It must never be regenerated inside an EF execution-strategy retry delegate.
         Guid refundId = Guid.NewGuid();
@@ -78,7 +112,7 @@ public sealed class RefundService : IRefundService
                 .Where(x =>
                     x.PaymentId == paymentId
                     && x.Status == RefundStatus.Pending
-                    && x.AmountMinor == request.AmountMinor
+                    && x.AmountMinor == amountMinor
                     && x.Reason == reason
                     && x.RequestedByOperatorId == operatorId)
                 .ToListAsync(cancellationToken)
@@ -99,8 +133,13 @@ public sealed class RefundService : IRefundService
                     reason);
             }
 
-            long refundable = payment.AmountMinor - payment.AmountRefundedMinor;
-            Money.ValidateRefundable(request.AmountMinor, refundable);
+            // Pending rows reserve refundable balance until they succeed or fail.
+            long pendingReserved = await _db.Refunds
+                .Where(x => x.PaymentId == paymentId && x.Status == RefundStatus.Pending)
+                .SumAsync(x => (long?)x.AmountMinor, cancellationToken)
+                .ConfigureAwait(false) ?? 0L;
+            long refundable = payment.AmountMinor - payment.AmountRefundedMinor - pendingReserved;
+            Money.ValidateRefundable(amountMinor, refundable);
 
             DateTimeOffset now = DateTimeOffset.UtcNow;
             var refund = new Refund
@@ -110,7 +149,7 @@ public sealed class RefundService : IRefundService
                 PaymentId = payment.Id,
                 InvoiceId = payment.InvoiceId,
                 Provider = payment.Provider,
-                AmountMinor = request.AmountMinor,
+                AmountMinor = amountMinor,
                 Currency = payment.Currency,
                 Reason = reason,
                 Status = RefundStatus.Pending,
@@ -120,6 +159,7 @@ public sealed class RefundService : IRefundService
                 UpdatedUtc = now,
             };
             _db.Refunds.Add(refund);
+            payment.UpdatedUtc = now;
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -127,7 +167,7 @@ public sealed class RefundService : IRefundService
                 refundId,
                 payment.Id,
                 payment.ProviderPaymentReference!,
-                request.AmountMinor,
+                amountMinor,
                 payment.Currency,
                 reason);
         }).ConfigureAwait(false);

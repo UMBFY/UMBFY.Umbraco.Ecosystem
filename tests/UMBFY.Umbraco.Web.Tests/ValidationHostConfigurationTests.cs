@@ -140,10 +140,13 @@ public sealed class ValidationHostConfigurationTests
     }
 
     [Fact]
-    public void WebProject_KeepsCleanUnlessTheTestBuildOptsOut()
+    public void WebProject_UsesUmbfyStarterKitInsteadOfThirdPartyClean()
     {
+        // SK-00.1: the validation host starts from a clean Umbraco baseline with the UMBFY Starter Kit; the
+        // third-party "Clean" starter kit is not referenced (its schema/templates would collide with the kit's).
         string project = File.ReadAllText(Path.Combine(FindRepoRoot(), "src", "Platform", "UMBFY.Umbraco.Web", "UMBFY.Umbraco.Web.csproj"));
-        Assert.Contains("PackageReference Include=\"Clean\" Condition=\"'$(IncludeCleanStarterKit)' != 'false'\"", project, StringComparison.Ordinal);
+        Assert.DoesNotContain("PackageReference Include=\"Clean\"", project, StringComparison.Ordinal);
+        Assert.Contains(@"Extensions\StarterKit\UMBFY.Umbraco.StarterKit\UMBFY.Umbraco.StarterKit.csproj", project, StringComparison.Ordinal);
     }
 
     [Fact]

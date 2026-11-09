@@ -394,10 +394,10 @@ try {
         }
         $bootstrapDetail = [string]($(if ($bootstrapExecuteProof.detail) { $bootstrapExecuteProof.detail } else { $bootstrapExecuteProof.Detail }))
         if (-not ($bootstrapExecuteProof.succeeded -or $bootstrapExecuteProof.Succeeded)) {
-            # Clean starter kit installs managed schema that exceeds BootstrapNearZeroManagedItemThreshold.
-            # Record CONDITIONAL rather than failing the entire ENV-15 live gate.
+            # Host B may already contain managed schema (legacy Clean residues or seeded content)
+            # that exceeds BootstrapNearZeroManagedItemThreshold. Record CONDITIONAL rather than failing ENV-15.
             if ($bootstrapDetail -match 'already contains managed schema|not a bootstrap candidate') {
-                Write-Host "BOOTSTRAP EXECUTE: CONDITIONAL (Clean starter kit schema on Host B). $bootstrapDetail" -ForegroundColor Yellow
+                Write-Host "BOOTSTRAP EXECUTE: CONDITIONAL (managed schema on Host B). $bootstrapDetail" -ForegroundColor Yellow
                 $bootstrapExecuteProof | Add-Member -NotePropertyName conditionalStarterKit -NotePropertyValue $true -Force
             }
             else {

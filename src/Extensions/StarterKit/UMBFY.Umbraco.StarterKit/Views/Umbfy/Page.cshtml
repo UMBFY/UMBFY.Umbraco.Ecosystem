@@ -1,0 +1,26 @@
+@* UMBFY Site Builder page. Renders the page's "blocks" Block Grid through UMBFY components.
+   Copy to your site at the same path to customise. *@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage
+@using UMBFY.Umbraco.StarterKit.SiteBuilder.Published
+@{
+    Layout = UMBFY.Umbraco.StarterKit.SiteBuilder.Web.UmbfyViews.Layout;
+    var site = await Html.UmbfySiteAsync();
+    var blocks = await Html.UmbfyBlocksAsync(Model);
+    var hasBlocks = !string.IsNullOrWhiteSpace(blocks.ToString());
+}
+@if (!Model.UmbfyStartsWithHero())
+{
+    @* Pages that do not open with a Hero get a simple, visible page title (and the page's h1). *@
+    <header class="umbfy-page-header">
+        <div class="umbfy-container">
+            <h1 class="umbfy-page-header__title">@PublishedContentCompat.DisplayName(Model)</h1>
+        </div>
+    </header>
+}
+@blocks
+@if (!hasBlocks && site.Render.IsPreview)
+{
+    <div class="umbfy-container">
+        <div class="umbfy-preview-note" role="note">This page has no content yet. Open the page in the backoffice and add sections or blocks under “Page Content”.</div>
+    </div>
+}

@@ -1,0 +1,38 @@
+---
+name: pkg-environment-manager
+description: Working on UMBFY.Umbraco.EnvironmentManager (src/Extensions/EnvironmentManager): environment registry and connectivity, schema snapshots, compare/drift, dependency impact, promotion planning/approval/execution/verification, recovery, bootstrap, cluster awareness, licensing editions. Use for any change there, especially anything that mutates schema or talks to a remote environment.
+---
+
+# Environment Manager
+
+Compare → Plan → Approve → Execute → Verify (→ Recover) for Umbraco **schema** (document/element/data types,
+templates, dictionary, languages) across Local/Dev/Staging/Production. Version `1.0.0-rc.1`. Docs:
+`src/Extensions/EnvironmentManager/docs/` (`ARCHITECTURE.md`, `security.md`, `licensing.md`, `ENV-00..14.md`).
+
+## Structure (`UMBFY.Umbraco.EnvironmentManager/`)
+
+`Domain/` (Environments, Connection, Snapshots, Comparison, Drift, Dependencies, Impact, Planning, Approval,
+Execution, Verification, Recovery, Bootstrap, Cluster, …) · `Contracts/` · `Persistence/` · `Security/` ·
+`Remote/` (`HttpRemoteEnvironmentClient`) · `Safety/` · `Mutations/` (`LocalUmbracoSchemaMutationAdapter`) ·
+`Services/` · `Api/` (+ `Api/Remote/` protocol) · `Licensing/` · Hub integration folders · `Client/`.
+
+## Invariants (security-critical)
+
+- **Deny by default.** `IRemoteMutationGateway` has one implementation, `DenyRemoteMutationGateway`. Mutation happens
+  only through the local adapter after every gate passes: immutable plan, approval, eligibility, revalidation,
+  lock/fence, supported mutation matrix.
+- Environment identity is the **local GUID**; endpoint URLs are mutable references, never identity. Remote logical
+  identity is separate and used for mismatch detection. `EnvironmentType.Production` is explicit and gets extra safeguards.
+- Outbound credentials are Data Protection–protected (`umbfyEnvironmentManagerCredentials`); never logged or returned.
+- No content/media sync, no binary deployment, no database restore (non-goals).
+- Licensing: Free capabilities work without Hub; paid ones need a valid RS256 licence or a Hub licence with a mapped
+  edition. Site counting uses **logical environments**, not nodes. Test public key (`env14-public-test.pem`) is
+  trusted only outside Production (`EnvironmentManagerTrustedKeys`).
+- Multi-node aware: work that must run once uses the cluster/lock mechanisms, never "first node wins" assumptions.
+
+## Tests
+
+`src/Extensions/EnvironmentManager/tests/UMBFY.Umbraco.EnvironmentManager.Tests`, `.Umbraco17.Tests`, `.ArchitectureTests`, the
+Docker two-environment harness `tests/EnvironmentManager/Docker` (test-only), and scripts
+`Validate-EnvironmentManager-{CleanInstall,Live,Production}.ps1`. Any new mutation type needs: matrix entry, plan
+validation, execution, independent verification, recovery assessment, and tests for each gate refusing.

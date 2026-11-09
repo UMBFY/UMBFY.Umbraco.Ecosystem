@@ -17,7 +17,7 @@
 {
     <div class="error-banner">@Model.ErrorMessage</div>
 }
-else if (Model.Item is not null)
+@if (Model.Item is not null)
 {
     var plan = Model.Item;
     <div class="panel">
@@ -52,6 +52,79 @@ else if (Model.Item is not null)
                     </form>
                 }
             </div>
+        }
+    </div>
+
+    <div class="panel">
+        <h2>Features included</h2>
+        <p class="muted">
+            What installations licensed on this plan can use. The package enforces it: features outside the plan are not
+            offered to editors and are hidden on the website. Changes reach installations the next time they refresh their licences.
+        </p>
+        @{
+            bool restricted = plan.Capabilities is not null;
+            var chosen = new HashSet<string>(plan.Capabilities ?? [], StringComparer.OrdinalIgnoreCase);
+        }
+        @if (AdminSession.CanMutateFinance && !string.Equals(plan.Status, "Retired", StringComparison.OrdinalIgnoreCase))
+        {
+            <form method="post" asp-page-handler="Capabilities" class="form-stack">
+                @Html.AntiForgeryToken()
+                <fieldset class="capability-mode">
+                    <legend class="visually-hidden">Which features</legend>
+                    <label><input type="radio" name="CapabilityMode" value="all" checked="@(!restricted)" /> Every feature of the product</label>
+                    <label><input type="radio" name="CapabilityMode" value="selected" checked="@restricted" /> Only the features ticked below</label>
+                </fieldset>
+                @if (plan.CapabilityCatalog.Count > 0)
+                {
+                    <div class="capability-groups">
+                        @foreach (var group in plan.CapabilityCatalog.GroupBy(c => c.Group))
+                        {
+                            <fieldset class="capability-group">
+                                <legend>@group.Key</legend>
+                                @foreach (var capability in group)
+                                {
+                                    <label class="capability">
+                                        @if (capability.Core)
+                                        {
+                                            <input type="checkbox" checked disabled /> <span>@capability.Name <span class="capability-note">always included</span></span>
+                                        }
+                                        else
+                                        {
+                                            <input type="checkbox" name="SelectedCapabilities" value="@capability.Key" checked="@chosen.Contains(capability.Key)" data-name="@capability.Name" data-requires="@(capability.Requires.Count > 0 ? string.Join(' ', capability.Requires) : null)" /> @capability.Name
+                                        }
+                                    </label>
+                                }
+                            </fieldset>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="form-field">
+                        <label for="CapabilityText">Feature keys (one per line)</label>
+                        <textarea id="CapabilityText" name="CapabilityText" class="form-control" rows="6">@string.Join("\n", plan.Capabilities ?? [])</textarea>
+                    </div>
+                }
+                <div class="capability-warning" data-kit-warning hidden role="status">
+                    <p data-kit-warning-text></p>
+                    <button type="button" class="btn btn-secondary" data-kit-complete>Add what the kits need</button>
+                </div>
+                <div class="toolbar"><button type="submit" class="btn btn-primary">Save features</button></div>
+            </form>
+            <script src="~/js/plan-features.js" asp-append-version="true"></script>
+        }
+        else if (!restricted)
+        {
+            <p>Every feature of the product.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var key in plan.Capabilities!)
+                {
+                    <li>@(plan.CapabilityCatalog.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase))?.Name ?? key)</li>
+                }
+            </ul>
         }
     </div>
 

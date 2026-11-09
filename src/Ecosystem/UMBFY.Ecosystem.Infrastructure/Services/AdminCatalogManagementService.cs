@@ -1,3 +1,4 @@
+using UMBFY.Ecosystem.Application.Catalog;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -357,6 +358,42 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
                 operatorId,
                 operatorEmail,
                 "PlanUpdated",
+                "ProductPlan",
+                plan.Id,
+                AdminAuditOutcome.Succeeded,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return (await GetPlanAsync(plan.Id, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    public async Task<AdminPlanDetailDto> UpdatePlanCapabilitiesAsync(
+        Guid operatorId,
+        string operatorEmail,
+        Guid planId,
+        UpdateAdminPlanCapabilitiesRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ProductPlan plan = await _db.ProductPlans.FirstOrDefaultAsync(x => x.Id == planId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Plan not found.");
+        if (plan.Status == ProductPlanStatus.Retired)
+        {
+            throw new InvalidOperationException("Retired plans cannot be edited.");
+        }
+
+        Product? product = await _db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.Id == plan.ProductId, cancellationToken)
+            .ConfigureAwait(false);
+        plan.CapabilitiesJson = request.Restrict
+            ? SerializeCapabilities(request.Capabilities, PackageCapabilityCatalog.For(product?.PackageId))
+            : null;
+        plan.UpdatedUtc = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await AuditAsync(
+                operatorId,
+                operatorEmail,
+                "PlanCapabilitiesUpdated",
                 "ProductPlan",
                 plan.Id,
                 AdminAuditOutcome.Succeeded,
@@ -1076,6 +1113,8 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         Status = ResolvePlanStatus(plan),
         RequiresManualProvisioning = plan.RequiresManualProvisioning,
         Features = DeserializeFeatures(plan.FeaturesJson),
+        Capabilities = DeserializeCapabilities(plan.CapabilitiesJson),
+        CapabilityCatalog = PackageCapabilityCatalog.For(product?.PackageId),
         Prices = prices.Select(p => MapPrice(p, plan.ProductId, mappings.GetValueOrDefault(p.Id))).ToList(),
         CreatedUtc = plan.CreatedUtc,
         UpdatedUtc = plan.UpdatedUtc,
@@ -1238,6 +1277,53 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
             .Take(32)
             .ToList();
         return cleaned.Count == 0 ? null : JsonSerializer.Serialize(cleaned);
+    }
+
+    /// <summary>
+    /// The plan's feature keys as JSON. With a package catalogue only its keys are accepted (Basics are always on, so
+    /// they are not stored); without one, any key is kept as typed.
+    /// </summary>
+    internal static string SerializeCapabilities(IReadOnlyList<string>? capabilities, IReadOnlyList<AdminCapabilityOptionDto> catalog)
+    {
+        List<string> keys = (capabilities ?? [])
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (catalog.Count > 0)
+        {
+            string[] unknown = keys.Where(k => !catalog.Any(c => string.Equals(c.Key, k, StringComparison.OrdinalIgnoreCase))).ToArray();
+            if (unknown.Length > 0)
+            {
+                throw new ArgumentException("Unknown feature(s) for this product: " + string.Join(", ", unknown) + ".");
+            }
+
+            keys = catalog.Where(c => !c.Core && keys.Contains(c.Key, StringComparer.OrdinalIgnoreCase)).Select(c => c.Key).ToList();
+        }
+
+        if (keys.Count > 500)
+        {
+            throw new ArgumentException("A plan can include at most 500 features.");
+        }
+
+        return JsonSerializer.Serialize(keys);
+    }
+
+    internal static IReadOnlyList<string>? DeserializeCapabilities(string? json)
+    {
+        if (json is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 
     private static IReadOnlyList<string> DeserializeFeatures(string? json)
