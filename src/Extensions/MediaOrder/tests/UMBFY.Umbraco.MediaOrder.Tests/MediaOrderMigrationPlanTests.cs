@@ -13,7 +13,7 @@ public sealed class MediaOrderMigrationPlanTests
     {
         var plan = new MediaOrderPackageMigrationPlan();
         Assert.Equal(MediaOrderConstants.PackageId, plan.PackageId);
-        Assert.Equal("media-order-v2-tables", plan.FinalState);
+        Assert.Equal("media-order-v2-path-scope-import", plan.FinalState);
     }
 
     [Fact]

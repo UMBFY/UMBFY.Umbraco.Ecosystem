@@ -64,7 +64,8 @@ public sealed class MediaOrderSchemaInitializer : IMediaOrderSchemaInitializer
 
             var plan = new MigrationPlan(MigrationPlanName);
             plan.From(string.Empty)
-                .To<CreateMediaOrderV2Tables>("media-order-v2-tables");
+                .To<CreateMediaOrderV2Tables>("media-order-v2-tables")
+                .To<AddMediaOrderPathScopeAndImport>("media-order-v2-path-scope-import");
 
             var upgrader = new Upgrader(plan);
             await upgrader

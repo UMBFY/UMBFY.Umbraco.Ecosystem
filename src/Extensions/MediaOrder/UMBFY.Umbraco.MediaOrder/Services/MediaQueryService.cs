@@ -54,8 +54,20 @@ public sealed class MediaQueryService : IMediaQueryService
         int take = Math.Clamp(request.Take <= 0 ? _options.MaxPageSize : request.Take, 1, _options.MaxPageSize);
         int skip = Math.Max(0, request.Skip);
 
-        if (!await AuthorizeScopeAsync(user, request.FolderKey, cancellationToken).ConfigureAwait(false))
+        // Scope in SQL: start nodes, recycle bin and the requested folder. Totals then match what the user can open.
+        MediaAccessScope scope = _authorization.GetScope(user);
+        if (scope.IsEmpty)
             return WithPaging(Empty, skip, take);
+
+        string? folderPath = null;
+        if (request.FolderKey is { } folderKey && folderKey != Guid.Empty)
+        {
+            folderPath = _authorization.GetPath(folderKey);
+            bool folderVisible = folderPath is not null
+                && (scope.Contains(folderPath) || scope.StartNodePaths.Any(p => p.StartsWith(folderPath + ",", StringComparison.Ordinal)));
+            if (!folderVisible)
+                return WithPaging(Empty, skip, take);
+        }
 
         string smartCollection = request.SmartCollection?.Trim() ?? string.Empty;
 
@@ -70,7 +82,7 @@ public sealed class MediaQueryService : IMediaQueryService
             if (!_options.ContentGuardIntegrationEnabled || !_usageAdapter.IsAvailable)
                 return WithPaging(Empty, skip, take);
 
-            restrictToUnused = await ResolveUnusedKeysAsync(user, request, cancellationToken).ConfigureAwait(false);
+            restrictToUnused = await ResolveUnusedKeysAsync(scope, folderPath, request, cancellationToken).ConfigureAwait(false);
             if (restrictToUnused.Count == 0)
                 return WithPaging(Empty, skip, take);
         }
@@ -86,21 +98,13 @@ public sealed class MediaQueryService : IMediaQueryService
                 .ConfigureAwait(false);
         }
 
-        MediaMetadataQuery query = BuildQuery(request, smartCollection, skip, take, favoritesOnly, favoriteKeys, restrictToUnused);
+        MediaMetadataQuery query = BuildQuery(request, scope, folderPath, smartCollection, skip, take, favoritesOnly, favoriteKeys, restrictToUnused);
 
         (IReadOnlyList<MediaMetadataIndexDto> items, long total) =
             await _metadataStore.QueryAsync(query, cancellationToken).ConfigureAwait(false);
 
-        // Per-item authorization keeps parity with the native media list view (post-paging filter).
-        IReadOnlyList<Guid> authorizedKeys = await _authorization
-            .FilterAuthorizedMediaKeysAsync(user, items.Select(i => i.MediaKey), cancellationToken)
-            .ConfigureAwait(false);
-        var authorizedSet = authorizedKeys.ToHashSet();
-
         HashSet<Guid> favoriteSet = favoriteKeys?.ToHashSet() ?? [];
-
         var resultItems = items
-            .Where(i => authorizedSet.Contains(i.MediaKey))
             .Select(i => Map(i, favoriteSet.Contains(i.MediaKey)))
             .ToArray();
 
@@ -113,16 +117,9 @@ public sealed class MediaQueryService : IMediaQueryService
         };
     }
 
-    private async Task<bool> AuthorizeScopeAsync(IUser user, Guid? folderKey, CancellationToken cancellationToken)
-    {
-        if (folderKey.HasValue && folderKey.Value != Guid.Empty)
-            return await _authorization.CanAccessMediaAsync(user, folderKey.Value, cancellationToken).ConfigureAwait(false);
-
-        return await _authorization.CanAccessRootAsync(user, cancellationToken).ConfigureAwait(false);
-    }
-
     private async Task<IReadOnlyCollection<Guid>> ResolveUnusedKeysAsync(
-        IUser user,
+        MediaAccessScope scope,
+        string? folderPath,
         MediaQueryRequest request,
         CancellationToken cancellationToken)
     {
@@ -130,6 +127,8 @@ public sealed class MediaQueryService : IMediaQueryService
         // adapter which are unreferenced. This avoids pulling the whole library into memory.
         var candidateQuery = BuildQuery(
             request,
+            scope,
+            folderPath,
             smartCollection: string.Empty,
             skip: 0,
             take: Math.Max(_options.MaxPageSize, 500),
@@ -150,6 +149,8 @@ public sealed class MediaQueryService : IMediaQueryService
 
     private MediaMetadataQuery BuildQuery(
         MediaQueryRequest request,
+        MediaAccessScope scope,
+        string? folderPath,
         string smartCollection,
         int skip,
         int take,
@@ -167,22 +168,36 @@ public sealed class MediaQueryService : IMediaQueryService
         long? minFileSize = request.MinFileSizeBytes;
         bool missingMetadataOnly = request.MissingMetadataOnly == true;
         bool exactDuplicatesOnly = request.ExactDuplicatesOnly == true;
+        bool indexFailedOnly = request.IndexFailedOnly == true;
 
-        // Smart collections layer deterministic sort/filter defaults on top of the explicit request.
+        // Smart collections layer deterministic filter rules and a default sort; an explicit sort from the editor wins.
+        bool explicitSort = MediaOrderSortField.IsAllowed(request.SortField);
         switch (smartCollection)
         {
             case MediaSmartCollection.RecentlyUploaded:
-                sortField = MediaOrderSortField.CreateDate;
-                sortDirection = MediaOrderSortDirection.Descending;
+                if (!explicitSort)
+                {
+                    sortField = MediaOrderSortField.CreateDate;
+                    sortDirection = MediaOrderSortDirection.Descending;
+                }
+
                 break;
             case MediaSmartCollection.RecentlyModified:
-                sortField = MediaOrderSortField.UpdateDate;
-                sortDirection = MediaOrderSortDirection.Descending;
+                if (!explicitSort)
+                {
+                    sortField = MediaOrderSortField.UpdateDate;
+                    sortDirection = MediaOrderSortDirection.Descending;
+                }
+
                 break;
             case MediaSmartCollection.LargeFiles:
                 minFileSize = Math.Max(minFileSize ?? 0, _options.LargeFileThresholdBytes);
-                sortField = MediaOrderSortField.FileSize;
-                sortDirection = MediaOrderSortDirection.Descending;
+                if (!explicitSort)
+                {
+                    sortField = MediaOrderSortField.FileSize;
+                    sortDirection = MediaOrderSortDirection.Descending;
+                }
+
                 break;
             case MediaSmartCollection.ExactDuplicates:
                 exactDuplicatesOnly = true;
@@ -190,10 +205,17 @@ public sealed class MediaQueryService : IMediaQueryService
             case MediaSmartCollection.MissingMetadata:
                 missingMetadataOnly = true;
                 break;
+            case MediaSmartCollection.IndexFailed:
+                indexFailedOnly = true;
+                break;
         }
 
         return new MediaMetadataQuery
         {
+            Scope = scope,
+            DescendantOfPath = request.IncludeDescendants ? folderPath : null,
+            ImportOperationKey = request.ImportOperationKey,
+            IndexFailedOnly = indexFailedOnly ? true : null,
             ParentKey = request.FolderKey,
             IncludeDescendants = request.IncludeDescendants,
             Search = request.Search,

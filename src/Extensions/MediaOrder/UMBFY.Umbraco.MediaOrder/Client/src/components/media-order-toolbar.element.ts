@@ -1,4 +1,5 @@
-import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, property, state } from "@umbraco-cms/backoffice/external/lit";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import type { UmbMediaCollectionFilterModel } from "@umbraco-cms/backoffice/media";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { createAuthConfigLoader } from "../api/auth.js";
@@ -13,7 +14,9 @@ import {
   type MediaAspectRatio,
   type MediaFilterState,
 } from "../filtering/media-filter.model.js";
+import { UMBFY_FOLDER_IMPORT_MODAL, UMBFY_SAVE_SEARCH_MODAL } from "../modals/tokens.js";
 import { getSortOptionLabel } from "../sorting/media-sort.defaults.js";
+import { COLLECTIONS_VIEW_PATH, navigateTo, openCollectionsWith } from "../utils/navigation.js";
 import {
   applyCollectionSort,
   canSortByField,
@@ -44,6 +47,10 @@ import type {
  */
 @customElement("umbfy-media-order-toolbar")
 export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
+  /** Folder currently shown in Browse (null = Media root); the default destination for folder import. */
+  @property({ attribute: false })
+  folderKey: string | null = null;
+
   @state()
   private _configuration?: MediaOrderConfiguration;
 
@@ -272,12 +279,13 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
   async #persistSavedSearch(name: string): Promise<boolean> {
     try {
       await createSavedSearch(this.#getAuth, name, JSON.stringify(toQueryRequest(this._filter)));
-      this._filterSavedMessage = `Saved “${name}”. Open Collections to run it.`;
+      this._filterSavedMessage = `Saved “${name}”. Find it in Collections → Saved searches.`;
       return true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to save search";
-      this._filterSavedMessage = message;
-      console.warn("[Media Order]", message);
+      this._filterSavedMessage =
+        (error as { status?: number }).status === 409
+          ? "A saved search with that name already exists."
+          : "The search could not be saved. Try again.";
       return false;
     }
   }
@@ -288,7 +296,12 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
       return;
     }
 
-    const name = window.prompt("Saved search name");
+    let name: string | undefined;
+    try {
+      name = (await umbOpenModal(this, UMBFY_SAVE_SEARCH_MODAL, { data: { suggestedName: chipLabels(this._filter).join(", ").slice(0, 100) } }))?.name;
+    } catch {
+      return; // Cancelled.
+    }
     if (!name?.trim()) {
       return;
     }
@@ -296,13 +309,19 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
     await this.#persistSavedSearch(name.trim());
   }
 
-  async #applyInCollections() {
+  /** Runs the current filters in Collections once, without creating a saved search. */
+  #applyInCollections() {
     if (isFilterEmpty(this._filter)) {
       this._filterSavedMessage = "Set at least one filter before applying.";
       return;
     }
 
-    await this.#persistSavedSearch("Browse filters");
+    const request = toQueryRequest(this._filter) as Record<string, unknown>;
+    if (this.folderKey) {
+      request.folderKey = this.folderKey;
+      request.includeDescendants = true;
+    }
+    openCollectionsWith(request, "Browse filters");
   }
 
   #toggleFavoritesOnly() {
@@ -310,10 +329,17 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
   }
 
   #openCollections() {
-    // Soft navigate to Media section Collections view (pathname from entrypoint meta).
-    const target = "#/section/media/view/umbfy-collections";
-    if (window.location.hash !== target) {
-      window.location.hash = target;
+    navigateTo(COLLECTIONS_VIEW_PATH);
+  }
+
+  async #importFolder() {
+    try {
+      const value = await umbOpenModal(this, UMBFY_FOLDER_IMPORT_MODAL, { data: { destinationKey: this.folderKey } });
+      if (value?.operationKey) {
+        openCollectionsWith({ importOperationKey: value.operationKey }, "Imported media");
+      }
+    } catch {
+      // Closed.
     }
   }
 
@@ -572,6 +598,15 @@ export class UmbfyMediaOrderToolbarElement extends UmbLitElement {
             @click=${() => this.#resetSort()}
           >
             Reset sort
+          </uui-button>
+          <uui-button
+            data-mark="button:import-folder"
+            look="secondary"
+            label="Import a folder into this location"
+            title="Import a folder into this location"
+            @click=${() => this.#importFolder()}
+          >
+            <uui-icon name="icon-folder"></uui-icon> Import folder
           </uui-button>
           <uui-button
             data-mark="button:open-collections"

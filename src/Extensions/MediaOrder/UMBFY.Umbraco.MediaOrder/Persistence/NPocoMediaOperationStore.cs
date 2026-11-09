@@ -24,7 +24,7 @@ public sealed class NPocoMediaOperationStore : IMediaOperationStore
         if (operation.StartedUtc == default)
             operation.StartedUtc = DateTime.UtcNow;
 
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         var db = scope.Database;
 
         db.Insert(operation);
@@ -82,7 +82,7 @@ public sealed class NPocoMediaOperationStore : IMediaOperationStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         var db = scope.Database;
 
         MediaOperationDto? dto = db.FirstOrDefault<MediaOperationDto>(
@@ -113,7 +113,7 @@ public sealed class NPocoMediaOperationStore : IMediaOperationStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         var db = scope.Database;
 
         MediaOperationItemDto? dto = db.FirstOrDefault<MediaOperationItemDto>(
@@ -136,7 +136,7 @@ public sealed class NPocoMediaOperationStore : IMediaOperationStore
     public Task<bool> RequestCancelAsync(Guid operationKey, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"UPDATE {MediaOrderPersistenceConstants.OperationTableName} SET cancelRequested = @0 WHERE operationKey = @1",
             true,

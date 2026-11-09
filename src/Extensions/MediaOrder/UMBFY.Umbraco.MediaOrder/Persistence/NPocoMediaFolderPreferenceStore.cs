@@ -28,7 +28,7 @@ public sealed class NPocoMediaFolderPreferenceStore : IMediaFolderPreferenceStor
     public Task<MediaFolderPreferenceDto> UpsertAsync(MediaFolderPreferenceDto dto, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         var db = scope.Database;
 
         MediaFolderPreferenceDto? existing = Find(db, dto.FolderKey, dto.UserKey);
@@ -55,7 +55,7 @@ public sealed class NPocoMediaFolderPreferenceStore : IMediaFolderPreferenceStor
     public Task<bool> DeleteAsync(Guid folderKey, Guid? userKey, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var scope = _scopeProvider.CreateScope();
+        using var scope = _scopeProvider.CreateWriteScope();
         int affected = userKey.HasValue
             ? scope.Database.Execute(
                 $"DELETE FROM {MediaOrderPersistenceConstants.FolderPreferenceTableName} WHERE folderKey = @0 AND userKey = @1",

@@ -6,15 +6,36 @@
 4. New feature flags default to **enabled**. Disable via `appsettings` or Hub configuration if needed:
    - `FolderPreferencesEnabled`, `AdvancedFiltersEnabled`, `FavoritesEnabled`, `SmartCollectionsEnabled`
    - `DuplicateDetectionEnabled`, `MetadataIndexingEnabled`, `InsightsEnabled`, `ContentGuardIntegrationEnabled`
-5. Metadata hashing runs asynchronously after save/move; browsing does not block on hashing.
-6. Optional: tune `MaxBatchSize`, `HashingConcurrency`, `IndexBatchSize`, `LargeFileThresholdBytes`.
+5. Saves and moves only write metadata. SHA-256 hashing, the initial backfill of existing media, stale-row cleanup and
+   admin-requested rebuilds run in a background job on the single / scheduling server (first run about 45 s after
+   start, then every 30 s, at most 20 s per run). Watch progress in **Media → Insights**.
+6. Optional: tune `MaxBatchSize`, `HashingConcurrency`, `IndexBatchSize`, `LargeFileThresholdBytes` and the folder
+   import options (`FolderImportEnabled`, `MaxImportFiles`, `MaxImportFolders`, `MaxImportDepth`,
+   `ImportUploadConcurrency`).
+
+### Smart Media Picker (optional)
+
+New property editor UI *UMBFY Smart Media Picker* on the native `Umbraco.MediaPicker3` schema. Nothing is switched
+automatically. An existing Media Picker data type can be switched to it (and back) without migrating content; see
+[SMART-MEDIA-PICKER.md](SMART-MEDIA-PICKER.md#switching-an-existing-property-to-the-smart-media-picker).
+
+### 2.0 finalization (from a 2.0 preview build)
+
+- Additive migration step `media-order-v2-path-scope-import` adds `path`, `isFolder` and `importOperationKey` to
+  `umbfyMediaOrderMetadata` and creates `umbfyMediaOrderImport` / `umbfyMediaOrderImportItem`. Existing rows get their
+  path on the first background run; until then they are visible only to users with access to the Media root.
+- Every Media Order endpoint now requires Media section access (reads: `SectionAccessForMediaTree`, so pickers keep
+  working; changes and library-wide figures: `SectionAccessMedia`). Users without the Media section lose access.
+- Results, totals, duplicates and exports are limited to the user's media start nodes and exclude the recycle bin.
+- Replacement follows the site's upload settings and requires a file that matches the item's media type.
 
 ## Behavioural changes
 
 - `MaxPageSize` upper bound is **200** (was 100).
 - Additional sort fields may require a warm metadata index; the list-view falls back safely until indexed.
 - Insights totals are **logical indexed sizes**, not physical disk usage.
-- Browse keeps native collection sorting; full filter/query UX is on **Collections**.
+- Browse keeps native collection sorting; "Apply in Collections" runs the Browse filters once in Collections and no
+  longer creates a saved search per click.
 
 ## Rollback notes
 

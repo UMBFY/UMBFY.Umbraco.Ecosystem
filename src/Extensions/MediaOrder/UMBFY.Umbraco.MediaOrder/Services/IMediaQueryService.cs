@@ -21,4 +21,5 @@ public static class MediaSmartCollection
     public const string ExactDuplicates = "exactDuplicates";
     public const string MissingMetadata = "missingMetadata";
     public const string PotentiallyUnused = "potentiallyUnused";
+    public const string IndexFailed = "indexFailed";
 }
