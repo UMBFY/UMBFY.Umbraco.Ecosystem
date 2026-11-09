@@ -73,3 +73,18 @@ export class MediaTypeLabels {
     return key === "folder" || this.#byAlias.get(key)?.isFolder === true;
   }
 }
+
+let shared: Promise<MediaTypeLabels> | undefined;
+
+/** Loads media type names once per page load and shares them between views. */
+export function loadMediaTypeLabels(
+  fetchLabels: () => Promise<MediaTypeLabel[]>,
+): Promise<MediaTypeLabels> {
+  shared ??= fetchLabels()
+    .then((labels) => new MediaTypeLabels(labels))
+    .catch(() => {
+      shared = undefined;
+      return new MediaTypeLabels();
+    });
+  return shared;
+}

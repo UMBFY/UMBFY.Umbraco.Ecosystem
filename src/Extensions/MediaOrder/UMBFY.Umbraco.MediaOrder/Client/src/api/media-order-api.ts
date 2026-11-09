@@ -613,3 +613,41 @@ export function fetchImportHistory(getConfig: () => Promise<AuthConfig>, take = 
 export function downloadImportReport(getConfig: () => Promise<AuthConfig>, operationKey: string) {
   return downloadCsv(getConfig, `/import/${operationKey}/report`, "media-folder-import-report.csv");
 }
+
+export interface MediaReplacementResultDto {
+  mediaKey: string;
+  success: boolean;
+  errorCode?: string | null;
+  detail?: string | null;
+}
+
+/** Replaces the file of an existing media item (same key, URL path may change with the file name). */
+export async function replaceMediaFile(getConfig: () => Promise<AuthConfig>, mediaKey: string, file: File) {
+  const { base, headers, credentials } = await authHeaders(getConfig);
+  const body = new FormData();
+  body.append("file", file, file.name);
+  const response = await fetch(`${base}/umbraco/management/api/v1/umbfy/media-order/media/${mediaKey}/replace`, {
+    method: "POST",
+    credentials,
+    headers,
+    body,
+  });
+  if (response.ok) {
+    return (await response.json()) as MediaReplacementResultDto;
+  }
+  let detail: MediaReplacementResultDto | undefined;
+  try {
+    detail = (await response.json()) as MediaReplacementResultDto;
+  } catch {
+    detail = undefined;
+  }
+  const error = new Error(detail?.detail ?? `Replace failed (${response.status})`) as Error & {
+    status?: number;
+    userMessage?: string;
+    errorCode?: string | null;
+  };
+  error.status = response.status;
+  error.userMessage = detail?.detail ?? undefined;
+  error.errorCode = detail?.errorCode;
+  throw error;
+}

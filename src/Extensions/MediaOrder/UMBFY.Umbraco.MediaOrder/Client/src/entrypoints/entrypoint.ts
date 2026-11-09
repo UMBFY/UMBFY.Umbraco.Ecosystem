@@ -94,6 +94,35 @@ export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
       element: () => import("../modals/media-order-folder-import.modal.element.js"),
     },
     {
+      type: "modal",
+      alias: "Umbfy.MediaOrder.SaveSearchModal",
+      name: "Media Order Save Search Modal",
+      element: () => import("../modals/media-order-save-search.modal.element.js"),
+    },
+    {
+      type: "modal",
+      alias: "Umbfy.MediaOrder.ReplaceFileModal",
+      name: "Media Order Replace File Modal",
+      element: () => import("../modals/media-order-replace-file.modal.element.js"),
+    },
+    {
+      type: "entityAction",
+      kind: "default",
+      alias: "Umbfy.MediaOrder.EntityAction.ReplaceFile",
+      name: "Media Order Replace File Entity Action",
+      weight: 840,
+      api: () => import("../entity-actions/replace-file.action.js"),
+      forEntityTypes: [UMB_MEDIA_ENTITY_TYPE],
+      meta: {
+        icon: "icon-sync",
+        label: "Replace file…",
+      },
+      conditions: [
+        { alias: "Umb.Condition.SectionUserPermission", match: MEDIA_SECTION_ALIAS },
+        { alias: "Umb.Condition.EntityIsNotTrashed" },
+      ],
+    },
+    {
       type: "entityAction",
       kind: "default",
       alias: "Umbfy.MediaOrder.EntityAction.ImportFolder",
