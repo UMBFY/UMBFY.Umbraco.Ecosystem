@@ -5,6 +5,20 @@
 Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) now depends on Hub,
 so installing any of them installs Hub.
 
+### Changed
+
+- **A cleaner UMBFY section.** **Dashboard** (was Overview): health / updates / account tiles, a **Needs attention**
+  list (errors, warnings, security and other updates, licence problems, connecting the account) and one compact table
+  of the installed packages, with the account card and help links beside it. The old Overview repeated the Packages
+  cards. **Packages** cards show status, updates in words and licence (when there is one) with one documentation link.
+  **Settings** (was Configuration) marks which packages have settings and holds **About this installation**; the
+  separate About view is gone. **Support** explains each action.
+- No raw timestamps or status codes: "Checked 5 minutes ago", "Update to 1.2.0", "Not checked" (before the account is
+  connected). The section toolbar shows the UMBFY mark in the theme's colours instead of a black logo box, and the
+  page headers no longer repeat it. Packages without an icon get an initials tile.
+- Package descriptions in the Hub are short and current (Hub, Media Order, Starter Kit, Environment Manager).
+- No API or contract change.
+
 ### Added
 
 - Installation licences carry the plan's capabilities (the package features it includes). They reach

@@ -198,41 +198,26 @@ export class UmbfyHubSupportElement extends UmbLitElement {
 
   #renderHome() {
     const canSubmit = this._options?.canSubmitFeedback ?? false;
+    const canView = this._options?.canViewSubmissions ?? false;
+    const cards: Array<{ icon: string; title: string; detail: string; enabled: boolean; run: () => void }> = [
+      { icon: "icon-bug", title: this.localize.term("umbfyHub_reportIssue"), detail: this.localize.term("umbfyHub_supportReportDetail"), enabled: canSubmit, run: () => this.#openForm("Bug") },
+      { icon: "icon-wand", title: this.localize.term("umbfyHub_requestFeature"), detail: this.localize.term("umbfyHub_supportFeatureDetail"), enabled: canSubmit, run: () => this.#openForm("FeatureRequest") },
+      { icon: "icon-chat", title: this.localize.term("umbfyHub_sendFeedback"), detail: this.localize.term("umbfyHub_supportFeedbackDetail"), enabled: canSubmit, run: () => this.#openForm("GeneralFeedback") },
+      { icon: "icon-list", title: this.localize.term("umbfyHub_mySubmissions"), detail: this.localize.term("umbfyHub_supportSubmissionsDetail"), enabled: canView, run: () => void this.#openSubmissions() },
+    ];
     return html`
-      <div class="actions" role="group" aria-label=${this.localize.term("umbfyHub_navSupport")}>
-        <uui-button
-          look="primary"
-          label=${this.localize.term("umbfyHub_reportIssue")}
-          .disabled=${!canSubmit}
-          @click=${() => this.#openForm("Bug")}
-        >
-          ${this.localize.term("umbfyHub_reportIssue")}
-        </uui-button>
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyHub_requestFeature")}
-          .disabled=${!canSubmit}
-          @click=${() => this.#openForm("FeatureRequest")}
-        >
-          ${this.localize.term("umbfyHub_requestFeature")}
-        </uui-button>
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyHub_sendFeedback")}
-          .disabled=${!canSubmit}
-          @click=${() => this.#openForm("GeneralFeedback")}
-        >
-          ${this.localize.term("umbfyHub_sendFeedback")}
-        </uui-button>
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("umbfyHub_mySubmissions")}
-          .disabled=${!(this._options?.canViewSubmissions ?? false)}
-          @click=${() => void this.#openSubmissions()}
-        >
-          ${this.localize.term("umbfyHub_mySubmissions")}
-        </uui-button>
-      </div>
+      <ul class="cards" aria-label=${this.localize.term("umbfyHub_navSupport")}>
+        ${cards.map(
+          (c) => html`<li>
+            <button type="button" class="card" ?disabled=${!c.enabled} @click=${c.run}>
+              <uui-icon name=${c.icon} aria-hidden="true"></uui-icon>
+              <span class="card__title">${c.title}</span>
+              <span class="card__detail">${c.detail}</span>
+            </button>
+          </li>`,
+        )}
+      </ul>
+      ${!canSubmit ? html`<p class="hint">${this.localize.term("umbfyHub_forbiddenSupport")}</p>` : nothing}
     `;
   }
 
@@ -800,6 +785,60 @@ export class UmbfyHubSupportElement extends UmbLitElement {
       gap: var(--uui-size-space-1);
       padding: var(--uui-size-space-3) 0;
       border-bottom: 1px solid var(--uui-color-border);
+    }
+
+    .cards {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+      gap: var(--uui-size-space-4);
+      max-width: 1100px;
+    }
+
+    .card {
+      all: unset;
+      box-sizing: border-box;
+      display: grid;
+      align-content: start;
+      gap: var(--uui-size-space-2);
+      width: 100%;
+      height: 100%;
+      padding: var(--uui-size-space-5);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+      cursor: pointer;
+    }
+
+    .card uui-icon {
+      font-size: 1.5rem;
+      color: var(--uui-color-interactive);
+    }
+
+    .card:hover:not([disabled]) {
+      border-color: var(--uui-color-interactive);
+    }
+
+    .card:focus-visible {
+      outline: 2px solid var(--uui-color-focus);
+      outline-offset: 2px;
+    }
+
+    .card[disabled] {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .card__title {
+      font-weight: 650;
+    }
+
+    .card__detail {
+      color: var(--uui-color-text-alt);
+      font-size: var(--uui-type-small-size);
+      line-height: 1.4;
     }
   `;
 }

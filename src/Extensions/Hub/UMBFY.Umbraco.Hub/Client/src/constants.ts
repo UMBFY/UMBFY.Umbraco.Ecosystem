@@ -9,3 +9,6 @@ export const UMBFY_COMPACT_LOGO_SRC =
 
 /** Public brand destination for the section toolbar logo link. */
 export const UMBFY_BRAND_HREF = "https://docs.umbfy.com/";
+
+/** The Hub's own package id (listed last on the dashboard; it is the shell, not a product). */
+export const UMBFY_HUB_PACKAGE_ID = "UMBFY.Umbraco.Hub";

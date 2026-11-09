@@ -13,13 +13,16 @@ describe("UMBFY Hub manifests", () => {
       "UMBFY.Hub.SectionView.Packages",
       "UMBFY.Hub.SectionView.Configuration",
       "UMBFY.Hub.SectionView.Support",
-      "UMBFY.Hub.SectionView.About",
     ]);
 
     for (const view of views) {
       const condition = (view.conditions ?? [])[0] as { match?: string } | undefined;
       expect(condition?.match).toBe(UMBFY_HUB_SECTION_ALIAS);
     }
+  });
+
+  it("keeps About inside Settings rather than as its own view", () => {
+    expect(manifests.some((manifest) => manifest.alias === "UMBFY.Hub.SectionView.About")).toBe(false);
   });
 
   it("registers exactly one Support sectionView", () => {
