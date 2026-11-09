@@ -44,6 +44,8 @@ public sealed class MediaOrderFeatureFlagsResponse
     public required bool Insights { get; init; }
 
     public required bool ContentGuardIntegration { get; init; }
+
+    public bool FolderImport { get; init; }
 }
 
 public sealed class MediaOrderLimitsResponse
@@ -53,4 +55,12 @@ public sealed class MediaOrderLimitsResponse
     public required int MaxBatchSize { get; init; }
 
     public required long LargeFileThresholdBytes { get; init; }
+
+    public int MaxImportFiles { get; init; }
+
+    public int MaxImportFolders { get; init; }
+
+    public int MaxImportDepth { get; init; }
+
+    public int ImportUploadConcurrency { get; init; }
 }

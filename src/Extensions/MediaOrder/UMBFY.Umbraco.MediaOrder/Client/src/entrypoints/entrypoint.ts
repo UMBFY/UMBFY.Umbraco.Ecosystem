@@ -3,11 +3,14 @@ import type {
   UmbEntryPointOnUnload,
 } from "@umbraco-cms/backoffice/extension-api";
 import {
+  UMB_MEDIA_ENTITY_TYPE,
+  UMB_MEDIA_ROOT_ENTITY_TYPE,
   UMB_MEDIA_COLLECTION_ALIAS,
   UMB_MEDIA_GRID_COLLECTION_VIEW_ALIAS,
   UMB_MEDIA_TABLE_COLLECTION_VIEW_ALIAS,
 } from "@umbraco-cms/backoffice/media";
 import { UMB_COLLECTION_ALIAS_CONDITION } from "@umbraco-cms/backoffice/collection";
+import { smartMediaPickerManifest } from "../smart-media-picker/manifest.js";
 
 const MEDIA_PICKER_MODAL_ALIAS = "Umb.Modal.MediaPicker";
 const MEDIA_SECTION_ALIAS = "Umb.Section.Media";
@@ -86,6 +89,55 @@ export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
       element: () => import("../modals/media-order-bulk-rename.modal.element.js"),
     },
     {
+      type: "modal",
+      alias: "Umbfy.MediaOrder.FolderImportModal",
+      name: "Media Order Folder Import Modal",
+      element: () => import("../modals/media-order-folder-import.modal.element.js"),
+    },
+    {
+      type: "modal",
+      alias: "Umbfy.MediaOrder.SaveSearchModal",
+      name: "Media Order Save Search Modal",
+      element: () => import("../modals/media-order-save-search.modal.element.js"),
+    },
+    {
+      type: "modal",
+      alias: "Umbfy.MediaOrder.ReplaceFileModal",
+      name: "Media Order Replace File Modal",
+      element: () => import("../modals/media-order-replace-file.modal.element.js"),
+    },
+    {
+      type: "entityAction",
+      kind: "default",
+      alias: "Umbfy.MediaOrder.EntityAction.ReplaceFile",
+      name: "Media Order Replace File Entity Action",
+      weight: 840,
+      api: () => import("../entity-actions/replace-file.action.js"),
+      forEntityTypes: [UMB_MEDIA_ENTITY_TYPE],
+      meta: {
+        icon: "icon-sync",
+        label: "Replace file…",
+      },
+      conditions: [
+        { alias: "Umb.Condition.SectionUserPermission", match: MEDIA_SECTION_ALIAS },
+        { alias: "Umb.Condition.EntityIsNotTrashed" },
+      ],
+    },
+    {
+      type: "entityAction",
+      kind: "default",
+      alias: "Umbfy.MediaOrder.EntityAction.ImportFolder",
+      name: "Media Order Import Folder Entity Action",
+      weight: 850,
+      api: () => import("../entity-actions/import-folder.action.js"),
+      forEntityTypes: [UMB_MEDIA_ROOT_ENTITY_TYPE, UMB_MEDIA_ENTITY_TYPE],
+      meta: {
+        icon: "icon-folder",
+        label: "Import folder…",
+      },
+      conditions: [{ alias: "Umb.Condition.SectionUserPermission", match: MEDIA_SECTION_ALIAS }],
+    },
+    {
       type: "sectionView",
       alias: "Umbfy.MediaOrder.SectionView.Collections",
       name: "Media Order Collections",
@@ -111,6 +163,7 @@ export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
       },
       conditions: [mediaSectionCondition],
     },
+    smartMediaPickerManifest,
   ] as unknown as Array<UmbExtensionManifest>;
 
   extensionRegistry.registerMany(replacements);

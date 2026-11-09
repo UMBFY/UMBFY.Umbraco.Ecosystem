@@ -7,9 +7,13 @@ using Umbraco.Cms.Core.Models.Membership;
 
 namespace UMBFY.Umbraco.MediaOrder.Services;
 
+/// <summary>
+/// Library figures from the metadata index, always limited in SQL to the caller's media start nodes: a user with a
+/// restricted start node never sees counts, sizes or names of media outside it.
+/// </summary>
 public sealed class MediaInsightsService : IMediaInsightsService
 {
-    private const int LargestFilesTake = 10;
+    private const int ListTake = 10;
     private const int ExportHardCap = 1000;
 
     private readonly IMediaMetadataStore _metadataStore;
@@ -30,38 +34,42 @@ public sealed class MediaInsightsService : IMediaInsightsService
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        if (!_options.InsightsEnabled
-            || !await _authorization.CanAccessRootAsync(user, cancellationToken).ConfigureAwait(false))
-        {
-            return Empty();
-        }
+        MediaAccessScope scope = _authorization.GetScope(user);
+        if (!_options.InsightsEnabled || scope.IsEmpty)
+            return Empty(scope);
 
-        long total = await _metadataStore.CountAsync(cancellationToken).ConfigureAwait(false);
-        long totalBytes = await _metadataStore.SumFileSizeAsync(cancellationToken).ConfigureAwait(false);
-        IReadOnlyDictionary<string, int> byType =
-            await _metadataStore.CountByMediaTypeAsync(cancellationToken).ConfigureAwait(false);
+        long total = await _metadataStore.CountAsync(scope, cancellationToken).ConfigureAwait(false);
+        long totalBytes = await _metadataStore.SumFileSizeAsync(scope, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<MediaTypeStats> types = await _metadataStore.GetTypeStatsAsync(scope, cancellationToken).ConfigureAwait(false);
         long largeFiles = await _metadataStore
-            .CountLargeFilesAsync(_options.LargeFileThresholdBytes, cancellationToken)
+            .CountLargeFilesAsync(_options.LargeFileThresholdBytes, scope, cancellationToken)
             .ConfigureAwait(false);
-        long missing = await _metadataStore.CountMissingMetadataAsync(cancellationToken).ConfigureAwait(false);
+        long missing = await _metadataStore.CountMissingMetadataAsync(scope, cancellationToken).ConfigureAwait(false);
         long duplicateGroups = _options.DuplicateDetectionEnabled
-            ? await _metadataStore.CountDuplicateGroupsAsync(cancellationToken).ConfigureAwait(false)
+            ? await _metadataStore.CountDuplicateGroupsAsync(scope, cancellationToken).ConfigureAwait(false)
             : 0;
 
-        IReadOnlyList<MediaInsightFileItem> largest = await LoadLargestFilesAsync(user, cancellationToken)
+        (_, long failed) = await _metadataStore
+            .QueryAsync(new MediaMetadataQuery { Scope = scope, IndexFailedOnly = true, Take = 1 }, cancellationToken)
             .ConfigureAwait(false);
 
         return new MediaInsights
         {
             TotalItems = total,
             TotalBytes = totalBytes,
-            CountByMediaType = byType,
+            CountByMediaType = types.ToDictionary(t => t.MediaTypeAlias, t => t.Count, StringComparer.OrdinalIgnoreCase),
+            Types = types
+                .Select(t => new MediaInsightTypeStat { MediaTypeAlias = t.MediaTypeAlias, Count = t.Count, TotalBytes = t.TotalBytes })
+                .ToArray(),
             LargeFileCount = largeFiles,
             MissingMetadataCount = missing,
             DuplicateGroupCount = duplicateGroups,
             LargeFileThresholdBytes = _options.LargeFileThresholdBytes,
             DuplicateDetectionEnabled = _options.DuplicateDetectionEnabled,
-            LargestFiles = largest,
+            IsScoped = !scope.Unrestricted,
+            FailedCount = failed,
+            LargestFiles = await LoadListAsync(scope, MediaOrderSortField.FileSize, minFileSize: 1, cancellationToken).ConfigureAwait(false),
+            RecentUploads = await LoadListAsync(scope, MediaOrderSortField.CreateDate, minFileSize: null, cancellationToken).ConfigureAwait(false),
         };
     }
 
@@ -73,11 +81,9 @@ public sealed class MediaInsightsService : IMediaInsightsService
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        if (!_options.InsightsEnabled
-            || !await _authorization.CanAccessRootAsync(user, cancellationToken).ConfigureAwait(false))
-        {
+        MediaAccessScope scope = _authorization.GetScope(user);
+        if (!_options.InsightsEnabled || scope.IsEmpty)
             return MediaMetadataCsvWriter.Write([]);
-        }
 
         int maxTake = Math.Min(Math.Max(1, _options.MaxBatchSize), ExportHardCap);
         int effectiveSkip = Math.Max(0, skip);
@@ -87,6 +93,7 @@ public sealed class MediaInsightsService : IMediaInsightsService
             .QueryAsync(
                 new MediaMetadataQuery
                 {
+                    Scope = scope,
                     SortField = MediaOrderSortField.FileSize,
                     SortDirection = MediaOrderSortDirection.Descending,
                     Skip = effectiveSkip,
@@ -95,52 +102,30 @@ public sealed class MediaInsightsService : IMediaInsightsService
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (items.Count == 0)
-            return MediaMetadataCsvWriter.Write([]);
-
-        IReadOnlyList<Guid> authorized = await _authorization
-            .FilterAuthorizedMediaKeysAsync(user, items.Select(i => i.MediaKey), cancellationToken)
-            .ConfigureAwait(false);
-
-        var authorizedSet = new HashSet<Guid>(authorized);
-        IReadOnlyList<MediaMetadataIndexDto> filtered = items
-            .Where(i => authorizedSet.Contains(i.MediaKey))
-            .ToArray();
-
-        return MediaMetadataCsvWriter.Write(filtered);
+        return MediaMetadataCsvWriter.Write(items);
     }
 
-    private async Task<IReadOnlyList<MediaInsightFileItem>> LoadLargestFilesAsync(
-        IUser user,
+    private async Task<IReadOnlyList<MediaInsightFileItem>> LoadListAsync(
+        MediaAccessScope scope,
+        string sortField,
+        long? minFileSize,
         CancellationToken cancellationToken)
     {
-        // Over-fetch slightly so unauthorized rows can be filtered without shrinking the list too far.
-        int candidateTake = Math.Min(Math.Max(LargestFilesTake * 5, LargestFilesTake), Math.Max(_options.MaxBatchSize, LargestFilesTake));
-
         (IReadOnlyList<MediaMetadataIndexDto> items, _) = await _metadataStore
             .QueryAsync(
                 new MediaMetadataQuery
                 {
-                    SortField = MediaOrderSortField.FileSize,
+                    Scope = scope,
+                    SortField = sortField,
                     SortDirection = MediaOrderSortDirection.Descending,
                     Skip = 0,
-                    Take = candidateTake,
-                    MinFileSizeBytes = 1,
+                    Take = ListTake,
+                    MinFileSizeBytes = minFileSize,
                 },
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (items.Count == 0)
-            return [];
-
-        IReadOnlyList<Guid> authorized = await _authorization
-            .FilterAuthorizedMediaKeysAsync(user, items.Select(i => i.MediaKey), cancellationToken)
-            .ConfigureAwait(false);
-
-        var authorizedSet = new HashSet<Guid>(authorized);
         return items
-            .Where(i => authorizedSet.Contains(i.MediaKey) && i.FileSizeBytes is > 0)
-            .Take(LargestFilesTake)
             .Select(i => new MediaInsightFileItem
             {
                 MediaKey = i.MediaKey,
@@ -148,11 +133,12 @@ public sealed class MediaInsightsService : IMediaInsightsService
                 FileSizeBytes = i.FileSizeBytes ?? 0,
                 Extension = i.Extension,
                 MediaTypeAlias = i.MediaTypeAlias,
+                CreateDateUtc = i.CreateDateUtc,
             })
             .ToArray();
     }
 
-    private MediaInsights Empty() => new()
+    private MediaInsights Empty(MediaAccessScope scope) => new()
     {
         TotalItems = 0,
         TotalBytes = 0,
@@ -162,6 +148,6 @@ public sealed class MediaInsightsService : IMediaInsightsService
         DuplicateGroupCount = 0,
         LargeFileThresholdBytes = _options.LargeFileThresholdBytes,
         DuplicateDetectionEnabled = _options.DuplicateDetectionEnabled,
-        LargestFiles = [],
+        IsScoped = !scope.Unrestricted,
     };
 }

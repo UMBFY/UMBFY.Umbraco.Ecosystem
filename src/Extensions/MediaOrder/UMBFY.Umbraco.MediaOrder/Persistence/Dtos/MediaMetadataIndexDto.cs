@@ -92,6 +92,27 @@ public sealed class MediaMetadataIndexDto
 
     [Column("sortOrder")]
     public int SortOrder { get; set; }
+
+    /// <summary>
+    /// Umbraco node path (<c>-1,1050,1060</c>). Scopes queries to the user's media start nodes, finds descendants by
+    /// prefix and recognises the recycle bin (<c>-1,-21,…</c>). Null on rows indexed before 2.0.0-final until the
+    /// background rebuild has visited them.
+    /// </summary>
+    [Column("path")]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    [Length(MediaOrderPersistenceConstants.PathLength)]
+    [Index(IndexTypes.NonClustered, Name = "IX_umbfyMediaOrderMetadata_path", ForColumns = "path")]
+    public string? Path { get; set; }
+
+    /// <summary>True for folders (media types without a file property); excluded from file counts and results.</summary>
+    [Column("isFolder")]
+    [Constraint(Default = "0")]
+    public bool IsFolder { get; set; }
+
+    /// <summary>Folder import that created the item, when it came from Smart Folder Import.</summary>
+    [Column("importOperationKey")]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    public Guid? ImportOperationKey { get; set; }
 }
 
 public static class MediaIndexStatus
@@ -101,4 +122,10 @@ public static class MediaIndexStatus
     public const string HashPending = "HashPending";
     public const string Failed = "Failed";
     public const string Missing = "Missing";
+}
+
+public static class MediaIndexErrorCode
+{
+    /// <summary>The file could not be read or hashed (missing on storage, unreadable, or too large to hash).</summary>
+    public const string HashUnavailable = "HashUnavailable";
 }

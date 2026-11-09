@@ -26,8 +26,22 @@ Upload Date newest first. Persistence uses Content Guard–style NPoco package m
 - Config section `UMBFY:MediaOrder` (feature flags + limits). Editor sort prefs: namespaced local storage when
   `RememberUserChoice` is on; folder prefs/favorites/saved searches are server-persisted.
 - Entrypoint-loaded Lit elements must `export default` and `export { X as element }` or Media section views stay blank.
+- Every controller declares `[Authorize(Policy = …)]`: reads `SectionAccessForMediaTree`, changes and library-wide
+  figures `SectionAccessMedia` (guarded by `MediaOrderSecurityTests`). Queries/aggregates are scoped in SQL with
+  `MediaAccessScope` (start-node paths, recycle bin excluded); default query scope is `None`, never "all".
+- Store writes use `_scopeProvider.CreateWriteScope()` (media-tree write lock first). Never create Umbraco scopes from
+  parallel tasks (`Task.WhenAll` over DB work): do I/O in parallel, write results sequentially on one flow.
+- Folder import: `IMediaEditingService` + temporary files only (no direct table/file-system writes). The upload value is
+  a `JsonObject { temporaryFileId }` (a `JsonElement` is rejected by the image cropper/file upload editors). Re-wrap
+  folder-picked `File`s under their bare name before upload (Chrome sends `webkitRelativePath` → `InvalidFileName`).
+  Media creation is serialised per server (`CreateLock`); uploads stay parallel (1 on SQLite).
+- Live validation on a fresh SQLite DB: wait ~5 min after boot (Umbraco's cold-boot Examine rebuild) before load tests,
+  or SQLite contention shows up as Umbraco "stalled database connection" errors unrelated to the package.
 
 ## Tests / docs
 
 `src/Extensions/MediaOrder/tests/...`, Client vitest, Playwright scaffold.
-Docs: `docs/packages/MediaOrder/`, `src/Extensions/MediaOrder/docs/` (`V2-*`, `FEATURES.md`, `UPGRADE.md`, `TESTING.md`).
+Docs: `docs/packages/MediaOrder/`, `src/Extensions/MediaOrder/docs/` (`V2-*`, `FEATURES.md`, `UPGRADE.md`, `TESTING.md`,
+`FOLDER-IMPORT.md`). Live host: `UMBFY_CI_DISPOSABLE=true` + SQLite/SQL Server connection env vars (credentials from
+the environment, never logged). Switching `-p:UmbracoChannel` can leave stale static-web-asset caches: delete
+`obj/**/staticwebassets*` and build twice.

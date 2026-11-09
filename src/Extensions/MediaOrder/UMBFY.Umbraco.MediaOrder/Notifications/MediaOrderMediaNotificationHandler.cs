@@ -72,7 +72,8 @@ public sealed class MediaOrderMediaMovedNotificationHandler
                 if (media.Key == Guid.Empty)
                     continue;
 
-                await _indexService.IndexMediaAsync(media, cancellationToken).ConfigureAwait(false);
+                // Path, parent and every indexed descendant follow the move; the file is not re-hashed.
+                await _indexService.UpdateLocationAsync(media, move.OriginalPath, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -122,6 +123,48 @@ public sealed class MediaOrderMediaDeletedNotificationHandler
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Media Order index cleanup failed for deleted media {MediaKey}", media.Key);
+            }
+        }
+    }
+}
+
+/// <summary>
+/// Trashed media keep their index row (restore brings them back) but their path moves under the recycle bin, which
+/// every query and figure excludes.
+/// </summary>
+public sealed class MediaOrderMediaMovedToRecycleBinNotificationHandler
+    : INotificationAsyncHandler<MediaMovedToRecycleBinNotification>
+{
+    private readonly IMediaMetadataIndexService _indexService;
+    private readonly ILogger<MediaOrderMediaMovedToRecycleBinNotificationHandler> _logger;
+
+    public MediaOrderMediaMovedToRecycleBinNotificationHandler(
+        IMediaMetadataIndexService indexService,
+        ILogger<MediaOrderMediaMovedToRecycleBinNotificationHandler> logger)
+    {
+        _indexService = indexService;
+        _logger = logger;
+    }
+
+    public async Task HandleAsync(MediaMovedToRecycleBinNotification notification, CancellationToken cancellationToken)
+    {
+        foreach (MoveToRecycleBinEventInfo<IMedia> move in notification.MoveInfoCollection)
+        {
+            IMedia media = move.Entity;
+            try
+            {
+                if (media.Key == Guid.Empty)
+                    continue;
+
+                await _indexService.UpdateLocationAsync(media, move.OriginalPath, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Media Order index update failed for trashed media {MediaKey}", media.Key);
             }
         }
     }

@@ -3,7 +3,10 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
 import { UMB_MEDIA_COLLECTION_CONTEXT } from "@umbraco-cms/backoffice/media";
 import { UMB_EDIT_MEDIA_WORKSPACE_PATH_PATTERN } from "@umbraco-cms/backoffice/media";
+import { createAuthConfigLoader } from "../api/auth.js";
+import { fetchMediaTypeLabels } from "../api/media-order-api.js";
 import { formatMediaBytes } from "../utils/format-media-bytes.js";
+import { loadMediaTypeLabels, MediaTypeLabels } from "../utils/media-type-labels.js";
 
 type UserDefinedColumn = {
   alias: string;
@@ -58,9 +61,16 @@ export class UmbfyMediaOrderTableCollectionViewElement extends UmbLitElement {
   private _selection: string[] = [];
 
   #collectionContext?: typeof UMB_MEDIA_COLLECTION_CONTEXT.TYPE;
+  #labels = new MediaTypeLabels();
 
   constructor() {
     super();
+
+    const getAuth = createAuthConfigLoader(this);
+    void loadMediaTypeLabels(() => fetchMediaTypeLabels(getAuth)).then((labels) => {
+      this.#labels = labels;
+      this.#createTableItems();
+    });
 
     this.consumeContext(UMB_MEDIA_COLLECTION_CONTEXT, (collectionContext) => {
       this.#collectionContext = collectionContext;
@@ -206,7 +216,7 @@ export class UmbfyMediaOrderTableCollectionViewElement extends UmbLitElement {
   #getPropertyValueByAlias(item: MediaTableItem, alias: string): unknown {
     switch (alias) {
       case "contentTypeAlias":
-        return item.contentTypeAlias;
+        return this.#labels.label(item.contentTypeAlias);
       case "createDate":
         return item.createDate instanceof Date
           ? item.createDate.toLocaleString(this.localize.lang())

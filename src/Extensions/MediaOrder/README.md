@@ -30,17 +30,21 @@ Consumers do not need Node.js.
 | Favorites | Per-user favorites |
 | Duplicates | Streaming SHA-256 index + duplicate groups (no auto-delete) |
 | Bulk | Rename preview/execute, move, favorite add/remove with per-item auth |
-| Replacement | Replace binary while preserving media identity (URLs/crops may still change) |
-| Insights | Indexed totals, type distribution, large files, missing metadata, duplicate groups |
+| Replacement | *Replace file…* keeps the media item (URLs/crops may still change); site upload rules enforced |
+| Folder import | Upload a whole folder with its hierarchy, conflict handling, preview, progress, retry and report ([guide](docs/FOLDER-IMPORT.md)) |
+| Smart Media Picker | Property editor: choose media, upload files or folders and drag-and-drop from the content editor; native Media Picker values ([guide](docs/SMART-MEDIA-PICKER.md)) |
+| Insights | Index health and rebuild, totals, type breakdown, large files, missing metadata, duplicate groups, CSV report |
 | Content Guard | Optional soft adapter — package works without Content Guard |
 
 ## Usage
 
 Open **Media** in the backoffice:
 
-- **Browse** — native library with the Media Order toolbar (search, sort, direction)
-- **Collections** — smart collections and saved searches
-- **Insights** — library metrics from the metadata index
+- **Browse** — native library with the Media Order toolbar (search, sort, filters, *Import folder*)
+- **Collections** — smart collections and saved searches, grid/table, bulk actions
+- **Insights** — index health and library metrics
+- **Actions menu** on media items: *Replace file…*; on the Media root and folders: *Import folder…*
+- **Settings → Data Types:** *UMBFY Smart Media Picker* for properties that need upload from the content editor
 
 Default sort remains **Upload Date descending** so newly uploaded media appears first.
 
@@ -66,7 +70,12 @@ Default sort remains **Upload Date descending** so newly uploaded media appears 
       "HashingConcurrency": 2,
       "MaxIndexedFileSizeBytes": 104857600,
       "LargeFileThresholdBytes": 10485760,
-      "IndexBatchSize": 50
+      "IndexBatchSize": 50,
+      "FolderImportEnabled": true,
+      "MaxImportFiles": 1000,
+      "MaxImportFolders": 250,
+      "MaxImportDepth": 10,
+      "ImportUploadConcurrency": 3
     }
   }
 }
@@ -89,7 +98,10 @@ Breaking / behavioural notes:
 ## Known limitations
 
 - Does not replace the native Media section tree, upload, or permissions model.
-- **Browse vs Collections:** Browse uses the native media collection + Media Order toolbar (search/sort). Advanced filters and smart-collection queries run through the **Collections** view and the query API — Browse filter chips are not fully wired yet.
+- **Browse vs Collections:** Browse uses the native media collection + Media Order toolbar. Advanced filters run in **Collections** (Apply in Collections / Save search).
+- Large folder imports need SQL Server; on SQLite, Umbraco's cache sync can stall under sustained media creation (see [docs/FOLDER-IMPORT.md](docs/FOLDER-IMPORT.md)).
+- Folder import resolves name conflicts when it plans; items created by someone else during an import are not re-checked (nothing is ever overwritten).
+- Requires Media section access. Users with restricted media start nodes see only their folders, and their figures are labelled as scoped.
 - Media Picker uses a package modal override with the same alias — preserve selection values; re-validate after Umbraco upgrades.
 - “Potentially unused” requires Content Guard; without it the query returns empty rather than inventing usage.
 - Exact duplicates are binary (SHA-256); perceptual similarity is an extension point only.

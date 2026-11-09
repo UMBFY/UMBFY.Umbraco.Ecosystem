@@ -49,53 +49,54 @@ public sealed class MediaDuplicateService : IMediaDuplicateService
         if (!_options.DuplicateDetectionEnabled)
             return WithPaging(EmptyReport, skip, take);
 
-        if (!await _authorization.CanAccessRootAsync(user, cancellationToken).ConfigureAwait(false))
+        // Groups are counted and paged in SQL inside the caller's start nodes: a copy the user cannot open never
+        // turns a single visible file into a "duplicate".
+        MediaAccessScope scope = _authorization.GetScope(user);
+        if (scope.IsEmpty)
             return WithPaging(EmptyReport, skip, take);
 
         take = Math.Clamp(take <= 0 ? _options.MaxPageSize : take, 1, _options.MaxPageSize);
         skip = Math.Max(0, skip);
 
-        var scanQuery = new MediaMetadataQuery
-        {
-            ExactDuplicatesOnly = true,
-            SortField = MediaOrderSortField.FileSize,
-            SortDirection = MediaOrderSortDirection.Descending,
-            Skip = 0,
-            Take = MaxScannedDuplicates,
-        };
-
-        (IReadOnlyList<MediaMetadataIndexDto> rows, _) =
-            await _metadataStore.QueryAsync(scanQuery, cancellationToken).ConfigureAwait(false);
-
-        IReadOnlyList<Guid> authorizedKeys = await _authorization
-            .FilterAuthorizedMediaKeysAsync(user, rows.Select(r => r.MediaKey), cancellationToken)
+        long totalGroups = await _metadataStore.CountDuplicateGroupsAsync(scope, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<(string ContentHash, int Count, long TotalBytes)> page = await _metadataStore
+            .GetDuplicateGroupsAsync(skip, take, scope, cancellationToken)
             .ConfigureAwait(false);
-        var authorizedSet = authorizedKeys.ToHashSet();
+
+        if (page.Count == 0)
+        {
+            return new MediaDuplicateReport { Groups = [], TotalGroups = totalGroups, Skip = skip, Take = take };
+        }
+
+        (IReadOnlyList<MediaMetadataIndexDto> rows, _) = await _metadataStore
+            .QueryAsync(
+                new MediaMetadataQuery
+                {
+                    Scope = scope,
+                    ContentHashes = page.Select(p => p.ContentHash).ToArray(),
+                    SortField = MediaOrderSortField.CreateDate,
+                    SortDirection = MediaOrderSortDirection.Ascending,
+                    Skip = 0,
+                    Take = MaxScannedDuplicates,
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
 
         IReadOnlyList<Guid> favoriteKeys = _options.FavoritesEnabled
             ? await _favoriteStore.ListMediaKeysByUserAsync(user.Key, cancellationToken).ConfigureAwait(false)
             : [];
         var favoriteSet = favoriteKeys.ToHashSet();
 
-        List<IGrouping<string, MediaMetadataIndexDto>> groups = rows
-            .Where(r => authorizedSet.Contains(r.MediaKey) && !string.IsNullOrEmpty(r.ContentHash))
-            .GroupBy(r => r.ContentHash!)
+        ILookup<string, MediaMetadataIndexDto> byHash = rows.ToLookup(r => r.ContentHash ?? string.Empty);
+        MediaDuplicateGroup[] groups = page
+            .Select(p => byHash[p.ContentHash])
             .Where(g => g.Count() > 1)
-            .OrderByDescending(g => g.Count())
-            .ThenByDescending(g => g.Sum(r => r.FileSizeBytes ?? 0))
-            .ToList();
-
-        long totalGroups = groups.Count;
-
-        var pagedGroups = groups
-            .Skip(skip)
-            .Take(take)
-            .Select(g => BuildGroup(g, favoriteSet))
+            .Select(g => BuildGroup(g.GroupBy(r => r.ContentHash!).First(), favoriteSet))
             .ToArray();
 
         return new MediaDuplicateReport
         {
-            Groups = pagedGroups,
+            Groups = groups,
             TotalGroups = totalGroups,
             Skip = skip,
             Take = take,

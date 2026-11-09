@@ -1,11 +1,13 @@
 using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.MediaOrder.Models;
 using UMBFY.Umbraco.MediaOrder.Services;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Web.Common.Authorization;
 using Umbraco.Cms.Core.Security;
 
 namespace UMBFY.Umbraco.MediaOrder.Api;
@@ -14,6 +16,7 @@ namespace UMBFY.Umbraco.MediaOrder.Api;
 [ApiVersion("1.0")]
 [VersionedApiBackOfficeRoute("umbfy/media-order/media")]
 [ApiExplorerSettings(GroupName = "UMBFY Media Order")]
+[Authorize(Policy = AuthorizationPolicies.SectionAccessMedia)]
 public sealed class ReplacementController : ManagementApiControllerBase
 {
     private readonly IMediaReplacementService _replacement;

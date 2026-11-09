@@ -55,6 +55,12 @@ public sealed class MediaQueryRequest
     public bool? FavoritesOnly { get; init; }
 
     public string? SmartCollection { get; init; }
+
+    /// <summary>Only media created by this Smart Folder Import operation.</summary>
+    public Guid? ImportOperationKey { get; init; }
+
+    /// <summary>Only media whose last indexing attempt failed.</summary>
+    public bool? IndexFailedOnly { get; init; }
 }
 
 public enum MediaAspectRatioFilter

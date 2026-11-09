@@ -53,6 +53,10 @@ internal static class MediaMetadataCsvWriter
         if (string.IsNullOrEmpty(value))
             return string.Empty;
 
+        // Spreadsheet formula injection: user-supplied names such as "=HYPERLINK(...)" must stay text.
+        if (value[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+            value = "'" + value;
+
         bool needsQuotes =
             value.Contains(',')
             || value.Contains('"')
