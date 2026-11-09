@@ -107,3 +107,23 @@ public sealed class MediaAccessScopeTests
     public void Query_DefaultsToNoAccess_SoAnUnscopedCallerSeesNothing() =>
         Assert.True(new MediaMetadataQuery().Scope.IsEmpty);
 }
+
+public sealed class MediaOrderByTests
+{
+    [Theory]
+    [InlineData("name", "asc")]
+    [InlineData("createDate", "desc")]
+    [InlineData("umbracoBytes", "asc")]
+    [InlineData("resolution", "desc")]
+    [InlineData("unknown", "desc")]
+    public void OrderBy_NeverListsAColumnTwice(string field, string direction)
+    {
+        string sql = UMBFY.Umbraco.MediaOrder.Persistence.NPocoMediaMetadataStore.BuildOrderBy(field, direction).SQL;
+        string[] columns = sql.Replace("ORDER BY", string.Empty)
+            .Split(',')
+            .Select(c => c.Trim().Split(' ')[0])
+            .ToArray();
+        Assert.Equal(columns.Length, columns.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.EndsWith("mediaKey ASC", sql.Trim());
+    }
+}

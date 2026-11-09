@@ -515,7 +515,7 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
         return sql;
     }
 
-    private static Sql BuildOrderBy(string sortField, string sortDirection)
+    internal static Sql BuildOrderBy(string sortField, string sortDirection)
     {
         string direction = string.Equals(sortDirection, MediaOrderSortDirection.Ascending, StringComparison.OrdinalIgnoreCase)
             ? "ASC"
@@ -536,8 +536,10 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
             _ => "createDateUtc",
         };
 
-        // Stable secondary ordering for deterministic pagination.
-        return new Sql($"ORDER BY {primary} {direction}, mediaName ASC, mediaKey ASC");
+        // Stable secondary ordering for deterministic pagination. SQL Server rejects a column listed twice in ORDER BY,
+        // so the name tiebreak is left out when the name is already the primary sort.
+        string tiebreak = primary == "mediaName" ? "mediaKey ASC" : "mediaName ASC, mediaKey ASC";
+        return new Sql($"ORDER BY {primary} {direction}, {tiebreak}");
     }
 
     [ExplicitColumns]

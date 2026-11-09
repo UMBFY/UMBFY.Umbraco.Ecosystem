@@ -295,8 +295,9 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
     if (!this.#runner || !this._selection) return;
     this._step = "running";
     const result = await this.#runner.retry(this._selection.files);
+    // The runner's byte count already covers the whole import; only the retry's time is added.
     this._result = {
-      bytesUploaded: (this._result?.bytesUploaded ?? 0) + result.bytesUploaded,
+      bytesUploaded: result.bytesUploaded,
       durationMs: (this._result?.durationMs ?? 0) + result.durationMs,
     };
     this.#finish(result.phase, result.failures, result.status);
