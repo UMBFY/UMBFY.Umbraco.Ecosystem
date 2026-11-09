@@ -20,6 +20,7 @@ import {
   type MediaIndexHealthDto,
   type MediaQueryItemDto,
   type MediaSavedSearchDto,
+  type MediaTypeLabelDto,
 } from "../api/media-order-api.js";
 import {
   buildCollectionQuery,
@@ -27,11 +28,12 @@ import {
   pageCount,
   PAGE_SIZES,
   SMART_COLLECTIONS,
+  SORT_OPTIONS,
   sourceTitle,
   type CollectionSource,
   type SmartCollectionId,
 } from "../collections/collections.model.js";
-import { UMBFY_BULK_RENAME_MODAL, UMBFY_FOLDER_IMPORT_MODAL } from "../modals/tokens.js";
+import { UMBFY_BULK_RENAME_MODAL, UMBFY_FOLDER_IMPORT_MODAL, UMBFY_PREVIEW_MODAL } from "../modals/tokens.js";
 import { formatMediaBytes } from "../utils/format-media-bytes.js";
 import { MediaTypeLabels } from "../utils/media-type-labels.js";
 import { editMediaPath, navigateTo, takePendingCollectionFilter } from "../utils/navigation.js";
@@ -74,6 +76,9 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
   @state() private _index?: MediaIndexHealthDto;
   @state() private _notice?: { tone: "positive" | "warning" | "danger"; text: string };
   @state() private _busy = false;
+  @state() private _sortId = "default";
+  @state() private _typeFilter = "";
+  @state() private _typeOptions: MediaTypeLabelDto[] = [];
 
   #getAuth = createAuthConfigLoader(this);
   #searchTimer?: number;
@@ -103,7 +108,9 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
 
   async #loadLabels() {
     try {
-      this._labels = new MediaTypeLabels(await fetchMediaTypeLabels(this.#getAuth));
+      const labels = await fetchMediaTypeLabels(this.#getAuth);
+      this._labels = new MediaTypeLabels(labels);
+      this._typeOptions = labels.filter((l) => !l.isFolder);
     } catch {
       // Curated labels still apply.
     }
@@ -132,7 +139,10 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
     try {
       const result = await queryMedia(
         this.#getAuth,
-        buildCollectionQuery(this._source, this._page, this._pageSize, this._search),
+        buildCollectionQuery(this._source, this._page, this._pageSize, this._search, {
+          sortId: this._sortId,
+          mediaTypeAlias: this._typeFilter || null,
+        }),
       );
       if (requestId !== this.#requestId) return;
       this._items = result.items ?? [];
@@ -174,6 +184,22 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
       this._page = 1;
       void this.#load();
     }, 300);
+  }
+
+  #refine(patch: { sortId?: string; typeFilter?: string }) {
+    if (patch.sortId !== undefined) this._sortId = patch.sortId;
+    if (patch.typeFilter !== undefined) this._typeFilter = patch.typeFilter;
+    this._page = 1;
+    void this.#load();
+  }
+
+  async #preview(item: MediaQueryItemDto) {
+    try {
+      const value = await umbOpenModal(this, UMBFY_PREVIEW_MODAL, { data: { mediaKey: item.mediaKey } });
+      if (value?.favoriteChanged) await this.#load();
+    } catch {
+      // Closed.
+    }
   }
 
   #setView(view: ViewMode) {
@@ -428,6 +454,21 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
           >
             <uui-icon name="icon-search" slot="prepend"></uui-icon>
           </uui-input>
+          <label class="select">
+            <span class="sr-only">Sort</span>
+            <select aria-label="Sort" @change=${(e: Event) => this.#refine({ sortId: (e.target as HTMLSelectElement).value })}>
+              ${SORT_OPTIONS.map((o) => html`<option value=${o.id} ?selected=${o.id === this._sortId}>${o.label}</option>`)}
+            </select>
+          </label>
+          <label class="select">
+            <span class="sr-only">Media type</span>
+            <select aria-label="Media type" @change=${(e: Event) => this.#refine({ typeFilter: (e.target as HTMLSelectElement).value })}>
+              <option value="" ?selected=${!this._typeFilter}>All types</option>
+              ${this._typeOptions.map(
+                (t) => html`<option value=${t.alias} ?selected=${t.alias === this._typeFilter}>${this._labels.label(t.alias)}</option>`,
+              )}
+            </select>
+          </label>
           <uui-button-group>
             <uui-button
               label="Grid view"
@@ -592,6 +633,9 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
                   <uui-icon name=${item.isFavorite ? "icon-star" : "icon-favorite"}></uui-icon>
                 </button>
                 <div class="meta">
+                  <button type="button" class="preview-link" title="Quick preview" @click=${() => this.#preview(item)}>
+                    <uui-icon name="icon-eye"></uui-icon><span class="sr-only">Preview ${item.name}</span>
+                  </button>
                   <strong title=${item.name}>${item.name}</strong>
                   <span>${this._labels.label(item.mediaTypeAlias)} · ${formatMediaBytes(item.fileSizeBytes)}</span>
                   ${item.duplicateCount > 1
@@ -639,7 +683,12 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
                     <umb-imaging-thumbnail .unique=${item.mediaKey} .width=${80} .height=${80} mode="Crop"
                       .icon=${this._labels.icon(item.mediaTypeAlias)} .alt=${item.name} loading="lazy"></umb-imaging-thumbnail>
                   </td>
-                  <td><a href=${editMediaPath(item.mediaKey)} @click=${(e: Event) => this.#open(item, e)}>${item.name}</a></td>
+                  <td>
+                    <a href=${editMediaPath(item.mediaKey)} @click=${(e: Event) => this.#open(item, e)}>${item.name}</a>
+                    <button type="button" class="preview-link inline" title="Quick preview" @click=${() => this.#preview(item)}>
+                      <uui-icon name="icon-eye"></uui-icon><span class="sr-only">Preview ${item.name}</span>
+                    </button>
+                  </td>
                   <td>${this._labels.label(item.mediaTypeAlias)}${item.extension ? html` <span class="muted">.${item.extension}</span>` : nothing}</td>
                   <td>${formatMediaBytes(item.fileSizeBytes)}</td>
                   <td>${item.width && item.height ? `${item.width} × ${item.height}` : "—"}</td>
@@ -875,7 +924,36 @@ export class UmbfyMediaOrderCollectionsElement extends UmbLitElement {
     .fav-inline.on {
       color: var(--uui-color-warning-emphasis, #d4a017);
     }
+    .select select {
+      padding: var(--uui-size-space-2);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+      color: inherit;
+      font: inherit;
+      max-width: 12rem;
+    }
+    .tools {
+      flex-wrap: wrap;
+    }
+    .preview-link {
+      border: 0;
+      background: transparent;
+      color: var(--uui-color-interactive);
+      cursor: pointer;
+      padding: 0;
+    }
+    .meta .preview-link {
+      position: absolute;
+      right: var(--uui-size-space-3);
+      bottom: var(--uui-size-space-3);
+    }
+    .preview-link.inline {
+      margin-left: var(--uui-size-space-2);
+      vertical-align: middle;
+    }
     .meta {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: 2px;

@@ -36,6 +36,15 @@ describe("collections model", () => {
     expect(query.importOperationKey).toBe("abc");
   });
 
+  it("applies an explicit sort and a type filter on top of the collection", () => {
+    const query = buildCollectionQuery({ kind: "smart", id: "largeFiles" }, 1, 25, "", {
+      sortId: "name",
+      mediaTypeAlias: "Image",
+    });
+    expect(query).toMatchObject({ smartCollection: "largeFiles", sortField: "name", sortDirection: "asc", mediaTypeAliases: ["Image"] });
+    expect(buildCollectionQuery({ kind: "smart", id: "largeFiles" }, 1, 25, "", { sortId: "default" })).not.toHaveProperty("sortField");
+  });
+
   it("computes page counts and ranges", () => {
     expect(pageCount(0, 25)).toBe(1);
     expect(pageCount(101, 25)).toBe(5);

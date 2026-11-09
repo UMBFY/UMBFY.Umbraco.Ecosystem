@@ -22,6 +22,7 @@ import {
   type MediaImportStatusDto,
 } from "../api/media-order-api.js";
 import { selectionFromDrop, selectionFromInput, supportsFolderPicker, type FolderSelection } from "../import/folder-selection.js";
+import { canHash, countFolders, hashFiles } from "../import/file-hash.js";
 import { ACTION_LABELS, buildImportTree, type ImportTreeNode } from "../import/import-tree.js";
 import {
   ImportRunner,
@@ -50,6 +51,12 @@ const FILE_CONFLICTS: Array<{ value: FileConflictPolicy; label: string; hint: st
 
 const MAX_TREE_NODES = 400;
 
+function formatDuration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  return `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
+
 function bareFile(file: File): File {
   const name = file.name.split(/[\\/]/).pop() || file.name;
   return new File([file], name, { type: file.type, lastModified: file.lastModified });
@@ -75,6 +82,11 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
   @state() private _status?: MediaImportStatusDto;
   @state() private _phase?: ImportPhase;
   @state() private _limits = { maxFiles: 1000, maxDepth: 10, concurrency: 3, enabled: true };
+  @state() private _hashing?: { done: number; total: number };
+  @state() private _result?: { bytesUploaded: number; durationMs: number };
+
+  #hashes = new Map<string, string>();
+  #hashAbort?: AbortController;
 
   #getAuth = createAuthConfigLoader(this);
   #runner?: ImportRunner;
@@ -146,7 +158,25 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
       return;
     }
     this._selection = selection;
-    void this.#plan();
+    void this.#hashThenPlan(selection);
+  }
+
+  /** Fingerprints the files (for "identical file already exists" hints), then plans. Hashing never blocks import. */
+  async #hashThenPlan(selection: FolderSelection) {
+    this.#hashAbort?.abort();
+    this.#hashes = new Map();
+    if (canHash()) {
+      const abort = new AbortController();
+      this.#hashAbort = abort;
+      this._hashing = { done: 0, total: selection.files.length };
+      this.#hashes = await hashFiles(selection.files, {
+        signal: abort.signal,
+        onProgress: (done, total) => (this._hashing = { done, total }),
+      });
+      if (abort.signal.aborted || this._selection !== selection) return;
+      this._hashing = undefined;
+    }
+    await this.#plan();
   }
 
   async #chooseDestination() {
@@ -182,6 +212,7 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
         clientItemId: f.clientItemId,
         relativePath: f.relativePath,
         sizeBytes: f.file.size,
+        contentHash: this.#hashes.get(f.clientItemId) ?? null,
       })),
     };
   }
@@ -256,6 +287,7 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
       (progress) => (this._progress = progress),
     );
     const result = await this.#runner.run(this.#request(), this._selection.files);
+    this._result = { bytesUploaded: result.bytesUploaded, durationMs: result.durationMs };
     this.#finish(result.phase, result.failures, result.status);
   }
 
@@ -263,6 +295,10 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
     if (!this.#runner || !this._selection) return;
     this._step = "running";
     const result = await this.#runner.retry(this._selection.files);
+    this._result = {
+      bytesUploaded: (this._result?.bytesUploaded ?? 0) + result.bytesUploaded,
+      durationMs: (this._result?.durationMs ?? 0) + result.durationMs,
+    };
     this.#finish(result.phase, result.failures, result.status);
   }
 
@@ -339,8 +375,12 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
     return html`
       ${this.#renderDropzone()} ${this._error ? html`<div class="callout danger" role="alert">${this._error}</div>` : nothing}
       ${this._selection ? this.#renderOptions() : nothing}
+      ${this._hashing
+        ? html`<div class="state"><uui-loader></uui-loader> Looking for files that already exist…
+            ${this._hashing.done.toLocaleString()} of ${this._hashing.total.toLocaleString()}</div>`
+        : nothing}
       ${this._planning ? html`<div class="state"><uui-loader></uui-loader> Checking the folder…</div>` : nothing}
-      ${this._plan && !this._planning ? this.#renderPreview(this._plan) : nothing}
+      ${this._plan && !this._planning && !this._hashing ? this.#renderPreview(this._plan) : nothing}
     `;
   }
 
@@ -362,7 +402,8 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
           : selection
             ? html`<p>
                 <strong>${selection.rootNames.length === 1 ? selection.rootNames[0] : `${selection.files.length} files`}</strong>
-                · ${selection.files.length.toLocaleString()} file(s) · ${formatMediaBytes(selection.totalBytes)}
+                · ${selection.files.length.toLocaleString()} file(s) · ${countFolders(selection.files).toLocaleString()} folder(s)
+                · ${formatMediaBytes(selection.totalBytes)}
               </p>`
             : html`<p><strong>Drag a folder here</strong> or choose one from your computer.</p>`}
         <div class="pick">
@@ -377,7 +418,8 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
               </label>
               <small>This browser can't pick folders; files are imported without sub-folders.</small>`}
         </div>
-        <small class="muted">Up to ${this._limits.maxFiles.toLocaleString()} files and ${this._limits.maxDepth} folder levels per import.</small>
+        <small class="muted">Up to ${this._limits.maxFiles.toLocaleString()} files and ${this._limits.maxDepth} folder levels per import.
+          Browsers do not report empty folders, so folders without files are not created.</small>
       </div>
     `;
   }
@@ -440,6 +482,7 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
           ${this.#stat("Folders to create", s.foldersToCreate)} ${this.#stat("Folders merged", s.foldersReused)}
           ${this.#stat("Files to upload", s.filesToUpload)} ${this.#stat("Renamed", s.filesRenamed, "warning")}
           ${this.#stat("Skipped", s.filesSkipped)} ${this.#stat("Not allowed", s.filesRejected, "danger")}
+          ${s.filesAlreadyInLibrary ? this.#stat("Identical in library", s.filesAlreadyInLibrary, "warning") : nothing}
           <div class="stat"><span>Upload size</span><strong>${formatMediaBytes(s.bytesToUpload)}</strong></div>
         </div>
         ${plan.warnings.map((w) => html`<div class="callout warning">${w}</div>`)}
@@ -454,6 +497,10 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
               </ul>
             </details>`
           : nothing}
+        <div class="tree-tools">
+          <uui-button compact look="placeholder" label="Expand all" @click=${() => this.#toggleTree(true)}>Expand all</uui-button>
+          <uui-button compact look="placeholder" label="Collapse all" @click=${() => this.#toggleTree(false)}>Collapse all</uui-button>
+        </div>
         <div class="tree" role="tree" aria-label="Folder structure">
           <div class="tree-root">
             <uui-icon name=${this._destinationKey ? "icon-folder" : "icon-home"}></uui-icon>
@@ -464,6 +511,10 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
         </div>
       </section>
     `;
+  }
+
+  #toggleTree(open: boolean) {
+    this.shadowRoot?.querySelectorAll<HTMLDetailsElement>(".tree details").forEach((d) => (d.open = open));
   }
 
   #stat(label: string, value: number, tone?: "warning" | "danger") {
@@ -481,6 +532,10 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
         : nothing}
       ${node.action !== "create" ? html`<uui-tag look="secondary" color=${badge.color}>${badge.label}</uui-tag>` : nothing}
       ${node.kind === "folder" ? html`<span class="muted">${node.fileCount} file(s)</span>` : nothing}
+      ${node.kind === "file" && node.action !== "reject" && node.action !== "skip"
+        ? html`<span class="muted">${node.mediaTypeName ?? ""} · ${formatMediaBytes(node.sizeBytes ?? 0)}</span>`
+        : nothing}
+      ${node.existingCopies ? html`<uui-tag look="secondary" color="warning">Identical file exists</uui-tag>` : nothing}
       ${node.reason && node.action !== "create" ? html`<span class="reason">${node.reason}</span>` : nothing}
     `;
     if (node.kind === "file") return html`<div class="node file" role="treeitem">${label}</div>`;
@@ -504,6 +559,8 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
               ${p.filesDone.toLocaleString()} of ${p.filesTotal.toLocaleString()} files ·
               ${formatMediaBytes(p.bytesDone)} of ${formatMediaBytes(p.bytesTotal)}
               ${p.filesFailed ? html` · <span class="danger-text">${p.filesFailed} failed</span>` : nothing}
+              ${p.filesSkipped ? html` · ${p.filesSkipped} skipped` : nothing}
+              · ${p.foldersDone} of ${p.foldersTotal} folders ready
             </p>
             ${p.current ? html`<p class="muted current">${p.current}</p>` : nothing}`
           : nothing}
@@ -527,7 +584,12 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
           ? html`<div class="summary">
               ${this.#stat("Created", s.created)} ${this.#stat("Merged folders", s.reused)} ${this.#stat("Skipped", s.skipped)}
               ${this.#stat("Failed", s.failed, "danger")}
-            </div>`
+            </div>
+            <dl class="facts">
+              <div><dt>Destination</dt><dd>${this._destinationKey ? (this._destinationName ?? "Selected folder") : "Media root"}</dd></div>
+              <div><dt>Uploaded</dt><dd>${formatMediaBytes(this._result?.bytesUploaded ?? 0)}</dd></div>
+              <div><dt>Duration</dt><dd>${formatDuration(this._result?.durationMs ?? 0)}</dd></div>
+            </dl>`
           : nothing}
         ${this._failures.length
           ? html`<details class="issues" open>
@@ -805,6 +867,25 @@ export class UmbfyMediaOrderFolderImportModalElement extends UmbModalBaseElement
       display: flex;
       gap: var(--uui-size-space-3);
       align-items: center;
+    }
+    .tree-tools {
+      display: flex;
+      gap: var(--uui-size-space-2);
+      justify-content: flex-end;
+    }
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      gap: var(--uui-size-space-3);
+      margin: 0;
+    }
+    .facts dt {
+      font-size: var(--uui-type-small-size);
+      color: var(--uui-color-text-alt);
+    }
+    .facts dd {
+      margin: 0;
+      font-weight: 700;
     }
     .done {
       display: flex;

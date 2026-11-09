@@ -90,6 +90,12 @@ public sealed class MediaImportPlanFileRequest
     public string RelativePath { get; init; } = string.Empty;
 
     public long SizeBytes { get; init; }
+
+    /// <summary>
+    /// Optional SHA-256 (lower-case hex) computed in the browser. Used only to tell the editor that identical content
+    /// already exists; it never blocks an upload and is not trusted for anything else.
+    /// </summary>
+    public string? ContentHash { get; init; }
 }
 
 public sealed class MediaImportPlan
@@ -106,7 +112,7 @@ public sealed class MediaImportPlan
 
     public required MediaImportPlanSummary Summary { get; init; }
 
-    public IReadOnlyList<string> Warnings { get; init; } = [];
+    public IReadOnlyList<string> Warnings { get; set; } = [];
 }
 
 public sealed class MediaImportPlanFolder
@@ -151,6 +157,9 @@ public sealed class MediaImportPlanFile
     public string? ErrorCode { get; init; }
 
     public string? Reason { get; init; }
+
+    /// <summary>Indexed media the user can access with identical content (0 when unknown).</summary>
+    public int ExistingCopies { get; set; }
 }
 
 public sealed class MediaImportPlanSummary
@@ -170,6 +179,12 @@ public sealed class MediaImportPlanSummary
     public int FilesRejected { get; init; }
 
     public long BytesToUpload { get; init; }
+
+    /// <summary>Files to upload whose identical content is already in the library.</summary>
+    public int FilesAlreadyInLibrary { get; set; }
+
+    /// <summary>Files to upload that are identical to another file in the same selection.</summary>
+    public int DuplicatesInSelection { get; set; }
 }
 
 public sealed class MediaImportFileRequest

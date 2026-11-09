@@ -125,18 +125,45 @@ export function sanitiseDefinition(definition: Record<string, unknown>): MediaQu
   return result as MediaQueryRequestDto;
 }
 
+export interface CollectionSortOption {
+  id: string;
+  label: string;
+  field?: string;
+  direction?: "asc" | "desc";
+}
+
+/** "default" keeps the collection's own order (newest first, largest first, …). */
+export const SORT_OPTIONS: CollectionSortOption[] = [
+  { id: "default", label: "Collection default" },
+  { id: "newest", label: "Newest upload", field: "createDate", direction: "desc" },
+  { id: "oldest", label: "Oldest upload", field: "createDate", direction: "asc" },
+  { id: "modified", label: "Recently modified", field: "updateDate", direction: "desc" },
+  { id: "name", label: "Name A–Z", field: "name", direction: "asc" },
+  { id: "largest", label: "Largest first", field: "umbracoBytes", direction: "desc" },
+  { id: "smallest", label: "Smallest first", field: "umbracoBytes", direction: "asc" },
+];
+
+export interface CollectionRefinements {
+  sortId?: string;
+  mediaTypeAlias?: string | null;
+}
+
 export function buildCollectionQuery(
   source: CollectionSource,
   page: number,
   pageSize: number,
   search: string,
+  refinements: CollectionRefinements = {},
 ): MediaQueryRequestDto {
   const base: MediaQueryRequestDto =
     source.kind === "smart" ? { smartCollection: source.id } : sanitiseDefinition(source.definition);
   const trimmed = search.trim();
+  const sort = SORT_OPTIONS.find((o) => o.id === refinements.sortId && o.field);
   return {
     ...base,
     ...(trimmed ? { search: trimmed } : {}),
+    ...(sort ? { sortField: sort.field, sortDirection: sort.direction } : {}),
+    ...(refinements.mediaTypeAlias ? { mediaTypeAliases: [refinements.mediaTypeAlias] } : {}),
     skip: Math.max(0, page - 1) * pageSize,
     take: pageSize,
   };

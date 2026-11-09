@@ -205,6 +205,35 @@ public sealed class NPocoMediaMetadataStore : IMediaMetadataStore
         return Scalar("SELECT COUNT(*) FROM (", new Sql().Append(inner).Append(") d"), cancellationToken);
     }
 
+    public Task<IReadOnlyDictionary<string, int>> CountByContentHashAsync(
+        IReadOnlyCollection<string> contentHashes,
+        MediaAccessScope scope,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        if (contentHashes.Count == 0 || scope.IsEmpty)
+            return Task.FromResult<IReadOnlyDictionary<string, int>>(result);
+
+        using var scopeDb = _scopeProvider.CreateScope();
+        // Chunked to stay well below parameter limits (SQL Server 2100, SQLite 32766).
+        foreach (string[] chunk in contentHashes.Distinct(StringComparer.OrdinalIgnoreCase).Chunk(500))
+        {
+            Sql sql = new Sql($"SELECT contentHash AS ContentHash, COUNT(*) AS Cnt, 0 AS TotalBytes FROM {MediaOrderPersistenceConstants.MetadataTableName}")
+                .Append(ScopeWhere(scope))
+                .Append("AND contentHash IN (@0)", chunk)
+                .Append("GROUP BY contentHash");
+            foreach (DuplicateGroupDto row in scopeDb.Database.Fetch<DuplicateGroupDto>(sql))
+            {
+                if (!string.IsNullOrEmpty(row.ContentHash))
+                    result[row.ContentHash] = row.Cnt;
+            }
+        }
+
+        scopeDb.Complete();
+        return Task.FromResult<IReadOnlyDictionary<string, int>>(result);
+    }
+
     public Task<MediaIndexHealthCounts> GetHealthCountsAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

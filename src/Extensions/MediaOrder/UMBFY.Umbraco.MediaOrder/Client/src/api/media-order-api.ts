@@ -470,7 +470,7 @@ export interface MediaImportPlanRequestDto {
   includeRoot: boolean;
   folderConflict: FolderConflictPolicy;
   fileConflict: FileConflictPolicy;
-  files: Array<{ clientItemId: string; relativePath: string; sizeBytes: number }>;
+  files: Array<{ clientItemId: string; relativePath: string; sizeBytes: number; contentHash?: string | null }>;
 }
 
 export interface MediaImportPlanFolderDto {
@@ -496,6 +496,7 @@ export interface MediaImportPlanFileDto {
   sizeBytes: number;
   errorCode?: string | null;
   reason?: string | null;
+  existingCopies?: number;
 }
 
 export interface MediaImportPlanSummaryDto {
@@ -507,6 +508,8 @@ export interface MediaImportPlanSummaryDto {
   filesSkipped: number;
   filesRejected: number;
   bytesToUpload: number;
+  filesAlreadyInLibrary?: number;
+  duplicatesInSelection?: number;
 }
 
 export interface MediaImportPlanDto {

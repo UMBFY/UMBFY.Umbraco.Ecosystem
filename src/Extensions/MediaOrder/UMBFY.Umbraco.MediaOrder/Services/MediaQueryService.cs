@@ -170,21 +170,34 @@ public sealed class MediaQueryService : IMediaQueryService
         bool exactDuplicatesOnly = request.ExactDuplicatesOnly == true;
         bool indexFailedOnly = request.IndexFailedOnly == true;
 
-        // Smart collections layer deterministic sort/filter defaults on top of the explicit request.
+        // Smart collections layer deterministic filter rules and a default sort; an explicit sort from the editor wins.
+        bool explicitSort = MediaOrderSortField.IsAllowed(request.SortField);
         switch (smartCollection)
         {
             case MediaSmartCollection.RecentlyUploaded:
-                sortField = MediaOrderSortField.CreateDate;
-                sortDirection = MediaOrderSortDirection.Descending;
+                if (!explicitSort)
+                {
+                    sortField = MediaOrderSortField.CreateDate;
+                    sortDirection = MediaOrderSortDirection.Descending;
+                }
+
                 break;
             case MediaSmartCollection.RecentlyModified:
-                sortField = MediaOrderSortField.UpdateDate;
-                sortDirection = MediaOrderSortDirection.Descending;
+                if (!explicitSort)
+                {
+                    sortField = MediaOrderSortField.UpdateDate;
+                    sortDirection = MediaOrderSortDirection.Descending;
+                }
+
                 break;
             case MediaSmartCollection.LargeFiles:
                 minFileSize = Math.Max(minFileSize ?? 0, _options.LargeFileThresholdBytes);
-                sortField = MediaOrderSortField.FileSize;
-                sortDirection = MediaOrderSortDirection.Descending;
+                if (!explicitSort)
+                {
+                    sortField = MediaOrderSortField.FileSize;
+                    sortDirection = MediaOrderSortDirection.Descending;
+                }
+
                 break;
             case MediaSmartCollection.ExactDuplicates:
                 exactDuplicatesOnly = true;

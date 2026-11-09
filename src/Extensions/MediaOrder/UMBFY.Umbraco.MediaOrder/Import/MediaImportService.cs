@@ -64,6 +64,7 @@ public sealed class MediaImportService : IMediaImportService
     private static readonly SemaphoreSlim CreateLock = new(1, 1);
 
     private readonly IMediaImportStore _store;
+    private readonly IMediaMetadataStore _metadata;
     private readonly IMediaImportTreeReader _tree;
     private readonly IMediaUploadPolicy _uploadPolicy;
     private readonly IMediaEditingService _mediaEditingService;
@@ -74,6 +75,7 @@ public sealed class MediaImportService : IMediaImportService
 
     public MediaImportService(
         IMediaImportStore store,
+        IMediaMetadataStore metadata,
         IMediaImportTreeReader tree,
         IMediaUploadPolicy uploadPolicy,
         IMediaEditingService mediaEditingService,
@@ -83,6 +85,7 @@ public sealed class MediaImportService : IMediaImportService
         ILogger<MediaImportService> logger)
     {
         _store = store;
+        _metadata = metadata;
         _tree = tree;
         _uploadPolicy = uploadPolicy;
         _mediaEditingService = mediaEditingService;
@@ -97,14 +100,60 @@ public sealed class MediaImportService : IMediaImportService
         MediaOrderOptions options = EnsureEnabled();
         ImportNode? destination = await ResolveDestinationAsync(user, request.DestinationKey, cancellationToken).ConfigureAwait(false);
         var planner = new MediaImportPlanner(_tree, _uploadPolicy);
-        return await planner
+        MediaImportPlan plan = await planner
             .PlanAsync(
                 request,
                 destination,
                 new MediaImportLimits(options.MaxImportFiles, options.MaxImportFolders, options.MaxImportDepth, options.LargeFileThresholdBytes),
                 cancellationToken)
             .ConfigureAwait(false);
+
+        if (options.DuplicateDetectionEnabled)
+            await AnnotateDuplicatesAsync(user, request, plan, cancellationToken).ConfigureAwait(false);
+
+        return plan;
     }
+
+    /// <summary>
+    /// Marks files whose identical content already exists (scoped to what the user can access) or appears twice in the
+    /// selection. Informational only: identical files are still uploaded unless the editor deselects them.
+    /// </summary>
+    private async Task AnnotateDuplicatesAsync(IUser user, MediaImportPlanRequest request, MediaImportPlan plan, CancellationToken cancellationToken)
+    {
+        Dictionary<string, string> hashById = request.Files
+            .Where(f => IsSha256(f.ContentHash))
+            .ToDictionary(f => f.ClientItemId, f => f.ContentHash!.ToLowerInvariant(), StringComparer.Ordinal);
+        if (hashById.Count == 0)
+            return;
+
+        List<MediaImportPlanFile> uploads = plan.Files
+            .Where(f => MediaImportAction.Uploads(f.Action) && hashById.ContainsKey(f.ClientItemId))
+            .ToList();
+        IReadOnlyDictionary<string, int> existing = await _metadata
+            .CountByContentHashAsync(uploads.Select(f => hashById[f.ClientItemId]).ToArray(), _authorization.GetScope(user), cancellationToken)
+            .ConfigureAwait(false);
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (MediaImportPlanFile file in uploads)
+        {
+            string hash = hashById[file.ClientItemId];
+            file.ExistingCopies = existing.GetValueOrDefault(hash);
+            if (file.ExistingCopies > 0)
+                plan.Summary.FilesAlreadyInLibrary++;
+            if (!seen.Add(hash))
+                plan.Summary.DuplicatesInSelection++;
+        }
+
+        var warnings = plan.Warnings.ToList();
+        if (plan.Summary.FilesAlreadyInLibrary > 0)
+            warnings.Add($"{plan.Summary.FilesAlreadyInLibrary} file(s) already exist in the library with identical content. They will still be imported; review them later under Exact duplicates.");
+        if (plan.Summary.DuplicatesInSelection > 0)
+            warnings.Add($"{plan.Summary.DuplicatesInSelection} file(s) are identical to another file in this folder.");
+        plan.Warnings = warnings;
+    }
+
+    private static bool IsSha256(string? value) =>
+        value is { Length: 64 } && value.All(Uri.IsHexDigit);
 
     public async Task<MediaImportPlan> StartAsync(IUser user, MediaImportPlanRequest request, CancellationToken cancellationToken = default)
     {

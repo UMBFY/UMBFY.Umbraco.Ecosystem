@@ -11,6 +11,7 @@ export interface ImportTreeNode {
   sizeBytes?: number;
   children: ImportTreeNode[];
   fileCount: number;
+  existingCopies?: number;
 }
 
 /** Nests the plan's flat folder and file lists into a tree for the preview. */
@@ -45,6 +46,7 @@ export function buildImportTree(plan: MediaImportPlanDto): ImportTreeNode[] {
     kind: "file",
     mediaTypeName: file.mediaTypeName,
     sizeBytes: file.sizeBytes,
+    existingCopies: file.existingCopies ?? 0,
     children: [],
     fileCount: 0,
   });

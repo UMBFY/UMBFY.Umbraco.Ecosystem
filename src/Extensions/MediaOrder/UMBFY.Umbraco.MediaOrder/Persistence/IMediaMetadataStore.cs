@@ -45,6 +45,12 @@ public interface IMediaMetadataStore
 
     Task<long> CountDuplicateGroupsAsync(MediaAccessScope scope, CancellationToken cancellationToken = default);
 
+    /// <summary>How many indexed files inside <paramref name="scope"/> have each of the given SHA-256 hashes.</summary>
+    Task<IReadOnlyDictionary<string, int>> CountByContentHashAsync(
+        IReadOnlyCollection<string> contentHashes,
+        MediaAccessScope scope,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Records the result of hashing one file without touching its other indexed fields.</summary>
     Task UpdateHashAsync(
         Guid mediaKey,

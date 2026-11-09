@@ -36,6 +36,9 @@ export interface ImportProgress {
   filesFailed: number;
   bytesTotal: number;
   bytesDone: number;
+  filesSkipped: number;
+  foldersDone: number;
+  foldersTotal: number;
   current?: string;
   message?: string;
 }
@@ -62,6 +65,9 @@ export interface ImportResult {
   phase: ImportPhase;
   failures: ImportFailure[];
   createdKeys: string[];
+  /** Bytes of the files that became media. */
+  bytesUploaded: number;
+  durationMs: number;
 }
 
 function messageOf(error: unknown, fallback: string): string {
@@ -83,7 +89,19 @@ export class ImportRunner {
   #concurrency: number;
   #onProgress: (progress: ImportProgress) => void;
   #abort = new AbortController();
-  #progress: ImportProgress = { phase: "preparing", filesTotal: 0, filesDone: 0, filesFailed: 0, bytesTotal: 0, bytesDone: 0 };
+  #progress: ImportProgress = {
+    phase: "preparing",
+    filesTotal: 0,
+    filesDone: 0,
+    filesFailed: 0,
+    bytesTotal: 0,
+    bytesDone: 0,
+    filesSkipped: 0,
+    foldersDone: 0,
+    foldersTotal: 0,
+  };
+  #startedAt = 0;
+  #bytesUploaded = 0;
   #failures = new Map<string, ImportFailure>();
   #created: string[] = [];
   #operationKey?: string;
@@ -106,9 +124,14 @@ export class ImportRunner {
 
   async run(request: MediaImportPlanRequestDto, files: SelectedFile[]): Promise<ImportResult> {
     this.#operationKey = request.operationKey;
+    this.#startedAt = Date.now();
     try {
       this.#emit({ phase: "validating" });
       const plan = await this.#deps.start(request);
+      this.#emit({
+        filesSkipped: plan.files.filter((f) => !["create", "rename", "keepBoth"].includes(f.action)).length,
+        foldersTotal: plan.folders.filter((f) => f.action !== "skip" && f.action !== "reject").length,
+      });
       const uploads = new Set(
         plan.files.filter((f) => ["create", "rename", "keepBoth"].includes(f.action)).map((f) => f.clientItemId),
       );
@@ -119,6 +142,7 @@ export class ImportRunner {
 
       this.#emit({ phase: "creatingFolders" });
       const folderResults = await this.#deps.createFolders(plan.operationKey);
+      this.#emit({ foldersDone: folderResults.filter((r) => r.status === "Created" || r.status === "Reused").length });
       const failedFolders = folderResults.filter((r) => r.status === "Failed");
       for (const folder of failedFolders) {
         const path = plan.folders.find((f) => f.clientItemId === folder.clientItemId)?.path ?? folder.clientItemId;
@@ -130,7 +154,13 @@ export class ImportRunner {
     } catch (error) {
       if (this.#cancelled && this.#operationKey) return this.#finish(this.#operationKey);
       this.#emit({ phase: "failed", message: messageOf(error, "The import could not be started.") });
-      return { phase: "failed", failures: [...this.#failures.values()], createdKeys: this.#created };
+      return {
+        phase: "failed",
+        failures: [...this.#failures.values()],
+        createdKeys: this.#created,
+        bytesUploaded: this.#bytesUploaded,
+        durationMs: Date.now() - this.#startedAt,
+      };
     }
   }
 
@@ -143,6 +173,7 @@ export class ImportRunner {
     const paths = new Map(queue.map((f) => [f.clientItemId, f.relativePath]));
     this.#abort = new AbortController();
     this.#cancelled = false;
+    this.#startedAt = Date.now();
     queue.forEach((f) => this.#failures.delete(f.clientItemId));
     this.#emit({ filesFailed: this.#failures.size, current: undefined, message: undefined });
 
@@ -207,6 +238,7 @@ export class ImportRunner {
             });
           } else if (result.mediaKey) {
             this.#created.push(result.mediaKey);
+            this.#bytesUploaded += item.file.size;
           }
         } catch (error) {
           if (this.#cancelled) return;
@@ -244,7 +276,14 @@ export class ImportRunner {
         ? "completedWithErrors"
         : "completed";
     this.#emit({ phase, filesFailed: this.#failures.size });
-    return { status, phase, failures: [...this.#failures.values()], createdKeys: this.#created };
+    return {
+      status,
+      phase,
+      failures: [...this.#failures.values()],
+      createdKeys: this.#created,
+      bytesUploaded: this.#bytesUploaded,
+      durationMs: Date.now() - this.#startedAt,
+    };
   }
 }
 

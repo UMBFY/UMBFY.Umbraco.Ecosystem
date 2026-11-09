@@ -61,3 +61,15 @@ export const UMBFY_SAVE_SEARCH_MODAL = new UmbModalToken<SaveSearchModalData, Sa
   SAVE_SEARCH_MODAL_ALIAS,
   { modal: { type: "dialog" } },
 );
+
+export interface PreviewModalData {
+  mediaKey: string;
+}
+
+export interface PreviewModalValue {
+  favoriteChanged?: boolean;
+}
+
+export const UMBFY_PREVIEW_MODAL = new UmbModalToken<PreviewModalData, PreviewModalValue>(PREVIEW_MODAL_ALIAS, {
+  modal: { type: "sidebar", size: "medium" },
+});
