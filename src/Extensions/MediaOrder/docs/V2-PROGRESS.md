@@ -75,9 +75,9 @@ Audit: [`V2-FINALIZATION-AUDIT.md`](V2-FINALIZATION-AUDIT.md). Folder import gui
 
 | Check | Result |
 | --- | --- |
-| `UMBFY.Umbraco.MediaOrder.Tests` (Umbraco 18 / 17) | 116 / 116 passed on each channel |
+| `UMBFY.Umbraco.MediaOrder.Tests` (Umbraco 18 / 17) | 131 / 131 passed on each channel (incl. `MediaImportServiceTests`) |
 | `UMBFY.Umbraco.MediaOrder.Umbraco17.Tests` | 2 / 2 passed |
-| Client `tsc`, `eslint --max-warnings=0`, vitest | clean; 61 / 61 passed |
+| Client `tsc`, `eslint --max-warnings=0`, vitest | clean; 65 / 65 passed |
 | Package migration on a fresh database | Reaches `media-order-v2-path-scope-import` on SQLite (18) and SQL Server 2022 (17 and 18) |
 | `dotnet pack` | `UMBFY.Umbraco.MediaOrder.2.0.0.nupkg`, Umbraco range `[17.0.0, 19.0.0)`, no Hub dependency (not published) |
 | Live UI, Umbraco 18.1.1 + SQL Server 2022 | Import 4 folders + 13 files (2 system files skipped, 1 `.exe` rejected); re-import merge + rename → 13 `name (1)`; merge + skip → nothing to import; Collections and Insights correct |
@@ -109,8 +109,27 @@ Bugs found by live validation and fixed before the PR:
 - Checkbox labels rendered as visible text on Collections cards; the "index is being built" banner showed while only
   fingerprints were pending.
 
+### Extended live checks (Umbraco 17.6.2 and 18.1.1, SQL Server 2022, fresh databases)
+
+Each check passed on **both** versions (Playwright driving the real backoffice; users created through the Management API):
+
+| Check | Result |
+| --- | --- |
+| Partial failure (one upload's network request aborted) | *Completed with errors*, 16 created, the failed file named with a reason |
+| Retry failed | Only the failed file uploaded; *Completed*, no duplicates |
+| Cancel during a 500-file import | *Cancelled*; 118–130 items imported were kept; no further uploads |
+| Collections sort by name, quick preview, bulk rename preview, table view | Pass |
+| Media Picker on a document (Home → Hero, Clean starter kit) | Media Order picker opens, browses into an imported folder, returns the selected image to the property (not saved) |
+| Restricted user (Media section, start node = one imported folder) | Insights scoped (13 of 186–332 files), Collections limited to the folder, import into the Media root refused (403 with message), index rebuild 403 |
+| Content-only user | `query` allowed (Umbraco's `SectionAccessForMediaTree`, needed by pickers; scoped to their start nodes); insights, bulk, import and index endpoints 403 |
+
+Found and fixed by these runs: sorting a collection by name failed on SQL Server ("column specified more than once in
+ORDER BY"; SQLite tolerated it) and the upload byte total was doubled after *Retry failed*.
+
 ### Not done / owner actions
 
 - GitHub Actions is billing-blocked for the org; CI evidence is the local run above.
 - 10k+ media library performance (query/Insights) not measured.
+- Not exercised live: very large single files near the request limit, two editors importing into the same folder at the
+  same moment (covered by the per-server create lock and unit tests only), browsers other than Chromium.
 - NuGet publish, release and deployment are owner actions.

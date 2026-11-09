@@ -12,8 +12,9 @@ Upload an entire folder from your computer into the Media Library and keep its s
 
 ## Steps
 
-1. **Choose a folder** with *Choose folder*, or drag a folder onto the drop area. Browsers that cannot pick folders
-   fall back to choosing several files (imported without sub-folders).
+1. **Choose a folder** with *Choose folder*, or drag a folder onto the drop area. The selection shows its file count,
+   folder count and size. Browsers that cannot pick folders fall back to choosing several files (imported without
+   sub-folders). Browsers do not report **empty folders**, so folders without files are not created.
 2. **Choose where it goes.** Media root or any folder you have access to (*Change*). Turn off *Create the
    “…” folder itself* to import only what is inside the selected folder.
 3. **Choose what happens on name conflicts.**
@@ -22,10 +23,15 @@ Upload an entire folder from your computer into the Media Library and keep its s
    - File already exists: **Rename the incoming file** (default, `logo (1)`), **Keep both with the same name**, or
      **Skip**. Existing media is **never overwritten**; to replace a file use *Replace file…* on the media item.
 4. **Check the preview.** Counts of folders to create/merge and files to upload/rename/skip, warnings, everything that
-   will not be imported (with the reason), and the folder tree with badges. Changing an option re-checks immediately.
+   will not be imported (with the reason), and the folder tree (media type and size per file, *Expand all* /
+   *Collapse all*). Changing an option re-checks immediately.
+   **Identical content:** before planning, the browser fingerprints the files (SHA-256, one file at a time, files up to
+   25 MB and 300 MB in total; skipped where the browser cannot hash). Files whose content already exists in folders you
+   can access, or that appear twice in the selection, are flagged *Identical file exists*. They are still imported —
+   the hint only helps you decide; review them later under *Exact duplicates*.
 5. **Import.** Progress shows the phase (Validating → Creating folders → Uploading files → Finalizing), files and bytes
-   done and failures. *Cancel import* stops new uploads and aborts the ones in flight; items already imported stay.
-6. **Summary.** Created / merged / skipped / failed, the failure reasons, and:
+   done, failures, skipped files and folders ready. *Cancel import* stops new uploads and aborts the ones in flight; items already imported stay.
+6. **Summary.** Created / merged / skipped / failed, destination, bytes uploaded, duration, the failure reasons, and:
    *View imported media* (opens Collections filtered to this import), *Retry failed* (re-runs only failed files in the
    same import), *Download report* (CSV) and *Close*.
 

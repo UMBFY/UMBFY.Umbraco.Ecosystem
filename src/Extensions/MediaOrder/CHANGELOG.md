@@ -7,11 +7,14 @@
 - **Smart Folder Import:** upload a whole folder and keep its hierarchy — destination choice, include/omit root,
   folder (merge / unique name / skip) and file (rename / keep both / skip) conflict policies, preview tree, progress,
   cancel, retry failed, completion summary and CSV report. Idempotent per item; import history persisted.
+  Identical-content hints from browser-side SHA-256 against the existing index (informational, never blocking).
 - Insights health center: index state and progress, admin **Rebuild index**, action cards that open the matching
   collection, type breakdown with sizes, largest files and recent uploads.
 - Collections redesign: grid with thumbnails and table, server pagination, search, friendly media type names,
-  selection with bulk favorite / rename / move / CSV export, empty states, *Needs attention* collection.
-- *Replace file…* and *Import folder…* actions; save-search dialog.
+  selection with bulk favorite / rename / move / CSV export, empty states, *Needs attention* collection, sort and
+  media type filter, quick preview.
+- *Replace file…* (with current vs new comparison and URL/crop warnings) and *Import folder…* actions; save-search
+  dialog; rebuilt preview modal.
 - Background index job: initial backfill, rebuild, stale-row reconciliation and SHA-256 hashing off the request path.
 
 ### Fixed (finalization)
