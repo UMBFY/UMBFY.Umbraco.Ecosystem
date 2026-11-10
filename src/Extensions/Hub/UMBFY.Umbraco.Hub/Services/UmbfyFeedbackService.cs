@@ -21,6 +21,7 @@ public sealed class UmbfyFeedbackService
     private readonly IOptions<UmbfyEcosystemOptions> _ecosystemOptions;
     private readonly IUmbracoVersion? _umbracoVersion;
     private readonly ILogger<UmbfyFeedbackService> _logger;
+    private readonly IUmbfyPublicReportClient? _publicReports;
 
     public UmbfyFeedbackService(
         IUmbfyFeedbackStore store,
@@ -29,8 +30,10 @@ public sealed class UmbfyFeedbackService
         IUmbfyEcosystemClient ecosystemClient,
         IOptions<UmbfyEcosystemOptions> ecosystemOptions,
         ILogger<UmbfyFeedbackService> logger,
-        IServiceProvider services)
+        IServiceProvider services,
+        IUmbfyPublicReportClient? publicReports = null)
     {
+        _publicReports = publicReports;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
@@ -115,10 +118,20 @@ public sealed class UmbfyFeedbackService
             return UmbfyFeedbackSubmitResult.Invalid(errors);
         }
 
+        if (request.SendToUmbfy && !string.IsNullOrWhiteSpace(request.ContactEmail) && !IsPlainEmail(request.ContactEmail))
+        {
+            return UmbfyFeedbackSubmitResult.Invalid(["The reply e-mail address is not valid."]);
+        }
+
         await _store.AddAsync(submission, cancellationToken).ConfigureAwait(false);
 
         if (!remoteEnabled)
         {
+            if (request.SendToUmbfy && CanSendPublicReport)
+            {
+                return await SendPublicReportAsync(submission, request.ContactEmail, cancellationToken).ConfigureAwait(false);
+            }
+
             return UmbfyFeedbackSubmitResult.Ok(submission, UmbfySubmissionResult.LocalOnly());
         }
 
@@ -163,6 +176,57 @@ public sealed class UmbfyFeedbackService
         }
 
         return UmbfyFeedbackSubmitResult.Ok(final, remote);
+    }
+
+    /// <summary>
+    /// Whether "Also send this report to UMBFY" can be offered: the site is not connected (connected sites send every
+    /// report anyway) and the option is on.
+    /// </summary>
+    public bool CanSendPublicReport =>
+        !HttpUmbfyEcosystemClient.IsEnabled(_ecosystemOptions.Value) && _publicReports?.IsAvailable == true;
+
+    private async Task<UmbfyFeedbackSubmitResult> SendPublicReportAsync(
+        UmbfyFeedbackSubmission submission,
+        string? contactEmail,
+        CancellationToken cancellationToken)
+    {
+        UmbfySubmissionResult remote;
+        try
+        {
+            remote = await _publicReports!.SendAsync(submission, contactEmail, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Public report client threw unexpectedly.");
+            remote = UmbfySubmissionResult.RemoteUnavailable("UMBFY is not reachable right now.");
+        }
+
+        // Sent: marked Sent with UMBFY's id. Not sent: the report stays saved here, with the reason; nothing retries,
+        // because the editor agreed to one send, not to a background queue.
+        UmbfyFeedbackSubmission final = remote.Mode == UmbfySubmissionMode.RemoteSubmitted
+            ? submission.WithSyncState(
+                UmbfyFeedbackStatus.Sent,
+                Guid.TryParse(remote.RemoteReference, out Guid remoteId) ? remoteId : null,
+                lastSyncError: null,
+                retryCount: 0,
+                nextRetryUtc: null)
+            : submission.WithSyncState(
+                UmbfyFeedbackStatus.SubmittedLocally,
+                remoteSubmissionId: null,
+                remote.Message,
+                retryCount: 0,
+                nextRetryUtc: null);
+        await _store.UpdateAsync(final, cancellationToken).ConfigureAwait(false);
+        return UmbfyFeedbackSubmitResult.Ok(final, remote);
+    }
+
+    internal static bool IsPlainEmail(string value)
+    {
+        string trimmed = value.Trim();
+        return trimmed.Length <= 254
+            && !trimmed.Any(char.IsWhiteSpace)
+            && System.Net.Mail.MailAddress.TryCreate(trimmed, out System.Net.Mail.MailAddress? address)
+            && string.Equals(address.Address, trimmed, StringComparison.OrdinalIgnoreCase);
     }
 
     public Task<UmbfyFeedbackSubmission?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -245,6 +309,15 @@ public sealed class UmbfyFeedbackSubmitRequest
     public int? OptionalRatingStars { get; init; }
 
     public string? LocalUserKey { get; init; }
+
+    /// <summary>
+    /// The editor ticked "Also send this report to UMBFY" (only offered when the site is not connected). One send,
+    /// for this report only.
+    /// </summary>
+    public bool SendToUmbfy { get; init; }
+
+    /// <summary>Optional reply address the editor typed for that send. Never stored on the site.</summary>
+    public string? ContactEmail { get; init; }
 }
 
 public sealed class UmbfyFeedbackSubmitResult

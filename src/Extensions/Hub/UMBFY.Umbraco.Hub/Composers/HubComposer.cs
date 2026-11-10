@@ -61,6 +61,11 @@ public sealed class HubComposer : IComposer
         AddLicenseContext(builder.Services);
 
         builder.Services.AddHttpClient(nameof(HttpUmbfyEcosystemClient));
+        builder.Services
+            .AddOptions<UmbfyHubPublicReportOptions>()
+            .Bind(builder.Config.GetSection(UmbfyHubPublicReportOptions.SectionName));
+        builder.Services.AddHttpClient(UmbfyPublicReportClient.HttpClientName);
+        builder.Services.TryAddSingleton<IUmbfyPublicReportClient, UmbfyPublicReportClient>();
         builder.Services.AddHostedService<UmbfyEcosystemRegistrationHostedService>();
         builder.Services.AddHostedService<UmbfyEcosystemSyncHostedService>();
         builder.Services.AddHostedService<UmbfyEcosystemHeartbeatHostedService>();

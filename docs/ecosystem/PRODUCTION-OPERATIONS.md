@@ -150,6 +150,20 @@ Configure operational **goals** per environment; they are planning targets, not 
 
 Tune to business needs; measure restore drills rather than assuming defaults. Do not plan Production RPO around SQLite file-copy cadence.
 
+## Public support reports
+
+`POST /api/v1/public/support-reports` takes reports from websites that are **not connected** (the editor ticked "Also
+send this report to UMBFY"). Anonymous by design: no installation or organisation; the description starts with
+`Source: public report …`, then `Reply to:` when the reporter gave an address, the versions and packages.
+
+- Limits: title 3–200, description 10–6,000, ≤ 40 package entries, diagnostics ≤ 32,000 characters (sanitised with
+  `DiagnosticsJsonSanitizer`), request body ≤ 64 KB, a plain e-mail address only.
+- Rate limit `public-report`: 10 per hour per client IP (relaxed in Development). Behind a proxy, make sure forwarded
+  headers set the client IP, or every report shares one bucket.
+- Idempotent per the Hub's `clientSubmissionId`. Stored as a normal support submission, so it appears in Admin ›
+  Support (organisation "—") and triggers the usual support notification.
+- The reply address is personal data: handle it like any support e-mail (retention, deletion on request).
+
 ## Related docs
 
 - [BACKUP-RESTORE.md](./BACKUP-RESTORE.md)

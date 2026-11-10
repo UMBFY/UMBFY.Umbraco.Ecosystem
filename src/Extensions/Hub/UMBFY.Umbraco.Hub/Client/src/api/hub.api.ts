@@ -268,6 +268,8 @@ export interface HubSupportOptionsDto {
   canSubmitFeedback: boolean;
   canViewSubmissions: boolean;
   canIncludeDiagnostics: boolean;
+  /** "Also send this report to UMBFY" can be offered (site not connected, option on). */
+  canSendToUmbfy?: boolean;
   availableActions: string[];
 }
 
@@ -288,6 +290,9 @@ export interface HubFeedbackSubmitRequest {
   expectedBenefit?: string | null;
   includeDiagnostics?: boolean;
   optionalRatingStars?: number | null;
+  /** Send this one report to UMBFY although the site is not connected. */
+  sendToUmbfy?: boolean;
+  contactEmail?: string | null;
 }
 
 export interface HubFeedbackDto {

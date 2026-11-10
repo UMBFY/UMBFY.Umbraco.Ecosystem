@@ -5,6 +5,12 @@
 Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) now depends on Hub,
 so installing any of them installs Hub.
 
+### Added
+
+- **Also send this report to UMBFY** on Support forms of sites that are not connected: one report, the editor's
+  choice (off by default), optional reply e-mail, no domain or credentials; `UMBFY:Hub:PublicReports` can turn it off.
+  Goes to the platform's public endpoint `POST /api/v1/public/support-reports` and appears in Admin › Support.
+
 ### Changed
 
 - **A cleaner UMBFY section.** **Dashboard** (was Overview): health / updates / account tiles, a **Needs attention**
