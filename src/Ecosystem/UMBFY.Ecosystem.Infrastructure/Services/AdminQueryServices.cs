@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Services;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Operations;
@@ -116,8 +117,18 @@ public sealed class AdminOrganizationQueryService : IAdminOrganizationQueryServi
             .ConfigureAwait(false);
 
         Dictionary<Guid, string> orgNames = new() { [org.Id] = org.Name };
+        List<License> orgLicenses = await _db.Licenses
+            .AsNoTracking()
+            .Where(l => l.OrganizationId == organizationId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
         List<AdminInstallationSummaryDto> installationDtos = installations
-            .Select(x => AdminMapping.ToInstallationSummary(x, org.Name, now, _options))
+            .Select(x => AdminMapping.ToInstallationSummary(
+                x,
+                org.Name,
+                now,
+                _options,
+                InstallationLicenseEvaluator.Evaluate(x, orgLicenses, now)))
             .ToList();
 
         List<OrgSubscription> subscriptions = await _db.OrgSubscriptions
@@ -267,10 +278,21 @@ public sealed class AdminInstallationQueryService : IAdminInstallationQueryServi
         _notes = notes ?? throw new ArgumentNullException(nameof(notes));
     }
 
+    public Task<AdminPagedResultDto<AdminInstallationSummaryDto>> ListAsync(
+        string? health,
+        string? environment,
+        string? query,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default) =>
+        ListAsync(health, environment, query, license: null, packageId: null, skip, take, cancellationToken);
+
     public async Task<AdminPagedResultDto<AdminInstallationSummaryDto>> ListAsync(
         string? health,
         string? environment,
         string? query,
+        string? license,
+        string? packageId,
         int skip,
         int take,
         CancellationToken cancellationToken = default)
@@ -302,9 +324,38 @@ public sealed class AdminInstallationQueryService : IAdminInstallationQueryServi
                     && x.Organization.Name.Contains(term, StringComparison.OrdinalIgnoreCase)));
         }
 
-        List<AdminInstallationSummaryDto> mapped = filtered
-            .Select(x => AdminMapping.ToInstallationSummary(x, x.Organization?.Name, now, _options))
+        if (!string.IsNullOrWhiteSpace(packageId))
+        {
+            string wanted = packageId.Trim();
+            filtered = filtered.Where(x => x.Packages.Any(p => string.Equals(p.PackageId, wanted, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        List<Installation> candidates = filtered.ToList();
+        HashSet<Guid> orgIds = candidates.Select(x => x.OrganizationId).ToHashSet();
+        HashSet<Guid> installationIds = candidates.Select(x => x.Id).ToHashSet();
+        List<License> licenses = await _db.Licenses
+            .AsNoTracking()
+            .Where(l => (l.InstallationId != null && installationIds.Contains(l.InstallationId.Value))
+                || (l.InstallationId == null && orgIds.Contains(l.OrganizationId)))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        List<AdminInstallationSummaryDto> mapped = candidates
+            .Select(x => AdminMapping.ToInstallationSummary(
+                x,
+                x.Organization?.Name,
+                now,
+                _options,
+                InstallationLicenseEvaluator.Evaluate(x, licenses, now)))
             .ToList();
+
+        if (!string.IsNullOrWhiteSpace(license))
+        {
+            string wantedLicense = license.Trim();
+            mapped = string.Equals(wantedLicense, "Unlicensed", StringComparison.OrdinalIgnoreCase)
+                ? mapped.Where(x => x.LicenseState is "None" or "Expired").ToList()
+                : mapped.Where(x => string.Equals(x.LicenseState, wantedLicense, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
 
         if (!string.IsNullOrWhiteSpace(health)
             && Enum.TryParse(health, ignoreCase: true, out InstallationHealthState healthFilter))
@@ -342,11 +393,18 @@ public sealed class AdminInstallationQueryService : IAdminInstallationQueryServi
         }
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
+        List<License> coveringLicenses = await _db.Licenses
+            .AsNoTracking()
+            .Where(l => l.InstallationId == installation.Id
+                || (l.InstallationId == null && l.OrganizationId == installation.OrganizationId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
         AdminInstallationSummaryDto summary = AdminMapping.ToInstallationSummary(
             installation,
             installation.Organization?.Name,
             now,
-            _options);
+            _options,
+            InstallationLicenseEvaluator.Evaluate(installation, coveringLicenses, now));
 
         Dictionary<string, string> packageNames = await _db.CatalogPackages
             .AsNoTracking()
@@ -1771,7 +1829,8 @@ internal static class AdminMapping
         Installation installation,
         string? organizationName,
         DateTimeOffset now,
-        EcosystemAdminOptions options)
+        EcosystemAdminOptions options,
+        InstallationLicenseSummary? license = null)
     {
         InstallationHealthState health = AdminInstallationHealth.Evaluate(
             installation.LastSeenUtc,
@@ -1792,6 +1851,12 @@ internal static class AdminMapping
             Health = health.ToString(),
             LastSeenUtc = installation.LastSeenUtc,
             PackageCount = installation.Packages?.Count ?? 0,
+            LicenseState = (license?.State ?? InstallationLicenseState.None).ToString(),
+            LicensedPackageIds = license?.LicensedPackageIds ?? [],
+            Packages = (installation.Packages ?? [])
+                .OrderBy(p => p.PackageId, StringComparer.OrdinalIgnoreCase)
+                .Select(p => new AdminInstallationPackageVersionDto { PackageId = p.PackageId, Version = p.Version })
+                .ToList(),
         };
     }
 

@@ -68,6 +68,21 @@ public interface IAdminInstallationQueryService
         int take,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// As <see cref="ListAsync(string?, string?, string?, int, int, CancellationToken)"/>, also filtered by licence state
+    /// (<c>Licensed</c>, <c>Trial</c>, <c>Grace</c>, <c>Expired</c>, <c>None</c>, or <c>Unlicensed</c> for None and Expired) and
+    /// by an installed package id.
+    /// </summary>
+    Task<AdminPagedResultDto<AdminInstallationSummaryDto>> ListAsync(
+        string? health,
+        string? environment,
+        string? query,
+        string? license,
+        string? packageId,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
     Task<AdminInstallationDetailDto?> GetAsync(Guid installationId, CancellationToken cancellationToken = default);
 }
 
