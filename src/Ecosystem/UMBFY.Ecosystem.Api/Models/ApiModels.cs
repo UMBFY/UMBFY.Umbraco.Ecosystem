@@ -71,3 +71,24 @@ public sealed class RatingBody
 
     public string? Comment { get; set; }
 }
+
+/// <summary>Anonymous usage report (see <c>AnonymousUsageRules</c>).</summary>
+public sealed class AnonymousUsageBody
+{
+    public Guid AnonymousId { get; set; }
+
+    public string? UmbracoVersion { get; set; }
+
+    public string? HubVersion { get; set; }
+
+    public string? Environment { get; set; }
+
+    public List<AnonymousUsagePackageBody>? Packages { get; set; }
+}
+
+public sealed class AnonymousUsagePackageBody
+{
+    public string? Id { get; set; }
+
+    public string? Version { get; set; }
+}

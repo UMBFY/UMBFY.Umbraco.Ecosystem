@@ -137,3 +137,17 @@ describe("packageInitials and sortPackages", () => {
     expect(sorted.map((p) => p.id)).toEqual(["e", "a", "z", "hub"]);
   });
 });
+
+import { shouldAskForUsageStatistics } from "./hub.api.js";
+
+describe("usage statistics prompt", () => {
+  const base = { allowed: true, connected: false, decided: false, enabled: false, canChange: true };
+  it("asks administrators once, on sites that are not connected", () => {
+    expect(shouldAskForUsageStatistics(base)).toBe(true);
+    expect(shouldAskForUsageStatistics({ ...base, decided: true })).toBe(false);
+    expect(shouldAskForUsageStatistics({ ...base, connected: true })).toBe(false);
+    expect(shouldAskForUsageStatistics({ ...base, canChange: false })).toBe(false);
+    expect(shouldAskForUsageStatistics({ ...base, allowed: false })).toBe(false);
+    expect(shouldAskForUsageStatistics(undefined)).toBe(false);
+  });
+});

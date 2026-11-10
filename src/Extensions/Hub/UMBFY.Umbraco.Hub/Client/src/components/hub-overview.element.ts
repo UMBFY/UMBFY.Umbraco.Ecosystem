@@ -6,7 +6,11 @@ import {
   fetchHubConfigurationList,
   fetchHubPackages,
   fetchHubSummary,
+  fetchHubUsageStatistics,
+  saveHubUsageStatistics,
+  shouldAskForUsageStatistics,
   startHubActivation,
+  type HubUsageStatisticsDto,
   type HubAuthConfigProvider,
   type HubPackageDto,
   type HubSummaryDto,
@@ -48,6 +52,7 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
   @state() private _selectedId?: string;
   @state() private _connecting = false;
   @state() private _connectError?: string;
+  @state() private _usage?: HubUsageStatisticsDto;
 
   #abort?: AbortController;
   #pollTimer?: number;
@@ -88,6 +93,7 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
       this._packages = sortPackages(packages.items, UMBFY_HUB_PACKAGE_ID);
       this._summary = summary;
       this._configurable = new Set(configuration.items.filter((i) => i.canConfigure).map((i) => i.packageId));
+      this._usage = await fetchHubUsageStatistics(getConfig, signal).catch(() => undefined);
     } catch (error) {
       if ((error as Error).name === "AbortError") return;
       this._error = true;
@@ -174,9 +180,36 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
     `;
   }
 
+  async #answerUsage(enabled: boolean): Promise<void> {
+    try {
+      this._usage = await saveHubUsageStatistics(await this.#config(), enabled);
+    } catch {
+      // Leave the prompt; the administrator can answer in Settings.
+    }
+  }
+
+  #renderUsagePrompt() {
+    if (!shouldAskForUsageStatistics(this._usage)) return nothing;
+    return html`
+      <uui-box headline=${this.localize.term("umbfyHub_usageAskTitle")}>
+        <p class="muted">${this.localize.term("umbfyHub_usageBody")}</p>
+        <div class="prompt-actions">
+          <uui-button look="primary" label=${this.localize.term("umbfyHub_usageYes")} @click=${() => void this.#answerUsage(true)}>
+            ${this.localize.term("umbfyHub_usageYes")}
+          </uui-button>
+          <uui-button look="secondary" label=${this.localize.term("umbfyHub_usageNo")} @click=${() => void this.#answerUsage(false)}>
+            ${this.localize.term("umbfyHub_usageNo")}
+          </uui-button>
+          <a class="box-link" href=${this.#viewHref("configuration")}>${this.localize.term("umbfyHub_usagePreview")}</a>
+        </div>
+      </uui-box>
+    `;
+  }
+
   #renderDashboard(summary: HubSummaryDto) {
     const attention = attentionItems(this._packages, summary);
     return html`
+      ${this.#renderUsagePrompt()}
       <section class="tiles" aria-label=${this.localize.term("umbfyHub_dashboardTitle")}>
         ${dashboardTiles(this._packages, summary).map(
           (t) => html`
@@ -500,6 +533,7 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
     }
     .links a:hover { background: var(--uui-color-surface-alt); color: var(--uui-color-interactive); }
     .links a:focus-visible { outline: 2px solid var(--uui-color-focus); }
+    .prompt-actions { display: flex; gap: var(--uui-size-space-3); align-items: center; flex-wrap: wrap; }
     .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     @media (max-width: 1100px) {
       .columns { grid-template-columns: minmax(0, 1fr); }

@@ -150,6 +150,18 @@ Configure operational **goals** per environment; they are planning targets, not 
 
 Tune to business needs; measure restore drills rather than assuming defaults. Do not plan Production RPO around SQLite file-copy cadence.
 
+## Anonymous usage statistics
+
+Sites whose administrator opted in (Hub › Settings) send `POST /api/v1/public/usage` at most weekly. The endpoint is
+anonymous (no installation token), limited to 60 requests per hour per client IP (`public-usage` policy) and 16 KB,
+and always answers `204` for a valid body. Each report upserts one `AnonymousUsageReports` row keyed by the site's
+random `AnonymousId` (versions, environment type, package versions, first/last seen, report count). Nothing in it
+identifies a site, an organisation or a person, and it is not linked to installations or licences.
+
+**Admin › Usage** shows active sites over 7/30/90/365 days by package, Umbraco major version and environment
+(`GET /api/admin/v1/usage?days=`, read operators). Rows are kept as aggregate data; to purge old rows delete those
+with `LastSeenUtc` older than the period you keep (for example 13 months).
+
 ## Related docs
 
 - [BACKUP-RESTORE.md](./BACKUP-RESTORE.md)

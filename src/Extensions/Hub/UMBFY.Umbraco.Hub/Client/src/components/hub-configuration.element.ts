@@ -5,7 +5,10 @@ import {
   fetchHubConfiguration,
   fetchHubConfigurationList,
   fetchHubSummary,
+  fetchHubUsageStatistics,
   saveHubConfiguration,
+  saveHubUsageStatistics,
+  type HubUsageStatisticsDto,
   type HubSummaryDto,
   type HubConfigurationDetailDto,
   type HubConfigurationFieldDto,
@@ -44,6 +47,12 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
   @state()
   private _summary?: HubSummaryDto;
 
+  @state()
+  private _usage?: HubUsageStatisticsDto;
+
+  @state()
+  private _usageSaving = false;
+
   #abort?: AbortController;
 
   override connectedCallback(): void {
@@ -73,6 +82,7 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
         fetchHubConfigurationList(getConfig, this.#abort.signal),
         fetchHubSummary(getConfig, this.#abort.signal).catch(() => undefined),
       ]);
+      this._usage = await fetchHubUsageStatistics(getConfig, this.#abort.signal).catch(() => undefined);
       // Packages with settings first, then by name.
       this._items = [...response.items].sort(
         (a, b) => Number(b.canConfigure) - Number(a.canConfigure) || a.name.localeCompare(b.name),
@@ -205,7 +215,51 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
           })}
         </ul>
       </uui-box>
+      ${this.#renderUsage()}
       ${this.#renderAbout()}
+    `;
+  }
+
+  async #setUsage(enabled: boolean): Promise<void> {
+    this._usageSaving = true;
+    try {
+      const auth = await this.getContext(UMB_AUTH_CONTEXT);
+      if (!auth) return;
+      this._usage = await saveHubUsageStatistics(async () => auth.getOpenApiConfiguration(), enabled);
+    } catch {
+      // The toggle shows the stored state; a failed save leaves it unchanged.
+    } finally {
+      this._usageSaving = false;
+    }
+  }
+
+  #renderUsage() {
+    const u = this._usage;
+    if (!u) return nothing;
+    return html`
+      <uui-box headline=${this.localize.term("umbfyHub_usageTitle")}>
+        <p class="about">${this.localize.term("umbfyHub_usageBody")}</p>
+        ${!u.allowed
+          ? html`<p class="about">${this.localize.term("umbfyHub_usageNotAllowed")}</p>`
+          : u.connected
+            ? html`<p class="about">${this.localize.term("umbfyHub_usageConnected")}</p>`
+            : html`
+                <uui-toggle
+                  label=${u.enabled ? this.localize.term("umbfyHub_usageOn") : this.localize.term("umbfyHub_usageOff")}
+                  .checked=${u.enabled}
+                  ?disabled=${!u.canChange || this._usageSaving}
+                  @change=${(e: Event) => void this.#setUsage((e.target as HTMLInputElement).checked)}
+                ></uui-toggle>
+                ${!u.canChange ? html`<p class="about">${this.localize.term("umbfyHub_usageAdminsOnly")}</p>` : nothing}
+                ${u.lastSentUtc
+                  ? html`<p class="about">${this.localize.term("umbfyHub_usageLastSent")}: ${new Date(u.lastSentUtc).toLocaleString()}</p>`
+                  : nothing}
+              `}
+        <details class="preview">
+          <summary>${this.localize.term("umbfyHub_usagePreview")}</summary>
+          <pre>${JSON.stringify(u.preview, null, 2)}</pre>
+        </details>
+      </uui-box>
     `;
   }
 
@@ -529,6 +583,20 @@ export class UmbfyHubConfigurationElement extends UmbLitElement {
     select {
       max-width: 24rem;
       padding: var(--uui-size-space-2);
+    }
+
+    .preview summary {
+      cursor: pointer;
+      color: var(--uui-color-interactive);
+      margin-top: var(--uui-size-space-3);
+    }
+
+    .preview pre {
+      background: var(--uui-color-surface-alt);
+      padding: var(--uui-size-space-3);
+      border-radius: var(--uui-border-radius);
+      overflow: auto;
+      font-size: var(--uui-type-small-size);
     }
   `;
 }

@@ -23,6 +23,7 @@ public static class AdminEndpoints
         read.MapGet("/organizations/{id:guid}", GetOrganizationAsync);
         read.MapGet("/installations", ListInstallationsAsync);
         read.MapGet("/installations/{id:guid}", GetInstallationAsync);
+        read.MapGet("/usage", GetUsageAsync);
         read.MapGet("/subscriptions", ListSubscriptionsAsync);
         read.MapGet("/subscriptions/{id:guid}", GetSubscriptionAsync);
         read.MapGet("/licenses", ListLicensesAsync);
@@ -244,6 +245,12 @@ public static class AdminEndpoints
             .ConfigureAwait(false);
         return Results.Ok(page);
     }
+
+    private static async Task<IResult> GetUsageAsync(
+        int? days,
+        IAnonymousUsageService usage,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await usage.SummarizeAsync(days ?? 30, cancellationToken).ConfigureAwait(false));
 
     private static async Task<IResult> GetInstallationAsync(
         Guid id,

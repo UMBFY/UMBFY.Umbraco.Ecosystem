@@ -7,6 +7,7 @@ using UMBFY.Umbraco.Hub.Ecosystem;
 using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.Hub.Persistence;
 using UMBFY.Umbraco.Hub.Services;
+using UMBFY.Umbraco.Hub.UsageStatistics;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using UMBFY.Umbraco.Shared.Ecosystem;
 using UMBFY.Umbraco.Shared.Feedback;
@@ -61,6 +62,13 @@ public sealed class HubComposer : IComposer
         AddLicenseContext(builder.Services);
 
         builder.Services.AddHttpClient(nameof(HttpUmbfyEcosystemClient));
+        builder.Services
+            .AddOptions<UmbfyHubUsageStatisticsOptions>()
+            .Bind(builder.Config.GetSection(UmbfyHubUsageStatisticsOptions.SectionName));
+        builder.Services.AddHttpClient(UmbfyUsageStatisticsService.HttpClientName);
+        builder.Services.TryAddSingleton<IUmbfyUsageConsentStore, KeyValueUmbfyUsageConsentStore>();
+        builder.Services.TryAddSingleton<UmbfyUsageStatisticsService>();
+        builder.Services.AddHostedService<UmbfyUsageStatisticsHostedService>();
         builder.Services.AddHostedService<UmbfyEcosystemRegistrationHostedService>();
         builder.Services.AddHostedService<UmbfyEcosystemSyncHostedService>();
         builder.Services.AddHostedService<UmbfyEcosystemHeartbeatHostedService>();
