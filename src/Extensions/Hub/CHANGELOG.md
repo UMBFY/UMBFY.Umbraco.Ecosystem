@@ -13,6 +13,11 @@
   screen also gets the UMBFY look (no decorative curves, navy heading and button, white background) through Umbraco's
   `--umb-login-*` properties (a public login-page script, registered only while
   branding is enabled).
+- **Anonymous usage statistics (opt-in).** Off by default; the Dashboard asks an administrator once and **Settings**
+  has the switch plus a preview of exactly what is sent: a random id, Umbraco and Hub versions, environment type and
+  installed UMBFY package versions, at most weekly, from one server. No domain, user, content or licence data.
+  `UMBFY:Hub:UsageStatistics:Allowed = false` removes the option. New endpoint
+  `GET/PUT /umbraco/management/api/v1/umbfy/hub/usage-statistics` (Settings access to read, admin to change).
 
 ## 1.0.0
 

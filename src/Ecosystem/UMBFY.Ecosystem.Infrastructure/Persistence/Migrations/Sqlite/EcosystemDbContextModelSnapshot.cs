@@ -72,6 +72,45 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations.Sqlite
                     b.ToTable("AdminAuditEvents", (string)null);
                 });
 
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.AnonymousUsageReport", b =>
+                {
+                    b.Property<Guid>("AnonymousId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("FirstSeenUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HubVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("LastSeenUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PackagesJson")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ReportCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UmbracoVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("AnonymousId");
+
+                    b.HasIndex("LastSeenUtc");
+
+                    b.ToTable("AnonymousUsageReports", (string)null);
+                });
+
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.BillingAccount", b =>
                 {
                     b.Property<Guid>("Id")

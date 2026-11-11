@@ -490,3 +490,31 @@ export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
     updateLastCheckedUtc: (raw.updateLastCheckedUtc ?? raw.UpdateLastCheckedUtc ?? null) as string | null,
   };
 }
+
+/** "Share anonymous usage statistics" (see UmbfyUsageStatisticsService). */
+export interface HubUsageStatisticsDto {
+  allowed: boolean;
+  connected: boolean;
+  decided: boolean;
+  enabled: boolean;
+  canChange: boolean;
+  lastSentUtc?: string | null;
+  /** Exactly what is sent. */
+  preview?: unknown;
+}
+
+export function fetchHubUsageStatistics(getConfig: HubAuthConfigProvider, signal?: AbortSignal): Promise<HubUsageStatisticsDto> {
+  return hubFetch<HubUsageStatisticsDto>(getConfig, "usage-statistics", { signal });
+}
+
+export function saveHubUsageStatistics(getConfig: HubAuthConfigProvider, enabled: boolean): Promise<HubUsageStatisticsDto> {
+  return hubFetch<HubUsageStatisticsDto>(getConfig, "usage-statistics", {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+/** The dashboard asks once: allowed, not connected, not decided yet, and the user is an administrator. */
+export function shouldAskForUsageStatistics(status: HubUsageStatisticsDto | undefined): boolean {
+  return Boolean(status && status.allowed && status.canChange && !status.connected && !status.decided);
+}

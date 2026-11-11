@@ -99,6 +99,8 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<IssuedLicenceKey> IssuedLicenceKeys => Set<IssuedLicenceKey>();
 
+    public DbSet<AnonymousUsageReport> AnonymousUsageReports => Set<AnonymousUsageReport>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EcosystemDbContext).Assembly);

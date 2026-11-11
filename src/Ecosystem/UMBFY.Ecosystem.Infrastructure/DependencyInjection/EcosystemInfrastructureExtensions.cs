@@ -93,6 +93,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IPackageCatalogService, PackageCatalogService>();
         services.AddScoped<ISupportSubmissionService, SupportSubmissionService>();
         services.AddScoped<IPublicSupportReportService, PublicSupportReportService>();
+        services.AddScoped<IAnonymousUsageService, AnonymousUsageService>();
         services.AddScoped<IRatingService, RatingService>();
         services.AddScoped<IPortalAuthorizationService, PortalAuthorizationService>();
         services.AddScoped<IPortalSecurityTokenService, PortalSecurityTokenService>();

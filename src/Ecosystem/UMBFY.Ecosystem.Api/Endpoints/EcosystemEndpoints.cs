@@ -29,6 +29,11 @@ public static class EcosystemEndpoints
         app.MapPost("/api/v1/public/support-reports", CreatePublicReportAsync)
             .RequireRateLimiting("public-report")
             .WithMetadata(new RequestSizeLimitAttribute(64 * 1024));
+
+        // Anonymous usage statistics from websites that opted in: no credential, no domain; rate limited per IP.
+        app.MapPost("/api/v1/public/usage", RecordUsageAsync)
+            .RequireRateLimiting("public-usage")
+            .WithMetadata(new RequestSizeLimitAttribute(16 * 1024));
         v1.MapGet("/support/submissions/{id:guid}", GetSupportAsync);
         v1.MapPut("/ratings/{packageId}", UpsertRatingAsync);
         v1.MapGet("/ratings/{packageId}", GetRatingAsync);
@@ -239,6 +244,32 @@ public static class EcosystemEndpoints
             status = submission.Status.ToString(),
             createdUtc = submission.CreatedUtc,
         });
+    }
+
+    private static async Task<IResult> RecordUsageAsync(
+        AnonymousUsageBody body,
+        IAnonymousUsageService usage,
+        CancellationToken cancellationToken)
+    {
+        AnonymousUsageReportRequest request = new()
+        {
+            AnonymousId = body.AnonymousId,
+            UmbracoVersion = body.UmbracoVersion,
+            HubVersion = body.HubVersion,
+            Environment = body.Environment,
+            Packages = body.Packages?
+                .Select(p => new AnonymousUsagePackage(p.Id ?? string.Empty, p.Version ?? string.Empty))
+                .ToArray(),
+        };
+
+        IReadOnlyList<string> errors = AnonymousUsageRules.Validate(request);
+        if (errors.Count > 0)
+        {
+            return Results.BadRequest(new { error = string.Join(" ", errors), errors });
+        }
+
+        await usage.RecordAsync(request, cancellationToken).ConfigureAwait(false);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> CreatePublicReportAsync(

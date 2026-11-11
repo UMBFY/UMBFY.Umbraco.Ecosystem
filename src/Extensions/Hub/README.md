@@ -73,6 +73,28 @@ Installed as "UMBFY Hub (login screen branding)") that sets Umbraco's supported 
 no decorative curves over the banner, white background, UMBFY navy heading and button, smaller heading. A value the
 site already sets for any of these properties is kept.
 
+## Anonymous usage statistics
+
+Off until an administrator opts in. The Dashboard asks once (**Help improve UMBFY**); the answer can be changed any
+time in **Settings › Anonymous usage statistics**, which also shows the exact JSON that is sent.
+
+When enabled, the site sends at most one report every 7 days to `POST https://api.umbfy.com/api/v1/public/usage`:
+
+```json
+{ "anonymousId": "random GUID", "umbracoVersion": "17.2.0", "hubVersion": "1.0.0",
+  "environment": "Production", "packages": [{ "packageId": "UMBFY.Umbraco.Hub", "version": "1.0.0" }] }
+```
+
+The id is a random GUID created on opt-in and used for nothing else. No domain, URL, IP-derived data, user, content,
+licence key or account id is sent. Consent is stored in Umbraco's key/value store (shared by every server of a load
+balanced site); only the single or scheduling-publisher server sends. A failed send is not retried until the next check.
+
+```json
+"UMBFY": { "Hub": { "UsageStatistics": { "Allowed": true, "IntervalDays": 7 } } }
+```
+
+`Allowed: false` removes the option completely (nothing can be enabled from the backoffice).
+
 ## Support / Feedback
 
 Bugs, suggestions, and compatibility reports:

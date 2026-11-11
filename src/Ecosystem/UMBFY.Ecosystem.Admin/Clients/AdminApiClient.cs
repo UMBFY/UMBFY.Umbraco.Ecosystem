@@ -43,6 +43,8 @@ public interface IAdminApiClient
 
     Task<AdminInstallationDetailDto?> GetInstallationAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<AdminUsageSummaryDto?> GetUsageAsync(int days, CancellationToken cancellationToken = default);
+
     Task<AdminPagedResultDto<AdminSubscriptionSummaryDto>?> ListSubscriptionsAsync(
         string? status,
         int skip,
@@ -341,6 +343,9 @@ public sealed class AdminApiClient : IAdminApiClient
         Append(qs, "packageId", filter.PackageId);
         return GetAsync<AdminPagedResultDto<AdminInstallationSummaryDto>>(qs.ToString(), cancellationToken);
     }
+
+    public Task<AdminUsageSummaryDto?> GetUsageAsync(int days, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminUsageSummaryDto>($"api/admin/v1/usage?days={days}", cancellationToken);
 
     public Task<AdminInstallationDetailDto?> GetInstallationAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetAsync<AdminInstallationDetailDto>($"api/admin/v1/installations/{id:D}", cancellationToken);

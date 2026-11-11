@@ -97,6 +97,21 @@ builder.Services.AddRateLimiter(options =>
             });
     });
 
+    // Anonymous usage statistics: a site sends about once a week; many sites can share one NAT address.
+    options.AddPolicy("public-usage", httpContext =>
+    {
+        string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"public-usage:{ip}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Environment.IsDevelopment() ? 10_000 : 60,
+                Window = TimeSpan.FromHours(1),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            });
+    });
+
     // Public reports from websites that are not connected (no credential): a few per hour per address.
     options.AddPolicy("public-report", httpContext =>
     {
