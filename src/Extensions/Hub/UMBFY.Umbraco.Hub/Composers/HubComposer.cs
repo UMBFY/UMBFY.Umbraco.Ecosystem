@@ -43,6 +43,7 @@ public sealed class HubComposer : IComposer
             .Bind(builder.Config.GetSection(UmbfyHubBrandingOptions.SectionName));
         builder.Services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IPostConfigureOptions<ContentSettings>, UmbfyBackOfficeBrandingConfigurer>());
+        UmbfyLoginBrandingManifestReader.Register(builder.Services);
 
         builder.Services.TryAddSingleton<IUmbfyFeedbackStore, JsonFileUmbfyFeedbackStore>();
         builder.Services.TryAddSingleton<IUmbfyRatingStore, JsonFileUmbfyRatingStore>();

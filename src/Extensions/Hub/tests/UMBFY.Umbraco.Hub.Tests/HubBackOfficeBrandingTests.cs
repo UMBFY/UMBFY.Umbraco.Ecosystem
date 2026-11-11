@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Hub.Branding;
 using Umbraco.Cms.Core.Configuration.Models;
+using Umbraco.Cms.Core.Manifest;
+using Umbraco.Cms.Infrastructure.Manifest;
 using Xunit;
 
 namespace UMBFY.Umbraco.Hub.Tests;
@@ -49,6 +51,32 @@ public sealed class HubBackOfficeBrandingTests
     }
 
     [Fact]
+    public async Task Login_Script_Is_Registered_Publicly_Only_When_Enabled()
+    {
+        var off = new UmbfyLoginBrandingManifestReader(Options.Create(new UmbfyHubBrandingOptions()));
+        Assert.Empty(await off.ReadPackageManifestsAsync());
+
+        var on = new UmbfyLoginBrandingManifestReader(Options.Create(new UmbfyHubBrandingOptions { Enabled = true }));
+        PackageManifest manifest = Assert.Single(await on.ReadPackageManifestsAsync());
+        Assert.True(manifest.AllowPublicAccess);
+        Assert.Single(manifest.Extensions);
+    }
+
+    [Fact]
+    public void Umbraco_Reader_Stays_The_Single_Resolved_Reader()
+    {
+        ServiceCollection services = new();
+        services.AddSingleton(Options.Create(new UmbfyHubBrandingOptions()));
+        services.AddSingleton<IPackageManifestReader, StubReader>(); // stands in for Umbraco's own registration
+        UmbfyLoginBrandingManifestReader.Register(services);
+        UmbfyLoginBrandingManifestReader.Register(services);
+
+        ServiceProvider provider = services.BuildServiceProvider();
+        Assert.IsType<StubReader>(provider.GetRequiredService<IPackageManifestReader>());
+        Assert.Equal(2, provider.GetServices<IPackageManifestReader>().Count());
+    }
+
+    [Fact]
     public void Shipped_Images_Exist_In_The_Client_Public_Folder()
     {
         string root = FindHubProjectDirectory();
@@ -57,6 +85,7 @@ public sealed class HubBackOfficeBrandingTests
                      UmbfyBackOfficeBrandingConfigurer.LoginBackground,
                      UmbfyBackOfficeBrandingConfigurer.LogoOnDark,
                      UmbfyBackOfficeBrandingConfigurer.LogoOnLight,
+                     UmbfyHubBrandingOptions.AssetsPath + "login-branding.js",
                  })
         {
             // Client/public is copied to wwwroot/App_Plugins/UMBFY.Hub by the client build.
@@ -91,5 +120,11 @@ public sealed class HubBackOfficeBrandingTests
         }
 
         throw new DirectoryNotFoundException("Hub project directory not found.");
+    }
+
+    private sealed class StubReader : IPackageManifestReader
+    {
+        public Task<IEnumerable<PackageManifest>> ReadPackageManifestsAsync() =>
+            Task.FromResult(Enumerable.Empty<PackageManifest>());
     }
 }
