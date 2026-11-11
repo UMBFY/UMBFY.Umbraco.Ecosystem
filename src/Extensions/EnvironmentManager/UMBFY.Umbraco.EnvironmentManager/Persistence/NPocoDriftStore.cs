@@ -81,7 +81,9 @@ public sealed class NPocoDriftStore : IDriftStore
         skip = Math.Max(0, skip);
         take = Math.Clamp(take, 1, 200);
         using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
-        List<BaselineHistoryDto> rows = scope.Database.Fetch<BaselineHistoryDto>(
+        List<BaselineHistoryDto> rows = scope.Database.SkipTake<BaselineHistoryDto>(
+            skip,
+            take,
             $"""
              SELECT * FROM {EnvironmentManagerConstants.BaselineHistoryTableName}
              WHERE environmentId = @0
@@ -89,7 +91,7 @@ public sealed class NPocoDriftStore : IDriftStore
              """,
             environmentId);
         return Task.FromResult<IReadOnlyList<BaselineHistoryEntry>>(
-            rows.Skip(skip).Take(take).Select(FromHistoryDto).ToArray());
+            rows.Select(FromHistoryDto).ToArray());
     }
 
     public Task<DriftCheck> SaveCheckAsync(
@@ -165,7 +167,9 @@ public sealed class NPocoDriftStore : IDriftStore
         skip = Math.Max(0, skip);
         take = Math.Clamp(take, 1, 200);
         using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
-        List<DriftCheckDto> rows = scope.Database.Fetch<DriftCheckDto>(
+        List<DriftCheckDto> rows = scope.Database.SkipTake<DriftCheckDto>(
+            skip,
+            take,
             $"""
              SELECT * FROM {EnvironmentManagerConstants.DriftChecksTableName}
              WHERE environmentId = @0
@@ -173,7 +177,7 @@ public sealed class NPocoDriftStore : IDriftStore
              """,
             environmentId);
         return Task.FromResult<IReadOnlyList<DriftCheck>>(
-            rows.Skip(skip).Take(take).Select(FromCheckDto).ToArray());
+            rows.Select(FromCheckDto).ToArray());
     }
 
     public Task<DriftFinding?> GetFindingAsync(Guid findingId, CancellationToken cancellationToken = default)
@@ -298,7 +302,9 @@ public sealed class NPocoDriftStore : IDriftStore
         skip = Math.Max(0, skip);
         take = Math.Clamp(take, 1, 200);
         using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
-        List<DriftEventDto> rows = scope.Database.Fetch<DriftEventDto>(
+        List<DriftEventDto> rows = scope.Database.SkipTake<DriftEventDto>(
+            skip,
+            take,
             $"""
              SELECT * FROM {EnvironmentManagerConstants.DriftEventsTableName}
              WHERE environmentId = @0
@@ -306,7 +312,7 @@ public sealed class NPocoDriftStore : IDriftStore
              """,
             environmentId);
         return Task.FromResult<IReadOnlyList<DriftEvent>>(
-            rows.Skip(skip).Take(take).Select(FromEventDto).ToArray());
+            rows.Select(FromEventDto).ToArray());
     }
 
     public Task ResolveFindingsForBaselineChangeAsync(

@@ -157,10 +157,20 @@ public sealed class DashboardAggregationTests
             Guid? targetEnvironmentId = null,
             Guid? planId = null,
             DeploymentStatus? status = null,
+            bool? activeOnly = null,
             int skip = 0,
             int take = 50,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Deployment>>([]);
+
+        public Task<int> CountAsync(
+            Guid? sourceEnvironmentId = null,
+            Guid? targetEnvironmentId = null,
+            Guid? planId = null,
+            DeploymentStatus? status = null,
+            bool? activeOnly = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(0);
 
         public Task<DeploymentLock?> TryAcquireLockAsync(DeploymentLock deploymentLock, CancellationToken cancellationToken = default) =>
             Task.FromResult<DeploymentLock?>(deploymentLock);

@@ -726,10 +726,20 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         Guid? targetEnvironmentId = null,
         Guid? planId = null,
         DeploymentStatus? status = null,
+        bool? activeOnly = null,
         int skip = 0,
         int take = 50,
         CancellationToken cancellationToken = default) =>
-        _deployments.ListAsync(sourceEnvironmentId, targetEnvironmentId, planId, status, skip, take, cancellationToken);
+        _deployments.ListAsync(sourceEnvironmentId, targetEnvironmentId, planId, status, activeOnly, skip, take, cancellationToken);
+
+    public Task<int> CountAsync(
+        Guid? sourceEnvironmentId = null,
+        Guid? targetEnvironmentId = null,
+        Guid? planId = null,
+        DeploymentStatus? status = null,
+        bool? activeOnly = null,
+        CancellationToken cancellationToken = default) =>
+        _deployments.CountAsync(sourceEnvironmentId, targetEnvironmentId, planId, status, activeOnly, cancellationToken);
 
     public async Task<IReadOnlyList<DeploymentStep>> GetStepsAsync(Guid deploymentId, CancellationToken cancellationToken = default)
     {

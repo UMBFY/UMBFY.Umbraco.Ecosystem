@@ -64,7 +64,9 @@ public sealed class NPocoRecoveryAssessmentStore : IRecoveryAssessmentStore
         skip = Math.Max(0, skip);
 
         using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
-        List<RecoveryAssessmentDto> rows = scope.Database.Fetch<RecoveryAssessmentDto>(
+        List<RecoveryAssessmentDto> rows = scope.Database.SkipTake<RecoveryAssessmentDto>(
+            skip,
+            take,
             $"""
              SELECT * FROM {EnvironmentManagerConstants.RecoveryAssessmentsTableName}
              WHERE deploymentId = @0
@@ -72,7 +74,7 @@ public sealed class NPocoRecoveryAssessmentStore : IRecoveryAssessmentStore
              """,
             deploymentId);
         return Task.FromResult<IReadOnlyList<RecoveryAssessment>>(
-            rows.Skip(skip).Take(take).Select(FromDto).ToArray());
+            rows.Select(FromDto).ToArray());
     }
 
     private static RecoveryAssessmentDto ToDto(RecoveryAssessment a) =>

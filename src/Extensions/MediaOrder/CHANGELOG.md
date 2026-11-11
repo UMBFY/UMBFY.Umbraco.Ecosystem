@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Collections paging now uses the shared UMBFY paging model (`@umbfy/umbraco-shared-backoffice`) instead of its
+  own copy of the page arithmetic, so page counts, offsets and item ranges behave identically to the other UMBFY
+  lists. No change to behaviour or to the rendered pager.
+
+
 ## 2.0.0
 
 ### Added (finalization)

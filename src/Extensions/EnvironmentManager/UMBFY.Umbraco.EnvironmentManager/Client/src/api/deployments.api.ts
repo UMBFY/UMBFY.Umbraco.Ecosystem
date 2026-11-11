@@ -6,6 +6,8 @@ export type DeploymentDto = {
   sourceEnvironmentId: string;
   targetEnvironmentId: string;
   status: string;
+  /** Server-decided: work may still be happening on the target. */
+  isActive: boolean;
   startedBy: string;
   startedUtc: string;
   completedUtc?: string | null;
@@ -89,21 +91,39 @@ export type ListDeploymentsQuery = {
   targetEnvironmentId?: string;
   planId?: string;
   status?: string;
+  /** true = only deployments still in flight; false = only terminal ones; omitted = both. */
+  activeOnly?: boolean;
   skip?: number;
   take?: number;
 };
 
-export async function listDeployments(
+/** A page of deployment history, with the total matching the same filters. */
+export type DeploymentPageDto = {
+  items: DeploymentDto[];
+  total: number;
+  skip: number;
+  take: number;
+};
+
+/**
+ * Lists one page of deployment history and the total that matches the filters,
+ * so the UI can page the whole history rather than show a silent first page.
+ *
+ * Tolerates a server that still returns a bare array (a client newer than its
+ * host): the page is then the array, with the total inferred from it.
+ */
+export async function listDeploymentsPage(
   getConfig: () => Promise<OpenApiConfig>,
   query: ListDeploymentsQuery = {},
   signal?: AbortSignal,
-): Promise<DeploymentDto[]> {
+): Promise<DeploymentPageDto> {
   const base = await baseUrl(getConfig);
   const params = new URLSearchParams();
   if (query.sourceEnvironmentId) params.set("sourceEnvironmentId", query.sourceEnvironmentId);
   if (query.targetEnvironmentId) params.set("targetEnvironmentId", query.targetEnvironmentId);
   if (query.planId) params.set("planId", query.planId);
   if (query.status) params.set("status", query.status);
+  if (query.activeOnly !== undefined) params.set("activeOnly", String(query.activeOnly));
   if (query.skip !== undefined) params.set("skip", String(query.skip));
   if (query.take !== undefined) params.set("take", String(query.take));
   const qs = params.toString();
@@ -114,7 +134,31 @@ export async function listDeployments(
   if (!response.ok) {
     throw new Error(`List deployments failed (${response.status})`);
   }
-  return (await response.json()) as DeploymentDto[];
+
+  const payload = (await response.json()) as DeploymentPageDto | DeploymentDto[] | null;
+  const skip = query.skip ?? 0;
+  const take = query.take ?? 50;
+
+  if (Array.isArray(payload)) {
+    return { items: payload, total: skip + payload.length, skip, take };
+  }
+
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  return {
+    items,
+    total: typeof payload?.total === "number" ? payload.total : skip + items.length,
+    skip: typeof payload?.skip === "number" ? payload.skip : skip,
+    take: typeof payload?.take === "number" ? payload.take : take,
+  };
+}
+
+/** Items only, for the "recent activity" widgets that show a fixed few. */
+export async function listDeployments(
+  getConfig: () => Promise<OpenApiConfig>,
+  query: ListDeploymentsQuery = {},
+  signal?: AbortSignal,
+): Promise<DeploymentDto[]> {
+  return (await listDeploymentsPage(getConfig, query, signal)).items;
 }
 
 export async function getDeployment(

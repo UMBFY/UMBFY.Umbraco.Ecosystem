@@ -45,7 +45,9 @@ public sealed class NPocoCredentialAuditStore : ICredentialAuditStore
         skip = Math.Max(0, skip);
 
         using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
-        List<CredentialAuditDto> rows = scope.Database.Fetch<CredentialAuditDto>(
+        List<CredentialAuditDto> rows = scope.Database.SkipTake<CredentialAuditDto>(
+            skip,
+            take,
             $"""
              SELECT * FROM {EnvironmentManagerConstants.CredentialAuditsTableName}
              WHERE environmentId = @0
@@ -53,7 +55,7 @@ public sealed class NPocoCredentialAuditStore : ICredentialAuditStore
              """,
             environmentId);
         return Task.FromResult<IReadOnlyList<CredentialAuditEntry>>(
-            rows.Skip(skip).Take(take).Select(FromDto).ToArray());
+            rows.Select(FromDto).ToArray());
     }
 
     public Task<DateTimeOffset?> GetLastUsedUtcAsync(Guid environmentId, CancellationToken cancellationToken = default)

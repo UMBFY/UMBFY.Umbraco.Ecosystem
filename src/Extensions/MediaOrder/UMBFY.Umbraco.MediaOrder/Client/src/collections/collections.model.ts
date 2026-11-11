@@ -1,3 +1,9 @@
+import {
+  UMBFY_PAGE_SIZES,
+  pageCount as sharedPageCount,
+  pageRange,
+  skipForPage,
+} from "@umbfy/umbraco-shared-backoffice";
 import type { MediaQueryRequestDto } from "../api/media-order-api.js";
 
 export type SmartCollectionId =
@@ -82,7 +88,8 @@ export type CollectionSource =
   | { kind: "saved"; searchKey: string; name: string; definition: Record<string, unknown> }
   | { kind: "adhoc"; label: string; definition: Record<string, unknown> };
 
-export const PAGE_SIZES = [25, 50, 100] as const;
+/** The UMBFY-wide page sizes, re-exported so this package's call sites stay unchanged. */
+export const PAGE_SIZES = UMBFY_PAGE_SIZES;
 
 /** Request keys a saved or handed-over definition may set; anything else (paging, sort injection) is dropped. */
 const DEFINITION_KEYS = new Set<keyof MediaQueryRequestDto>([
@@ -164,22 +171,23 @@ export function buildCollectionQuery(
     ...(trimmed ? { search: trimmed } : {}),
     ...(sort ? { sortField: sort.field, sortDirection: sort.direction } : {}),
     ...(refinements.mediaTypeAlias ? { mediaTypeAliases: [refinements.mediaTypeAlias] } : {}),
-    skip: Math.max(0, page - 1) * pageSize,
+    skip: skipForPage(page, pageSize),
     take: pageSize,
   };
 }
 
+/** Page arithmetic is shared across every UMBFY list; see @umbfy/umbraco-shared-backoffice. */
 export function pageCount(total: number, pageSize: number): number {
-  return Math.max(1, Math.ceil(Math.max(0, total) / Math.max(1, pageSize)));
+  return sharedPageCount(total, pageSize);
 }
 
 export function describeRange(page: number, pageSize: number, total: number): string {
-  if (total <= 0) {
+  const skip = skipForPage(page, pageSize);
+  const range = pageRange(skip, Math.max(0, Math.min(pageSize, total - skip)), total);
+  if (range.total <= 0 || range.to === 0) {
     return "0 items";
   }
-  const from = (page - 1) * pageSize + 1;
-  const to = Math.min(total, page * pageSize);
-  return `${from.toLocaleString()}–${to.toLocaleString()} of ${total.toLocaleString()}`;
+  return `${range.from.toLocaleString()}–${range.to.toLocaleString()} of ${range.total.toLocaleString()}`;
 }
 
 export function sourceTitle(source: CollectionSource): string {

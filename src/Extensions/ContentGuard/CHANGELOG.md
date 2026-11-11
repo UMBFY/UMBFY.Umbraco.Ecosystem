@@ -5,6 +5,18 @@
 
 ### Changed
 
+- **Real pagination on every list.** Where Used, Content Health and Impact had their own hand-rolled
+  Previous/Next buttons — three copies of the same page arithmetic, each with its own `PAGE_SIZE` and its own
+  translation keys. They now share one `umbfy-list-pager` footer built on the shared UMBFY paging model
+  (`@umbfy/umbraco-shared-backoffice`): page numbers via Umbraco's own `uui-pagination`, an item range
+  ("Showing 1–25 of 312"), a **Per page** choice of 25 / 50 / 100, controls disabled while a request is in
+  flight, and a labelled navigation region with a live region announcing the page. Paging keys are now shared
+  (`paging_*`); the duplicated `whereUsed_previous` / `whereUsed_next` / `whereUsed_pageStatus` and
+  `impact_previous` / `impact_next` / `impact_pageStatus` keys are gone.
+- A page left behind by a shrinking result set (a filter narrowed, a rebuild finished, a realtime
+  invalidation) now falls back to the last page that exists instead of showing an empty list with a dead
+  Previous button.
+
 - **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
 
 ## [1.0.2] — 2026-11-03
