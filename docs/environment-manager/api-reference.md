@@ -57,6 +57,17 @@ Remote protocol (API key):
 | POST | `/plans/{planId}/execute` |
 | GET | `/deployments`, `/deployments/{id}`, steps, events, cancel |
 
+`GET /deployments` returns a page, not a bare array:
+
+```json
+{ "items": [ … ], "total": 312, "skip": 0, "take": 25 }
+```
+
+`total` counts every deployment matching the filters, ignoring paging, so the backoffice can page the whole history.
+Filters: `sourceEnvironmentId`, `targetEnvironmentId`, `planId`, `status`, and `activeOnly` (`true` = still in flight,
+`false` = terminal, omitted = both). `take` is clamped to 1–200. Each deployment carries `isActive`, decided
+server-side from `DeploymentStatusGroups`, so clients do not keep their own list of in-flight status names.
+
 ## Verification, recovery, bootstrap
 
 | Method | Path |
