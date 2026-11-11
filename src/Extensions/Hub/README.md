@@ -53,8 +53,9 @@ Umbraco resolves these paths relative to `/umbraco/` in the web root, hence the 
 The images ship in `/App_Plugins/UMBFY.Hub/assets/branding/`.
 
 When enabled, the Hub also adds a small public script to the login page (and only then; it shows in Packages ›
-Installed as "UMBFY Hub (login screen branding)") that hides Umbraco's decorative curves over the banner and softens
-the image corners, using Umbraco's `--umb-login-*` CSS custom properties.
+Installed as "UMBFY Hub (login screen branding)") that sets Umbraco's supported `--umb-login-*` CSS custom properties:
+no decorative curves over the banner, white background, UMBFY navy heading and button, smaller heading. A value the
+site already sets for any of these properties is kept.
 
 ## Support / Feedback
 
