@@ -72,6 +72,11 @@ public sealed class HubComposer : IComposer
 
         builder.Services.AddHttpClient(nameof(HttpUmbfyEcosystemClient));
         builder.Services
+            .AddOptions<UmbfyHubPublicReportOptions>()
+            .Bind(builder.Config.GetSection(UmbfyHubPublicReportOptions.SectionName));
+        builder.Services.AddHttpClient(UmbfyPublicReportClient.HttpClientName);
+        builder.Services.TryAddSingleton<IUmbfyPublicReportClient, UmbfyPublicReportClient>();
+        builder.Services
             .AddOptions<UmbfyHubUsageStatisticsOptions>()
             .Bind(builder.Config.GetSection(UmbfyHubUsageStatisticsOptions.SectionName));
         builder.Services.AddHttpClient(UmbfyUsageStatisticsService.HttpClientName);

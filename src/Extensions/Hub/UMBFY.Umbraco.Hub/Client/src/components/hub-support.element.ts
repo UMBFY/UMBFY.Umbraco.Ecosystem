@@ -80,6 +80,12 @@ export class UmbfyHubSupportElement extends UmbLitElement {
   private _includeDiagnostics = false;
 
   @state()
+  private _sendToUmbfy = false;
+
+  @state()
+  private _contactEmail = "";
+
+  @state()
   private _diagnosticsPreview?: HubDiagnosticsSnapshotDto;
 
   @state()
@@ -478,6 +484,40 @@ export class UmbfyHubSupportElement extends UmbLitElement {
               `
             : nothing}
 
+          ${this._options?.canSendToUmbfy
+            ? html`
+                <fieldset class="send-umbfy">
+                  <legend>${this.localize.term("umbfyHub_sendToUmbfyTitle")}</legend>
+                  <label class="checkbox">
+                    <input
+                      type="checkbox"
+                      .checked=${this._sendToUmbfy}
+                      @change=${(event: Event) => {
+                        this._sendToUmbfy = (event.target as HTMLInputElement).checked;
+                      }}
+                    />
+                    <span>${this.localize.term("umbfyHub_sendToUmbfy")}</span>
+                  </label>
+                  <p class="hint">${this.localize.term("umbfyHub_sendToUmbfyHint")}</p>
+                  ${this._sendToUmbfy
+                    ? html`<label>
+                        <span>${this.localize.term("umbfyHub_contactEmail")}</span>
+                        <uui-input
+                          type="email"
+                          autocomplete="email"
+                          maxlength="254"
+                          .value=${this._contactEmail}
+                          @input=${(event: Event) => {
+                            this._contactEmail = (event.target as HTMLInputElement).value;
+                          }}
+                        ></uui-input>
+                        <span class="hint">${this.localize.term("umbfyHub_contactEmailHint")}</span>
+                      </label>`
+                    : nothing}
+                </fieldset>
+              `
+            : nothing}
+
           <uui-button
             type="submit"
             look="primary"
@@ -654,6 +694,8 @@ export class UmbfyHubSupportElement extends UmbLitElement {
         proposedImprovement: this._proposedImprovement.trim() || null,
         expectedBenefit: this._expectedBenefit.trim() || null,
         includeDiagnostics: this._includeDiagnostics,
+        sendToUmbfy: Boolean(this._options?.canSendToUmbfy && this._sendToUmbfy),
+        contactEmail: this._sendToUmbfy ? this._contactEmail.trim() || null : null,
       };
 
       const result = await submitHubFeedback(async () => auth.getOpenApiConfiguration(), request);
@@ -672,6 +714,8 @@ export class UmbfyHubSupportElement extends UmbLitElement {
       this._suggestedCorrection = "";
       this._includeDiagnostics = false;
       this._diagnosticsPreview = undefined;
+      this._sendToUmbfy = false;
+      this._contactEmail = "";
     } catch (error) {
       const status = (error as Error & { status?: number }).status;
       this._formError =
@@ -839,6 +883,20 @@ export class UmbfyHubSupportElement extends UmbLitElement {
       color: var(--uui-color-text-alt);
       font-size: var(--uui-type-small-size);
       line-height: 1.4;
+    }
+
+    .send-umbfy {
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      padding: var(--uui-size-space-4);
+      margin: 0;
+      display: grid;
+      gap: var(--uui-size-space-2);
+    }
+
+    .send-umbfy legend {
+      font-weight: 600;
+      padding: 0 var(--uui-size-space-2);
     }
   `;
 }

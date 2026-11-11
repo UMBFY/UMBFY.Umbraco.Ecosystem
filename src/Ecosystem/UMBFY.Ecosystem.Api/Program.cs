@@ -112,6 +112,21 @@ builder.Services.AddRateLimiter(options =>
             });
     });
 
+    // Public reports from websites that are not connected (no credential): a few per hour per address.
+    options.AddPolicy("public-report", httpContext =>
+    {
+        string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"public-report:{ip}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Environment.IsDevelopment() ? 10_000 : 10,
+                Window = TimeSpan.FromHours(1),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            });
+    });
+
     options.AddPolicy("admin-auth", httpContext =>
     {
         string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";

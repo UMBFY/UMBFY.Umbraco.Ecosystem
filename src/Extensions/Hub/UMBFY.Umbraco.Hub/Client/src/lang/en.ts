@@ -141,5 +141,11 @@ export default {
     anyPackage: "Any package",
     forbiddenSupport: "You need UMBFY Hub section access to use support features.",
     statusSubmittedLocally: "Submitted locally",
+    sendToUmbfyTitle: "Send to UMBFY",
+    sendToUmbfy: "Also send this report to UMBFY",
+    sendToUmbfyHint:
+      "This site is not connected to UMBFY, so reports normally stay here. Tick this to send this one report: its title, text, the package and the versions of Umbraco and the UMBFY packages (and diagnostics, if you included them). Nothing else about the site is sent.",
+    contactEmail: "Reply e-mail (optional)",
+    contactEmailHint: "Only if you want an answer. It goes with this report only and is not saved on this site.",
   },
 };

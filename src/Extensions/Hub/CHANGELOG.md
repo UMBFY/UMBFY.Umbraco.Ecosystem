@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Also send this report to UMBFY** on Support forms of sites that are not connected: one report, the editor's
+  choice (off by default), optional reply e-mail, no domain or credentials; `UMBFY:Hub:PublicReports` can turn it off.
+  Goes to the platform's public endpoint `POST /api/v1/public/support-reports` and appears in Admin › Support.
 - **Backoffice branding (opt-in).** `UMBFY:Hub:Branding:Enabled = true` shows the UMBFY banner and logo on the login
   screen and the UMBFY logo in the backoffice header, on Umbraco 17 and 18. It fills only the Umbraco
   `Umbraco:CMS:Content` image settings a site has not set itself, so a client's own logo always wins. The login
