@@ -4,6 +4,26 @@ This repository (**UMBFY.Umbraco.Ecosystem**) is the development monorepo. **Pub
 
 Published packages are independently installable from NuGet and listed on the Umbraco Marketplace. Consumers do not need this monorepo or Node.js.
 
+## Start here: per-package quick starts
+
+One page per package — install, first run, where it appears in the backoffice, the settings that matter, and the
+problems people actually hit. Written for whoever is setting the package up.
+
+| Package | Quick start | Published to nuget.org |
+| --- | --- | --- |
+| UMBFY Hub | [Hub/QUICKSTART.md](Hub/QUICKSTART.md) | Not yet |
+| Content Guard | [ContentGuard/QUICKSTART.md](ContentGuard/QUICKSTART.md) | Yes |
+| Collaboration | [Collaboration/QUICKSTART.md](Collaboration/QUICKSTART.md) | Yes |
+| Media Order | [MediaOrder/QUICKSTART.md](MediaOrder/QUICKSTART.md) | Yes |
+| Environment Manager | [EnvironmentManager/QUICKSTART.md](EnvironmentManager/QUICKSTART.md) | Not yet (release candidate) |
+| Starter Kit | [StarterKit/QUICKSTART.md](StarterKit/QUICKSTART.md) | Not yet (pre-release) |
+
+Every UMBFY package depends on Hub, so installing any of them installs Hub — read the
+[Hub quick start](Hub/QUICKSTART.md) first, especially the step about granting the **UMBFY** section to a user group.
+
+These pages are the authored source for the consumer-facing getting-started content; publishing them to
+docs.umbfy.com is a separate step in [UMBFY-Packages](https://github.com/UMBFY/UMBFY-Packages).
+
 ## Packages
 
 | Package | NuGet | Marketplace title | Source | Public docs | NuGet README source |
