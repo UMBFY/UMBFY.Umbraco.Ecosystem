@@ -123,6 +123,7 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
         Guid? targetEnvironmentId = null,
         Guid? planId = null,
         DeploymentStatus? status = null,
+        bool? activeOnly = null,
         int skip = 0,
         int take = 50,
         CancellationToken cancellationToken = default)
@@ -131,7 +132,55 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
         take = Math.Clamp(take, 1, 200);
         skip = Math.Max(0, skip);
         using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
-        var sql = new Sql($"SELECT * FROM {EnvironmentManagerConstants.DeploymentsTableName} WHERE 1=1");
+        Sql sql = AppendListFilters(
+            new Sql($"SELECT * FROM {EnvironmentManagerConstants.DeploymentsTableName} WHERE 1=1"),
+            sourceEnvironmentId,
+            targetEnvironmentId,
+            planId,
+            status,
+            activeOnly);
+
+        sql.Append(" ORDER BY startedUtc DESC");
+
+        // Paged in SQL: the deployment history grows for the life of the site, so
+        // fetching it all to page in memory would read the whole table per request.
+        List<DeploymentDto> rows = scope.Database.SkipTake<DeploymentDto>(skip, take, sql);
+        return Task.FromResult<IReadOnlyList<Deployment>>(
+            rows.Select(FromDto).ToArray());
+    }
+
+    public Task<int> CountAsync(
+        Guid? sourceEnvironmentId = null,
+        Guid? targetEnvironmentId = null,
+        Guid? planId = null,
+        DeploymentStatus? status = null,
+        bool? activeOnly = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        Sql sql = AppendListFilters(
+            new Sql($"SELECT COUNT(*) FROM {EnvironmentManagerConstants.DeploymentsTableName} WHERE 1=1"),
+            sourceEnvironmentId,
+            targetEnvironmentId,
+            planId,
+            status,
+            activeOnly);
+        return Task.FromResult(scope.Database.ExecuteScalar<int>(sql));
+    }
+
+    /// <summary>
+    /// One place for the list filters so <see cref="ListAsync"/> and
+    /// <see cref="CountAsync"/> can never disagree about what matches.
+    /// </summary>
+    private static Sql AppendListFilters(
+        Sql sql,
+        Guid? sourceEnvironmentId,
+        Guid? targetEnvironmentId,
+        Guid? planId,
+        DeploymentStatus? status,
+        bool? activeOnly)
+    {
         if (sourceEnvironmentId is Guid s)
         {
             sql.Append(" AND sourceEnvironmentId = @0", s);
@@ -152,10 +201,15 @@ public sealed class NPocoDeploymentStore : IDeploymentStore
             sql.Append(" AND status = @0", (int)st);
         }
 
-        sql.Append(" ORDER BY startedUtc DESC");
-        List<DeploymentDto> rows = scope.Database.Fetch<DeploymentDto>(sql);
-        return Task.FromResult<IReadOnlyList<Deployment>>(
-            rows.Skip(skip).Take(take).Select(FromDto).ToArray());
+        // "Active" / "History" is decided here from DeploymentStatusGroups, so the
+        // backoffice tabs page over the server's own classification.
+        if (activeOnly is bool active)
+        {
+            int[] activeStatuses = DeploymentStatusGroups.Active.Select(x => (int)x).ToArray();
+            sql.Append(active ? " AND status IN (@0)" : " AND status NOT IN (@0)", activeStatuses);
+        }
+
+        return sql;
     }
 
     public Task<DeploymentLock?> TryAcquireLockAsync(DeploymentLock deploymentLock, CancellationToken cancellationToken = default)

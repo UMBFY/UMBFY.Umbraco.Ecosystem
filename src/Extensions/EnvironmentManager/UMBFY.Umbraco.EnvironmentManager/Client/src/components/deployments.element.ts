@@ -5,7 +5,7 @@ import { fetchEnvironments, type EnvironmentDto } from "../api/environments.api.
 import {
   cancelDeployment,
   getDeployment,
-  listDeployments,
+  listDeploymentsPage,
   type DeploymentDto,
 } from "../api/deployments.api.js";
 import { UMBFY_EM_SECTION_PATH } from "../constants.js";
@@ -14,9 +14,26 @@ import "../ui/page-header.element.js";
 import "../ui/status-badge.element.js";
 import "../ui/empty-state.element.js";
 import "../ui/transfer-progress.element.js";
+import "../ui/list-pager.element.js";
+import type { UmbfyEmListPagerChange } from "../ui/list-pager.element.js";
+import { UMBFY_DEFAULT_PAGE_SIZE, resolvePaging, type UmbfyPageSize } from "@umbfy/umbraco-shared-backoffice";
 
-const ACTIVE_STATUSES = new Set(["Running", "Pending", "Queued", "Cancelling"]);
 const POLL_MS = 4000;
+
+/**
+ * Every DeploymentStatus the server defines. Taken from the enum rather than from
+ * the rows on screen, so the filter does not change as you page.
+ */
+const DEPLOYMENT_STATUSES = [
+  "Pending",
+  "Validating",
+  "Running",
+  "Succeeded",
+  "Failed",
+  "Cancelled",
+  "PartiallyApplied",
+  "RecoveryRequired",
+] as const;
 
 @customElement("umbfy-environment-manager-deployments")
 export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
@@ -30,6 +47,9 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
   @state() private _cancelBusy = false;
   @state() private _actionError = "";
   @state() private _statusFilter = "";
+  @state() private _total = 0;
+  @state() private _skip = 0;
+  @state() private _take: UmbfyPageSize = UMBFY_DEFAULT_PAGE_SIZE;
 
   #abort?: AbortController;
   #pollTimer?: ReturnType<typeof setInterval>;
@@ -72,16 +92,50 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
     this._loading = true;
     this._error = false;
     this._actionError = "";
+    let reloadClamped = false;
     try {
       const signal = this.#abort.signal;
-      const [deployments, envs] = await this.#withAuth(async (getConfig) =>
-        Promise.all([listDeployments(getConfig, { take: 100 }, signal), fetchEnvironments(getConfig, signal)]),
+      // Filters and paging are applied by the server: the history grows without
+      // bound, so filtering the page in the browser would only filter what the
+      // page happened to contain.
+      const [page, envs] = await this.#withAuth(async (getConfig) =>
+        Promise.all([
+          listDeploymentsPage(
+            getConfig,
+            {
+              skip: this._skip,
+              take: this._take,
+              ...(this._statusFilter ? { status: this._statusFilter } : {}),
+              ...(this._tab === "active" ? { activeOnly: true } : {}),
+              ...(this._tab === "history" ? { activeOnly: false } : {}),
+            },
+            signal,
+          ),
+          fetchEnvironments(getConfig, signal),
+        ]),
       );
-      this._items = deployments;
+      this._items = page.items;
+      this._total = page.total;
       this._envs = envs.items;
       if (this._selectedId && !this._items.some((d) => d.id === this._selectedId)) {
         this._selectedId = "";
       }
+
+      // A finished deployment or a narrowed filter can shrink the total under the
+      // page in view; fall back to the last page that exists. Re-queried after
+      // `finally`, so the list stays disabled for the whole round trip.
+      const clamped = resolvePaging({
+        skip: this._skip,
+        take: this._take,
+        total: page.total,
+        itemsOnPage: page.items.length,
+      });
+      if (clamped.skip !== this._skip) {
+        this._skip = clamped.skip;
+        reloadClamped = true;
+        return;
+      }
+
       this.#syncPolling();
     } catch (error) {
       if ((error as Error).name === "AbortError") {
@@ -90,12 +144,16 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
       this._error = true;
       this._items = [];
     } finally {
-      this._loading = false;
+      this._loading = reloadClamped;
+    }
+
+    if (reloadClamped) {
+      await this.#load();
     }
   }
 
   #syncPolling(): void {
-    const hasActive = this._items.some((d) => ACTIVE_STATUSES.has(d.status));
+    const hasActive = this._items.some((d) => d.isActive);
     if (hasActive && !this.#pollTimer) {
       this._polling = true;
       this.#pollTimer = setInterval(() => void this.#pollActive(), POLL_MS);
@@ -105,7 +163,7 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
   }
 
   async #pollActive(): Promise<void> {
-    const active = this._items.filter((d) => ACTIVE_STATUSES.has(d.status));
+    const active = this._items.filter((d) => d.isActive);
     if (active.length === 0) {
       this.#stopPolling();
       return;
@@ -127,17 +185,20 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
     return this._envs.find((e) => e.id === id)?.name ?? id.slice(0, 8);
   }
 
-  #filtered(): DeploymentDto[] {
-    let items = this._items;
-    if (this._tab === "active") {
-      items = items.filter((d) => ACTIVE_STATUSES.has(d.status));
-    } else if (this._tab === "history") {
-      items = items.filter((d) => !ACTIVE_STATUSES.has(d.status));
-    }
-    if (this._statusFilter) {
-      items = items.filter((d) => d.status === this._statusFilter);
-    }
-    return items;
+  /** Changing a tab or filter is a new query from page 1, not a client-side filter. */
+  #applyFilter(change: () => void): void {
+    change();
+    this._skip = 0;
+    this._selectedId = "";
+    void this.#load();
+  }
+
+  #onPageChange(event: CustomEvent<UmbfyEmListPagerChange>): void {
+    const { skip, take } = event.detail;
+    this._skip = skip;
+    this._take = take;
+    this._selectedId = "";
+    void this.#load();
   }
 
   #selected(): DeploymentDto | undefined {
@@ -149,7 +210,7 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
   }
 
   #canRequestCancel(d: DeploymentDto): boolean {
-    return ACTIVE_STATUSES.has(d.status) && !d.cancellationRequested && d.status !== "Cancelling";
+    return d.isActive && !d.cancellationRequested;
   }
 
   async #cancelSelected(): Promise<void> {
@@ -177,9 +238,8 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
   }
 
   override render() {
-    const items = this.#filtered();
+    const items = this._items;
     const selected = this.#selected();
-    const statuses = [...new Set(this._items.map((d) => d.status))].sort();
 
     return html`
       <section class="em-shell">
@@ -204,24 +264,32 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
             <uui-button
               look=${this._tab === "all" ? "primary" : "secondary"}
               label=${this.localize.term("environmentManager_deploymentsTabAll")}
-              @click=${() => (this._tab = "all")}
+              @click=${() => this.#applyFilter(() => (this._tab = "all"))}
             ></uui-button>
             <uui-button
               look=${this._tab === "active" ? "primary" : "secondary"}
               label=${this.localize.term("environmentManager_deploymentsTabActive")}
-              @click=${() => (this._tab = "active")}
+              @click=${() => this.#applyFilter(() => (this._tab = "active"))}
             ></uui-button>
             <uui-button
               look=${this._tab === "history" ? "primary" : "secondary"}
               label=${this.localize.term("environmentManager_deploymentsTabHistory")}
-              @click=${() => (this._tab = "history")}
+              @click=${() => this.#applyFilter(() => (this._tab = "history"))}
             ></uui-button>
           </div>
           <label class="filter">
             <span class="em-meta">${this.localize.term("environmentManager_deploymentsStatus")}</span>
-            <select .value=${this._statusFilter} @change=${(e: Event) => (this._statusFilter = (e.target as HTMLSelectElement).value)}>
-              <option value="">All statuses</option>
-              ${statuses.map((s) => html`<option value=${s}>${s}</option>`)}
+            <select
+              .value=${this._statusFilter}
+              @change=${(e: Event) => {
+                const value = (e.target as HTMLSelectElement).value;
+                this.#applyFilter(() => (this._statusFilter = value));
+              }}
+            >
+              <option value="">${this.localize.term("environmentManager_deploymentsAllStatuses")}</option>
+              ${DEPLOYMENT_STATUSES.map(
+                (status) => html`<option value=${status} ?selected=${status === this._statusFilter}>${status}</option>`,
+              )}
             </select>
           </label>
         </div>
@@ -274,6 +342,16 @@ export class UmbfyEnvironmentManagerDeploymentsElement extends UmbLitElement {
                         `,
                       )}
                     </ul>
+
+                    <umbfy-em-list-pager
+                      class="pager"
+                      .skip=${this._skip}
+                      .take=${this._take}
+                      .total=${this._total}
+                      .itemsOnPage=${items.length}
+                      ?disabled=${this._loading}
+                      @umbfy-page-change=${this.#onPageChange}
+                    ></umbfy-em-list-pager>
 
                     <div class="detail">
                       ${selected

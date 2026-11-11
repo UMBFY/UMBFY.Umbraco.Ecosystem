@@ -13,6 +13,9 @@
     "test": "vitest run",
     "test:visual": "playwright test --config ../../tests/visual-validation/playwright.config.ts"
   },
+  "dependencies": {
+    "@umbfy/umbraco-shared-backoffice": "*"
+  },
   "devDependencies": {
     "@playwright/test": "^1.55.0",
     "@umbraco-cms/backoffice": "17.6.2",

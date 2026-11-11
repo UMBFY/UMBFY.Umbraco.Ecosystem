@@ -2,7 +2,31 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Lists no longer page in memory.** Ten NPoco stores (deployments, approvals, promotion plans, drift
+  baselines/checks/events, recovery plans/assessments/approvals/executions, credential audits) fetched the whole
+  table and then applied `Skip`/`Take` in LINQ, so every request read every row. They now page in SQL with
+  `SkipTake`, matching Content Guard, Media Order and the Starter Kit. A regression test fails the build if any
+  of them goes back to in-memory paging.
+- **Deployment history is reachable.** The Deployments view requested a fixed `take: 100` with no pager, so a
+  site with more history simply could not see it. `GET …/deployments` now returns a paged envelope
+  (`items` / `total` / `skip` / `take`, the same shape as the Snapshots list) backed by a new
+  `CountAsync`, and the view has a real pager with page numbers, an item range and a per-page choice.
+  Tabs and the status filter are applied by the server, so they filter the whole history rather than
+  whichever rows the current page happened to hold.
+- **"Active" is defined once, on the server.** The backoffice kept its own set of in-flight status names which
+  had drifted from `DeploymentStatus`: it listed `Queued` and `Cancelling` (neither exists) and omitted
+  `Validating`, so a validating deployment was filed under History and never polled for progress. A new
+  `DeploymentStatusGroups` is the single definition, exposed as `isActive` on the deployment response and used
+  for the Active/History tabs, progress polling and the cancel affordance.
+- The status filter is built from the `DeploymentStatus` enum instead of the statuses present on screen, so it
+  no longer changes as you page.
+
 ### Changed
+
+- New optional `activeOnly` query parameter on `GET …/deployments` (true = in flight, false = terminal,
+  omitted = both), and a new `isActive` field on the deployment response model.
 
 - **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
 

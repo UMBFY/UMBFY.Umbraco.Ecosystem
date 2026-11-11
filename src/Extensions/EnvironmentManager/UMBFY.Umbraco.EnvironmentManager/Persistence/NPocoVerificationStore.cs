@@ -107,9 +107,9 @@ public sealed class NPocoVerificationStore : IVerificationStore
         }
 
         sql.Append(" ORDER BY startedUtc DESC");
-        List<VerificationDto> rows = scope.Database.Fetch<VerificationDto>(sql);
+        List<VerificationDto> rows = scope.Database.SkipTake<VerificationDto>(skip, take, sql);
         return Task.FromResult<IReadOnlyList<DeploymentVerification>>(
-            rows.Skip(skip).Take(take).Select(FromDto).ToArray());
+            rows.Select(FromDto).ToArray());
     }
 
     private static VerificationDto ToDto(DeploymentVerification v) =>

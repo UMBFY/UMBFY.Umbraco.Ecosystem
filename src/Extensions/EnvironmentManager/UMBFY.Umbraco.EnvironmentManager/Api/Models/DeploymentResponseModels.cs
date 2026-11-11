@@ -2,6 +2,22 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Execution;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Api.Models;
 
+/// <summary>
+/// A page of deployment history. Matches the Snapshots list envelope so the
+/// backoffice can page the full history instead of showing a silent first page.
+/// </summary>
+public sealed class DeploymentListResponseModel
+{
+    public required IReadOnlyList<DeploymentResponseModel> Items { get; init; }
+
+    /// <summary>Deployments matching the filters, ignoring paging.</summary>
+    public required int Total { get; init; }
+
+    public required int Skip { get; init; }
+
+    public required int Take { get; init; }
+}
+
 public sealed class ExecutePlanRequestModel
 {
     public bool ProductionConfirmed { get; set; }
@@ -21,6 +37,14 @@ public sealed class DeploymentResponseModel
     public Guid SourceEnvironmentId { get; set; }
     public Guid TargetEnvironmentId { get; set; }
     public string Status { get; set; } = string.Empty;
+
+    /// <summary>
+    /// True while work may still be happening on the target. Decided server-side from
+    /// <see cref="DeploymentStatusGroups"/> so the backoffice never keeps its own
+    /// (previously wrong) list of status names.
+    /// </summary>
+    public bool IsActive { get; set; }
+
     public string StartedBy { get; set; } = string.Empty;
     public DateTimeOffset StartedUtc { get; set; }
     public DateTimeOffset? CompletedUtc { get; set; }
@@ -74,6 +98,7 @@ public static class DeploymentMapper
             SourceEnvironmentId = d.SourceEnvironmentId,
             TargetEnvironmentId = d.TargetEnvironmentId,
             Status = d.Status.ToString(),
+            IsActive = DeploymentStatusGroups.IsActive(d.Status),
             StartedBy = d.StartedBy,
             StartedUtc = d.StartedUtc,
             CompletedUtc = d.CompletedUtc,
