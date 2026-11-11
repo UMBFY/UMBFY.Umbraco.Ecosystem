@@ -21,7 +21,11 @@ Documentation for **UMBFY Ecosystem** (also referred to as **UMBFY Enterprise**)
 
 ## Packages
 
-Each product package has its own guide under `docs/packages/<Name>/`. Start with the [packages index](packages/README.md).
+Each product package has its own guide under `docs/packages/<Name>/`. Start with the [packages index](packages/README.md),
+or go straight to a per-package quick start: [Hub](packages/Hub/QUICKSTART.md) ·
+[Content Guard](packages/ContentGuard/QUICKSTART.md) · [Collaboration](packages/Collaboration/QUICKSTART.md) ·
+[Media Order](packages/MediaOrder/QUICKSTART.md) · [Environment Manager](packages/EnvironmentManager/QUICKSTART.md) ·
+[Starter Kit](packages/StarterKit/QUICKSTART.md).
 
 | Package | NuGet | Guide |
 | --- | --- | --- |
