@@ -150,6 +150,22 @@ Configure operational **goals** per environment; they are planning targets, not 
 
 Tune to business needs; measure restore drills rather than assuming defaults. Do not plan Production RPO around SQLite file-copy cadence.
 
+## Admin: which websites use UMBFY
+
+**Admin › Installations** lists the websites whose Hub registered with the platform (`UMBFY:Ecosystem:Enabled` on the
+site). Sites that never connect send nothing and are not listed; NuGet download counts are the only signal for them.
+
+| Column / filter | Meaning |
+| --- | --- |
+| Licence | Best state among the licences that cover the site: a licence assigned to the installation, or an organisation-wide licence (no installation) of its organisation. `Licensed` (active paid), `Trial`, `Grace` (ended but in its grace period), `Expired` (ended, revoked or suspended), `No licence`. Dates win over the stored status (an `Active` licence past `ValidToUtc` is `Expired`). Rule: `InstallationLicenseEvaluator` (Application). |
+| Licensed packages | Packages that usable licences (licensed, trial, grace) cover. |
+| Packages | Each UMBFY package and version the Hub last reported. |
+| Licence filter | One state, or **No usable licence** (`Unlicensed` = none or expired). |
+| Package filter | Exact package id, e.g. `UMBFY.Umbraco.StarterKit`; combine with **No usable licence** for "sites running Starter Kit without a licence". |
+| Export CSV | Every row matching the filters (up to 10,000), packages as `id@version`. Cells are quoted and formula-escaped. |
+
+API: `GET /api/admin/v1/installations?license=&packageId=&health=&environment=&query=&skip=&take=` (operators only).
+
 ## Related docs
 
 - [BACKUP-RESTORE.md](./BACKUP-RESTORE.md)

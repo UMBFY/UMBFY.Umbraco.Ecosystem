@@ -15,6 +15,7 @@ else if (Model.Detail is not null)
     <div class="panel">
         <h2>@(s.DisplayName ?? s.Domain ?? s.Id.ToString("D"))</h2>
         <p class="muted">@s.OrganizationName · @s.Environment · Health @s.Health · Hub @s.HubVersion · Umbraco @s.UmbracoVersion</p>
+        <p>Licence: <strong>@(s.LicenseState == "None" ? "No licence" : s.LicenseState)</strong>@if (s.LicensedPackageIds.Count > 0) {<span class="muted"> · covers @string.Join(", ", s.LicensedPackageIds)</span>}</p>
     </div>
     <div class="panel">
         <h2>Packages</h2>
