@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Backoffice branding (opt-in).** `UMBFY:Hub:Branding:Enabled = true` shows the UMBFY banner and logo on the login
+  screen and the UMBFY logo in the backoffice header, on Umbraco 17 and 18. It fills only the Umbraco
+  `Umbraco:CMS:Content` image settings a site has not set itself, so a client's own logo always wins. The login
+  screen also gets the UMBFY look (no decorative curves, navy heading and button, white background) through Umbraco's
+  `--umb-login-*` properties (a public login-page script, registered only while
+  branding is enabled).
+
 ## 1.0.0
 
 Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) now depends on Hub,
