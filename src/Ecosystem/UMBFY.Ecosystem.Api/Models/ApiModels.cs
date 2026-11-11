@@ -71,3 +71,33 @@ public sealed class RatingBody
 
     public string? Comment { get; set; }
 }
+
+/// <summary>A report from a website that is not connected to UMBFY (see <c>PublicSupportReportRules</c>).</summary>
+public sealed class PublicSupportReportBody
+{
+    public Guid ClientSubmissionId { get; set; }
+
+    public SupportSubmissionType Type { get; set; }
+
+    public string? Title { get; set; }
+
+    public string? Description { get; set; }
+
+    public SupportSeverity? Severity { get; set; }
+
+    public string? PackageId { get; set; }
+
+    public string? PackageVersion { get; set; }
+
+    public string? UmbracoVersion { get; set; }
+
+    public string? HubVersion { get; set; }
+
+    public List<string>? InstalledPackages { get; set; }
+
+    public string? ContactEmail { get; set; }
+
+    public bool DiagnosticsIncluded { get; set; }
+
+    public string? DiagnosticsJson { get; set; }
+}
