@@ -35,6 +35,12 @@ public interface IAdminApiClient
         int take,
         CancellationToken cancellationToken = default);
 
+    Task<AdminPagedResultDto<AdminInstallationSummaryDto>?> ListInstallationsAsync(
+        AdminInstallationListQuery filter,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
     Task<AdminInstallationDetailDto?> GetInstallationAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<AdminUsageSummaryDto?> GetUsageAsync(int days, CancellationToken cancellationToken = default);
@@ -315,10 +321,26 @@ public sealed class AdminApiClient : IAdminApiClient
         int take,
         CancellationToken cancellationToken = default)
     {
+        return ListInstallationsAsync(
+            new AdminInstallationListQuery { Health = health, Environment = environment, Query = query },
+            skip,
+            take,
+            cancellationToken);
+    }
+
+    public Task<AdminPagedResultDto<AdminInstallationSummaryDto>?> ListInstallationsAsync(
+        AdminInstallationListQuery filter,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
         var qs = new StringBuilder($"api/admin/v1/installations?skip={skip}&take={take}");
-        Append(qs, "health", health);
-        Append(qs, "environment", environment);
-        Append(qs, "query", query);
+        Append(qs, "health", filter.Health);
+        Append(qs, "environment", filter.Environment);
+        Append(qs, "query", filter.Query);
+        Append(qs, "license", filter.License);
+        Append(qs, "packageId", filter.PackageId);
         return GetAsync<AdminPagedResultDto<AdminInstallationSummaryDto>>(qs.ToString(), cancellationToken);
     }
 
@@ -817,4 +839,19 @@ public sealed class AdminApiClient : IAdminApiClient
 
         throw new AdminApiException(response.StatusCode, string.IsNullOrWhiteSpace(message) ? response.ReasonPhrase ?? "Request failed." : message);
     }
+}
+
+/// <summary>Filters of Admin's installation list.</summary>
+public sealed class AdminInstallationListQuery
+{
+    public string? Health { get; init; }
+
+    public string? Environment { get; init; }
+
+    public string? Query { get; init; }
+
+    /// <summary><c>Licensed</c>, <c>Trial</c>, <c>Grace</c>, <c>Expired</c>, <c>None</c> or <c>Unlicensed</c>.</summary>
+    public string? License { get; init; }
+
+    public string? PackageId { get; init; }
 }

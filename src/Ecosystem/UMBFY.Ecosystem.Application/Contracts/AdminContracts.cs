@@ -106,6 +106,21 @@ public sealed class AdminInstallationSummaryDto
     public required string Health { get; init; }
     public DateTimeOffset? LastSeenUtc { get; init; }
     public int PackageCount { get; init; }
+
+    /// <summary><c>Licensed</c>, <c>Trial</c>, <c>Grace</c>, <c>Expired</c> or <c>None</c> (no licence covers it).</summary>
+    public string LicenseState { get; init; } = "None";
+
+    /// <summary>Packages that usable licences (licensed, trial, grace) cover for this installation.</summary>
+    public IReadOnlyList<string> LicensedPackageIds { get; init; } = [];
+
+    /// <summary>Package id and installed version, as last reported by the Hub.</summary>
+    public IReadOnlyList<AdminInstallationPackageVersionDto> Packages { get; init; } = [];
+}
+
+public sealed class AdminInstallationPackageVersionDto
+{
+    public required string PackageId { get; init; }
+    public required string Version { get; init; }
 }
 
 public sealed class AdminInstallationDetailDto

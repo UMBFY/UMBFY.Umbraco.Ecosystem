@@ -235,13 +235,15 @@ public static class AdminEndpoints
         string? health,
         string? environment,
         string? query,
+        string? license,
+        string? packageId,
         int? skip,
         int? take,
         IAdminInstallationQueryService installations,
         CancellationToken cancellationToken)
     {
         AdminPagedResultDto<AdminInstallationSummaryDto> page = await installations
-            .ListAsync(health, environment, query, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ListAsync(health, environment, query, license, packageId, ClampSkip(skip), ClampTake(take), cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(page);
     }

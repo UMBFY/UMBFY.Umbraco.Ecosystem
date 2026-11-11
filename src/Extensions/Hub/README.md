@@ -30,6 +30,33 @@ Hub `1.x` stays compatible with UMBFY packages `1.x` that use the Shared `IUmbfy
 - Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) depends on Hub
   (`[1.0.0,2.0.0)`), so installing any of them installs Hub. Remove `UMBFY.Umbraco.Hub` last if you uninstall them all.
 
+## Backoffice branding
+
+Puts the UMBFY logo on the Umbraco login screen (with the UMBFY banner) and in the backoffice header. Off by default,
+so installing a UMBFY package never rebrands a site on its own:
+
+```json
+"UMBFY": { "Hub": { "Branding": { "Enabled": true } } }
+```
+
+or the environment variable `UMBFY__Hub__Branding__Enabled=true`. Works on Umbraco 17 and 18.
+
+It sets Umbraco's own `Umbraco:CMS:Content` images (`LoginBackgroundImage`, `LoginLogoImage`,
+`LoginLogoImageAlternative`, `BackOfficeLogo`, `BackOfficeLogoAlternative`), but only those still at Umbraco's default.
+Any value the site sets itself wins, so a client site can keep its own logo and still use the UMBFY banner:
+
+```json
+"Umbraco": { "CMS": { "Content": { "BackOfficeLogo": "../media/client/logo-white.svg" } } }
+```
+
+Umbraco resolves these paths relative to `/umbraco/` in the web root, hence the leading `../` for files elsewhere.
+The images ship in `/App_Plugins/UMBFY.Hub/assets/branding/`.
+
+When enabled, the Hub also adds a small public script to the login page (and only then; it shows in Packages ›
+Installed as "UMBFY Hub (login screen branding)") that sets Umbraco's supported `--umb-login-*` CSS custom properties:
+no decorative curves over the banner, white background, UMBFY navy heading and button, smaller heading. A value the
+site already sets for any of these properties is kept.
+
 ## Anonymous usage statistics
 
 Off until an administrator opts in. The Dashboard asks once (**Help improve UMBFY**); the answer can be changed any
