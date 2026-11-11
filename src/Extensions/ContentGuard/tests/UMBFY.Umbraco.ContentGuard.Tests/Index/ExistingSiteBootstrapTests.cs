@@ -20,6 +20,7 @@ using ImpactNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMB
 using SafeDeleteImpactNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.SafeDelete.SafeDeleteImpactQuery>;
 using SafeDeleteServiceNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.SafeDelete.SafeDeleteService>;
 using BootstrapNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.Dependencies.Index.ContentGuardIndexBootstrap>;
+using UMBFY.Umbraco.ContentGuard.Tests.Licensing;
 
 namespace UMBFY.Umbraco.ContentGuard.Tests.Index;
 
@@ -114,6 +115,7 @@ public sealed class ExistingSiteBootstrapTests
         var safeDelete = new SafeDeleteService(
             new SafeDeleteImpactQuery(index, metadata, auth, SafeDeleteImpactNullLogger.Instance),
             new ContentGuardPolicyEvaluator(),
+            TestEffectivePolicy.Licensed,
             new MemorySafeDeleteConfirmationStore(options),
             options,
             SafeDeleteServiceNullLogger.Instance);

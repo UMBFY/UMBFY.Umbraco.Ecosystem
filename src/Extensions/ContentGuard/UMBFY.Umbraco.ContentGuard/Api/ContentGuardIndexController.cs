@@ -87,9 +87,9 @@ public sealed class ContentGuardIndexController : ManagementApiControllerBase
             UmbfyLicenseInfo license = await ContentGuardLicenseResponses
                 .EvaluateSafeAsync(_licenseGate, cancellationToken)
                 .ConfigureAwait(false);
-            IActionResult? disabled = ContentGuardLicenseResponses.DisabledIfUnusable(license);
-            if (disabled is not null)
-                return disabled;
+            // No licence gate here on purpose: the dependency index powers Where Used,
+            // which is a free capability, so a site must always be able to rebuild it.
+            // Rebuild stays restricted to administrators by _adminAccess above.
 
             var status = await _rebuild.RequestRebuildAsync(cancellationToken).ConfigureAwait(false);
             var payload = new ContentGuardIndexRebuildResponseModel

@@ -4,8 +4,14 @@ using UMBFY.Umbraco.Shared.Licensing;
 namespace UMBFY.Umbraco.ContentGuard.Licensing;
 
 /// <summary>
-/// Content Guard premium license gate. Never throws; Ecosystem unavailability
-/// surfaces as a non-usable <see cref="UmbfyLicenseState.Unavailable"/> result.
+/// Reads the Content Guard licence. Never throws; Ecosystem unavailability surfaces
+/// as a non-usable <see cref="UmbfyLicenseState.Unavailable"/> result, which the
+/// entitlement policy resolves to the Free matrix.
+///
+/// Ask <see cref="IContentGuardEntitlements"/> for a capability rather than reading
+/// <see cref="UmbfyLicenseInfo.IsUsable"/> directly: "usable" says a licence was
+/// read, not which features it includes.
+///
 /// Must not be invoked on the critical Umbraco boot path.
 /// </summary>
 public interface IContentGuardLicenseGate
@@ -29,20 +35,29 @@ public sealed class ContentGuardLicenseGate : IContentGuardLicenseGate
         IUmbfyLicenseContext? licenses = _services.GetService<IUmbfyLicenseContext>();
         if (licenses is null)
         {
-            return Task.FromResult(StandaloneUsable());
+            return Task.FromResult(StandaloneFree());
         }
 
         return licenses.GetAsync(ContentGuardConstants.PackageId, cancellationToken);
     }
 
-    internal static UmbfyLicenseInfo StandaloneUsable() =>
+    /// <summary>
+    /// No Hub, so no licence context. Content Guard still runs, but on the Free
+    /// matrix only: <see cref="UmbfyLicenseInfo.IsUsable"/> stays false so nothing
+    /// treats the absence of a licence as a paid entitlement.
+    ///
+    /// This used to report Active/usable, which meant removing the Hub package
+    /// granted every paid capability.
+    /// </summary>
+    internal static UmbfyLicenseInfo StandaloneFree() =>
         new()
         {
             PackageId = ContentGuardConstants.PackageId,
-            State = UmbfyLicenseState.Active,
-            IsUsable = true,
+            State = UmbfyLicenseState.Unavailable,
+            IsUsable = false,
             PlanName = "Standalone",
-            Edition = "Free",
-            Reason = "Hub is not installed; Content Guard runs in standalone mode.",
+            Edition = ContentGuardEntitlementPolicy.EditionFree,
+            Reason = "UMBFY Hub is not installed, so no licence can be read. "
+                + "Free features are available; paid features need Hub and a licence.",
         };
 }

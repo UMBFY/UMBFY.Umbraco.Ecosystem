@@ -15,6 +15,7 @@ Documentation for **UMBFY Ecosystem** (also referred to as **UMBFY Enterprise**)
 | [Branching](development/BRANCHING.md) | `main` / `develop` and release branches |
 | [New extension](development/NEW-EXTENSION.md) | Scaffold and ship a new package |
 | [Releasing](publishing/RELEASING.md) | Tag-based NuGet publish (`MediaOrder/vX.Y.Z`) |
+| [First publication](publishing/FIRST-PUBLICATION.md) | The one-time launch order: Shared → Hub → extensions, and why it is fixed |
 | [NuGet](publishing/NUGET.md) | Pack, validate, and push packages |
 | [Marketplace](publishing/MARKETPLACE.md) | Umbraco Marketplace listing notes |
 | [Support / issues](publishing/SUPPORT.md) | Public package issue tracker (bugs & suggestions) |

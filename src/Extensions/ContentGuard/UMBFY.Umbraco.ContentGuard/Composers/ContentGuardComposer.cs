@@ -43,6 +43,8 @@ public sealed class ContentGuardComposer : IComposer
 
         builder.Services.AddSingleton<IContentGuardModule, ContentGuardModule>();
         builder.Services.AddSingleton<IContentGuardLicenseGate, ContentGuardLicenseGate>();
+        builder.Services.AddSingleton<IContentGuardEntitlements, ContentGuardEntitlements>();
+        builder.Services.AddSingleton<IContentGuardEffectivePolicy, ContentGuardEffectivePolicy>();
         builder.Services.AddUmbfyPackage<ContentGuardUmbfyPackage>();
         builder.Services.AddUmbfyPackageConfigurationProvider<ContentGuardConfigurationProvider>();
         builder.Services.AddUmbfyPackageDiagnosticsProvider<ContentGuardDiagnosticsProvider>();

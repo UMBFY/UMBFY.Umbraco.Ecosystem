@@ -34,9 +34,11 @@ import "../ui/umbfy-status-badge.element.js";
 import "../ui/umbfy-health-metric.element.js";
 import "../ui/umbfy-empty-state.element.js";
 import "../ui/umbfy-relationship-row.element.js";
+import "../ui/umbfy-status-alert.element.js";
 import "../ui/umbfy-list-pager.element.js";
 import type { UmbfyListPagerChange } from "../ui/umbfy-list-pager.element.js";
 import { UMBFY_DEFAULT_PAGE_SIZE, resolvePaging, type UmbfyPageSize } from "@umbfy/umbraco-shared-backoffice";
+import { isLicenceDenied, type ContentGuardLicenceDenied } from "../api/licence-denied.js";
 
 const DEFAULT_DIRECTION: ImpactDirection = "both";
 const DEFAULT_DEPTH = 1;
@@ -60,6 +62,9 @@ export class ContentGuardImpactElement extends UmbLitElement {
 
   @state()
   private _take: UmbfyPageSize = UMBFY_DEFAULT_PAGE_SIZE;
+
+  @state()
+  private _licenceDenied?: ContentGuardLicenceDenied;
 
   @state()
   private _direction: ImpactDirection = DEFAULT_DIRECTION;
@@ -180,6 +185,14 @@ export class ContentGuardImpactElement extends UmbLitElement {
       if (generation !== this.#loadGeneration || (error as Error)?.name === "AbortError") {
         return;
       }
+
+      // A licensing refusal is not a fault: show what it needs, not "unable to load".
+      if (isLicenceDenied(error)) {
+        this._licenceDenied = error.licence;
+        this._response = undefined;
+        return;
+      }
+
       this._error = true;
       this._response = undefined;
     } finally {
@@ -441,6 +454,25 @@ export class ContentGuardImpactElement extends UmbLitElement {
     if (this._loading && !this._response) {
       return html`<uui-loader-bar></uui-loader-bar>
         <p>${this.localize.term("contentGuard_impact_loading")}</p>`;
+    }
+
+    if (this._licenceDenied) {
+      return html`<umbfy-status-alert
+        tone="default"
+        .title=${this._licenceDenied.title ?? this.localize.term("contentGuard_licence_requiredTitle")}
+        .message=${this._licenceDenied.detail ?? this.localize.term("contentGuard_licence_requiredDetail")}
+      >
+        ${this._licenceDenied.manageSubscriptionUrl
+          ? html`<uui-button
+              slot="actions"
+              look="primary"
+              href=${this._licenceDenied.manageSubscriptionUrl}
+              target="_blank"
+              rel="noopener"
+              label=${this.localize.term("contentGuard_licence_manage")}
+            ></uui-button>`
+          : nothing}
+      </umbfy-status-alert>`;
     }
 
     if (this._error) {

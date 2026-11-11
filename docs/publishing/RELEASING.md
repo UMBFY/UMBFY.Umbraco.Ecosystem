@@ -4,6 +4,10 @@ Public NuGet publishing is driven by **package-scoped Git tags**. Pushing a matc
 
 This is the **one generic release pipeline** for every UMBFY Umbraco extension (MediaOrder, Collaboration, ContentGuard, and future packages). No package-specific publish workflow is required.
 
+> **Publishing for the first time?** Read [FIRST-PUBLICATION.md](FIRST-PUBLICATION.md) first. Every
+> extension depends on Shared and Hub, so the launch has a fixed order (Shared → Hub → extensions)
+> and publishing out of it burns a version number.
+
 ## Tag format (canonical)
 
 ```text

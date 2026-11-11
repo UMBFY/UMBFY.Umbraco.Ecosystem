@@ -15,6 +15,7 @@ using Umbraco.Cms.Core.Models.Membership;
 using Xunit;
 using NullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.Dependencies.Index.DependencyIndex>;
 using ServiceNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.PublishGuard.PublishGuardService>;
+using UMBFY.Umbraco.ContentGuard.Tests.Licensing;
 
 namespace UMBFY.Umbraco.ContentGuard.Tests.PublishGuard;
 
@@ -503,6 +504,7 @@ public sealed class PublishGuardServiceTests
             new ContentGuardPolicyEvaluator(),
             confirmation,
             options,
+            TestEffectivePolicy.Licensed,
             ServiceNullLogger.Instance);
     }
 

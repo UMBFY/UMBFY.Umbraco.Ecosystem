@@ -1,5 +1,9 @@
 export default {
   contentGuard: {
+    licence_requiredTitle: "UMBFY licence required",
+    licence_requiredDetail:
+      "This Content Guard feature is not included in your current plan. Where Used and delete warnings stay available.",
+    licence_manage: "View plans",
     paging_label: "List pages",
     paging_range: "Showing %0%–%1% of %2%",
     paging_perPage: "Per page",

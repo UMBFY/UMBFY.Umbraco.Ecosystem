@@ -101,6 +101,22 @@ builder.AddContentGuardReferenceProvider<MyEditorReferenceProvider>();
 See [`CUSTOM-PROPERTY-EDITOR-REFERENCES.md`](../../../src/Extensions/ContentGuard/docs/CUSTOM-PROPERTY-EDITOR-REFERENCES.md).
 Until then, items referenced only by that editor look unreferenced — worth knowing before you set `Policy: "Block"`.
 
+## Editions
+
+| Edition | What you get |
+| --- | --- |
+| **Free** | **Where Used**, and Safe Delete in **Warn** mode — you always see what references an item before you change it |
+| **Professional** | + Safe Delete *RequireConfirmation* / *Block*, **Publish Guard**, **Content Health**, **Impact** |
+| **Agency** | + multilingual validation, custom reference providers, reporting |
+
+Licensing **downgrades, it never blocks**. On a Free site, a configured `Block` policy behaves as
+`Warn` and Publish Guard stands down, so deleting and publishing keep working — your site is never
+held hostage to a licence. Paid screens show what the feature needs and a link to the plans, rather
+than an error.
+
+Index rebuild is never licence-gated: Where Used is free and cannot work without the index. It does
+require an administrator.
+
 ## Common problems
 
 | Symptom | Cause |
