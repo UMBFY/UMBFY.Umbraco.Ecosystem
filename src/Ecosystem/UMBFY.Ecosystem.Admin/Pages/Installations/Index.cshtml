@@ -2,13 +2,52 @@
 @model UMBFY.Ecosystem.Admin.Pages.Installations.IndexModel
 @{
     ViewData["Title"] = "Installations";
+    static string LicenseBadge(string state) => state switch
+    {
+        "Licensed" => "ok",
+        "Trial" => "info",
+        "Grace" => "warn",
+        "Expired" => "danger",
+        _ => "muted",
+    };
 }
 
+<p class="muted">Websites that registered with UMBFY (the Hub reports them when the site's UMBFY connection is enabled).
+    Sites that never connect are not listed.</p>
+
 <form method="get" class="toolbar">
-    <div class="form-field"><label for="query">Query</label><input id="query" name="query" class="form-control" value="@Model.Query" /></div>
-    <div class="form-field"><label for="health">Health</label><input id="health" name="health" class="form-control" value="@Model.Health" /></div>
-    <div class="form-field"><label for="environment">Environment</label><input id="environment" name="environment" class="form-control" value="@Model.EnvironmentFilter" /></div>
+    <div class="form-field"><label for="query">Search</label><input id="query" name="query" class="form-control" value="@Model.Query" placeholder="Name, domain or organisation" /></div>
+    <div class="form-field">
+        <label for="license">Licence</label>
+        <select id="license" name="license" class="form-control">
+            @foreach (var (value, label) in UMBFY.Ecosystem.Admin.Pages.Installations.IndexModel.LicenseOptions)
+            {
+                <option value="@value" selected="@(string.Equals(value, Model.License ?? "", StringComparison.OrdinalIgnoreCase))">@label</option>
+            }
+        </select>
+    </div>
+    <div class="form-field"><label for="packageId">Package</label><input id="packageId" name="packageId" class="form-control" value="@Model.PackageId" placeholder="e.g. UMBFY.Umbraco.StarterKit" /></div>
+    <div class="form-field">
+        <label for="health">Health</label>
+        <select id="health" name="health" class="form-control">
+            @foreach (var h in UMBFY.Ecosystem.Admin.Pages.Installations.IndexModel.HealthOptions)
+            {
+                <option value="@h" selected="@(string.Equals(h, Model.Health ?? "", StringComparison.OrdinalIgnoreCase))">@(h == "" ? "Any" : h)</option>
+            }
+        </select>
+    </div>
+    <div class="form-field">
+        <label for="environment">Environment</label>
+        <select id="environment" name="environment" class="form-control">
+            @foreach (var e in UMBFY.Ecosystem.Admin.Pages.Installations.IndexModel.EnvironmentOptions)
+            {
+                <option value="@e" selected="@(string.Equals(e, Model.EnvironmentFilter ?? "", StringComparison.OrdinalIgnoreCase))">@(e == "" ? "Any" : e)</option>
+            }
+        </select>
+    </div>
     <button type="submit" class="btn btn-primary">Filter</button>
+    <a class="btn btn-sm" asp-page="./Index">Reset</a>
+    <a class="btn btn-sm" asp-page="./Index" asp-page-handler="Export" asp-all-route-data="@Model.RouteValues()">Export CSV</a>
 </form>
 
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
@@ -18,21 +57,49 @@
 else if (Model.PageData is not null)
 {
     <div class="panel">
+        <p class="muted">@Model.PageData.Total installation(s)</p>
         <table class="data-table">
-            <thead><tr><th>Name</th><th>Org</th><th>Env</th><th>Health</th><th>Last seen</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Org</th><th>Env</th><th>Health</th><th>Licence</th><th>Packages</th><th>Last seen (UTC)</th><th></th></tr></thead>
             <tbody>
             @foreach (var row in Model.PageData.Items)
             {
                 <tr>
-                    <td>@(row.DisplayName ?? row.Domain ?? row.Id.ToString("D"))</td>
+                    <td>@(row.DisplayName ?? row.Domain ?? row.Id.ToString("D"))@if (row.Domain is not null && row.DisplayName is not null) {<br /><span class="muted">@row.Domain</span>}</td>
                     <td>@(row.OrganizationName ?? "—")</td>
                     <td>@row.Environment</td>
                     <td><span class="badge badge-@(row.Health is "Healthy" ? "ok" : row.Health is "Stale" ? "warn" : "danger")">@row.Health</span></td>
-                    <td class="mono">@(row.LastSeenUtc?.ToString("u") ?? "—")</td>
+                    <td>
+                        <span class="badge badge-@LicenseBadge(row.LicenseState)">@(row.LicenseState == "None" ? "No licence" : row.LicenseState)</span>
+                        @if (row.LicensedPackageIds.Count > 0)
+                        {
+                            <br /><span class="muted">@string.Join(", ", row.LicensedPackageIds)</span>
+                        }
+                    </td>
+                    <td>
+                        @foreach (var p in row.Packages)
+                        {
+                            <span class="mono" title="@p.PackageId">@p.PackageId.Replace("UMBFY.Umbraco.", "")&nbsp;@p.Version</span><br />
+                        }
+                    </td>
+                    <td class="mono">@(row.LastSeenUtc?.UtcDateTime.ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
                     <td><a asp-page="./Details" asp-route-id="@row.Id">Open</a></td>
                 </tr>
             }
             </tbody>
         </table>
+        @if (Model.TotalPages > 1)
+        {
+            <p class="toolbar">
+                @if (Model.PageNumber > 1)
+                {
+                    <a class="btn btn-sm" asp-page="./Index" asp-all-route-data="@Model.RouteValues(Model.PageNumber - 1)">← Previous</a>
+                }
+                <span class="muted">Page @Model.PageNumber of @Model.TotalPages</span>
+                @if (Model.PageNumber < Model.TotalPages)
+                {
+                    <a class="btn btn-sm" asp-page="./Index" asp-all-route-data="@Model.RouteValues(Model.PageNumber + 1)">Next →</a>
+                }
+            </p>
+        }
     </div>
 }
