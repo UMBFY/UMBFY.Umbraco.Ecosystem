@@ -8,20 +8,23 @@ namespace UMBFY.Umbraco.ContentGuard.Tests.Licensing;
 public sealed class ContentGuardLicenseGateTests
 {
     [Fact]
-    public async Task Standalone_Without_Hub_LicenseContext_Is_Usable()
+    public async Task Standalone_Without_Hub_LicenseContext_Is_Free_Not_Usable()
     {
         ServiceCollection services = new();
         services.AddSingleton<IContentGuardLicenseGate, ContentGuardLicenseGate>();
         await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
 
-        // Boot-time DI validation must succeed without IUmbfyLicenseContext registered.
+        // Boot-time DI validation must still succeed without IUmbfyLicenseContext.
         IContentGuardLicenseGate gate = provider.GetRequiredService<IContentGuardLicenseGate>();
         UmbfyLicenseInfo info = await gate.EvaluateAsync();
 
-        Assert.True(info.IsUsable);
-        Assert.Equal(UmbfyLicenseState.Active, info.State);
+        // This used to assert IsUsable == true, which meant uninstalling the Hub
+        // package granted every paid capability. Standalone is Free, not licensed.
+        Assert.False(info.IsUsable);
+        Assert.Equal(UmbfyLicenseState.Unavailable, info.State);
         Assert.Equal(ContentGuardConstants.PackageId, info.PackageId);
         Assert.Equal("Standalone", info.PlanName);
+        Assert.Equal(ContentGuardEntitlementPolicy.EditionFree, info.Edition);
     }
 
     [Fact]

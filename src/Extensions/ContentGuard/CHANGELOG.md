@@ -3,7 +3,44 @@
 
 ## Unreleased
 
+### Security
+
+- **Removing the Hub package no longer unlocks the paid features.** The standalone licence
+  fallback reported `Active` / usable when `IUmbfyLicenseContext` was absent, so a site with
+  Hub uninstalled was treated as fully licensed. Standalone is now **Free**: `IsUsable` is
+  false and the edition is `Free`. Free features are unaffected.
+
+### Added
+
+- **Capability-based entitlements** (`ContentGuardCapabilities`, `ContentGuardEntitlementPolicy`),
+  the same shape as Environment Manager's. Features ask for a capability, never an edition, so
+  the commercial matrix can change without touching feature code.
+
+  | Edition | Includes |
+  | --- | --- |
+  | **Free** | Where Used; Safe Delete in **Warn** mode |
+  | **Professional** | + Safe Delete RequireConfirmation/Block, Publish Guard, Content Health, Impact |
+  | **Agency** | + multilingual validation, custom reference providers, reporting |
+  | **Enterprise** | Agency (no Enterprise-only capability today) |
+
+  An unknown or missing edition resolves to Free — a licence is never invented.
+
+- `IContentGuardEffectivePolicy`: one choke point that resolves what the configured policy
+  actually does on this installation.
+
 ### Changed
+
+- **Licensing downgrades; it never blocks.** Unlicensed, a configured Safe Delete
+  `Block`/`RequireConfirmation` degrades to `Warn` and Publish Guard stands down, so publishing
+  and deleting still work — refusing a content operation to enforce a licence would break the
+  customer's site (REVIEW.md R-BEH-2, R-BEH-3, R-DATA-5). A licence context that throws is
+  treated as Free rather than propagating.
+- **Content Health and Impact now require Professional.** They answer `403` with the capability,
+  the edition and a manage-subscription link, and the backoffice shows an upgrade notice instead
+  of "unable to load" — a licensing boundary is not a failure.
+- **Index rebuild is no longer licence-gated.** The dependency index powers Where Used, which is
+  free, so a site must always be able to rebuild it. It remains restricted to administrators.
+  (Previously the only enforced boundary, and it gated the wrong thing.)
 
 - **Real pagination on every list.** Where Used, Content Health and Impact had their own hand-rolled
   Previous/Next buttons — three copies of the same page arithmetic, each with its own `PAGE_SIZE` and its own

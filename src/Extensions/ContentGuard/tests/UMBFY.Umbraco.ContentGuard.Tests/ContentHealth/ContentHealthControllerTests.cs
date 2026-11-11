@@ -170,9 +170,11 @@ public sealed class ContentHealthControllerTests
         bool useDefaultUser = true)
     {
         var effectiveUser = useDefaultUser ? user ?? FakeUser.Instance : user;
+        var gate = new FakeLicenseGate();
         return new ContentHealthController(
             service,
-            new FakeLicenseGate(),
+            gate,
+            new ContentGuardEntitlements(gate, NullLogger<ContentGuardEntitlements>.Instance),
             new FakeBackOfficeSecurityAccessor(effectiveUser),
             NullLogger<ContentHealthController>.Instance);
     }
@@ -185,6 +187,9 @@ public sealed class ContentHealthControllerTests
                 PackageId = ContentGuardConstants.PackageId,
                 State = UmbfyLicenseState.Active,
                 IsUsable = true,
+                // Content Health is a Professional capability; these tests are about
+                // paging, filters and authorization, not about licensing.
+                Edition = ContentGuardEntitlementPolicy.EditionProfessional,
                 Reason = "test",
             });
     }

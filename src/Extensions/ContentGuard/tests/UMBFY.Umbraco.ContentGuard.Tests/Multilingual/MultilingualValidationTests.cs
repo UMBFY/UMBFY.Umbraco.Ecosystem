@@ -17,6 +17,7 @@ using Xunit;
 using NullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.Dependencies.Index.DependencyIndex>;
 using HealthNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.ContentHealth.ContentHealthService>;
 using PublishNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.PublishGuard.PublishGuardService>;
+using UMBFY.Umbraco.ContentGuard.Tests.Licensing;
 
 namespace UMBFY.Umbraco.ContentGuard.Tests.Multilingual;
 
@@ -421,6 +422,7 @@ public sealed class MultilingualPublishGuardTests
             new ContentGuardPolicyEvaluator(),
             confirmation,
             options,
+            TestEffectivePolicy.Licensed,
             PublishNullLogger.Instance);
     }
 
