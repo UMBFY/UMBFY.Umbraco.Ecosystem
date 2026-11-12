@@ -137,13 +137,105 @@ async function login() {
   await assertNotLoginScreen("sign-in");
 }
 
+
+// Environment Manager registers its section unconditionally but, unlike Hub (see
+// HubSectionAccessHandler, which grants itself to the Administrators group once after install), does
+// not grant itself. On a fresh install the section is absent from the navigation and every one of its
+// routes renders an empty page - which looks exactly like a successful capture. This checks for the
+// section first so that gap is reported instead of producing blank images.
+//
+// Remedy, as docs/environment-manager/installation.md describes it:
+//   Users > Groups > Administrators > Sections > tick Environment Manager > Save
+async function sectionIsAvailable(label) {
+  return page
+    .evaluate((wanted) => {
+      const seen = [];
+      const walk = (root, depth = 0) => {
+        if (depth > 8) return;
+        for (const el of root.querySelectorAll?.("*") ?? []) {
+          const t = (el.getAttribute?.("label") || "").trim();
+          if (t) seen.push(t);
+          if (el.shadowRoot) walk(el.shadowRoot, depth + 1);
+        }
+      };
+      walk(document);
+      return seen.some((t) => t.toLowerCase() === wanted.toLowerCase());
+    }, label)
+    .catch(() => false);
+}
+
+
+// Environment Manager registers its section unconditionally but, unlike Hub (see
+// HubSectionAccessHandler), does not grant itself to the Administrators group. On a fresh install the
+// section is therefore invisible and its routes render blank. This performs the grant the installation
+// docs describe - Users > Groups > Administrators > Sections - so those pages can be captured at all.
+// Returns true when the section is available afterwards.
+async function grantSectionToAdministrators(sectionLabel, shotDir) {
+  try {
+    await page.goto(`${base}/umbraco/section/user-management/view/user-groups`, { waitUntil: "commit" });
+    await page.waitForTimeout(4000);
+
+    const group = page.getByText(/^Administrators$/i).first();
+    if (!(await group.isVisible({ timeout: 15_000 }).catch(() => false))) return false;
+    await group.click();
+    await page.waitForTimeout(4000);
+
+    // The sections picker is behind an add/choose control on the group's workspace.
+    const add = page
+      .getByRole("button", { name: /add|choose|select/i })
+      .first();
+    if (await add.isVisible({ timeout: 8000 }).catch(() => false)) {
+      await add.click();
+      await page.waitForTimeout(2500);
+    }
+
+    const entry = page.getByText(new RegExp(sectionLabel, "i")).first();
+    if (!(await entry.isVisible({ timeout: 8000 }).catch(() => false))) return false;
+    await entry.click();
+    await page.waitForTimeout(1500);
+
+    for (const name of [/submit/i, /choose/i, /^save$/i]) {
+      const b = page.getByRole("button", { name }).first();
+      if (await b.isVisible({ timeout: 4000 }).catch(() => false)) {
+        await b.click();
+        await page.waitForTimeout(2500);
+      }
+    }
+
+    if (shotDir) {
+      mkdirSync(shotDir, { recursive: true });
+      await page.screenshot({ path: join(shotDir, "grant-section-to-user-group.png") });
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 await login();
 // Record the section menu once: it is the "where to find it" shot every package page wants.
 mkdirSync(join(out, "_shared"), { recursive: true });
 await page.screenshot({ path: join(out, "_shared", "backoffice-sections.png") });
 
+// Environment Manager's routes render blank unless its section is granted, so check before capturing.
+let skipEnvironmentManager = false;
+if (!only.length || only.includes("environment-manager")) {
+  if (!(await sectionIsAvailable("Environment Manager"))) {
+    skipEnvironmentManager = true;
+    console.error(
+      "SKIP environment-manager: its section is not in the navigation, so every route would capture\n" +
+        "      an empty page. Grant it first - Users > Groups > Administrators > Sections >\n" +
+        "      tick Environment Manager > Save - then re-run.",
+    );
+  }
+}
+
 for (const pkg of PACKAGES) {
   if (only.length && !only.includes(pkg.folder)) continue;
+  if (pkg.folder === "environment-manager" && skipEnvironmentManager) {
+    report.skipped = (report.skipped ?? []).concat(pkg.shots.map((sh) => `${pkg.folder}/${sh.name}`));
+    continue;
+  }
   const dir = join(out, pkg.folder);
   mkdirSync(dir, { recursive: true });
   for (const shot of pkg.shots) {
@@ -165,5 +257,10 @@ for (const pkg of PACKAGES) {
 await browser.close();
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
-console.log(`\n${report.captured.length} captured, ${report.failed.length} failed -> ${out}`);
-process.exit(report.failed.length ? 1 : 0);
+const skipped = report.skipped?.length ?? 0;
+console.log(
+  `\n${report.captured.length} captured, ${report.failed.length} failed` +
+    (skipped ? `, ${skipped} skipped` : "") +
+    ` -> ${out}`,
+);
+process.exit(report.failed.length || (report.skipped?.length ?? 0) ? 1 : 0);
