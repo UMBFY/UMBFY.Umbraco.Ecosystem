@@ -149,6 +149,44 @@ function Assert-InventoryClean($Inventory, $Label) {
     }
 }
 
+function Invoke-CleanHost {
+    <#
+        Runs Run-StarterKitCleanHost.ps1 and returns its metadata.
+
+        The child's output deliberately goes to the log instead of being captured.
+        It used to be captured into a variable and parsed with Select-Object -Last 1,
+        so a nested failure (for example Add-UmbfyDependenciesToFeed packing Hub into
+        the local feed) never reached the log: the script died before writing its
+        JSON, and the last line of the swallowed build output was parsed instead,
+        reporting "Conversion from JSON failed ... Unexpected character ... value: T"
+        rather than the actual error. The metadata is read from host-meta.json, which
+        the child already writes to the scenario directory.
+    #>
+    param(
+        [Parameter(Mandatory)][string[]]$ScriptArgs,
+        [Parameter(Mandatory)][string]$Channel,
+        [Parameter(Mandatory)][string]$Scenario,
+        [Parameter(Mandatory)][string]$Label
+    )
+
+    # Out-Host, not a bare call: the child's success stream would otherwise become
+    # part of this function's return value and the caller would get an array of log
+    # lines with the metadata object buried at the end.
+    & pwsh @ScriptArgs | Out-Host
+    $exit = $LASTEXITCODE
+
+    if ($exit -ne 0) {
+        throw "Clean host run failed (exit $exit) for $Label. The cause is in the output above."
+    }
+
+    $metaPath = Join-Path $repo "artifacts/starter-kit/runs/$runId/u$Channel/$Scenario/host-meta.json"
+    if (-not (Test-Path -LiteralPath $metaPath)) {
+        throw "Clean host run for $Label reported success but wrote no metadata at $metaPath."
+    }
+
+    return (Get-Content -LiteralPath $metaPath -Raw | ConvertFrom-Json)
+}
+
 function Start-ScenarioHost {
     param(
         [string]$Channel,
@@ -171,8 +209,7 @@ function Start-ScenarioHost {
     if ($NupkgPath) {
         $args += @('-NupkgPath', $NupkgPath)
     }
-    $metaJson = & pwsh @args
-    $meta = ($metaJson | Select-Object -Last 1) | ConvertFrom-Json
+    $meta = Invoke-CleanHost -ScriptArgs $args -Channel $Channel -Scenario $Scenario -Label "$Channel/$Scenario"
     $proc = Get-Process -Id ([int]$meta.processId) -ErrorAction SilentlyContinue
     if ($null -eq $proc) {
         throw "Host process $($meta.processId) exited immediately. See $($meta.logFile)"
@@ -446,8 +483,7 @@ function Invoke-ScenarioValidation {
         )
         if ($NupkgPath) { $restartArgs += @('-NupkgPath', $NupkgPath) }
         # Re-init is NOT called — same RunId/scenario keeps the DB. Host scratch is recreated but DB path is unchanged.
-        $restartMetaJson = & pwsh @restartArgs
-        $restartMeta = ($restartMetaJson | Select-Object -Last 1) | ConvertFrom-Json
+        $restartMeta = Invoke-CleanHost -ScriptArgs $restartArgs -Channel $Channel -Scenario $Scenario -Label "$Channel/$Scenario-restart"
         $restartProc = Get-Process -Id ([int]$restartMeta.processId) -ErrorAction SilentlyContinue
         $hostInfo = @{ Meta = $restartMeta; Process = $restartProc; BaseUrl = $restartUrls.TrimEnd('/') }
 
