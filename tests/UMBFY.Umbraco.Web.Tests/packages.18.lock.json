@@ -799,11 +799,11 @@
       },
       "Microsoft.Extensions.Options": {
         "type": "Transitive",
-        "resolved": "10.0.10",
-        "contentHash": "srnhnk7nE8krBiIXp71LvBmKBtraBONWSRzdjJgRv1Ko9Mp8IVNqv4vIS9hGeVteBig8aQkva9ZG+sC+o5sVcA==",
+        "resolved": "10.0.15",
+        "contentHash": "vF3ghTChyyX3BDqRFUurk+fn8vZySFmWHm4vIeeOQbBrjnPqWrr5ceyCb1jrGpMasYdcK9IuJskLVQZWBfNxCg==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.10",
-          "Microsoft.Extensions.Primitives": "10.0.10"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.15",
+          "Microsoft.Extensions.Primitives": "10.0.15"
         }
       },
       "Microsoft.Extensions.Options.ConfigurationExtensions": {
@@ -829,8 +829,8 @@
       },
       "Microsoft.Extensions.Primitives": {
         "type": "Transitive",
-        "resolved": "10.0.10",
-        "contentHash": "5wu/GrYVd8mG2DVUw3vFJzF+O336TyTGg/Kmcgw9bfwYhCoFiV5lR5QeEmKecJyrW4W54nMfD3p3589E8a7czQ=="
+        "resolved": "10.0.15",
+        "contentHash": "NjzLiZ1/bYx8VwLqHxNnCfDTQQbCY7P1dwT7JM5FiANiaSfI6UKHi0/sla+jyRbOIbPAMJkhWQ/9pH3tMf+IrQ=="
       },
       "Microsoft.Extensions.Resilience": {
         "type": "Transitive",
@@ -2251,7 +2251,7 @@
       "umbfy.umbraco.collaboration": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.AspNetCore.SignalR.StackExchangeRedis": "[10.0.8, )",
+          "Microsoft.AspNetCore.SignalR.StackExchangeRedis": "[10.0.15, )",
           "StackExchange.Redis": "[2.8.41, )",
           "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
@@ -2303,6 +2303,7 @@
         "dependencies": {
           "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
+          "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
@@ -2311,7 +2312,7 @@
       "umbfy.umbraco.shared": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.10, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )"
         }
       },
       "umbfy.umbraco.starterkit": {
@@ -2333,9 +2334,9 @@
           "UMBFY.Umbraco.Core": "[1.0.0, )",
           "UMBFY.Umbraco.EnvironmentManager": "[1.0.0-rc.1, )",
           "UMBFY.Umbraco.Hub": "[1.0.0, )",
-          "UMBFY.Umbraco.MediaOrder": "[0.2.0, )",
+          "UMBFY.Umbraco.MediaOrder": "[2.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
-          "UMBFY.Umbraco.StarterKit": "[0.99.0, )",
+          "UMBFY.Umbraco.StarterKit": "[0.103.0, )",
           "Umbraco.Cms": "[18.1.1, )",
           "Umbraco.Cms.Api.Management": "[18.1.1, )",
           "Umbraco.Cms.Core": "[18.1.1, )",
@@ -2355,12 +2356,12 @@
       },
       "Microsoft.AspNetCore.SignalR.StackExchangeRedis": {
         "type": "CentralTransitive",
-        "requested": "[10.0.8, )",
-        "resolved": "10.0.8",
-        "contentHash": "12QE45J4nR04PIyof9hsKar4U3fyp64MaBkN/g35cLtLjII3NmA5x/1a8cAgLL3EM0AV/jT8l+UiFijvtuKx/Q==",
+        "requested": "[10.0.15, )",
+        "resolved": "10.0.15",
+        "contentHash": "84yj3vuRGqOzjN+E0ZJXa2oR8cVRYNNnraJDV+ISWajYS6SFmqsSgln2v0ixIZi391ESYnqBbh0NK6nxHLR9YQ==",
         "dependencies": {
-          "MessagePack": "2.5.187",
-          "Microsoft.Extensions.Options": "10.0.8",
+          "MessagePack": "2.5.303",
+          "Microsoft.Extensions.Options": "10.0.15",
           "StackExchange.Redis": "2.7.27"
         }
       },
@@ -2418,9 +2419,9 @@
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
         "type": "CentralTransitive",
-        "requested": "[10.0.10, )",
-        "resolved": "10.0.10",
-        "contentHash": "z/2xXlFw2aLGjHyEm6E0tQ+In6VfzQzTrtArbQ2c0TQE16ZbyDCMGPvaUT9I0s8rgy9sRWlU2P9waW37qV04qA=="
+        "requested": "[10.0.15, )",
+        "resolved": "10.0.15",
+        "contentHash": "KczR2nV7ooeimtZxAawPht/FJUHnX+uoWy7y4pba+iaRQBwUM2NwtiqZg+/FpZDHUf2RkkzveGkhMTWDNzmDUA=="
       },
       "Microsoft.ICU.ICU4C.Runtime": {
         "type": "CentralTransitive",
