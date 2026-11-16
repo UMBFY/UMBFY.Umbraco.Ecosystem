@@ -62,6 +62,63 @@ public static class ContentGuardEntitlementPolicy
         };
     }
 
+    /// <summary>
+    /// Resolves the edition to apply, falling back to the plan name when the licence carries no
+    /// explicit edition.
+    ///
+    /// This fallback is load-bearing rather than defensive. The Hub licence context copies
+    /// <c>PlanName</c> and <c>Capabilities</c> from the portal but never populates
+    /// <c>Edition</c>, so reading <c>Edition</c> alone resolves every connected, paid licence to
+    /// Free - the customer pays and receives nothing. Environment Manager already normalizes the
+    /// same way; this keeps the two packages consistent.
+    ///
+    /// An unrecognised value still resolves to Free: never invent paid access.
+    /// </summary>
+    public static string NormalizeEdition(string? edition, string? planName)
+    {
+        string? candidate = string.IsNullOrWhiteSpace(edition) ? planName : edition;
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            return EditionFree;
+        }
+
+        string trimmed = candidate.Trim();
+
+        // Exact edition, however it is cased.
+        string? exact = MatchEdition(trimmed);
+        if (exact is not null)
+        {
+            return exact;
+        }
+
+        // A plan name that ends in an edition, e.g. "Content Guard Professional".
+        //
+        // Matched on the final whitespace-separated word rather than as a substring: a substring
+        // test would turn "professional-trial" into full Professional, and "Promo" or "Project"
+        // into Professional as well. An unrecognised qualifier must stay Free.
+        int lastSpace = trimmed.LastIndexOf(' ');
+        if (lastSpace >= 0)
+        {
+            string? tail = MatchEdition(trimmed[(lastSpace + 1)..]);
+            if (tail is not null)
+            {
+                return tail;
+            }
+        }
+
+        // Unknown: never invent paid access.
+        return EditionFree;
+    }
+
+    private static string? MatchEdition(string value) => value switch
+    {
+        var v when v.Equals(EditionEnterprise, StringComparison.OrdinalIgnoreCase) => EditionEnterprise,
+        var v when v.Equals(EditionAgency, StringComparison.OrdinalIgnoreCase) => EditionAgency,
+        var v when v.Equals(EditionProfessional, StringComparison.OrdinalIgnoreCase) => EditionProfessional,
+        var v when v.Equals(EditionFree, StringComparison.OrdinalIgnoreCase) => EditionFree,
+        _ => null,
+    };
+
     public static bool IsFreeCapability(string capability) => Free.Contains(capability);
 
     private static HashSet<string> Union(IEnumerable<string> left, IEnumerable<string> right)
