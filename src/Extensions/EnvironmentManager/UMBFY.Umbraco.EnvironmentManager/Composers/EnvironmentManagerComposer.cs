@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
@@ -140,10 +141,26 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.TryAddSingleton<IUmbfyLicenseContext, FallbackUmbfyLicenseContext>();
         builder.Services.AddSingleton<IEnvironmentManagerLicenseStore, FileEnvironmentManagerLicenseStore>();
         builder.Services.AddSingleton<ISignedLicenseValidator>(sp =>
-            new RsaSignedLicenseValidator(EnvironmentManagerTrustedKeys.Load(
-                EnvironmentManagerTrustedKeys.ShouldTrustTestKey(
-                    sp.GetRequiredService<IHostEnvironment>(),
-                    sp.GetRequiredService<IOptions<EnvironmentManagerOptions>>().Value.TrustTestLicenseKey))));
+        {
+            EnvironmentManagerOptions options = sp.GetRequiredService<IOptions<EnvironmentManagerOptions>>().Value;
+            var includeTestKey = EnvironmentManagerTrustedKeys.ShouldTrustTestKey(
+                sp.GetRequiredService<IHostEnvironment>(),
+                options.TrustTestLicenseKey);
+
+            IReadOnlyList<TrustedPublicKey> trusted =
+                EnvironmentManagerTrustedKeys.Load(includeTestKey, options.LicenseSigningKeys);
+
+            // An empty trust set means no licence can ever verify. Say so: the failure is
+            // otherwise indistinguishable from a customer mistyping their licence.
+            if (trusted.Count == 0)
+            {
+                sp.GetRequiredService<ILoggerFactory>()
+                    .CreateLogger(typeof(EnvironmentManagerTrustedKeys))
+                    .LogError("{Message}", EnvironmentManagerTrustedKeys.DescribeEmpty(includeTestKey));
+            }
+
+            return new RsaSignedLicenseValidator(trusted);
+        });
         builder.Services.AddSingleton<IUmbfyEntitlementService, EnvironmentManagerEntitlementService>();
         builder.Services.AddSingleton<IEnvironmentManagerLicenseService, EnvironmentManagerLicenseService>();
 
