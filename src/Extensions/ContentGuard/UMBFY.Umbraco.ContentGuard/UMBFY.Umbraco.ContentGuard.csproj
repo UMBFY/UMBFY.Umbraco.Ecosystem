@@ -6,8 +6,8 @@
     <AssemblyName>UMBFY.Umbraco.ContentGuard</AssemblyName>
     <IsPackable>true</IsPackable>
     <Version>1.1.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Company>UMBFY</Company>
     <Authors>krishparmar;UMBFY</Authors>
