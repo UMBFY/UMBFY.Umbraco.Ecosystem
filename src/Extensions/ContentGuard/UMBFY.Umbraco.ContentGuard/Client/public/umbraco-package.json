@@ -1,7 +1,7 @@
 {
   "id": "UMBFY.Umbraco.ContentGuard",
   "name": "UMBFY Content Guard for Umbraco",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "allowTelemetry": true,
   "extensions": [
     {
