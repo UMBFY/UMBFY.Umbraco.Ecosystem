@@ -49,12 +49,24 @@ public sealed class ContentGuardEntitlements : IContentGuardEntitlements
 
         // An unusable licence is Free, not "everything". A free capability is always
         // granted, with or without a licence (R-BEH-3).
-        var edition = license.IsUsable && !string.IsNullOrWhiteSpace(license.Edition)
-            ? license.Edition!
+        //
+        // Resolve the edition from the plan name when no explicit edition is carried: the Hub
+        // licence context copies PlanName and Capabilities from the portal but never sets
+        // Edition, so trusting Edition alone silently downgrades every paying customer to Free.
+        var edition = license.IsUsable
+            ? ContentGuardEntitlementPolicy.NormalizeEdition(license.Edition, license.PlanName)
             : ContentGuardEntitlementPolicy.EditionFree;
 
-        IReadOnlySet<string> granted = ContentGuardEntitlementPolicy.CapabilitiesForEdition(edition);
-        var isGranted = granted.Contains(capability);
+        // An explicit capability list from the portal is authoritative for a usable licence, the
+        // way Environment Manager treats it; the edition matrix is the fallback. Neither path can
+        // grant anything on an unusable licence.
+        IReadOnlySet<string> granted = license.IsUsable && license.Capabilities is { Count: > 0 }
+            ? new HashSet<string>(license.Capabilities, StringComparer.OrdinalIgnoreCase)
+            : ContentGuardEntitlementPolicy.CapabilitiesForEdition(edition);
+
+        // A free capability stays free even if a portal capability list omits it.
+        var isGranted = granted.Contains(capability)
+            || ContentGuardEntitlementPolicy.IsFreeCapability(capability);
 
         return new ContentGuardEntitlement
         {
