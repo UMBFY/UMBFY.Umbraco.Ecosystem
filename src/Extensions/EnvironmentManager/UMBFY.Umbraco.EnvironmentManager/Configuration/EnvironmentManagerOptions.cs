@@ -55,6 +55,17 @@ public sealed class EnvironmentManagerOptions
     /// </summary>
     public bool TrustTestLicenseKey { get; set; }
 
+    /// <summary>
+    /// Additional trusted licence signing keys, as public PEM.
+    ///
+    /// The package ships a production public key when one is embedded. This list lets an
+    /// installation trust a new key without waiting for a package release, which is what makes
+    /// key rotation possible: publish the next key here, re-sign, then retire the old one.
+    ///
+    /// Public halves only. A private key here would be a private key in configuration.
+    /// </summary>
+    public IList<LicenseSigningKeyOptions> LicenseSigningKeys { get; set; } = [];
+
     /// <summary>When true, remote protocol GET endpoints accept requests without an API key (development only).</summary>
     public bool AllowUnauthenticatedRemoteReads { get; set; }
 
@@ -100,4 +111,16 @@ public sealed class LiveValidationOptions
     /// </summary>
     [MaxLength(1024)]
     public string? TestLicensePrivateKeyPath { get; set; }
+}
+
+/// <summary>A trusted licence signing key supplied through configuration.</summary>
+public sealed class LicenseSigningKeyOptions
+{
+    /// <summary>The key id a licence envelope names, e.g. <c>env14-2026</c>.</summary>
+    [Required]
+    public string KeyId { get; set; } = string.Empty;
+
+    /// <summary>The PUBLIC key, PEM encoded. Never a private key.</summary>
+    [Required]
+    public string PublicKeyPem { get; set; } = string.Empty;
 }
