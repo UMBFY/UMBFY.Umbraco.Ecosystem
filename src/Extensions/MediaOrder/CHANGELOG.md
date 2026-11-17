@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 - 2026-11-17
 
 ### Changed
 
@@ -8,8 +8,6 @@
   own copy of the page arithmetic, so page counts, offsets and item ranges behave identically to the other UMBFY
   lists. No change to behaviour or to the rendered pager.
 
-
-## 2.0.0
 
 ### Added (finalization)
 

@@ -55,8 +55,7 @@ minute or two; `Validate-ReleaseDependencies.ps1` reads the live feed, so going 
 - `scripts/verify.sh` passes on `develop` (Umbraco 18 **and** 17).
 - The version in the `.csproj` matches the tag you are about to push.
 - `CHANGELOG.md` for that package describes the release.
-- Marketplace `DocumentationUrl` resolves. **Today Environment Manager's and Hub's do not** —
-  fix or repoint before those two go public.
+- Marketplace `DocumentationUrl` resolves.
 - `api.umbfy.com` is live and serving HTTPS. Hub hardcodes it as the default endpoint for public
   support reports and usage statistics, so it is contacted by every installation. It degrades
   gracefully, but a dead endpoint is a poor first impression.

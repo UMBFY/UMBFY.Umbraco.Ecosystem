@@ -270,7 +270,7 @@ public static class SiteEssentialsEndpoints
                 writer.WriteElementString("loc", url);
                 if (modified is { } date)
                 {
-                    writer.WriteElementString("lastmod", date.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                    writer.WriteElementString("lastmod", date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
                 }
 
                 writer.WriteEndElement();

@@ -8,7 +8,7 @@ namespace UMBFY.Umbraco.StarterKit.Tests;
 /// <summary>0.73: Logo Cloud, section heading alignment, header over the hero and hero video start time.</summary>
 public sealed class Sk073LogoCloudTests
 {
-    private static readonly string Css = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
+    private static readonly string Css = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css")).ReplaceLineEndings("\n");
 
     [Theory]
     [InlineData("umbfy-block umbfy-text-center", "start", "center")]

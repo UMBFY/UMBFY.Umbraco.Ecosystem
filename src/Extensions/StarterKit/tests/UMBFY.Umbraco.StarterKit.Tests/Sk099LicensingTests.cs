@@ -417,7 +417,7 @@ public sealed class Sk099LicensingTests
                 WriteIndented = true,
                 Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
                 DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-            }) + "\n";
+            }).ReplaceLineEndings("\n") + "\n";
         string path = Path.Combine(RepoRoot(), "src", "Ecosystem", "UMBFY.Ecosystem.Application", "Catalog", StarterKitConstants.PackageId + ".capabilities.json");
         if (Environment.GetEnvironmentVariable("UMBFY_UPDATE_GENERATED") == "1")
         {
@@ -425,7 +425,7 @@ public sealed class Sk099LicensingTests
         }
 
         Assert.True(File.Exists(path), "Missing " + path);
-        Assert.Equal(expected, File.ReadAllText(path).Replace("\r\n", "\n"));
+        Assert.Equal(expected, File.ReadAllText(path).ReplaceLineEndings("\n"));
     }
 
     private static string RepoRoot()

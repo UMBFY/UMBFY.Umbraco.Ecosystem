@@ -179,7 +179,7 @@ public sealed class HeaderDesignTests
     [Fact]
     public void Stylesheet_ImplementsEveryClass_AndStaysEquivalentWithoutChoices()
     {
-        string css = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
+        string css = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css")).ReplaceLineEndings("\n");
         Dictionary<string, string> prefix = new()
         {
             ["Width"] = "width", ["Height"] = "h", ["PaddingX"] = "px", ["PaddingY"] = "py", ["LogoPosition"] = "logo", ["MenuAlign"] = "menu",

@@ -75,10 +75,22 @@ public sealed class SqliteDatabaseBackupService : IDatabaseBackupService
             Directory.CreateDirectory(_options.SqliteBackupDirectory);
             string fileName = $"umbfy-ecosystem-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}.db";
             string destination = Path.Combine(_options.SqliteBackupDirectory, fileName);
-            await using var source = new SqliteConnection($"Data Source={dbPath}");
-            await source.OpenAsync(cancellationToken).ConfigureAwait(false);
-            await using var dest = new SqliteConnection($"Data Source={destination}");
-            source.BackupDatabase(dest);
+            var sourceConnectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = dbPath,
+                Pooling = false,
+            }.ToString();
+            var destinationConnectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = destination,
+                Pooling = false,
+            }.ToString();
+            await using (var source = new SqliteConnection(sourceConnectionString))
+            {
+                await source.OpenAsync(cancellationToken).ConfigureAwait(false);
+                await using var dest = new SqliteConnection(destinationConnectionString);
+                source.BackupDatabase(dest);
+            }
 
             PruneOldBackups();
             lock (_gate)

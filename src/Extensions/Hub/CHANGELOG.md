@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 - 2026-11-17
 
 ### Added
 
@@ -18,8 +18,6 @@
   installed UMBFY package versions, at most weekly, from one server. No domain, user, content or licence data.
   `UMBFY:Hub:UsageStatistics:Allowed = false` removes the option. New endpoint
   `GET/PUT /umbraco/management/api/v1/umbfy/hub/usage-statistics` (Settings access to read, admin to change).
-
-## 1.0.0
 
 Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) now depends on Hub,
 so installing any of them installs Hub.
