@@ -19,6 +19,7 @@ using IndexNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBF
 using ImpactNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.Impact.DependencyImpactService>;
 using SafeDeleteImpactNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.SafeDelete.SafeDeleteImpactQuery>;
 using SafeDeleteServiceNullLogger = UMBFY.Umbraco.ContentGuard.Tests.Helpers.NullLogger<UMBFY.Umbraco.ContentGuard.SafeDelete.SafeDeleteService>;
+using UMBFY.Umbraco.ContentGuard.Tests.Licensing;
 
 namespace UMBFY.Umbraco.ContentGuard.Tests.Dependencies;
 
@@ -120,6 +121,7 @@ public sealed class RichTextDownstreamIntegrationTests
         var safe = await new SafeDeleteService(
             new SafeDeleteImpactQuery(index, metadata, auth, SafeDeleteImpactNullLogger.Instance),
             new ContentGuardPolicyEvaluator(),
+            TestEffectivePolicy.Licensed,
             new MemorySafeDeleteConfirmationStore(options),
             options,
             SafeDeleteServiceNullLogger.Instance)

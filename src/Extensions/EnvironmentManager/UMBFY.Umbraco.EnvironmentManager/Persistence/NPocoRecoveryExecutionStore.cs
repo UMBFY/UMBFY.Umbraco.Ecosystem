@@ -162,9 +162,9 @@ public sealed class NPocoRecoveryExecutionStore : IRecoveryExecutionStore
         }
 
         sql.Append(" ORDER BY startedUtc DESC");
-        List<RecoveryExecutionDto> rows = scope.Database.Fetch<RecoveryExecutionDto>(sql);
+        List<RecoveryExecutionDto> rows = scope.Database.SkipTake<RecoveryExecutionDto>(skip, take, sql);
         return Task.FromResult<IReadOnlyList<RecoveryExecution>>(
-            rows.Skip(skip).Take(take).Select(FromDto).ToArray());
+            rows.Select(FromDto).ToArray());
     }
 
     private static RecoveryExecutionDto ToDto(RecoveryExecution e) =>

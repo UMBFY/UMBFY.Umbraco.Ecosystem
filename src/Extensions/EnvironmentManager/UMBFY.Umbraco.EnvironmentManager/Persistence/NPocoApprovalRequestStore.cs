@@ -110,9 +110,9 @@ public sealed class NPocoApprovalRequestStore : IApprovalRequestStore
         }
 
         sql.Append(" ORDER BY requestedUtc DESC");
-        List<ApprovalRequestDto> rows = scope.Database.Fetch<ApprovalRequestDto>(sql);
+        List<ApprovalRequestDto> rows = scope.Database.SkipTake<ApprovalRequestDto>(skip, take, sql);
         return Task.FromResult<IReadOnlyList<ApprovalRequest>>(
-            rows.Skip(skip).Take(take).Select(FromDto).ToArray());
+            rows.Select(FromDto).ToArray());
     }
 
     public Task<ApprovalRequest?> TryUpdateAsync(

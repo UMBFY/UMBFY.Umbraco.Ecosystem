@@ -219,8 +219,10 @@ public sealed class HubController : ManagementApiControllerBase
             .StartActivationAsync(
                 new UmbfyActivationStartRequest
                 {
-                    DisplayName = request?.DisplayName,
-                    Domain = request?.Domain,
+                    // The address the administrator is using is the best guess at the site's domain; the portal
+                    // shows it on the confirmation page and the customer can change it there.
+                    DisplayName = string.IsNullOrWhiteSpace(request?.DisplayName) ? Request.Host.Host : request.DisplayName,
+                    Domain = string.IsNullOrWhiteSpace(request?.Domain) ? Request.Host.Host : request.Domain,
                 },
                 cancellationToken)
             .ConfigureAwait(false);

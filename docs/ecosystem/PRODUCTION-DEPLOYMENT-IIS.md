@@ -72,9 +72,10 @@ Server=<panel host>,1433;Database=<panel db>;User Id=<panel user>;Password=<pane
 `TrustServerCertificate=True` is needed because a shared SQL instance presents a certificate your
 container does not trust; `Encrypt=False` or `Encrypt=Optional` is a fatal startup error in
 Production. The database user must own its database (DDL rights) because migrations run at startup:
-shared hosting gives you no way to run `dotnet ef database update` on the server, so
-`Ecosystem:Database:ApplyMigrationsOnStartup` stays `true` here. Revisit that when you move to a
-platform with a deploy pipeline and more than one instance.
+shared hosting gives you no way to run `dotnet ef database update` on the server, so set
+`Ecosystem:Database:ApplyMigrationsOnStartup` to `true` on this host. The repository default is
+`false`, which is correct for pipeline-driven deploys where exactly one job migrates — leave it that
+way when you move to a platform with a deploy pipeline and more than one instance.
 
 ## 4. Publish and upload
 

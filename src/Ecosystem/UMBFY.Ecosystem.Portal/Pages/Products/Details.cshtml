@@ -90,6 +90,31 @@ else
                     <article class="soft-card">
                         <h3>@plan.Name</h3>
                         <p class="muted">@(plan.Description ?? $"{plan.InstallationLimit} site(s) included")</p>
+                        @{
+                            var optional = plan.Capabilities.Where(c => !c.Core).ToList();
+                            var includedOptional = optional.Where(c => c.Included).ToList();
+                        }
+                        @if (optional.Count > 0)
+                        {
+                            <p class="plan-scope">
+                                @(includedOptional.Count == optional.Count
+                                    ? "Every feature included"
+                                    : $"Basics + {includedOptional.Count} of {optional.Count} features")
+                            </p>
+                            @if (includedOptional.Count < optional.Count)
+                            {
+                                <ul class="plan-includes">
+                                    @foreach (var capability in includedOptional.Take(6))
+                                    {
+                                        <li>@capability.Name</li>
+                                    }
+                                    @if (includedOptional.Count > 6)
+                                    {
+                                        <li class="muted"><a href="#compare-plans">+@(includedOptional.Count - 6) more</a></li>
+                                    }
+                                </ul>
+                            }
+                        }
                         @if (plan.Features.Count > 0)
                         {
                             <ul class="feature-list">
@@ -157,4 +182,64 @@ else
             </div>
         }
     </div>
+
+    var comparable = Model.Plans.Where(p => p.Capabilities.Count > 0).ToList();
+    @if (comparable.Count > 0)
+    {
+        var catalog = comparable[0].Capabilities;
+        var basics = catalog.Where(c => c.Core).Select(c => c.Name).ToList();
+        <div class="panel" id="compare-plans">
+            <h2>@(comparable.Count > 1 ? "Compare plans" : "What's included")</h2>
+            <p class="muted">Features outside a plan are not offered to editors and are hidden on the website. Changing plan takes effect on your sites automatically.</p>
+            <div class="table-scroll">
+                <table class="data-table compare-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Feature</th>
+                            @foreach (var plan in comparable)
+                            {
+                                <th scope="col" class="compare-plan">@plan.Name</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (basics.Count > 0)
+                        {
+                            <tr>
+                                <th scope="row">Basics<span class="compare-note">@string.Join(", ", basics)</span></th>
+                                @foreach (var plan in comparable)
+                                {
+                                    <td class="compare-cell"><span class="cap-yes" role="img" aria-label="Included">✓</span></td>
+                                }
+                            </tr>
+                        }
+                        @foreach (var group in catalog.Where(c => !c.Core).GroupBy(c => c.Group))
+                        {
+                            <tr class="compare-group"><th scope="rowgroup" colspan="@(comparable.Count + 1)">@group.Key</th></tr>
+                            @foreach (var capability in group)
+                            {
+                                <tr>
+                                    <th scope="row">@capability.Name</th>
+                                    @foreach (var plan in comparable)
+                                    {
+                                        var included = plan.Capabilities.Any(c => c.Key == capability.Key && c.Included);
+                                        <td class="compare-cell">
+                                            @if (included)
+                                            {
+                                                <span class="cap-yes" role="img" aria-label="Included">✓</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="cap-no" role="img" aria-label="Not included">–</span>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
 }

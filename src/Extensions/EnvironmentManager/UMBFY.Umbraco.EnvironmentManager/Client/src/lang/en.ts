@@ -1,5 +1,10 @@
 export default {
   environmentManager: {
+    paging_label: "List pages",
+    paging_range: "Showing %0%–%1% of %2%",
+    paging_perPage: "Per page",
+    paging_pageAnnouncement: "Page %0% of %1%",
+    deploymentsAllStatuses: "All statuses",
     sectionLabel: "Environment Manager",
     navOverview: "Overview",
     navSetup: "Setup",

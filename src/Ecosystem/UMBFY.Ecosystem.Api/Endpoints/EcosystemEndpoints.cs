@@ -4,6 +4,7 @@ using UMBFY.Ecosystem.Api.Auth;
 using UMBFY.Ecosystem.Api.Models;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Services;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Infrastructure.Options;
 using UMBFY.Ecosystem.Infrastructure.Services;
@@ -23,6 +24,16 @@ public static class EcosystemEndpoints
         v1.MapGet("/packages", ListPackagesAsync);
         v1.MapGet("/packages/{packageId}", GetPackageAsync);
         v1.MapPost("/support/submissions", CreateSupportAsync);
+
+        // Reports from websites that are not connected to UMBFY: anonymous, one report per call, rate limited per IP.
+        app.MapPost("/api/v1/public/support-reports", CreatePublicReportAsync)
+            .RequireRateLimiting("public-report")
+            .WithMetadata(new RequestSizeLimitAttribute(64 * 1024));
+
+        // Anonymous usage statistics from websites that opted in: no credential, no domain; rate limited per IP.
+        app.MapPost("/api/v1/public/usage", RecordUsageAsync)
+            .RequireRateLimiting("public-usage")
+            .WithMetadata(new RequestSizeLimitAttribute(16 * 1024));
         v1.MapGet("/support/submissions/{id:guid}", GetSupportAsync);
         v1.MapPut("/ratings/{packageId}", UpsertRatingAsync);
         v1.MapGet("/ratings/{packageId}", GetRatingAsync);
@@ -226,6 +237,70 @@ public static class EcosystemEndpoints
             },
             cancellationToken).ConfigureAwait(false);
 
+        return Results.Ok(new
+        {
+            id = submission.Id,
+            clientSubmissionId = submission.ClientSubmissionId,
+            status = submission.Status.ToString(),
+            createdUtc = submission.CreatedUtc,
+        });
+    }
+
+    private static async Task<IResult> RecordUsageAsync(
+        AnonymousUsageBody body,
+        IAnonymousUsageService usage,
+        CancellationToken cancellationToken)
+    {
+        AnonymousUsageReportRequest request = new()
+        {
+            AnonymousId = body.AnonymousId,
+            UmbracoVersion = body.UmbracoVersion,
+            HubVersion = body.HubVersion,
+            Environment = body.Environment,
+            Packages = body.Packages?
+                .Select(p => new AnonymousUsagePackage(p.Id ?? string.Empty, p.Version ?? string.Empty))
+                .ToArray(),
+        };
+
+        IReadOnlyList<string> errors = AnonymousUsageRules.Validate(request);
+        if (errors.Count > 0)
+        {
+            return Results.BadRequest(new { error = string.Join(" ", errors), errors });
+        }
+
+        await usage.RecordAsync(request, cancellationToken).ConfigureAwait(false);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> CreatePublicReportAsync(
+        PublicSupportReportBody body,
+        IPublicSupportReportService reports,
+        CancellationToken cancellationToken)
+    {
+        PublicSupportReportRequest request = new()
+        {
+            ClientSubmissionId = body.ClientSubmissionId,
+            Type = body.Type,
+            Title = body.Title,
+            Description = body.Description,
+            Severity = body.Severity,
+            PackageId = body.PackageId,
+            PackageVersion = body.PackageVersion,
+            UmbracoVersion = body.UmbracoVersion,
+            HubVersion = body.HubVersion,
+            InstalledPackages = body.InstalledPackages,
+            ContactEmail = body.ContactEmail,
+            DiagnosticsIncluded = body.DiagnosticsIncluded,
+            DiagnosticsJson = body.DiagnosticsJson,
+        };
+
+        IReadOnlyList<string> errors = PublicSupportReportRules.Validate(request);
+        if (errors.Count > 0)
+        {
+            return Results.BadRequest(new { error = string.Join(" ", errors), errors });
+        }
+
+        SupportSubmission submission = await reports.CreateAsync(request, cancellationToken).ConfigureAwait(false);
         return Results.Ok(new
         {
             id = submission.Id,

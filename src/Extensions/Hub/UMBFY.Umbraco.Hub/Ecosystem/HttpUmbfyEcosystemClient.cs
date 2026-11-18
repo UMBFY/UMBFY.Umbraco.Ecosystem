@@ -553,7 +553,7 @@ public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
         return null;
     }
 
-    private static string BuildDescription(UmbfyFeedbackSubmission submission)
+    internal static string BuildDescription(UmbfyFeedbackSubmission submission)
     {
         var parts = new List<string> { submission.Description };
         if (!string.IsNullOrWhiteSpace(submission.StepsToReproduce))

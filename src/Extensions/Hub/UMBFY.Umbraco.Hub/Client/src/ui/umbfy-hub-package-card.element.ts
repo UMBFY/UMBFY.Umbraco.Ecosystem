@@ -1,6 +1,7 @@
 import { css, html, nothing, customElement, property } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { HubPackageDto } from "../api/hub.api.js";
+import { formatChecked, packageInitials, packageLicence, packageStatus, packageUpdate } from "../api/dashboard.js";
 
 @customElement("umbfy-hub-package-card")
 export class UmbfyHubPackageCardElement extends UmbLitElement {
@@ -14,76 +15,44 @@ export class UmbfyHubPackageCardElement extends UmbLitElement {
     }
 
     const docs = pkg.documentationUrl?.trim();
+    const status = packageStatus(pkg);
+    const update = packageUpdate(pkg);
+    const licence = packageLicence(pkg);
+    const checked = formatChecked(pkg.updateLastCheckedUtc);
 
     return html`
       <article class="card" aria-labelledby=${`pkg-${pkg.id}-name`}>
         <div class="top">
           ${pkg.icon
             ? html`<img class="icon" src=${pkg.icon} alt="" width="40" height="40" decoding="async" />`
-            : html`<uui-icon class="fallback" name="icon-box" aria-hidden="true"></uui-icon>`}
+            : html`<span class="icon icon--initials" aria-hidden="true">${packageInitials(pkg.name)}</span>`}
           <div class="meta">
             <h3 id=${`pkg-${pkg.id}-name`} class="name">${pkg.name}</h3>
-            <p class="description">${pkg.description}</p>
+            <span class="version">${pkg.version}</span>
           </div>
+          <uui-tag class="status" look="secondary" color=${status.tone}>${status.label}</uui-tag>
         </div>
+        <p class="description">${pkg.description}</p>
         <dl class="facts">
           <div>
-            <dt>${this.localize.term("umbfyHub_version")}</dt>
-            <dd>${pkg.version}</dd>
+            <dt>Updates</dt>
+            <dd class="tone--${update.tone}" title=${checked ?? ""}>${update.label}</dd>
           </div>
-          <div>
-            <dt>${this.localize.term("umbfyHub_status")}</dt>
-            <dd><span class="status status--${pkg.status.toLowerCase()}">${pkg.status}</span></dd>
-          </div>
-          ${pkg.updateStatusAvailable === false
-            ? html`
-                <div class="wide">
-                  <dt>Updates</dt>
-                  <dd>Update status unavailable${pkg.updateLastCheckedUtc ? ` · Last checked ${pkg.updateLastCheckedUtc}` : ""}</dd>
-                </div>
-              `
-            : pkg.updateStatus
-              ? html`
-                  <div>
-                    <dt>Updates</dt>
-                    <dd>
-                      ${pkg.securityUpdateAvailable ? "Security update · " : ""}${pkg.updateStatus}
-                      ${pkg.latestCompatibleVersion && pkg.latestCompatibleVersion !== pkg.version
-                        ? ` · ${pkg.version} → ${pkg.latestCompatibleVersion}`
-                        : ""}
-                    </dd>
-                  </div>
-                `
-              : nothing}
+          ${licence.label !== "—"
+            ? html`<div>
+                <dt>Licence</dt>
+                <dd class=${licence.tone === "warning" ? "tone--warning" : ""}>${licence.label}</dd>
+              </div>`
+            : nothing}
         </dl>
-        ${pkg.capabilities.length
-          ? html`
-              <ul class="caps" aria-label=${this.localize.term("umbfyHub_capabilities")}>
-                ${pkg.capabilities.map((cap) => html`<li>${cap}</li>`)}
-              </ul>
-            `
-          : nothing}
         <div class="actions">
-          <uui-button
-            look="primary"
-            color="default"
-            label=${this.localize.term("umbfyHub_viewPackage")}
-            @click=${() => this.#emitSelect()}
-          >
+          <uui-button look="secondary" label=${`${this.localize.term("umbfyHub_viewPackage")}: ${pkg.name}`} @click=${() => this.#emitSelect()}>
             ${this.localize.term("umbfyHub_viewPackage")}
           </uui-button>
           ${docs
-            ? html`
-                <uui-button
-                  look="secondary"
-                  href=${docs}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  label=${this.localize.term("umbfyHub_documentation")}
-                >
-                  ${this.localize.term("umbfyHub_documentation")}
-                </uui-button>
-              `
+            ? html`<a class="docs" href=${docs} target="_blank" rel="noopener noreferrer"
+                aria-label=${`${this.localize.term("umbfyHub_documentation")}: ${pkg.name} (opens in a new tab)`}>
+                ${this.localize.term("umbfyHub_documentation")}<uui-icon name="icon-out" aria-hidden="true"></uui-icon></a>`
             : nothing}
         </div>
       </article>
@@ -124,38 +93,53 @@ export class UmbfyHubPackageCardElement extends UmbLitElement {
     .top {
       display: flex;
       gap: var(--uui-size-space-3);
-      align-items: flex-start;
+      align-items: center;
       min-width: 0;
     }
 
     .icon {
       width: 40px;
       height: 40px;
-      border-radius: var(--uui-border-radius);
+      border-radius: 8px;
       object-fit: cover;
       flex-shrink: 0;
     }
 
-    .fallback {
-      font-size: 2rem;
-      color: var(--uui-color-text-alt);
+    .icon--initials {
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--uui-color-interactive);
+      background: var(--uui-color-surface-alt);
+      border: 1px solid var(--uui-color-border);
+      box-sizing: border-box;
     }
 
     .meta {
+      display: grid;
+      gap: 2px;
       min-width: 0;
+      flex: 1;
     }
 
     .name {
-      margin: 0 0 var(--uui-size-space-1);
+      margin: 0;
       font-size: var(--uui-type-h5-size, 1.1rem);
       font-weight: 650;
       line-height: 1.25;
     }
 
+    .version {
+      font-family: var(--uui-font-family-monospace, monospace);
+      font-size: var(--uui-type-small-size);
+      color: var(--uui-color-text-alt);
+    }
+
     .description {
       margin: 0;
       color: var(--uui-color-text-alt);
-      line-height: 1.4;
+      line-height: 1.45;
     }
 
     .facts {
@@ -163,6 +147,8 @@ export class UmbfyHubPackageCardElement extends UmbLitElement {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--uui-size-space-3);
       margin: 0;
+      padding-top: var(--uui-size-space-3);
+      border-top: 1px solid var(--uui-color-divider, var(--uui-color-border));
     }
 
     .facts dt {
@@ -176,36 +162,36 @@ export class UmbfyHubPackageCardElement extends UmbLitElement {
       font-weight: 600;
     }
 
-    .status--warning {
-      color: var(--uui-color-warning);
+    .tone--positive {
+      color: var(--uui-color-positive-standalone);
     }
 
-    .status--error {
-      color: var(--uui-color-danger);
+    .tone--warning {
+      color: var(--uui-color-warning-standalone);
     }
 
-    .caps {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uui-size-space-2);
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-
-    .caps li {
-      font-size: var(--uui-type-small-size);
-      color: var(--uui-color-text-alt);
-      border: 1px solid var(--uui-color-border);
-      border-radius: var(--uui-border-radius);
-      padding: 0.15rem 0.45rem;
+    .tone--danger {
+      color: var(--uui-color-danger-standalone);
     }
 
     .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--uui-size-space-2);
+      align-items: center;
+      gap: var(--uui-size-space-4);
       margin-top: auto;
+    }
+
+    .docs {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--uui-size-space-1);
+      color: var(--uui-color-interactive);
+    }
+
+    .docs:focus-visible {
+      outline: 2px solid var(--uui-color-focus);
+      outline-offset: 2px;
     }
   `;
 }

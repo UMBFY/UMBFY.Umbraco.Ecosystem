@@ -35,7 +35,15 @@ public interface IAdminApiClient
         int take,
         CancellationToken cancellationToken = default);
 
+    Task<AdminPagedResultDto<AdminInstallationSummaryDto>?> ListInstallationsAsync(
+        AdminInstallationListQuery filter,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
     Task<AdminInstallationDetailDto?> GetInstallationAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<AdminUsageSummaryDto?> GetUsageAsync(int days, CancellationToken cancellationToken = default);
 
     Task<AdminPagedResultDto<AdminSubscriptionSummaryDto>?> ListSubscriptionsAsync(
         string? status,
@@ -116,6 +124,12 @@ public interface IAdminApiClient
     Task<AdminPlanDetailDto?> GetPlanAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<AdminPlanDetailDto?> UpdatePlanAsync(Guid id, UpdateAdminPlanRequest request, CancellationToken cancellationToken = default);
+
+    Task<AdminPlanDetailDto?> UpdatePlanCapabilitiesAsync(Guid id, UpdateAdminPlanCapabilitiesRequest request, CancellationToken cancellationToken = default);
+
+    Task<AdminLicenceKeysDto?> GetLicenceKeysAsync(CancellationToken cancellationToken = default);
+
+    Task<AdminIssuedLicenceKeyDto?> IssueLicenceKeyAsync(IssueAdminLicenceKeyRequest request, CancellationToken cancellationToken = default);
 
     Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -307,12 +321,31 @@ public sealed class AdminApiClient : IAdminApiClient
         int take,
         CancellationToken cancellationToken = default)
     {
+        return ListInstallationsAsync(
+            new AdminInstallationListQuery { Health = health, Environment = environment, Query = query },
+            skip,
+            take,
+            cancellationToken);
+    }
+
+    public Task<AdminPagedResultDto<AdminInstallationSummaryDto>?> ListInstallationsAsync(
+        AdminInstallationListQuery filter,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
         var qs = new StringBuilder($"api/admin/v1/installations?skip={skip}&take={take}");
-        Append(qs, "health", health);
-        Append(qs, "environment", environment);
-        Append(qs, "query", query);
+        Append(qs, "health", filter.Health);
+        Append(qs, "environment", filter.Environment);
+        Append(qs, "query", filter.Query);
+        Append(qs, "license", filter.License);
+        Append(qs, "packageId", filter.PackageId);
         return GetAsync<AdminPagedResultDto<AdminInstallationSummaryDto>>(qs.ToString(), cancellationToken);
     }
+
+    public Task<AdminUsageSummaryDto?> GetUsageAsync(int days, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminUsageSummaryDto>($"api/admin/v1/usage?days={days}", cancellationToken);
 
     public Task<AdminInstallationDetailDto?> GetInstallationAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetAsync<AdminInstallationDetailDto>($"api/admin/v1/installations/{id:D}", cancellationToken);
@@ -479,6 +512,20 @@ public sealed class AdminApiClient : IAdminApiClient
         UpdateAdminPlanRequest request,
         CancellationToken cancellationToken = default) =>
         PutAsync<AdminPlanDetailDto>($"api/admin/v1/plans/{id:D}", request, cancellationToken);
+
+    public Task<AdminPlanDetailDto?> UpdatePlanCapabilitiesAsync(
+        Guid id,
+        UpdateAdminPlanCapabilitiesRequest request,
+        CancellationToken cancellationToken = default) =>
+        PutAsync<AdminPlanDetailDto>($"api/admin/v1/plans/{id:D}/capabilities", request, cancellationToken);
+
+    public Task<AdminLicenceKeysDto?> GetLicenceKeysAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<AdminLicenceKeysDto>("api/admin/v1/licence-keys", cancellationToken);
+
+    public Task<AdminIssuedLicenceKeyDto?> IssueLicenceKeyAsync(
+        IssueAdminLicenceKeyRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminIssuedLicenceKeyDto>("api/admin/v1/licence-keys", request, cancellationToken);
 
     public async Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default) =>
         await PostAsync<object>($"api/admin/v1/plans/{id:D}/activate", new { }, cancellationToken)
@@ -792,4 +839,19 @@ public sealed class AdminApiClient : IAdminApiClient
 
         throw new AdminApiException(response.StatusCode, string.IsNullOrWhiteSpace(message) ? response.ReasonPhrase ?? "Request failed." : message);
     }
+}
+
+/// <summary>Filters of Admin's installation list.</summary>
+public sealed class AdminInstallationListQuery
+{
+    public string? Health { get; init; }
+
+    public string? Environment { get; init; }
+
+    public string? Query { get; init; }
+
+    /// <summary><c>Licensed</c>, <c>Trial</c>, <c>Grace</c>, <c>Expired</c>, <c>None</c> or <c>Unlicensed</c>.</summary>
+    public string? License { get; init; }
+
+    public string? PackageId { get; init; }
 }

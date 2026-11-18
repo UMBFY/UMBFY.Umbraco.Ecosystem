@@ -127,11 +127,18 @@ describe("Content Health UI hardening", () => {
     expect(health).toContain("umbfy-action");
   });
 
-  it("paginates with Previous / status / Next controls", () => {
-    expect(health).toContain("contentGuard_whereUsed_previous");
-    expect(health).toContain("contentGuard_whereUsed_next");
-    expect(health).toContain("contentGuard_whereUsed_pageStatus");
-    expect(health).toContain("class=\"pagination\"");
+  it("paginates through the shared list pager rather than its own prev/next buttons", () => {
+    expect(health).toContain("umbfy-list-pager");
+    expect(health).toContain("@umbfy-page-change");
+    expect(health).toContain("visibleTotal");
+    // The hand-rolled pager and its duplicated Where Used keys are gone.
+    expect(health).not.toContain("contentGuard_whereUsed_previous");
+    expect(health).not.toContain("contentGuard_whereUsed_next");
+    expect(health).not.toContain("contentGuard_whereUsed_pageStatus");
+  });
+
+  it("clamps a stale page when a filter shrinks the total", () => {
+    expect(health).toContain("resolvePaging");
   });
 
   it("localizes all new Content Health UX strings", () => {

@@ -121,8 +121,8 @@ public sealed class NPocoPromotionPlanStore : IPromotionPlanStore
         }
 
         sql.Append(" ORDER BY createdUtc DESC");
-        List<PromotionPlanDto> rows = scope.Database.Fetch<PromotionPlanDto>(sql);
-        IReadOnlyList<PromotionPlan> plans = rows.Skip(skip).Take(take).Select(FromDto).ToArray();
+        List<PromotionPlanDto> rows = scope.Database.SkipTake<PromotionPlanDto>(skip, take, sql);
+        IReadOnlyList<PromotionPlan> plans = rows.Select(FromDto).ToArray();
         return Task.FromResult(plans);
     }
 

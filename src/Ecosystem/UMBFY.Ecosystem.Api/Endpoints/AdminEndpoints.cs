@@ -23,6 +23,7 @@ public static class AdminEndpoints
         read.MapGet("/organizations/{id:guid}", GetOrganizationAsync);
         read.MapGet("/installations", ListInstallationsAsync);
         read.MapGet("/installations/{id:guid}", GetInstallationAsync);
+        read.MapGet("/usage", GetUsageAsync);
         read.MapGet("/subscriptions", ListSubscriptionsAsync);
         read.MapGet("/subscriptions/{id:guid}", GetSubscriptionAsync);
         read.MapGet("/licenses", ListLicensesAsync);
@@ -60,6 +61,7 @@ public static class AdminEndpoints
         finance.MapPost("/products/{id:guid}/retire", RetireProductAsync);
         finance.MapPost("/products/{id:guid}/plans", CreatePlanAsync);
         finance.MapPut("/plans/{id:guid}", UpdatePlanAsync);
+        finance.MapPut("/plans/{id:guid}/capabilities", UpdatePlanCapabilitiesAsync);
         finance.MapPost("/plans/{id:guid}/activate", ActivatePlanAsync);
         finance.MapPost("/plans/{id:guid}/retire", RetirePlanAsync);
         finance.MapPost("/plans/{id:guid}/prices", CreatePriceAsync);
@@ -67,6 +69,8 @@ public static class AdminEndpoints
         finance.MapPost("/prices/{id:guid}/retire", RetirePriceAsync);
         finance.MapPost("/prices/{id:guid}/sync", SyncPriceAsync);
         finance.MapPost("/payment-providers/{provider}/test", TestPaymentProviderAsync);
+        finance.MapGet("/licence-keys", GetLicenceKeysAsync);
+        finance.MapPost("/licence-keys", IssueLicenceKeyAsync);
         finance.MapPost("/subscriptions/reconcile", ReconcileSubscriptionsAsync);
         finance.MapPost("/licenses/{id:guid}/reconcile", ReconcileLicenseAsync);
         finance.MapGet("/finance/overview", GetFinanceOverviewAsync);
@@ -231,16 +235,24 @@ public static class AdminEndpoints
         string? health,
         string? environment,
         string? query,
+        string? license,
+        string? packageId,
         int? skip,
         int? take,
         IAdminInstallationQueryService installations,
         CancellationToken cancellationToken)
     {
         AdminPagedResultDto<AdminInstallationSummaryDto> page = await installations
-            .ListAsync(health, environment, query, ClampSkip(skip), ClampTake(take), cancellationToken)
+            .ListAsync(health, environment, query, license, packageId, ClampSkip(skip), ClampTake(take), cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(page);
     }
+
+    private static async Task<IResult> GetUsageAsync(
+        int? days,
+        IAnonymousUsageService usage,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await usage.SummarizeAsync(days ?? 30, cancellationToken).ConfigureAwait(false));
 
     private static async Task<IResult> GetInstallationAsync(
         Guid id,
@@ -888,6 +900,68 @@ public static class AdminEndpoints
                 .UpdatePlanAsync(operatorId, email, id, body, cancellationToken)
                 .ConfigureAwait(false);
             return Results.Ok(plan);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> UpdatePlanCapabilitiesAsync(
+        Guid id,
+        HttpContext httpContext,
+        UpdateAdminPlanCapabilitiesRequest body,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminPlanDetailDto plan = await catalog
+                .UpdatePlanCapabilitiesAsync(operatorId, email, id, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(plan);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> GetLicenceKeysAsync(
+        IAdminLicenceKeyService licenceKeys,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await licenceKeys.GetAsync(cancellationToken).ConfigureAwait(false));
+
+    private static async Task<IResult> IssueLicenceKeyAsync(
+        HttpContext httpContext,
+        IssueAdminLicenceKeyRequest body,
+        IAdminLicenceKeyService licenceKeys,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminIssuedLicenceKeyDto issued = await licenceKeys
+                .IssueAsync(operatorId, email, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(issued);
         }
         catch (ArgumentException ex)
         {

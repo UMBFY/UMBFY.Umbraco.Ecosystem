@@ -26,4 +26,4 @@ See [hosting](hosting/README.md). Live cloud certification is **not** claimed.
 
 ## Companion packages
 
-Environment Manager does not require Media Order, Content Guard, Collaboration, or Hub for Free features. Hub may supply optional paid license context.
+Environment Manager does not require Media Order, Content Guard or Collaboration. It installs the UMBFY Hub as a NuGet dependency; Free features work without connecting the Hub to the UMBFY portal, and the Hub supplies the paid licence context when connected.

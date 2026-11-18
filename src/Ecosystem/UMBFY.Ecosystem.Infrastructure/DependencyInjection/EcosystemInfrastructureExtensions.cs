@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Infrastructure.Attachments;
+using UMBFY.Ecosystem.Infrastructure.Licensing;
 using UMBFY.Ecosystem.Infrastructure.Operations;
 using UMBFY.Ecosystem.Infrastructure.Options;
 using UMBFY.Ecosystem.Infrastructure.Payments;
@@ -30,6 +32,10 @@ public static class EcosystemInfrastructureExtensions
         services.Configure<EcosystemAdminOptions>(configuration.GetSection(EcosystemAdminOptions.SectionName));
         services.Configure<EcosystemNotificationOptions>(configuration.GetSection(EcosystemNotificationOptions.SectionName));
         services.Configure<EcosystemHostingOptions>(configuration.GetSection(EcosystemHostingOptions.SectionName));
+        services.Configure<EcosystemLicenceSigningOptions>(configuration.GetSection(EcosystemLicenceSigningOptions.SectionName));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<LicenceSignerProvider>();
+        services.AddScoped<IAdminLicenceKeyService, AdminLicenceKeyService>();
 
         services.AddSingleton<StartupValidationState>();
         services.AddSingleton<IOperationalAlertSink, LoggingOperationalAlertSink>();
@@ -86,6 +92,8 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IInstallationActivationService, InstallationActivationService>();
         services.AddScoped<IPackageCatalogService, PackageCatalogService>();
         services.AddScoped<ISupportSubmissionService, SupportSubmissionService>();
+        services.AddScoped<IPublicSupportReportService, PublicSupportReportService>();
+        services.AddScoped<IAnonymousUsageService, AnonymousUsageService>();
         services.AddScoped<IRatingService, RatingService>();
         services.AddScoped<IPortalAuthorizationService, PortalAuthorizationService>();
         services.AddScoped<IPortalSecurityTokenService, PortalSecurityTokenService>();

@@ -5,9 +5,9 @@
     <RootNamespace>UMBFY.Umbraco.ContentGuard</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.ContentGuard</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>1.0.2</Version>
-    <AssemblyVersion>1.0.2.0</AssemblyVersion>
-    <FileVersion>1.0.2.0</FileVersion>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Company>UMBFY</Company>
     <Authors>krishparmar;UMBFY</Authors>
@@ -45,8 +45,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Shared is a required published NuGet dependency. Hub is optional and must not be a package dependency. -->
+    <!--
+      Shared and Hub are published NuGet dependencies, so installing this package also installs the UMBFY Hub
+      (backoffice section, portal connection, licences, updates). Code talks to Hub only through Shared contracts
+      (IUmbfyLicenseContext, AddUmbfyPackage); the architecture tests fail if package code uses a Hub type.
+    -->
     <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
+    <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
   </ItemGroup>
 
   <ItemGroup>

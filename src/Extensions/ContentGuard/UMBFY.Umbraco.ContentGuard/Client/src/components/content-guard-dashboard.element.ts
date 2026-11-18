@@ -33,8 +33,10 @@ import "../ui/umbfy-filter-bar.element.js";
 import "../ui/umbfy-filter-select.element.js";
 import "../ui/umbfy-empty-state.element.js";
 import "../ui/umbfy-relationship-row.element.js";
-
-const PAGE_SIZE = 25;
+import "../ui/umbfy-list-pager.element.js";
+import type { UmbfyListPagerChange } from "../ui/umbfy-list-pager.element.js";
+import { UMBFY_DEFAULT_PAGE_SIZE, resolvePaging, type UmbfyPageSize } from "@umbfy/umbraco-shared-backoffice";
+import { isLicenceDenied, type ContentGuardLicenceDenied } from "../api/licence-denied.js";
 
 @customElement("umbfy-content-guard-dashboard")
 export class ContentGuardDashboardElement extends UmbLitElement {
@@ -45,10 +47,16 @@ export class ContentGuardDashboardElement extends UmbLitElement {
   private _error = false;
 
   @state()
+  private _licenceDenied?: ContentGuardLicenceDenied;
+
+  @state()
   private _response?: ContentHealthResponseDto;
 
   @state()
   private _skip = 0;
+
+  @state()
+  private _take: UmbfyPageSize = UMBFY_DEFAULT_PAGE_SIZE;
 
   @state()
   private _findingCode = "";
@@ -98,6 +106,8 @@ export class ContentGuardDashboardElement extends UmbLitElement {
       this._loading = true;
     }
     this._error = false;
+    this._licenceDenied = undefined;
+    let reloadClamped = false;
 
     try {
       const auth = await this.getContext(UMB_AUTH_CONTEXT);
@@ -107,7 +117,7 @@ export class ContentGuardDashboardElement extends UmbLitElement {
 
       const response = await fetchContentHealth(async () => auth.getOpenApiConfiguration(), {
         skip: this._skip,
-        take: PAGE_SIZE,
+        take: this._take,
         findingCode: this._findingCode || undefined,
         sourceKind: this._sourceKind || undefined,
         culture: this._culture || undefined,
@@ -123,19 +133,51 @@ export class ContentGuardDashboardElement extends UmbLitElement {
         this._rebuildBusy = false;
       }
       this.#notifyLifecycleTransition(previous, response.indexStatus);
+
+      // Filters and rebuilds can shrink the total under the page in view; land
+      // the editor on the last page that exists rather than on an empty one.
+      const clamped = resolvePaging({
+        skip: this._skip,
+        take: this._take,
+        total: response.visibleTotal,
+        itemsOnPage: response.items.length,
+      });
+      if (clamped.skip !== this._skip) {
+        this._skip = clamped.skip;
+        reloadClamped = true;
+      }
     } catch (error) {
       if ((error as Error)?.name === "AbortError") {
         return;
       }
+
+      // A licensing refusal is not a fault: show what it needs, not "unable to load".
+      if (isLicenceDenied(error)) {
+        this._licenceDenied = error.licence;
+        this._response = undefined;
+        return;
+      }
+
       this._error = true;
       this._response = undefined;
     } finally {
-      this._loading = false;
+      this._loading = reloadClamped;
+    }
+
+    if (reloadClamped) {
+      await this.#load();
     }
   }
 
   #onFilterChange(): void {
     this._skip = 0;
+    void this.#load();
+  }
+
+  #onPageChange(event: CustomEvent<UmbfyListPagerChange>): void {
+    const { skip, take } = event.detail;
+    this._skip = skip;
+    this._take = take;
     void this.#load();
   }
 
@@ -228,6 +270,25 @@ export class ContentGuardDashboardElement extends UmbLitElement {
     if (this._loading && !this._response) {
       return html`<uui-loader-bar></uui-loader-bar>
         <p>${this.localize.term("contentGuard_health_loading")}</p>`;
+    }
+
+    if (this._licenceDenied) {
+      return html`<umbfy-status-alert
+        tone="default"
+        .title=${this._licenceDenied.title ?? this.localize.term("contentGuard_licence_requiredTitle")}
+        .message=${this._licenceDenied.detail ?? this.localize.term("contentGuard_licence_requiredDetail")}
+      >
+        ${this._licenceDenied.manageSubscriptionUrl
+          ? html`<uui-button
+              slot="actions"
+              look="primary"
+              href=${this._licenceDenied.manageSubscriptionUrl}
+              target="_blank"
+              rel="noopener"
+              label=${this.localize.term("contentGuard_licence_manage")}
+            ></uui-button>`
+          : nothing}
+      </umbfy-status-alert>`;
     }
 
     if (this._error) {
@@ -950,43 +1011,15 @@ export class ContentGuardDashboardElement extends UmbLitElement {
   }
 
   #renderPagination(response: ContentHealthResponseDto) {
-    if (response.visibleTotal <= PAGE_SIZE) {
-      return nothing;
-    }
-
-    const from = response.skip + 1;
-    const to = Math.min(response.skip + response.items.length, response.visibleTotal);
     return html`
-      <div class="pagination">
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("contentGuard_whereUsed_previous")}
-          ?disabled=${response.skip === 0 || this._loading}
-          @click=${() => {
-            this._skip = Math.max(0, this._skip - PAGE_SIZE);
-            void this.#load();
-          }}
-          >${this.localize.term("contentGuard_whereUsed_previous")}</uui-button
-        >
-        <span class="page-status"
-          >${this.localize.term(
-            "contentGuard_whereUsed_pageStatus",
-            String(from),
-            String(to),
-            String(response.visibleTotal),
-          )}</span
-        >
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("contentGuard_whereUsed_next")}
-          ?disabled=${response.skip + PAGE_SIZE >= response.visibleTotal || this._loading}
-          @click=${() => {
-            this._skip = this._skip + PAGE_SIZE;
-            void this.#load();
-          }}
-          >${this.localize.term("contentGuard_whereUsed_next")}</uui-button
-        >
-      </div>
+      <umbfy-list-pager
+        .skip=${response.skip}
+        .take=${this._take}
+        .total=${response.visibleTotal}
+        .itemsOnPage=${response.items.length}
+        ?disabled=${this._loading}
+        @umbfy-page-change=${this.#onPageChange}
+      ></umbfy-list-pager>
     `;
   }
 

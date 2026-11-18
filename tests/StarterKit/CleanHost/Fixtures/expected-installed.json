@@ -1,0 +1,28 @@
+{
+  "packageId": "UMBFY.Umbraco.StarterKit",
+  "defaultThemeId": "umbfy.theme.neutral",
+  "textSectionComponentId": "umbfy.component.text-section",
+  "staticAssetsPath": "/App_Plugins/UMBFY.StarterKit/",
+  "requiredStaticAssets": [
+    "App_Plugins/UMBFY.StarterKit/umbfy-starter-kit.js",
+    "App_Plugins/UMBFY.StarterKit/umbraco-package.json",
+    "App_Plugins/UMBFY.StarterKit/umbfy-mobile-nav.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-tabs.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-consent.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-forms.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-carousel.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-stats.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-lightbox.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-embed.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-code.js",
+    "App_Plugins/UMBFY.StarterKit/umbfy-site.css",
+    "App_Plugins/UMBFY.StarterKit/umbfy-icons.css"
+  ],
+  "cleanStarterKitDetected": false,
+  "pendingCorporateChecks": [
+    "Corporate document types provisioned",
+    "Corporate page templates provisioned",
+    "Demo content tree created",
+    "Authenticated Block Grid document workspace browser UI"
+  ]
+}

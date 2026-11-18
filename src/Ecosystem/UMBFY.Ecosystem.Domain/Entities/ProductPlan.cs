@@ -27,6 +27,13 @@ public sealed class ProductPlan
     /// <summary>JSON array of marketing feature bullets. Not used for authorization.</summary>
     public string? FeaturesJson { get; set; }
 
+    /// <summary>
+    /// JSON array of the package feature keys the plan includes (e.g. Starter Kit blocks, modules, looks and kits).
+    /// Null means the plan does not restrict features: the whole package is licensed. Sent to installations with
+    /// their licences and enforced by the package.
+    /// </summary>
+    public string? CapabilitiesJson { get; set; }
+
     /// <summary>When true, customer portal shows contact-sales instead of checkout.</summary>
     public bool RequiresManualProvisioning { get; set; }
 

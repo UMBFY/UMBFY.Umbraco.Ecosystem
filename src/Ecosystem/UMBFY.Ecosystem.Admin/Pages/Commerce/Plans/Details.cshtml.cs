@@ -41,6 +41,17 @@ public class DetailsModel : PageModel
     [BindProperty]
     public Guid PriceId { get; set; }
 
+    /// <summary>"all" (the whole package) or "selected" (only the ticked features).</summary>
+    [BindProperty]
+    public string CapabilityMode { get; set; } = "all";
+
+    [BindProperty]
+    public List<string> SelectedCapabilities { get; set; } = [];
+
+    /// <summary>Feature keys, one per line, for products whose package publishes no catalogue.</summary>
+    [BindProperty]
+    public string? CapabilityText { get; set; }
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -190,6 +201,35 @@ public class DetailsModel : PageModel
             Message = price is null
                 ? "Price synced."
                 : $"Price sync {price.SyncStatus}{(string.IsNullOrWhiteSpace(price.ProviderPriceReference) ? "" : $" · {price.ProviderPriceReference}")}.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostCapabilitiesAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        bool restrict = string.Equals(CapabilityMode, "selected", StringComparison.Ordinal);
+        IEnumerable<string> keys = CapabilityText is null
+            ? SelectedCapabilities
+            : CapabilityText.Split(['\n', '\r', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        try
+        {
+            await _api.UpdatePlanCapabilitiesAsync(
+                    Id,
+                    new UpdateAdminPlanCapabilitiesRequest { Restrict = restrict, Capabilities = keys.ToArray() },
+                    cancellationToken)
+                .ConfigureAwait(false);
+            Message = restrict ? "Plan features saved." : "The plan now includes every feature of the product.";
         }
         catch (AdminApiException ex)
         {

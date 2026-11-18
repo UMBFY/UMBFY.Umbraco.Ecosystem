@@ -1,0 +1,33 @@
+# Architecture Decision Records
+
+Short records of decisions that shape this repository. Read the relevant ADR before changing what it covers; if a
+change contradicts one, write a new ADR that supersedes it instead of silently diverging.
+
+Most of these were **recorded retroactively** on 2026-10-25: the decisions were already in force, and each ADR says
+where it came from and what enforces it.
+
+| ADR | Decision | Scope |
+| --- | --- | --- |
+| [0001](0001-monorepo-independent-packages.md) | One monorepo, independently published packages | Repo |
+| [0002](0002-dependency-boundaries.md) | Layered dependency boundaries, enforced by tests | Repo |
+| [0003](0003-umbraco-17-18-dual-channel.md) | Umbraco 17 and 18 from one codebase (`UmbracoChannel`) | Repo |
+| [0004](0004-backoffice-clients-lit-vite.md) | Backoffice UI in Lit + TS + Vite, shipped as static web assets | Packages |
+| [0005](0005-hub-shell-and-shared-contracts.md) | The Hub is the shared shell; packages use Shared contracts | Hub, Shared |
+| [0006](0006-branching-and-release.md) | Branching, package-scoped release tags, humans publish | Repo |
+| [0007](0007-ecosystem-platform-clean-architecture.md) | Commercial platform: clean architecture, one API owns the data | Platform |
+| [0008](0008-ecosystem-persistence.md) | EF Core on SQLite or SQL Server, per-provider migrations | Platform |
+| [0009](0009-licensing-signed-offline-licences.md) | Signed offline licences, feature catalogue, host classes | Licensing |
+| [0010](0010-licence-signing-in-key-vault.md) | Signing key in Azure Key Vault; test keys never in Production | Licensing |
+| [0011](0011-starterkit-schema-as-code.md) | Starter Kit schema as code: fixed keys, idempotent, additive, stamped | Starter Kit |
+| [0012](0012-starterkit-component-architecture.md) | Component = element pair + compositions + mapper + renderer + override | Starter Kit |
+| [0013](0013-starterkit-theme-engine.md) | Theme recipe → semantic tokens → hashed scoped CSS | Starter Kit |
+| [0014](0014-starterkit-starter-sites-blueprints.md) | Starter sites as embedded JSON blueprints | Starter Kit |
+| [0015](0015-render-path-no-external-calls.md) | Render path never waits on third parties; privacy by default | Front end |
+| [0016](0016-production-hosting-docker.md) | Hardened Linux Docker stack for production sites | Hosting |
+| [0017](0017-html-embed-opaque-origin.md) | Third-party widget code only in an opaque-origin sandboxed frame (HTML Embed) | Starter Kit |
+
+## Writing a new ADR
+
+1. Copy [0000-template.md](0000-template.md) to the next number with a short slug.
+2. Status `Proposed` in the PR; `Accepted` when merged.
+3. Add it to the table above. If it replaces one, mark the old one `Superseded by ADR-NNNN`.
