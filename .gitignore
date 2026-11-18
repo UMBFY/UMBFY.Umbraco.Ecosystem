@@ -558,3 +558,6 @@ dump.rdb
 # Production Docker secrets and settings
 deploy/docker/secrets/
 deploy/docker/.env
+
+# Runtime data-protection key ring / attachments created by the Ecosystem hosts.
+App_Data/

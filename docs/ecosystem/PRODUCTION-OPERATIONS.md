@@ -2,6 +2,9 @@
 
 Operational guide for the three Ecosystem hosts: **API**, **Customer Portal**, and **Admin Portal**.
 
+For a step-by-step deployment onto shared Windows/IIS hosting behind Cloudflare, see
+[PRODUCTION-DEPLOYMENT-IIS.md](PRODUCTION-DEPLOYMENT-IIS.md).
+
 ## Production database
 
 **SQL Server / Azure SQL is required in Production.**
@@ -74,6 +77,14 @@ Default local ports: API `5088`, Portal `5175`, Admin `5195`. Containers expose 
 Anonymous access is required on health endpoints (hosts use an authenticated fallback policy).
 
 Smoke check: `scripts/ecosystem-smoke-health.sh`.
+
+## First operator
+
+A fresh Production database contains no operator, and `AdminOperatorSeeder` never runs outside
+Development. Set `Ecosystem:Admin:BootstrapOperatorEmail` and `BootstrapOperatorPassword` (16+
+characters) and the API provisions that account as an active `SuperAdmin` on startup — only while
+the operator table is empty, so it can bootstrap an installation but never inject an operator into a
+running one. Clear both values once the account exists.
 
 ## Configuration validation
 
