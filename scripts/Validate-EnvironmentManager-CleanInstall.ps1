@@ -93,7 +93,7 @@ builder.Services.AddSingleton<IEnvironmentManagerModule, EnvironmentManagerModul
 builder.Services.AddSingleton<IUmbfyEntitlementService, EnvironmentManagerEntitlementService>();
 builder.Services.AddSingleton<IEnvironmentManagerLicenseStore, FileEnvironmentManagerLicenseStore>();
 builder.Services.AddSingleton<ISignedLicenseValidator>(_ =>
-    new RsaSignedLicenseValidator(EnvironmentManagerTrustedKeys.Load()));
+    new RsaSignedLicenseValidator(EnvironmentManagerTrustedKeys.Load(includeTestKey: false)));
 builder.Services.AddSingleton<UMBFY.Umbraco.Shared.Licensing.IUmbfyLicenseContext, FallbackUmbfyLicenseContext>();
 
 var app = builder.Build();
