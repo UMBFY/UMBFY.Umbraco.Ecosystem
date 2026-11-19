@@ -222,6 +222,26 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
     );
   }
 
+  /**
+   * One readiness verdict per screen. The header pill used a dashboard-local heuristic while the
+   * banner below it used the server's readiness report, so the two could disagree in the same
+   * glance. Prefer the server's report and keep the heuristic only as a fallback.
+   */
+  #readinessBadge(fallback: { label: string } | null) {
+    if (this._readiness) {
+      const label = this._readiness.isReady
+        ? "Ready"
+        : this._readiness.failCount > 0
+          ? "Action needed"
+          : "Review";
+      return html`<umbfy-em-status-badge status=${label} label=${label}></umbfy-em-status-badge>`;
+    }
+
+    return fallback
+      ? html`<umbfy-em-status-badge status=${fallback.label} label=${fallback.label}></umbfy-em-status-badge>`
+      : nothing;
+  }
+
   override render() {
     const data = this._data;
     const readiness = data ? computeSystemReadiness(data) : null;
@@ -237,9 +257,7 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
           refreshed-at=${this._refreshedAt}
         >
           <div slot="actions">
-            ${readiness
-              ? html`<umbfy-em-status-badge status=${readiness.label} label=${readiness.label}></umbfy-em-status-badge>`
-              : nothing}
+            ${this.#readinessBadge(readiness)}
             <uui-button
               look="secondary"
               label=${this.localize.term("environmentManager_deploymentsRefresh")}
@@ -469,7 +487,18 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                       ></uui-button>
                     </div>
                     ${data.recentActivity.length === 0
-                      ? html`<p class="em-muted">${this.localize.term("environmentManager_overviewActivityEmpty")}</p>`
+                      ? html`<umbfy-em-empty-state
+                          heading=${this.localize.term("environmentManager_overviewActivityEmpty")}
+                          detail="Snapshots, comparisons, promotions and verifications appear here as they run."
+                        >
+                          <div slot="actions">
+                            <uui-button
+                              look="secondary"
+                              href=${`${UMBFY_EM_SECTION_PATH}/view/sync-deploy`}
+                              label=${this.localize.term("environmentManager_navSyncDeploy")}
+                            ></uui-button>
+                          </div>
+                        </umbfy-em-empty-state>`
                       : html`
                           <ul class="activity">
                             ${repeat(
@@ -503,7 +532,7 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
 
       .alert {
         display: flex;
-        justify-content: space-between;
+        flex-wrap: wrap;
         align-items: center;
         gap: var(--uui-size-space-3);
         padding: var(--uui-size-space-3) var(--uui-size-space-4);
@@ -512,11 +541,17 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
         background: var(--uui-color-surface-alt, transparent);
       }
 
+      .alert span {
+        margin-right: auto;
+        font-weight: 600;
+      }
+
+      /* auto-fit with a 340px cap left a single environment stranded beside a screen of
+         white. Let the cards share the row instead. */
       .env-grid {
         display: grid;
         gap: var(--uui-size-space-4);
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 340px));
-        justify-content: start;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
       }
 
       .env-card {

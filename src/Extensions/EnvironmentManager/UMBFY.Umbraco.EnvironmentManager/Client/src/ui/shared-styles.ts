@@ -17,14 +17,24 @@ export const emShellStyles = css`
     box-sizing: border-box;
   }
 
+  /*
+   * Content width matches the rest of the UMBFY backoffice (Hub caps around 1100px).
+   * At 1600px a form row stretched the full monitor, so labels and their fields ended up
+   * a screen apart and nothing read as a group.
+   */
   .em-shell,
   .environment-manager-page {
     width: 100%;
-    max-width: 1600px;
+    max-width: 1180px;
     margin-inline: auto;
     display: grid;
-    gap: 20px;
+    gap: var(--uui-size-space-5, 18px);
     min-width: 0;
+  }
+
+  /* Wide, data-dense screens (tables, compare) may use the full width. */
+  .environment-manager-page.is-wide {
+    max-width: 1600px;
   }
 
   .environment-manager-dashboard {
@@ -37,6 +47,46 @@ export const emShellStyles = css`
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
     gap: 16px;
+  }
+
+  /*
+   * Native selects are used throughout (filters, row actions, route pickers). Unstyled they
+   * render as grey OS controls next to UUI inputs and are the first thing that reads as
+   * "unfinished" on a screen. Give them the same shape, height and focus ring as uui-input.
+   */
+  select,
+  .em-select {
+    font: inherit;
+    color: var(--uui-color-text);
+    background-color: var(--uui-color-surface);
+    border: 1px solid var(--uui-color-border);
+    border-radius: var(--uui-border-radius);
+    min-height: var(--uui-size-11, 2.5rem);
+    padding: 0 2rem 0 var(--uui-size-space-3, 9px);
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position: right 1rem center, right 0.65rem center;
+    background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+
+  select:hover,
+  .em-select:hover {
+    border-color: var(--uui-color-border-emphasis);
+  }
+
+  select:focus-visible,
+  .em-select:focus-visible {
+    outline: 2px solid var(--uui-color-focus, var(--uui-color-current));
+    outline-offset: 1px;
+  }
+
+  select:disabled,
+  .em-select:disabled {
+    cursor: default;
+    opacity: 0.6;
   }
 
   .em-muted {

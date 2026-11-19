@@ -90,7 +90,7 @@ export default {
     overviewDrift: "Drift",
     overviewDriftActive: "Environments with active findings",
     overviewActivity: "Recent activity",
-    overviewActivityEmpty: "No recent activity yet.",
+    overviewActivityEmpty: "No activity yet",
     overviewSetupCta: "Finish setup",
     overviewSetupHint: "Setup is incomplete. Complete the guided wizard before promoting.",
     overviewGoCompare: "Compare",

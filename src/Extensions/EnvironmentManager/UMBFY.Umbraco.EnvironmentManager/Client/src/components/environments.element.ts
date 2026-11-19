@@ -544,16 +544,21 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
               label=${this.localize.term("environmentManager_connectEnvironment")}
               @click=${() => this.#openConnect("paste")}
             ></uui-button>
-            <uui-button
-              look="secondary"
-              label=${this.localize.term("environmentManager_shareThisEnvironment")}
-              @click=${() => this.#openConnect("share")}
-            ></uui-button>
-            <uui-button
-              look="secondary"
-              label=${this.localize.term("environmentManager_addEnvironment")}
-              @click=${() => this.#openCreate()}
-            ></uui-button>
+            <select
+              class="em-select header-more"
+              aria-label="More ways to add an environment"
+              .value=${""}
+              @change=${(e: Event) => {
+                const value = (e.target as HTMLSelectElement).value;
+                (e.target as HTMLSelectElement).value = "";
+                if (value === "share") void this.#openConnect("share");
+                if (value === "manual") void this.#openCreate();
+              }}
+            >
+              <option value="">More…</option>
+              <option value="share">${this.localize.term("environmentManager_shareThisEnvironment")}</option>
+              <option value="manual">${this.localize.term("environmentManager_addEnvironment")}</option>
+            </select>
           </div>
         </umbfy-em-page-header>
 
@@ -654,19 +659,27 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
         }}
       >
         <option value="">Actions…</option>
-        <option value="details">View details</option>
-        <option value="edit">Edit</option>
-        <option value="test">Test connection</option>
-        <option value="capture">Capture snapshot</option>
-        <option value="baseline">Set baseline</option>
-        <option value="drift">Check drift</option>
-        <option value="view-drift">View drift</option>
-        <option value="history">Snapshots</option>
-        <option value="diagnostics">Diagnostics</option>
-        <option value="credentials">Credentials</option>
-        <option value="compare">Compare</option>
-        <option value="activity">View activity</option>
-        <option value="remove">Remove</option>
+        <optgroup label="Inspect">
+          <option value="details">View details</option>
+          <option value="history">Snapshots</option>
+          <option value="activity">View activity</option>
+          <option value="diagnostics">Diagnostics</option>
+        </optgroup>
+        <optgroup label="Check">
+          <option value="test">Test connection</option>
+          <option value="drift">Check drift</option>
+          <option value="view-drift">View drift</option>
+          <option value="compare">Compare</option>
+        </optgroup>
+        <optgroup label="Capture">
+          <option value="capture">Capture snapshot</option>
+          <option value="baseline">Set baseline</option>
+        </optgroup>
+        <optgroup label="Manage">
+          <option value="edit">Edit</option>
+          <option value="credentials">Credentials</option>
+          <option value="remove">Remove</option>
+        </optgroup>
       </select>
     `;
   }
