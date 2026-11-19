@@ -1,29 +1,64 @@
 # First-time setup
 
-Use the backoffice **Setup** wizard (ENV-12) or complete the steps manually.
+Three steps, all from the backoffice. Open **Environment Manager → Setup** and the wizard walks
+them in order; each step performs the work inline and derives its own completion from server
+state, so there is nothing to tick off by hand.
 
-## Wizard steps
+## 1. Name this environment
 
-```text
-CurrentEnvironmentIdentified
-RemoteAccessConfigured
-RemoteRegistered
-ConnectionTested
-RoutesDefined
-```
+Set the **identity** and **environment type**. Peers recognise this installation by identity — it
+is never guessed from the URL — and licensing counts logical environments by it, so keep it stable
+and use one identity per environment. Saving also registers this installation in the registry so
+it can be a promotion source or target.
 
-Resume from `completedSteps` — the wizard is stateful.
+Keys pinned in `appsettings.json` show as read-only with their source named.
 
-## Manual checklist
+## 2. Connect another environment — one paste
 
-1. **Identify this environment** — set `LocalIdentity` and `LocalEnvironmentType`.
-2. **Generate inbound credentials** — Settings → local inbound API key (one-time plaintext display).
-3. **Configure outbound access** — on the managing site, register each peer with base URL + API key.
-4. **Test connection** — verify identity, health, and capabilities.
-5. **Define promotion routes** — allowed source → target paths (e.g. Staging → Production).
-6. **Capture a baseline snapshot** (optional but recommended before drift checks).
-7. **Activate a license** if you need paid capabilities ([license activation](license-activation.md)).
+Pairing replaces copying a base URL, an identity, and an API key between two sites.
 
-## Topology tip
+**On the environment that will be read** (for example Production or Staging):
 
-For load-balanced Production, set distinct `NodeInstanceIdentity` per instance when available (Azure `WEBSITE_INSTANCE_ID` is auto-detected). Ensure all instances share SQL and Data Protection keys.
+1. Settings → **Share this environment**.
+2. Check the base URL peers will call, then **Generate code**.
+3. Copy the code. It is valid for 60 minutes by default and carries this site's inbound key, so
+   treat it like a password — send it over a channel you trust.
+
+**On the environment that manages promotions:**
+
+1. Environments → **Connect environment** (or Settings → **Paste a pairing code**).
+2. Paste the code, optionally rename it, and tick the promotion routes you want created.
+3. **Connect**. The peer is registered and the connection is probed immediately, so you see
+   identity, protocol compatibility, and health straight away.
+
+Notes:
+
+- An existing registration for the same identity is **updated**, not duplicated.
+- Sharing again reuses this site's existing inbound key, so environments already paired keep
+  working. Use **Rotate inbound key** when a key may have leaked — that does invalidate the old one.
+- The endpoint policy still applies: plain HTTP off-localhost is refused, and private-range peers
+  need **Allow private-network endpoints** (Settings → Transport and safety).
+- **Enter details manually** is still available for an environment that cannot issue a code.
+
+## 3. Check readiness
+
+The wizard's last step lists everything that would block compare → plan → promote, with the fix
+next to each finding and a link to the screen that applies it. It is also available any time from
+Settings → Readiness, on the Overview banner, and via `GET …/umbfy/environment-manager/setup/readiness`.
+
+Checks cover: package enabled, identity and type, inbound access key, local registration,
+peer connectivity, peer transport (HTTPS), promotion routes, baseline snapshot, cluster topology
+confidence, licence state, and development-only switches left enabled.
+
+## Optional next steps
+
+- Capture a **baseline snapshot** so drift detection has something to compare against.
+- Activate a licence if you need paid capabilities ([license activation](license-activation.md)).
+
+## Load-balanced environments
+
+Keep one identity across all nodes of the same environment, give each node a distinct
+`NodeInstanceIdentity` where the platform does not supply one (Azure `WEBSITE_INSTANCE_ID` is
+auto-detected), and make sure every node shares SQL and Data Protection keys. Readiness reports
+topology confidence, and promotion stays blocked on partial confidence unless you explicitly
+turn that guard off.

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Security;
 using Xunit;
@@ -81,7 +80,7 @@ public sealed class RemoteEndpointValidatorTests
     }
 
     private static RemoteEndpointValidator Create(bool allowHttp = true, bool allowPrivate = false) =>
-        new(Options.Create(new EnvironmentManagerOptions
+        new(EnvironmentManagerOptionsFor(new EnvironmentManagerOptions
         {
             AllowHttpForLocalhost = allowHttp,
             AllowPrivateNetworkEndpoints = allowPrivate,

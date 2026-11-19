@@ -32,7 +32,7 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
     private readonly ISchemaMutationAdapter _mutations;
     private readonly IRemoteMutationStepClient _remoteSteps;
     private readonly IEnvironmentCredentialStore _credentials;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly ExecutionRevalidator _revalidator;
     private readonly DeploymentFactory _factory;
     private readonly ExecutionPolicy _policy;
@@ -49,7 +49,7 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         ISchemaMutationAdapter mutations,
         IRemoteMutationStepClient remoteSteps,
         IEnvironmentCredentialStore credentials,
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         ILogger<EnvironmentPromotionExecutionService> logger,
         ExecutionRevalidator? revalidator = null,
         DeploymentFactory? factory = null,
@@ -821,7 +821,7 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
 
     private bool IsLocalTarget(ManagedEnvironment environment)
     {
-        string localIdentity = _options.Value.LocalIdentity?.Trim() ?? string.Empty;
+        string localIdentity = _options.CurrentValue.LocalIdentity?.Trim() ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(environment.Connection.VerifiedRemoteIdentity)
             && string.Equals(environment.Connection.VerifiedRemoteIdentity, localIdentity, StringComparison.Ordinal))
         {

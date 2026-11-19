@@ -24,7 +24,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
     private readonly IRemoteEnvironmentClient _remoteClient;
     private readonly ISnapshotStore _store;
     private readonly IEnumerable<ISnapshotCollector> _collectors;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly IEnvironmentManagerModule _module;
     private readonly IUmbracoVersion _umbracoVersion;
     private readonly SnapshotIntegrityValidator _integrity;
@@ -36,7 +36,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
         IRemoteEnvironmentClient remoteClient,
         ISnapshotStore store,
         IEnumerable<ISnapshotCollector> collectors,
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         IEnvironmentManagerModule module,
         IUmbracoVersion umbracoVersion,
         SnapshotIntegrityValidator integrity,
@@ -127,7 +127,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
 
     private bool IsLocalTarget(ManagedEnvironment environment)
     {
-        string localIdentity = _options.Value.LocalIdentity?.Trim() ?? string.Empty;
+        string localIdentity = _options.CurrentValue.LocalIdentity?.Trim() ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(environment.Connection.VerifiedRemoteIdentity)
             && string.Equals(environment.Connection.VerifiedRemoteIdentity, localIdentity, StringComparison.Ordinal))
         {
@@ -182,7 +182,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
                     SnapshotSchemaVersion.CurrentLabel,
                     Array.Empty<SnapshotItem>(),
                     SnapshotCaptureStatus.Cancelled,
-                    _options.Value.LocalIdentity,
+                    _options.CurrentValue.LocalIdentity,
                     _umbracoVersion.Version.ToString(3),
                     _module.Version,
                     errorCode: "Cancelled",
@@ -202,7 +202,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
                         SnapshotSchemaVersion.CurrentLabel,
                         Array.Empty<SnapshotItem>(),
                         SnapshotCaptureStatus.Failed,
-                        _options.Value.LocalIdentity,
+                        _options.CurrentValue.LocalIdentity,
                         _umbracoVersion.Version.ToString(3),
                         _module.Version,
                         errorCode: "CollectorFailed",
@@ -227,7 +227,7 @@ public sealed class SnapshotCaptureService : ISnapshotCaptureService
             SnapshotSchemaVersion.CurrentLabel,
             items,
             SnapshotCaptureStatus.Completed,
-            _options.Value.LocalIdentity,
+            _options.CurrentValue.LocalIdentity,
             _umbracoVersion.Version.ToString(3),
             _module.Version,
             collectorDurationsMs: timings);

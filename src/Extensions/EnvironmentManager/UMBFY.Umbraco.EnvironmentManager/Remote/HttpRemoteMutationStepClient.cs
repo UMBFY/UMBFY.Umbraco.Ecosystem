@@ -27,13 +27,13 @@ public sealed class HttpRemoteMutationStepClient : IRemoteMutationStepClient
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly RemoteEndpointValidator _endpointValidator;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly ILogger<HttpRemoteMutationStepClient> _logger;
 
     public HttpRemoteMutationStepClient(
         IHttpClientFactory httpClientFactory,
         RemoteEndpointValidator endpointValidator,
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         ILogger<HttpRemoteMutationStepClient> logger)
     {
         _httpClientFactory = Ensure.NotNull(httpClientFactory, nameof(httpClientFactory));
@@ -61,7 +61,7 @@ public sealed class HttpRemoteMutationStepClient : IRemoteMutationStepClient
         }
 
         HttpClient client = _httpClientFactory.CreateClient(HttpRemoteEnvironmentClient.HttpClientName);
-        int timeoutSeconds = Math.Clamp(Math.Max(_options.Value.ConnectionTimeoutSeconds, 60), 1, 120);
+        int timeoutSeconds = Math.Clamp(Math.Max(_options.CurrentValue.ConnectionTimeoutSeconds, 60), 1, 120);
         client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
 
         Uri baseUri = validation.Endpoint.AbsoluteUri.EndsWith('/')

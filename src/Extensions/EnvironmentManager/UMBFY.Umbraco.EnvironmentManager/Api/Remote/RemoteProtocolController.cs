@@ -26,7 +26,7 @@ public sealed class RemoteProtocolController : ControllerBase
     private readonly ISchemaMutationAdapter _mutations;
     private readonly IDeploymentStore _deployments;
     private readonly ICredentialAdministrationService _credentials;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly IEnvironmentClusterProvider? _cluster;
     private readonly ILocalNodeIdentity? _localNode;
 
@@ -36,7 +36,7 @@ public sealed class RemoteProtocolController : ControllerBase
         ISchemaMutationAdapter mutations,
         IDeploymentStore deployments,
         ICredentialAdministrationService credentials,
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         IEnvironmentClusterProvider? cluster = null,
         ILocalNodeIdentity? localNode = null)
     {
@@ -61,7 +61,7 @@ public sealed class RemoteProtocolController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.Enabled)
+        if (!_options.CurrentValue.Enabled)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
@@ -184,7 +184,7 @@ public sealed class RemoteProtocolController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.Enabled)
+        if (!_options.CurrentValue.Enabled)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
@@ -240,7 +240,7 @@ public sealed class RemoteProtocolController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.Enabled || request is null)
+        if (!_options.CurrentValue.Enabled || request is null)
         {
             return BadRequest(new { errorCode = "InvalidRequest" });
         }
@@ -319,7 +319,7 @@ public sealed class RemoteProtocolController : ControllerBase
 
     private async Task<bool> IsRemoteAuthorizedAsync()
     {
-        EnvironmentManagerOptions options = _options.Value;
+        EnvironmentManagerOptions options = _options.CurrentValue;
         if (options.AllowUnauthenticatedRemoteReads)
         {
             return true;
@@ -338,7 +338,7 @@ public sealed class RemoteProtocolController : ControllerBase
             return false;
         }
 
-        EnvironmentManagerOptions options = _options.Value;
+        EnvironmentManagerOptions options = _options.CurrentValue;
         if (!string.IsNullOrWhiteSpace(options.RemoteApiKey)
             && string.Equals(provided, options.RemoteApiKey, StringComparison.Ordinal))
         {

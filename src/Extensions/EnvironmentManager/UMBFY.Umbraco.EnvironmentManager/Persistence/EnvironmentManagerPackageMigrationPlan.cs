@@ -28,7 +28,27 @@ public sealed class EnvironmentManagerPackageMigrationPlan : PackageMigrationPla
             .To<CreateEnvironmentManagerVerificationTables>("environment-manager-verification-v11")
             .To<CreateEnvironmentManagerRecoveryTables>("environment-manager-recovery-v12")
             .To<CreateEnvironmentManagerDashboardTables>("environment-manager-dashboard-v13")
-            .To<CreateEnvironmentManagerClusterTables>("environment-manager-cluster-v14");
+            .To<CreateEnvironmentManagerClusterTables>("environment-manager-cluster-v14")
+            .To<CreateEnvironmentManagerLocalSettingsTable>("environment-manager-local-settings-v15");
+    }
+}
+
+/// <summary>ENV-15: backoffice-owned local settings so configuration no longer requires appsettings edits.</summary>
+public sealed class CreateEnvironmentManagerLocalSettingsTable : AsyncMigrationBase
+{
+    public CreateEnvironmentManagerLocalSettingsTable(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(EnvironmentManagerConstants.LocalSettingsTableName))
+        {
+            Create.Table<LocalSettingsDto>().Do();
+        }
+
+        return Task.CompletedTask;
     }
 }
 

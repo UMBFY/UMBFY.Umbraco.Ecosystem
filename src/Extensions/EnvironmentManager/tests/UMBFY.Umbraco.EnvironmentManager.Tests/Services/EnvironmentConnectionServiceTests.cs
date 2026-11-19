@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
@@ -77,7 +76,7 @@ public sealed class EnvironmentConnectionServiceTests
                 identity: new RemoteIdentityResponse("ENV-STAGING-001", "Staging", "Staging", 1, "0.2.0", "18.1.1"),
                 health: new EnvironmentHealthReport(HealthState.Healthy, [], DateTimeOffset.UtcNow),
                 capabilities: new RemoteCapabilitiesResponse(1, ["Health"])),
-            new RemoteEndpointValidator(Options.Create(new EnvironmentManagerOptions { LocalIdentity = "A", LocalEnvironmentType = "Local" })));
+            new RemoteEndpointValidator(EnvironmentManagerOptionsFor(new EnvironmentManagerOptions { LocalIdentity = "A", LocalEnvironmentType = "Local" })));
 
         ConnectionProbeResult result = await service.TestConnectionAsync(envId);
         Assert.Equal(ConnectionStatus.IdentityMismatch, result.Status);
@@ -137,7 +136,7 @@ public sealed class EnvironmentConnectionServiceTests
             registry,
             credentials,
             remote,
-            new RemoteEndpointValidator(Options.Create(new EnvironmentManagerOptions
+            new RemoteEndpointValidator(EnvironmentManagerOptionsFor(new EnvironmentManagerOptions
             {
                 LocalIdentity = "ENV-A",
                 LocalEnvironmentType = "Local",

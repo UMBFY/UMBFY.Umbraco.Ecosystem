@@ -18,13 +18,13 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
     };
 
     private readonly IScopeProvider _scopeProvider;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly IComparisonStore? _comparisons;
     private readonly IDriftStore? _drift;
 
     public NPocoSnapshotStore(
         IScopeProvider scopeProvider,
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         IComparisonStore? comparisons = null,
         IDriftStore? drift = null)
     {
@@ -164,7 +164,7 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
 
     private void ApplyRetention(IScope scope, Guid environmentId)
     {
-        int retain = _options.Value.SnapshotRetentionCount;
+        int retain = _options.CurrentValue.SnapshotRetentionCount;
         if (retain <= 0)
         {
             return;
@@ -364,11 +364,11 @@ public sealed class NPocoSnapshotStore : ISnapshotStore
 public sealed class InMemorySnapshotStore : ISnapshotStore
 {
     private readonly ConcurrentDictionary<Guid, EnvironmentSnapshot> _snapshots = new();
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
 
-    public InMemorySnapshotStore(IOptions<EnvironmentManagerOptions>? options = null)
+    public InMemorySnapshotStore(IOptionsMonitor<EnvironmentManagerOptions>? options = null)
     {
-        _options = options ?? Microsoft.Extensions.Options.Options.Create(new EnvironmentManagerOptions());
+        _options = options ?? new StaticOptionsMonitor<EnvironmentManagerOptions>(new EnvironmentManagerOptions());
     }
 
     public Task<EnvironmentSnapshot> SaveAsync(EnvironmentSnapshot snapshot, CancellationToken cancellationToken = default)
@@ -376,7 +376,7 @@ public sealed class InMemorySnapshotStore : ISnapshotStore
         cancellationToken.ThrowIfCancellationRequested();
         _snapshots[snapshot.SnapshotId] = snapshot;
 
-        int retain = _options.Value.SnapshotRetentionCount;
+        int retain = _options.CurrentValue.SnapshotRetentionCount;
         if (retain > 0 && snapshot.IsSuccessful)
         {
             List<EnvironmentSnapshot> successful = _snapshots.Values

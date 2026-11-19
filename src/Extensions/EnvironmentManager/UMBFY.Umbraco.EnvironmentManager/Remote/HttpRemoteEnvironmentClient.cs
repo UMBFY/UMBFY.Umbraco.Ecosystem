@@ -30,13 +30,13 @@ public sealed class HttpRemoteEnvironmentClient : IRemoteEnvironmentClient
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly RemoteEndpointValidator _endpointValidator;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly ILogger<HttpRemoteEnvironmentClient> _logger;
 
     public HttpRemoteEnvironmentClient(
         IHttpClientFactory httpClientFactory,
         RemoteEndpointValidator endpointValidator,
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         ILogger<HttpRemoteEnvironmentClient> logger)
     {
         _httpClientFactory = Ensure.NotNull(httpClientFactory, nameof(httpClientFactory));
@@ -164,7 +164,7 @@ public sealed class HttpRemoteEnvironmentClient : IRemoteEnvironmentClient
         }
 
         HttpClient client = _httpClientFactory.CreateClient(HttpClientName);
-        int timeoutSeconds = Math.Clamp(_options.Value.ConnectionTimeoutSeconds, 1, 60);
+        int timeoutSeconds = Math.Clamp(_options.CurrentValue.ConnectionTimeoutSeconds, 1, 60);
         client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
 
         Uri baseUri = validation.Endpoint.AbsoluteUri.EndsWith('/')

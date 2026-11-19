@@ -11,17 +11,18 @@ namespace UMBFY.Umbraco.EnvironmentManager.Services;
 /// </summary>
 public sealed class LocalNodeIdentity : ILocalNodeIdentity
 {
-    public LocalNodeIdentity(IOptions<EnvironmentManagerOptions> options)
+    public LocalNodeIdentity(IOptionsMonitor<EnvironmentManagerOptions> options)
     {
+        EnvironmentManagerOptions current = options.CurrentValue;
         MachineIdentity = Normalize(Environment.MachineName, "unknown-host");
         InstanceIdentity = Normalize(
-            options.Value.NodeInstanceIdentity
+            current.NodeInstanceIdentity
             ?? Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID")
             ?? Environment.GetEnvironmentVariable("HOSTNAME")
             ?? Guid.NewGuid().ToString("N"),
             Guid.NewGuid().ToString("N"));
 
-        string material = $"{options.Value.LocalIdentity}|{MachineIdentity}|{InstanceIdentity}";
+        string material = $"{current.LocalIdentity}|{MachineIdentity}|{InstanceIdentity}";
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
         NodeIdentity = Convert.ToHexString(hash.AsSpan(0, 16)).ToLowerInvariant();
     }

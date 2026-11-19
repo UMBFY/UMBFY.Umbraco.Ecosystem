@@ -10,7 +10,27 @@ Remote mutation is denied unless every gate passes: immutable plan, approval, el
 | --- | --- |
 | Outbound API keys | ASP.NET Core DataProtection; never plaintext columns |
 | Inbound `RemoteApiKey` | Configuration / user-secrets / environment variables |
+| Inbound key generated in the backoffice | ASP.NET Core DataProtection; plaintext shown once, never re-displayed |
 | Signed license envelope | Stored for offline validation; not an API key |
+
+Backoffice-owned settings are stored as non-secret JSON in `umbfyEnvironmentManagerLocalSettings`.
+Secrets never go there: `RemoteApiKey`, `AllowUnauthenticatedRemoteReads`, `TrustTestLicenseKey`
+and `LiveValidation` stay configuration-only, and inbound keys stay in the protected credential store.
+
+## Pairing codes
+
+A pairing code embeds the issuing environment's base URL, identity, type, protocol version, and
+**inbound API key**. It is therefore a credential:
+
+- Issuing and redeeming both require a backoffice administrator.
+- Codes expire — 60 minutes by default, 24 hours maximum.
+- Only the fingerprint is logged, never the code or the key.
+- Issuing reuses the existing inbound key rather than rotating it, so a code cannot silently break
+  environments that are already paired. Rotate deliberately in Settings when a key may have leaked.
+- Redeeming applies the same endpoint policy as manual registration (no plain HTTP off-localhost,
+  no private ranges unless explicitly allowed, no metadata/link-local hosts) and refuses a code
+  issued by the redeeming environment itself.
+- Send a code over a channel you trust, the way you would any other credential.
 
 ## Network
 
@@ -20,6 +40,7 @@ Remote mutation is denied unless every gate passes: immutable plan, approval, el
 
 - Management APIs require backoffice authentication
 - License activate/clear requires administrator
+- Settings writes and both pairing endpoints require administrator
 - Promotion/recovery permission gates apply (`UMBFY.EnvironmentManager.*`)
 - Actor identity comes from authenticated context — clients cannot spoof actors in recovery/approval payloads
 

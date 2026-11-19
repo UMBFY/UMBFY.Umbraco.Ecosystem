@@ -48,6 +48,7 @@ public static class EnvironmentManagerConstants
     public const string CredentialAuditsTableName = "umbfyEnvironmentManagerCredentialAudits";
     public const string SetupStateTableName = "umbfyEnvironmentManagerSetupState";
     public const string ClusterNodesTableName = "umbfyEnvironmentManagerClusterNodes";
+    public const string LocalSettingsTableName = "umbfyEnvironmentManagerLocalSettings";
 
     /// <summary>
     /// Sentinel environment id for inbound RemoteProtocol API keys stored in the credentials table.

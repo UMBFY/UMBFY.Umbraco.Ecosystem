@@ -18,14 +18,61 @@ namespace UMBFY.Umbraco.EnvironmentManager.Api;
 public sealed class SetupController : ManagementApiControllerBase
 {
     private readonly ISetupStateService _setup;
+    private readonly IEnvironmentReadinessService _readiness;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
     public SetupController(
         ISetupStateService setup,
+        IEnvironmentReadinessService readiness,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
     {
         _setup = setup;
+        _readiness = readiness;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
+    }
+
+    /// <summary>
+    /// Readiness checks for this installation, each with the fix attached. Read-only.
+    /// </summary>
+    [HttpGet("readiness")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(ReadinessReportResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Readiness(CancellationToken cancellationToken = default)
+    {
+        if (CurrentUser() is null)
+        {
+            return Unauthorized();
+        }
+
+        Domain.Onboarding.ReadinessReport report = await _readiness
+            .RunAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return Ok(new ReadinessReportResponseModel
+        {
+            IsReady = report.IsReady,
+            Headline = report.Headline,
+            WorstStatus = report.WorstStatus.ToString(),
+            PassCount = report.PassCount,
+            WarnCount = report.WarnCount,
+            FailCount = report.FailCount,
+            GeneratedUtc = report.GeneratedUtc,
+            Checks = report.Checks
+                .Select(c => new ReadinessCheckResponseModel
+                {
+                    Id = c.Id,
+                    Category = c.Category,
+                    Title = c.Title,
+                    Status = c.Status.ToString(),
+                    Detail = c.Detail,
+                    FixHint = c.FixHint,
+                    FixPath = c.FixPath,
+                    DocsPath = c.DocsPath,
+                    IsBlocking = c.IsBlocking,
+                })
+                .ToArray(),
+        });
     }
 
     [HttpGet]
