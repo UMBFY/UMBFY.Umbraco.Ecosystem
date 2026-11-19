@@ -1,6 +1,7 @@
 import { css, html, nothing, customElement, property, state, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import "../ui/category-breakdown.element.js";
 import {
   createComparison,
   fetchComparisonDetail,
@@ -726,6 +727,10 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                   <li><span class="badge conflict" aria-label="Conflict">!</span> Conflicts ${this._summary.conflict}</li>
                   <li><span class="badge unchanged" aria-label="Unchanged">=</span> Unchanged ${this._summary.unchanged}</li>
                 </ul>
+
+                <div class="category-breakdown">
+                  <umbfy-em-category-breakdown .byKind=${this._summary.byKind}></umbfy-em-category-breakdown>
+                </div>
 
                 ${this._impact
                   ? html`
@@ -1582,6 +1587,14 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   }
 
   static override styles = css`
+    .category-breakdown {
+      margin: var(--uui-size-space-4) 0;
+      padding: var(--uui-size-space-4);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+    }
+
     /* Selects on this screen are declared locally, so they miss the shared rule in
        ui/shared-styles.ts. Keep them in step with uui-input like everywhere else. */
     select {

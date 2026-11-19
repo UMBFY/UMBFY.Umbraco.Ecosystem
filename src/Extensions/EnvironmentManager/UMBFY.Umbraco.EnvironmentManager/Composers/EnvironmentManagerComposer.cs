@@ -58,6 +58,11 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<UmbfyOptionsOverrideStore<EnvironmentManagerOptions>>();
         builder.Services.AddSingleton<IConfigureOptions<EnvironmentManagerOptions>, EnvironmentManagerOptionsOverrideConfigurer>();
 
+        // Make the section reachable on a fresh install instead of requiring a manual grant.
+        builder.AddNotificationAsyncHandler<
+            global::Umbraco.Cms.Core.Notifications.UmbracoApplicationStartedNotification,
+            EnvironmentManagerSectionAccessHandler>();
+
         builder.Services.AddSingleton<IEnvironmentManagerModule, EnvironmentManagerModule>();
         builder.Services.AddUmbfyPackage<EnvironmentManagerUmbfyPackage>();
         builder.Services.AddUmbfyPackageConfigurationProvider<EnvironmentManagerConfigurationProvider>();
