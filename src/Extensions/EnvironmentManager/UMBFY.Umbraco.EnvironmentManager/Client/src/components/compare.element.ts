@@ -1,4 +1,4 @@
-import { css, html, nothing, customElement, state, repeat } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, nothing, customElement, property, state, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
@@ -84,6 +84,10 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   @state() private _executing = false;
   @state() private _productionConfirmed = false;
   private _lastNotifiedStage: SyncStage | "" = "";
+
+  /** Set when hosted inside Sync & Deploy, which already renders the page title. */
+  @property({ type: Boolean })
+  embedded = false;
   @state() private _verification: VerificationDto | null = null;
   @state() private _verifications: VerificationDto[] = [];
   @state() private _verifying = false;
@@ -651,8 +655,12 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     return html`
       <section class="shell">
         <header>
-          <h1>${this.localize.term("environmentManager_compareTitle")}</h1>
-          <p>${this.localize.term("environmentManager_compareSubtitle")}</p>
+          ${this.embedded
+            ? nothing
+            : html`<h1>${this.localize.term("environmentManager_compareTitle")}</h1>`}
+          ${this.embedded
+            ? nothing
+            : html`<p>${this.localize.term("environmentManager_compareSubtitle")}</p>`}
           <p class="readonly">${this.localize.term("environmentManager_compareReadOnly")}</p>
         </header>
 
@@ -1574,6 +1582,34 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   }
 
   static override styles = css`
+    /* Selects on this screen are declared locally, so they miss the shared rule in
+       ui/shared-styles.ts. Keep them in step with uui-input like everywhere else. */
+    select {
+      font: inherit;
+      color: var(--uui-color-text);
+      background-color: var(--uui-color-surface);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      min-height: var(--uui-size-11, 2.5rem);
+      padding: 0 2rem 0 var(--uui-size-space-3, 9px);
+      appearance: none;
+      background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+        linear-gradient(135deg, currentColor 50%, transparent 50%);
+      background-position: right 1rem center, right 0.65rem center;
+      background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+      background-repeat: no-repeat;
+      cursor: pointer;
+    }
+
+    select:hover {
+      border-color: var(--uui-color-border-emphasis);
+    }
+
+    select:focus-visible {
+      outline: 2px solid var(--uui-color-focus, var(--uui-color-current));
+      outline-offset: 1px;
+    }
+
     :host {
       display: block;
       padding: var(--uui-size-layout-1);

@@ -57,10 +57,12 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
           subtitle=${this.localize.term("environmentManager_syncDeploySubtitle")}
         ></umbfy-em-page-header>
 
-        <p class="scope" role="note">${this.localize.term("environmentManager_syncDeployScopeNote")}</p>
-        <p class="scope license-note" role="note">
-          Free edition may restrict schema deployment, bootstrap, verification, recovery, or advanced approvals.
-          Restricted capabilities are enforced by the licensing service — open Licensing for enabled vs restricted features.
+        <p class="scope" role="note">
+          ${this.localize.term("environmentManager_syncDeployScopeNote")}
+          <span class="scope-aside">
+            Free edition may restrict deployment, bootstrap, verification, recovery and advanced approvals —
+            Licensing lists what is enabled.
+          </span>
         </p>
 
         <ol class="steps" aria-label="Sync and deploy progress">
@@ -79,6 +81,7 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
 
         <div class="workflow" data-stage=${this._stage}>
           <umbfy-environment-manager-compare
+            embedded
             @umbfy-em-stage-change=${(event: CustomEvent<SyncStageDetail>) => this.#onStageChange(event)}
           ></umbfy-environment-manager-compare>
         </div>
@@ -89,13 +92,21 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
   static override styles = [
     emShellStyles,
     css`
+      /* One note, in neutral grey. Two stacked notes with an accent border read as a pair
+         of error messages before the user had done anything. */
       .scope {
         margin: 0;
         padding: var(--uui-size-space-3) var(--uui-size-space-4);
-        border-left: 3px solid var(--uui-color-current, #3544b1);
+        border-left: 3px solid var(--uui-color-border-emphasis, var(--uui-color-border));
         background: var(--uui-color-surface-alt, transparent);
         color: var(--uui-color-text-alt);
         line-height: 1.45;
+      }
+
+      .scope-aside {
+        display: block;
+        margin-top: var(--uui-size-space-1);
+        font-size: var(--uui-type-small-size);
       }
 
       .steps {

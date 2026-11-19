@@ -487,7 +487,18 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                       ></uui-button>
                     </div>
                     ${data.recentActivity.length === 0
-                      ? html`<p class="em-muted">${this.localize.term("environmentManager_overviewActivityEmpty")}</p>`
+                      ? html`<umbfy-em-empty-state
+                          heading=${this.localize.term("environmentManager_overviewActivityEmpty")}
+                          detail="Snapshots, comparisons, promotions and verifications appear here as they run."
+                        >
+                          <div slot="actions">
+                            <uui-button
+                              look="secondary"
+                              href=${`${UMBFY_EM_SECTION_PATH}/view/sync-deploy`}
+                              label=${this.localize.term("environmentManager_navSyncDeploy")}
+                            ></uui-button>
+                          </div>
+                        </umbfy-em-empty-state>`
                       : html`
                           <ul class="activity">
                             ${repeat(
