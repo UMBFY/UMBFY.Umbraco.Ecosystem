@@ -272,8 +272,21 @@ public sealed class EnvironmentPairingService : IEnvironmentPairingService
         }
 
         var routeIds = new List<Guid>();
+        string? routeWarning = null;
+        bool routesRequested = request.CreateRouteFromLocal || request.CreateRouteToLocal;
         ManagedEnvironment? local = registered.FirstOrDefault(e => e.Type == EnvironmentType.Local);
-        if (local is not null && (request.CreateRouteFromLocal || request.CreateRouteToLocal))
+
+        if (routesRequested && local is null)
+        {
+            // Pairing can run before this installation has registered itself. Silently skipping the
+            // routes the operator asked for means the next promotion is refused for a reason they
+            // were never told about, so say it here.
+            routeWarning =
+                "Promotion routes were not created because this environment is not registered yet. "
+                + "Run setup to register it, then add the route in Settings.";
+        }
+
+        if (local is not null && routesRequested)
         {
             if (request.CreateRouteFromLocal)
             {
@@ -294,7 +307,7 @@ public sealed class EnvironmentPairingService : IEnvironmentPairingService
             replaced);
 
         ManagedEnvironment? refreshed = await _environments.GetAsync(environment.Id, cancellationToken).ConfigureAwait(false);
-        return new PairingRedeemResult(true, refreshed ?? environment, probe, replaced, routeIds);
+        return new PairingRedeemResult(true, refreshed ?? environment, probe, replaced, routeIds, routeWarning);
     }
 
     private async Task<Guid> UpsertRouteAsync(Guid source, Guid target, string actor, CancellationToken cancellationToken)

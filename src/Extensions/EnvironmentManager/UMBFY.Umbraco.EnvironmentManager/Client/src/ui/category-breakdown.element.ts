@@ -78,6 +78,10 @@ export class UmbfyEmCategoryBreakdownElement extends UmbLitElement {
     });
 
     const totalChanged = rows.reduce((sum, r) => sum + changedCount(r.summary), 0);
+    // Scale every bar against the busiest category, so bar length compares like with like.
+    // Scaling each bar to its own category's total made "1 of 1 document type" look like more
+    // work than "1 of 20 data types".
+    const busiest = Math.max(1, ...rows.map((r) => changedCount(r.summary)));
 
     return html`
       <div class="head">
@@ -85,7 +89,7 @@ export class UmbfyEmCategoryBreakdownElement extends UmbLitElement {
         <span class="em-meta">${totalChanged} item${totalChanged === 1 ? "" : "s"} to promote</span>
       </div>
       <ul>
-        ${rows.map(({ category, summary }) => this.#renderRow(category, summary))}
+        ${rows.map(({ category, summary }) => this.#renderRow(category, summary, busiest))}
       </ul>
       <p class="note">
         Schema only. Content and media are not transferred by this version — move those with your
@@ -94,7 +98,7 @@ export class UmbfyEmCategoryBreakdownElement extends UmbLitElement {
     `;
   }
 
-  #renderRow(category: Category, summary: ComparisonKindSummaryDto) {
+  #renderRow(category: Category, summary: ComparisonKindSummaryDto, busiest: number) {
     const changed = changedCount(summary);
 
     if (!category.promoted) {
@@ -107,8 +111,7 @@ export class UmbfyEmCategoryBreakdownElement extends UmbLitElement {
       `;
     }
 
-    const total = Math.max(summary.total, 1);
-    const pct = (n: number) => `${(n / total) * 100}%`;
+    const pct = (n: number) => `${(n / busiest) * 100}%`;
 
     return html`
       <li class="row" data-kind=${category.kind}>
@@ -125,12 +128,13 @@ export class UmbfyEmCategoryBreakdownElement extends UmbLitElement {
         </span>
         <span class="counts">
           ${changed === 0
-            ? html`<em class="em-meta">In step</em>`
+            ? html`<em class="em-meta">No changes${summary.total ? ` · ${summary.total} in step` : ""}</em>`
             : html`
                 ${summary.added ? html`<span class="tag tag--added">${summary.added} new</span>` : nothing}
                 ${summary.modified ? html`<span class="tag tag--modified">${summary.modified} changed</span>` : nothing}
                 ${summary.removed ? html`<span class="tag tag--removed">${summary.removed} removed</span>` : nothing}
                 ${summary.conflict ? html`<span class="tag tag--conflict">${summary.conflict} conflict</span>` : nothing}
+                <span class="em-meta">of ${summary.total}</span>
               `}
         </span>
       </li>

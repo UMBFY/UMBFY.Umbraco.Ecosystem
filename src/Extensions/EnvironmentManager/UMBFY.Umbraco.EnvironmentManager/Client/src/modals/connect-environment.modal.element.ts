@@ -222,6 +222,9 @@ export class UmbfyEmConnectEnvironmentModalElement extends UmbModalBaseElement<
           ${this._redeemed.routeIds.length > 0
             ? html`<p class="meta">${this._redeemed.routeIds.length} promotion route(s) created.</p>`
             : nothing}
+          ${this._redeemed.routeWarning
+            ? html`<p class="route-warning" role="alert">${this._redeemed.routeWarning}</p>`
+            : nothing}
         </div>
       `;
     }
@@ -448,6 +451,12 @@ export class UmbfyEmConnectEnvironmentModalElement extends UmbModalBaseElement<
       display: grid;
       gap: var(--uui-size-space-2);
       margin-top: var(--uui-size-space-2);
+    }
+
+    .route-warning {
+      margin: var(--uui-size-space-2) 0 0;
+      color: var(--uui-color-warning-standalone, var(--uui-color-text));
+      font-size: var(--uui-type-small-size);
     }
 
     .meta {

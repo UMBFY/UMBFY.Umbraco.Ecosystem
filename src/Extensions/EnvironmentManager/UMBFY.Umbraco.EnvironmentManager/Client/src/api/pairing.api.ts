@@ -17,6 +17,8 @@ export type PairingRedeemDto = {
   probe?: ConnectionProbeDto | null;
   replacedExisting: boolean;
   routeIds: string[];
+  /** Set when requested promotion routes could not be created. */
+  routeWarning?: string | null;
 };
 
 /** Issues a code on this environment. Run on the site that will be read. */

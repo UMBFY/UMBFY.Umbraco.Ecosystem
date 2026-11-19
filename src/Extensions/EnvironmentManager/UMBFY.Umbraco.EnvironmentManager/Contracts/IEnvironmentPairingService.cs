@@ -57,6 +57,10 @@ public sealed record PairingRedeemRequest(
 /// <param name="Probe">Connectivity probe performed immediately after registration.</param>
 /// <param name="ReplacedExisting">True when an existing registration for the same identity was updated.</param>
 /// <param name="RouteIds">Promotion routes created as part of the redeem.</param>
+/// <param name="RouteWarning">
+/// Set when routes were requested but could not be created, so the caller can say so instead of
+/// leaving the operator to discover it later from a blocked promotion.
+/// </param>
 /// <param name="ErrorCode">Stable error code when the redeem failed.</param>
 /// <param name="Error">Human-readable failure reason.</param>
 public sealed record PairingRedeemResult(
@@ -65,9 +69,10 @@ public sealed record PairingRedeemResult(
     ConnectionProbeResult? Probe,
     bool ReplacedExisting,
     IReadOnlyList<Guid> RouteIds,
+    string? RouteWarning = null,
     string? ErrorCode = null,
     string? Error = null)
 {
     public static PairingRedeemResult Fail(string errorCode, string error) =>
-        new(false, null, null, false, Array.Empty<Guid>(), errorCode, error);
+        new(false, null, null, false, Array.Empty<Guid>(), null, errorCode, error);
 }

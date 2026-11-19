@@ -123,6 +123,9 @@ public sealed class PairingRedeemResponseModel
     public bool ReplacedExisting { get; set; }
 
     public IReadOnlyList<Guid> RouteIds { get; set; } = Array.Empty<Guid>();
+
+    /// <summary>Set when requested promotion routes could not be created.</summary>
+    public string? RouteWarning { get; set; }
 }
 
 public sealed class ReadinessCheckResponseModel

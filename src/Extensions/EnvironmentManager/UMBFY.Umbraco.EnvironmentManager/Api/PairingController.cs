@@ -135,6 +135,7 @@ public sealed class PairingController : ManagementApiControllerBase
             Probe = result.Probe is null ? null : EnvironmentMapper.Map(result.Probe),
             ReplacedExisting = result.ReplacedExisting,
             RouteIds = result.RouteIds,
+            RouteWarning = result.RouteWarning,
         });
     }
 
