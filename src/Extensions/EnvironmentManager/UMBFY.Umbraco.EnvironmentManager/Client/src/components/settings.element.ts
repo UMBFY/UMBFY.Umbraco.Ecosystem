@@ -1,12 +1,8 @@
 import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
-import {
-  fetchEnvironments,
-  fetchSafetyStatus,
-  type EnvironmentDto,
-  type EnvironmentSafetyDto,
-} from "../api/environments.api.js";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { fetchEnvironments, type EnvironmentDto } from "../api/environments.api.js";
 import {
   createPromotionRoute,
   deletePromotionRoute,
@@ -14,22 +10,52 @@ import {
   type PromotionRouteDto,
 } from "../api/routes.api.js";
 import { generateLocalCredential, type CredentialRotationDto } from "../api/credentials.api.js";
+import {
+  fetchLocalSettings,
+  saveLocalSettings,
+  settingFor,
+  type LocalSettingsDto,
+  type SaveLocalSettingsDto,
+} from "../api/settings.api.js";
+import { fetchReadiness, type ReadinessReportDto } from "../api/readiness.api.js";
+import type { GetConfig } from "../api/request.js";
+import { UMBFY_EM_CONNECT_ENVIRONMENT_MODAL } from "../modals/connect-environment.modal.token.js";
 import { UMBFY_EM_SECTION_PATH } from "../constants.js";
 import { emShellStyles } from "../ui/shared-styles.js";
 import "../ui/page-header.element.js";
+import "../ui/readiness-panel.element.js";
 
+/**
+ * Settings is the single place an implementor configures this installation.
+ * Identity, transport policy, inbound access, and promotion routes are all editable here;
+ * anything pinned in appsettings renders read-only with its source named.
+ */
 @customElement("umbfy-environment-manager-settings")
 export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
   @state() private _loading = true;
-  @state() private _error = false;
-  @state() private _safety?: EnvironmentSafetyDto;
+  @state() private _error = "";
+  @state() private _message = "";
+  @state() private _busy = false;
+
+  @state() private _settings?: LocalSettingsDto;
+  @state() private _readiness?: ReadinessReportDto;
   @state() private _envs: EnvironmentDto[] = [];
   @state() private _routes: PromotionRouteDto[] = [];
+  @state() private _localSecret?: CredentialRotationDto;
+
+  // Draft identity fields, so typing never fights a background refresh.
+  @state() private _draftDisplayName = "";
+  @state() private _draftIdentity = "";
+  @state() private _draftType = "";
+  @state() private _draftNodeIdentity = "";
+  @state() private _draftTimeout = 15;
+  @state() private _draftRetention = 20;
+  @state() private _draftAllowHttp = true;
+  @state() private _draftAllowPrivate = false;
+  @state() private _draftRequireTopology = true;
+
   @state() private _routeSource = "";
   @state() private _routeTarget = "";
-  @state() private _busy = false;
-  @state() private _message = "";
-  @state() private _localSecret?: CredentialRotationDto;
 
   #abort?: AbortController;
 
@@ -43,33 +69,38 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
     super.disconnectedCallback();
   }
 
-  async #withAuth<T>(
-    run: (getConfig: () => Promise<{ base?: string; token: () => Promise<string | undefined> }>) => Promise<T>,
-  ): Promise<T> {
+  async #withAuth<T>(run: (getConfig: GetConfig) => Promise<T>): Promise<T> {
     const auth = await this.getContext(UMB_AUTH_CONTEXT);
     if (!auth) {
       throw new Error("Missing auth context");
     }
+
     return run(async () => auth.getOpenApiConfiguration());
   }
 
   async #load(): Promise<void> {
     this.#abort?.abort();
     this.#abort = new AbortController();
+    const signal = this.#abort.signal;
     this._loading = true;
-    this._error = false;
+    this._error = "";
+
     try {
-      const signal = this.#abort.signal;
-      const [safety, envs, routes] = await this.#withAuth(async (getConfig) =>
+      const [settings, envs, routes, readiness] = await this.#withAuth(async (getConfig) =>
         Promise.all([
-          fetchSafetyStatus(getConfig, signal),
-          fetchEnvironments(getConfig, signal),
-          listPromotionRoutes(getConfig, signal),
+          fetchLocalSettings(getConfig, signal),
+          fetchEnvironments(getConfig, signal).catch(() => ({ items: [], total: 0 })),
+          listPromotionRoutes(getConfig, signal).catch(() => [] as PromotionRouteDto[]),
+          fetchReadiness(getConfig, signal).catch(() => undefined),
         ]),
       );
-      this._safety = safety;
+
+      this._settings = settings;
       this._envs = envs.items;
       this._routes = routes;
+      this._readiness = readiness;
+      this.#resetDrafts(settings);
+
       if (envs.items.length >= 2) {
         this._routeSource = envs.items[0].id;
         this._routeTarget = envs.items[1].id;
@@ -78,21 +109,155 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
       if ((error as Error).name === "AbortError") {
         return;
       }
-      this._error = true;
+
+      this._error = error instanceof Error ? error.message : "Unable to load settings.";
     } finally {
       this._loading = false;
     }
   }
 
-  #envName(id: string): string {
-    return this._envs.find((e) => e.id === id)?.name ?? id.slice(0, 8);
+  #resetDrafts(settings: LocalSettingsDto): void {
+    this._draftDisplayName = settings.displayName ?? "";
+    this._draftIdentity = settings.localIdentity;
+    this._draftType = settings.localEnvironmentType;
+    this._draftNodeIdentity = settings.nodeInstanceIdentity ?? "";
+    this._draftTimeout = settings.connectionTimeoutSeconds;
+    this._draftRetention = settings.snapshotRetentionCount;
+    this._draftAllowHttp = settings.allowHttpForLocalhost;
+    this._draftAllowPrivate = settings.allowPrivateNetworkEndpoints;
+    this._draftRequireTopology = settings.requireConfirmedClusterTopologyForMutation;
+  }
+
+  #editable(key: string): boolean {
+    return settingFor(this._settings, key)?.isEditable ?? true;
+  }
+
+  #sourceLabel(key: string): string {
+    return settingFor(this._settings, key)?.sourceLabel ?? "package default";
+  }
+
+  /** Only sends members the backoffice owns and the user actually changed. */
+  #buildPatch(): SaveLocalSettingsDto {
+    const settings = this._settings;
+    const patch: SaveLocalSettingsDto = {};
+    if (!settings) {
+      return patch;
+    }
+
+    const displayName = this._draftDisplayName.trim();
+    if (displayName !== (settings.displayName ?? "")) {
+      patch.displayName = displayName || null;
+    }
+
+    if (this.#editable("LocalIdentity") && this._draftIdentity.trim() !== settings.localIdentity) {
+      patch.localIdentity = this._draftIdentity.trim();
+    }
+
+    if (this.#editable("LocalEnvironmentType") && this._draftType !== settings.localEnvironmentType) {
+      patch.localEnvironmentType = this._draftType;
+    }
+
+    if (
+      this.#editable("NodeInstanceIdentity") &&
+      this._draftNodeIdentity.trim() !== (settings.nodeInstanceIdentity ?? "")
+    ) {
+      patch.nodeInstanceIdentity = this._draftNodeIdentity.trim() || null;
+    }
+
+    if (this.#editable("ConnectionTimeoutSeconds") && this._draftTimeout !== settings.connectionTimeoutSeconds) {
+      patch.connectionTimeoutSeconds = this._draftTimeout;
+    }
+
+    if (this.#editable("SnapshotRetentionCount") && this._draftRetention !== settings.snapshotRetentionCount) {
+      patch.snapshotRetentionCount = this._draftRetention;
+    }
+
+    if (this.#editable("AllowHttpForLocalhost") && this._draftAllowHttp !== settings.allowHttpForLocalhost) {
+      patch.allowHttpForLocalhost = this._draftAllowHttp;
+    }
+
+    if (
+      this.#editable("AllowPrivateNetworkEndpoints") &&
+      this._draftAllowPrivate !== settings.allowPrivateNetworkEndpoints
+    ) {
+      patch.allowPrivateNetworkEndpoints = this._draftAllowPrivate;
+    }
+
+    if (
+      this.#editable("RequireConfirmedClusterTopologyForMutation") &&
+      this._draftRequireTopology !== settings.requireConfirmedClusterTopologyForMutation
+    ) {
+      patch.requireConfirmedClusterTopologyForMutation = this._draftRequireTopology;
+    }
+
+    return patch;
+  }
+
+  get #hasChanges(): boolean {
+    return Object.keys(this.#buildPatch()).length > 0;
+  }
+
+  async #save(): Promise<void> {
+    const patch = this.#buildPatch();
+    if (Object.keys(patch).length === 0) {
+      this._message = "Nothing to save.";
+      return;
+    }
+
+    this._busy = true;
+    this._message = "";
+    this._error = "";
+    try {
+      const saved = await this.#withAuth((getConfig) => saveLocalSettings(getConfig, patch));
+      this._settings = saved;
+      this.#resetDrafts(saved);
+      this._message = "Saved. Changes apply immediately — no restart needed.";
+      await this.#refreshReadiness();
+    } catch (error) {
+      this._error = error instanceof Error ? error.message : "Settings could not be saved.";
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  async #refreshReadiness(): Promise<void> {
+    try {
+      this._readiness = await this.#withAuth((getConfig) => fetchReadiness(getConfig));
+    } catch {
+      /* readiness is advisory; never block the screen on it */
+    }
+  }
+
+  async #generateInboundKey(): Promise<void> {
+    this._busy = true;
+    this._message = "";
+    this._error = "";
+    try {
+      this._localSecret = await this.#withAuth((getConfig) => generateLocalCredential(getConfig));
+      await this.#load();
+    } catch (error) {
+      this._error = error instanceof Error ? error.message : "The inbound key could not be generated.";
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  async #openPairing(mode: "paste" | "share"): Promise<void> {
+    try {
+      await umbOpenModal(this, UMBFY_EM_CONNECT_ENVIRONMENT_MODAL, { data: { mode } });
+    } catch {
+      /* cancelled */
+    }
+
+    await this.#load();
   }
 
   async #addRoute(): Promise<void> {
     if (!this._routeSource || !this._routeTarget || this._routeSource === this._routeTarget) {
-      this._message = this.localize.term("environmentManager_bootstrapSelectBoth");
+      this._message = "Choose two different environments.";
       return;
     }
+
     this._busy = true;
     this._message = "";
     try {
@@ -103,8 +268,9 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
         }),
       );
       this._routes = [...this._routes, route];
-    } catch (err) {
-      this._message = err instanceof Error ? err.message : this.localize.term("environmentManager_settingsError");
+      await this.#refreshReadiness();
+    } catch (error) {
+      this._error = error instanceof Error ? error.message : "The route could not be created.";
     } finally {
       this._busy = false;
     }
@@ -114,217 +280,499 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
     if (!globalThis.confirm(this.localize.term("environmentManager_settingsRoutesDeleteConfirm"))) {
       return;
     }
+
     this._busy = true;
     try {
       await this.#withAuth((getConfig) => deletePromotionRoute(getConfig, id));
       this._routes = this._routes.filter((r) => r.id !== id);
-    } catch (err) {
-      this._message = err instanceof Error ? err.message : this.localize.term("environmentManager_settingsError");
+      await this.#refreshReadiness();
+    } catch (error) {
+      this._error = error instanceof Error ? error.message : "The route could not be deleted.";
     } finally {
       this._busy = false;
     }
   }
 
-  async #generateLocal(): Promise<void> {
-    this._busy = true;
-    this._message = "";
-    try {
-      this._localSecret = await this.#withAuth((getConfig) => generateLocalCredential(getConfig));
-    } catch (err) {
-      this._message = err instanceof Error ? err.message : this.localize.term("environmentManager_credentialsError");
-    } finally {
-      this._busy = false;
-    }
+  #envName(id: string): string {
+    return this._envs.find((e) => e.id === id)?.name ?? id.slice(0, 8);
   }
 
   override render() {
     return html`
-      <section class="environment-manager-page">
+      <section class="environment-manager-page" data-testid="em-settings">
         <umbfy-em-page-header
           heading=${this.localize.term("environmentManager_settingsTitle")}
           subtitle=${this.localize.term("environmentManager_settingsSubtitle")}
         ></umbfy-em-page-header>
 
-        <nav class="settings-nav" aria-label="Settings shortcuts">
-          <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/setup`} label=${this.localize.term("environmentManager_navSetup")}></uui-button>
-          <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/bootstrap`} label=${this.localize.term("environmentManager_navBootstrap")}></uui-button>
-          <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/licensing`} label=${this.localize.term("environmentManager_navLicensing")}></uui-button>
-        </nav>
-
         ${this._loading
           ? html`<p class="em-muted">${this.localize.term("environmentManager_settingsLoading")}</p>`
-          : this._error
-            ? html`<p class="em-error">${this.localize.term("environmentManager_settingsError")}</p>`
-            : html`
-                <section class="panel">
-                  <strong>${this.localize.term("environmentManager_settingsRemoteAccess")}</strong>
-                  <p>${this.localize.term("environmentManager_safetyDenied")}</p>
-                  <p>${this._safety?.denialReason ?? this.localize.term("environmentManager_overviewBody")}</p>
-                  <p class="pipeline">${this._safety?.pipeline ?? this.localize.term("environmentManager_safetyPipeline")}</p>
-                </section>
-
-                <section class="panel">
-                  <strong>${this.localize.term("environmentManager_settingsLocalIdentity")}</strong>
-                  <p>${this.localize.term("environmentManager_settingsLocalIdentityHint")}</p>
-                  ${this._envs.filter((e) => e.type === "Local").map(
-                    (e) =>
-                      html`<p class="mono">
-                        ${this.localize.term("environmentManager_identity")}: ${e.id}
-                        ${e.verifiedRemoteIdentity ? ` · ${e.verifiedRemoteIdentity}` : ""}
-                        ${e.expectedRemoteIdentity ? ` · expected ${e.expectedRemoteIdentity}` : ""}
-                      </p>`,
-                  )}
-                </section>
-
-                <section class="panel">
-                  <strong>${this.localize.term("environmentManager_settingsRoutes")}</strong>
-                  ${this._routes.length === 0
-                    ? html`<p class="muted">${this.localize.term("environmentManager_settingsRoutesEmpty")}</p>`
-                    : html`
-                        <ul>
-                          ${this._routes.map(
-                            (r) => html`
-                              <li class="row">
-                                <span
-                                  >${this.#envName(r.sourceEnvironmentId)} → ${this.#envName(r.targetEnvironmentId)}
-                                  ${r.isEnabled ? "" : `(${this.localize.term("environmentManager_disabled")})`}</span
-                                >
-                                <uui-button
-                                  look="danger"
-                                  .disabled=${this._busy}
-                                  label=${this.localize.term("environmentManager_settingsRoutesDelete")}
-                                  @click=${() => this.#deleteRoute(r.id)}
-                                ></uui-button>
-                              </li>
-                            `,
-                          )}
-                        </ul>
-                      `}
-                  <div class="form">
-                    <label>
-                      <span>${this.localize.term("environmentManager_setupSource")}</span>
-                      <select .value=${this._routeSource} @change=${(e: Event) => (this._routeSource = (e.target as HTMLSelectElement).value)}>
-                        ${this._envs.map((e) => html`<option value=${e.id}>${e.name}</option>`)}
-                      </select>
-                    </label>
-                    <label>
-                      <span>${this.localize.term("environmentManager_setupTarget")}</span>
-                      <select .value=${this._routeTarget} @change=${(e: Event) => (this._routeTarget = (e.target as HTMLSelectElement).value)}>
-                        ${this._envs.map((e) => html`<option value=${e.id}>${e.name}</option>`)}
-                      </select>
-                    </label>
-                    <uui-button
-                      look="primary"
-                      .disabled=${this._busy || this._envs.length < 2}
-                      label=${this.localize.term("environmentManager_settingsRoutesAdd")}
-                      @click=${() => this.#addRoute()}
-                    ></uui-button>
-                  </div>
-                </section>
-
-                <section class="panel">
-                  <strong>${this.localize.term("environmentManager_credentialsGenerateLocal")}</strong>
-                  <p>${this.localize.term("environmentManager_credentialsGenerateHint")}</p>
-                  <uui-button
-                    look="primary"
-                    .disabled=${this._busy}
-                    label=${this._busy
-                      ? this.localize.term("environmentManager_credentialsBusy")
-                      : this.localize.term("environmentManager_credentialsGenerateLocal")}
-                    @click=${() => this.#generateLocal()}
-                  ></uui-button>
-                  ${this._localSecret
-                    ? html`
-                        <div class="secret-once">
-                          <strong>${this.localize.term("environmentManager_credentialsSecretOnce")}</strong>
-                          <code>${this._localSecret.plaintextSecret}</code>
-                          <p class="muted">
-                            ${this.localize.term("environmentManager_credentialsReference")}:
-                            ${this._localSecret.credentialReference}
-                          </p>
-                        </div>
-                      `
-                    : nothing}
-                </section>
-
-                <section class="panel">
-                  <p>${this.localize.term("environmentManager_settingsDiagnosticsNote")}</p>
-                </section>
-
-                ${this._message ? html`<p class="error">${this._message}</p>` : nothing}
-              `}
+          : html`
+              ${this._error ? html`<p class="em-error" role="alert">${this._error}</p>` : nothing}
+              ${this._message ? html`<p class="em-success" role="status">${this._message}</p>` : nothing}
+              ${this.#renderIdentity()} ${this.#renderAccess()} ${this.#renderRoutes()}
+              ${this.#renderAdvanced()} ${this.#renderReadiness()} ${this.#renderShortcuts()}
+            `}
       </section>
+    `;
+  }
+
+  #renderIdentity() {
+    const settings = this._settings;
+    const placeholder = settings?.suggestedIdentity ?? "";
+    const usingPlaceholder = settings?.localIdentity === "ENV-LOCAL";
+
+    return html`
+      <uui-box headline="This environment">
+        <p class="lead">
+          Identity and type are how peers recognise this installation — they are never guessed from the URL.
+          Licensing counts logical environments by identity, so keep it stable per environment.
+        </p>
+
+        <div class="grid">
+          <label>
+            <span>Identity</span>
+            <uui-input
+              .value=${this._draftIdentity}
+              label="Identity"
+              placeholder=${placeholder}
+              ?disabled=${!this.#editable("LocalIdentity")}
+              @input=${(e: Event) => (this._draftIdentity = (e.target as HTMLInputElement).value)}
+            ></uui-input>
+            <span class="hint">
+              From ${this.#sourceLabel("LocalIdentity")}.
+              ${usingPlaceholder && placeholder
+                ? html`<button type="button" class="link" @click=${() => (this._draftIdentity = placeholder)}>
+                    Use ${placeholder}
+                  </button>`
+                : nothing}
+            </span>
+          </label>
+
+          <label>
+            <span>Environment type</span>
+            <select
+              .value=${this._draftType}
+              ?disabled=${!this.#editable("LocalEnvironmentType")}
+              @change=${(e: Event) => (this._draftType = (e.target as HTMLSelectElement).value)}
+            >
+              ${(settings?.environmentTypes ?? []).map(
+                (type) => html`<option value=${type} ?selected=${type === this._draftType}>${type}</option>`,
+              )}
+            </select>
+            <span class="hint">From ${this.#sourceLabel("LocalEnvironmentType")}.</span>
+          </label>
+
+          <label>
+            <span>Display name (optional)</span>
+            <uui-input
+              .value=${this._draftDisplayName}
+              label="Display name"
+              placeholder="Acme — Production"
+              @input=${(e: Event) => (this._draftDisplayName = (e.target as HTMLInputElement).value)}
+            ></uui-input>
+            <span class="hint">Shown in this backoffice only.</span>
+          </label>
+
+          <label>
+            <span>Node identity (load balanced sites)</span>
+            <uui-input
+              .value=${this._draftNodeIdentity}
+              label="Node identity"
+              placeholder="Auto-detected"
+              ?disabled=${!this.#editable("NodeInstanceIdentity")}
+              @input=${(e: Event) => (this._draftNodeIdentity = (e.target as HTMLInputElement).value)}
+            ></uui-input>
+            <span class="hint">
+              Leave empty to use the hosting platform's instance id. From ${this.#sourceLabel("NodeInstanceIdentity")}.
+            </span>
+          </label>
+        </div>
+
+        ${this.#renderSaveBar()}
+      </uui-box>
+    `;
+  }
+
+  #renderAccess() {
+    const settings = this._settings;
+    return html`
+      <uui-box headline="Connecting environments">
+        <p class="lead">
+          Pairing replaces copying a URL, an identity, and a key between two sites. Generate a code on the
+          environment to be read; paste it on the environment that manages promotions.
+        </p>
+
+        <div class="actions">
+          <uui-button
+            look="primary"
+            label="Paste a pairing code"
+            ?disabled=${this._busy}
+            @click=${() => this.#openPairing("paste")}
+          ></uui-button>
+          <uui-button
+            look="secondary"
+            label="Share this environment"
+            ?disabled=${this._busy}
+            @click=${() => this.#openPairing("share")}
+          ></uui-button>
+        </div>
+
+        <div class="inbound">
+          <strong>Inbound access key</strong>
+          <p class="hint">
+            ${settings?.hasInboundKey
+              ? "An inbound key exists, so other environments can read this one. Rotating it invalidates the old key everywhere it is used."
+              : "No inbound key yet. Other environments cannot read this one until a key exists — sharing a pairing code creates one for you."}
+          </p>
+          <uui-button
+            look="secondary"
+            label=${settings?.hasInboundKey ? "Rotate inbound key" : "Generate inbound key"}
+            ?disabled=${this._busy}
+            @click=${() => this.#generateInboundKey()}
+          ></uui-button>
+          ${this._localSecret
+            ? html`
+                <div class="secret-once">
+                  <strong>${this.localize.term("environmentManager_credentialsSecretOnce")}</strong>
+                  <code>${this._localSecret.plaintextSecret}</code>
+                  <p class="hint">Reference: ${this._localSecret.credentialReference}</p>
+                </div>
+              `
+            : nothing}
+        </div>
+      </uui-box>
+    `;
+  }
+
+  #renderRoutes() {
+    return html`
+      <uui-box headline="Promotion routes">
+        <p class="lead">
+          A promotion is refused unless a route allows that exact source → target direction.
+        </p>
+
+        ${this._routes.length === 0
+          ? html`<p class="em-muted">${this.localize.term("environmentManager_settingsRoutesEmpty")}</p>`
+          : html`
+              <ul class="routes">
+                ${this._routes.map(
+                  (route) => html`
+                    <li>
+                      <span
+                        >${this.#envName(route.sourceEnvironmentId)} →
+                        ${this.#envName(route.targetEnvironmentId)}
+                        ${route.isEnabled
+                          ? nothing
+                          : html`<em>(${this.localize.term("environmentManager_disabled")})</em>`}</span
+                      >
+                      <uui-button
+                        look="secondary"
+                        color="danger"
+                        .disabled=${this._busy}
+                        label=${this.localize.term("environmentManager_settingsRoutesDelete")}
+                        @click=${() => this.#deleteRoute(route.id)}
+                      ></uui-button>
+                    </li>
+                  `,
+                )}
+              </ul>
+            `}
+
+        <div class="grid">
+          <label>
+            <span>Source</span>
+            <select
+              .value=${this._routeSource}
+              @change=${(e: Event) => (this._routeSource = (e.target as HTMLSelectElement).value)}
+            >
+              ${this._envs.map((e) => html`<option value=${e.id}>${e.name}</option>`)}
+            </select>
+          </label>
+          <label>
+            <span>Target</span>
+            <select
+              .value=${this._routeTarget}
+              @change=${(e: Event) => (this._routeTarget = (e.target as HTMLSelectElement).value)}
+            >
+              ${this._envs.map((e) => html`<option value=${e.id}>${e.name}</option>`)}
+            </select>
+          </label>
+        </div>
+        <uui-button
+          look="primary"
+          .disabled=${this._busy || this._envs.length < 2}
+          label=${this.localize.term("environmentManager_settingsRoutesAdd")}
+          @click=${() => this.#addRoute()}
+        ></uui-button>
+        ${this._envs.length < 2
+          ? html`<p class="hint">Connect another environment first — a route needs two.</p>`
+          : nothing}
+      </uui-box>
+    `;
+  }
+
+  #renderAdvanced() {
+    return html`
+      <uui-box headline="Transport and safety">
+        <div class="grid">
+          <label>
+            <span>Connection timeout (seconds)</span>
+            <uui-input
+              type="number"
+              min="1"
+              max="60"
+              .value=${String(this._draftTimeout)}
+              label="Connection timeout"
+              ?disabled=${!this.#editable("ConnectionTimeoutSeconds")}
+              @input=${(e: Event) => (this._draftTimeout = Number((e.target as HTMLInputElement).value) || 15)}
+            ></uui-input>
+            <span class="hint">From ${this.#sourceLabel("ConnectionTimeoutSeconds")}.</span>
+          </label>
+
+          <label>
+            <span>Snapshots kept per environment</span>
+            <uui-input
+              type="number"
+              min="0"
+              max="1000"
+              .value=${String(this._draftRetention)}
+              label="Snapshot retention"
+              ?disabled=${!this.#editable("SnapshotRetentionCount")}
+              @input=${(e: Event) => (this._draftRetention = Number((e.target as HTMLInputElement).value) || 0)}
+            ></uui-input>
+            <span class="hint">0 disables pruning. The latest successful snapshot is always kept.</span>
+          </label>
+        </div>
+
+        <label class="check">
+          <input
+            type="checkbox"
+            .checked=${this._draftAllowHttp}
+            ?disabled=${!this.#editable("AllowHttpForLocalhost")}
+            @change=${(e: Event) => (this._draftAllowHttp = (e.target as HTMLInputElement).checked)}
+          />
+          <span>
+            Allow plain HTTP for localhost
+            <em class="hint">Local development only. Never allows HTTP to another machine.</em>
+          </span>
+        </label>
+
+        <label class="check">
+          <input
+            type="checkbox"
+            .checked=${this._draftAllowPrivate}
+            ?disabled=${!this.#editable("AllowPrivateNetworkEndpoints")}
+            @change=${(e: Event) => (this._draftAllowPrivate = (e.target as HTMLInputElement).checked)}
+          />
+          <span>
+            Allow private-network endpoints (10/8, 172.16/12, 192.168/16, ULA)
+            <em class="hint">
+              Needed for peers inside a VNet or a Docker network. Off by default to fail closed against SSRF.
+            </em>
+          </span>
+        </label>
+
+        <label class="check">
+          <input
+            type="checkbox"
+            .checked=${this._draftRequireTopology}
+            ?disabled=${!this.#editable("RequireConfirmedClusterTopologyForMutation")}
+            @change=${(e: Event) => (this._draftRequireTopology = (e.target as HTMLInputElement).checked)}
+          />
+          <span>
+            Require confirmed cluster topology before promoting
+            <em class="hint">Keep on for load-balanced production. Turning it off allows promotion on partial topology.</em>
+          </span>
+        </label>
+
+        ${this.#renderSaveBar()}
+      </uui-box>
+    `;
+  }
+
+  #renderSaveBar() {
+    return html`
+      <div class="save-bar">
+        <uui-button
+          look="primary"
+          label=${this._busy ? "Saving…" : "Save changes"}
+          ?disabled=${this._busy || !this.#hasChanges}
+          @click=${() => this.#save()}
+        ></uui-button>
+        ${this.#hasChanges
+          ? html`<uui-button
+              look="secondary"
+              label="Discard"
+              ?disabled=${this._busy}
+              @click=${() => this._settings && this.#resetDrafts(this._settings)}
+            ></uui-button>`
+          : nothing}
+        ${this._settings?.updatedUtc
+          ? html`<span class="hint"
+              >Last changed ${new Date(this._settings.updatedUtc).toLocaleString()}
+              ${this._settings.updatedBy ? `by ${this._settings.updatedBy}` : ""}</span
+            >`
+          : nothing}
+      </div>
+    `;
+  }
+
+  #renderReadiness() {
+    return html`
+      <uui-box headline="Readiness">
+        <umbfy-em-readiness-panel .report=${this._readiness}></umbfy-em-readiness-panel>
+        <uui-button
+          look="secondary"
+          label="Re-run checks"
+          ?disabled=${this._busy}
+          @click=${() => this.#refreshReadiness()}
+        ></uui-button>
+      </uui-box>
+    `;
+  }
+
+  #renderShortcuts() {
+    return html`
+      <nav class="settings-nav" aria-label="Settings shortcuts">
+        <uui-button
+          look="secondary"
+          href=${`${UMBFY_EM_SECTION_PATH}/view/bootstrap`}
+          label=${this.localize.term("environmentManager_navBootstrap")}
+        ></uui-button>
+        <uui-button
+          look="secondary"
+          href=${`${UMBFY_EM_SECTION_PATH}/view/licensing`}
+          label=${this.localize.term("environmentManager_navLicensing")}
+        ></uui-button>
+      </nav>
     `;
   }
 
   static override styles = [
     emShellStyles,
     css`
+      uui-box {
+        display: block;
+      }
+
+      .lead {
+        margin: 0 0 var(--uui-size-space-4);
+        color: var(--uui-color-text-alt);
+        line-height: 1.5;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+        gap: var(--uui-size-space-4);
+      }
+
+      label {
+        display: grid;
+        gap: var(--uui-size-space-1);
+        align-content: start;
+      }
+
+      label.check {
+        grid-template-columns: auto 1fr;
+        align-items: start;
+        margin-top: var(--uui-size-space-4);
+        gap: var(--uui-size-space-2);
+      }
+
+      label.check span {
+        display: grid;
+        gap: 2px;
+      }
+
+      uui-input,
+      select {
+        width: 100%;
+      }
+
+      select {
+        min-height: 2.5rem;
+        padding: 0.4rem 0.6rem;
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-surface);
+        color: inherit;
+      }
+
+      .hint {
+        font-size: var(--uui-type-small-size);
+        color: var(--uui-color-text-alt);
+        font-style: normal;
+      }
+
+      .link {
+        border: none;
+        background: none;
+        padding: 0;
+        font: inherit;
+        color: var(--uui-color-interactive);
+        cursor: pointer;
+        text-decoration: underline;
+      }
+
+      .actions,
       .settings-nav {
         display: flex;
         flex-wrap: wrap;
         gap: var(--uui-size-space-2);
       }
 
-      p {
-        margin: 0;
-        line-height: 1.5;
-        color: var(--uui-color-text-alt);
-      }
-
-      .panel {
+      .inbound {
         display: grid;
         gap: var(--uui-size-space-2);
-        border-left: 3px solid var(--uui-color-border-emphasis);
-        padding-left: var(--uui-size-space-4);
-      }
-
-      .pipeline,
-      .mono {
-        font-family: var(--uui-font-family-monospace);
-        font-size: var(--uui-type-small-size);
-      }
-
-      ul {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: grid;
-        gap: var(--uui-size-space-2);
-      }
-
-      .row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: var(--uui-size-space-3);
-      }
-
-      .form {
-        display: grid;
-        gap: var(--uui-size-space-2);
-        margin-top: var(--uui-size-space-2);
-      }
-
-      label {
-        display: grid;
-        gap: var(--uui-size-space-1);
-      }
-
-      select {
-        min-height: 2.5rem;
-        padding: 0.4rem 0.6rem;
+        margin-top: var(--uui-size-space-4);
+        padding-top: var(--uui-size-space-4);
+        border-top: 1px solid var(--uui-color-divider-standalone, var(--uui-color-border));
+        justify-items: start;
       }
 
       .secret-once {
         display: grid;
         gap: var(--uui-size-space-2);
-        margin-top: var(--uui-size-space-2);
+        border: 1px solid var(--uui-color-border-emphasis);
+        border-radius: var(--uui-border-radius);
+        padding: var(--uui-size-space-3);
+        width: 100%;
       }
 
       .secret-once code {
+        font-family: var(--uui-font-family-monospace, monospace);
         word-break: break-all;
-        font-family: var(--uui-font-family-monospace);
+        user-select: all;
+      }
+
+      .routes {
+        list-style: none;
+        margin: 0 0 var(--uui-size-space-4);
+        padding: 0;
+        display: grid;
+        gap: var(--uui-size-space-2);
+      }
+
+      .routes li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--uui-size-space-3);
+        flex-wrap: wrap;
+      }
+
+      .save-bar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-3);
+        margin-top: var(--uui-size-space-4);
+      }
+
+      umbfy-em-readiness-panel {
+        margin-bottom: var(--uui-size-space-4);
       }
     `,
   ];

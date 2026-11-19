@@ -21,6 +21,7 @@ import {
   type SnapshotSummaryDto,
 } from "../api/environments.api.js";
 import { UMBFY_EM_ENVIRONMENT_FORM_MODAL } from "../modals/environment-form.modal.token.js";
+import { UMBFY_EM_CONNECT_ENVIRONMENT_MODAL } from "../modals/connect-environment.modal.token.js";
 import { UMBFY_EM_ENVIRONMENT_DETAILS_MODAL } from "../modals/environment-details.modal.token.js";
 import { UMBFY_EM_SECTION_PATH } from "../constants.js";
 import { emShellStyles } from "../ui/shared-styles.js";
@@ -147,6 +148,17 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     } finally {
       this._loading = false;
     }
+  }
+
+  /** Primary path: one pasted pairing code registers and tests a peer. */
+  async #openConnect(mode: "paste" | "share" = "paste"): Promise<void> {
+    try {
+      await umbOpenModal(this, UMBFY_EM_CONNECT_ENVIRONMENT_MODAL, { data: { mode } });
+    } catch {
+      /* cancelled */
+    }
+
+    await this.#load();
   }
 
   async #openCreate(): Promise<void> {
@@ -529,6 +541,16 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
           <div slot="actions">
             <uui-button
               look="primary"
+              label=${this.localize.term("environmentManager_connectEnvironment")}
+              @click=${() => this.#openConnect("paste")}
+            ></uui-button>
+            <uui-button
+              look="secondary"
+              label=${this.localize.term("environmentManager_shareThisEnvironment")}
+              @click=${() => this.#openConnect("share")}
+            ></uui-button>
+            <uui-button
+              look="secondary"
               label=${this.localize.term("environmentManager_addEnvironment")}
               @click=${() => this.#openCreate()}
             ></uui-button>

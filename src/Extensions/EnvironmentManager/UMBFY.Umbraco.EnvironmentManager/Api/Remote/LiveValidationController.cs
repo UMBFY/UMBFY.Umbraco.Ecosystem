@@ -18,11 +18,11 @@ namespace UMBFY.Umbraco.EnvironmentManager.Api.Remote;
 public sealed class LiveValidationController : ControllerBase
 {
     private readonly IEnvironmentManagerLiveValidationService _validation;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
 
     public LiveValidationController(
         IEnvironmentManagerLiveValidationService validation,
-        IOptions<EnvironmentManagerOptions> options)
+        IOptionsMonitor<EnvironmentManagerOptions> options)
     {
         _validation = validation;
         _options = options;
@@ -39,7 +39,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -58,7 +58,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -81,7 +81,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -100,7 +100,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -121,7 +121,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -142,7 +142,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -178,7 +178,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -212,7 +212,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -233,7 +233,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -259,7 +259,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -287,7 +287,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -321,7 +321,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -340,7 +340,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -359,7 +359,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -378,7 +378,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -397,7 +397,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -416,7 +416,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -435,7 +435,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -454,7 +454,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -473,7 +473,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -492,7 +492,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -513,7 +513,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -534,7 +534,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -555,7 +555,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -593,7 +593,7 @@ public sealed class LiveValidationController : ControllerBase
             return Unauthorized();
         }
 
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             return NotFound();
         }
@@ -606,7 +606,7 @@ public sealed class LiveValidationController : ControllerBase
 
     private bool IsAuthorized()
     {
-        EnvironmentManagerOptions options = _options.Value;
+        EnvironmentManagerOptions options = _options.CurrentValue;
         if (options.AllowUnauthenticatedRemoteReads && options.LiveValidation.Enabled)
         {
             return true;

@@ -11,9 +11,9 @@ namespace UMBFY.Umbraco.EnvironmentManager.Security;
 /// </summary>
 public sealed class RemoteEndpointValidator
 {
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
 
-    public RemoteEndpointValidator(IOptions<EnvironmentManagerOptions> options)
+    public RemoteEndpointValidator(IOptionsMonitor<EnvironmentManagerOptions> options)
     {
         _options = options;
     }
@@ -42,7 +42,7 @@ public sealed class RemoteEndpointValidator
 
         if (endpoint.Scheme == Uri.UriSchemeHttp)
         {
-            if (!_options.Value.AllowHttpForLocalhost || !IsLoopbackHost(endpoint.Host))
+            if (!_options.CurrentValue.AllowHttpForLocalhost || !IsLoopbackHost(endpoint.Host))
             {
                 return EndpointValidationResult.Fail(
                     "HTTP is only permitted for localhost development when AllowHttpForLocalhost is enabled. Use HTTPS.");
@@ -97,7 +97,7 @@ public sealed class RemoteEndpointValidator
                 "Resolved endpoint address is not allowed (metadata, link-local, or unspecified).");
         }
 
-        if (IsPrivateOrLocalAddress(address) && !_options.Value.AllowPrivateNetworkEndpoints)
+        if (IsPrivateOrLocalAddress(address) && !_options.CurrentValue.AllowPrivateNetworkEndpoints)
         {
             return EndpointValidationResult.Fail(
                 "Private-network endpoints are blocked unless AllowPrivateNetworkEndpoints is explicitly enabled.");

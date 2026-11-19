@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Api;
 using UMBFY.Umbraco.EnvironmentManager.Api.Models;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
@@ -181,7 +180,7 @@ public sealed class EnvironmentsControllerTests
         registry ??= new InMemoryEnvironmentRegistry();
         credentials ??= new InMemoryCredentialStore();
         remote ??= new StubRemoteClient();
-        var options = Options.Create(new EnvironmentManagerOptions
+        var options = EnvironmentManagerOptionsFor(new EnvironmentManagerOptions
         {
             LocalIdentity = "ENV-A",
             LocalEnvironmentType = "Local",

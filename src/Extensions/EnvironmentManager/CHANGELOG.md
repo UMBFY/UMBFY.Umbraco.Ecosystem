@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+### Added
+
+- **Backoffice-owned settings.** Identity, environment type, node identity, transport policy,
+  connection timeout, snapshot retention, and the cluster-topology guard are editable in
+  **Settings** and apply without an application restart. Precedence is
+  configuration → backoffice (database) → package default; a key pinned in configuration renders
+  read-only with its source named, and a save that would change it is rejected with
+  `SettingPinnedByConfiguration` so infrastructure-as-code stays authoritative.
+  New endpoints: `GET /settings`, `PUT /settings` (administrator only).
+- **One-paste environment pairing.** `POST /pairing/code` on the environment to be read issues a
+  short-lived code carrying base URL, identity, type, protocol version, and inbound key;
+  `POST /pairing/redeem` on the managing environment registers (or updates) the peer, probes the
+  connection immediately, and can create promotion routes in either direction. Re-sharing reuses
+  the existing inbound key so already-paired environments keep working. The SSRF endpoint policy,
+  registry validation, and deny-by-default mutation model are unchanged.
+- **Readiness checks.** `GET /setup/readiness` reports package state, identity and type, inbound
+  access key, local registration, peer connectivity and transport, promotion routes, baseline
+  snapshot, cluster topology confidence, licence state, and development-only switches left
+  enabled — each with the fix next to the finding and a link to the screen that applies it.
+  Surfaced in the setup wizard, Settings, and an Overview banner.
+- New table `umbfyEnvironmentManagerLocalSettings` (migration `environment-manager-local-settings-v15`).
+
+### Changed
+
+- Setup is now three steps (name this environment → connect another → check readiness). Each step
+  performs its work inline and derives completion from server state; the "mark step complete"
+  buttons are gone. The standalone Setup page no longer duplicates the wizard.
+- Settings is a real configuration screen: identity form with per-field provenance, pairing,
+  inbound key generation/rotation, promotion routes, transport and safety toggles, and readiness.
+- Environments leads with **Connect environment** (paste a code) and **Share this environment**;
+  the full manual form remains available.
+- The Sync & Deploy stepper now reflects the workflow stage reported by the compare surface
+  instead of being a set of clickable labels that changed nothing.
+- Options are consumed through `IOptionsMonitor`, so saved settings take effect immediately.
+- API rejections surface the server's `errorCode` and message in the backoffice instead of a bare
+  status code.
+
+- New optional `activeOnly` query parameter on `GET …/deployments` (true = in flight, false = terminal,
+  omitted = both), and a new `isActive` field on the deployment response model.
+
+- **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
+
 ### Fixed
 
 - **Lists no longer page in memory.** Ten NPoco stores (deployments, approvals, promotion plans, drift
@@ -23,12 +65,9 @@
 - The status filter is built from the `DeploymentStatus` enum instead of the statuses present on screen, so it
   no longer changes as you page.
 
-### Changed
+### Removed
 
-- New optional `activeOnly` query parameter on `GET …/deployments` (true = in flight, false = terminal,
-  omitted = both), and a new `isActive` field on the deployment response model.
-
-- **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
+- Unused `coming-soon` client element and its localisation strings.
 
 ## 1.0.0-rc.1
 
