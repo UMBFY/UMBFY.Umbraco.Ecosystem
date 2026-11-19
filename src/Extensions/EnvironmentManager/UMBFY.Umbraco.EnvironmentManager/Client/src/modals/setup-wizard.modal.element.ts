@@ -115,7 +115,10 @@ export class UmbfyEmSetupWizardModalElement extends UmbModalBaseElement<
           this._envs.some((e) => e.type.toLowerCase() === "local")
         );
       case "connect":
-        return this._envs.some((e) => e.type.toLowerCase() !== "local") || !!this._settings?.hasInboundKey;
+        // A registered peer, and nothing else. An inbound key counted as "done" here, so the
+        // step showed Done while the readiness check directly below it said no environment was
+        // connected — and an inbound key from configuration had never involved pairing at all.
+        return this._envs.some((e) => e.type.toLowerCase() !== "local");
       case "verify":
         return this._readiness?.isReady === true;
       default:
@@ -192,12 +195,14 @@ export class UmbfyEmSetupWizardModalElement extends UmbModalBaseElement<
             `}
         <div slot="actions">
           <uui-button look="secondary" label="Close" @click=${() => this._rejectModal()}></uui-button>
-          <uui-button
-            look="primary"
-            label=${this._readiness?.isReady ? "Finish" : "Close and finish later"}
-            ?disabled=${this._busy}
-            @click=${() => this.#finish()}
-          ></uui-button>
+          ${this._readiness?.isReady
+            ? html`<uui-button
+                look="primary"
+                label="Finish"
+                ?disabled=${this._busy}
+                @click=${() => this.#finish()}
+              ></uui-button>`
+            : nothing}
         </div>
       </umb-body-layout>
     `;
