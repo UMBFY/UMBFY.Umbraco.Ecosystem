@@ -22,14 +22,14 @@ public sealed class DashboardController : ManagementApiControllerBase
 {
     private readonly IEnvironmentDashboardService _dashboard;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly IEnvironmentManagerModule _module;
     private readonly IUmbracoVersion _umbracoVersion;
 
     public DashboardController(
         IEnvironmentDashboardService dashboard,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         IEnvironmentManagerModule module,
         IUmbracoVersion umbracoVersion)
     {
@@ -62,7 +62,7 @@ public sealed class DashboardController : ManagementApiControllerBase
             RecentActivity = model.RecentActivity,
             SetupIncomplete = model.SetupIncomplete,
             Cluster = model.Cluster,
-            LocalIdentity = _options.Value.LocalIdentity,
+            LocalIdentity = _options.CurrentValue.LocalIdentity,
             PackageVersion = _module.Version,
             UmbracoVersion = _umbracoVersion.Version.ToString(3),
             VerifiedDeploymentsLast7Days = model.VerifiedDeploymentsLast7Days,

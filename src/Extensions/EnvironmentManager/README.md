@@ -45,24 +45,51 @@ dotnet add package UMBFY.Umbraco.EnvironmentManager --version 1.0.0-rc.1
 
 Consumers do not need Node.js. Restart the site after install so package migrations can run.
 
-Minimal configuration:
+### No configuration file required
+
+Install, restart, open **Environment Manager → Settings**. Identity, environment type, transport
+policy, timeouts, retention, and promotion routes are editable from the backoffice and apply
+immediately — no restart, no JSON editing. Setup suggests an identity for a new install.
+
+Everything the backoffice owns can still be pinned in configuration for infrastructure-as-code.
+Precedence is **configuration → backoffice (database) → package default**: a pinned key shows as
+read-only with its source named, and a backoffice save that would change it is rejected rather
+than silently ignored.
 
 ```json
 {
   "UMBFY": {
     "EnvironmentManager": {
       "Enabled": true,
-      "LocalIdentity": "ENV-LOCAL-001",
-      "LocalEnvironmentType": "Local",
-      "RemoteApiKey": "<user-secrets or environment variable>",
-      "AllowHttpForLocalhost": true,
-      "ConnectionTimeoutSeconds": 15
+      "LocalIdentity": "PROD",
+      "LocalEnvironmentType": "Production"
     }
   }
 }
 ```
 
-Store inbound `RemoteApiKey` in user-secrets or environment variables — never commit secrets.
+Inbound API keys never need to be in configuration: generate or rotate one in Settings, or let a
+pairing code create one. Stored keys are protected at rest and accepted alongside a configured
+`RemoteApiKey`. Keep `AllowUnauthenticatedRemoteReads`, `TrustTestLicenseKey` and `LiveValidation`
+out of anything but a developer machine.
+
+### Connect two environments with one paste
+
+On the environment to be read: **Settings → Share this environment → Generate code**.
+On the managing environment: **Environments → Connect environment**, paste, done — the peer is
+registered and the connection is probed in the same action. The code carries base URL, identity,
+type, protocol version, and inbound key, so treat it like a password; it expires (60 minutes by
+default), re-sharing reuses the existing key so paired sites keep working, and the SSRF endpoint
+policy still applies on redeem. The full manual form is still there for sites that cannot issue a
+code.
+
+### Readiness checks instead of guesswork
+
+**Setup → Check readiness** (also on the Overview banner, in Settings, and at
+`GET …/umbfy/environment-manager/setup/readiness`) reports identity, inbound access, peer
+connectivity and transport, promotion routes, baseline snapshots, cluster topology confidence,
+licence state, and any development-only switch left enabled — each with the fix next to the
+finding and a link to the screen that applies it.
 
 ## Editions
 
@@ -79,7 +106,7 @@ See [commercial editions](docs/marketplace/commercial-editions.md) and [licensin
 
 ## License activation
 
-1. Open **Environment Manager → Settings** (or call `GET …/licensing/status`).
+1. Open **Environment Manager → Settings → Licensing** (or call `GET …/licensing/status`).
 2. As a backoffice **administrator**, paste the signed license envelope JSON.
 3. Activate via the UI or `POST …/licensing/activate`.
 4. Confirm edition and granted capabilities on the status response.

@@ -45,6 +45,15 @@ public sealed class EnvironmentManagerComposer : IComposer
             .ValidateDataAnnotations()
             .ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<EnvironmentManagerOptions>, EnvironmentManagerOptionsValidator>();
+
+        // Backoffice-owned settings layer. Precedence: configuration > database > package default,
+        // and a save invalidates the options monitor so changes apply without an app restart.
+        builder.Services.AddSingleton<EnvironmentManagerConfiguredKeys>();
+        builder.Services.AddSingleton<LocalSettingsOverlay>();
+        builder.Services.AddSingleton<IConfigureOptions<EnvironmentManagerOptions>, LocalSettingsOptionsConfigurer>();
+        builder.Services.AddSingleton<IOptionsChangeTokenSource<EnvironmentManagerOptions>, LocalSettingsChangeTokenSource>();
+        builder.Services.AddSingleton<ILocalSettingsStore, NPocoLocalSettingsStore>();
+        builder.Services.AddSingleton<ILocalSettingsService, LocalSettingsService>();
         builder.Services.AddSingleton<UmbfyOptionsOverrideStore<EnvironmentManagerOptions>>();
         builder.Services.AddSingleton<IConfigureOptions<EnvironmentManagerOptions>, EnvironmentManagerOptionsOverrideConfigurer>();
 
@@ -135,6 +144,8 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IEnvironmentDashboardService, EnvironmentDashboardService>();
         builder.Services.AddSingleton<IEnvironmentDiagnosticsService, EnvironmentDiagnosticsService>();
         builder.Services.AddSingleton<IEnvironmentBootstrapService, EnvironmentBootstrapService>();
+        builder.Services.AddSingleton<IEnvironmentPairingService, EnvironmentPairingService>();
+        builder.Services.AddSingleton<IEnvironmentReadinessService, EnvironmentReadinessService>();
 
         // ENV-14 commercial licensing (shared SDK + signed offline licenses). Hub context preferred.
         builder.Services.TryAddSingleton<IUmbfyLicenseContext, FallbackUmbfyLicenseContext>();
@@ -143,7 +154,7 @@ public sealed class EnvironmentManagerComposer : IComposer
             new RsaSignedLicenseValidator(EnvironmentManagerTrustedKeys.Load(
                 EnvironmentManagerTrustedKeys.ShouldTrustTestKey(
                     sp.GetRequiredService<IHostEnvironment>(),
-                    sp.GetRequiredService<IOptions<EnvironmentManagerOptions>>().Value.TrustTestLicenseKey))));
+                    sp.GetRequiredService<IOptionsMonitor<EnvironmentManagerOptions>>().CurrentValue.TrustTestLicenseKey))));
         builder.Services.AddSingleton<IUmbfyEntitlementService, EnvironmentManagerEntitlementService>();
         builder.Services.AddSingleton<IEnvironmentManagerLicenseService, EnvironmentManagerLicenseService>();
 

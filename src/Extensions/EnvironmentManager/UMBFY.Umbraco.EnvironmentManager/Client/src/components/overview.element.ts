@@ -20,6 +20,8 @@ import {
 } from "../ui/status-copy.js";
 import { UMBFY_EM_ENVIRONMENT_FORM_MODAL } from "../modals/environment-form.modal.token.js";
 import { UMBFY_EM_SETUP_WIZARD_MODAL } from "../modals/setup-wizard.modal.token.js";
+import { fetchReadiness, type ReadinessReportDto } from "../api/readiness.api.js";
+import "../ui/readiness-panel.element.js";
 import { UMBFY_EM_ENVIRONMENT_DETAILS_MODAL } from "../modals/environment-details.modal.token.js";
 import { fetchEnvironments, type EnvironmentDto } from "../api/environments.api.js";
 import "../ui/page-header.element.js";
@@ -40,6 +42,8 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
   @state() private _refreshedAt = "";
   @state() private _activeDeployment?: DeploymentDto;
   @state() private _localEnsureError = "";
+  @state() private _readiness?: ReadinessReportDto;
+  @state() private _showReadiness = false;
   @state() private _envById: Record<string, EnvironmentDto> = {};
 
   #abort?: AbortController;
@@ -104,6 +108,7 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       } catch {
         this._envById = {};
       }
+      await this.#loadReadiness(getConfig, this.#abort.signal);
       await this.#refreshActiveTransfer(getConfig, data, this.#abort.signal);
       this.#stopPoll();
       this.#pollTimer = setInterval(() => void this.#pollActiveTransfer(), POLL_MS);
@@ -115,6 +120,15 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       this.#stopPoll();
     } finally {
       this._loading = false;
+    }
+  }
+
+  /** Readiness is advisory: a failure here never breaks the dashboard. */
+  async #loadReadiness(getConfig: () => Promise<OpenApiConfig>, signal?: AbortSignal): Promise<void> {
+    try {
+      this._readiness = await fetchReadiness(getConfig, signal);
+    } catch {
+      this._readiness = undefined;
     }
   }
 
@@ -271,19 +285,43 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                     ? html`<p class="em-warn" role="status">${this._localEnsureError}</p>`
                     : nothing}
 
-                  ${data.setupIncomplete
+                  ${this._readiness && !this._readiness.isReady
                     ? html`
-                        <div class="alert">
-                          <span>${this.localize.term("environmentManager_overviewSetupHint")}</span>
+                        <div class="alert" data-testid="overview-readiness-alert">
+                          <span>${this._readiness.headline}</span>
                           <uui-button
                             look="secondary"
                             compact
-                            label="Open setup"
+                            label="Fix setup"
                             @click=${() => this.#openSetup()}
                           ></uui-button>
+                          <uui-button
+                            look="secondary"
+                            compact
+                            label=${this._showReadiness ? "Hide details" : "Show details"}
+                            @click=${() => (this._showReadiness = !this._showReadiness)}
+                          ></uui-button>
                         </div>
+                        ${this._showReadiness
+                          ? html`<umbfy-em-readiness-panel
+                              .report=${this._readiness}
+                              actionable-only
+                            ></umbfy-em-readiness-panel>`
+                          : nothing}
                       `
-                    : nothing}
+                    : data.setupIncomplete
+                      ? html`
+                          <div class="alert">
+                            <span>${this.localize.term("environmentManager_overviewSetupHint")}</span>
+                            <uui-button
+                              look="secondary"
+                              compact
+                              label="Open setup"
+                              @click=${() => this.#openSetup()}
+                            ></uui-button>
+                          </div>
+                        `
+                      : nothing}
 
                   <div class="metrics" data-testid="overview-metrics">
                     <umbfy-em-metric-card

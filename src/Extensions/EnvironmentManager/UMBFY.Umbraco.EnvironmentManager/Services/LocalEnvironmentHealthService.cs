@@ -13,14 +13,14 @@ namespace UMBFY.Umbraco.EnvironmentManager.Services;
 /// <summary>Builds safe local health and identity payloads for the remote protocol API.</summary>
 public sealed class LocalEnvironmentHealthService
 {
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly IUmbracoVersion _umbracoVersion;
     private readonly IRuntimeState _runtimeState;
     private readonly IScopeProvider _scopeProvider;
     private readonly IEnvironmentManagerModule _module;
 
     public LocalEnvironmentHealthService(
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         IUmbracoVersion umbracoVersion,
         IRuntimeState runtimeState,
         IScopeProvider scopeProvider,
@@ -35,7 +35,7 @@ public sealed class LocalEnvironmentHealthService
 
     public RemoteIdentityPayload GetIdentity()
     {
-        EnvironmentManagerOptions options = _options.Value;
+        EnvironmentManagerOptions options = _options.CurrentValue;
         EnvironmentType type = Enum.TryParse<EnvironmentType>(options.LocalEnvironmentType, true, out var parsed)
             ? parsed
             : EnvironmentType.Custom;
@@ -55,8 +55,8 @@ public sealed class LocalEnvironmentHealthService
         {
             new(
                 "package",
-                _options.Value.Enabled ? HealthState.Healthy : HealthState.Unhealthy,
-                _options.Value.Enabled
+                _options.CurrentValue.Enabled ? HealthState.Healthy : HealthState.Unhealthy,
+                _options.CurrentValue.Enabled
                     ? "Environment Manager package is enabled."
                     : "Environment Manager package is disabled."),
             new(

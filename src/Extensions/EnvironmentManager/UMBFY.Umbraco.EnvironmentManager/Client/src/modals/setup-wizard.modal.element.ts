@@ -2,266 +2,353 @@ import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffic
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
-import { fetchDashboard } from "../api/dashboard.api.js";
-import { ensureLocalEnvironment, fetchEnvironments } from "../api/environments.api.js";
-import { listPromotionRoutes } from "../api/routes.api.js";
+import { ensureLocalEnvironment, fetchEnvironments, type EnvironmentDto } from "../api/environments.api.js";
+import { listPromotionRoutes, type PromotionRouteDto } from "../api/routes.api.js";
 import {
-  getSetup,
-  nextIncompleteStep,
-  saveSetup,
-  SETUP_STEPS,
-  withStepCompleted,
-  type SetupStepName,
-} from "../api/setup.api.js";
-import { UMBFY_EM_ENVIRONMENT_FORM_MODAL } from "./environment-form.modal.token.js";
+  fetchLocalSettings,
+  saveLocalSettings,
+  settingFor,
+  type LocalSettingsDto,
+} from "../api/settings.api.js";
+import { fetchReadiness, type ReadinessReportDto } from "../api/readiness.api.js";
+import { saveSetup, SETUP_STEPS } from "../api/setup.api.js";
+import type { GetConfig } from "../api/request.js";
+import { UMBFY_EM_CONNECT_ENVIRONMENT_MODAL } from "./connect-environment.modal.token.js";
 import { UMBFY_EM_SECTION_PATH } from "../constants.js";
 import type { SetupWizardModalData, SetupWizardModalValue } from "./setup-wizard.modal.token.js";
+import "../ui/readiness-panel.element.js";
 
-const STEP_COPY: Record<SetupStepName, { title: string; detail: string }> = {
-  CurrentEnvironmentIdentified: {
-    title: "1. Current instance",
-    detail: "Identify this Umbraco site as the Local environment.",
-  },
-  RemoteAccessConfigured: {
-    title: "2. Remote access",
-    detail: "Confirm remote mutation stays denied by default and inbound credentials are understood.",
-  },
-  RemoteRegistered: {
-    title: "3. Add remote environment",
-    detail: "Register Staging, Production, or another remote with endpoint and authentication.",
-  },
-  ConnectionTested: {
-    title: "4. Test connection",
-    detail: "Probe a remote environment successfully before promoting schema.",
-  },
-  RoutesDefined: {
-    title: "5. Configure routes",
-    detail: "Define at least one promotion route (source → target).",
-  },
-  InitialSnapshotCaptured: {
-    title: "6. Initial snapshot",
-    detail: "Capture a successful schema snapshot for Local or a remote.",
-  },
-  Completed: {
-    title: "7. Review",
-    detail: "Setup is complete. Use Overview and Sync & Deploy for day-to-day operations.",
-  },
-};
+type StepId = "identify" | "connect" | "verify";
 
+const STEPS: Array<{ id: StepId; title: string; summary: string }> = [
+  {
+    id: "identify",
+    title: "Name this environment",
+    summary: "Give this installation a stable identity and the right type.",
+  },
+  {
+    id: "connect",
+    title: "Connect another environment",
+    summary: "Paste a pairing code, or share one so another site can connect to this one.",
+  },
+  {
+    id: "verify",
+    title: "Check readiness",
+    summary: "Confirm nothing blocks compare → plan → promote.",
+  },
+];
+
+/**
+ * Three-step guided setup. Every step performs the work inline and derives its own completion
+ * from server state — there are no "mark complete" buttons to click, because a checkbox the
+ * user ticks themselves tells nobody whether the environment actually works.
+ */
 @customElement("umbfy-em-setup-wizard-modal")
 export class UmbfyEmSetupWizardModalElement extends UmbModalBaseElement<
   SetupWizardModalData,
   SetupWizardModalValue
 > {
-  @state() private _completed: string[] = [];
-  @state() private _step: SetupStepName = "CurrentEnvironmentIdentified";
+  @state() private _step: StepId = "identify";
   @state() private _loading = true;
   @state() private _busy = false;
   @state() private _error = "";
-  @state() private _derived: string[] = [];
+  @state() private _message = "";
+
+  @state() private _settings?: LocalSettingsDto;
+  @state() private _envs: EnvironmentDto[] = [];
+  @state() private _routes: PromotionRouteDto[] = [];
+  @state() private _readiness?: ReadinessReportDto;
+
+  @state() private _identity = "";
+  @state() private _type = "";
 
   override connectedCallback(): void {
     super.connectedCallback();
-    void this.#load();
+    void this.#load(true);
   }
 
-  async #auth() {
+  async #auth(): Promise<GetConfig> {
     const auth = await this.getContext(UMB_AUTH_CONTEXT);
-    if (!auth) throw new Error("Missing auth context");
+    if (!auth) {
+      throw new Error("Missing auth context");
+    }
+
     return async () => auth.getOpenApiConfiguration();
   }
 
-  async #load(): Promise<void> {
+  async #load(selectStep = false): Promise<void> {
     this._loading = true;
     this._error = "";
     try {
       const getConfig = await this.#auth();
-      const [setup, dashboard, envs, routes] = await Promise.all([
-        getSetup(getConfig),
-        fetchDashboard(getConfig).catch(() => null),
+      const [settings, envs, routes, readiness] = await Promise.all([
+        fetchLocalSettings(getConfig),
         fetchEnvironments(getConfig).catch(() => ({ items: [], total: 0 })),
-        listPromotionRoutes(getConfig).catch(() => []),
+        listPromotionRoutes(getConfig).catch(() => [] as PromotionRouteDto[]),
+        fetchReadiness(getConfig).catch(() => undefined),
       ]);
 
-      const derived: string[] = [];
-      const hasLocal = envs.items.some((e) => e.type.toLowerCase() === "local");
-      if (hasLocal || (dashboard?.environments.items.some((e) => e.isLocalInstance) ?? false)) {
-        derived.push("CurrentEnvironmentIdentified");
-      }
-      if (envs.items.some((e) => e.type.toLowerCase() !== "local")) {
-        derived.push("RemoteRegistered");
-      }
-      if (envs.items.some((e) => e.lastSuccessfulConnectionUtc || /healthy|degraded/i.test(e.connectionStatus))) {
-        derived.push("ConnectionTested");
-      }
-      if (routes.length > 0) {
-        derived.push("RoutesDefined");
-      }
-      if (dashboard?.environments.items.some((e) => e.lastSnapshotUtc)) {
-        derived.push("InitialSnapshotCaptured");
-      }
+      this._settings = settings;
+      this._envs = envs.items;
+      this._routes = routes;
+      this._readiness = readiness;
+      this._identity = settings.localIdentity === "ENV-LOCAL" ? settings.suggestedIdentity : settings.localIdentity;
+      this._type = settings.localEnvironmentType;
 
-      this._derived = derived;
-      const merged = withStepCompleted(
-        [...setup.completedSteps, ...derived] as SetupStepName[],
-        nextIncompleteStep([...setup.completedSteps, ...derived]),
-      );
-      // Keep authoritative store steps + derived hints without auto-writing Completed.
-      this._completed = [...new Set([...setup.completedSteps, ...derived])];
-      this._step = nextIncompleteStep(this._completed);
-      void merged;
-    } catch (e) {
-      this._error = (e as Error).message;
+      if (selectStep) {
+        this._step = this.#firstIncompleteStep();
+      }
+    } catch (error) {
+      this._error = error instanceof Error ? error.message : "Setup state could not be loaded.";
     } finally {
       this._loading = false;
     }
   }
 
-  async #persist(step: SetupStepName): Promise<void> {
+  /** Step completion is derived from server state, never from a stored checkbox. */
+  #isDone(step: StepId): boolean {
+    switch (step) {
+      case "identify":
+        return (
+          !!this._settings &&
+          this._settings.localIdentity !== "ENV-LOCAL" &&
+          this._envs.some((e) => e.type.toLowerCase() === "local")
+        );
+      case "connect":
+        return this._envs.some((e) => e.type.toLowerCase() !== "local") || !!this._settings?.hasInboundKey;
+      case "verify":
+        return this._readiness?.isReady === true;
+      default:
+        return false;
+    }
+  }
+
+  #firstIncompleteStep(): StepId {
+    return STEPS.find((step) => !this.#isDone(step.id))?.id ?? "verify";
+  }
+
+  async #saveIdentity(): Promise<void> {
     this._busy = true;
     this._error = "";
+    this._message = "";
     try {
       const getConfig = await this.#auth();
-      const next = withStepCompleted(this._completed, step);
-      const saved = await saveSetup(getConfig, next);
-      this._completed = saved.completedSteps;
-      this._step = nextIncompleteStep(this._completed);
-    } catch (e) {
-      this._error = (e as Error).message;
-    } finally {
-      this._busy = false;
-    }
-  }
+      const identityEditable = settingFor(this._settings, "LocalIdentity")?.isEditable ?? true;
+      const typeEditable = settingFor(this._settings, "LocalEnvironmentType")?.isEditable ?? true;
 
-  async #ensureLocal(): Promise<void> {
-    this._busy = true;
-    try {
-      const getConfig = await this.#auth();
+      if (identityEditable || typeEditable) {
+        await saveLocalSettings(getConfig, {
+          localIdentity: identityEditable ? this._identity.trim() : undefined,
+          localEnvironmentType: typeEditable ? this._type : undefined,
+        });
+      }
+
+      // Register this installation so it can be a promotion source or target.
       await ensureLocalEnvironment(getConfig);
-      await this.#persist("CurrentEnvironmentIdentified");
+      this._message = "This environment is named and registered.";
       await this.#load();
-    } catch (e) {
-      this._error = (e as Error).message;
+      this._step = "connect";
+    } catch (error) {
+      this._error = error instanceof Error ? error.message : "The identity could not be saved.";
     } finally {
       this._busy = false;
     }
   }
 
-  async #addRemote(): Promise<void> {
+  async #openPairing(mode: "paste" | "share"): Promise<void> {
     try {
-      await umbOpenModal(this, UMBFY_EM_ENVIRONMENT_FORM_MODAL, { data: { mode: "create" } });
-      await this.#persist("RemoteRegistered");
-      await this.#load();
+      await umbOpenModal(this, UMBFY_EM_CONNECT_ENVIRONMENT_MODAL, { data: { mode } });
     } catch {
       /* cancelled */
     }
+
+    await this.#load();
   }
 
-  #isDone(step: SetupStepName): boolean {
-    return this._completed.includes(step) || this._derived.includes(step);
+  async #finish(): Promise<void> {
+    this._busy = true;
+    try {
+      // Keep the legacy step record in sync for installs that read it, then close.
+      const getConfig = await this.#auth();
+      await saveSetup(getConfig, [...SETUP_STEPS]).catch(() => undefined);
+      this.value = { completed: this._readiness?.isReady ?? false };
+      this._submitModal();
+    } finally {
+      this._busy = false;
+    }
   }
 
   override render() {
     return html`
-      <umb-body-layout headline="Environment Manager setup">
+      <umb-body-layout headline="Set up Environment Manager">
         ${this._loading
-          ? html`<p class="muted">Loading setup state…</p>`
+          ? html`<p class="muted">Loading…</p>`
           : html`
-              ${this._error ? html`<p class="error">${this._error}</p>` : nothing}
-              <p class="muted">
-                Steps marked complete from server configuration when possible. Manual confirmation remains available for
-                steps the API cannot infer.
-              </p>
+              ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
+              ${this._message ? html`<p class="ok" role="status">${this._message}</p>` : nothing}
               <ol class="steps">
-                ${SETUP_STEPS.map((step) => {
-                  const copy = STEP_COPY[step];
-                  const done = this.#isDone(step);
-                  const active = this._step === step;
-                  return html`
-                    <li class=${active ? "active" : done ? "done" : ""}>
-                      <button type="button" class="step-btn" @click=${() => (this._step = step)}>
-                        <strong>${copy.title}</strong>
-                        <span>${done ? "Complete" : active ? "Current" : "Pending"}</span>
-                      </button>
-                      ${active
-                        ? html`
-                            <p>${copy.detail}</p>
-                            ${this.#renderActions(step, done)}
-                          `
-                        : nothing}
-                    </li>
-                  `;
-                })}
+                ${STEPS.map((step, index) => this.#renderStep(step, index))}
               </ol>
             `}
         <div slot="actions">
           <uui-button look="secondary" label="Close" @click=${() => this._rejectModal()}></uui-button>
           <uui-button
             look="primary"
-            label="Finish"
-            @click=${() => {
-              this.value = { completed: !this._completed.includes("Completed") ? false : true };
-              this._submitModal();
-            }}
+            label=${this._readiness?.isReady ? "Finish" : "Close and finish later"}
+            ?disabled=${this._busy}
+            @click=${() => this.#finish()}
           ></uui-button>
         </div>
       </umb-body-layout>
     `;
   }
 
-  #renderActions(step: SetupStepName, done: boolean) {
+  #renderStep(step: { id: StepId; title: string; summary: string }, index: number) {
+    const done = this.#isDone(step.id);
+    const active = this._step === step.id;
+
+    return html`
+      <li class=${active ? "active" : done ? "done" : ""} data-step=${step.id}>
+        <button type="button" class="step-head" @click=${() => (this._step = step.id)}>
+          <span class="index">${index + 1}</span>
+          <span class="title">
+            <strong>${step.title}</strong>
+            <span class="muted">${step.summary}</span>
+          </span>
+          <span class="state">${done ? "Done" : active ? "Now" : "To do"}</span>
+        </button>
+        ${active ? html`<div class="body">${this.#renderStepBody(step.id)}</div>` : nothing}
+      </li>
+    `;
+  }
+
+  #renderStepBody(step: StepId) {
     switch (step) {
-      case "CurrentEnvironmentIdentified":
-        return html`
-          <div class="actions">
-            <uui-button look="primary" .disabled=${this._busy} label="Register local instance" @click=${() => this.#ensureLocal()}></uui-button>
-            ${done ? nothing : html`<uui-button look="secondary" .disabled=${this._busy} label="Mark complete" @click=${() => this.#persist(step)}></uui-button>`}
-          </div>
-        `;
-      case "RemoteAccessConfigured":
-        return html`
-          <div class="actions">
-            <uui-button look="primary" .disabled=${this._busy || done} label="Confirm remote access posture" @click=${() => this.#persist(step)}></uui-button>
-          </div>
-        `;
-      case "RemoteRegistered":
-        return html`
-          <div class="actions">
-            <uui-button look="primary" .disabled=${this._busy} label="Add remote environment" @click=${() => this.#addRemote()}></uui-button>
-            <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/environments`} label="Open Environments"></uui-button>
-          </div>
-        `;
-      case "ConnectionTested":
-        return html`
-          <div class="actions">
-            <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/environments`} label="Test in Environments"></uui-button>
-            <uui-button look="secondary" .disabled=${this._busy || done} label="Mark complete" @click=${() => this.#persist(step)}></uui-button>
-          </div>
-        `;
-      case "RoutesDefined":
-        return html`
-          <div class="actions">
-            <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/settings`} label="Open Settings routes"></uui-button>
-            <uui-button look="secondary" .disabled=${this._busy || done} label="Mark complete" @click=${() => this.#persist(step)}></uui-button>
-          </div>
-        `;
-      case "InitialSnapshotCaptured":
-        return html`
-          <div class="actions">
-            <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/environments`} label="Capture snapshot"></uui-button>
-            <uui-button look="secondary" .disabled=${this._busy || done} label="Mark complete" @click=${() => this.#persist(step)}></uui-button>
-          </div>
-        `;
-      case "Completed":
-        return html`
-          <div class="actions">
-            <uui-button look="primary" .disabled=${this._busy} label="Mark setup complete" @click=${() => this.#persist(step)}></uui-button>
-            <uui-button look="secondary" href=${`${UMBFY_EM_SECTION_PATH}/view/overview`} label="Go to Overview"></uui-button>
-          </div>
-        `;
+      case "identify":
+        return this.#renderIdentify();
+      case "connect":
+        return this.#renderConnect();
+      case "verify":
+        return this.#renderVerify();
       default:
         return nothing;
     }
+  }
+
+  #renderIdentify() {
+    const identityPinned = settingFor(this._settings, "LocalIdentity")?.isEditable === false;
+    const typePinned = settingFor(this._settings, "LocalEnvironmentType")?.isEditable === false;
+
+    return html`
+      <p>
+        Peers recognise this installation by its identity — it is never guessed from the URL, and licensing
+        counts logical environments by it. Keep one identity per environment, even behind a load balancer.
+      </p>
+      <label>
+        <span>Identity</span>
+        <uui-input
+          .value=${this._identity}
+          label="Identity"
+          placeholder=${this._settings?.suggestedIdentity ?? ""}
+          ?disabled=${identityPinned}
+          @input=${(e: Event) => (this._identity = (e.target as HTMLInputElement).value)}
+        ></uui-input>
+        ${identityPinned
+          ? html`<span class="muted">Set in appsettings; change it there.</span>`
+          : html`<span class="muted">Suggested: ${this._settings?.suggestedIdentity}</span>`}
+      </label>
+      <label>
+        <span>Environment type</span>
+        <select
+          .value=${this._type}
+          ?disabled=${typePinned}
+          @change=${(e: Event) => (this._type = (e.target as HTMLSelectElement).value)}
+        >
+          ${(this._settings?.environmentTypes ?? []).map(
+            (type) => html`<option value=${type} ?selected=${type === this._type}>${type}</option>`,
+          )}
+        </select>
+        ${typePinned ? html`<span class="muted">Set in appsettings; change it there.</span>` : nothing}
+      </label>
+      <div class="actions">
+        <uui-button
+          look="primary"
+          label=${this._busy ? "Saving…" : "Save and continue"}
+          ?disabled=${this._busy || !this._identity.trim()}
+          @click=${() => this.#saveIdentity()}
+        ></uui-button>
+      </div>
+    `;
+  }
+
+  #renderConnect() {
+    const peers = this._envs.filter((e) => e.type.toLowerCase() !== "local");
+    return html`
+      <p>
+        Environment Manager needs a second environment to compare against. Pairing moves the endpoint,
+        identity, and key in one copy/paste — and tests the connection immediately.
+      </p>
+      <div class="actions">
+        <uui-button
+          look="primary"
+          label="Paste a pairing code"
+          ?disabled=${this._busy}
+          @click=${() => this.#openPairing("paste")}
+        ></uui-button>
+        <uui-button
+          look="secondary"
+          label="Share this environment"
+          ?disabled=${this._busy}
+          @click=${() => this.#openPairing("share")}
+        ></uui-button>
+      </div>
+      ${peers.length > 0
+        ? html`
+            <ul class="peers">
+              ${peers.map(
+                (peer) => html`
+                  <li>
+                    <strong>${peer.name}</strong>
+                    <span class="muted">
+                      ${peer.type} ·
+                      ${peer.lastSuccessfulConnectionUtc
+                        ? `connected ${new Date(peer.lastSuccessfulConnectionUtc).toLocaleString()}`
+                        : "never connected — test it from Environments"}
+                    </span>
+                  </li>
+                `,
+              )}
+            </ul>
+            <p class="muted">
+              ${this._routes.length > 0
+                ? `${this._routes.length} promotion route(s) defined.`
+                : "No promotion route yet — add one in Settings, or tick the route options while pairing."}
+            </p>
+          `
+        : html`<p class="muted">No other environment is connected yet.</p>`}
+      <div class="actions">
+        <uui-button look="secondary" label="Continue" @click=${() => (this._step = "verify")}></uui-button>
+      </div>
+    `;
+  }
+
+  #renderVerify() {
+    return html`
+      <umbfy-em-readiness-panel .report=${this._readiness} actionable-only></umbfy-em-readiness-panel>
+      <div class="actions">
+        <uui-button
+          look="secondary"
+          label="Re-run checks"
+          ?disabled=${this._busy}
+          @click=${() => this.#load()}
+        ></uui-button>
+        <uui-button
+          look="secondary"
+          href=${`${UMBFY_EM_SECTION_PATH}/view/settings`}
+          label="Open Settings"
+        ></uui-button>
+      </div>
+    `;
   }
 
   static override styles = css`
@@ -272,36 +359,120 @@ export class UmbfyEmSetupWizardModalElement extends UmbModalBaseElement<
       display: grid;
       gap: var(--uui-size-space-3);
     }
-    .step-btn {
-      display: flex;
-      justify-content: space-between;
-      width: 100%;
+
+    li {
       border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      overflow: hidden;
+    }
+
+    li.active {
+      border-color: var(--uui-color-current, var(--uui-color-border-emphasis));
+    }
+
+    .step-head {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: var(--uui-size-space-3);
+      width: 100%;
+      border: none;
       background: var(--uui-color-surface);
       color: inherit;
-      border-radius: var(--uui-border-radius);
+      font: inherit;
+      text-align: left;
       padding: var(--uui-size-space-3);
       cursor: pointer;
-      text-align: left;
     }
-    li.done .step-btn {
-      border-color: var(--uui-color-positive, var(--uui-color-border-emphasis));
+
+    .index {
+      width: 1.75rem;
+      height: 1.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--uui-color-border-emphasis);
+      display: inline-grid;
+      place-items: center;
+      font-weight: 650;
     }
-    li.active .step-btn {
-      border-color: var(--uui-color-current, var(--uui-color-border-emphasis));
-      box-shadow: 0 0 0 1px var(--uui-color-current, transparent);
+
+    li.done .index {
+      border-color: var(--uui-color-positive, var(--uui-color-current));
+      color: var(--uui-color-positive, var(--uui-color-current));
     }
+
+    .title {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .state {
+      font-size: var(--uui-type-small-size);
+      color: var(--uui-color-text-alt);
+    }
+
+    .body {
+      display: grid;
+      gap: var(--uui-size-space-3);
+      padding: var(--uui-size-space-4);
+      border-top: 1px solid var(--uui-color-divider-standalone, var(--uui-color-border));
+    }
+
+    .body p {
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    label {
+      display: grid;
+      gap: var(--uui-size-space-1);
+    }
+
+    uui-input,
+    select {
+      width: 100%;
+    }
+
+    select {
+      min-height: 2.5rem;
+      padding: 0.4rem 0.6rem;
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+      color: inherit;
+    }
+
     .actions {
       display: flex;
       flex-wrap: wrap;
       gap: var(--uui-size-space-2);
-      margin: var(--uui-size-space-2) 0 var(--uui-size-space-4);
     }
+
+    .peers {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: var(--uui-size-space-2);
+    }
+
+    .peers li {
+      border: none;
+      display: grid;
+      gap: 2px;
+    }
+
     .muted {
       color: var(--uui-color-text-alt);
+      font-size: var(--uui-type-small-size);
     }
+
     .error {
       color: var(--uui-color-danger);
+    }
+
+    .ok {
+      color: var(--uui-color-positive, var(--uui-color-current));
     }
   `;
 }

@@ -43,6 +43,11 @@ import {
   type RecoveryExecutionDto,
   type RecoveryPlanDto,
 } from "../api/recovery.api.js";
+
+/** Stages of the compare → plan → review → deploy workflow. */
+export type SyncStage = "select" | "compare" | "review" | "deploy";
+
+export type SyncStageDetail = { stage: SyncStage };
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
 
 type StateFilter = "" | "Added" | "Modified" | "Removed" | "Conflict" | "Unchanged" | "Unknown";
@@ -78,6 +83,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   @state() private _deployment: DeploymentDto | null = null;
   @state() private _executing = false;
   @state() private _productionConfirmed = false;
+  private _lastNotifiedStage: SyncStage | "" = "";
   @state() private _verification: VerificationDto | null = null;
   @state() private _verifications: VerificationDto[] = [];
   @state() private _verifying = false;
@@ -599,6 +605,42 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       default:
         return "?";
     }
+  }
+
+  /**
+   * Workflow stage derived from real state, so the Sync & Deploy stepper reflects what the
+   * server has actually accepted rather than a click the user made.
+   */
+  get #stage(): SyncStage {
+    if (this._deployment || this._executing) {
+      return "deploy";
+    }
+
+    if (this._plan) {
+      return "review";
+    }
+
+    if (this._summary) {
+      return "compare";
+    }
+
+    return "select";
+  }
+
+  override updated(): void {
+    const stage = this.#stage;
+    if (stage === this._lastNotifiedStage) {
+      return;
+    }
+
+    this._lastNotifiedStage = stage;
+    this.dispatchEvent(
+      new CustomEvent<SyncStageDetail>("umbfy-em-stage-change", {
+        detail: { stage },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   override render() {

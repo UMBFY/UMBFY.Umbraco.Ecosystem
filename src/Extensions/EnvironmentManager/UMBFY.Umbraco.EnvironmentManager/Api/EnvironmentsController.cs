@@ -30,7 +30,7 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
     private readonly EnvironmentCapabilityCatalog _capabilities;
     private readonly IEnvironmentDiagnosticsService _diagnostics;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
 
     public EnvironmentsController(
         EnvironmentRegistryService environments,
@@ -38,7 +38,7 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
         EnvironmentCapabilityCatalog capabilities,
         IEnvironmentDiagnosticsService diagnostics,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
-        IOptions<EnvironmentManagerOptions> options)
+        IOptionsMonitor<EnvironmentManagerOptions> options)
     {
         _environments = environments;
         _connections = connections;
@@ -293,7 +293,7 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
             return Unauthorized();
         }
 
-        string localIdentity = _options.Value.LocalIdentity;
+        string localIdentity = _options.CurrentValue.LocalIdentity;
         var existing = await _environments.ListAsync(cancellationToken).ConfigureAwait(false);
         ManagedEnvironment? local = existing.FirstOrDefault(e =>
             e.Type == EnvironmentType.Local

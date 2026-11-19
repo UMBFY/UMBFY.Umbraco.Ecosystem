@@ -303,7 +303,7 @@ public sealed partial class EnvironmentManagerLiveValidationService
         string? productId = null,
         DateTimeOffset? expiresUtc = null)
     {
-        string? path = _options.Value.LiveValidation.TestLicensePrivateKeyPath;
+        string? path = _options.CurrentValue.LiveValidation.TestLicensePrivateKeyPath;
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
             return null;
