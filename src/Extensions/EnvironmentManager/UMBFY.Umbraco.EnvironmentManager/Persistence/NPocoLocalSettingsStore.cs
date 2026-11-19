@@ -34,16 +34,31 @@ public sealed class NPocoLocalSettingsStore : ILocalSettingsStore
         try
         {
             using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
-            LocalSettingsDto? dto = scope.Database.SingleOrDefault<LocalSettingsDto>(
-                $"SELECT * FROM {EnvironmentManagerConstants.LocalSettingsTableName} WHERE id = @0",
-                LocalSettingsDto.SingletonId);
+
+            // The options pipeline reads this on first boot, before package migrations have created
+            // the table. Catch inside the scope: letting the exception escape marks the scope faulted
+            // and Umbraco logs it as an error, so a healthy first boot looked broken in the log.
+            LocalSettingsDto? dto;
+            try
+            {
+                dto = scope.Database.SingleOrDefault<LocalSettingsDto>(
+                    $"SELECT * FROM {EnvironmentManagerConstants.LocalSettingsTableName} WHERE id = @0",
+                    LocalSettingsDto.SingletonId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(
+                    ex,
+                    "Environment Manager local settings are not readable yet (table missing before migrations, or a transient database issue); using configuration defaults.");
+                return Task.FromResult(LocalSettings.Empty);
+            }
+
             return Task.FromResult(dto is null ? LocalSettings.Empty : FromDto(dto));
         }
         catch (Exception ex)
         {
-            // Table not created yet (first boot before package migrations) or transient DB issue.
-            // Configuration defaults must still boot the site.
-            _logger.LogDebug(ex, "Environment Manager local settings are not readable yet; using configuration defaults.");
+            // The scope itself could not be created (database unavailable during boot).
+            _logger.LogDebug(ex, "Environment Manager local settings could not be read; using configuration defaults.");
             return Task.FromResult(LocalSettings.Empty);
         }
     }

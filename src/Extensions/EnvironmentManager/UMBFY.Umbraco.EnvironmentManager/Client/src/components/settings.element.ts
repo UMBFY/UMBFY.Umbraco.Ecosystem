@@ -312,8 +312,26 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
               ${this._message ? html`<p class="em-success" role="status">${this._message}</p>` : nothing}
               ${this.#renderIdentity()} ${this.#renderAccess()} ${this.#renderRoutes()}
               ${this.#renderAdvanced()} ${this.#renderReadiness()} ${this.#renderShortcuts()}
+              ${this.#hasChanges ? this.#renderSaveBar() : nothing}
             `}
       </section>
+    `;
+  }
+
+  /**
+   * A field configuration pins renders as the value plus a "Managed in appsettings" chip.
+   * A disabled input showed the value as greyed placeholder text, which read as "empty and
+   * broken" rather than "set elsewhere, on purpose".
+   */
+  #renderPinned(label: string, value: string | null | undefined, key: string) {
+    return html`
+      <div class="field field--pinned">
+        <span class="field-label">${label}</span>
+        <div class="pinned-value">
+          <code>${value || "—"}</code>
+          <span class="chip" title=${`Set in ${this.#sourceLabel(key)}`}>Managed in appsettings</span>
+        </div>
+      </div>
     `;
   }
 
@@ -329,42 +347,47 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
           Licensing counts logical environments by identity, so keep it stable per environment.
         </p>
 
-        <div class="grid">
-          <label>
-            <span>Identity</span>
-            <uui-input
-              .value=${this._draftIdentity}
-              label="Identity"
-              placeholder=${placeholder}
-              ?disabled=${!this.#editable("LocalIdentity")}
-              @input=${(e: Event) => (this._draftIdentity = (e.target as HTMLInputElement).value)}
-            ></uui-input>
-            <span class="hint">
-              From ${this.#sourceLabel("LocalIdentity")}.
-              ${usingPlaceholder && placeholder
-                ? html`<button type="button" class="link" @click=${() => (this._draftIdentity = placeholder)}>
-                    Use ${placeholder}
-                  </button>`
-                : nothing}
-            </span>
-          </label>
+        <div class="grid grid--pairs">
+          ${this.#editable("LocalIdentity")
+            ? html`
+                <label class="field">
+                  <span class="field-label">Identity</span>
+                  <uui-input
+                    .value=${this._draftIdentity}
+                    label="Identity"
+                    placeholder=${placeholder}
+                    @input=${(e: Event) => (this._draftIdentity = (e.target as HTMLInputElement).value)}
+                  ></uui-input>
+                  <span class="hint">
+                    How peers recognise this installation.
+                    ${usingPlaceholder && placeholder
+                      ? html`<button type="button" class="link" @click=${() => (this._draftIdentity = placeholder)}>
+                          Use ${placeholder}
+                        </button>`
+                      : nothing}
+                  </span>
+                </label>
+              `
+            : this.#renderPinned("Identity", settings?.localIdentity, "LocalIdentity")}
+          ${this.#editable("LocalEnvironmentType")
+            ? html`
+                <label class="field">
+                  <span class="field-label">Environment type</span>
+                  <select
+                    .value=${this._draftType}
+                    @change=${(e: Event) => (this._draftType = (e.target as HTMLSelectElement).value)}
+                  >
+                    ${(settings?.environmentTypes ?? []).map(
+                      (type) => html`<option value=${type} ?selected=${type === this._draftType}>${type}</option>`,
+                    )}
+                  </select>
+                  <span class="hint">Production gets stronger acknowledgements and approval gates.</span>
+                </label>
+              `
+            : this.#renderPinned("Environment type", settings?.localEnvironmentType, "LocalEnvironmentType")}
 
-          <label>
-            <span>Environment type</span>
-            <select
-              .value=${this._draftType}
-              ?disabled=${!this.#editable("LocalEnvironmentType")}
-              @change=${(e: Event) => (this._draftType = (e.target as HTMLSelectElement).value)}
-            >
-              ${(settings?.environmentTypes ?? []).map(
-                (type) => html`<option value=${type} ?selected=${type === this._draftType}>${type}</option>`,
-              )}
-            </select>
-            <span class="hint">From ${this.#sourceLabel("LocalEnvironmentType")}.</span>
-          </label>
-
-          <label>
-            <span>Display name (optional)</span>
+          <label class="field">
+            <span class="field-label">Display name <em>optional</em></span>
             <uui-input
               .value=${this._draftDisplayName}
               label="Display name"
@@ -373,23 +396,21 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
             ></uui-input>
             <span class="hint">Shown in this backoffice only.</span>
           </label>
-
-          <label>
-            <span>Node identity (load balanced sites)</span>
-            <uui-input
-              .value=${this._draftNodeIdentity}
-              label="Node identity"
-              placeholder="Auto-detected"
-              ?disabled=${!this.#editable("NodeInstanceIdentity")}
-              @input=${(e: Event) => (this._draftNodeIdentity = (e.target as HTMLInputElement).value)}
-            ></uui-input>
-            <span class="hint">
-              Leave empty to use the hosting platform's instance id. From ${this.#sourceLabel("NodeInstanceIdentity")}.
-            </span>
-          </label>
+          ${this.#editable("NodeInstanceIdentity")
+            ? html`
+                <label class="field">
+                  <span class="field-label">Node identity <em>load balanced sites</em></span>
+                  <uui-input
+                    .value=${this._draftNodeIdentity}
+                    label="Node identity"
+                    placeholder="Auto-detected"
+                    @input=${(e: Event) => (this._draftNodeIdentity = (e.target as HTMLInputElement).value)}
+                  ></uui-input>
+                  <span class="hint">Leave empty to use the hosting platform's instance id.</span>
+                </label>
+              `
+            : this.#renderPinned("Node identity", settings?.nodeInstanceIdentity, "NodeInstanceIdentity")}
         </div>
-
-        ${this.#renderSaveBar()}
       </uui-box>
     `;
   }
@@ -586,14 +607,17 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
           </span>
         </label>
 
-        ${this.#renderSaveBar()}
       </uui-box>
     `;
   }
 
   #renderSaveBar() {
+    const count = Object.keys(this.#buildPatch()).length;
     return html`
-      <div class="save-bar">
+      <div class="save-bar" role="region" aria-label="Unsaved changes">
+        <span class="save-bar-summary">
+          ${count} unsaved change${count === 1 ? "" : "s"} on this page
+        </span>
         <uui-button
           look="primary"
           label=${this._busy ? "Saving…" : "Save changes"}
@@ -666,6 +690,58 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
         gap: var(--uui-size-space-4);
+      }
+
+      /* Two columns maximum: four fields across a wide monitor put a label and its
+         field a screen apart and read as one undifferentiated row. */
+      .grid--pairs {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+        max-width: 760px;
+        column-gap: var(--uui-size-space-6, 24px);
+        row-gap: var(--uui-size-space-5, 18px);
+      }
+
+      .field {
+        display: grid;
+        gap: var(--uui-size-space-1);
+        align-content: start;
+        min-width: 0;
+      }
+
+      .field-label {
+        font-weight: 600;
+      }
+
+      .field-label em {
+        font-style: normal;
+        font-weight: 400;
+        color: var(--uui-color-text-alt);
+      }
+
+      .pinned-value {
+        display: flex;
+        align-items: center;
+        gap: var(--uui-size-space-2);
+        flex-wrap: wrap;
+        min-height: 2.5rem;
+      }
+
+      .pinned-value code {
+        font-family: var(--uui-font-family-monospace, monospace);
+        background: var(--uui-color-surface-alt, transparent);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        padding: 0.3rem 0.5rem;
+        word-break: break-all;
+      }
+
+      .chip {
+        font-size: var(--uui-type-small-size);
+        color: var(--uui-color-text-alt);
+        border: 1px solid var(--uui-color-border);
+        border-radius: 999px;
+        padding: 0.1rem 0.6rem;
+        white-space: nowrap;
       }
 
       label {
@@ -763,12 +839,26 @@ export class UmbfyEnvironmentManagerSettingsElement extends UmbLitElement {
         flex-wrap: wrap;
       }
 
+      /* One bar for the whole page, pinned so it is reachable from any section. */
       .save-bar {
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
         display: flex;
         align-items: center;
         flex-wrap: wrap;
         gap: var(--uui-size-space-3);
-        margin-top: var(--uui-size-space-4);
+        margin-top: var(--uui-size-space-2);
+        padding: var(--uui-size-space-3) var(--uui-size-space-4);
+        background: var(--uui-color-surface);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.08);
+      }
+
+      .save-bar-summary {
+        font-weight: 600;
+        margin-right: auto;
       }
 
       umbfy-em-readiness-panel {

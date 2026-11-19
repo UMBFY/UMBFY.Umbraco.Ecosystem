@@ -66,16 +66,29 @@ export class UmbfyEmMetricCardElement extends UmbLitElement {
       border-color: color-mix(in srgb, var(--uui-color-warning) 45%, var(--uui-color-border));
     }
 
+    /*
+     * The glyph used --uui-color-current at 12% alpha. In the Umbraco theme that is a pale
+     * accent, so on a white card the icon read as a rendering artefact rather than an icon.
+     * Neutral chip, full-strength glyph; the accent is kept for the warning state only.
+     */
     .icon-wrap {
-      width: 1.75rem;
-      height: 1.75rem;
+      width: 2rem;
+      height: 2rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       border-radius: var(--uui-border-radius);
-      background: color-mix(in srgb, var(--uui-color-current, #3544b1) 12%, transparent);
-      color: var(--uui-color-current, #3544b1);
-      margin-bottom: 0.15rem;
+      background: var(--uui-color-surface-alt, #f3f3f5);
+      border: 1px solid var(--uui-color-border);
+      color: var(--uui-color-text);
+      font-size: 1rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .card[data-warn="true"] .icon-wrap {
+      background: color-mix(in srgb, var(--uui-color-warning) 18%, transparent);
+      border-color: color-mix(in srgb, var(--uui-color-warning) 45%, var(--uui-color-border));
+      color: var(--uui-color-warning-standalone, var(--uui-color-text));
     }
 
     .label {
