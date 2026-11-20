@@ -49,7 +49,13 @@ Registration is not a grant to run unattended jobs; `.umbfy/project.json` delibe
 
 ## Step 3: Explicitly authorise one governed run
 
-After review of the preview, task #341 and private identity configuration, the **owner** may use the Engineering CLI's `agent auto start --once --identity-config <private-path>` command to authorise and execute one cycle. Review exact CLI help and `agent auto doctor` first. This action can register/enable automation as documented by Engineering; it is not part of this PR and must be initiated deliberately on the configured Windows host.
+After reviewing the preview, task #341 and private identity configuration, the **owner** should prefer a **targeted, governed** execution from the authorised checkout:
+
+```powershell
+umbfy run 341 --source github
+```
+
+Confirm the installed CLI supports this syntax with `umbfy help` and that its runtime, GitHub identity and validation gates are configured first. This avoids accidentally selecting an unrelated Ready issue. If instead choosing unattended selection, `umbfy agent auto start --once --identity-config <private-path>` can register/enable automation as documented by Engineering; first inspect the entire eligible queue and explicitly approve that wider action. Neither command is run by this PR.
 
 Expected lifecycle: GitHub Ready issue → isolated task checkout → `new-package` generator → client and .NET builds/tests on 17 and 18 → architecture/QA review → draft PR to `develop` → immutable head CI evidence → **human merge**. Any missing toolchain, denied access, bad branch, malformed task or skipped gate is a blocker; no optimistic success status.
 
