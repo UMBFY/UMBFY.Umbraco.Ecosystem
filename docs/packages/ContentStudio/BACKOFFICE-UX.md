@@ -1,0 +1,100 @@
+# ContentStudio backoffice UX and wireframes
+
+**Status:** Proposed interaction contract. Follow Umbraco's current backoffice extension points and Hub conventions; do not replace native Content or Media sections. Ship Lit/TypeScript/Vite, accessible keyboard-first UI, responsive layouts and no external calls on front-end render.
+
+## Navigation
+
+```mermaid
+flowchart TD
+  Hub["UMBFY backoffice section"] --> Overview["ContentStudio overview"]
+  Overview --> Pages["All pages inventory"]
+  Overview --> Queue["Review queue and jobs"]
+  Overview --> Settings["Rules, roles and integrations"]
+  Pages --> Workspace["Individual page workspace"]
+  Queue --> Workspace
+  Overview --> Insights["Search insights, later release"]
+```
+
+The editor always sees the selected **site root, culture, scope (draft/published), last scan time and permission-filtered count**. A page can be opened from the inventory or via a context action on native Umbraco content. ContentStudio enhances, never forks, the core document editing experience.
+
+## Screen A — All pages
+
+| Region | Contents and interactions |
+| --- | --- |
+| Header | ContentStudio · site picker · culture · Draft/Published toggle · latest scan · Scan now (permission-gated) |
+| Summary cards | Assessed pages, coverage %, content score, SEO readiness score, critical issues and open proposals; show denominator |
+| Filter bar | Search by title/path; document type, score band, issue type, owner, update date, indexability, culture and status |
+| Inventory | Page title/path, status, current version, quality score, SEO score, top issue, review state, last audit |
+| Row actions | Open workspace, view issues, create proposal (if authorised), navigate to Umbraco editor |
+| Bulk action | Estimate/scope first, then queue **draft proposals only**; bounded batch sizes and cancel |
+
+Illustrative inventory rows (these numbers are fictitious layout placeholders):
+
+| Page | Quality | SEO | Top issue | Review |
+| --- | ---: | ---: | --- | --- |
+| `/services` | 81 | 62 | Missing SEO title | No proposal |
+| `/about` | 74 | 76 | Image alternative text | Draft ready |
+| `/contact` | 92 | 89 | No major issue | Applied |
+
+The actual screen must include sample size, exclusion reasons and the rule-version label so a score cannot imply certainty without evidence.
+
+## Screen B — Individual page workspace
+
+The page workspace has three persistent zones on desktop, stacked on small screens:
+
+| Left: context | Centre: evaluation / review | Right: action |
+| --- | --- | --- |
+| Page tree breadcrumb, document type, culture, draft/published version, owner, template and block outline | Tabs: **Health**, **SEO**, **Content & Block Grid**, **Media**, **History**; each issue shows rule, field/block and evidence | Suggested fix, edit brief, dry-run/preview, cost estimate, proposal status, Accept / Reject, Navigate to native editor |
+
+Detailed interactions:
+
+- **Health:** explainable dimension scores and pass/warn/fail/unknown evidence. Each row links to the corresponding field or block; no abstract numerical grades alone.
+- **SEO:** preview proposed SERP title/description as *illustration* only, canonical/indexability signals, missing metadata and internal linking checks. Do not claim how a search engine will render or rank the snippet.
+- **Block Grid:** visual outline of actual allowed block aliases and areas. The recommendation explains *why* a hero/features/FAQ layout matches the brief, required fields and what could not be generated. Existing blocks remain untouched unless explicitly selected.
+- **Media:** current assets, missing or weak alternative text, aspect ratio and source/usage-rights evidence. Generate suggested assets only after consent, budget and rights checks in a later phase.
+- **History:** score-version changes, proposal versions, reviewer identity/time, apply/save and authorised revert attempt.
+
+## Screen C — Review a proposal
+
+```mermaid
+stateDiagram-v2
+  [*] --> ReadyForReview
+  ReadyForReview --> PartiallyAccepted: "Select some items"
+  ReadyForReview --> Rejected: "Reject all"
+  ReadyForReview --> Stale: "Content version changed"
+  PartiallyAccepted --> Applied: "Validate and save draft"
+  ReadyForReview --> Applied: "Accept and save draft"
+  PartiallyAccepted --> Stale: "Content version changed"
+  Stale --> ReadyForReview: "Regenerate and review"
+  Applied --> [*]
+  Rejected --> [*]
+```
+
+Each review row includes: field/block path and alias, **before/after** diff, change rationale, constraints, source provenance, score change estimate and a checkbox; unsupported items cannot be accepted. For generated media, show thumbnail, licence/rights status and explicit upload confirmation. A final confirmation displays page/culture/version and states **Save draft only — not publish**. If version/permission/allowed Block Grid configuration changed, stop and display precise conflict reasons. Accessible controls must not encode acceptance only by colour. A user may discard a proposal without modifying the page.
+
+## Screen D — Settings, roles and jobs
+
+Proposed backoffice permissions are granular:
+
+| Role/capability | Inventory and score | Draft proposals | Review / apply | Manage keys/rules |
+| --- | --- | --- | --- | --- |
+| Site viewer | In authorised subtree | No | No | No |
+| Content author | Yes | Yes in allowed subtree | No unless explicitly granted | No |
+| Content reviewer | Yes | Optional | Yes in allowed subtree, drafts only | No |
+| Site administrator | Yes | Yes | Yes with normal Umbraco permission checks | Yes |
+
+Default deny applies to unknown roles. Authorisation must check both ContentStudio capability and native content node/start-node/culture permissions, **including for read-only score/search APIs**. Server-side queries are paged and filtered before response serialization.
+
+Settings sections: score rubric and site exclusions (versioned), package licences/capabilities, provider configuration (write-only masked secrets and key-ring health), budget and concurrency limits, retention, policy for transmitting content, logs/jobs, and optional analytics consent/connectors. The job centre shows pending/running/completed/failed/cancelled, estimate vs actual cost, affected pages and actionable errors, without leaking credentials or private prompts.
+
+## Screen E — Insights (future phase)
+
+Opt-in aggregated landing-page dashboard: search impressions, clicks, CTR, query/category where provider permits, average search position as a provider-specific metric, sessions and conversions where the customer connects a compatible analytics source. Filter by page, date, country/device where data exists and privacy policy permits; show connector last refresh and sampling/threshold gaps. Explain difference between **content readiness score** and **measured traffic**. Do not offer a “who searched” individual identity panel; analytics connectors generally do not provide that identity and privacy rules can prohibit collecting it.
+
+## UX acceptance rules
+
+- All list states: loading, empty, stale cache, permission denied, unsupported property and partial scan failure.
+- Keyboard access, focus management, visible labels, screen-reader status for asynchronous operations, contrast and reduced motion.
+- A draft proposal is useful without a configured provider (manual fixes and rule-based guidance still work).
+- Optimistic concurrency never silently overwrites editors working in native Umbraco.
+- Site-wide actions always display scope and count and require confirmation; there is no “publish all generated pages” action.

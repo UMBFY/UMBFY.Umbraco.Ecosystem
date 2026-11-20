@@ -77,7 +77,7 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
 | --- | --- |
 | `umbfy-architecture` | Where code belongs, cross-project changes |
 | `pkg-hub`, `pkg-shared`, `pkg-starterkit`, `pkg-environment-manager`, `pkg-content-guard`, `pkg-collaboration`, `pkg-media-order` | Working inside that package: structure, invariants, tests |
-| `new-package` | Starting a new package/product to the same standard |
+| `pkg-content-studio` | ContentStudio schema inventory, scoring, proposals, Block Grid and backoffice implementation |\n| `content-studio-qa` | ContentStudio security, schema, UX and dual-channel QA |\n| `content-studio-delivery` | Ready-issue selection, bounded agent implementation and draft-PR handoff |\n| `new-package` | Starting a new package/product to the same standard |
 | `umbfy-review` | Reviewing any change or PR against `REVIEW.md` |
 | `starterkit-component` | Adding a Block Grid component or aligning one with the others (full checklist) |
 | `starterkit-schema` | Any Starter Kit document/element/data type or composition change; upgrade safety |
@@ -97,7 +97,7 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
   [THEME-DESIGNER](docs/packages/StarterKit/THEME-DESIGNER.md); one doc per component family.
 - Each package's `README.md` and `CHANGELOG.md` (what shipped when).
 
-## Current state (verify before relying on it; update when it changes)
+- ContentStudio (proposed independent package): [architecture and delivery plan](docs/packages/ContentStudio/README.md); no runtime package scaffold yet; ADR-0018 is still Proposed.\n\n## Current state (verify before relying on it; update when it changes)
 
 - Starter Kit is at `0.103.0` (Getting Started checklist + Help), not yet published to nuget.org; integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
 - Hub `1.0.0` is a dependency of every package; Shared `[1.1.0,2.0.0)`.
