@@ -14,15 +14,25 @@ permissions:
 
 jobs:
   ui-smoke:
-    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    if: >
+      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Windows, umbfy-ci]
     timeout-minutes: 120
     defaults:
       run:
         shell: pwsh
+    env:
+      DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet
+      DOTNET_ROOT: ${{ runner.temp }}\dotnet
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
       - name: Prepare evidence directory
         run: |
           $evidence = Join-Path $env:RUNNER_TEMP "umbfy-evidence-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)-ui"

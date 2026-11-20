@@ -24,7 +24,14 @@ try {
         $name = [IO.Path]::GetFileNameWithoutExtension($project)
         $log = Join-Path $logs "$name.log"
         $arguments = @('test', $project, '-c', 'Release', '--logger', "trx;LogFileName=$name.trx", '--results-directory', $results)
-        if ($FullSolution) { $arguments += @('--filter', 'FullyQualifiedName!~SqlServerPersistenceTests') }
+        # Redis/SQL Server suites need Docker services: — excluded on Windows self-hosted (MADNATX).
+        # Those suites run on ubuntu-latest jobs (ci-redis / ecosystem-sqlserver).
+        if ($FullSolution) {
+            $arguments += @(
+                '--filter',
+                'FullyQualifiedName!~SqlServerPersistenceTests&FullyQualifiedName!~RedisPresenceStoreTests&FullyQualifiedName!~DistributedPresenceIntegrationTests&FullyQualifiedName!~ProductionHardening'
+            )
+        }
         & dotnet @arguments 2>&1 | Tee-Object -FilePath $log | Out-Host
         if ($LASTEXITCODE -ne 0) { $exitCode = $LASTEXITCODE }
     }

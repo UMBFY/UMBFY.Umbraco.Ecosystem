@@ -17,8 +17,11 @@ concurrency:
 
 jobs:
   baseline:
-    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
-    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    if: >
+      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Windows, umbfy-ci]
     timeout-minutes: 30
     defaults:
       run:

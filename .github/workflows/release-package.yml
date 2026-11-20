@@ -23,6 +23,8 @@ env:
   NUGET_ORG_USERNAME: krishparmar
 
 jobs:
+  # Kept on ubuntu-latest: Redis services: + Linux bash tag parsing + NuGet OIDC publish path.
+  # MADNATX Windows self-hosted cannot run GitHub Actions Docker services:.
   release:
     runs-on: ubuntu-latest
     services:
