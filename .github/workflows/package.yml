@@ -14,9 +14,18 @@ on:
 
 jobs:
   package:
-    runs-on: ubuntu-latest
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: [self-hosted, Windows, umbfy-ci]
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet
+      DOTNET_ROOT: ${{ runner.temp }}\dotnet
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -30,11 +39,11 @@ jobs:
       - run: npm ci
       - name: Pack extension
         run: |
-          if [ -n "${{ inputs.version }}" ]; then
+          if (-not [string]::IsNullOrWhiteSpace('${{ inputs.version }}')) {
             pwsh ./scripts/Pack-Extension.ps1 -Name ${{ inputs.extension }} -Version ${{ inputs.version }}
-          else
+          } else {
             pwsh ./scripts/Pack-Extension.ps1 -Name ${{ inputs.extension }}
-          fi
+          }
       - run: pwsh ./scripts/Validate-Package.ps1 -Name ${{ inputs.extension }}
 
       - uses: actions/upload-artifact@v4

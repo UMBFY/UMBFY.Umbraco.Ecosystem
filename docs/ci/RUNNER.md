@@ -59,4 +59,4 @@ Do not disable the firewall, TLS validation or Windows security. Do not forward 
 
 ## Queued or offline jobs
 
-Run `scripts/ci/Invoke-RunnerTroubleshooting.ps1`. A queued job waits until this runner is Idle and the job labels match `self-hosted`, `Windows`, `X64` and `umbfy-ci`. Confirm the runner group includes this repository. Inspect `_diag` locally and redact tokens before sharing. Do not restart unrelated services or kill unrelated `dotnet` processes.
+Run `scripts/ci/Invoke-RunnerTroubleshooting.ps1`. A queued job waits until this runner is Idle and the job labels match `self-hosted`, `Windows` and `umbfy-ci` (MADNATX / org customer runner). Confirm the runner group includes this repository. Inspect `_diag` locally and redact tokens before sharing. Do not restart unrelated services or kill unrelated `dotnet` processes.
