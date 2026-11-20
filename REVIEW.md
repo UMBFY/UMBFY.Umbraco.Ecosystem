@@ -64,3 +64,15 @@ Style preferences that are not listed here are suggestions, never blockers.
 - **R-HYG-1** No unrelated changes: `global.json` overrides, regenerated architecture schema JSON, build-generated views, lock-file drift.
 - **R-HYG-2** No AI model names in code, commits, PRs or docs.
 - **R-HYG-3** Comments explain why, match the surrounding density, and don't narrate the change.
+
+## ContentStudio proposal and content integrity (Blocker for writes / Major for explainability)
+
+- **R-CS-1 (Blocker)** Scoring, scans and proposal generation never modify content; applying any proposal requires explicit human approval of the selected fields/blocks, current write permission and draft-only save. No automatic publication.
+- **R-CS-2 (Blocker)** Generated values and complete Block Grid graphs are validated against the live document/editor/data type configuration; unsupported editors/areas are rejected or skipped without guessed serialization.
+- **R-CS-3 (Blocker)** Proposal apply checks site root, content start-node scope, culture/segment, content version and current block keys. Conflicts fail without overwriting newer edits; revert is permissioned and conflict-aware.
+- **R-CS-4 (Blocker)** Provider credentials are customer-owned and protected; untrusted content/provider output cannot override instructions, authorisation or safety policy. No secrets or private contexts in diagnostics/analytics.
+- **R-CS-5 (Major)** Every score is rule-versioned, evidence-backed and distinguishes not-applicable, unknown and permission-denied from failing; page and site aggregate coverage is disclosed.
+- **R-CS-6 (Major)** Optional analytics are explicitly consented, aggregated and permission-scoped; no invented individual searcher identity or false ranking claims.
+- **R-CS-7 (Major)** Bulk/background work is cost-bounded, cancellable, multi-node safe and idempotent, and preserves normal content rendering when connectors fail.
+
+For detailed cases use [`docs/packages/ContentStudio/QA-TEST-PLAN.md`](docs/packages/ContentStudio/QA-TEST-PLAN.md). These rules apply when ContentStudio is implemented; the planning documents alone do not claim runtime enforcement.

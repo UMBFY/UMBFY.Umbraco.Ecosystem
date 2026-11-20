@@ -24,6 +24,10 @@ Every UMBFY package depends on Hub, so installing any of them installs Hub — r
 These pages are the authored source for the consumer-facing getting-started content; publishing them to
 docs.umbfy.com is a separate step in [UMBFY-Packages](https://github.com/UMBFY/UMBFY-Packages).
 
+## Planned packages (not published)
+
+- **ContentStudio** (`UMBFY.Umbraco.ContentStudio`) — [architecture, backoffice wireframes, delivery and QA plan](ContentStudio/README.md). Independent Umbraco 17/18 package; **design only**, no source package, NuGet release or Marketplace listing yet. See [ADR-0018](../architecture/adr/0018-content-generation-schema-driven-byok.md) (Proposed).
+
 ## Packages
 
 | Package | NuGet | Marketplace title | Source | Public docs | NuGet README source |
