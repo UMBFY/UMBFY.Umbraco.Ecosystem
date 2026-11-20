@@ -76,7 +76,25 @@ public static class BootstrapOperatorSeeder
             UpdatedUtc = now,
         });
 
-        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException)
+        {
+            // Two instances starting against the same fresh database both pass the empty-table check
+            // above; the unique index on Email lets exactly one insert win. The loser must not fail
+            // startup over a row that now exists, so drop its pending insert and re-check.
+            db.ChangeTracker.Clear();
+            if (await db.UmbfyOperators.AnyAsync(cancellationToken).ConfigureAwait(false))
+            {
+                logger?.LogInformation(
+                    "Bootstrap operator already provisioned by another instance; nothing to do.");
+                return BootstrapOperatorResult.SkippedOperatorsExist;
+            }
+
+            throw;
+        }
 
         // Never log the password or the hash.
         logger?.LogWarning(

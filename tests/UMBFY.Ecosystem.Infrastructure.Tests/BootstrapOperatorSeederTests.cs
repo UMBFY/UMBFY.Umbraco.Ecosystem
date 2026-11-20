@@ -109,6 +109,28 @@ public sealed class BootstrapOperatorSeederTests : IAsyncLifetime
         Assert.Equal(OperatorRole.ReadOnly, only.Role);
     }
 
+    [Fact]
+    public async Task ConcurrentSeed_LosesRaceGracefully_WithoutFailingStartup()
+    {
+        // Simulates a second instance that passed the empty-table check before the first one
+        // committed: the unique index on Email rejects its insert, and it must not throw.
+        var options = new EcosystemAdminOptions
+        {
+            BootstrapOperatorEmail = "ops@umbfy.com",
+            BootstrapOperatorPassword = ValidPassword,
+        };
+
+        await using var other = new EcosystemDbContext(
+            new DbContextOptionsBuilder<EcosystemDbContext>().UseSqlite(_connection!).Options);
+
+        Task<BootstrapOperatorResult> first = BootstrapOperatorSeeder.SeedAsync(_db!, _hasher, options);
+        Task<BootstrapOperatorResult> second = BootstrapOperatorSeeder.SeedAsync(other, _hasher, options);
+        BootstrapOperatorResult[] results = await Task.WhenAll(first, second);
+
+        Assert.Contains(BootstrapOperatorResult.Created, results);
+        Assert.Equal(1, await _db!.UmbfyOperators.CountAsync());
+    }
+
     [Theory]
     [InlineData("ops@umbfy.com", "short")]
     [InlineData("not-an-email", ValidPassword)]
