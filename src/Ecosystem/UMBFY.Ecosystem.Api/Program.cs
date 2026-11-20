@@ -406,6 +406,22 @@ using (IServiceScope scope = app.Services.CreateScope())
             .SeedAsync(db, hasher, loggerFactory.CreateLogger("AdminOperatorSeeder"))
             .ConfigureAwait(false);
     }
+
+    // Production bootstrap: the demo operator seeder never runs outside Development, and operator
+    // creation otherwise requires an authenticated SuperAdmin, so a fresh Production database has no
+    // way into the Admin portal. This provisions the first operator from configuration and refuses
+    // to write once any operator exists.
+    {
+        ICredentialHasher hasher = scope.ServiceProvider.GetRequiredService<ICredentialHasher>();
+        ILoggerFactory loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
+        await BootstrapOperatorSeeder
+            .SeedAsync(
+                db,
+                hasher,
+                runtimeAdmin,
+                loggerFactory.CreateLogger("BootstrapOperatorSeeder"))
+            .ConfigureAwait(false);
+    }
 }
 
 app.UseRateLimiter();
