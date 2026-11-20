@@ -13,6 +13,7 @@
 | [DELIVERY-PLAN.md](DELIVERY-PLAN.md) | Progressive milestones, dependencies, release gates and deferred scope |
 | [ISSUE-BACKLOG.md](ISSUE-BACKLOG.md) | Small, agent-ready tasks with acceptance tests and prerequisites |
 | [QA-TEST-PLAN.md](QA-TEST-PLAN.md) | Quality matrix, adversarial cases, evidence and release acceptance |
+| [ENGINEERING-RUNBOOK.md](ENGINEERING-RUNBOOK.md) | Current CLI onboarding, issue handoff, independent CI and guarded execution |
 
 ## Non-negotiable product posture
 
