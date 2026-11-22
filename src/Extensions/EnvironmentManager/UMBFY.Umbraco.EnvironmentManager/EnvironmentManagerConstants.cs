@@ -5,6 +5,14 @@ public static class EnvironmentManagerConstants
     public const string PackageId = "UMBFY.Umbraco.EnvironmentManager";
     public const string PackageTitle = "UMBFY Environment Manager";
     public const string AliasPrefix = "UMBFY.EnvironmentManager.";
+
+    /// <summary>
+    /// Backoffice section alias. Must stay identical to <c>UMBFY_ENVIRONMENT_MANAGER_SECTION_ALIAS</c> in
+    /// <c>Client/src/constants.ts</c>: the manifest declares the section, and this grants a user group access to it.
+    /// A mismatch leaves the section registered but invisible.
+    /// </summary>
+    public const string SectionAlias = AliasPrefix + "Section";
+
     public const string StaticAssetsPath = "/App_Plugins/UMBFY.EnvironmentManager/";
     public const string OptionsSectionName = "UMBFY:EnvironmentManager";
     public const string EnvironmentsTableName = "umbfyEnvironmentManagerEnvironments";

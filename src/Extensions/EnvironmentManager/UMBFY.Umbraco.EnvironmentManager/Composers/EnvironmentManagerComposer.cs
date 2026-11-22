@@ -33,6 +33,7 @@ using UMBFY.Umbraco.Shared.Configuration;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Composers;
 
@@ -188,6 +189,12 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<ISnapshotCollector, DomainSnapshotCollector>();
         builder.Services.AddSingleton<ISnapshotCaptureService, SnapshotCaptureService>();
         builder.Services.AddSingleton<IEnvironmentManagerLiveValidationService, EnvironmentManagerLiveValidationService>();
+
+        // A section manifest declares the section; a user only sees it once their group is allowed it.
+        // Without this the section is registered and served but invisible to everyone, including the administrator.
+        builder.AddNotificationAsyncHandler<
+            UmbracoApplicationStartedNotification,
+            EnvironmentManagerSectionAccessHandler>();
 
         builder.Services
             .AddHttpClient(HttpRemoteEnvironmentClient.HttpClientName)
