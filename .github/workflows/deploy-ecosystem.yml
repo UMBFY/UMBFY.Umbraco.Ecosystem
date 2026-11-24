@@ -1,0 +1,171 @@
+name: Deploy Ecosystem (IIS)
+
+# Deploys the three Ecosystem hosts to the shared MyASP.NET IIS plan:
+#
+#   api.umbfy.com     UMBFY.Ecosystem.Api     owns the database, runs migrations at startup
+#   portal.umbfy.com  UMBFY.Ecosystem.Portal  thin UI, calls the API
+#   ops.umbfy.com     UMBFY.Ecosystem.Admin   thin UI, calls the API
+#
+# See docs/ecosystem/PRODUCTION-DEPLOYMENT-IIS.md for the server-side half: sub sites (not domain
+# pointers), the Cloudflare Origin Certificate, the one-time appsettings on each site, and the
+# bootstrap operator.
+#
+# Manual only on purpose. This touches a live billing control plane, and the first runs want a
+# person watching. Add a push trigger once it has proven itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      aspnetcore_environment:
+        description: >-
+          Staging until live Stripe keys exist (Production rejects Commerce:Provider=Test and the
+          API will not start). Requires appsettings.Staging.json to exist on each site.
+        required: true
+        type: choice
+        options: [Staging, Production]
+        default: Staging
+      hosts:
+        description: Which hosts to deploy
+        required: true
+        type: choice
+        options: [all, api, portal, admin]
+        default: all
+
+permissions:
+  contents: read
+
+# One deploy at a time. Two concurrent syncs to the same IIS site corrupt each other, and the API
+# runs migrations at startup.
+concurrency:
+  group: umbfy-ecosystem-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.hosts }} as ${{ inputs.aspnetcore_environment }}
+    # Persistent self-hosted runners are same-repo only.
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: [self-hosted, Windows, umbfy-ci]
+    timeout-minutes: 60
+    environment: ecosystem
+    defaults:
+      run:
+        # Windows PowerShell, not pwsh. PowerShell 7 is not guaranteed on this runner — the website
+        # deploy failed with "pwsh: command not found" on the same hardware — and nothing here needs
+        # it. Both scripts this workflow calls are 5.1 compatible. Do not "modernise" this to pwsh
+        # without first confirming pwsh is installed on the runner.
+        shell: powershell
+    env:
+      DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet
+      DOTNET_ROOT: ${{ runner.temp }}\dotnet
+      DOTNET_NOLOGO: 'true'
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Check deploy configuration
+        env:
+          MSDEPLOY_URL: ${{ secrets.MSDEPLOY_URL }}
+          MSDEPLOY_USERNAME: ${{ secrets.MSDEPLOY_USERNAME }}
+          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD }}
+          SITE_API: ${{ secrets.MSDEPLOY_SITE_API }}
+          SITE_PORTAL: ${{ secrets.MSDEPLOY_SITE_PORTAL }}
+          SITE_ADMIN: ${{ secrets.MSDEPLOY_SITE_ADMIN }}
+        run: |
+          $missing = @()
+          foreach ($name in 'MSDEPLOY_URL','MSDEPLOY_USERNAME','MSDEPLOY_PASSWORD') {
+            if ([string]::IsNullOrWhiteSpace((Get-Item "env:$name" -ErrorAction SilentlyContinue).Value)) {
+              $missing += $name
+            }
+          }
+          $want = '${{ inputs.hosts }}'
+          if ($want -in @('all','api')    -and [string]::IsNullOrWhiteSpace($env:SITE_API))    { $missing += 'MSDEPLOY_SITE_API' }
+          if ($want -in @('all','portal') -and [string]::IsNullOrWhiteSpace($env:SITE_PORTAL)) { $missing += 'MSDEPLOY_SITE_PORTAL' }
+          if ($want -in @('all','admin')  -and [string]::IsNullOrWhiteSpace($env:SITE_ADMIN))  { $missing += 'MSDEPLOY_SITE_ADMIN' }
+
+          if ($missing.Count -gt 0) {
+            Write-Host "::error::Missing repository secrets: $($missing -join ', ')"
+            throw "Set the missing secrets before deploying."
+          }
+          Write-Host "Deploy configuration present."
+
+      - name: Publish all three hosts
+        run: |
+          .\scripts\Publish-EcosystemHosts.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Publish-EcosystemHosts.ps1 failed." }
+
+      # The publish bakes EnvironmentName=Production. Rewrite it when deploying as Staging.
+      - name: Set hosting environment in web.config
+        run: |
+          foreach ($h in 'api','portal','admin') {
+            $cfg = Join-Path "artifacts\publish\$h" 'web.config'
+            .\scripts\ci\Set-AspNetCoreEnvironment.ps1 -WebConfigPath $cfg -EnvironmentName '${{ inputs.aspnetcore_environment }}'
+          }
+
+      # API first and alone. It owns the database and applies migrations at startup, and Portal and
+      # Admin only report ready once they can reach it — deploying them alongside a down API just
+      # produces confusing red.
+      - name: Deploy API
+        if: inputs.hosts == 'all' || inputs.hosts == 'api'
+        env:
+          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD }}
+        run: |
+          .\scripts\ci\Invoke-IisDeploy.ps1 `
+            -SourcePath 'artifacts\publish\api' `
+            -SiteName '${{ secrets.MSDEPLOY_SITE_API }}' `
+            -ComputerName '${{ secrets.MSDEPLOY_URL }}' `
+            -UserName '${{ secrets.MSDEPLOY_USERNAME }}' `
+            -HealthUrl '${{ vars.ECOSYSTEM_API_URL }}/health/ready'
+
+      - name: Deploy Portal
+        if: inputs.hosts == 'all' || inputs.hosts == 'portal'
+        env:
+          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD }}
+        run: |
+          .\scripts\ci\Invoke-IisDeploy.ps1 `
+            -SourcePath 'artifacts\publish\portal' `
+            -SiteName '${{ secrets.MSDEPLOY_SITE_PORTAL }}' `
+            -ComputerName '${{ secrets.MSDEPLOY_URL }}' `
+            -UserName '${{ secrets.MSDEPLOY_USERNAME }}' `
+            -HealthUrl '${{ vars.ECOSYSTEM_PORTAL_URL }}/health/ready'
+
+      - name: Deploy Admin
+        if: inputs.hosts == 'all' || inputs.hosts == 'admin'
+        env:
+          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD }}
+        run: |
+          .\scripts\ci\Invoke-IisDeploy.ps1 `
+            -SourcePath 'artifacts\publish\admin' `
+            -SiteName '${{ secrets.MSDEPLOY_SITE_ADMIN }}' `
+            -ComputerName '${{ secrets.MSDEPLOY_URL }}' `
+            -UserName '${{ secrets.MSDEPLOY_USERNAME }}' `
+            -HealthUrl '${{ vars.ECOSYSTEM_ADMIN_URL }}/health/ready'
+
+      # /health/ready on the API covers database connectivity, pending migrations and outbox access.
+      # A 503 from Portal or Admin with a healthy API means their ApiBaseUrl is wrong.
+      - name: Health summary
+        if: always()
+        run: |
+          foreach ($pair in @(
+            @{ Name = 'api';    Url = '${{ vars.ECOSYSTEM_API_URL }}' },
+            @{ Name = 'portal'; Url = '${{ vars.ECOSYSTEM_PORTAL_URL }}' },
+            @{ Name = 'admin';  Url = '${{ vars.ECOSYSTEM_ADMIN_URL }}' }
+          )) {
+            if ([string]::IsNullOrWhiteSpace($pair.Url)) {
+              Write-Host ("{0,-7} (no URL configured)" -f $pair.Name)
+              continue
+            }
+            $url = "$($pair.Url)/health/ready"
+            try {
+              $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30
+              Write-Host ("{0,-7} {1} {2}" -f $pair.Name, $r.StatusCode, $url)
+            } catch {
+              Write-Host ("{0,-7} FAIL  {1} - {2}" -f $pair.Name, $url, $_.Exception.Message)
+            }
+          }
