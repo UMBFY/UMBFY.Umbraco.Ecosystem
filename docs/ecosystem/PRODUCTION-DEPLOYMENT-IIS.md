@@ -88,6 +88,30 @@ Produces `artifacts/publish/{api,portal,admin}`, each a framework-dependent publ
 configuration stripped. Upload each folder's contents to the matching sub site root over FTP or Web
 Deploy.
 
+### Or let CI do it
+
+`.github/workflows/deploy-ecosystem.yml` (**Deploy Ecosystem (IIS)**, manual `workflow_dispatch`)
+publishes and syncs all three over Web Deploy from the self-hosted Windows runner. It deploys the
+API first and waits for `/health/ready` before Portal and Admin, because the API owns the database
+and runs migrations at startup.
+
+Repository secrets:
+
+| Secret | Value |
+| --- | --- |
+| `MSDEPLOY_URL` | `https://<server>:8172/msdeploy.axd?site=<any site>` |
+| `MSDEPLOY_USERNAME` / `MSDEPLOY_PASSWORD` | the panel's Web Deploy credentials |
+| `MSDEPLOY_SITE_API` / `_PORTAL` / `_ADMIN` | the three IIS site names |
+
+Repository variables `ECOSYSTEM_API_URL`, `ECOSYSTEM_PORTAL_URL`, `ECOSYSTEM_ADMIN_URL` (origins, no
+trailing slash) enable the health gate; without them the sync still runs and the check is skipped
+with a warning.
+
+The `aspnetcore_environment` input stamps `ASPNETCORE_ENVIRONMENT` into each published `web.config`,
+so the Staging workaround below needs no separate publish path. It does **not** create
+`appsettings.Staging.json` on the server — that file holds secrets, is excluded from every sync, and
+is yours to put there once.
+
 **Never upload `App_Data`.** It holds the data-protection key ring and support attachments. Deleting
 it logs every signed-in user out; leaking it lets someone forge auth cookies. Back it up separately
 and exclude it from every redeploy. The app pool identity needs write access to it.
