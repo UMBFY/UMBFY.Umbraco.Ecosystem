@@ -56,8 +56,6 @@ jobs:
         # without first confirming pwsh is installed on the runner.
         shell: powershell
     env:
-      DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet
-      DOTNET_ROOT: ${{ runner.temp }}\dotnet
       DOTNET_NOLOGO: 'true'
 
     steps:
@@ -65,7 +63,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # DOTNET_INSTALL_DIR belongs on this step, not on the job. The runner context does not exist
+      # in job-level env — GitHub refuses the whole workflow with "Unrecognized named-value:
+      # 'runner'" and the run ends in the same second having created no job, which looks exactly
+      # like an infrastructure outage. The self-hosted runner's service account cannot write to
+      # Program Files, so the SDK still needs a writable location.
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           global-json-file: global.json
 
