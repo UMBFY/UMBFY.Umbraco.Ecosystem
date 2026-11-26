@@ -30,6 +30,14 @@ on:
         type: choice
         options: [all, api, portal, admin]
         default: all
+      wait_for_health:
+        description: >-
+          Wait for /health/ready after each sync. Turn this off while the hosts are not reachable
+          over HTTPS yet — Cloudflare answers 525 until the origin certificate is installed, and the
+          gate would then fail a sync that actually succeeded.
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -47,7 +55,7 @@ jobs:
     if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
     runs-on: [self-hosted, Windows, umbfy-ci]
     timeout-minutes: 60
-    environment: ecosystem
+    environment: ECO_Test
     defaults:
       run:
         # Windows PowerShell, not pwsh. PowerShell 7 is not guaranteed on this runner — the website
@@ -119,38 +127,47 @@ jobs:
       - name: Deploy API
         if: inputs.hosts == 'all' || inputs.hosts == 'api'
         env:
-          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD }}
+          # Shared hosting usually issues one Web Deploy account per site. The _API secrets override
+          # the shared pair where they exist; set none of them and all three sites use the same
+          # credentials, exactly as before.
+          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD_API || secrets.MSDEPLOY_PASSWORD }}
         run: |
           .\scripts\ci\Invoke-IisDeploy.ps1 `
             -SourcePath 'artifacts\publish\api' `
             -SiteName '${{ secrets.MSDEPLOY_SITE_API }}' `
-            -ComputerName '${{ secrets.MSDEPLOY_URL }}' `
-            -UserName '${{ secrets.MSDEPLOY_USERNAME }}' `
-            -HealthUrl '${{ vars.ECOSYSTEM_API_URL }}/health/ready'
+            -ComputerName '${{ secrets.MSDEPLOY_URL_API || secrets.MSDEPLOY_URL }}' `
+            -UserName '${{ secrets.MSDEPLOY_USERNAME_API || secrets.MSDEPLOY_USERNAME }}' `
+            -HealthUrl '${{ inputs.wait_for_health && vars.ECOSYSTEM_API_URL || '' }}/health/ready'
 
       - name: Deploy Portal
         if: inputs.hosts == 'all' || inputs.hosts == 'portal'
         env:
-          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD }}
+          # Shared hosting usually issues one Web Deploy account per site. The _PORTAL secrets override
+          # the shared pair where they exist; set none of them and all three sites use the same
+          # credentials, exactly as before.
+          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD_PORTAL || secrets.MSDEPLOY_PASSWORD }}
         run: |
           .\scripts\ci\Invoke-IisDeploy.ps1 `
             -SourcePath 'artifacts\publish\portal' `
             -SiteName '${{ secrets.MSDEPLOY_SITE_PORTAL }}' `
-            -ComputerName '${{ secrets.MSDEPLOY_URL }}' `
-            -UserName '${{ secrets.MSDEPLOY_USERNAME }}' `
-            -HealthUrl '${{ vars.ECOSYSTEM_PORTAL_URL }}/health/ready'
+            -ComputerName '${{ secrets.MSDEPLOY_URL_PORTAL || secrets.MSDEPLOY_URL }}' `
+            -UserName '${{ secrets.MSDEPLOY_USERNAME_PORTAL || secrets.MSDEPLOY_USERNAME }}' `
+            -HealthUrl '${{ inputs.wait_for_health && vars.ECOSYSTEM_PORTAL_URL || '' }}/health/ready'
 
       - name: Deploy Admin
         if: inputs.hosts == 'all' || inputs.hosts == 'admin'
         env:
-          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD }}
+          # Shared hosting usually issues one Web Deploy account per site. The _ADMIN secrets override
+          # the shared pair where they exist; set none of them and all three sites use the same
+          # credentials, exactly as before.
+          MSDEPLOY_PASSWORD: ${{ secrets.MSDEPLOY_PASSWORD_ADMIN || secrets.MSDEPLOY_PASSWORD }}
         run: |
           .\scripts\ci\Invoke-IisDeploy.ps1 `
             -SourcePath 'artifacts\publish\admin' `
             -SiteName '${{ secrets.MSDEPLOY_SITE_ADMIN }}' `
-            -ComputerName '${{ secrets.MSDEPLOY_URL }}' `
-            -UserName '${{ secrets.MSDEPLOY_USERNAME }}' `
-            -HealthUrl '${{ vars.ECOSYSTEM_ADMIN_URL }}/health/ready'
+            -ComputerName '${{ secrets.MSDEPLOY_URL_ADMIN || secrets.MSDEPLOY_URL }}' `
+            -UserName '${{ secrets.MSDEPLOY_USERNAME_ADMIN || secrets.MSDEPLOY_USERNAME }}' `
+            -HealthUrl '${{ inputs.wait_for_health && vars.ECOSYSTEM_ADMIN_URL || '' }}/health/ready'
 
       # /health/ready on the API covers database connectivity, pending migrations and outbox access.
       # A 503 from Portal or Admin with a healthy API means their ApiBaseUrl is wrong.

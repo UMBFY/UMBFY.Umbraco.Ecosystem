@@ -95,17 +95,43 @@ publishes and syncs all three over Web Deploy from the self-hosted Windows runne
 API first and waits for `/health/ready` before Portal and Admin, because the API owns the database
 and runs migrations at startup.
 
-Repository secrets:
+The job runs in the `ECO_Test` environment, so its secrets may live there or on the repository —
+environment secrets win where both exist. The name must match exactly: point the workflow at an
+environment that does not exist and GitHub creates an empty one and the job sees only repository
+secrets.
 
 | Secret | Value |
 | --- | --- |
-| `MSDEPLOY_URL` | `https://<server>:8172/msdeploy.axd?site=<any site>` |
+| `MSDEPLOY_URL` | `https://<server>:8172/msdeploy.axd` — any `site=` is replaced per host |
 | `MSDEPLOY_USERNAME` / `MSDEPLOY_PASSWORD` | the panel's Web Deploy credentials |
 | `MSDEPLOY_SITE_API` / `_PORTAL` / `_ADMIN` | the three IIS site names |
 
 Repository variables `ECOSYSTEM_API_URL`, `ECOSYSTEM_PORTAL_URL`, `ECOSYSTEM_ADMIN_URL` (origins, no
 trailing slash) enable the health gate; without them the sync still runs and the check is skipped
-with a warning.
+with a warning. Clear the `wait_for_health` input to skip the gate while the hosts are not yet
+reachable over HTTPS — until the origin certificate of step 2 exists, Cloudflare answers 525 and the
+gate would fail a sync that actually succeeded.
+
+### ERROR_USER_NOT_AUTHORIZED_FOR_CONTENTPATH
+
+The Web Management Service authorizes a request by the `site=` query value on the endpoint, not by
+the destination content path. One endpoint with a fixed `site=` therefore refuses the other two
+hosts, and the message names authorization, so it reads like a bad password and is not one.
+`Invoke-IisDeploy.ps1` rewrites `site=` to the site it is deploying, which covers the usual case of
+one Web Deploy account delegated to all three sites.
+
+If the panel instead issues **one account per site** — common on shared plans, where each site has
+its own publish profile — the shared account is genuinely not authorized for the other two, and no
+rewrite fixes that. Add whichever of these exist; each falls back to the shared secret:
+
+| Secret | Overrides |
+| --- | --- |
+| `MSDEPLOY_URL_API` / `_PORTAL` / `_ADMIN` | `MSDEPLOY_URL` |
+| `MSDEPLOY_USERNAME_API` / `_PORTAL` / `_ADMIN` | `MSDEPLOY_USERNAME` |
+| `MSDEPLOY_PASSWORD_API` / `_PORTAL` / `_ADMIN` | `MSDEPLOY_PASSWORD` |
+
+A failed sync leaves `app_offline.htm` in that site's root and the site serves 503 until it is
+deleted. That is deliberate — a half-synced host should not come back on its own — but it is manual.
 
 The `aspnetcore_environment` input stamps `ASPNETCORE_ENVIRONMENT` into each published `web.config`,
 so the Staging workaround below needs no separate publish path. It does **not** create

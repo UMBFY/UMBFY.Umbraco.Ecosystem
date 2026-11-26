@@ -17,7 +17,9 @@
     IIS site name on the remote host (the -dest:contentPath value).
 
 .PARAMETER ComputerName
-    Web Deploy endpoint, e.g. https://<server>:8172/msdeploy.axd?site=<siteName>.
+    Web Deploy endpoint, e.g. https://<server>:8172/msdeploy.axd. Any site= query value is replaced
+    with -SiteName: the Web Management Service authorizes by that query value, not by the destination
+    content path, so one endpoint shared by three sites must be rewritten per site.
 
 .PARAMETER HealthUrl
     Optional. Polled until it returns 200 after the sync. The API must be healthy before Portal and
@@ -61,6 +63,28 @@ if (-not $msdeploy) {
 
 $full = [System.IO.Path]::GetFullPath($SourcePath)
 
+# The Web Management Service decides which site a request may touch from the site= query value on
+# the endpoint, NOT from -dest:contentPath. On shared hosting each Web Deploy user is delegated to
+# exactly one site, so a single endpoint with a fixed site= refuses every other host with
+#
+#     ERROR_USER_NOT_AUTHORIZED_FOR_CONTENTPATH
+#
+# which reads like a credential problem and is not one. Rewrite site= to the site being deployed and
+# keep any other query parameters the panel issued.
+$endpoint = $ComputerName
+if ($endpoint -match 'msdeploy\.axd') {
+    # IndexOf/Substring rather than Split, so the overload PowerShell 5.1 picks is not part of the
+    # contract: Split(string, int) does not exist on .NET Framework.
+    $mark = $endpoint.IndexOf('?')
+    $base = if ($mark -ge 0) { $endpoint.Substring(0, $mark) } else { $endpoint }
+    $rest = if ($mark -ge 0) { $endpoint.Substring($mark + 1) } else { '' }
+
+    $keep = @()
+    if ($rest) { $keep = @($rest -split '&' | Where-Object { $_ -and $_ -notlike 'site=*' }) }
+
+    $endpoint = '{0}?{1}' -f $base, ((@("site=$([Uri]::EscapeDataString($SiteName))") + $keep) -join '&')
+}
+
 # These skip rules are load-bearing. Without them a sync deletes live state that only exists on the
 # server and is never in the publish output:
 #
@@ -79,7 +103,7 @@ $skips = @(
 )
 
 $dest = '-dest:contentPath="{0}",computerName="{1}",userName="{2}",password="{3}",authType="Basic"' -f `
-    $SiteName, $ComputerName, $UserName, $Password
+    $SiteName, $endpoint, $UserName, $Password
 
 $arguments = @(
     '-verb:sync',
@@ -91,7 +115,7 @@ $arguments = @(
 ) + $skips
 
 Write-Host "Deploying $full -> $SiteName"
-Write-Host "  endpoint: $ComputerName"
+Write-Host "  endpoint: $($endpoint.Split('?')[0])?site=$SiteName"
 Write-Host "  skips   : App_Data, logs, appsettings.{Production,Staging}.json"
 
 & $msdeploy @arguments
