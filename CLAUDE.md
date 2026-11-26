@@ -101,8 +101,13 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
 
 - Starter Kit is at `0.103.0` (Getting Started checklist + Help), not yet published to nuget.org; integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
 - Hub `1.0.0` is a dependency of every package; Shared `[1.1.0,2.0.0)`.
-- GitHub Actions for the org has been billing-blocked (jobs fail in ~2 s with `runner_id: 0`). Local validation is
-  the evidence; say so once on the PR (see `steward`).
+- **Actions runs that end in the same second with no job created are a workflow parse error, not a
+  billing block.** `runner.*` is not available in job-level `env:` — GitHub rejects the whole file with
+  "Unrecognized named-value: 'runner'". Put `DOTNET_INSTALL_DIR` on the `setup-dotnet` step instead.
+  Several workflows still carry the broken form; check with
+  `gh api repos/UMBFY/UMBFY.Umbraco.Ecosystem/actions/workflows/<file>/dispatches -f ref=<branch>`, which
+  returns the parse error rather than failing silently. Verified 2026-11-26: a corrected workflow ran a
+  real job on the `MADNATX` self-hosted runner.
 - Known open issue: on fresh installs, Content Guard's Publish Guard can cancel the starter Home publish
   (IndexUnhealthy).
 - Instagram snapshot storage is per server (file system); multi-server hosting needs shared storage.
