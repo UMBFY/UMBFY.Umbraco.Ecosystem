@@ -61,6 +61,7 @@ else
 
         <form method="post" class="activation-form">
             @Html.AntiForgeryToken()
+            <partial name="_ValidationSummary" />
             <div class="form-field">
                 <label asp-for="Input.OrganizationId">Organization</label>
                 <select asp-for="Input.OrganizationId" class="org-select">

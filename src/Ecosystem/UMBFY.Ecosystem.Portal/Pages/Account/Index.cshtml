@@ -70,6 +70,7 @@ else
         <p class="muted">Update your password. New passwords must be at least 12 characters.</p>
         <form method="post" asp-page-handler="ChangePassword" class="form-grid" style="max-width:28rem;">
             @Html.AntiForgeryToken()
+            <partial name="_ValidationSummary" />
             <div class="form-field">
                 <label for="ChangePassword_CurrentPassword">Current password</label>
                 <input id="ChangePassword_CurrentPassword" name="ChangePassword.CurrentPassword" type="password" class="form-control" autocomplete="current-password" />

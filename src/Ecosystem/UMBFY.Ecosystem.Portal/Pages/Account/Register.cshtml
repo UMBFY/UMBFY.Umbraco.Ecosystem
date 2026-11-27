@@ -18,6 +18,7 @@
 
     <form method="post" class="form-grid">
         @Html.AntiForgeryToken()
+        <partial name="_ValidationSummary" />
         <div class="form-field">
             <label for="Input_DisplayName">Display name</label>
             <input id="Input_DisplayName" name="Input.DisplayName" class="form-control" autocomplete="name" maxlength="120" value="@Model.Input.DisplayName" />
