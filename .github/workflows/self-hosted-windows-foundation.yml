@@ -34,14 +34,13 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    env:
-      DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet
-      DOTNET_ROOT: ${{ runner.temp }}\dotnet
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           global-json-file: global.json
       - name: Create run-specific evidence directory
