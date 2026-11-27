@@ -13,6 +13,7 @@
     <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
 }
 <form method="post" class="form-panel">
+    <partial name="_ValidationSummary" />
     <div class="form-field">
         <label for="Input_Type">Type</label>
         <select id="Input_Type" name="Input.Type">
