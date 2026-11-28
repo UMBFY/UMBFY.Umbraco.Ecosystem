@@ -48,6 +48,7 @@ See [Releasing](../publishing/RELEASING.md) for the exact tag and CI flow.
 | Contributors (people and AI assistants) | [CLAUDE.md](../../CLAUDE.md), [Development](../development/DEVELOPMENT.md), [ADRs](../architecture/adr/README.md) |
 | Release managers | [Releasing](../publishing/RELEASING.md) |
 | Operators of the platform | [Production operations](PRODUCTION-OPERATIONS.md), [runbooks](../runbooks/README.md) |
+| Onboarding and licensing a site | [Licensing an installation](LICENSING-AN-INSTALLATION.md) |
 
 ## Support
 
