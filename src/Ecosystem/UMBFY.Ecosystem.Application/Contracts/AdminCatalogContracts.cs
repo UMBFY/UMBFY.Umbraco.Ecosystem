@@ -300,3 +300,48 @@ public sealed class AdminPaymentEventDto
 
     public string? CorrelationId { get; init; }
 }
+
+/// <summary>
+/// An operator granting an organization an entitlement directly, without a payment provider.
+/// </summary>
+/// <remarks>
+/// Completes the path <c>EntitlementSourceType.ManualGrant</c> was defined for: selling by invoice,
+/// comping a partner, extending a trial by hand, or licensing an internal site. Checkout always
+/// resolves a payment provider, so without this an organization cannot hold an entitlement unless
+/// Stripe is live.
+/// </remarks>
+public sealed class AdminGrantEntitlementRequest
+{
+    public Guid OrganizationId { get; init; }
+
+    public Guid PlanId { get; init; }
+
+    /// <summary>When the entitlement stops being valid. Null grants it open-ended.</summary>
+    public DateTimeOffset? ValidUntilUtc { get; init; }
+
+    /// <summary>Why it was granted. Recorded in the audit entry; operators should say which deal or ticket.</summary>
+    public string? Reason { get; init; }
+}
+
+public sealed class AdminGrantedEntitlementDto
+{
+    public required Guid EntitlementId { get; init; }
+
+    public required Guid OrganizationId { get; init; }
+
+    public required Guid ProductId { get; init; }
+
+    public required Guid PlanId { get; init; }
+
+    public required string ProductName { get; init; }
+
+    public required string PlanName { get; init; }
+
+    public required string Status { get; init; }
+
+    public DateTimeOffset ValidFromUtc { get; init; }
+
+    public DateTimeOffset? ValidUntilUtc { get; init; }
+
+    public int InstallationLimit { get; init; }
+}

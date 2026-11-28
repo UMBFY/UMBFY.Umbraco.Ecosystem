@@ -68,6 +68,7 @@ public static class AdminEndpoints
         finance.MapPost("/prices/{id:guid}/publish", PublishPriceAsync);
         finance.MapPost("/prices/{id:guid}/retire", RetirePriceAsync);
         finance.MapPost("/prices/{id:guid}/sync", SyncPriceAsync);
+        finance.MapPost("/entitlements/grant", GrantEntitlementAsync);
         finance.MapPost("/payment-providers/{provider}/test", TestPaymentProviderAsync);
         finance.MapGet("/licence-keys", GetLicenceKeysAsync);
         finance.MapPost("/licence-keys", IssueLicenceKeyAsync);
@@ -789,6 +790,37 @@ public static class AdminEndpoints
         catch (InvalidOperationException ex)
         {
             return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // Grants an organization an entitlement with no payment provider involved. Checkout always
+    // resolves a provider, and the only implemented ones are Stripe and Test — the latter refused in
+    // Production — so without this an organization cannot hold an entitlement unless Stripe is live.
+    private static async Task<IResult> GrantEntitlementAsync(
+        AdminGrantEntitlementRequest body,
+        HttpContext httpContext,
+        IAdminEntitlementGrantService grants,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminGrantedEntitlementDto granted = await grants
+                .GrantAsync(operatorId, email, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(granted);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Conflict(new { error = ex.Message });
         }
     }
 

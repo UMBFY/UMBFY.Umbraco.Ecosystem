@@ -116,6 +116,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<StripePaymentCatalogProvider>();
         services.AddScoped<PaymentCatalogProviderFactory>();
         services.AddScoped<IAdminCatalogManagementService, AdminCatalogManagementService>();
+        services.AddScoped<IAdminEntitlementGrantService, AdminEntitlementGrantService>();
 
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<ICheckoutService, CheckoutService>();
