@@ -142,6 +142,61 @@ Three ways through, in order of preference:
 3. **Issue a signed offline key** from ops → Licensing → Keys. This skips checkout entirely, but
    needs licence signing configured, so it is unavailable on a host without Key Vault.
 
+## Issuing an offline licence key, step by step
+
+Only for a site that cannot reach the API. A site that can reach it needs none of this — grant an
+entitlement and assign it, as above.
+
+The screen is **Licence keys** in the ops portal's left-hand navigation. It holds the issue form
+itself; there is no separate "create licence" page to find. The form appears only once both
+prerequisites below are met, which is why the page can look empty.
+
+**1. Configure signing on the API.**
+
+```json
+"Ecosystem": {
+  "LicenceSigning": {
+    "KeyId": "umbfy-starterkit-2027-1",
+    "KeyVaultKeyId": "https://<vault>.vault.azure.net/keys/umbfy-starterkit-2027-1"
+  }
+}
+```
+
+Restart the API afterwards: the options bind at startup. **Production accepts `KeyVaultKeyId` only** —
+`PrivateKeyPem` and `PrivateKeyFile` are refused outside Development, so a host with no Key Vault
+cannot issue offline keys at all. Signing then reads `Ready` with the key id shown.
+
+`KeyId` is what packages recognise the public key by, so it must match a public key the installed
+packages ship. Picking it is a release decision, not configuration — see
+[the Starter Kit licensing doc](../packages/StarterKit/LICENSING.md).
+
+**2. Have a product whose package id ships a capability catalogue.**
+
+A plan is offered in the form only when it is Active *and* its product's package id has a catalogue:
+
+```csharp
+IReadOnlyList<AdminCapabilityOptionDto> catalog = PackageCapabilityCatalog.For(row.product.PackageId);
+if (catalog.Count == 0)
+{
+    continue; // offline keys are for products that license features per plan
+}
+```
+
+Catalogues are embedded resources keyed by exact package id, one per package, under
+`UMBFY.Ecosystem.Application/Catalog/`. Today only `UMBFY.Umbraco.StarterKit` ships one, so a product
+with any other package id will never be offered however many features its plan has. The page lists
+the qualifying package ids rather than leaving it to be guessed.
+
+So: create the product with that package id, activate it, create a plan, activate the plan.
+
+**3. Issue.** Pick the plan, name the customer, list the production domains one per line, optionally
+list staging hosts, optionally set an expiry, and submit. The page then shows the licence id and the
+`UMBFY1.` string.
+
+**4. Deliver it.** The customer pastes it into the Starter Kit licence dashboard, or sets
+`Umbfy:StarterKit:Licence:Key`. **Send only the key string.** The private key never leaves the
+signing host.
+
 ## When nothing reaches the site
 
 Work down this list; each step rules out everything above it.
