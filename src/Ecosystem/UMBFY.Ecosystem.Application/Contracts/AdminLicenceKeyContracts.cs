@@ -15,6 +15,12 @@ public sealed class AdminLicenceKeysDto
     /// <summary>Where the private key lives: "Azure Key Vault" or "Development key".</summary>
     public string? SignerDescription { get; init; }
 
+    /// <summary>
+    /// Package ids that ship a capability catalogue. A plan can only back an offline key when its
+    /// product carries one of these, which is the usual reason <see cref="Plans"/> is empty.
+    /// </summary>
+    public IReadOnlyList<string> CatalogPackageIds { get; init; } = [];
+
     public IReadOnlyList<AdminLicenceKeyPlanOptionDto> Plans { get; init; } = [];
 
     public IReadOnlyList<AdminIssuedLicenceKeyDto> Issued { get; init; } = [];

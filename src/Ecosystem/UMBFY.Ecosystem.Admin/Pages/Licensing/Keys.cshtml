@@ -31,17 +31,51 @@
         else
         {
             <p><span class="badge badge-warn">Not configured</span> @data.Problem</p>
-            <p class="muted">Configure <span class="mono">Ecosystem:LicenceSigning</span> (Key Vault key id and key id). See docs/products/starter-kit/LICENSING.md.</p>
+            <p class="muted">
+                Set <span class="mono">Ecosystem:LicenceSigning:KeyId</span> and
+                <span class="mono">Ecosystem:LicenceSigning:KeyVaultKeyId</span> on the API, then restart it.
+                Production accepts a Key Vault key only &mdash; a private key in configuration is refused
+                outside Development. See <span class="mono">docs/packages/StarterKit/LICENSING.md</span>.
+            </p>
+            <p class="muted">
+                A signing key is only needed for <strong>offline</strong> keys. A site that can reach this API is
+                licensed by granting its organization an entitlement and assigning it to the installation, which
+                needs no signing key. See <span class="mono">docs/ecosystem/LICENSING-AN-INSTALLATION.md</span>.
+            </p>
         }
     </div>
 
-    @if (data.CanIssue && AdminSession.CanMutateFinance)
+    @if (AdminSession.CanMutateFinance)
     {
         <div class="panel">
             <h2>Issue a licence key</h2>
-            @if (data.Plans.Count == 0)
+            @if (!data.CanIssue)
             {
-                <p class="muted">No active plan of a product with a feature catalogue. Add features to a plan first.</p>
+                @* Rendered even when it cannot be used: an operator looking for "where do I create a
+                   licence?" should find this panel and be told what is missing, not an empty page. *@
+                <p class="muted">Not available until licence signing is configured, above.</p>
+            }
+            else if (data.Plans.Count == 0)
+            {
+                <p class="muted">
+                    No plan can back an offline key yet. A plan is offered here only when it is
+                    <strong>Active</strong> and its product's package id ships a capability catalogue.
+                </p>
+                @if (data.CatalogPackageIds.Count > 0)
+                {
+                    <p class="muted">
+                        Package ids with a catalogue:
+                        @foreach (var packageId in data.CatalogPackageIds)
+                        {
+                            <span class="mono">@packageId</span>
+                        }
+                        &mdash; set one of these as the product's package id, then activate the product and a plan.
+                    </p>
+                }
+                else
+                {
+                    <p class="muted">No package ships a capability catalogue in this build.</p>
+                }
             }
             else
             {
