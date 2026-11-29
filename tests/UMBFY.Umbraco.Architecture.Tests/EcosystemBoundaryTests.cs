@@ -46,6 +46,26 @@ public sealed class EcosystemBoundaryTests
         Assert.DoesNotContain(referenced, name => name.StartsWith("UMBFY.", StringComparison.Ordinal));
         Assert.DoesNotContain(referenced, name => name.StartsWith("Umbraco.", StringComparison.Ordinal));
         Assert.DoesNotContain(referenced, name => name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
+
+        // GetReferencedAssemblies lists only what the compiled code actually uses, so a ProjectReference
+        // nothing happens to touch yet is invisible to the assertions above and the boundary could be
+        // crossed without this test noticing. Read the project file as well.
+        string project = Path.Combine(RepositoryRoot(), "src", "Ecosystem", "UMBFY.Ecosystem.Ui", "UMBFY.Ecosystem.Ui.csproj");
+        Assert.True(File.Exists(project), $"Expected the Ui project at {project}.");
+        Assert.DoesNotContain("<ProjectReference", File.ReadAllText(project), StringComparison.Ordinal);
+    }
+
+    /// <summary>Walks up from the test binaries until the directory holding the solution is found.</summary>
+    private static string RepositoryRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        return dir!.FullName;
     }
 
     [Fact]

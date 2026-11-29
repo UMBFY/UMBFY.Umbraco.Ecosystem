@@ -36,6 +36,25 @@
     });
   });
 
+  // <select data-toggles="#price-fields" data-toggles-when="online"> shows its target only for the
+  // listed values, so fields that mean nothing for the current choice are not left on screen to be
+  // filled in. Progressive enhancement: without scripting the target stays visible and the server
+  // ignores what does not apply.
+  document.querySelectorAll("[data-toggles]").forEach((control) => {
+    const target = document.querySelector(control.dataset.toggles);
+    if (!target) {
+      return;
+    }
+    const shownFor = (control.dataset.togglesWhen || "").split("|").filter(Boolean);
+    // An inline display, not the hidden attribute: layout classes set display, and an author rule
+    // beats the user agent's [hidden] { display: none }.
+    const sync = () => {
+      target.style.display = shownFor.includes(control.value) ? "" : "none";
+    };
+    control.addEventListener("change", sync);
+    sync();
+  });
+
   document.querySelectorAll("select[data-autosubmit]").forEach((select) => {
     select.addEventListener("change", () => select.form?.requestSubmit());
   });
@@ -62,13 +81,20 @@
         return;
       }
       const label = button.querySelector("[data-copy-label]") || button;
-      const original = label.textContent;
+      // Remember the real label on the first copy only. Reading it again while "Copied" is showing
+      // would capture that instead, and the button would never change back.
+      if (button.dataset.copyLabelText === undefined) {
+        button.dataset.copyLabelText = label.textContent;
+      }
+      window.clearTimeout(Number(button.dataset.copyTimer));
       button.classList.add("is-copied");
       label.textContent = "Copied";
-      window.setTimeout(() => {
-        label.textContent = original;
-        button.classList.remove("is-copied");
-      }, 1800);
+      button.dataset.copyTimer = String(
+        window.setTimeout(() => {
+          label.textContent = button.dataset.copyLabelText;
+          button.classList.remove("is-copied");
+        }, 1800),
+      );
     });
   });
 

@@ -65,4 +65,34 @@ public sealed class UiFormatTests
         Assert.Equal("Yesterday", UiFormat.RelativeTime(now.AddHours(-30), now));
         Assert.Equal("1 Nov 2026", UiFormat.RelativeTime(new DateTimeOffset(2026, 11, 1, 9, 0, 0, TimeSpan.Zero), now));
     }
+
+    [Fact]
+    public void RelativeTime_gives_the_date_for_a_future_instant()
+    {
+        DateTimeOffset now = new(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
+
+        // An expiry or a renewal is in the future. Every "ago" branch below the guard would read a
+        // negative age as "Just now", which is worse than useless on a date that has not arrived.
+        Assert.Equal("30 Nov 2026", UiFormat.RelativeTime(now.AddDays(1), now));
+        Assert.Equal("29 Nov 2026", UiFormat.RelativeTime(now.AddMinutes(5), now));
+    }
+
+    [Theory]
+    // The sync states of a plan price: a successful sync reads as success, not as nothing.
+    [InlineData("Synced", UiStatus.Ok)]
+    [InlineData("Pending", UiStatus.Warn)]
+    [InlineData("Failed", UiStatus.Danger)]
+    [InlineData("NotRequired", UiStatus.Neutral)]
+    // An ended outcome is neutral rather than a fault, and both spellings of cancelled are mapped
+    // so a display string never falls through to the default by accident.
+    [InlineData("Refunded", UiStatus.Neutral)]
+    [InlineData("Canceled", UiStatus.Neutral)]
+    [InlineData("Cancelled", UiStatus.Neutral)]
+    [InlineData("PartiallyRefunded", UiStatus.Warn)]
+    [InlineData("Active", UiStatus.Ok)]
+    [InlineData("Expired", UiStatus.Danger)]
+    [InlineData(null, UiStatus.Neutral)]
+    [InlineData("something we have never seen", UiStatus.Neutral)]
+    public void Status_tones_cover_the_states_the_platform_actually_emits(string? status, string expected) =>
+        Assert.Equal(expected, UiStatus.Tone(status));
 }
