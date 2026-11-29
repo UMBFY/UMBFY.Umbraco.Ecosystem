@@ -50,7 +50,17 @@
 @if (AdminSession.CanMutateFinance)
 {
     <section class="panel" aria-labelledby="add-product-heading">
-        <div class="panel-head"><h2 id="add-product-heading">Add product</h2></div>
+        <div class="panel-head"><h2 id="add-product-heading">Add a product</h2></div>
+        <p class="muted">
+            The quick way creates the product, a plan and a price together, all active and ready to
+            grant. The form below creates a draft product only, which then needs a plan, a price and
+            two activations of its own.
+        </p>
+        <p><a class="btn btn-primary" asp-page="./New">New product &mdash; guided</a></p>
+    </section>
+
+    <section class="panel" aria-labelledby="add-draft-heading">
+        <div class="panel-head"><h2 id="add-draft-heading">Add a draft product</h2></div>
         <form method="post" asp-page-handler="Create" class="form-stack">
             @Html.AntiForgeryToken()
             <div class="form-grid cols-2">
