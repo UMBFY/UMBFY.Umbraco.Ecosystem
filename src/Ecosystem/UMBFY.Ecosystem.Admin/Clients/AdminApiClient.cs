@@ -131,6 +131,13 @@ public interface IAdminApiClient
 
     Task<AdminIssuedLicenceKeyDto?> IssueLicenceKeyAsync(IssueAdminLicenceKeyRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Gives an organization an entitlement directly, with no payment provider involved.
+    /// </summary>
+    Task<AdminGrantedEntitlementDto?> GrantEntitlementAsync(
+        AdminGrantEntitlementRequest request,
+        CancellationToken cancellationToken = default);
+
     Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task RetirePlanAsync(Guid id, CancellationToken cancellationToken = default);
@@ -526,6 +533,11 @@ public sealed class AdminApiClient : IAdminApiClient
         IssueAdminLicenceKeyRequest request,
         CancellationToken cancellationToken = default) =>
         PostAsync<AdminIssuedLicenceKeyDto>("api/admin/v1/licence-keys", request, cancellationToken);
+
+    public Task<AdminGrantedEntitlementDto?> GrantEntitlementAsync(
+        AdminGrantEntitlementRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminGrantedEntitlementDto>("api/admin/v1/entitlements/grant", request, cancellationToken);
 
     public async Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default) =>
         await PostAsync<object>($"api/admin/v1/plans/{id:D}/activate", new { }, cancellationToken)

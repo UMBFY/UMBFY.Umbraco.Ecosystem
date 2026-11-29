@@ -31,7 +31,9 @@
                 <a class="@NavClass("/commerce/subscriptions")" asp-page="/Commerce/Subscriptions/Index">Subscriptions</a>
                 <a class="@NavClass("/commerce/billing")" asp-page="/Commerce/Billing/Index">Payment providers</a>
                 <a class="@NavClass("/finance")" asp-page="/Finance/Index">Finance</a>
-                <a class="@(currentPath.StartsWith("/licensing", StringComparison.OrdinalIgnoreCase) && !currentPath.StartsWith("/licensing/keys", StringComparison.OrdinalIgnoreCase) ? "nav-link is-active" : "nav-link")" asp-page="/Licensing/Index">Licenses</a>
+                @* "Licenses" owns /licensing but not its sub-pages, each of which highlights itself. *@
+                <a class="@(currentPath.StartsWith("/licensing", StringComparison.OrdinalIgnoreCase) && !currentPath.StartsWith("/licensing/keys", StringComparison.OrdinalIgnoreCase) && !currentPath.StartsWith("/licensing/grant", StringComparison.OrdinalIgnoreCase) ? "nav-link is-active" : "nav-link")" asp-page="/Licensing/Index">Licenses</a>
+                <a class="@NavClass("/licensing/grant")" asp-page="/Licensing/Grant">Grant a plan</a>
                 <a class="@NavClass("/licensing/keys")" asp-page="/Licensing/Keys">Licence keys</a>
                 <a class="@NavClass("/releases")" asp-page="/Releases/Index">Releases</a>
                 <a class="@NavClass("/support")" asp-page="/Support/Index">Support</a>
