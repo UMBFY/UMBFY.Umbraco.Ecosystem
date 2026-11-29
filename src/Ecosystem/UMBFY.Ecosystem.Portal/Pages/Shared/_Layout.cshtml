@@ -36,6 +36,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] | UMBFY Portal</title>
+    <link rel="icon" href="~/_content/UMBFY.Ecosystem.Ui/brand/favicon.svg" type="image/svg+xml" />
     <script src="~/_content/UMBFY.Ecosystem.Ui/js/umbfy-theme.js" asp-append-version="true"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -44,11 +45,12 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
+<a class="ui-skip-link" href="#main">Skip to main content</a>
     <div class="ui-shell" data-shell>
         <aside class="ui-sidebar" id="sidebar" aria-label="Primary">
             <div class="ui-sidebar-head">
                 <a asp-page="/Dashboard/Index" class="ui-brand">
-                    <span class="ui-brand-logo" aria-hidden="true">U</span>
+                    <span class="ui-brand-logo"><ui-brand-mark /></span>
                     <span class="ui-brand-text">
                         <span class="ui-brand-name">UMBFY</span>
                         <span class="ui-brand-sub">Customer portal</span>

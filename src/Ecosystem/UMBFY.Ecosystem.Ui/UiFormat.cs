@@ -75,6 +75,13 @@ public static class UiFormat
         }
 
         TimeSpan delta = now - utc.Value;
+        if (delta < TimeSpan.Zero)
+        {
+            // A future instant: an expiry, a renewal, a scheduled run. "x ago" is meaningless and the
+            // branches below would all read it as "Just now", so give the date instead.
+            return utc.Value.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+        }
+
         if (delta < TimeSpan.FromMinutes(1))
         {
             return "Just now";

@@ -29,7 +29,7 @@ public static class UiStatus
             "active" or "healthy" or "resolved" or "published" or "submitted" or "succeeded" or "success"
                 or "paid" or "licensed" or "verified" or "completed" or "complete" or "connected" or "enabled"
                 or "stable" or "current" or "ok" or "done" or "approved" or "configured" or "live" or "sent"
-                or "delivered" or "processed" or "issued" or "pass" or "passed" => Ok,
+                or "delivered" or "processed" or "issued" or "pass" or "passed" or "synced" => Ok,
 
             "trial" or "trialing" or "open" or "inprogress" or "triaged" or "received" or "info" or "preview"
                 or "beta" or "rc" or "scheduled" or "owner" or "new" or "planned" or "low" => Info,
@@ -43,6 +43,12 @@ public static class UiStatus
                 or "failure" or "rejected" or "offline" or "unhealthy" or "uncollectible" or "deadletter"
                 or "deadlettered" or "blocked" or "unpaid" or "unreachable" or "securityupdate" or "fail"
                 or "high" => Danger,
+
+            // Ended rather than wrong: a refund or a cancellation is a completed outcome, not a fault.
+            // "Canceled" is the spelling the enums use; both are accepted so a display string from
+            // elsewhere does not fall through to the default.
+            "refunded" or "canceled" or "cancelled" or "closed" or "retired" or "draft"
+                or "notrequired" or "archived" => Neutral,
 
             _ => Neutral,
         };
