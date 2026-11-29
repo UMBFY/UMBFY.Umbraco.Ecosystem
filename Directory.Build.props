@@ -44,7 +44,12 @@
     <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(UmbracoChannel).lock.json</NuGetLockFilePath>
     <!-- Keep transitive Umbraco.* packages on the same channel pin as Directory.Packages.props. -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+    <!-- NuGet reads the lock file by path, not as an MSBuild item, so excluding it from the default
+         globs costs nothing. Leaving it globbed makes it Content, and a Razor class library carries
+         its content into every app that references it: the Portal and Admin then each receive
+         UMBFY.Ecosystem.Ui/packages.17.lock.json at the same relative path as their own, and publish
+         fails with NETSDK1152 before a single host is touched. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**;packages.*.lock.json</DefaultItemExcludes>
     <NuGetAuditMode>direct</NuGetAuditMode>
   </PropertyGroup>
 </Project>
