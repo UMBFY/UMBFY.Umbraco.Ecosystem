@@ -55,6 +55,7 @@ public static class AdminEndpoints
         support.MapPost("/notes", AddNoteAsync);
 
         RouteGroupBuilder finance = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminFinance);
+        finance.MapPost("/catalog/quick-setup", QuickSetupProductAsync);
         finance.MapPost("/products", CreateProductAsync);
         finance.MapPut("/products/{id:guid}", UpdateProductAsync);
         finance.MapPost("/products/{id:guid}/activate", ActivateProductAsync);
@@ -761,6 +762,38 @@ public static class AdminEndpoints
         catch (InvalidOperationException ex)
         {
             return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // Creates product, plan and price together, already active. The per-step endpoints each refuse
+    // until the step before it is done, which an operator has to learn from errors; this applies the
+    // ordering itself and leaves the price Draft, since publishing it needs a payment provider and
+    // licensing does not.
+    private static async Task<IResult> QuickSetupProductAsync(
+        AdminQuickSetupProductRequest body,
+        HttpContext httpContext,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminQuickSetupResultDto result = await catalog
+                .QuickSetupProductAsync(operatorId, email, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Conflict(new { error = ex.Message });
         }
     }
 

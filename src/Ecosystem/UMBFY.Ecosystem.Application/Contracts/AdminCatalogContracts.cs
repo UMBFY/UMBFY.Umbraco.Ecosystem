@@ -345,3 +345,81 @@ public sealed class AdminGrantedEntitlementDto
 
     public int InstallationLimit { get; init; }
 }
+
+/// <summary>
+/// Everything needed to put one sellable thing on the shelf, in one request.
+/// </summary>
+/// <remarks>
+/// The step-by-step screens mirror the data model: a product, then a plan, then a price, each with
+/// its own activation, and each refusing to activate until the one before it has. An operator who
+/// does not already know those rules has to discover them from error messages, and the usual dead
+/// end is a priced plan whose price will not publish because no payment provider is configured —
+/// which is not in fact required to license anything. This asks for the few facts that cannot be
+/// derived and applies the rules itself.
+/// </remarks>
+public sealed class AdminQuickSetupProductRequest
+{
+    /// <summary>Shown to customers, e.g. "UMBFY Starter Kit". Code and SKU are derived from it.</summary>
+    public required string ProductName { get; init; }
+
+    /// <summary>The NuGet package id the Hub reports, e.g. "UMBFY.Umbraco.StarterKit".</summary>
+    public string? PackageId { get; init; }
+
+    public string? Description { get; init; }
+
+    /// <summary>Shown to customers, e.g. "Pro". The plan code is derived from it.</summary>
+    public required string PlanName { get; init; }
+
+    /// <summary>How many installations one purchase covers.</summary>
+    public int InstallationLimit { get; init; } = 1;
+
+    /// <summary>
+    /// False: priced for self-serve checkout, so <see cref="AmountMinor"/> applies. True: no price at
+    /// all — the plan is invoiced or internal, reaches a customer through an operator grant, and the
+    /// portal offers contact rather than checkout.
+    /// </summary>
+    public bool InvoicedOrInternal { get; init; }
+
+    /// <summary>Minor units (pence, cents). Ignored when <see cref="InvoicedOrInternal"/>.</summary>
+    public long AmountMinor { get; init; }
+
+    public string? Currency { get; init; }
+
+    /// <summary>Monthly, Yearly, or None for a one-off purchase.</summary>
+    public string? BillingInterval { get; init; }
+
+    /// <summary>Days of free trial, zero for none.</summary>
+    public int TrialDays { get; init; }
+
+    /// <summary>
+    /// Null or empty licenses the whole package, which is what most plans want. A non-empty list
+    /// restricts the plan to those feature keys, and every key must exist in the package's catalogue.
+    /// </summary>
+    public IReadOnlyList<string>? Capabilities { get; init; }
+}
+
+/// <summary>What a quick setup produced, and what is left to do.</summary>
+public sealed class AdminQuickSetupResultDto
+{
+    public required Guid ProductId { get; init; }
+
+    public required Guid PlanId { get; init; }
+
+    /// <summary>Null for an invoiced or internal plan, which has no price.</summary>
+    public Guid? PriceId { get; init; }
+
+    public required string ProductName { get; init; }
+
+    public required string PlanName { get; init; }
+
+    public required int InstallationLimit { get; init; }
+
+    /// <summary>True when the plan can be granted to an organization right now.</summary>
+    public required bool ReadyToGrant { get; init; }
+
+    /// <summary>
+    /// True when the price still has to be published to a payment provider before a customer can
+    /// check out. Granting does not wait for this.
+    /// </summary>
+    public required bool NeedsPricePublishedToSellOnline { get; init; }
+}

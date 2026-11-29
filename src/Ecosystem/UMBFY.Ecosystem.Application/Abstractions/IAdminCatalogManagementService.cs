@@ -8,6 +8,16 @@ public interface IAdminCatalogManagementService
 
     Task<AdminProductDetailDto?> GetProductAsync(Guid productId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Creates an active product, an active plan and, unless the plan is invoiced or internal, a
+    /// draft price, in one unit of work.
+    /// </summary>
+    Task<AdminQuickSetupResultDto> QuickSetupProductAsync(
+        Guid operatorId,
+        string operatorEmail,
+        AdminQuickSetupProductRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<AdminProductDetailDto> CreateProductAsync(
         Guid operatorId,
         string operatorEmail,

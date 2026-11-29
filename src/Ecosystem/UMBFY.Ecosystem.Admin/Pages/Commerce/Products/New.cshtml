@@ -1,0 +1,163 @@
+@page "/commerce/products/new"
+@model UMBFY.Ecosystem.Admin.Pages.Commerce.Products.NewModel
+@{
+    ViewData["Title"] = "New product";
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="error-banner">@Model.ErrorMessage</div>
+}
+
+@if (Model.Created is { } created)
+{
+    <div class="panel">
+        <h2>Ready</h2>
+        <p>
+            <span class="mono">@created.ProductName — @created.PlanName</span> is active and covers
+            @created.InstallationLimit site(s). Nothing else is needed before it can be used.
+        </p>
+        <p>
+            <a class="btn btn-primary" asp-page="/Licensing/Grant">Give it to an organization</a>
+            <a class="btn" asp-page="./Details" asp-route-id="@created.ProductId">Open the product</a>
+        </p>
+        @if (created.NeedsPricePublishedToSellOnline)
+        {
+            @* The one thing this screen deliberately does not do. Publishing pushes the price to the
+               payment provider, so it fails without live keys — and no part of licensing needs it. *@
+            <p class="muted">
+                To let customers buy it themselves with a card, open the plan and publish its price.
+                That needs a live payment provider. Granting the plan does not.
+            </p>
+        }
+    </div>
+}
+
+@if (!Model.CanCreate)
+{
+    <div class="panel"><p class="muted">Your role cannot create products.</p></div>
+}
+else
+{
+    <div class="panel">
+        <h2>New product</h2>
+        <p class="muted">
+            Creates the product, its first plan and its price together, all active and ready to use.
+            You can add more plans, change prices or restrict features afterwards.
+        </p>
+
+        <form method="post" class="form-stack">
+            @Html.AntiForgeryToken()
+
+            <div class="form-field">
+                <label for="ProductName">What are you selling?</label>
+                <input id="ProductName" name="ProductName" class="form-control" value="@Model.ProductName"
+                       placeholder="UMBFY Starter Kit" required />
+                <span class="muted">The name customers see. The product code is made from it.</span>
+            </div>
+
+            <div class="form-field">
+                <label for="PackageId">Which package does it license?</label>
+                <input id="PackageId" name="PackageId" class="form-control mono" value="@Model.PackageId"
+                       list="known-package-ids" placeholder="UMBFY.Umbraco.StarterKit" />
+                <datalist id="known-package-ids">
+                    @foreach (string id in Model.KnownPackageIds)
+                    {
+                        <option value="@id"></option>
+                    }
+                </datalist>
+                <span class="muted">
+                    Must match the id the site reports exactly &mdash; Installations shows what each
+                    site has. Leave it blank for something that is not a package.
+                </span>
+            </div>
+
+            <div class="form-field">
+                <label for="Description">Description</label>
+                <input id="Description" name="Description" class="form-control" value="@Model.Description" />
+                <span class="muted">Optional.</span>
+            </div>
+
+            <div class="toolbar">
+                <div class="form-field">
+                    <label for="PlanName">Plan name</label>
+                    <input id="PlanName" name="PlanName" class="form-control" value="@Model.PlanName" required />
+                    <span class="muted">E.g. Pro, Agency, Single site.</span>
+                </div>
+                <div class="form-field">
+                    <label for="InstallationLimit">Sites included</label>
+                    <input id="InstallationLimit" name="InstallationLimit" type="number" min="1" class="form-control"
+                           value="@Model.InstallationLimit" required />
+                    <span class="muted">How many installations one purchase covers.</span>
+                </div>
+                <div class="form-field">
+                    <label for="TrialDays">Free trial days</label>
+                    <input id="TrialDays" name="TrialDays" type="number" min="0" class="form-control"
+                           value="@Model.TrialDays" />
+                    <span class="muted">0 for none.</span>
+                </div>
+            </div>
+
+            <div class="form-field">
+                <label for="SellingMode">How is it paid for?</label>
+                <select id="SellingMode" name="SellingMode" class="form-control">
+                    <option value="invoiced" selected="@(!string.Equals(Model.SellingMode, "online", StringComparison.OrdinalIgnoreCase))">
+                        Invoiced or internal &mdash; you give it to the customer yourself
+                    </option>
+                    <option value="online" selected="@(string.Equals(Model.SellingMode, "online", StringComparison.OrdinalIgnoreCase))">
+                        Customers buy it themselves with a card
+                    </option>
+                </select>
+                <span class="muted">
+                    Invoiced needs no payment provider and works today: the customer is offered
+                    contact rather than checkout, and you grant them the plan. Card payment needs a
+                    live payment provider before anyone can actually pay.
+                </span>
+            </div>
+
+            <div class="toolbar" id="price-fields">
+                <div class="form-field">
+                    <label for="Amount">Price</label>
+                    <input id="Amount" name="Amount" type="number" step="0.01" min="0" class="form-control"
+                           value="@(Model.Amount == 0 ? string.Empty : Model.Amount.ToString("0.00"))" />
+                    <span class="muted">Only for card payment. Per site, per interval.</span>
+                </div>
+                <div class="form-field">
+                    <label for="Currency">Currency</label>
+                    <select id="Currency" name="Currency" class="form-control">
+                        @foreach (string code in new[] { "GBP", "EUR", "USD" })
+                        {
+                            <option value="@code" selected="@(string.Equals(Model.Currency, code, StringComparison.OrdinalIgnoreCase))">@code</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="BillingInterval">Charged</label>
+                    <select id="BillingInterval" name="BillingInterval" class="form-control">
+                        <option value="Monthly" selected="@(string.Equals(Model.BillingInterval, "Monthly", StringComparison.OrdinalIgnoreCase))">Every month</option>
+                        <option value="Yearly" selected="@(string.Equals(Model.BillingInterval, "Yearly", StringComparison.OrdinalIgnoreCase))">Every year</option>
+                        <option value="None" selected="@(string.Equals(Model.BillingInterval, "None", StringComparison.OrdinalIgnoreCase))">Once, owned outright</option>
+                    </select>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Create and activate</button>
+        </form>
+
+        <script src="~/js/product-wizard.js" asp-append-version="true"></script>
+    </div>
+
+    <div class="panel">
+        <h2>What this does</h2>
+        <ol class="muted">
+            <li>Creates the product and makes it active.</li>
+            <li>Creates the plan with your site limit and makes it active.</li>
+            <li>Creates the price, if you set one, as a draft.</li>
+            <li>Leaves the plan ready to grant to an organization.</li>
+        </ol>
+        <p class="muted">
+            Features are not restricted: the plan licenses the whole package. Open the plan afterwards
+            to limit it to particular features.
+        </p>
+    </div>
+}
