@@ -5,42 +5,54 @@
 }
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else
 {
     <div class="page-header">
         <div>
             <p class="eyebrow">Organization</p>
-            <h1>Members</h1>
-            <p class="lede">People who can manage @(Model.Organization?.Name ?? "this organization").</p>
+            <h1>@(Model.Organization?.Name ?? "Organization")</h1>
+            <p>People who can manage this organization.</p>
         </div>
     </div>
 
-    <nav class="subnav" aria-label="Organization sections">
-        <a asp-page="/Organization/Index">Overview</a>
-        <a class="is-active" asp-page="/Organization/Members">Members</a>
-        <a asp-page="/Installations/Index">Installations</a>
-    </nav>
+    <partial name="_OrganizationTabs" model="@("/Organization/Members")" />
 
     @if (Model.Members.Count == 0)
     {
-        <div class="state-panel state-empty">
-        <h2>No members found</h2>
-        <p>Membership data could not be loaded.</p>
-    </div>
+        <ui-empty icon="users" title="No members found" message="Membership data could not be loaded." />
     }
     else
     {
-        <div class="card-grid">
-            @foreach (var member in Model.Members)
-            {
-                <article class="soft-card">
-                    <h3>@member.DisplayName</h3>
-                    <p class="muted">@member.Email</p>
-                    <div>@await Html.PartialAsync("_StatusBadge", member.Role)</div>
-                </article>
-            }
+        <div class="panel panel-flush">
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Member</th>
+                        <th scope="col">Role</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var member in Model.Members)
+                    {
+                        <tr>
+                            <td>
+                                <div class="person">
+                                    <span class="ui-avatar" aria-hidden="true">@UiFormat.Initials(member.DisplayName)</span>
+                                    <span>
+                                        <span class="item-title">@member.DisplayName</span>
+                                        <span class="item-meta">@member.Email</span>
+                                    </span>
+                                </div>
+                            </td>
+                            <td><partial name="_StatusBadge" model="@member.Role" /></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
         </div>
     }
 }

@@ -12,7 +12,7 @@ Marketplace; the platform is deployed as its own services.
 | Host logic | `src/Platform/UMBFY.Umbraco.Core` | Host-only business logic (packages must not depend on this) |
 | Shared | `src/Shared` | `UMBFY.Umbraco.Shared` contracts (registry, licensing, diagnostics) and the shared backoffice helpers |
 | Extensions | `src/Extensions/<Name>` | Independently packable Razor Class Library packages, including the Hub |
-| Commercial platform | `src/Ecosystem` | API, customer Portal and operator Admin: catalogue, billing, licences, installations, support |
+| Commercial platform | `src/Ecosystem` | API, customer Portal and operator Admin: catalogue, billing, licences, installations, support. Portal and Admin share one design system, `UMBFY.Ecosystem.Ui` (tokens, light/dark theme, layout shell, tag helpers) |
 
 There is **no** umbrella NuGet package. Each extension publishes on its own (`UMBFY.Umbraco.<Name>`).
 

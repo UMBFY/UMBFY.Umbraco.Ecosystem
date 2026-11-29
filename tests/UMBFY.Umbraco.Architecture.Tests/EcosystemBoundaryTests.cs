@@ -37,6 +37,18 @@ public sealed class EcosystemBoundaryTests
     }
 
     [Fact]
+    public void Ecosystem_Ui_Is_Presentation_Only()
+    {
+        string[] referenced = typeof(UMBFY.Ecosystem.Ui.UiFormat).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .ToArray();
+
+        Assert.DoesNotContain(referenced, name => name.StartsWith("UMBFY.", StringComparison.Ordinal));
+        Assert.DoesNotContain(referenced, name => name.StartsWith("Umbraco.", StringComparison.Ordinal));
+        Assert.DoesNotContain(referenced, name => name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Ecosystem_Domain_Types_Live_In_Domain_Assembly()
     {
         TestResult result = Types.InAssembly(typeof(Organization).Assembly)

@@ -780,17 +780,7 @@ public sealed class PortalPaymentMethodSessionDto
 
 public static class PortalMoneyDisplay
 {
-    public static string Format(long amountMinor, string currency)
-    {
-        decimal major = amountMinor / 100m;
-        return currency.ToUpperInvariant() switch
-        {
-            "GBP" => $"£{major:0.##}",
-            "EUR" => $"€{major:0.##}",
-            "USD" => $"${major:0.##}",
-            _ => $"{major:0.##} {currency.ToUpperInvariant()}",
-        };
-    }
+    public static string Format(long amountMinor, string currency) => UMBFY.Ecosystem.Ui.UiFormat.Money(amountMinor, currency);
 
     public static string IntervalLabel(string? interval) =>
         interval?.ToLowerInvariant() switch

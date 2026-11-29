@@ -17,5 +17,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\UMBFY.Ecosystem.Application\UMBFY.Ecosystem.Application.csproj" />
+    <ProjectReference Include="..\UMBFY.Ecosystem.Ui\UMBFY.Ecosystem.Ui.csproj" />
   </ItemGroup>
 </Project>

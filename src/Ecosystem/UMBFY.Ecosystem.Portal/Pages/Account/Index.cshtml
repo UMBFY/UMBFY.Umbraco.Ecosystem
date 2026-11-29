@@ -11,23 +11,15 @@
     </div>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
-{
-    <div class="state-panel state-ok" role="status" style="margin-bottom:1rem;text-align:left;padding:0.85rem 1rem;">
-        <p style="margin:0;">@Model.StatusMessage</p>
-    </div>
-}
+<ui-alert tone="success" message="@Model.StatusMessage" />
 
 @if (Model.HasError)
 {
-    <div class="state-panel state-error" role="alert"><p>@Model.ErrorMessage</p></div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.UserProfile is null)
 {
-    <div class="state-panel state-empty">
-        <h2>No profile found</h2>
-        <p>We could not load your account details.</p>
-    </div>
+    <ui-empty icon="user" title="No profile found" message="We could not load your account details." />
 }
 else
 {
@@ -44,23 +36,30 @@ else
             </div>
             <div class="detail-item">
                 <span class="label">Status</span>
-                <strong>@Model.UserProfile.Status</strong>
+                <partial name="_StatusBadge" model="@Model.UserProfile.Status.ToString()" />
             </div>
             <div class="detail-item">
                 <span class="label">Email verified</span>
-                <strong>@(Model.UserProfile.EmailVerified ? "Yes" : "No")</strong>
+                @if (Model.UserProfile.EmailVerified)
+                {
+                    <span class="status-badge status-ok">Verified</span>
+                }
+                else
+                {
+                    <span class="status-badge status-warn">Not verified</span>
+                }
             </div>
             <div class="detail-item">
                 <span class="label">Created</span>
-                <strong>@Model.UserProfile.CreatedUtc.ToString("u")</strong>
+                <strong title="@Model.UserProfile.CreatedUtc.ToString("u")">@Model.UserProfile.CreatedUtc.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</strong>
             </div>
             <div class="detail-item">
                 <span class="label">Last login</span>
-                <strong>@(Model.UserProfile.LastLoginUtc?.ToString("u") ?? "-")</strong>
+                <strong title="@Model.UserProfile.LastLoginUtc?.ToString("u")">@UiFormat.RelativeTime(Model.UserProfile.LastLoginUtc)</strong>
             </div>
             <div class="detail-item">
                 <span class="label">Password changed</span>
-                <strong>@(Model.UserProfile.PasswordChangedUtc?.ToString("u") ?? "-")</strong>
+                <strong title="@Model.UserProfile.PasswordChangedUtc?.ToString("u")">@UiFormat.RelativeTime(Model.UserProfile.PasswordChangedUtc)</strong>
             </div>
         </div>
     </div>
@@ -68,7 +67,7 @@ else
     <div class="panel section-gap">
         <div class="panel-head"><h2>Security</h2></div>
         <p class="muted">Update your password. New passwords must be at least 12 characters.</p>
-        <form method="post" asp-page-handler="ChangePassword" class="form-grid" style="max-width:28rem;">
+        <form method="post" asp-page-handler="ChangePassword" class="form-grid form-narrow">
             @Html.AntiForgeryToken()
             <partial name="_ValidationSummary" />
             <div class="form-field">
@@ -84,7 +83,7 @@ else
     </div>
 
     <div class="panel section-gap">
-        <div class="panel-head" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
+        <div class="panel-head">
             <h2>Sessions</h2>
             @if (Model.Sessions.Count > 1)
             {
@@ -96,7 +95,7 @@ else
         </div>
         @if (Model.Sessions.Count == 0)
         {
-            <p class="muted" style="margin:0;">No active sessions found.</p>
+            <ui-empty icon="monitor" title="No active sessions" level="3" compact="true" />
         }
         else
         {
@@ -115,17 +114,17 @@ else
                     @foreach (var session in Model.Sessions)
                     {
                         <tr>
-                            <td>@session.CreatedUtc.ToString("u")</td>
-                            <td>@(session.LastSeenUtc?.ToString("u") ?? "-")</td>
-                            <td>@session.ExpiresUtc.ToString("u")</td>
+                            <td class="nowrap" title="@session.CreatedUtc.ToString("u")">@UiFormat.RelativeTime(session.CreatedUtc)</td>
+                            <td class="nowrap" title="@session.LastSeenUtc?.ToString("u")">@UiFormat.RelativeTime(session.LastSeenUtc)</td>
+                            <td class="nowrap">@session.ExpiresUtc.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</td>
                             <td>
-                                @(string.IsNullOrWhiteSpace(session.UserAgent) ? "-" : session.UserAgent)
+                                <span class="muted">@(string.IsNullOrWhiteSpace(session.UserAgent) ? "Unknown client" : session.UserAgent)</span>
                                 @if (session.IsCurrent)
                                 {
-                                    <span class="muted"> (current)</span>
+                                    <span class="status-badge status-ok">This device</span>
                                 }
                             </td>
-                            <td>
+                            <td class="num">
                                 <form method="post" asp-page-handler="RevokeSession">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="sessionId" value="@session.Id" />

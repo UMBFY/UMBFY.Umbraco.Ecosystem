@@ -2,75 +2,167 @@
 @model UMBFY.Ecosystem.Admin.Pages.Support.DetailsModel
 @inject AdminSession AdminSession
 @{
-    ViewData["Title"] = "Support case";
+    ViewData["Title"] = Model.Detail?.Summary.Title ?? "Support request";
 }
 
-<p><a asp-page="./Index">← Support</a></p>
-@if (!string.IsNullOrWhiteSpace(Model.Message))
-{
-    <div class="success-banner">@Model.Message</div>
-}
+<a class="back-link" asp-page="./Index"><ui-icon name="arrow-left" /> Support</a>
+
+<ui-alert tone="success" message="@Model.Message" />
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
+    <ui-alert tone="danger" message="@Model.ErrorMessage" />
 }
 else if (Model.Detail is not null)
 {
-    var s = Model.Detail.Summary;
-    <div class="panel">
-        <h2>@s.Title</h2>
-        <p class="muted">@s.Type · @s.Status · Severity @(s.Severity ?? "—") · Assigned @(s.AssignedOperatorEmail ?? "unassigned")</p>
-        <p>@Model.Detail.Description</p>
-    </div>
+    var d = Model.Detail;
+    var s = d.Summary;
+    <div class="dash-grid">
+        <div>
+            <section class="panel" aria-labelledby="desc-heading">
+                <div class="panel-head">
+                    <h2 id="desc-heading">Description</h2>
+                    @if (d.DiagnosticsIncluded)
+                    {
+                        <span class="badge">Diagnostics attached</span>
+                    }
+                </div>
+                <p class="pre-wrap">@d.Description</p>
+            </section>
 
-    @if (AdminSession.CanMutateSupport)
-    {
-        <div class="panel">
-            <h2>Update</h2>
-            <form method="post" asp-page-handler="Status" class="toolbar">
-                @Html.AntiForgeryToken()
-                <div class="form-field"><label>Status</label><input name="status" class="form-control" value="@s.Status" required /></div>
-                <button type="submit" class="btn btn-primary">Set status</button>
-            </form>
-            <form method="post" asp-page-handler="Assign" class="toolbar">
-                @Html.AntiForgeryToken()
-                <div class="form-field"><label>Operator id</label><input name="operatorId" class="form-control" value="@(AdminSession.OperatorId?.ToString("D"))" required /></div>
-                <button type="submit" class="btn btn-primary">Assign</button>
-            </form>
-            <form method="post" asp-page-handler="Note" class="stack">
-                @Html.AntiForgeryToken()
-                <div class="form-field"><label>Internal note</label><textarea name="body" class="form-control" rows="3" required></textarea></div>
-                <button type="submit" class="btn btn-primary">Add note</button>
-            </form>
-            <form method="post" asp-page-handler="PublicReply" class="stack">
-                @Html.AntiForgeryToken()
-                <div class="form-field"><label>Public reply (notifies customer)</label><textarea name="body" class="form-control" rows="3" required></textarea></div>
-                <button type="submit" class="btn btn-primary">Send public reply</button>
-            </form>
+            <section class="panel" aria-labelledby="replies-heading">
+                <div class="panel-head"><h2 id="replies-heading">Conversation <span class="subtle">@d.PublicReplies.Count</span></h2></div>
+                @if (d.PublicReplies.Count == 0)
+                {
+                    <p class="muted">No public replies yet.</p>
+                }
+                else
+                {
+                    <ol class="timeline">
+                        @foreach (var r in d.PublicReplies)
+                        {
+                            <li>
+                                <div class="timeline-head"><span class="item-title">@(r.AuthorOperatorEmail ?? "Operator")</span><span class="item-meta" title="@r.CreatedUtc.ToString("u")">@UiFormat.RelativeTime(r.CreatedUtc)</span></div>
+                                <p class="pre-wrap">@r.Body</p>
+                            </li>
+                        }
+                    </ol>
+                }
+                @if (AdminSession.CanMutateSupport)
+                {
+                    <form method="post" asp-page-handler="PublicReply" class="form-stack section-gap">
+                        @Html.AntiForgeryToken()
+                        <div class="form-field">
+                            <label for="reply-body">Reply to customer</label>
+                            <textarea id="reply-body" name="body" class="form-control" rows="4" required></textarea>
+                            <p class="form-hint">The customer is notified by email and sees this in the portal.</p>
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-primary"><ui-icon name="send" /> Send reply</button></div>
+                    </form>
+                }
+            </section>
+
+            <section class="panel" aria-labelledby="notes-heading">
+                <div class="panel-head"><h2 id="notes-heading">Internal notes <span class="subtle">@d.InternalNotes.Count</span></h2></div>
+                @if (d.InternalNotes.Count == 0)
+                {
+                    <p class="muted">No notes.</p>
+                }
+                else
+                {
+                    <ol class="timeline">
+                        @foreach (var n in d.InternalNotes)
+                        {
+                            <li>
+                                <div class="timeline-head"><span class="item-title">@n.AuthorEmail</span><span class="item-meta" title="@n.CreatedUtc.ToString("u")">@UiFormat.RelativeTime(n.CreatedUtc)</span></div>
+                                <p class="pre-wrap">@n.Body</p>
+                            </li>
+                        }
+                    </ol>
+                }
+                @if (AdminSession.CanMutateSupport)
+                {
+                    <form method="post" asp-page-handler="Note" class="form-stack section-gap">
+                        @Html.AntiForgeryToken()
+                        <div class="form-field">
+                            <label for="note-body">Add internal note</label>
+                            <textarea id="note-body" name="body" class="form-control" rows="3" required></textarea>
+                            <p class="form-hint">Only operators can see notes.</p>
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-secondary">Add note</button></div>
+                    </form>
+                }
+            </section>
         </div>
-    }
 
-    <div class="panel">
-        <h2>Public replies</h2>
-        @foreach (var r in Model.Detail.PublicReplies)
-        {
-            <p><strong>@(r.AuthorOperatorEmail ?? "operator")</strong> <span class="muted mono">@r.CreatedUtc.ToString("u")</span><br />@r.Body</p>
-        }
-        @if (Model.Detail.PublicReplies.Count == 0)
-        {
-            <p class="muted">No public replies.</p>
-        }
-    </div>
+        <aside>
+            <section class="panel" aria-labelledby="details-heading">
+                <div class="panel-head">
+                    <h2 id="details-heading">Details</h2>
+                    <ui-status value="@s.Status" />
+                </div>
+                <dl class="kv-list">
+                    <dt>Type</dt><dd>@UiFormat.Humanize(s.Type)</dd>
+                    <dt>Severity</dt><dd>@if (s.Severity is null) { <span class="subtle">—</span> } else { <ui-status value="@s.Severity" /> }</dd>
+                    <dt>Organization</dt>
+                    <dd>
+                        @if (s.OrganizationId is Guid organizationId)
+                        {
+                            <a asp-page="/Organizations/Details" asp-route-id="@organizationId">@(s.OrganizationName ?? organizationId.ToString("N")[..8])</a>
+                        }
+                        else
+                        {
+                            <span class="subtle">—</span>
+                        }
+                    </dd>
+                    @if (s.PackageId is not null)
+                    {
+                        <dt>Package</dt><dd class="mono">@s.PackageId</dd>
+                    }
+                    @if (s.InstallationId is Guid installationId)
+                    {
+                        <dt>Installation</dt><dd><a class="mono" asp-page="/Installations/Details" asp-route-id="@installationId">@installationId.ToString("N")[..8]</a></dd>
+                    }
+                    <dt>Assignee</dt><dd>@(s.AssignedOperatorEmail ?? "Unassigned")</dd>
+                    <dt>Opened</dt><dd title="@s.CreatedUtc.ToString("u")">@s.CreatedUtc.ToString("d MMM yyyy")</dd>
+                    <dt>Updated</dt><dd title="@s.UpdatedUtc.ToString("u")">@UiFormat.RelativeTime(s.UpdatedUtc)</dd>
+                </dl>
+            </section>
 
-    <div class="panel">
-        <h2>Internal notes</h2>
-        @foreach (var n in Model.Detail.InternalNotes)
-        {
-            <p><strong>@n.AuthorEmail</strong> <span class="muted mono">@n.CreatedUtc.ToString("u")</span><br />@n.Body</p>
-        }
-        @if (Model.Detail.InternalNotes.Count == 0)
-        {
-            <p class="muted">No notes.</p>
-        }
+            @if (AdminSession.CanMutateSupport)
+            {
+                <section class="panel" aria-labelledby="manage-heading">
+                    <div class="panel-head"><h2 id="manage-heading">Manage</h2></div>
+                    <div class="form-stack">
+                        <form method="post" asp-page-handler="Status" class="form-stack">
+                            @Html.AntiForgeryToken()
+                            <div class="form-field">
+                                <label for="status">Status</label>
+                                <input id="status" name="status" class="form-control" value="@s.Status" required />
+                            </div>
+                            <div class="form-actions"><button type="submit" class="btn btn-secondary">Set status</button></div>
+                        </form>
+                        @if (AdminSession.OperatorId is Guid me && s.AssignedOperatorId != me)
+                        {
+                            <form method="post" asp-page-handler="Assign">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="operatorId" value="@me.ToString("D")" />
+                                <button type="submit" class="btn btn-secondary btn-block"><ui-icon name="user" /> Assign to me</button>
+                            </form>
+                        }
+                        <details class="disclosure">
+                            <summary>Assign to another operator</summary>
+                            <form method="post" asp-page-handler="Assign" class="form-stack">
+                                @Html.AntiForgeryToken()
+                                <div class="form-field">
+                                    <label for="operatorId">Operator id</label>
+                                    <input id="operatorId" name="operatorId" class="form-control mono" required />
+                                </div>
+                                <div class="form-actions"><button type="submit" class="btn btn-secondary">Assign</button></div>
+                            </form>
+                        </details>
+                    </div>
+                </section>
+            }
+        </aside>
     </div>
 }
