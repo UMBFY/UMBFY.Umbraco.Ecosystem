@@ -16,6 +16,7 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
     private readonly EcosystemDbContext _db;
     private readonly ILicenseIssuanceService _licenseIssuance;
     private readonly IEntitlementAutoAssignmentService _autoAssignment;
+    private readonly IPlanBundleExpansionService _bundles;
     private readonly INotificationDeliveryService _notificationDelivery;
     private readonly EcosystemHostingOptions _hosting;
     private readonly IOperationalAlertSink _alerts;
@@ -25,6 +26,7 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
         EcosystemDbContext db,
         ILicenseIssuanceService licenseIssuance,
         IEntitlementAutoAssignmentService autoAssignment,
+        IPlanBundleExpansionService bundles,
         INotificationDeliveryService notificationDelivery,
         IOptions<EcosystemHostingOptions> hosting,
         IOperationalAlertSink alerts,
@@ -33,6 +35,7 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _licenseIssuance = licenseIssuance ?? throw new ArgumentNullException(nameof(licenseIssuance));
         _autoAssignment = autoAssignment ?? throw new ArgumentNullException(nameof(autoAssignment));
+        _bundles = bundles ?? throw new ArgumentNullException(nameof(bundles));
         _notificationDelivery = notificationDelivery ?? throw new ArgumentNullException(nameof(notificationDelivery));
         _hosting = hosting?.Value ?? throw new ArgumentNullException(nameof(hosting));
         _alerts = alerts ?? throw new ArgumentNullException(nameof(alerts));
@@ -249,6 +252,10 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
         CancellationToken cancellationToken)
     {
         Guid entitlementId = message.AggregateId;
+
+        // A bundle hands over the plans it includes. Each part raises its own activation, so it
+        // reaches the customer's sites by the same path as anything bought on its own.
+        await _bundles.ExpandAsync(entitlementId, cancellationToken).ConfigureAwait(false);
 
         // Capacity on its own licenses nothing. Where the organization's sites fit inside what this
         // entitlement covers, claim them here rather than leaving a paid-for plan unused because

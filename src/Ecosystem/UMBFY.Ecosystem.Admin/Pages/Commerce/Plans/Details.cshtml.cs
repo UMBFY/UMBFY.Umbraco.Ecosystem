@@ -22,6 +22,12 @@ public class DetailsModel : PageModel
 
     public AdminPlanDetailDto? Item { get; private set; }
 
+    /// <summary>What this plan includes, and what else it could. Null when it could not be read.</summary>
+    public AdminPlanBundleDto? Bundle { get; private set; }
+
+    [BindProperty]
+    public Guid IncludedPlanId { get; set; }
+
     public string? ErrorMessage { get; private set; }
 
     public string? Message { get; private set; }
@@ -251,6 +257,48 @@ public class DetailsModel : PageModel
         return false;
     }
 
+    public async Task<IActionResult> OnPostAddBundleItemAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        try
+        {
+            await _api.AddBundleItemAsync(Id, IncludedPlanId, cancellationToken).ConfigureAwait(false);
+            Message = "Added to the bundle.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostRemoveBundleItemAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        try
+        {
+            await _api.RemoveBundleItemAsync(Id, IncludedPlanId, cancellationToken).ConfigureAwait(false);
+            Message = "Removed from the bundle. Customers who already bought it keep what it gave them.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         try
@@ -260,6 +308,8 @@ public class DetailsModel : PageModel
             {
                 ErrorMessage ??= "Plan not found.";
             }
+
+            Bundle = await _api.GetPlanBundleAsync(Id, cancellationToken).ConfigureAwait(false);
         }
         catch (AdminApiException ex)
         {

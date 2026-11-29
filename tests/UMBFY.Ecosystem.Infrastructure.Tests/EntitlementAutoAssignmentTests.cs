@@ -37,6 +37,7 @@ public sealed class EntitlementAutoAssignmentTests : IAsyncLifetime
         services.AddLogging();
         services.AddDbContext<EcosystemDbContext>(o => o.UseSqlite(_connection));
         services.AddScoped<IEntitlementAutoAssignmentService, EntitlementAutoAssignmentService>();
+        services.AddScoped<IPlanBundleExpansionService, PlanBundleExpansionService>();
         services.AddScoped<ILicenseIssuanceService, NoopLicenseIssuance>();
         services.AddScoped<INotificationDeliveryService, NoopNotificationDelivery>();
         services.AddScoped<IOperationalAlertSink, NoopAlertSink>();

@@ -39,6 +39,16 @@ public sealed class EntitlementAutoAssignmentService : IEntitlementAutoAssignmen
                 return default;
             }
 
+            // A bundle entitlement is a container: what licenses a site is the entitlement for each
+            // plan it includes, every one of them for a real package. Assigning the bundle itself
+            // would spend a place and issue a licence whose product no installed package matches.
+            if (entitlement.PlanId is { } planId
+                && await _db.PlanBundleItems.AnyAsync(x => x.BundlePlanId == planId, cancellationToken)
+                    .ConfigureAwait(false))
+            {
+                return new EntitlementAutoAssignmentResult(0, 0, 0);
+            }
+
             List<Guid> alreadyAssigned = await _db.EntitlementAssignments
                 .Where(x => x.EntitlementId == entitlementId)
                 .Select(x => x.InstallationId)

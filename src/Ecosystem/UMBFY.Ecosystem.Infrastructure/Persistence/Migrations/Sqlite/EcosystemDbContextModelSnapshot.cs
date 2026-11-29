@@ -523,6 +523,9 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations.Sqlite
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("ParentEntitlementId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("PlanId")
                         .HasColumnType("TEXT");
 
@@ -552,6 +555,8 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations.Sqlite
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ParentEntitlementId");
 
                     b.HasIndex("OrganizationId", "ProductId");
 
@@ -1759,6 +1764,31 @@ namespace UMBFY.Ecosystem.Infrastructure.Persistence.Migrations.Sqlite
                         .HasFilter("\"ProviderPaymentReference\" IS NOT NULL");
 
                     b.ToTable("PaymentRecords", (string)null);
+                });
+
+            modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PlanBundleItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BundlePlanId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("IncludedPlanId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncludedPlanId");
+
+                    b.HasIndex("BundlePlanId", "IncludedPlanId")
+                        .IsUnique();
+
+                    b.ToTable("PlanBundleItems", (string)null);
                 });
 
             modelBuilder.Entity("UMBFY.Ecosystem.Domain.Entities.PortalAuthSession", b =>

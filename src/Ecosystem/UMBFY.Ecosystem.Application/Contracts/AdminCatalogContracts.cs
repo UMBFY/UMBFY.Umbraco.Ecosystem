@@ -423,3 +423,50 @@ public sealed class AdminQuickSetupResultDto
     /// </summary>
     public required bool NeedsPricePublishedToSellOnline { get; init; }
 }
+
+/// <summary>A plan a bundle includes.</summary>
+public sealed class AdminBundleItemDto
+{
+    public required Guid PlanId { get; init; }
+
+    public required string ProductName { get; init; }
+
+    public required string PlanName { get; init; }
+
+    public string? PackageId { get; init; }
+
+    public required string PlanStatus { get; init; }
+
+    public required string ProductStatus { get; init; }
+
+    /// <summary>False when the plan or its product is not Active, so the bundle would not deliver it.</summary>
+    public required bool Deliverable { get; init; }
+}
+
+/// <summary>A plan that could join a bundle, and why it may not.</summary>
+public sealed class AdminBundleCandidateDto
+{
+    public required Guid PlanId { get; init; }
+
+    public required string ProductName { get; init; }
+
+    public required string PlanName { get; init; }
+
+    public string? PackageId { get; init; }
+
+    /// <summary>Null when it can be added; otherwise what stops it.</summary>
+    public string? UnavailableReason { get; init; }
+}
+
+/// <summary>What a plan includes, and what else it could.</summary>
+public sealed class AdminPlanBundleDto
+{
+    public required IReadOnlyList<AdminBundleItemDto> Contents { get; init; }
+
+    public required IReadOnlyList<AdminBundleCandidateDto> Candidates { get; init; }
+}
+
+public sealed class AdminBundleItemRequest
+{
+    public required Guid IncludedPlanId { get; init; }
+}
