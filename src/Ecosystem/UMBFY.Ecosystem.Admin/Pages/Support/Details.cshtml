@@ -122,7 +122,23 @@ else if (Model.Detail is not null)
                     {
                         <dt>Installation</dt><dd><a class="mono" asp-page="/Installations/Details" asp-route-id="@installationId">@installationId.ToString("N")[..8]</a></dd>
                     }
-                    <dt>Assignee</dt><dd>@(s.AssignedOperatorEmail ?? "Unassigned")</dd>
+                    <dt>Assignee</dt>
+                    <dd>
+                        @if (s.AssignedOperatorId is null)
+                        {
+                            <span class="muted">Unassigned</span>
+                        }
+                        else
+                        {
+                            @* A colleague, not a key: the name is who has it and the role says
+                               whether the right kind of person does. *@
+                            <span>@(s.AssignedOperatorName ?? s.AssignedOperatorEmail ?? "Unknown operator")</span>
+                            @if (!string.IsNullOrWhiteSpace(s.AssignedOperatorRole))
+                            {
+                                <span class="cell-sub">@UiFormat.Humanize(s.AssignedOperatorRole)</span>
+                            }
+                        }
+                    </dd>
                     <dt>Opened</dt><dd title="@s.CreatedUtc.ToString("u")">@s.CreatedUtc.ToString("d MMM yyyy")</dd>
                     <dt>Updated</dt><dd title="@s.UpdatedUtc.ToString("u")">@UiFormat.RelativeTime(s.UpdatedUtc)</dd>
                 </dl>
@@ -133,11 +149,19 @@ else if (Model.Detail is not null)
                 <section class="panel" aria-labelledby="manage-heading">
                     <div class="panel-head"><h2 id="manage-heading">Manage</h2></div>
                     <div class="form-stack">
+                        @* The six the platform understands. A free-text box accepted anything and
+                           gave no way to learn what a ticket could be set to. *@
                         <form method="post" asp-page-handler="Status" class="form-stack">
                             @Html.AntiForgeryToken()
                             <div class="form-field">
                                 <label for="status">Status</label>
-                                <input id="status" name="status" class="form-control" value="@s.Status" required />
+                                <select id="status" name="status" class="form-select" required>
+                                    @foreach (var (value, label, hint) in Model.StatusChoices)
+                                    {
+                                        <option value="@value" selected="@(string.Equals(value, s.Status, StringComparison.OrdinalIgnoreCase))" title="@hint">@label</option>
+                                    }
+                                </select>
+                                <p class="form-hint">@Model.HintFor(s.Status)</p>
                             </div>
                             <div class="form-actions"><button type="submit" class="btn btn-secondary">Set status</button></div>
                         </form>
@@ -149,17 +173,27 @@ else if (Model.Detail is not null)
                                 <button type="submit" class="btn btn-secondary btn-block"><ui-icon name="user" /> Assign to me</button>
                             </form>
                         }
-                        <details class="disclosure">
-                            <summary>Assign to another operator</summary>
-                            <form method="post" asp-page-handler="Assign" class="form-stack">
-                                @Html.AntiForgeryToken()
-                                <div class="form-field">
-                                    <label for="operatorId">Operator id</label>
-                                    <input id="operatorId" name="operatorId" class="form-control mono" required />
-                                </div>
-                                <div class="form-actions"><button type="submit" class="btn btn-secondary">Assign</button></div>
-                            </form>
-                        </details>
+                        @if (Model.AssignableOperators.Count > 0)
+                        {
+                            <details class="disclosure">
+                                <summary>Assign to someone else</summary>
+                                @* Chosen by name and role. It used to ask for an operator id, which
+                                   meant knowing a GUID before a ticket could be handed over. *@
+                                <form method="post" asp-page-handler="Assign" class="form-stack">
+                                    @Html.AntiForgeryToken()
+                                    <div class="form-field">
+                                        <label for="operatorId">Operator</label>
+                                        <select id="operatorId" name="operatorId" class="form-select" required>
+                                            @foreach (var op in Model.AssignableOperators)
+                                            {
+                                                <option value="@op.Id" selected="@(op.Id == s.AssignedOperatorId)">@op.DisplayName &mdash; @UiFormat.Humanize(op.Role)</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="form-actions"><button type="submit" class="btn btn-secondary">Assign</button></div>
+                                </form>
+                            </details>
+                        }
                     </div>
                 </section>
             }
