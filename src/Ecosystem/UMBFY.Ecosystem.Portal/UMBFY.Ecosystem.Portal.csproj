@@ -15,4 +15,7 @@
          when the control plane moves off shared hosting and each host can have its own pool. -->
     <AspNetCoreHostingModel>OutOfProcess</AspNetCoreHostingModel>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\UMBFY.Ecosystem.Ui\UMBFY.Ecosystem.Ui.csproj" />
+  </ItemGroup>
 </Project>

@@ -8,150 +8,149 @@
 <div class="page-header">
     <div>
         <h1>Licenses</h1>
-        <p>Plans and site capacity for your organization.</p>
+        <p>Plans, site capacity, and the licenses issued to your Umbraco sites.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-secondary btn-sm" asp-page="/Products/Index"><ui-icon name="store" /> Browse products</a>
     </div>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(Model.Banner))
-{
-    <div class="panel attention-panel">
-        <p class="healthy-copy">@Model.Banner</p>
-    </div>
-}
+<ui-alert tone="success" message="@Model.Banner" />
 
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else
 {
-    <div class="panel">
-        <h2>Plans</h2>
+    <section aria-labelledby="plans-heading">
+        <h2 id="plans-heading" class="section-title">Plans and site capacity</h2>
         @if (Model.Entitlements.Count == 0)
         {
-            <div class="state-panel state-empty">
-                <h3>No plans yet</h3>
-                <p>Start a subscription or trial from Products to receive site capacity.</p>
-            </div>
+            <ui-empty icon="gift" title="No plans yet" message="Start a subscription or trial from Products to receive site capacity." level="3">
+                <a class="btn btn-primary btn-sm" asp-page="/Products/Index">Browse products</a>
+            </ui-empty>
         }
         else
         {
+            <div class="card-grid">
             @foreach (var entitlement in Model.Entitlements)
             {
                 var sitesIncluded = entitlement.Quantity ?? 0;
                 var sitesActive = entitlement.AssignedQuantity;
                 var sitesAvailable = Math.Max(0, sitesIncluded - sitesActive);
-                <article class="soft-card" style="margin-bottom:1rem;">
-                    <h3>@(entitlement.PlanName ?? entitlement.ProductName ?? "Plan")</h3>
-                    @if (!string.IsNullOrWhiteSpace(entitlement.ProductName) && !string.IsNullOrWhiteSpace(entitlement.PlanName))
-                    {
-                        <p class="muted">@entitlement.ProductName</p>
-                    }
-                    <div>@await Html.PartialAsync("_StatusBadge", entitlement.Status)</div>
-                    <p class="item-meta">
-                        Sites included: @sitesIncluded
-                        | Active: @sitesActive
-                        | Available: @sitesAvailable
-                    </p>
+                int percent = sitesIncluded == 0 ? 0 : Math.Min(100, (int)Math.Round(sitesActive * 100.0 / sitesIncluded));
+                bool canAssign = entitlement.Status is "Active" or "Grace" && sitesAvailable > 0 && Model.Installations.Count > 0;
+                <article class="soft-card">
+                    <div class="card-head">
+                        <div>
+                            <h3>@(entitlement.PlanName ?? entitlement.ProductName ?? "Plan")</h3>
+                            @if (!string.IsNullOrWhiteSpace(entitlement.ProductName) && !string.IsNullOrWhiteSpace(entitlement.PlanName))
+                            {
+                                <p class="item-meta">@entitlement.ProductName</p>
+                            }
+                        </div>
+                        <partial name="_StatusBadge" model="@entitlement.Status" />
+                    </div>
+
+                    <div>
+                        <div class="usage-head">
+                            <span><strong>@sitesActive</strong> of @sitesIncluded site@(sitesIncluded == 1 ? "" : "s") in use</span>
+                            <span>@sitesAvailable available</span>
+                        </div>
+                        <span class="usage-bar is-block @(sitesAvailable == 0 ? "is-full" : null)" style="--w:@percent%" role="img" aria-label="@sitesActive of @sitesIncluded sites in use"></span>
+                    </div>
+
                     @if (entitlement.Assignments.Count > 0)
                     {
-                        <ul>
+                        <ul class="assign-list">
                             @foreach (var assignment in entitlement.Assignments)
                             {
                                 <li>
-                                    @(assignment.InstallationDisplayName ?? assignment.InstallationId.ToString("D"))
-                                    — @(assignment.LicenseHumanStatus ?? "Pending")
-                                    <form method="post" asp-page-handler="Unassign" class="d-inline">
+                                    <span class="assign-name">
+                                        <span>@(assignment.InstallationDisplayName ?? assignment.InstallationId.ToString("D"))</span>
+                                        <partial name="_StatusBadge" model="@(assignment.LicenseHumanStatus ?? "Pending")" />
+                                    </span>
+                                    <form method="post" asp-page-handler="Unassign" class="form-inline">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="entitlementId" value="@entitlement.Id" />
                                         <input type="hidden" name="assignmentId" value="@assignment.Id" />
-                                        <button type="submit" class="btn btn-ghost btn-sm">Remove</button>
+                                        <button type="submit" class="btn btn-ghost btn-sm" aria-label="Remove @(assignment.InstallationDisplayName ?? "site") from this plan">Remove</button>
                                     </form>
                                 </li>
                             }
                         </ul>
                     }
-                    @if (entitlement.Status is "Active" or "Grace"
-                         && sitesAvailable > 0
-                         && Model.Installations.Count > 0)
+
+                    @if (canAssign)
                     {
-                        <form method="post" asp-page-handler="Assign" class="stack-form">
+                        <form method="post" asp-page-handler="Assign" class="assign-form stack-form">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="entitlementId" value="@entitlement.Id" />
-                            <label class="visually-hidden" for="installationId-@entitlement.Id">Installation</label>
+                            <label class="visually-hidden" for="installationId-@entitlement.Id">Site</label>
                             <select name="installationId" id="installationId-@entitlement.Id">
                                 @foreach (var installation in Model.Installations)
                                 {
-                                    <option value="@installation.Id">
-                                        @(installation.DisplayName ?? installation.Domain ?? installation.Id.ToString("D"))
-                                    </option>
+                                    <option value="@installation.Id">@(installation.DisplayName ?? installation.Domain ?? installation.Id.ToString("D"))</option>
                                 }
                             </select>
-                            <button type="submit" class="btn btn-primary btn-sm">Activate on site</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Activate</button>
                         </form>
+                    }
+                    else if (entitlement.Status is "Active" or "Grace" && sitesAvailable > 0)
+                    {
+                        <p class="item-meta">Connect an Umbraco site to use this capacity.</p>
                     }
                 </article>
             }
+            </div>
         }
-    </div>
+    </section>
 
-    <div class="filter-bar">
-        @foreach (var item in new[] { "All", "Active", "Trial", "Grace", "Expiring", "Expired", "Suspended", "Revoked" })
-        {
-            <a class="filter-chip @(string.Equals(filter, item, StringComparison.OrdinalIgnoreCase) ? "is-active" : null)"
-               asp-page="/Licenses/Index" asp-route-filter="@item">@item</a>
-        }
-    </div>
-
-    @if (Model.Licenses.Count == 0)
-    {
-        <div class="state-panel state-empty">
-            <h2>No active site licenses</h2>
-            <p>Activate a plan on a connected Umbraco site to issue a license automatically.</p>
-        </div>
-    }
-    else
-    {
-        <div class="panel desktop-only">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Product</th>
-                        <th>SKU</th>
-                        <th>Status</th>
-                        <th>Valid from</th>
-                        <th>Valid to</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var license in Model.Licenses)
-                    {
-                        <tr>
-                            <td>@(license.ProductName ?? license.ProductId.ToString("D"))</td>
-                            <td>@(license.ProductSku ?? "-")</td>
-                            <td>@await Html.PartialAsync("_StatusBadge", license.HumanStatus)</td>
-                            <td>@(license.ValidFromUtc?.ToString("u") ?? "-")</td>
-                            <td>@(license.ValidToUtc?.ToString("u") ?? "-")</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-
-        <div class="mobile-cards">
-            @foreach (var license in Model.Licenses)
+    <section class="section-gap" aria-labelledby="licenses-heading">
+        <h2 id="licenses-heading" class="section-title">Site licenses</h2>
+        <nav class="filter-bar" aria-label="Filter licenses by status">
+            @foreach (var item in new[] { "All", "Active", "Trial", "Grace", "Expiring", "Expired", "Suspended", "Revoked" })
             {
-                <div class="license-card">
-                    <div class="item-title">@(license.ProductName ?? license.ProductId.ToString("D"))</div>
-                    <div class="item-meta">SKU: @(license.ProductSku ?? "-")</div>
-                    <div style="margin:0.65rem 0;">
-                        <div>@await Html.PartialAsync("_StatusBadge", license.HumanStatus)</div>
-                    </div>
-                    <div class="item-meta">
-                        @((license.ValidFromUtc?.ToString("u") ?? "-")) → @((license.ValidToUtc?.ToString("u") ?? "-"))
-                    </div>
-                </div>
+                bool active = string.Equals(filter, item, StringComparison.OrdinalIgnoreCase);
+                <a class="filter-chip @(active ? "is-active" : null)" aria-current="@(active ? "true" : null)"
+                   asp-page="/Licenses/Index" asp-route-filter="@item">@item</a>
             }
-        </div>
-    }
+        </nav>
+
+        @if (Model.Licenses.Count == 0)
+        {
+            <ui-empty icon="key" title="No site licenses" message="Activate a plan on a connected Umbraco site to issue a license automatically." level="3" />
+        }
+        else
+        {
+            <div class="panel panel-flush">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Product</th>
+                                <th scope="col">SKU</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Valid from</th>
+                                <th scope="col">Valid to</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var license in Model.Licenses)
+                            {
+                                <tr>
+                                    <td class="item-title">@(license.ProductName ?? license.ProductId.ToString("D"))</td>
+                                    <td class="mono">@(license.ProductSku ?? "—")</td>
+                                    <td><partial name="_StatusBadge" model="@license.HumanStatus" /></td>
+                                    <td class="nowrap">@(license.ValidFromUtc?.ToString("d MMM yyyy") ?? "—")</td>
+                                    <td class="nowrap">@(license.ValidToUtc?.ToString("d MMM yyyy") ?? "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </section>
 }

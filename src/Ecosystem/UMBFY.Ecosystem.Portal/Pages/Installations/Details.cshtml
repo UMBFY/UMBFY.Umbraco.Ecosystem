@@ -2,189 +2,221 @@
 @model UMBFY.Ecosystem.Portal.Pages.Installations.DetailsModel
 @{
     ViewData["Title"] = Model.Installation is null ? "Installation" : PortalDisplay.InstallationTitle(Model.Installation.DisplayName, Model.Installation.Domain, Model.Installation.Id);
+    (string Tab, string Label)[] tabs =
+    [
+        ("overview", "Overview"),
+        ("packages", "Packages"),
+        ("updates", "Updates"),
+        ("license", "License"),
+        ("activity", "Activity"),
+    ];
 }
+
+<a class="back-link" asp-page="/Installations/Index"><ui-icon name="arrow-left" /> Installations</a>
+
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Installation is null)
 {
-    <div>@await Html.PartialAsync("_LoadingState")</div>
+    <partial name="_LoadingState" />
 }
 else
 {
     var inst = Model.Installation;
-    var created = inst.CreatedUtc.ToString("d MMM yyyy");
     <div class="page-header">
         <div>
             <p class="eyebrow">Installation</p>
             <h1>@PortalDisplay.InstallationTitle(inst.DisplayName, inst.Domain, inst.Id)</h1>
-            <p class="lede">@(inst.Domain ?? "No domain reported") | @PortalDisplay.EnvironmentLabel(inst.Environment)</p>
+            <p>@(inst.Domain ?? "No domain reported") · last seen @PortalDisplay.RelativeTime(inst.LastSeenUtc).ToLowerInvariant()</p>
         </div>
-        <div>@await Html.PartialAsync("_StatusBadge", inst.Status)</div>
+        <div class="page-actions">
+            <span class="ui-env ui-env-@((inst.Environment ?? "unknown").ToLowerInvariant())">@PortalDisplay.EnvironmentLabel(inst.Environment)</span>
+            <partial name="_StatusBadge" model="@inst.Status" />
+        </div>
     </div>
 
-    <nav class="subnav" aria-label="Installation sections">
-        <a class="@(Model.ActiveTab=="overview"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="overview">Overview</a>
-        <a class="@(Model.ActiveTab=="packages"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="packages">Packages</a>
-        <a class="@(Model.ActiveTab=="updates"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="updates">Updates</a>
-        <a class="@(Model.ActiveTab=="license"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="license">License</a>
-        <a class="@(Model.ActiveTab=="activity"?"is-active":null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="activity">Activity</a>
+    <nav class="tabs" aria-label="Installation sections">
+        @foreach (var tab in tabs)
+        {
+            bool active = Model.ActiveTab == tab.Tab;
+            <a class="tab-link @(active ? "is-active" : null)" aria-current="@(active ? "page" : null)" asp-page="/Installations/Details" asp-route-id="@inst.Id" asp-route-tab="@tab.Tab">@tab.Label</a>
+        }
     </nav>
 
     @if (Model.ActiveTab is "overview" or "activity")
     {
-        <div class="detail-grid panel">
-            <div><span class="label">Display name</span><p>@(inst.DisplayName ?? "-")</p></div>
-            <div><span class="label">Domain</span><p>@(inst.Domain ?? "-")</p></div>
-            <div><span class="label">Environment</span><p>@PortalDisplay.EnvironmentLabel(inst.Environment)</p></div>
-            <div><span class="label">Umbraco version</span><p>@(inst.UmbracoVersion ?? "-")</p></div>
-            <div><span class="label">Hub version</span><p>@(inst.HubVersion ?? "-")</p></div>
-            <div><span class="label">Last seen</span><p>@PortalDisplay.RelativeTime(inst.LastSeenUtc)</p></div>
-            <div><span class="label">Status</span><p>@await Html.PartialAsync("_StatusBadge", inst.Status)</p></div>
-            <div><span class="label">Created</span><p>@created</p></div>
+        <div class="panel">
+            <dl class="kv-list">
+                <dt>Display name</dt><dd>@(inst.DisplayName ?? "—")</dd>
+                <dt>Domain</dt><dd>@(inst.Domain ?? "—")</dd>
+                <dt>Environment</dt><dd>@PortalDisplay.EnvironmentLabel(inst.Environment)</dd>
+                <dt>Umbraco version</dt><dd>@(inst.UmbracoVersion ?? "—")</dd>
+                <dt>Hub version</dt><dd>@(inst.HubVersion ?? "—")</dd>
+                <dt>UMBFY packages</dt><dd>@inst.Packages.Count</dd>
+                <dt>Last seen</dt><dd title="@inst.LastSeenUtc?.ToString("u")">@PortalDisplay.RelativeTime(inst.LastSeenUtc)</dd>
+                <dt>Connected</dt><dd>@inst.CreatedUtc.ToString("d MMM yyyy")</dd>
+            </dl>
         </div>
         @if (Model.ActiveTab == "activity")
         {
-            <div class="panel">
-                <h2>Activity</h2>
-                <p class="muted">Last check-in @PortalDisplay.RelativeTime(inst.LastSeenUtc). Detailed activity timelines arrive with later Hub releases.</p>
+            <div class="panel section-gap">
+                <div class="panel-head"><h2>Activity</h2></div>
+                <p class="muted">Last check-in @PortalDisplay.RelativeTime(inst.LastSeenUtc).ToLowerInvariant(). Detailed activity timelines arrive with later Hub releases.</p>
             </div>
         }
     }
     else if (Model.ActiveTab == "packages")
     {
-        <div class="panel">
-            <h2>Packages</h2>
-            @if (!string.IsNullOrWhiteSpace(Model.Banner))
+        <ui-alert tone="success" message="@Model.Banner" />
+        @if (inst.Packages.Count == 0)
+        {
+            <ui-empty icon="package" title="No packages reported" message="This installation has not reported any UMBFY packages yet." />
+        }
+        else
+        {
+            <div class="card-grid">
+            @foreach (var pkg in inst.Packages)
             {
-                <p class="healthy-copy">@Model.Banner</p>
-            }
-            @if (inst.Packages.Count == 0)
-            {
-                <div class="state-panel state-empty">
-        <h2>No packages reported</h2>
-        <p>This installation has not reported UMBFY packages yet.</p>
-    </div>
-            }
-            else
-            {
-                <div class="card-grid">
-                @foreach (var pkg in inst.Packages)
-                {
-                    var evaluation = Model.Updates?.Packages.FirstOrDefault(x => string.Equals(x.PackageId, pkg.PackageId, StringComparison.OrdinalIgnoreCase));
-                    var activatable = Model.FindActivatableEntitlement(pkg.PackageId);
-                    <article class="soft-card">
+                var evaluation = Model.Updates?.Packages.FirstOrDefault(x => string.Equals(x.PackageId, pkg.PackageId, StringComparison.OrdinalIgnoreCase));
+                var activatable = Model.FindActivatableEntitlement(pkg.PackageId);
+                <article class="soft-card">
+                    <div class="card-head">
                         <h3>@(pkg.Name ?? pkg.PackageId)</h3>
-                        <p class="muted">Installed @pkg.Version</p>
                         @if (evaluation is not null)
                         {
-                            <p><span class="label">Status</span> @await Html.PartialAsync("_StatusBadge", evaluation.Status)</p>
-                            @if (!string.IsNullOrWhiteSpace(evaluation.LatestCompatibleVersion))
-                            {
-                                <p class="muted">Latest compatible @evaluation.LatestCompatibleVersion</p>
-                            }
-                            <p class="muted">@evaluation.Reason</p>
+                            <partial name="_StatusBadge" model="@evaluation.Status" />
                         }
+                    </div>
+                    <p class="item-meta">
+                        Installed <span class="mono">@pkg.Version</span>
+                        @if (!string.IsNullOrWhiteSpace(evaluation?.LatestCompatibleVersion))
+                        {
+                            <span> · latest <span class="mono">@evaluation.LatestCompatibleVersion</span></span>
+                        }
+                    </p>
+                    @if (!string.IsNullOrWhiteSpace(evaluation?.Reason))
+                    {
+                        <p class="muted">@evaluation.Reason</p>
+                    }
+                    <p class="item-meta">
+                        License:
                         @if (!string.IsNullOrWhiteSpace(pkg.LicenseHumanStatus))
                         {
-                            <p><span class="label">License</span> @await Html.PartialAsync("_StatusBadge", pkg.LicenseHumanStatus)</p>
+                            <partial name="_StatusBadge" model="@pkg.LicenseHumanStatus" />
                         }
                         else
                         {
-                            <p class="muted">Not activated on this site</p>
+                            <span>not activated on this site</span>
                         }
+                    </p>
+                    <div class="card-actions">
                         @if (activatable is not null)
                         {
-                            <form method="post" asp-page-handler="Activate" class="stack-form">
+                            <form method="post" asp-page-handler="Activate" class="form-inline">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="entitlementId" value="@activatable.Id" />
-                                <button type="submit" class="btn btn-primary btn-sm">Activate</button>
+                                <button type="submit" class="btn btn-primary btn-sm"><ui-icon name="key" /> Activate</button>
                             </form>
                         }
-                        <a asp-page="/Packages/Details" asp-route-packageId="@pkg.PackageId">View details</a>
-                    </article>
-                }
-                </div>
+                        <a class="btn btn-ghost btn-sm" asp-page="/Packages/Details" asp-route-packageId="@pkg.PackageId">Details</a>
+                    </div>
+                </article>
             }
-        </div>
+            </div>
+        }
     }
     else if (Model.ActiveTab == "updates")
     {
-        <div class="panel">
-            <h2>Updates</h2>
-            @if (Model.Updates is null || !Model.Updates.UpdateStatusAvailable)
+        @if (Model.Updates is null || !Model.Updates.UpdateStatusAvailable)
+        {
+            <ui-empty icon="refresh" title="Update status unavailable" message="We couldn't check for updates just now. Try again later." />
+        }
+        else if (Model.Updates.Packages.Count == 0)
+        {
+            <ui-empty icon="package" title="Nothing to check" message="No installed packages were reported for update evaluation." />
+        }
+        else
+        {
+            @if (string.Equals(inst.Environment, "Production", StringComparison.OrdinalIgnoreCase))
             {
-                <p class="muted">Update status unavailable. Try again later.</p>
+                <ui-alert tone="info" message="Preview releases need an explicit channel preference and are better suited to non-production environments." />
             }
-            else if (Model.Updates.Packages.Count == 0)
-            {
-                <p class="muted">No installed packages were reported for update evaluation.</p>
-            }
-            else
-            {
-                <div class="card-grid">
-                @foreach (var update in Model.Updates.Packages)
-                {
-                    <article class="soft-card">
-                        <h3>@(update.PackageName ?? update.PackageId)</h3>
-                        <p>
-                            @(update.InstalledVersion ?? "Version unknown")
-                            @if (!string.IsNullOrWhiteSpace(update.LatestCompatibleVersion)
-                                 && !string.Equals(update.InstalledVersion, update.LatestCompatibleVersion, StringComparison.OrdinalIgnoreCase))
-                            {
-                                <span> → @update.LatestCompatibleVersion</span>
-                            }
-                        </p>
-                        <p>@await Html.PartialAsync("_StatusBadge", update.Status)</p>
-                        @if (update.SecurityUpdateAvailable)
+            <div class="panel panel-flush">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Package</th>
+                            <th scope="col">Installed</th>
+                            <th scope="col">Latest compatible</th>
+                            <th scope="col">Status</th>
+                            <th scope="col"><span class="visually-hidden">Details</span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var update in Model.Updates.Packages)
                         {
-                            <p><strong>Security update available</strong></p>
+                            bool hasNewer = !string.IsNullOrWhiteSpace(update.LatestCompatibleVersion)
+                                            && !string.Equals(update.InstalledVersion, update.LatestCompatibleVersion, StringComparison.OrdinalIgnoreCase);
+                            <tr>
+                                <td>
+                                    <span class="item-title">@(update.PackageName ?? update.PackageId)</span>
+                                    @if (!string.IsNullOrWhiteSpace(update.Reason))
+                                    {
+                                        <div class="item-meta">@update.Reason</div>
+                                    }
+                                </td>
+                                <td class="mono nowrap">@(update.InstalledVersion ?? "—")</td>
+                                <td class="mono nowrap">@(hasNewer ? update.LatestCompatibleVersion : "—")</td>
+                                <td>
+                                    <div class="badge-row">
+                                        <partial name="_StatusBadge" model="@update.Status" />
+                                        @if (update.SecurityUpdateAvailable)
+                                        {
+                                            <span class="status-badge status-danger">Security fix</span>
+                                        }
+                                        @if (update.BreakingChange)
+                                        {
+                                            <span class="status-badge status-warn" title="Review the upgrade guide before updating">Major update</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="num nowrap">
+                                    <a asp-page="/Packages/Details" asp-route-packageId="@update.PackageId">@(string.IsNullOrWhiteSpace(update.ReleaseNotesSummary) ? "Details" : "Release notes")</a>
+                                </td>
+                            </tr>
                         }
-                        @if (update.BreakingChange)
-                        {
-                            <p>Major update — review upgrade guide</p>
-                        }
-                        <p class="muted">@update.Reason</p>
-                        @if (!string.IsNullOrWhiteSpace(update.ReleaseNotesSummary))
-                        {
-                            <p><a asp-page="/Packages/Details" asp-route-packageId="@update.PackageId">View release notes</a></p>
-                        }
-                        else
-                        {
-                            <p><a asp-page="/Packages/Details" asp-route-packageId="@update.PackageId">Package details</a></p>
-                        }
-                    </article>
-                }
+                        </tbody>
+                    </table>
                 </div>
-                @if (string.Equals(inst.Environment, "Production", StringComparison.OrdinalIgnoreCase))
-                {
-                    <p class="muted">Preview releases require an explicit channel preference and are better suited for non-production environments.</p>
-                }
-            }
-        </div>
+            </div>
+        }
     }
     else if (Model.ActiveTab == "license")
     {
-        <div class="panel">
-            <h2>License</h2>
-            @{
-                var statuses = inst.Packages.Select(p => p.LicenseHumanStatus).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
-            }
-            @if (statuses.Count == 0)
-            {
-                <p class="muted">No license information is attached to packages on this installation yet.</p>
-            }
-            else
-            {
-                <ul class="attention-list">
-                @foreach (var status in statuses)
-                {
-                    <li>@await Html.PartialAsync("_StatusBadge", @status)</li>
-                }
-                </ul>
-                <p><a asp-page="/Licenses/Index">View organization licenses</a></p>
-            }
-        </div>
+        var statuses = inst.Packages.Select(p => p.LicenseHumanStatus).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
+        @if (statuses.Count == 0)
+        {
+            <ui-empty icon="key" title="No license information yet" message="None of the packages on this installation report a license yet.">
+                <a class="btn btn-secondary btn-sm" asp-page="/Licenses/Index">View licenses</a>
+            </ui-empty>
+        }
+        else
+        {
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>License status</h2>
+                    <a asp-page="/Licenses/Index">All licenses</a>
+                </div>
+                <div class="badge-row">
+                    @foreach (var status in statuses)
+                    {
+                        <partial name="_StatusBadge" model="@status" />
+                    }
+                </div>
+            </div>
+        }
     }
 }

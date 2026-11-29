@@ -2,37 +2,69 @@
 @model UMBFY.Ecosystem.Admin.Pages.Finance.PaymentsModel
 @inject AdminSession AdminSession
 @{
-    ViewData["Title"] = "Payments";
+    ViewData["Title"] = "Finance";
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+<partial name="_FinanceTabs" model="@("/Finance/Payments")" />
+
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+
+@if (string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
-}
-else
-{
-    <div class="panel">
-        <table class="data-table">
-            <thead><tr><th>Status</th><th>Amount</th><th>Refunded</th><th>Refundable</th><th>Method</th><th>Provider</th><th></th></tr></thead>
-            <tbody>
-            @foreach (var row in Model.Items)
-            {
-                <tr>
-                    <td>@row.Status</td>
-                    <td class="mono">@row.AmountMinor @row.Currency</td>
-                    <td class="mono">@row.AmountRefundedMinor</td>
-                    <td class="mono">@row.RefundableMinor</td>
-                    <td>@(row.PaymentMethodBrand ?? "—") @(row.PaymentMethodLast4)</td>
-                    <td class="mono">@(row.ProviderPaymentReference ?? "—")</td>
-                    <td>
-                        @if (AdminSession.CanMutateFinance && row.RefundableMinor > 0)
-                        {
-                            <a asp-page="./Refund" asp-route-paymentId="@row.Id">Refund</a>
-                        }
-                    </td>
-                </tr>
-            }
-            </tbody>
-        </table>
+    <div class="panel panel-flush">
+        @if (Model.Items.Count == 0)
+        {
+            <ui-empty icon="credit-card" title="No payments" message="Payments appear here once the provider confirms them." />
+        }
+        else
+        {
+            <div class="list-meta"><span>@Model.Items.Count payment@(Model.Items.Count == 1 ? "" : "s")</span></div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Paid</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="num">Amount</th>
+                            <th scope="col" class="num">Refunded</th>
+                            <th scope="col" class="num">Refundable</th>
+                            <th scope="col">Method</th>
+                            <th scope="col">Provider reference</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var row in Model.Items)
+                    {
+                        <tr>
+                            <td class="nowrap" title="@row.PaidUtc?.ToString("u")">@(row.PaidUtc is null ? "—" : UiFormat.RelativeTime(row.PaidUtc))</td>
+                            <td>
+                                <ui-status value="@row.Status" />
+                                @if (!string.IsNullOrWhiteSpace(row.FailureCategory))
+                                {
+                                    <span class="cell-sub">@UiFormat.Humanize(row.FailureCategory)</span>
+                                }
+                            </td>
+                            <td class="num">@UiFormat.Money(row.AmountMinor, row.Currency)</td>
+                            <td class="num">@(row.AmountRefundedMinor == 0 ? "—" : UiFormat.Money(row.AmountRefundedMinor, row.Currency))</td>
+                            <td class="num">@UiFormat.Money(row.RefundableMinor, row.Currency)</td>
+                            <td class="nowrap">@(row.PaymentMethodBrand is null ? "—" : $"{UiFormat.Humanize(row.PaymentMethodBrand)} •••• {row.PaymentMethodLast4}")</td>
+                            <td class="mono">@(row.ProviderPaymentReference ?? "—")</td>
+                            <td class="actions">
+                                @if (row.InvoiceId is Guid invoiceId)
+                                {
+                                    <a class="btn btn-ghost btn-sm" asp-page="/Finance/Invoices/Details" asp-route-id="@invoiceId">Invoice</a>
+                                }
+                                @if (AdminSession.CanMutateFinance && row.RefundableMinor > 0)
+                                {
+                                    <a class="btn btn-secondary btn-sm" asp-page="./Refund" asp-route-paymentId="@row.Id">Refund</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
     </div>
 }

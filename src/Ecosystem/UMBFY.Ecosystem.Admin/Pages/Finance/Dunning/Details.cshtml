@@ -1,46 +1,79 @@
 @page "/finance/dunning/{id:guid}"
 @model UMBFY.Ecosystem.Admin.Pages.Finance.Dunning.DetailsModel
 @{
-    ViewData["Title"] = "Dunning detail";
+    ViewData["Title"] = Model.Detail?.OrganizationName is { Length: > 0 } name ? $"Dunning: {name}" : "Dunning case";
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.Banner))
-{
-    <div class="panel">@Model.Banner</div>
-}
+<a class="back-link" asp-page="./Index"><ui-icon name="arrow-left" /> Dunning</a>
+
+<ui-alert tone="success" message="@Model.Banner" />
+
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
+    <ui-alert tone="danger" message="@Model.ErrorMessage" />
 }
 else if (Model.Detail is not null)
 {
     var d = Model.Detail;
-    <div class="panel">
-        <p>Org: @(d.OrganizationName ?? d.OrganizationId.ToString())</p>
-        <p>Subscription: @d.SubscriptionId</p>
-        <p>Status: @d.Status</p>
-        <p>Attempts: @d.AttemptCount</p>
-        <p>Failure started: @d.FailureStartedUtc.ToString("u")</p>
-        <p>Grace ends: @(d.GraceEndsUtc?.ToString("u") ?? "—")</p>
-        <p>Entitlement: @(d.EntitlementStatus ?? "—")</p>
-        <p>Failure: @(d.FailureCategory ?? "—")</p>
+    <div class="dash-grid">
+        <section class="panel" aria-labelledby="case-heading">
+            <div class="panel-head">
+                <h2 id="case-heading">Case</h2>
+                <ui-status value="@d.Status" />
+            </div>
+            <dl class="kv-list">
+                <dt>Organization</dt>
+                <dd><a asp-page="/Organizations/Details" asp-route-id="@d.OrganizationId">@(d.OrganizationName ?? d.OrganizationId.ToString())</a></dd>
+                <dt>Subscription</dt>
+                <dd class="mono">@d.SubscriptionId</dd>
+                @if (d.InvoiceId is Guid invoiceId)
+                {
+                    <dt>Invoice</dt>
+                    <dd><a class="mono" asp-page="/Finance/Invoices/Details" asp-route-id="@invoiceId">@invoiceId.ToString("N")[..8]</a></dd>
+                }
+                <dt>Entitlement</dt>
+                <dd>@if (d.EntitlementStatus is null) { <span class="subtle">—</span> } else { <ui-status value="@d.EntitlementStatus" /> }</dd>
+                <dt>Attempts</dt>
+                <dd>@d.AttemptCount</dd>
+                <dt>Failure</dt>
+                <dd>@(d.FailureCategory is null ? "—" : UiFormat.Humanize(d.FailureCategory))</dd>
+                <dt>Failing since</dt>
+                <dd>@d.FailureStartedUtc.ToString("d MMM yyyy HH:mm") <span class="subtle">(@UiFormat.RelativeTime(d.FailureStartedUtc))</span></dd>
+                <dt>Grace ends</dt>
+                <dd>@(d.GraceEndsUtc?.ToString("d MMM yyyy HH:mm") ?? "—")</dd>
+            </dl>
+        </section>
+
+        <aside>
+            <section class="panel" aria-labelledby="entitlement-heading">
+                <div class="panel-head"><h2 id="entitlement-heading">Entitlement</h2></div>
+                <p class="muted">Override the grace period. Restoring re-enables licences until the next failed attempt.</p>
+                <div class="form-actions">
+                    <form method="post" asp-page-handler="Suspend">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-danger" data-confirm="Suspend this organization's entitlement now? Licensed features stop at the next licence sync.">Suspend now</button>
+                    </form>
+                    <form method="post" asp-page-handler="Restore">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-secondary">Restore</button>
+                    </form>
+                </div>
+            </section>
+
+            <section class="panel" aria-labelledby="close-heading">
+                <div class="panel-head"><h2 id="close-heading">Close case</h2></div>
+                <form method="post" asp-page-handler="Close" class="form-stack">
+                    @Html.AntiForgeryToken()
+                    <div class="form-field">
+                        <label for="Reason">Reason</label>
+                        <input id="Reason" name="Reason" class="form-control" value="@Model.Reason" required />
+                        <p class="form-hint">Recorded in the audit log.</p>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" data-confirm="Close this dunning case?">Close dunning case</button>
+                    </div>
+                </form>
+            </section>
+        </aside>
     </div>
-    <div class="panel toolbar">
-        <form method="post" asp-page-handler="Suspend" style="display:inline">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-secondary">Suspend entitlement now</button>
-        </form>
-        <form method="post" asp-page-handler="Restore" style="display:inline">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-secondary">Restore entitlement</button>
-        </form>
-    </div>
-    <form method="post" asp-page-handler="Close" class="panel">
-        @Html.AntiForgeryToken()
-        <div class="form-field">
-            <label for="Reason">Reason</label>
-            <input id="Reason" name="Reason" class="form-control" value="@Model.Reason" />
-        </div>
-        <button type="submit" class="btn btn-primary">Close dunning case</button>
-    </form>
 }

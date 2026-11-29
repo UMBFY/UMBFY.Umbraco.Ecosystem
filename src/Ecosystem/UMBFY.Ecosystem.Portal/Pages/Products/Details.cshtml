@@ -5,95 +5,109 @@
     var product = Model.Product;
 }
 
+<a class="back-link" asp-page="/Products/Index"><ui-icon name="arrow-left" /> Products</a>
+
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (product is null)
 {
-    <div>@await Html.PartialAsync("_LoadingState")</div>
+    <partial name="_LoadingState" />
 }
 else
 {
+    bool canActivate = Model.PrimaryAction == "Activate" && Model.ActivatableEntitlement is not null && Model.ActivationTarget is not null;
+    var capacityEntitlement = Model.Entitlements.FirstOrDefault(e =>
+        e.ProductId == product.Id
+        && e.Status is "Active" or "Grace" or "Trial");
+
     <div class="page-header">
         <div>
             <p class="eyebrow">Product</p>
             <h1>@product.Name</h1>
-            <p class="lede">@(product.Description ?? "Choose a plan to subscribe or start a trial.")</p>
+            <p>@(product.Description ?? "Choose a plan to subscribe or start a trial.")</p>
         </div>
-        <div class="header-actions">
-            @if (Model.PrimaryAction == "Activate" && Model.ActivatableEntitlement is not null && Model.ActivationTarget is not null)
+        <div class="page-actions">
+            @if (!string.IsNullOrWhiteSpace(product.DocumentationUrl))
             {
-                <form method="post" asp-page-handler="Activate" class="stack-form">
+                <a class="btn btn-ghost btn-sm" href="@product.DocumentationUrl" rel="noopener noreferrer" target="_blank"><ui-icon name="file-text" /> Documentation</a>
+            }
+            @if (canActivate)
+            {
+                <form method="post" asp-page-handler="Activate" class="form-inline">
                     @Html.AntiForgeryToken()
-                    <input type="hidden" name="entitlementId" value="@Model.ActivatableEntitlement.Id" />
-                    <input type="hidden" name="installationId" value="@Model.ActivationTarget.Id" />
+                    <input type="hidden" name="entitlementId" value="@Model.ActivatableEntitlement!.Id" />
+                    <input type="hidden" name="installationId" value="@Model.ActivationTarget!.Id" />
                     <input type="hidden" name="productId" value="@product.Id" />
-                    <button type="submit" class="btn btn-primary btn-sm">Activate</button>
+                    <button type="submit" class="btn btn-primary btn-sm"><ui-icon name="key" /> Activate</button>
                 </form>
             }
             else if (Model.PrimaryAction == "Manage")
             {
-                <a class="btn btn-primary btn-sm" asp-page="/Subscriptions/Index">Manage</a>
                 <a class="btn btn-secondary btn-sm" asp-page="/Licenses/Index">Licenses</a>
+                <a class="btn btn-primary btn-sm" asp-page="/Subscriptions/Index">Manage subscription</a>
             }
-            <a class="btn btn-ghost btn-sm" asp-page="/Products/Index">All products</a>
         </div>
     </div>
 
-    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+    <ui-alert tone="success" message="@Model.StatusMessage" />
+
+    @if (capacityEntitlement is not null)
     {
-        <div class="panel attention-panel">
-            <p class="healthy-copy">@Model.StatusMessage</p>
-        </div>
+        var included = capacityEntitlement.Quantity ?? 0;
+        var active = capacityEntitlement.AssignedQuantity;
+        <ui-alert tone="info">
+            <p>You're on <strong>@(capacityEntitlement.PlanName ?? product.Name)</strong>: @active of @included site@(included == 1 ? "" : "s") in use, @Math.Max(0, included - active) available.</p>
+        </ui-alert>
     }
 
-    <div class="panel">
-        <h2>Overview</h2>
-        <p>@(product.Description ?? "No description provided.")</p>
-        @if (!string.IsNullOrWhiteSpace(product.DocumentationUrl))
-        {
-            <p><a href="@product.DocumentationUrl" rel="noopener noreferrer" target="_blank">Documentation</a></p>
-        }
-        @{
-            var capacityEntitlement = Model.Entitlements.FirstOrDefault(e =>
-                e.ProductId == product.Id
-                && e.Status is "Active" or "Grace" or "Trial");
-        }
-        @if (capacityEntitlement is not null)
-        {
-            var included = capacityEntitlement.Quantity ?? 0;
-            var active = capacityEntitlement.AssignedQuantity;
-            var available = Math.Max(0, included - active);
-            <p class="item-meta">
-                @(capacityEntitlement.PlanName ?? product.Name):
-                @included sites included · Active sites: @active · Available sites: @available
-            </p>
-        }
-    </div>
-
-    <div class="panel">
-        <h2>Plans</h2>
+    <section aria-labelledby="plans-heading">
+        <h2 id="plans-heading" class="section-title">Plans</h2>
         @if (Model.Plans.Count == 0)
         {
-            <div class="state-panel state-empty">
-                <h3>No plans</h3>
-                <p>No active plans are published for this product.</p>
-            </div>
+            <ui-empty icon="gift" title="No plans yet" message="No active plans are published for this product." level="3" />
         }
         else
         {
-            <div class="card-grid">
+            <div class="plan-grid">
                 @foreach (var plan in Model.Plans)
                 {
                     var price = plan.Prices.FirstOrDefault();
-                    <article class="soft-card">
-                        <h3>@plan.Name</h3>
+                    var optional = plan.Capabilities.Where(c => !c.Core).ToList();
+                    var includedOptional = optional.Where(c => c.Included).ToList();
+                    bool isCurrent = capacityEntitlement is not null && string.Equals(capacityEntitlement.PlanName, plan.Name, StringComparison.OrdinalIgnoreCase);
+                    <article class="plan-card @(isCurrent ? "is-current" : null)">
+                        <div class="card-head">
+                            <h3>@plan.Name</h3>
+                            @if (isCurrent)
+                            {
+                                <span class="status-badge status-ok">Current plan</span>
+                            }
+                            else if (plan.TrialDays > 0 && !plan.RequiresManualProvisioning)
+                            {
+                                <span class="status-badge status-info">@plan.TrialDays-day trial</span>
+                            }
+                        </div>
                         <p class="muted">@(plan.Description ?? $"{plan.InstallationLimit} site(s) included")</p>
-                        @{
-                            var optional = plan.Capabilities.Where(c => !c.Core).ToList();
-                            var includedOptional = optional.Where(c => c.Included).ToList();
-                        }
+
+                        <p class="plan-price">
+                            @if (plan.RequiresManualProvisioning)
+                            {
+                                <strong>Custom</strong>
+                            }
+                            else if (price is not null)
+                            {
+                                <strong>@PortalMoneyDisplay.Format(price.AmountMinorUnits, price.Currency)</strong>
+                                <span>/ @PortalMoneyDisplay.IntervalLabel(price.BillingInterval)</span>
+                            }
+                            else
+                            {
+                                <strong>—</strong>
+                            }
+                        </p>
+                        <p class="item-meta"><ui-icon name="server" /> @plan.InstallationLimit site@(plan.InstallationLimit == 1 ? "" : "s") included</p>
+
                         @if (optional.Count > 0)
                         {
                             <p class="plan-scope">
@@ -103,16 +117,16 @@ else
                             </p>
                             @if (includedOptional.Count < optional.Count)
                             {
-                                <ul class="plan-includes">
+                                <ul class="feature-list">
                                     @foreach (var capability in includedOptional.Take(6))
                                     {
                                         <li>@capability.Name</li>
                                     }
-                                    @if (includedOptional.Count > 6)
-                                    {
-                                        <li class="muted"><a href="#compare-plans">+@(includedOptional.Count - 6) more</a></li>
-                                    }
                                 </ul>
+                                @if (includedOptional.Count > 6)
+                                {
+                                    <a class="small-print" href="#compare-plans">+@(includedOptional.Count - 6) more</a>
+                                }
                             }
                         }
                         @if (plan.Features.Count > 0)
@@ -124,73 +138,68 @@ else
                                 }
                             </ul>
                         }
-                        @if (price is not null)
-                        {
-                            <p class="metric-value metric-text">
-                                @PortalMoneyDisplay.Format(price.AmountMinorUnits, price.Currency)
-                                / @PortalMoneyDisplay.IntervalLabel(price.BillingInterval)
-                            </p>
-                        }
-                        <p class="item-meta">Sites included: @plan.InstallationLimit</p>
-                        @if (plan.TrialDays > 0 && !plan.RequiresManualProvisioning)
-                        {
-                            <p class="item-meta">@plan.TrialDays-day trial available</p>
-                        }
-                        @if (plan.RequiresManualProvisioning)
-                        {
-                            <p class="item-meta">Sales-assisted provisioning</p>
-                            <a class="btn btn-primary btn-sm" href="mailto:sales@umbfy.com?subject=@Uri.EscapeDataString($"Contact sales: {plan.Name}")">Contact Sales</a>
-                        }
-                        else if (Model.PrimaryAction == "Manage")
-                        {
-                            <a class="btn btn-secondary btn-sm" asp-page="/Subscriptions/Index">Manage subscription</a>
-                        }
-                        else if (Model.PrimaryAction == "Activate" && Model.ActivatableEntitlement is not null && Model.ActivationTarget is not null)
-                        {
-                            <form method="post" asp-page-handler="Activate" class="stack-form">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="entitlementId" value="@Model.ActivatableEntitlement.Id" />
-                                <input type="hidden" name="installationId" value="@Model.ActivationTarget.Id" />
-                                <input type="hidden" name="productId" value="@product.Id" />
-                                <button type="submit" class="btn btn-primary btn-sm">Activate on site</button>
-                            </form>
-                        }
-                        else if (price is not null)
-                        {
-                            <form method="post" asp-page-handler="StartSubscription" class="stack-form">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="productId" value="@product.Id" />
-                                <input type="hidden" name="planId" value="@plan.Id" />
-                                <input type="hidden" name="priceId" value="@price.Id" />
+
+                        <div class="plan-actions">
+                            @if (plan.RequiresManualProvisioning)
+                            {
+                                <a class="btn btn-primary btn-block" href="mailto:sales@umbfy.com?subject=@Uri.EscapeDataString($"Contact sales: {plan.Name}")">Contact sales</a>
+                                <p class="small-print muted">Sales-assisted provisioning</p>
+                            }
+                            else if (Model.PrimaryAction == "Manage")
+                            {
+                                <a class="btn btn-secondary btn-block" asp-page="/Subscriptions/Index">Manage subscription</a>
+                            }
+                            else if (canActivate)
+                            {
+                                <form method="post" asp-page-handler="Activate">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="entitlementId" value="@Model.ActivatableEntitlement!.Id" />
+                                    <input type="hidden" name="installationId" value="@Model.ActivationTarget!.Id" />
+                                    <input type="hidden" name="productId" value="@product.Id" />
+                                    <button type="submit" class="btn btn-primary btn-block">Activate on site</button>
+                                </form>
+                            }
+                            else if (price is not null)
+                            {
+                                <form method="post" asp-page-handler="StartSubscription">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="productId" value="@product.Id" />
+                                    <input type="hidden" name="planId" value="@plan.Id" />
+                                    <input type="hidden" name="priceId" value="@price.Id" />
+                                    <input type="hidden" name="startTrial" value="false" />
+                                    <button type="submit" class="btn btn-primary btn-block">Buy @plan.Name</button>
+                                </form>
                                 @if (plan.TrialDays > 0)
                                 {
-                                    <input type="hidden" name="startTrial" value="true" />
-                                    <button type="submit" class="btn btn-secondary btn-sm">Start trial</button>
+                                    <form method="post" asp-page-handler="StartSubscription">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="productId" value="@product.Id" />
+                                        <input type="hidden" name="planId" value="@plan.Id" />
+                                        <input type="hidden" name="priceId" value="@price.Id" />
+                                        <input type="hidden" name="startTrial" value="true" />
+                                        <button type="submit" class="btn btn-secondary btn-block">Start @plan.TrialDays-day trial</button>
+                                    </form>
                                 }
-                            </form>
-                            <form method="post" asp-page-handler="StartSubscription" class="stack-form" style="margin-top:0.5rem;">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="productId" value="@product.Id" />
-                                <input type="hidden" name="planId" value="@plan.Id" />
-                                <input type="hidden" name="priceId" value="@price.Id" />
-                                <input type="hidden" name="startTrial" value="false" />
-                                <button type="submit" class="btn btn-primary btn-sm">Buy</button>
-                            </form>
-                        }
+                            }
+                        </div>
                     </article>
                 }
             </div>
         }
-    </div>
+    </section>
 
     var comparable = Model.Plans.Where(p => p.Capabilities.Count > 0).ToList();
     @if (comparable.Count > 0)
     {
         var catalog = comparable[0].Capabilities;
         var basics = catalog.Where(c => c.Core).Select(c => c.Name).ToList();
-        <div class="panel" id="compare-plans">
-            <h2>@(comparable.Count > 1 ? "Compare plans" : "What's included")</h2>
-            <p class="muted">Features outside a plan are not offered to editors and are hidden on the website. Changing plan takes effect on your sites automatically.</p>
+        <section class="panel panel-flush section-gap" id="compare-plans" aria-labelledby="compare-heading">
+            <div class="panel-head">
+                <div>
+                    <h2 id="compare-heading">@(comparable.Count > 1 ? "Compare plans" : "What's included")</h2>
+                    <p class="muted small-print">Features outside a plan are hidden from editors and on the website. Plan changes reach your sites automatically.</p>
+                </div>
+            </div>
             <div class="table-scroll">
                 <table class="data-table compare-table">
                     <thead>
@@ -240,6 +249,6 @@ else
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
     }
 }

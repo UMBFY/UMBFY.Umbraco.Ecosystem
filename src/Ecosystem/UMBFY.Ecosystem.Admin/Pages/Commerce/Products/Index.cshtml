@@ -5,77 +5,75 @@
     ViewData["Title"] = "Products";
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.Message))
-{
-    <div class="success-banner">@Model.Message</div>
-}
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
-{
-    <div class="error-banner">@Model.ErrorMessage</div>
-}
+<p class="page-intro">The catalogue customers buy from. Each product maps to a NuGet package and owns its plans and prices.</p>
 
-<div class="panel">
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th>Name</th>
-                <th>SKU</th>
-                <th>Package</th>
-                <th>Status</th>
-                <th>Plans</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-        @if (Model.Products.Count == 0)
-        {
-            <tr><td colspan="6" class="muted">No products.</td></tr>
-        }
-        else
-        {
-            @foreach (var row in Model.Products)
-            {
-                <tr>
-                    <td>@row.Name</td>
-                    <td class="mono">@row.Sku</td>
-                    <td class="mono">@(row.PackageId ?? "—")</td>
-                    <td><span class="badge badge-muted">@row.Status</span></td>
-                    <td>@row.PlanCount</td>
-                    <td><a asp-page="./Details" asp-route-id="@row.Id">Open</a></td>
-                </tr>
-            }
-        }
-        </tbody>
-    </table>
+<ui-alert tone="success" message="@Model.Message" />
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+
+<div class="panel panel-flush">
+    @if (Model.Products.Count == 0)
+    {
+        <ui-empty icon="package" title="No products yet" message="@(AdminSession.CanMutateFinance ? "Add the first product below." : "Products appear here once finance operators create them.")" />
+    }
+    else
+    {
+        <div class="list-meta"><span>@Model.Products.Count product@(Model.Products.Count == 1 ? "" : "s")</span></div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Product</th>
+                        <th scope="col">Package</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="num">Plans</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model.Products)
+                {
+                    <tr>
+                        <td>
+                            <a class="item-title" asp-page="./Details" asp-route-id="@row.Id">@row.Name</a>
+                            <span class="cell-sub mono">@row.Sku</span>
+                        </td>
+                        <td class="mono">@(row.PackageId ?? "—")</td>
+                        <td><ui-status value="@row.Status" /></td>
+                        <td class="num">@row.PlanCount</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
 </div>
 
 @if (AdminSession.CanMutateFinance)
 {
-    <div class="panel">
-        <h2>Add a product</h2>
+    <section class="panel" aria-labelledby="add-product-heading">
+        <div class="panel-head"><h2 id="add-product-heading">Add a product</h2></div>
         <p class="muted">
             The quick way creates the product, a plan and a price together, all active and ready to
             grant. The form below creates a draft product only, which then needs a plan, a price and
             two activations of its own.
         </p>
         <p><a class="btn btn-primary" asp-page="./New">New product &mdash; guided</a></p>
-    </div>
+    </section>
 
-    <div class="panel">
-        <h2>Add a draft product</h2>
+    <section class="panel" aria-labelledby="add-draft-heading">
+        <div class="panel-head"><h2 id="add-draft-heading">Add a draft product</h2></div>
         <form method="post" asp-page-handler="Create" class="form-stack">
             @Html.AntiForgeryToken()
-            <div class="toolbar">
+            <div class="form-grid cols-2">
                 <div class="form-field"><label for="Name">Name</label><input id="Name" name="Name" class="form-control" value="@Model.Name" required /></div>
                 <div class="form-field"><label for="Code">Code</label><input id="Code" name="Code" class="form-control" value="@Model.Code" required /></div>
                 <div class="form-field"><label for="Sku">SKU</label><input id="Sku" name="Sku" class="form-control" value="@Model.Sku" required /></div>
-            </div>
-            <div class="toolbar">
-                <div class="form-field"><label for="PackageId">Package id</label><input id="PackageId" name="PackageId" class="form-control" value="@Model.PackageId" /></div>
+                <div class="form-field"><label for="PackageId">Package id</label><input id="PackageId" name="PackageId" class="form-control" value="@Model.PackageId" placeholder="UMBFY.Umbraco.…" /></div>
                 <div class="form-field"><label for="SortOrder">Sort order</label><input id="SortOrder" name="SortOrder" type="number" class="form-control" value="@Model.SortOrder" /></div>
+                <div class="form-field span-2"><label for="Description">Description</label><input id="Description" name="Description" class="form-control" value="@Model.Description" /></div>
             </div>
-            <div class="form-field"><label for="Description">Description</label><input id="Description" name="Description" class="form-control" value="@Model.Description" /></div>
-            <button type="submit" class="btn btn-primary">Create product</button>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary"><ui-icon name="plus" /> Create product</button>
+            </div>
         </form>
-    </div>
+    </section>
 }

@@ -9,65 +9,79 @@
         <h1>Billing</h1>
         <p>Subscription status, tax details, and payment health.</p>
     </div>
-    <div class="btn-row">
-        <a class="btn btn-secondary btn-sm" asp-page="/Billing/Invoices">Invoices</a>
-        <a class="btn btn-secondary btn-sm" asp-page="/Billing/Details">Billing details</a>
-        <a class="btn btn-primary btn-sm" asp-page="/Billing/PaymentMethod">Payment method</a>
-    </div>
 </div>
+
+<partial name="_BillingTabs" model="@("/Billing/Index")" />
 
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Overview is null)
 {
-    <div class="state-panel state-empty">
-        <h2>No billing profile yet</h2>
-        <p>Subscribe to a product to start billing.</p>
+    <ui-empty icon="credit-card" title="No billing profile yet" message="Subscribe to a product to start billing.">
         <a class="btn btn-primary btn-sm" asp-page="/Products/Index">Browse products</a>
-    </div>
+    </ui-empty>
 }
 else
 {
     var o = Model.Overview;
+    @if (!string.IsNullOrWhiteSpace(o.DunningStatus))
+    {
+        <ui-alert tone="warning">
+            <p><strong>Payment needs attention.</strong> @UiFormat.Humanize(o.DunningStatus)@(o.GraceEndsUtc is DateTimeOffset g ? $", grace period ends {g:d MMM yyyy}" : "").</p>
+            <p><a asp-page="/Billing/PaymentMethod">Update your payment method</a></p>
+        </ui-alert>
+    }
+    @if (o.InstallationLimitConflict)
+    {
+        <ui-alert tone="warning" message="Your new plan allows fewer installations than you have connected. Disconnect a site or choose a larger plan." />
+    }
+
     <div class="card-grid">
-        <article class="soft-card">
-            <h2>Current subscription</h2>
-            <p>@(o.ProductName ?? "—") / @(o.PlanName ?? "—")</p>
-            <div>@await Html.PartialAsync("_StatusBadge", o.SubscriptionStatus ?? "None")</div>
-            @if (o.CancelsOnUtc is DateTimeOffset cancelOn)
-            {
-                <p class="item-meta">Cancels on @cancelOn.ToString("d MMM yyyy")</p>
-            }
-            @if (!string.IsNullOrWhiteSpace(o.PendingPlanName))
-            {
-                <p class="item-meta">Pending plan: @o.PendingPlanName @(o.PendingChangeEffectiveUtc?.ToString("d MMM yyyy"))</p>
-            }
-            @if (o.InstallationLimitConflict)
-            {
-                <p class="item-meta">Installation limit requires action after plan change.</p>
-            }
+        <article class="panel">
+            <div class="panel-head">
+                <h2><ui-icon name="repeat" /> Subscription</h2>
+                <partial name="_StatusBadge" model="@(o.SubscriptionStatus ?? "None")" />
+            </div>
+            <dl class="kv-list">
+                <dt>Product</dt><dd>@(o.ProductName ?? "—")</dd>
+                <dt>Plan</dt><dd>@(o.PlanName ?? "—")</dd>
+                @if (o.CancelsOnUtc is DateTimeOffset cancelOn)
+                {
+                    <dt>Cancels on</dt><dd>@cancelOn.ToString("d MMM yyyy")</dd>
+                }
+                @if (!string.IsNullOrWhiteSpace(o.PendingPlanName))
+                {
+                    <dt>Pending plan</dt><dd>@o.PendingPlanName @(o.PendingChangeEffectiveUtc is DateTimeOffset eff ? $"from {eff:d MMM yyyy}" : "")</dd>
+                }
+            </dl>
         </article>
-        <article class="soft-card">
-            <h2>Next billing</h2>
-            <p class="item-meta">@(o.NextBillingUtc?.ToString("d MMM yyyy") ?? "—")</p>
-            <p class="item-meta">
+        <article class="panel">
+            <div class="panel-head">
+                <h2><ui-icon name="credit-card" /> Next payment</h2>
+                @if (!string.IsNullOrWhiteSpace(o.PaymentStatus))
+                {
+                    <partial name="_StatusBadge" model="@o.PaymentStatus" />
+                }
+            </div>
+            <p class="metric-value">
                 @(o.CurrentAmountMinor is long amount && !string.IsNullOrWhiteSpace(o.Currency)
-                    ? $"{o.Currency} {(amount / 100m):0.00}"
+                    ? PortalMoneyDisplay.Format(amount, o.Currency)
                     : "—")
             </p>
-            <p class="item-meta">Payment: @(o.PaymentStatus ?? "—")</p>
+            <p class="muted">@(o.NextBillingUtc is DateTimeOffset next ? $"Due {next:d MMM yyyy}" : "No upcoming payment")</p>
         </article>
-        <article class="soft-card">
-            <h2>Tax / VAT</h2>
-            <p class="item-meta">Billing email: @(o.BillingEmail ?? "—")</p>
-            <p class="item-meta">Country: @(o.CountryCode ?? "—")</p>
-            <p class="item-meta">Tax ID: @(o.TaxId ?? "—") (@(o.TaxRegistrationType ?? "n/a"))</p>
-            @if (!string.IsNullOrWhiteSpace(o.DunningStatus))
-            {
-                <p class="item-meta">Dunning: @o.DunningStatus @(o.GraceEndsUtc is DateTimeOffset g ? $"(grace until {g:d MMM yyyy})" : "")</p>
-            }
+        <article class="panel">
+            <div class="panel-head">
+                <h2><ui-icon name="landmark" /> Tax and invoicing</h2>
+                <a asp-page="/Billing/Details">Edit</a>
+            </div>
+            <dl class="kv-list">
+                <dt>Billing email</dt><dd>@(o.BillingEmail ?? "—")</dd>
+                <dt>Country</dt><dd>@(o.CountryCode ?? "—")</dd>
+                <dt>Tax ID</dt><dd>@(o.TaxId ?? "—") @(string.IsNullOrWhiteSpace(o.TaxRegistrationType) ? null : $"({o.TaxRegistrationType})")</dd>
+            </dl>
         </article>
     </div>
 }

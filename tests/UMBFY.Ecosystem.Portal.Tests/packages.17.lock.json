@@ -395,6 +395,12 @@
         }
       },
       "umbfy.ecosystem.portal": {
+        "type": "Project",
+        "dependencies": {
+          "UMBFY.Ecosystem.Ui": "[1.0.0, )"
+        }
+      },
+      "umbfy.ecosystem.ui": {
         "type": "Project"
       },
       "Microsoft.AspNetCore.TestHost": {

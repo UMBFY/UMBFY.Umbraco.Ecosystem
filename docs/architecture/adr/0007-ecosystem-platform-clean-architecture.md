@@ -20,6 +20,7 @@ UIs with different trust levels.
 | `UMBFY.Ecosystem.Api` | Minimal-API host. The **only** process that touches the database. Route groups: `/api/ecosystem/v1` (Hub ↔ platform), `/api/portal/v1` (customers), `/api/admin/v1` (operators). |
 | `UMBFY.Ecosystem.Portal` | Customer Razor Pages app; calls the API over HTTP (`Portal:ApiBaseUrl`, must not be localhost in Production). |
 | `UMBFY.Ecosystem.Admin` | Operator Razor Pages app; calls the API over HTTP. |
+| `UMBFY.Ecosystem.Ui` | Razor class library shared by Portal and Admin: design tokens, light/dark theme, layout shell CSS, icon sprite, `umbfy-ui.js`, and tag helpers (`ui-icon`, `ui-alert`, `ui-empty`, `ui-status`) plus `UiFormat`/`UiStatus`. Presentation only: it references no `UMBFY.*` project, no Umbraco and no EF Core. |
 
 - Separate JWT bearer schemes for portal users and operators (`PortalBearer`, `AdminBearer`); an operator token never
   authorises a portal call and vice versa.
@@ -36,6 +37,6 @@ UIs with different trust levels.
 
 ## Enforced by
 
-- `tests/UMBFY.Umbraco.Architecture.Tests/EcosystemBoundaryTests.cs`, `EcosystemCoreTests.cs`
+- `tests/UMBFY.Umbraco.Architecture.Tests/EcosystemBoundaryTests.cs` (including `Ecosystem_Ui_Is_Presentation_Only`), `EcosystemCoreTests.cs`
 - `tests/UMBFY.Ecosystem.*.Tests`
 - Runbooks: [docs/runbooks](../../runbooks/README.md)
