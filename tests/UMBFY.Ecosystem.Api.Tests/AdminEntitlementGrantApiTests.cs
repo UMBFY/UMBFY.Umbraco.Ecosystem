@@ -173,6 +173,39 @@ public sealed class AdminEntitlementGrantApiTests
             $"Expected 401 or 403 but got {(int)grant.StatusCode}.");
     }
 
+    [Fact]
+    public async Task An_organization_can_hold_grants_for_more_than_one_plan()
+    {
+        using HttpClient authed = await AuthedAsync();
+        Guid organizationId = await SeedOrganizationAsync();
+        (_, Guid firstPlanId) = await CreateActivePlanAsync(authed, installationLimit: 1);
+        (_, Guid secondPlanId) = await CreateActivePlanAsync(authed, installationLimit: 1);
+
+        using HttpResponseMessage first = await authed.PostAsJsonAsync(
+            "/api/admin/v1/entitlements/grant",
+            new { organizationId, planId = firstPlanId });
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        // (OrganizationId, SourceType, SourceId) is unique. While every grant shared one SourceId an
+        // organization could hold exactly one for all time, and the second failed on a database
+        // constraint rather than on anything an operator could act on. An agency selling two
+        // products to one customer hits that on the second sale.
+        using HttpResponseMessage second = await authed.PostAsJsonAsync(
+            "/api/admin/v1/entitlements/grant",
+            new { organizationId, planId = secondPlanId });
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+
+        using IServiceScope scope = _factory.Services.CreateScope();
+        EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
+        List<Entitlement> held = await db.Entitlements.AsNoTracking()
+            .Where(x => x.OrganizationId == organizationId)
+            .ToListAsync();
+
+        Assert.Equal(2, held.Count);
+        Assert.Equal(2, held.Select(x => x.SourceId).Distinct().Count());
+        Assert.All(held, x => Assert.Equal(x.Id, x.SourceId));
+    }
+
     private async Task<HttpClient> AuthedAsync()
     {
         HttpClient client = _factory.CreateClient();

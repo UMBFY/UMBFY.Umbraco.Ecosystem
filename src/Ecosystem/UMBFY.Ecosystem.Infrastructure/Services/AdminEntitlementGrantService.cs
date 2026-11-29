@@ -100,16 +100,20 @@ public sealed class AdminEntitlementGrantService : IAdminEntitlementGrantService
                 "This organization already holds a live entitlement for this plan.");
         }
 
+        Guid entitlementId = Guid.NewGuid();
         var entitlement = new Entitlement
         {
-            Id = Guid.NewGuid(),
+            Id = entitlementId,
             OrganizationId = organization.Id,
             ProductId = product.Id,
             PlanId = plan.Id,
             SourceType = EntitlementSourceType.ManualGrant,
-            // No subscription stands behind a grant. The entitlement is its own source, so the id
-            // points at itself rather than at a row that does not exist.
-            SourceId = Guid.Empty,
+            // No subscription stands behind a grant, so the entitlement is its own source and the
+            // id points at itself rather than at a row that does not exist. It must not be
+            // Guid.Empty: (OrganizationId, SourceType, SourceId) is unique, so every grant sharing
+            // one id would let an organization hold exactly one grant for all time, and the second
+            // would fail on a database constraint rather than anything the operator could act on.
+            SourceId = entitlementId,
             Status = EntitlementStatus.Active,
             ValidFromUtc = now,
             ValidUntilUtc = request.ValidUntilUtc,

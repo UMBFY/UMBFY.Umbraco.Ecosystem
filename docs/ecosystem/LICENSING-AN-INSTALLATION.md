@@ -117,15 +117,31 @@ renders. The sellable 35 group as Blocks (25), Modules (2), Looks (4) and Starte
 **Only the Starter Kit ships a catalogue.** Plans for Hub, MediaOrder, Collaboration, ContentGuard
 or Environment Manager have no generated key list to pick from.
 
-## 4. The customer subscribes and assigns — customer portal
+## 4. The entitlement reaches a site
 
-Subscriptions are **not** created by an operator. The customer checks out
-(`POST /api/portal/v1/orgs/{orgId}/checkout`), which produces an entitlement, and then assigns that
-entitlement to one of their installations
-(`POST /api/portal/v1/orgs/{orgId}/entitlements/{entitlementId}/assignments`).
+An entitlement is capacity, not a licence. A site is licensed only once the entitlement is
+*assigned* to it. That second step is where sites are most often left unlicensed, so the platform
+takes it by itself wherever the answer is not in doubt.
 
-Operators can revoke, suspend, resume and reconcile an existing licence, and issue an offline key.
-They cannot originate a subscription.
+**Assignment happens automatically** when an organization's unlicensed sites fit inside the
+entitlement's remaining capacity. One site and a one-site plan needs no action at all. It runs from
+the `EntitlementActivated` outbox message, so it covers every way an entitlement appears —
+checkout, trial, payment webhook, operator grant and reconciliation — and again when a site is
+connected later, so buying before connecting and connecting before buying both end licensed.
+
+It never guesses. With more candidate sites than free places it assigns nothing and the portal asks
+the customer to choose, because capacity spent on the wrong site is worse than capacity they still
+have to place. A site already covered for that product is not a candidate, so a second plan does not
+consume a place on a site that is licensed already.
+
+The customer can still assign and unassign by hand on **Licenses** in the portal
+(`POST /api/portal/v1/orgs/{orgId}/entitlements/{entitlementId}/assignments`). Where only one site
+could take the plan, that page offers it as a single button naming the site rather than a dropdown.
+
+Subscriptions themselves are **not** created by an operator: the customer checks out
+(`POST /api/portal/v1/orgs/{orgId}/checkout`). Operators can revoke, suspend, resume and reconcile
+an existing licence, grant a plan outright, and issue an offline key. They cannot originate a
+subscription.
 
 ## 5. The site picks it up
 
@@ -236,7 +252,8 @@ Work down this list; each step rules out everything above it.
    entitlement.
 3. **Does the product's package id match what the Hub reports?** An exact string match.
 4. **Is the entitlement assigned to this installation**, rather than merely existing on the
-   organization?
+   organization? Assignment is normally automatic; it is deliberately skipped when the organization
+   has more unlicensed sites than the plan has free places, and the portal then asks which to use.
 5. **Has the cache expired?** Up to 15 minutes for a licence change to land.
 6. **Does the plan actually grant the capability** the feature checks? A core key works unlicensed
    and proves nothing about the plan.
