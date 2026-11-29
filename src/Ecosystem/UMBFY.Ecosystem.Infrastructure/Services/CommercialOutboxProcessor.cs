@@ -15,6 +15,7 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
 {
     private readonly EcosystemDbContext _db;
     private readonly ILicenseIssuanceService _licenseIssuance;
+    private readonly IEntitlementAutoAssignmentService _autoAssignment;
     private readonly INotificationDeliveryService _notificationDelivery;
     private readonly EcosystemHostingOptions _hosting;
     private readonly IOperationalAlertSink _alerts;
@@ -23,6 +24,7 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
     public CommercialOutboxProcessor(
         EcosystemDbContext db,
         ILicenseIssuanceService licenseIssuance,
+        IEntitlementAutoAssignmentService autoAssignment,
         INotificationDeliveryService notificationDelivery,
         IOptions<EcosystemHostingOptions> hosting,
         IOperationalAlertSink alerts,
@@ -30,6 +32,7 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _licenseIssuance = licenseIssuance ?? throw new ArgumentNullException(nameof(licenseIssuance));
+        _autoAssignment = autoAssignment ?? throw new ArgumentNullException(nameof(autoAssignment));
         _notificationDelivery = notificationDelivery ?? throw new ArgumentNullException(nameof(notificationDelivery));
         _hosting = hosting?.Value ?? throw new ArgumentNullException(nameof(hosting));
         _alerts = alerts ?? throw new ArgumentNullException(nameof(alerts));
@@ -246,6 +249,14 @@ public sealed class CommercialOutboxProcessor : ICommercialOutboxProcessor
         CancellationToken cancellationToken)
     {
         Guid entitlementId = message.AggregateId;
+
+        // Capacity on its own licenses nothing. Where the organization's sites fit inside what this
+        // entitlement covers, claim them here rather than leaving a paid-for plan unused because
+        // nobody knew a second step existed. Doing it on the outbox covers every path that creates
+        // an entitlement -- checkout, trial, webhook, operator grant, reconciliation -- in one place,
+        // off the request, and with the retries this processor already provides.
+        await _autoAssignment.AutoAssignAsync(entitlementId, cancellationToken).ConfigureAwait(false);
+
         List<EntitlementAssignment> assignments = await _db.EntitlementAssignments
             .Where(x => x.EntitlementId == entitlementId)
             .ToListAsync(cancellationToken)

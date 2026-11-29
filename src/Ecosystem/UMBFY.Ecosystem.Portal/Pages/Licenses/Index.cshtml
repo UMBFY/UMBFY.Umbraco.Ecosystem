@@ -40,7 +40,8 @@ else
                 var sitesActive = entitlement.AssignedQuantity;
                 var sitesAvailable = Math.Max(0, sitesIncluded - sitesActive);
                 int percent = sitesIncluded == 0 ? 0 : Math.Min(100, (int)Math.Round(sitesActive * 100.0 / sitesIncluded));
-                bool canAssign = entitlement.Status is "Active" or "Grace" && sitesAvailable > 0 && Model.Installations.Count > 0;
+                var candidates = Model.CandidatesFor(entitlement);
+                bool canAssign = entitlement.Status is "Active" or "Grace" && sitesAvailable > 0 && candidates.Count > 0;
                 <article class="soft-card">
                     <div class="card-head">
                         <div>
@@ -82,24 +83,47 @@ else
                         </ul>
                     }
 
-                    @if (canAssign)
+                    @if (canAssign && candidates.Count == 1)
+                    {
+                        @* Only one site it could go on, so there is nothing to choose: name the site
+                           on the button and make it one click. A dropdown of one is a question with
+                           a single answer. *@
+                        var only = candidates[0];
+                        var onlyName = only.DisplayName ?? only.Domain ?? only.Id.ToString("D");
+                        <form method="post" asp-page-handler="Assign" class="assign-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="entitlementId" value="@entitlement.Id" />
+                            <input type="hidden" name="installationId" value="@only.Id" />
+                            <button type="submit" class="btn btn-primary btn-sm">
+                                <ui-icon name="circle-check" /> Use it on @onlyName
+                            </button>
+                        </form>
+                    }
+                    else if (canAssign)
                     {
                         <form method="post" asp-page-handler="Assign" class="assign-form stack-form">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="entitlementId" value="@entitlement.Id" />
                             <label class="visually-hidden" for="installationId-@entitlement.Id">Site</label>
-                            <select name="installationId" id="installationId-@entitlement.Id">
-                                @foreach (var installation in Model.Installations)
+                            <select name="installationId" id="installationId-@entitlement.Id" class="form-select">
+                                @foreach (var installation in candidates)
                                 {
                                     <option value="@installation.Id">@(installation.DisplayName ?? installation.Domain ?? installation.Id.ToString("D"))</option>
                                 }
                             </select>
                             <button type="submit" class="btn btn-primary btn-sm">Activate</button>
                         </form>
+                        @* Capacity that covers fewer sites than the customer has is the one case the
+                           platform will not decide for them, so say what is waiting on them. *@
+                        <p class="item-meta">
+                            @candidates.Count sites are not on this plan and @sitesAvailable
+                            place@(sitesAvailable == 1 ? "" : "s") @(sitesAvailable == 1 ? "is" : "are") free.
+                            Choose which to use.
+                        </p>
                     }
-                    else if (entitlement.Status is "Active" or "Grace" && sitesAvailable > 0)
+                    else if (entitlement.Status is "Active" or "Grace" && sitesAvailable > 0 && Model.Installations.Count == 0)
                     {
-                        <p class="item-meta">Connect an Umbraco site to use this capacity.</p>
+                        <p class="item-meta">Connect an Umbraco site and this plan is applied to it automatically.</p>
                     }
                 </article>
             }
