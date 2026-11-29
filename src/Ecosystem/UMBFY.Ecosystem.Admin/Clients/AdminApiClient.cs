@@ -111,6 +111,11 @@ public interface IAdminApiClient
 
     Task<AdminProductDetailDto?> GetProductAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Creates an active product, plan and draft price in one call.</summary>
+    Task<AdminQuickSetupResultDto?> QuickSetupProductAsync(
+        AdminQuickSetupProductRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<AdminProductDetailDto?> CreateProductAsync(CreateAdminProductRequest request, CancellationToken cancellationToken = default);
 
     Task<AdminProductDetailDto?> UpdateProductAsync(Guid id, UpdateAdminProductRequest request, CancellationToken cancellationToken = default);
@@ -485,6 +490,11 @@ public sealed class AdminApiClient : IAdminApiClient
 
     public Task<AdminProductDetailDto?> GetProductAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetAsync<AdminProductDetailDto>($"api/admin/v1/products/{id:D}", cancellationToken);
+
+    public Task<AdminQuickSetupResultDto?> QuickSetupProductAsync(
+        AdminQuickSetupProductRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminQuickSetupResultDto>("api/admin/v1/catalog/quick-setup", request, cancellationToken);
 
     public Task<AdminProductDetailDto?> CreateProductAsync(
         CreateAdminProductRequest request,

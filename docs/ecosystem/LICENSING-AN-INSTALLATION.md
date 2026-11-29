@@ -67,13 +67,37 @@ so no entitlement can reach it.
 
 ## 3. The operator builds the catalogue — ops portal
 
-Commerce → Products, then Plans:
+### The quick route: Products → New product
+
+One form creates the product, its first plan and its price together, all active, in a single
+request. It asks for what cannot be derived — what you are selling, which package it licenses, the
+plan name, how many sites it covers, and how it is paid for — and applies the ordering rules
+itself. Codes, SKUs and entitlement types are derived from the names.
+
+The one decision that matters is **how it is paid for**:
+
+| Choice | What it does | What it needs |
+| --- | --- | --- |
+| Invoiced or internal | No price at all. The portal offers contact rather than checkout; you grant the plan from Licensing → Grant a plan | Nothing. Works today |
+| Customers buy it with a card | Creates a **draft** price | A live payment provider before anyone can pay |
+
+The price is deliberately left draft. Publishing it pushes it to the payment provider and is the
+step that fails on a platform with no live keys — and **nothing about licensing needs it**. A plan
+created this way can be granted immediately either way.
+
+Features are not restricted: the plan licenses the whole package. Open the plan afterwards to limit
+it to particular feature keys.
+
+### The long route: Commerce → Products, then Plans
+
+Each piece separately, which is what you want when editing an existing product:
 
 1. **Product.** Its package id must match exactly what the Hub reports, e.g.
    `UMBFY.Umbraco.StarterKit`. A mismatch produces a product nothing will ever match against.
 2. **Plan**, with its capabilities. These are the feature keys the package checks at runtime.
 3. **Price**, published. A paid plan cannot activate without a usable price — see
-   `Plan_Activate_Fails_Without_Usable_Price_For_Paid_Subscription`.
+   `Plan_Activate_Fails_Without_Usable_Price_For_Paid_Subscription`. Note "usable" means Draft or
+   Active: a plan activates without the price ever being published.
 
 ### Capability keys
 
@@ -141,6 +165,11 @@ Three ways through, in order of preference:
    host silently falls back to `appsettings.json`, which points at SQLite and localhost.
 3. **Issue a signed offline key** from ops → Licensing → Keys. This skips checkout entirely, but
    needs licence signing configured, so it is unavailable on a host without Key Vault.
+
+Or sidestep it: **Licensing → Grant a plan** gives an organization an entitlement directly, with no
+payment provider and no signing key. That is the route for an invoiced deal, a comped partner or one
+of our own sites, and it is how a site gets licensed before Stripe is live. The customer still
+assigns the entitlement to an installation from their portal.
 
 ## Issuing an offline licence key, step by step
 
