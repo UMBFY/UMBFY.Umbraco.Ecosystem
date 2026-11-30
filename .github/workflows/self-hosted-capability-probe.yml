@@ -179,3 +179,51 @@ jobs:
           $admin = ([Security.Principal.WindowsPrincipal]$id).IsInRole(
             [Security.Principal.WindowsBuiltInRole]::Administrator)
           "elevated       : $admin"
+
+  # Why do Sk073/Sk075/HeaderDesign pass in `ci` and fail in `starter-kit-cms-validation` on the same
+  # commit and the same runner? Those tests read a committed file,
+  # Client/public/umbfy-site.css, which the client build provably does not rewrite. So either a step in
+  # `ci` normalises it, or the two jobs do not share one working tree.
+  #
+  # Two theories have already turned out to be wrong, so this measures instead of arguing: it reports
+  # the file's carriage-return count straight after checkout, before anything else runs. This branch
+  # carries no .gitattributes, so it sees exactly what the other jobs' checkout produces.
+  line-endings:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: [self-hosted, Windows, umbfy-ci]
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Line endings as checkout left them
+        continue-on-error: true
+        run: |
+          "workspace      : $env:GITHUB_WORKSPACE"
+          "runner workdir : $env:RUNNER_WORKSPACE"
+
+          # Whether git is rewriting endings at all, and what this repo asks for.
+          "core.autocrlf  : $(git config --get core.autocrlf)"
+          "core.eol       : $(git config --get core.eol)"
+          ".gitattributes : $(if (Test-Path .gitattributes) { 'present' } else { 'absent' })"
+
+          foreach ($rel in @(
+            'src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css',
+            'src/Ecosystem/UMBFY.Ecosystem.Application/Catalog/UMBFY.Umbraco.StarterKit.capabilities.json'
+          )) {
+            if (-not (Test-Path $rel)) { "$rel : MISSING"; continue }
+            $bytes = [System.IO.File]::ReadAllBytes($rel)
+            $cr = ($bytes | Where-Object { $_ -eq 13 }).Count
+            $lf = ($bytes | Where-Object { $_ -eq 10 }).Count
+            "$rel"
+            "    bytes=$($bytes.Length) CR=$cr LF=$lf  ->  $(if ($cr -eq 0) { 'LF' } elseif ($cr -eq $lf) { 'CRLF' } else { 'MIXED' })"
+          }
+
+          # git's own view: a tracked file reported as modified right after checkout means the working
+          # tree does not match the blob, which is what an ending rewrite looks like.
+          "git status (tracked, short):"
+          git status --short --untracked-files=no | Out-String
