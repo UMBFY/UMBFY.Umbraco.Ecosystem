@@ -270,7 +270,7 @@ public static class SiteEssentialsEndpoints
                 writer.WriteElementString("loc", url);
                 if (modified is { } date)
                 {
-                    writer.WriteElementString("lastmod", date.ToUniversalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                    writer.WriteElementString("lastmod", LastModified(date));
                 }
 
                 writer.WriteEndElement();
@@ -282,6 +282,36 @@ public static class SiteEssentialsEndpoints
 
         // XmlWriter over a StringBuilder always declares utf-16; the response is utf-8.
         return sb.ToString().Replace("encoding=\"utf-16\"", "encoding=\"utf-8\"", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The <c>lastmod</c> date for a page, as a calendar date.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This used to be <c>date.ToUniversalTime()</c>. For a <see cref="DateTime"/> whose
+    /// <see cref="DateTime.Kind"/> is <see cref="DateTimeKind.Unspecified"/> — which is what Umbraco's
+    /// <c>UpdateDate</c> is — that call assumes the value is local time and shifts it to UTC. On any
+    /// server ahead of UTC the shift crosses midnight and the sitemap reported the previous day: a page
+    /// modified on the 4th was published as <c>2026-05-03</c> on an IST host, while the same content
+    /// rendered correctly on a UTC one.
+    /// </para>
+    /// <para>
+    /// An unspecified value carries no offset to convert, so it is taken as the calendar date it
+    /// states. A value that does know its offset is converted properly, which is what the caller meant
+    /// by supplying one.
+    /// </para>
+    /// </remarks>
+    private static string LastModified(DateTime date)
+    {
+        DateTime resolved = date.Kind switch
+        {
+            DateTimeKind.Utc => date,
+            DateTimeKind.Local => date.ToUniversalTime(),
+            _ => date,
+        };
+
+        return resolved.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     }
 
     private static bool Enabled(HttpContext http) =>
