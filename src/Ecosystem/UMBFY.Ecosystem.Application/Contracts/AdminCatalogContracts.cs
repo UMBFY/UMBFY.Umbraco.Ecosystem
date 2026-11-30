@@ -470,3 +470,31 @@ public sealed class AdminBundleItemRequest
 {
     public required Guid IncludedPlanId { get; init; }
 }
+
+/// <summary>A package the platform knows about, from the feed or added by hand.</summary>
+public sealed class AdminCatalogPackageDto
+{
+    /// <summary>The NuGet id, which is exactly what an installation reports about itself.</summary>
+    public required string PackageId { get; init; }
+
+    public required string Name { get; init; }
+
+    public string? LatestStableVersion { get; init; }
+
+    /// <summary>True when a product already licenses this package.</summary>
+    public required bool HasProduct { get; init; }
+}
+
+/// <summary>What a catalogue sync did.</summary>
+public sealed class AdminPackageSyncResultDto
+{
+    public required int Discovered { get; init; }
+
+    public required int PackagesAdded { get; init; }
+
+    public required int PackagesUpdated { get; init; }
+
+    public required int DraftProductsCreated { get; init; }
+
+    public required int Skipped { get; init; }
+}

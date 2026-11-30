@@ -199,7 +199,7 @@
                             <div class="form-field">
                                 <label for="Currency">Currency</label>
                                 <select id="Currency" name="Currency" class="form-select" required>
-                                    @foreach (string code in new[] { "GBP", "EUR", "USD" })
+                                    @foreach (string code in new[] { "GBP", "EUR", "USD", "INR" })
                                     {
                                         <option value="@code" selected="@(string.Equals(Model.Currency, code, StringComparison.OrdinalIgnoreCase))">@code</option>
                                     }

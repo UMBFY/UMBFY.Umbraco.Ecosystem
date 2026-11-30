@@ -60,9 +60,42 @@ public static class UiFormat
             "GBP" => $"{sign}£{number}",
             "EUR" => $"{sign}€{number}",
             "USD" => $"{sign}${number}",
+            // Indian digit grouping is 2,2,3 from the right, not 3,3,3: twelve lakh is 12,00,000
+            // and not 1,200,000. Printing it the Western way reads as a different number to the
+            // people being charged.
+            "INR" => $"{sign}₹{GroupIndian(number)}",
             "" => sign + number,
             _ => $"{sign}{number} {code}",
         };
+    }
+
+    /// <summary>Regroups an already-formatted number into the Indian 2,2,3 convention.</summary>
+    private static string GroupIndian(string westernGrouped)
+    {
+        string[] parts = westernGrouped.Split('.');
+        string whole = parts[0].Replace(",", string.Empty, StringComparison.Ordinal);
+        string fraction = parts.Length > 1 ? "." + parts[1] : string.Empty;
+
+        if (whole.Length <= 3)
+        {
+            return whole + fraction;
+        }
+
+        string lastThree = whole[^3..];
+        string rest = whole[..^3];
+        System.Text.StringBuilder builder = new();
+        for (int i = rest.Length; i > 0; i -= 2)
+        {
+            int start = Math.Max(0, i - 2);
+            if (builder.Length > 0)
+            {
+                builder.Insert(0, ',');
+            }
+
+            builder.Insert(0, rest[start..i]);
+        }
+
+        return builder + "," + lastThree + fraction;
     }
 
     public static string RelativeTime(DateTimeOffset? utc) => RelativeTime(utc, DateTimeOffset.UtcNow);

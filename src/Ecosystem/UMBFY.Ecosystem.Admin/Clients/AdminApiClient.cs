@@ -110,6 +110,11 @@ public interface IAdminApiClient
 
     Task<IReadOnlyList<AdminRatingSummaryDto>> ListRatingsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Packages a product can license, so the id is chosen rather than typed.</summary>
+    Task<IReadOnlyList<AdminCatalogPackageDto>> ListCatalogPackagesAsync(CancellationToken cancellationToken = default);
+
+    Task<AdminPackageSyncResultDto?> SyncPackagesAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AdminProductSummaryDto>> ListProductsAsync(CancellationToken cancellationToken = default);
 
     Task<AdminProductDetailDto?> GetProductAsync(Guid id, CancellationToken cancellationToken = default);
@@ -498,6 +503,13 @@ public sealed class AdminApiClient : IAdminApiClient
 
     public Task<IReadOnlyList<AdminRatingSummaryDto>> ListRatingsAsync(CancellationToken cancellationToken = default) =>
         GetListAsync<AdminRatingSummaryDto>("api/admin/v1/ratings", cancellationToken);
+
+    public Task<IReadOnlyList<AdminCatalogPackageDto>> ListCatalogPackagesAsync(
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminCatalogPackageDto>("api/admin/v1/packages", cancellationToken);
+
+    public Task<AdminPackageSyncResultDto?> SyncPackagesAsync(CancellationToken cancellationToken = default) =>
+        PostAsync<AdminPackageSyncResultDto>("api/admin/v1/catalog/sync-packages", new { }, cancellationToken);
 
     public Task<IReadOnlyList<AdminProductSummaryDto>> ListProductsAsync(CancellationToken cancellationToken = default) =>
         GetListAsync<AdminProductSummaryDto>("api/admin/v1/products", cancellationToken);

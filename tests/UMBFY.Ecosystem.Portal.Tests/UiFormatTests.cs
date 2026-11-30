@@ -66,6 +66,20 @@ public sealed class UiFormatTests
         Assert.Equal("1 Nov 2026", UiFormat.RelativeTime(new DateTimeOffset(2026, 11, 1, 9, 0, 0, TimeSpan.Zero), now));
     }
 
+    [Theory]
+    // Indian grouping is 2,2,3 from the right, not 3,3,3. Twelve lakh is 12,00,000, and printing it
+    // the Western way shows a different number to the people being charged.
+    [InlineData(120000000, "₹12,00,000")]
+    [InlineData(100000000, "₹10,00,000")]
+    [InlineData(1000000, "₹10,000")]
+    [InlineData(100000, "₹1,000")]
+    [InlineData(99900, "₹999")]
+    [InlineData(4999, "₹49.99")]
+    [InlineData(0, "₹0")]
+    [InlineData(-120000000, "-₹12,00,000")]
+    public void Money_in_rupees_groups_the_Indian_way(long minor, string expected) =>
+        Assert.Equal(expected, UiFormat.Money(minor, "INR"));
+
     [Fact]
     public void RelativeTime_gives_the_date_for_a_future_instant()
     {

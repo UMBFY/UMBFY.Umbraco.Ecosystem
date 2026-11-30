@@ -32,6 +32,7 @@ public static class AdminEndpoints
         read.MapGet("/support", ListSupportAsync);
         read.MapGet("/support/{id:guid}", GetSupportAsync);
         read.MapGet("/operators", ListOperatorsAsync);
+        read.MapGet("/packages", ListCatalogPackagesAsync);
         read.MapGet("/feedback", ListFeedbackAsync);
         read.MapGet("/ratings", ListRatingsAsync);
         read.MapGet("/products", ListProductsAsync);
@@ -58,6 +59,7 @@ public static class AdminEndpoints
 
         RouteGroupBuilder finance = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminFinance);
         finance.MapPost("/catalog/quick-setup", QuickSetupProductAsync);
+        finance.MapPost("/catalog/sync-packages", SyncPackagesAsync);
         finance.MapPost("/products", CreateProductAsync);
         finance.MapPut("/products/{id:guid}", UpdateProductAsync);
         finance.MapPost("/products/{id:guid}/activate", ActivateProductAsync);
@@ -768,6 +770,52 @@ public static class AdminEndpoints
         catch (ArgumentException ex)
         {
             return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // The packages a product can license, so the id is chosen from what exists rather than typed.
+    private static async Task<IResult> ListCatalogPackagesAsync(
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await catalog.ListCatalogPackagesAsync(cancellationToken).ConfigureAwait(false));
+
+    // Asks the package feed what is published and brings the catalogue in line. Runs on a timer as
+    // well; this is for an operator who has just pushed a release and does not want to wait.
+    private static async Task<IResult> SyncPackagesAsync(
+        HttpContext httpContext,
+        IPackageCatalogSyncService sync,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            PackageCatalogSyncResult result = await sync
+                .SyncAsync(operatorId, email, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(new AdminPackageSyncResultDto
+            {
+                Discovered = result.Discovered,
+                PackagesAdded = result.PackagesAdded,
+                PackagesUpdated = result.PackagesUpdated,
+                DraftProductsCreated = result.DraftProductsCreated,
+                Skipped = result.Skipped,
+            });
+        }
+        catch (HttpRequestException ex)
+        {
+            // The feed is someone else's service. Say so plainly rather than returning a 500 that
+            // looks like the platform broke.
+            return Results.Problem(
+                detail: "The package feed could not be reached: " + ex.Message,
+                statusCode: StatusCodes.Status502BadGateway);
         }
         catch (InvalidOperationException ex)
         {

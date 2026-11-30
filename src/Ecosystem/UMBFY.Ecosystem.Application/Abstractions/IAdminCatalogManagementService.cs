@@ -4,6 +4,12 @@ namespace UMBFY.Ecosystem.Application.Abstractions;
 
 public interface IAdminCatalogManagementService
 {
+    /// <summary>
+    /// Packages the platform knows about, so a product's package id is chosen from what exists
+    /// rather than typed. A typo here produces a product no installation will ever match.
+    /// </summary>
+    Task<IReadOnlyList<AdminCatalogPackageDto>> ListCatalogPackagesAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AdminProductSummaryDto>> ListProductsAsync(CancellationToken cancellationToken = default);
 
     Task<AdminProductDetailDto?> GetProductAsync(Guid productId, CancellationToken cancellationToken = default);
