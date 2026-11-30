@@ -1,0 +1,134 @@
+name: Self-hosted capability probe
+
+# Read-only inventory of what MADNATX can already provide, so the jobs currently pinned to
+# ubuntu-latest (ci-redis, ecosystem-sqlserver, and their siblings in ecosystem.yml,
+# collaboration-distribution.yml, collaboration-col12-soak.yml, release-package.yml) can be moved
+# here. GitHub Actions `services:` is unsupported on Windows runners, but that only rules out the
+# `services:` key — not Redis or SQL Server themselves.
+#
+# Installs nothing. Starts nothing. Every step is a query and cannot fail the job.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    runs-on: [self-hosted, Windows, umbfy-ci]
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Host
+        continue-on-error: true
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          "Machine         : $env:COMPUTERNAME"
+          "OS              : $($os.Caption) $($os.Version)"
+          "Memory (GB)     : $([math]::Round($os.TotalVisibleMemorySize / 1MB, 1))"
+          "Processors      : $env:NUMBER_OF_PROCESSORS"
+          "Runner workspace: $env:RUNNER_WORKSPACE"
+          Get-PSDrive -PSProvider FileSystem |
+            Select-Object Name, @{n='FreeGB';e={[math]::Round($_.Free / 1GB, 1)}} |
+            Format-Table -AutoSize | Out-String
+
+      - name: Docker
+        continue-on-error: true
+        run: |
+          # If Docker is here with Linux containers, the existing service images run unchanged
+          # via `docker run` in a step.
+          $docker = Get-Command docker -ErrorAction SilentlyContinue
+          if (-not $docker) { 'docker        : NOT FOUND'; return }
+          "docker path   : $($docker.Source)"
+          "docker version: $(docker --version 2>&1)"
+          $info = docker info --format '{{.OSType}}|{{.ServerVersion}}' 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            "docker daemon : NOT RUNNING ($info)"
+          } else {
+            "docker daemon : running, OSType/Server = $info"
+          }
+
+      - name: SQL Server
+        continue-on-error: true
+        run: |
+          $svcs = Get-Service -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like 'MSSQL*' -or $_.Name -like 'SQLEXPRESS*' }
+          if ($svcs) {
+            'SQL Server services:'
+            $svcs | Select-Object Name, Status, StartType | Format-Table -AutoSize | Out-String
+          } else { 'SQL Server services: none' }
+
+          foreach ($exe in 'sqlcmd', 'sqllocaldb') {
+            $cmd = Get-Command $exe -ErrorAction SilentlyContinue
+            if ($cmd) { "$exe : $($cmd.Source)" } else { "$exe : NOT FOUND" }
+          }
+
+          if (Get-Command sqllocaldb -ErrorAction SilentlyContinue) {
+            'LocalDB instances:'
+            sqllocaldb info 2>&1 | Out-String
+          }
+
+          # Does anything answer on the default port already?
+          function Test-Port([int]$Port) {
+            try {
+              $c = [System.Net.Sockets.TcpClient]::new()
+              $ok = $c.ConnectAsync('127.0.0.1', $Port).Wait(2000) -and $c.Connected
+              $c.Close()
+              return $ok
+            } catch { return $false }
+          }
+          "127.0.0.1:1433 listening: $(Test-Port 1433)"
+
+      - name: Redis
+        continue-on-error: true
+        run: |
+          # Memurai is the supported Redis-compatible server for Windows and runs as a service;
+          # a stock redis build or one inside WSL would do as well.
+          $svcs = Get-Service -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like '*redis*' -or $_.Name -like '*memurai*' }
+          if ($svcs) {
+            'Redis-compatible services:'
+            $svcs | Select-Object Name, Status, StartType | Format-Table -AutoSize | Out-String
+          } else { 'Redis-compatible services: none' }
+
+          foreach ($exe in 'redis-server', 'redis-cli', 'memurai', 'memurai-cli') {
+            $cmd = Get-Command $exe -ErrorAction SilentlyContinue
+            if ($cmd) { "$exe : $($cmd.Source)" } else { "$exe : NOT FOUND" }
+          }
+
+          function Test-Port([int]$Port) {
+            try {
+              $c = [System.Net.Sockets.TcpClient]::new()
+              $ok = $c.ConnectAsync('127.0.0.1', $Port).Wait(2000) -and $c.Connected
+              $c.Close()
+              return $ok
+            } catch { return $false }
+          }
+          "127.0.0.1:6379 listening: $(Test-Port 6379)"
+
+      - name: WSL
+        continue-on-error: true
+        run: |
+          # A WSL2 distro is a third route: run redis/mssql inside it, reachable on localhost.
+          $wsl = Get-Command wsl -ErrorAction SilentlyContinue
+          if (-not $wsl) { 'wsl : NOT FOUND'; return }
+          "wsl path    : $($wsl.Source)"
+          "wsl status  :"
+          wsl --status 2>&1 | Out-String
+          "distros     :"
+          wsl --list --verbose 2>&1 | Out-String
+
+      - name: Package managers
+        continue-on-error: true
+        run: |
+          # Whatever we end up installing, this says which tool to use and whether it needs elevation.
+          foreach ($exe in 'winget', 'choco', 'scoop') {
+            $cmd = Get-Command $exe -ErrorAction SilentlyContinue
+            if ($cmd) { "$exe : $($cmd.Source)" } else { "$exe : NOT FOUND" }
+          }
+          $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+          "runner account : $($id.Name)"
+          $admin = ([Security.Principal.WindowsPrincipal]$id).IsInRole(
+            [Security.Principal.WindowsBuiltInRole]::Administrator)
+          "elevated       : $admin"
