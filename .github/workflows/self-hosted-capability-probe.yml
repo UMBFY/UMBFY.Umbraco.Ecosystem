@@ -124,6 +124,48 @@ jobs:
           "distros     :"
           wsl --list --verbose 2>&1 | Out-String
 
+      - name: SQL Server permissions
+        continue-on-error: true
+        run: |
+          # Presence is not permission. SqlServerPersistenceTests creates a database per test
+          # (umbfy_fresh_<guid>) and drops it, so the runner account needs CREATE DATABASE on the
+          # instance. The runner is NT AUTHORITY\NETWORK SERVICE and unelevated, so this is the one
+          # thing that decides whether the suite can move here.
+          #
+          # Creates one uniquely-named database and drops it again. Touches nothing else.
+          $probe = "umbfy_probe_$([guid]::NewGuid().ToString('N'))"
+          $sqlcmd = 'C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn\SQLCMD.EXE'
+
+          "identity        : $([Security.Principal.WindowsIdentity]::GetCurrent().Name)"
+
+          & $sqlcmd -S 127.0.0.1 -E -C -l 10 -Q "SELECT SUSER_SNAME() AS login_name, IS_SRVROLEMEMBER('dbcreator') AS dbcreator, IS_SRVROLEMEMBER('sysadmin') AS sysadmin;" 2>&1 | Out-String
+          "integrated connect exit: $LASTEXITCODE"
+
+          if ($LASTEXITCODE -eq 0) {
+            & $sqlcmd -S 127.0.0.1 -E -C -l 10 -Q "CREATE DATABASE [$probe];" 2>&1 | Out-String
+            $created = $LASTEXITCODE
+            "CREATE DATABASE exit  : $created"
+            if ($created -eq 0) {
+              & $sqlcmd -S 127.0.0.1 -E -C -l 10 -Q "IF DB_ID(N'$probe') IS NOT NULL BEGIN ALTER DATABASE [$probe] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$probe]; END" 2>&1 | Out-String
+              "DROP DATABASE exit    : $LASTEXITCODE"
+            }
+            "VERDICT: integrated auth $(if ($created -eq 0) { 'CAN' } else { 'CANNOT' }) create databases"
+          } else {
+            'VERDICT: integrated auth cannot even connect; a SQL login would be needed'
+          }
+
+      - name: Redis reachability
+        continue-on-error: true
+        run: |
+          # The COL-08 suites hardcode 127.0.0.1:6379 and delete only their own keys, so this just
+          # confirms the server answers and reports how much is already in it.
+          $cli = 'C:\Program Files\Redis\redis-cli.exe'
+          if (-not (Test-Path $cli)) { 'redis-cli missing'; return }
+          "PING    : $(& $cli -h 127.0.0.1 -p 6379 PING 2>&1)"
+          "DBSIZE  : $(& $cli -h 127.0.0.1 -p 6379 DBSIZE 2>&1)"
+          # If this instance is shared with something real, that is worth knowing before CI uses it.
+          "VERSION : $(& $cli -h 127.0.0.1 -p 6379 INFO server 2>&1 | Select-String 'redis_version' | Out-String)"
+
       - name: Package managers
         continue-on-error: true
         run: |
