@@ -5,7 +5,7 @@ For every coding agent working in this repository, start with [`CLAUDE.md`](CLAU
 ## Project and change rules
 
 - Treat `UMBFY.Umbraco.Ecosystem` as a monorepo of independently installable Umbraco 17/18 extensions and separate platform services. No extension-to-extension, extension-to-Web/Core or extension-to-Hub implementation references. Shared contracts only when justified and additive.
-- Work on a task branch, target `develop` unless the change is specifically Starter Kit integration (then follow the repo's `feature/starter-kit` policy), open a **draft** PR and request `harikrishna43` review. Do **not** merge, enable auto-merge, tag, publish, deploy or change production settings.
+- Work on a task branch, target `develop` unless the change is specifically Starter Kit integration (then follow the repo's `feature/starter-kit` policy) or ContentStudio/AI Content Automation (then target the owner-approved `feature/ai-content-automation` integration branch), open a **draft** PR and request `harikrishna43` review. Do **not** merge, enable auto-merge, tag, publish, deploy or change production settings.
 - Preserve all existing user work and authored content. Never put credentials, tokens, production data or proprietary prompts in code, fixtures, logs or PRs. Do not name AI models in code, docs, commits or PR text.
 - Run `scripts/verify.sh` and both Umbraco channels for implementation changes; record what did and did not execute. Do not weaken tests or presume a CI billing failure is green.
 - Stop for owner direction if a request changes an ADR, public contract, licensing, permissions, stored schema, production content, secrets handling or risk acceptance.
