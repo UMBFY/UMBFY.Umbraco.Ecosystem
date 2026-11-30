@@ -60,6 +60,7 @@ $hostGraphProjects = @(
     'src/Extensions/Collaboration/UMBFY.Umbraco.Collaboration',
     'src/Extensions/ContentGuard/UMBFY.Umbraco.ContentGuard',
     'src/Extensions/EnvironmentManager/UMBFY.Umbraco.EnvironmentManager',
+    'src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio',
     'src/Extensions/Hub/UMBFY.Umbraco.Hub'
 )
 foreach ($relative in $hostGraphProjects) {
