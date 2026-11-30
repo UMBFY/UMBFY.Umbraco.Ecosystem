@@ -9,7 +9,12 @@ name: Self-hosted capability probe
 # Installs nothing. Starts nothing. Every step is a query and cannot fail the job.
 
 on:
+  # workflow_dispatch alone is not reachable here: the API resolves it only for files that exist on
+  # the default branch, and this one is deliberately not on main. The push trigger is scoped to this
+  # branch so the probe runs without putting a throwaway workflow on main.
   workflow_dispatch:
+  push:
+    branches: [chore/self-hosted-ci-probe]
 
 jobs:
   probe:
