@@ -58,21 +58,50 @@ else
                 <p class="form-hint">The name customers see. The product code is made from it.</p>
             </div>
 
+            @* Chosen, never typed. The id has to equal exactly what an installation reports about
+               itself, and a product built on a near-miss matches nothing for ever without saying
+               why. The list comes from the package feed. *@
             <div class="form-field">
                 <label for="PackageId">Which package does it license?</label>
-                <input id="PackageId" name="PackageId" class="form-control mono" value="@Model.PackageId"
-                       list="known-package-ids" placeholder="UMBFY.Umbraco.StarterKit" />
-                <datalist id="known-package-ids">
-                    @foreach (string id in Model.KnownPackageIds)
-                    {
-                        <option value="@id"></option>
-                    }
-                </datalist>
-                <p class="form-hint">
-                    Must match the id the site reports exactly &mdash;
-                    <a asp-page="/Installations/Index">Installations</a> shows what each site has.
-                    Leave it blank for something that is not a package.
-                </p>
+                @if (Model.Packages.Count > 0)
+                {
+                    <select id="PackageId" name="PackageId" class="form-select mono"
+                            data-toggles="#package-id-manual" data-toggles-when="__other__">
+                        <option value="">Not a package</option>
+                        @foreach (var package in Model.Packages)
+                        {
+                            <option value="@package.PackageId" selected="@(package.PackageId == Model.PackageId)">
+                                @package.Name
+                                @(package.LatestStableVersion is null ? "" : $"({package.LatestStableVersion})")
+                                @(package.HasProduct ? "— already has a product" : "")
+                            </option>
+                        }
+                        <option value="__other__">Not listed &mdash; type it instead</option>
+                    </select>
+                    <p class="form-hint">
+                        From the package feed. <a asp-page="./Index">Products</a> can refresh it if a
+                        release is newer than the list.
+                    </p>
+                    <div class="form-field" id="package-id-manual">
+                        <label for="PackageIdManual">Package id</label>
+                        <input id="PackageIdManual" name="PackageIdManual" class="form-control mono"
+                               value="@Model.PackageIdManual" placeholder="UMBFY.Umbraco.StarterKit" />
+                        <p class="form-hint">
+                            Exactly as the site reports it &mdash;
+                            <a asp-page="/Installations/Index">Installations</a> shows what each site has.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    @* No feed, or it has not run yet. Typing is the fallback, not the default. *@
+                    <input id="PackageId" name="PackageId" class="form-control mono" value="@Model.PackageId"
+                           placeholder="UMBFY.Umbraco.StarterKit" />
+                    <p class="form-hint">
+                        No packages are known yet. Must match the id the site reports exactly &mdash;
+                        <a asp-page="/Installations/Index">Installations</a> shows what each site has.
+                    </p>
+                }
             </div>
 
             <div class="form-field">
@@ -128,7 +157,7 @@ else
                 <div class="form-field">
                     <label for="Currency">Currency</label>
                     <select id="Currency" name="Currency" class="form-select">
-                        @foreach (string code in new[] { "GBP", "EUR", "USD" })
+                        @foreach (string code in new[] { "GBP", "EUR", "USD", "INR" })
                         {
                             <option value="@code" selected="@(string.Equals(Model.Currency, code, StringComparison.OrdinalIgnoreCase))">@code</option>
                         }

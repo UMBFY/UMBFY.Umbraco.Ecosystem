@@ -66,6 +66,34 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         }).ToList();
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AdminCatalogPackageDto>> ListCatalogPackagesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        List<CatalogPackage> packages = await _db.CatalogPackages.AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        HashSet<string> licensed = (await _db.Products.AsNoTracking()
+                .Where(x => x.PackageId != null)
+                .Select(x => x.PackageId!)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // Ordered after loading so SQLite and SQL Server agree on it.
+        return packages
+            .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(x => new AdminCatalogPackageDto
+            {
+                PackageId = x.PackageId,
+                Name = x.Name,
+                LatestStableVersion = x.LatestStableVersion,
+                HasProduct = licensed.Contains(x.PackageId),
+            })
+            .ToList();
+    }
+
     public async Task<AdminProductDetailDto?> GetProductAsync(
         Guid productId,
         CancellationToken cancellationToken = default)

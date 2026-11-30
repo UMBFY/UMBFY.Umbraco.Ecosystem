@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using UMBFY.Ecosystem.Admin.Clients;
 using UMBFY.Ecosystem.Admin.Security;
-using UMBFY.Ecosystem.Application.Catalog;
 using UMBFY.Ecosystem.Application.Contracts;
 
 namespace UMBFY.Ecosystem.Admin.Pages.Commerce.Products;
@@ -33,14 +32,33 @@ public class NewModel : PageModel
 
     public string? ErrorMessage { get; private set; }
 
-    /// <summary>Package ids that ship a feature catalogue, offered as suggestions.</summary>
-    public IReadOnlyList<string> KnownPackageIds => PackageCapabilityCatalog.PackageIds;
+    /// <summary>
+    /// The packages a product can license, newest information first from the feed sync.
+    /// </summary>
+    /// <remarks>
+    /// Chosen, not typed. The package id has to equal exactly what an installation reports about
+    /// itself, and a product built on a near-miss matches nothing for ever without saying why.
+    /// </remarks>
+    public IReadOnlyList<AdminCatalogPackageDto> Packages { get; private set; } = [];
 
     [BindProperty]
     public string ProductName { get; set; } = string.Empty;
 
     [BindProperty]
     public string? PackageId { get; set; }
+
+    /// <summary>Used only when the picker's "not listed" option is chosen.</summary>
+    [BindProperty]
+    public string? PackageIdManual { get; set; }
+
+    /// <summary>The value the picker stands for when the package is not on the feed.</summary>
+    public const string ManualPackageSentinel = "__other__";
+
+    /// <summary>What was actually chosen: the picked id, or the typed one behind "not listed".</summary>
+    private string? ResolvedPackageId =>
+        string.Equals(PackageId, ManualPackageSentinel, StringComparison.Ordinal)
+            ? PackageIdManual
+            : PackageId;
 
     [BindProperty]
     public string? Description { get; set; }
@@ -68,7 +86,25 @@ public class NewModel : PageModel
     [BindProperty]
     public int TrialDays { get; set; }
 
-    public IActionResult OnGet() => Page();
+    public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
+    {
+        await LoadPackagesAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    private async Task LoadPackagesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            Packages = await _api.ListCatalogPackagesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (AdminApiException)
+        {
+            // The picker is a convenience. If the list cannot be read the form still works, because
+            // the field falls back to being typed.
+            Packages = [];
+        }
+    }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
@@ -82,12 +118,22 @@ public class NewModel : PageModel
         if (string.IsNullOrWhiteSpace(ProductName) || string.IsNullOrWhiteSpace(PlanName))
         {
             ErrorMessage = "Give the product and the plan a name.";
+            await LoadPackagesAsync(cancellationToken).ConfigureAwait(false);
+            return Page();
+        }
+
+        if (string.Equals(PackageId, ManualPackageSentinel, StringComparison.Ordinal)
+            && string.IsNullOrWhiteSpace(PackageIdManual))
+        {
+            ErrorMessage = "Type the package id, or choose one from the list.";
+            await LoadPackagesAsync(cancellationToken).ConfigureAwait(false);
             return Page();
         }
 
         if (!invoiced && Amount <= 0)
         {
             ErrorMessage = "Enter a price above zero, or choose \"Invoiced or internal\".";
+            await LoadPackagesAsync(cancellationToken).ConfigureAwait(false);
             return Page();
         }
 
@@ -98,7 +144,7 @@ public class NewModel : PageModel
                     new AdminQuickSetupProductRequest
                     {
                         ProductName = ProductName.Trim(),
-                        PackageId = string.IsNullOrWhiteSpace(PackageId) ? null : PackageId.Trim(),
+                        PackageId = string.IsNullOrWhiteSpace(ResolvedPackageId) ? null : ResolvedPackageId.Trim(),
                         Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
                         PlanName = PlanName.Trim(),
                         InstallationLimit = InstallationLimit,
@@ -118,6 +164,7 @@ public class NewModel : PageModel
             ErrorMessage = ex.Message;
         }
 
+        await LoadPackagesAsync(cancellationToken).ConfigureAwait(false);
         return Page();
     }
 }
