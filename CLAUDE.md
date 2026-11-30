@@ -97,7 +97,7 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
   [THEME-DESIGNER](docs/packages/StarterKit/THEME-DESIGNER.md); one doc per component family.
 - Each package's `README.md` and `CHANGELOG.md` (what shipped when).
 
-- ContentStudio (proposed independent package): [architecture and delivery plan](docs/packages/ContentStudio/README.md); no runtime package scaffold yet; ADR-0018 is still Proposed.\n\n## Current state (verify before relying on it; update when it changes)
+- ContentStudio (proposed independent package): [architecture and delivery plan](docs/packages/ContentStudio/README.md); M0 package foundation in `src/Extensions/ContentStudio` (status dashboard only); ADR-0018 is still Proposed.\n\n## Current state (verify before relying on it; update when it changes)
 
 - Starter Kit is at `0.103.0` (Getting Started checklist + Help), not yet published to nuget.org; integration branch `feature/starter-kit`. V1 checklist: `docs/packages/StarterKit/README.md#v1-release-checklist`.
 - Hub `1.0.0` is a dependency of every package; Shared `[1.1.0,2.0.0)`.

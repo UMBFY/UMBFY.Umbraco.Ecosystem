@@ -1,6 +1,8 @@
 # ContentStudio: planning hub
 
-**Status:** Architecture and delivery proposal; no ContentStudio runtime package exists yet in this repository.
+**Status:** Architecture and delivery proposal. The M0 package foundation (CS-002) exists at
+[`src/Extensions/ContentStudio`](../../../src/Extensions/ContentStudio/README.md): Hub registration, a Content-section
+status dashboard and a permission-checked read-only status endpoint. No content inventory, scoring or proposals yet.
 
 **Product:** `UMBFY.Umbraco.ContentStudio`, an independently installable Umbraco 17/18 backoffice package that helps teams understand, improve, create and review website content. It must work with any site's content types. Starter Kit integration improves guidance but is not required.
 
