@@ -32,7 +32,7 @@ These are dependency stages, not scheduled release dates; M6 can proceed in para
 - Issue has `Status: Ready`, one milestone, acceptance examples, relevant file/ADR links and dependency IDs resolved.
 - No open design decision that would change persisted schema, trust model, permissions or public contracts.
 - Expected Umbraco 17/18 test coverage and a local verification command are specified.
-- The authorised branch, target `develop`, ownership and publication constraints are understood.
+- The authorised branch and ownership constraints are understood. **ContentStudio/AI Content Automation exception (owner decision 2026-11-30):** task branches must target `feature/ai-content-automation`; only an owner-approved, release-ready integration PR may target `develop`. No automatic merge, tag, publication or deployment.
 
 ## Definition of done (every implementation PR)
 
