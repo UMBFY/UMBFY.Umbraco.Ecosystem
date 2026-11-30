@@ -4,6 +4,7 @@ import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { fetchLicenseStatus, type LicenseStatusDto } from "../api/licensing.api.js";
 import { humanizeCapabilities } from "../ui/capability-labels.js";
+import { describeLicenceStatus } from "../ui/licence-status.js";
 import { UMBFY_EM_LICENSE_ACTIVATE_MODAL } from "../modals/license-activate.modal.token.js";
 import { emShellStyles } from "../ui/shared-styles.js";
 import "../ui/page-header.element.js";
@@ -61,6 +62,7 @@ export class UmbfyEnvironmentManagerLicensingElement extends UmbLitElement {
     const s = this._status;
     const granted = humanizeCapabilities(s?.grantedCapabilities);
     const restricted = humanizeCapabilities(s?.restrictedCapabilities);
+    const licenceStatus = describeLicenceStatus(s?.activated, s?.hubUsable);
 
     return html`
       <section class="environment-manager-page" data-testid="em-licensing">
@@ -90,8 +92,8 @@ export class UmbfyEnvironmentManagerLicensingElement extends UmbLitElement {
                         <dt>Status</dt>
                         <dd>
                           <umbfy-em-status-badge
-                            status=${s.activated ? "Healthy" : "Warning"}
-                            label=${s.activated ? "Activated" : "Not activated"}
+                            status=${licenceStatus.status}
+                            label=${licenceStatus.label}
                           ></umbfy-em-status-badge>
                         </dd>
                         <dt>Expires</dt>
