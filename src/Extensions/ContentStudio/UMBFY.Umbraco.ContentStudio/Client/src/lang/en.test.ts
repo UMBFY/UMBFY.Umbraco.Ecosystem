@@ -1,0 +1,28 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import en from "./en.js";
+
+const src = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+function termsUsedIn(relative: string): string[] {
+  const source = readFileSync(join(src, relative), "utf8");
+  return [...source.matchAll(/contentStudio_(\w+)/g)].map((match) => match[1]);
+}
+
+describe("Content Studio English localization", () => {
+  it("has a non-empty value for every key", () => {
+    for (const [key, value] of Object.entries(en.contentStudio)) {
+      expect(value.trim().length, key).toBeGreaterThan(0);
+    }
+  });
+
+  it("defines every term the dashboard and manifests use", () => {
+    const used = [...termsUsedIn("components/content-studio-dashboard.element.ts"), ...termsUsedIn("manifests.ts")];
+    expect(used.length).toBeGreaterThan(0);
+    for (const key of used) {
+      expect(Object.keys(en.contentStudio)).toContain(key);
+    }
+  });
+});

@@ -16,6 +16,7 @@
     "build:media-order": "npm run build --workspace @umbfy/umbraco-media-order",
     "build:collaboration": "npm run build --workspace @umbfy/umbraco-collaboration",
     "build:content-guard": "npm run build --workspace @umbfy/umbraco-content-guard",
+    "build:content-studio": "npm run build --workspace @umbfy/umbraco-content-studio",
     "build:environment-manager": "npm run build --workspace @umbfy/umbraco-environment-manager",
     "build:hub": "npm run build --workspace @umbfy/umbraco-hub",
     "build:starter-kit": "npm run build --workspace @umbfy/umbraco-starter-kit",

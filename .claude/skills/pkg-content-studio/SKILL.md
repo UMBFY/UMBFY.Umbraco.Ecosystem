@@ -13,7 +13,7 @@ description: Design or implement UMBFY.Umbraco.ContentStudio content inventory, 
 
 ## Architecture and code location
 
-- Independent `src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio` (scaffold only after M0 decision). Package references Umbraco and Shared contracts; Hub is a dependency, not a code reference; no sibling/Web/Core references.
+- Independent `src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio` (M0 foundation exists; see its `docs/README.md` for layout and endpoint security rules). Package references Umbraco and Shared contracts; Hub is a dependency, not a code reference; no sibling/Web/Core references.
 - Backend responsibilities: `Discovery/`, `Scoring/`, `Proposals/`, `Providers/`, `Authorization/`, `Api/`, `Persistence/`, `Jobs/`, `Integration/`. These are proposed groupings; adapt to actual scaffold, do not create empty folders prematurely.
 - UI: Lit/TypeScript/Vite in `Client/`, output `/App_Plugins/UMBFY.ContentStudio/`, follow existing extension registration patterns.
 - Derive capabilities from real content types/editor configuration, not hard-coded Starter Kit aliases. Unknown editors are unsupported, never guessed.

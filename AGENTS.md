@@ -12,7 +12,7 @@ For every coding agent working in this repository, start with [`CLAUDE.md`](CLAU
 
 ## ContentStudio planning and development
 
-The proposed package is `UMBFY.Umbraco.ContentStudio`; its current state is **docs only**. Read [`docs/packages/ContentStudio/README.md`](docs/packages/ContentStudio/README.md) before making implementation assumptions. ADR-0018 is marked **Proposed** and requires an explicit owner architecture decision before substantive implementation.
+The proposed package is `UMBFY.Umbraco.ContentStudio`; its current state is the **M0 package foundation** (`src/Extensions/ContentStudio`: Hub registration, status dashboard, read-only status endpoint; no content features). Read [`docs/packages/ContentStudio/README.md`](docs/packages/ContentStudio/README.md) before making implementation assumptions. ADR-0018 is marked **Proposed** and requires an explicit owner architecture decision before substantive implementation.
 
 | Task | Skill |
 | --- | --- |

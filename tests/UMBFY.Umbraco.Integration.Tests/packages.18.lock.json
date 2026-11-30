@@ -2271,6 +2271,17 @@
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
         }
       },
+      "umbfy.umbraco.contentstudio": {
+        "type": "Project",
+        "dependencies": {
+          "UMBFY.Umbraco.Hub": "[1.0.0, )",
+          "UMBFY.Umbraco.Shared": "[1.1.0, )",
+          "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
+        }
+      },
       "umbfy.umbraco.core": {
         "type": "Project",
         "dependencies": {
@@ -2331,6 +2342,7 @@
           "Microsoft.ICU.ICU4C.Runtime": "[72.1.0.3, )",
           "UMBFY.Umbraco.Collaboration": "[1.1.0, )",
           "UMBFY.Umbraco.ContentGuard": "[1.1.0, )",
+          "UMBFY.Umbraco.ContentStudio": "[0.1.0, )",
           "UMBFY.Umbraco.Core": "[1.0.0, )",
           "UMBFY.Umbraco.EnvironmentManager": "[1.0.0-rc.1, )",
           "UMBFY.Umbraco.Hub": "[1.0.0, )",

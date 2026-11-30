@@ -1,0 +1,13 @@
+{
+  "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
+  "AuthorDetails": { "Name": "UMBFY" },
+  "Category": "Editor Tools",
+  "LicenseTypes": ["Free"],
+  "PackageType": "Package",
+  "Title": "Content Studio for Umbraco",
+  "Description": "The foundation of a schema-aware content intelligence workspace for Umbraco 17 and Umbraco 18. This release adds a Content Studio dashboard and Hub registration; it never changes content.",
+  "Tags": ["umbraco", "umbraco-marketplace", "content", "seo", "backoffice", "editor-tools"],
+  "VersionDependencyMode": "SemVer",
+  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
+  "DocumentationUrl": "https://docs.umbfy.com/"
+}

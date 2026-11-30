@@ -306,11 +306,15 @@ Set-Content -Path (Join-Path $extensionRoot 'docs/README.md') -Encoding utf8 -Va
 
 $webCsproj = Join-Path $repo 'src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj'
 $relativeRef = "..\..\Extensions\$Name\$packageId\$packageId.csproj"
-[xml]$web = Get-Content $webCsproj
-$itemGroup = @($web.Project.ItemGroup | Where-Object { $_.ProjectReference })[0]
+$web = [System.Xml.XmlDocument]::new()
+$web.PreserveWhitespace = $true
+$web.Load($webCsproj)
+# StrictMode throws on property access for ItemGroups without ProjectReference children, so query by XPath.
+$lastRef = @($web.SelectNodes('/Project/ItemGroup/ProjectReference'))[-1]
 $ref = $web.CreateElement('ProjectReference')
 $ref.SetAttribute('Include', $relativeRef)
-$itemGroup.AppendChild($ref) | Out-Null
+$lastRef.ParentNode.InsertAfter($ref, $lastRef) | Out-Null
+$lastRef.ParentNode.InsertAfter($lastRef.PreviousSibling.Clone(), $lastRef) | Out-Null
 $web.Save($webCsproj)
 
 $sln = Join-Path $repo 'UMBFY.Umbraco.Ecosystem.sln'
