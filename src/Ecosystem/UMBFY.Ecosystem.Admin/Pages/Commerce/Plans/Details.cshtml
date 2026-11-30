@@ -193,9 +193,31 @@
                     <form method="post" asp-page-handler="AddPrice" class="form-stack">
                         @Html.AntiForgeryToken()
                         <div class="form-grid cols-2">
-                            <div class="form-field"><label for="Currency">Currency</label><input id="Currency" name="Currency" class="form-control" value="@Model.Currency" placeholder="GBP" maxlength="3" required /></div>
-                            <div class="form-field"><label for="AmountMinor">Amount (minor units)</label><input id="AmountMinor" name="AmountMinor" type="number" min="0" step="1" class="form-control" value="@Model.AmountMinor" required /><p class="form-hint">4900 is 49.00.</p></div>
-                            <div class="form-field"><label for="BillingInterval">Interval</label><input id="BillingInterval" name="BillingInterval" class="form-control" value="@Model.BillingInterval" placeholder="Month" required /></div>
+                            @* Money as a person writes it, and intervals the platform accepts. This
+                               asked for minor units, so 49.00 had to be typed as 4900, and its
+                               interval box suggested "Month", which is not a value the API takes. *@
+                            <div class="form-field">
+                                <label for="Currency">Currency</label>
+                                <select id="Currency" name="Currency" class="form-select" required>
+                                    @foreach (string code in new[] { "GBP", "EUR", "USD" })
+                                    {
+                                        <option value="@code" selected="@(string.Equals(Model.Currency, code, StringComparison.OrdinalIgnoreCase))">@code</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="Amount">Price</label>
+                                <input id="Amount" name="Amount" type="number" min="0" step="0.01" class="form-control" value="@(Model.Amount == 0 ? string.Empty : Model.Amount.ToString("0.00"))" required />
+                                <p class="form-hint">Per site, per interval. Enter 49.00, not 4900.</p>
+                            </div>
+                            <div class="form-field">
+                                <label for="BillingInterval">Charged</label>
+                                <select id="BillingInterval" name="BillingInterval" class="form-select" required>
+                                    <option value="Monthly" selected="@(Model.BillingInterval == "Monthly")">Every month</option>
+                                    <option value="Yearly" selected="@(Model.BillingInterval == "Yearly")">Every year</option>
+                                    <option value="None" selected="@(Model.BillingInterval == "None")">Once, owned outright</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="form-actions"><button type="submit" class="btn btn-primary"><ui-icon name="plus" /> Add price</button></div>
                     </form>

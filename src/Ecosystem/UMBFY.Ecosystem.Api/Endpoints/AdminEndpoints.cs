@@ -31,6 +31,7 @@ public static class AdminEndpoints
         read.MapGet("/releases", ListReleasesAsync);
         read.MapGet("/support", ListSupportAsync);
         read.MapGet("/support/{id:guid}", GetSupportAsync);
+        read.MapGet("/operators", ListOperatorsAsync);
         read.MapGet("/feedback", ListFeedbackAsync);
         read.MapGet("/ratings", ListRatingsAsync);
         read.MapGet("/products", ListProductsAsync);
@@ -567,6 +568,12 @@ public static class AdminEndpoints
         AdminSupportDetailDto? dto = await support.GetAsync(id, cancellationToken).ConfigureAwait(false);
         return dto is null ? Results.NotFound() : Results.Ok(dto);
     }
+
+    // So a ticket is given to a person chosen from a list, rather than to a pasted identifier.
+    private static async Task<IResult> ListOperatorsAsync(
+        IAdminSupportOpsService support,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await support.ListOperatorsAsync(cancellationToken).ConfigureAwait(false));
 
     private static async Task<IResult> SetSupportStatusAsync(
         Guid id,

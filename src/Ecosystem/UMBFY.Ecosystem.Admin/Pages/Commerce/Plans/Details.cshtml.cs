@@ -35,8 +35,12 @@ public class DetailsModel : PageModel
     [BindProperty]
     public string Currency { get; set; } = "GBP";
 
+    /// <summary>
+    /// The price as an operator writes it: 49.00, not 4900. Converted to minor units on submit,
+    /// which is what everything below this screen stores.
+    /// </summary>
     [BindProperty]
-    public long AmountMinor { get; set; }
+    public decimal Amount { get; set; }
 
     [BindProperty]
     public string BillingInterval { get; set; } = "Monthly";
@@ -119,13 +123,13 @@ public class DetailsModel : PageModel
                     new CreateAdminPriceRequest
                     {
                         Currency = Currency.Trim(),
-                        AmountMinor = AmountMinor,
+                        AmountMinor = (long)decimal.Round(Amount * 100m, 0, MidpointRounding.AwayFromZero),
                         BillingInterval = BillingInterval.Trim(),
                     },
                     cancellationToken)
                 .ConfigureAwait(false);
             Message = "Price created as draft.";
-            AmountMinor = 0;
+            Amount = 0;
         }
         catch (AdminApiException ex)
         {

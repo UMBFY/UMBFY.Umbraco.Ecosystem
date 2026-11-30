@@ -96,6 +96,9 @@ public interface IAdminApiClient
 
     Task<AdminSupportDetailDto?> GetSupportAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Operators, for the assignee picker.</summary>
+    Task<IReadOnlyList<AdminOperatorSummaryDto>> ListOperatorsAsync(CancellationToken cancellationToken = default);
+
     Task SetSupportStatusAsync(Guid id, string status, CancellationToken cancellationToken = default);
 
     Task AssignSupportAsync(Guid id, Guid operatorId, CancellationToken cancellationToken = default);
@@ -466,6 +469,10 @@ public sealed class AdminApiClient : IAdminApiClient
 
     public Task<AdminSupportDetailDto?> GetSupportAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetAsync<AdminSupportDetailDto>($"api/admin/v1/support/{id:D}", cancellationToken);
+
+    public Task<IReadOnlyList<AdminOperatorSummaryDto>> ListOperatorsAsync(
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminOperatorSummaryDto>("api/admin/v1/operators", cancellationToken);
 
     public async Task SetSupportStatusAsync(Guid id, string status, CancellationToken cancellationToken = default) =>
         await PostAsync<object>($"api/admin/v1/support/{id:D}/status", new { status }, cancellationToken)

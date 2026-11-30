@@ -129,8 +129,25 @@ else if (Model.Item is not null)
                         <div class="form-field"><label for="PlanName">Name</label><input id="PlanName" name="PlanName" class="form-control" value="@Model.PlanName" required /></div>
                         <div class="form-field"><label for="PlanCode">Code</label><input id="PlanCode" name="PlanCode" class="form-control" value="@Model.PlanCode" required /></div>
                         <div class="form-field span-2"><label for="PlanDescription">Description</label><input id="PlanDescription" name="PlanDescription" class="form-control" value="@Model.PlanDescription" /></div>
-                        <div class="form-field"><label for="BillingType">Billing type</label><input id="BillingType" name="BillingType" class="form-control" value="@Model.BillingType" /></div>
-                        <div class="form-field"><label for="BillingInterval">Interval</label><input id="BillingInterval" name="BillingInterval" class="form-control" value="@Model.BillingInterval" /></div>
+                        @* The values the platform understands. These were free-text boxes, which
+                           accepted anything and rejected it later with "Unknown billing type". *@
+                        <div class="form-field">
+                            <label for="BillingType">How it is paid for</label>
+                            <select id="BillingType" name="BillingType" class="form-select">
+                                <option value="Subscription" selected="@(Model.BillingType == "Subscription")">Subscription &mdash; charged again each interval</option>
+                                <option value="PerpetualPurchase" selected="@(Model.BillingType == "PerpetualPurchase")">One-off purchase &mdash; paid once, owned outright</option>
+                                <option value="Trial" selected="@(Model.BillingType == "Trial")">Trial &mdash; free for a time, then it ends</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="BillingInterval">Charged</label>
+                            <select id="BillingInterval" name="BillingInterval" class="form-select">
+                                <option value="Monthly" selected="@(Model.BillingInterval == "Monthly")">Every month</option>
+                                <option value="Yearly" selected="@(Model.BillingInterval == "Yearly")">Every year</option>
+                                <option value="None" selected="@(Model.BillingInterval == "None")">Not on a cycle</option>
+                            </select>
+                            <p class="form-hint">Use <strong>Not on a cycle</strong> for a one-off purchase or a trial.</p>
+                        </div>
                         <div class="form-field"><label for="EntitlementType">Entitlement</label><input id="EntitlementType" name="EntitlementType" class="form-control" value="@Model.EntitlementType" /></div>
                         <div class="form-field"><label for="TrialDays">Trial days</label><input id="TrialDays" name="TrialDays" type="number" min="0" class="form-control" value="@Model.TrialDays" /></div>
                         <div class="form-field"><label for="InstallationLimit">Installation limit</label><input id="InstallationLimit" name="InstallationLimit" type="number" min="0" class="form-control" value="@Model.InstallationLimit" /></div>
