@@ -143,6 +143,13 @@ public interface IAdminApiClient
         AdminGrantEntitlementRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>What a plan includes, and what else it could include.</summary>
+    Task<AdminPlanBundleDto?> GetPlanBundleAsync(Guid planId, CancellationToken cancellationToken = default);
+
+    Task AddBundleItemAsync(Guid planId, Guid includedPlanId, CancellationToken cancellationToken = default);
+
+    Task RemoveBundleItemAsync(Guid planId, Guid includedPlanId, CancellationToken cancellationToken = default);
+
     Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task RetirePlanAsync(Guid id, CancellationToken cancellationToken = default);
@@ -549,6 +556,26 @@ public sealed class AdminApiClient : IAdminApiClient
         CancellationToken cancellationToken = default) =>
         PostAsync<AdminGrantedEntitlementDto>("api/admin/v1/entitlements/grant", request, cancellationToken);
 
+    public Task<AdminPlanBundleDto?> GetPlanBundleAsync(Guid planId, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminPlanBundleDto>($"api/admin/v1/plans/{planId:D}/bundle", cancellationToken);
+
+    public async Task AddBundleItemAsync(
+        Guid planId,
+        Guid includedPlanId,
+        CancellationToken cancellationToken = default) =>
+        await PostAsync<object>(
+                $"api/admin/v1/plans/{planId:D}/bundle/items",
+                new { includedPlanId },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task RemoveBundleItemAsync(
+        Guid planId,
+        Guid includedPlanId,
+        CancellationToken cancellationToken = default) =>
+        await DeleteAsync($"api/admin/v1/plans/{planId:D}/bundle/items/{includedPlanId:D}", cancellationToken)
+            .ConfigureAwait(false);
+
     public async Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default) =>
         await PostAsync<object>($"api/admin/v1/plans/{id:D}/activate", new { }, cancellationToken)
             .ConfigureAwait(false);
@@ -817,6 +844,13 @@ public sealed class AdminApiClient : IAdminApiClient
             .PutAsJsonAsync(path, body, _json, cancellationToken)
             .ConfigureAwait(false);
         return await ReadResponseAsync<T>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task DeleteAsync(string path, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.DeleteAsync(path, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureSuccessAsync(response).ConfigureAwait(false);
     }
 
     private async Task<T?> ReadResponseAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)

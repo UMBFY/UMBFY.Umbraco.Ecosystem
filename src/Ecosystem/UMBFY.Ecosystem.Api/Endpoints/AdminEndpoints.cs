@@ -36,6 +36,7 @@ public static class AdminEndpoints
         read.MapGet("/products", ListProductsAsync);
         read.MapGet("/products/{id:guid}", GetProductAsync);
         read.MapGet("/plans/{id:guid}", GetPlanAsync);
+        read.MapGet("/plans/{id:guid}/bundle", GetBundleAsync);
         read.MapGet("/payment-providers/{provider}/status", GetPaymentProviderStatusAsync);
         read.MapGet("/payment-providers/events", ListPaymentEventsAsync);
         read.MapGet("/operations/jobs", ListJobsAsync);
@@ -63,6 +64,8 @@ public static class AdminEndpoints
         finance.MapPost("/products/{id:guid}/plans", CreatePlanAsync);
         finance.MapPut("/plans/{id:guid}", UpdatePlanAsync);
         finance.MapPut("/plans/{id:guid}/capabilities", UpdatePlanCapabilitiesAsync);
+        finance.MapPost("/plans/{id:guid}/bundle/items", AddBundleItemAsync);
+        finance.MapDelete("/plans/{id:guid}/bundle/items/{includedPlanId:guid}", RemoveBundleItemAsync);
         finance.MapPost("/plans/{id:guid}/activate", ActivatePlanAsync);
         finance.MapPost("/plans/{id:guid}/retire", RetirePlanAsync);
         finance.MapPost("/plans/{id:guid}/prices", CreatePriceAsync);
@@ -1036,6 +1039,62 @@ public static class AdminEndpoints
         {
             return Results.BadRequest(new { error = ex.Message });
         }
+    }
+
+    // A bundle is a plan that includes other plans, so one purchase licenses several packages. The
+    // packages stay independent on NuGet and each still finds its own licence by its own package id.
+    private static async Task<IResult> GetBundleAsync(
+        Guid id,
+        IPlanBundleService bundles,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminBundleItemDto> contents = await bundles.GetContentsAsync(id, cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<AdminBundleCandidateDto> candidates = await bundles
+            .GetCandidatesAsync(id, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(new AdminPlanBundleDto { Contents = contents, Candidates = candidates });
+    }
+
+    private static async Task<IResult> AddBundleItemAsync(
+        Guid id,
+        AdminBundleItemRequest body,
+        HttpContext httpContext,
+        IPlanBundleService bundles,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await bundles.AddAsync(operatorId, email, id, body.IncludedPlanId, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.NoContent();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> RemoveBundleItemAsync(
+        Guid id,
+        Guid includedPlanId,
+        HttpContext httpContext,
+        IPlanBundleService bundles,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        await bundles.RemoveAsync(operatorId, email, id, includedPlanId, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> ActivatePlanAsync(

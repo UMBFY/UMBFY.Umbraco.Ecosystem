@@ -214,6 +214,78 @@
                     <dt>Provisioning</dt><dd>@(plan.RequiresManualProvisioning ? "Manual" : "Automatic")</dd>
                 </dl>
             </section>
+            @if (Model.Bundle is { } bundle)
+            {
+                var addable = bundle.Candidates.Where(c => c.UnavailableReason is null).ToList();
+                <section class="panel" aria-labelledby="bundle-heading">
+                    <div class="panel-head"><h2 id="bundle-heading">Included plans</h2></div>
+                    <p class="form-hint">
+                        A plan listed here is handed to the customer when they buy this one, as an
+                        entitlement of its own for its own package. Each is covered on
+                        @plan.InstallationLimit site@(plan.InstallationLimit == 1 ? "" : "s"), the
+                        number this plan sells.
+                    </p>
+
+                    @if (bundle.Contents.Count == 0)
+                    {
+                        <p class="muted">Nothing yet. An ordinary plan licenses only its own product.</p>
+                    }
+                    else
+                    {
+                        <ul class="assign-list">
+                            @foreach (var item in bundle.Contents)
+                            {
+                                <li>
+                                    <span class="assign-name">
+                                        <span>@item.ProductName &mdash; @item.PlanName</span>
+                                        @if (!item.Deliverable)
+                                        {
+                                            @* Sold but no longer active: the customer would not receive it. *@
+                                            <ui-status value="@(item.PlanStatus == "Active" ? item.ProductStatus : item.PlanStatus)"
+                                                       label="Not delivered" tone="warn" />
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(item.PackageId))
+                                        {
+                                            <span class="cell-sub mono">@item.PackageId</span>
+                                        }
+                                    </span>
+                                    @if (AdminSession.CanMutateFinance)
+                                    {
+                                        <form method="post" asp-page-handler="RemoveBundleItem" class="form-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="IncludedPlanId" value="@item.PlanId" />
+                                            <button type="submit" class="btn btn-ghost btn-sm"
+                                                    data-confirm="Remove @item.ProductName from this bundle? Customers who already bought it keep what it gave them.">Remove</button>
+                                        </form>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    @if (AdminSession.CanMutateFinance && addable.Count > 0)
+                    {
+                        <form method="post" asp-page-handler="AddBundleItem" class="assign-form stack-form">
+                            @Html.AntiForgeryToken()
+                            <label class="visually-hidden" for="IncludedPlanId">Plan to include</label>
+                            <select id="IncludedPlanId" name="IncludedPlanId" class="form-select">
+                                @foreach (var candidate in addable)
+                                {
+                                    <option value="@candidate.PlanId">@candidate.ProductName &mdash; @candidate.PlanName</option>
+                                }
+                            </select>
+                            <button type="submit" class="btn btn-primary btn-sm"><ui-icon name="package" /> Include</button>
+                        </form>
+                    }
+                    else if (AdminSession.CanMutateFinance && bundle.Contents.Count == 0)
+                    {
+                        <p class="muted">
+                            No plan can be added. A plan is offered here only when it and its product
+                            are <strong>Active</strong>, and bundles cannot contain bundles.
+                        </p>
+                    }
+                </section>
+            }
             @if (plan.Features.Count > 0)
             {
                 <section class="panel" aria-labelledby="marketing-heading">

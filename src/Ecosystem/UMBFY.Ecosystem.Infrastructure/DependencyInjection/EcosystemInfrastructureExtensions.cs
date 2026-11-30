@@ -125,6 +125,8 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<ILicenseIssuanceService, LicenseIssuanceService>();
         services.AddScoped<IEntitlementAutoAssignmentService, EntitlementAutoAssignmentService>();
+        services.AddScoped<IPlanBundleService, PlanBundleService>();
+        services.AddScoped<IPlanBundleExpansionService, PlanBundleExpansionService>();
         services.AddScoped<IInstallationLicenseQueryService, InstallationLicenseQueryService>();
         services.AddScoped<IPackageReleaseCatalog, PackageReleaseCatalog>();
         services.AddScoped<IPackageUpdateEvaluator, PackageUpdateEvaluator>();
