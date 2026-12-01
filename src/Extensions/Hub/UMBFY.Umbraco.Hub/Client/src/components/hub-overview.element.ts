@@ -329,6 +329,9 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
 
   #renderAccount(summary: HubSummaryDto) {
     const connected = Boolean(summary.isConnected);
+    // On a development host every feature is already on and no licence applies, so inviting someone
+    // to connect here offers to spend a site of their allowance on a machine that never needed one.
+    const developmentHost = Boolean(summary.isDevelopmentHost) && !connected;
     return html`
       <uui-box headline=${this.localize.term("umbfyHub_accountTitle")}>
         <p class="account-state">
@@ -338,14 +341,16 @@ export class UmbfyHubOverviewElement extends UmbLitElement {
         <p class="muted">
           ${connected
             ? this.localize.term("umbfyHub_accountConnectedHint")
-            : summary.portalBaseUrl
-              ? this.localize.term("umbfyHub_accountNotConnectedHint")
-              : this.localize.term("umbfyHub_accountNoPortalHint")}
+            : developmentHost
+              ? this.localize.term("umbfyHub_accountDevelopmentHint")
+              : summary.portalBaseUrl
+                ? this.localize.term("umbfyHub_accountNotConnectedHint")
+                : this.localize.term("umbfyHub_accountNoPortalHint")}
         </p>
         ${this._connectError ? html`<p role="alert" class="error">${this._connectError}</p>` : nothing}
         ${this._connecting ? html`<p role="status" class="muted">${this.localize.term("umbfyHub_connecting")}</p>` : nothing}
         <div class="stack">
-          ${!connected && summary.portalBaseUrl
+          ${!connected && !developmentHost && summary.portalBaseUrl
             ? html`<uui-button look="primary" label=${this.localize.term("umbfyHub_openPortalConnect")} .disabled=${this._connecting}
                 @click=${() => void this.#connect()}>${this.localize.term("umbfyHub_openPortalConnect")}</uui-button>`
             : nothing}
