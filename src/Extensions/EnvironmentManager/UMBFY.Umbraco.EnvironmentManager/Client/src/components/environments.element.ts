@@ -544,21 +544,11 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
               label=${this.localize.term("environmentManager_connectEnvironment")}
               @click=${() => this.#openConnect("paste")}
             ></uui-button>
-            <select
-              class="em-select header-more"
-              aria-label="More ways to add an environment"
-              .value=${""}
-              @change=${(e: Event) => {
-                const value = (e.target as HTMLSelectElement).value;
-                (e.target as HTMLSelectElement).value = "";
-                if (value === "share") void this.#openConnect("share");
-                if (value === "manual") void this.#openCreate();
-              }}
-            >
-              <option value="">More…</option>
-              <option value="share">${this.localize.term("environmentManager_shareThisEnvironment")}</option>
-              <option value="manual">${this.localize.term("environmentManager_addEnvironment")}</option>
-            </select>
+            <uui-button
+              look="secondary"
+              label=${this.localize.term("environmentManager_shareThisEnvironment")}
+              @click=${() => void this.#openConnect("share")}
+            ></uui-button>
           </div>
         </umbfy-em-page-header>
 
@@ -639,6 +629,12 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
                             label=${this.localize.term("environmentManager_connectEnvironment")}
                             @click=${() => this.#openConnect("paste")}
                           ></uui-button>
+                          <p class="next-step-alt">
+                            ${this.localize.term("environmentManager_environmentsPairingHint")}
+                            <button type="button" class="linklike" @click=${() => void this.#openCreate()}>
+                              ${this.localize.term("environmentManager_addEnvironment")}
+                            </button>
+                          </p>
                         </div>
                       `
                     : nothing}
@@ -1250,6 +1246,22 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
       margin: 0;
       color: var(--uui-color-text-alt);
       max-width: 70ch;
+    }
+
+    .next-step-alt {
+      font-size: var(--uui-type-small-size);
+    }
+
+    .linklike {
+      all: unset;
+      cursor: pointer;
+      color: var(--uui-color-interactive, inherit);
+      text-decoration: underline;
+    }
+
+    .linklike:focus-visible {
+      outline: 2px solid var(--uui-color-focus, currentColor);
+      outline-offset: 2px;
     }
     .muted {
       color: var(--uui-color-text-alt);

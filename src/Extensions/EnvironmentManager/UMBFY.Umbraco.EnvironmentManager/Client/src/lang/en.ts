@@ -257,6 +257,8 @@ export default {
     compareNeedsPeerTitle: "Nothing to compare yet",
     compareNeedsPeerDetail:
       "This installation is the only environment registered here. Connect the site you want to compare it with \u2014 your production or staging install \u2014 and it appears in both lists.",
+    environmentsPairingHint:
+      "Pairing copies the address, identity and key for you, so there is nothing to type. If the other site cannot generate a code, you can still",
     environmentsOnlyLocalTitle: "Connect a second environment",
     environmentsOnlyLocalDetail:
       "Only this installation is registered, so there is nothing to compare or promote to yet. Connect your production or staging site and Sync & Deploy can read it.",

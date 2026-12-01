@@ -53,6 +53,13 @@
   change it, and the step rail — which looked like four buttons and did nothing — returns to any
   stage already reached. A request to skip ahead is ignored: there is no plan to review before one
   is built.
+- **Pairing is the way environments get connected.** "Share this environment" was hidden inside an
+  unlabelled "More…" dropdown, while the route beside it opened a form that defaulted Authentication
+  to "API key" and then refused to save without one — so the first attempt at adding an environment
+  by hand always ended in "API key is required for remote ApiKey authentication." before the
+  operator had done anything wrong. Share is now a button of its own, a new environment starts with
+  no credential, and the single-environment panel points at pairing with the full form named as the
+  fallback for a peer that cannot generate a code.
 
 ### Fixed
 
