@@ -80,6 +80,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Six packages each run `npm ci` from a build target, guarded only by
+      # `!Exists('$(RepoRoot)node_modules')`. That is check-then-act with no lock: MSBuild builds
+      # them in parallel, several see no node_modules, and they trample each other's workspace
+      # symlinks — `npm error EEXIST ... @umbfy/umbraco-starter-kit`, then
+      # `"npm ci" exited with code 239`. Installing once up front makes the guard false for all of
+      # them, which is why the `ci` job, which has this step, builds the same solution green.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
