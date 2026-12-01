@@ -54,6 +54,14 @@
   governance is unchanged) plus the three required-approval counts, each floored at `1` so a `0` in
   configuration cannot remove the gate. While self-approval is off, the approval panel says who has to
   approve and which setting changes it, instead of only failing on the click.
+- **Comparing no longer fails because an environment has never been snapshotted.** `Compare` resolved
+  "the latest successful snapshot" for each side and threw `Source environment has no successful
+  snapshot.` when there was none. Whichever direction happened to have one worked, so the apparent
+  fix was to swap source and target — which silently compares the wrong way round and then plans a
+  promotion in that direction. Comparing with `useLatestSuccessfulSnapshots` now captures a snapshot
+  for a side that has none, which is what asking to compare implies. A snapshot that already exists
+  is still reused, an explicitly named snapshot id is never replaced by a fresh capture, and a
+  capture that fails reports which environment and why instead of a bare "no successful snapshot".
 - **Lists no longer page in memory.** Ten NPoco stores (deployments, approvals, promotion plans, drift
   baselines/checks/events, recovery plans/assessments/approvals/executions, credential audits) fetched the whole
   table and then applied `Skip`/`Take` in LINQ, so every request read every row. They now page in SQL with
