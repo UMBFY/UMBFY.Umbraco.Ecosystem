@@ -115,22 +115,26 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
         gap: var(--uui-size-space-2);
       }
 
+      /* Four tall, flat, light-bordered boxes read as empty input fields rather than progress.
+         A step is a marker: short, with its state carried by a rule under it. */
       .steps li {
         display: grid;
         align-items: center;
-        min-height: 2.5rem;
-        padding: 0 var(--uui-size-space-3);
-        border: 1px solid var(--uui-color-border);
-        border-radius: var(--uui-border-radius);
-        background: var(--uui-color-surface, transparent);
+        min-height: 2rem;
+        padding: var(--uui-size-space-1) var(--uui-size-space-3);
+        border: 0;
+        border-bottom: 2px solid var(--uui-color-border);
+        border-radius: 0;
+        background: transparent;
         color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
       }
 
       /* A finished step is a way back, not the headline. In the positive colour it outshouted the
          step the operator is actually on. */
       .steps li.passed {
-        color: var(--uui-color-text-alt);
-        border-color: var(--uui-color-border);
+        color: var(--uui-color-text);
+        border-bottom-color: var(--uui-color-border-emphasis, var(--uui-color-border));
       }
 
       .steps li button {
@@ -154,9 +158,9 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
 
       .steps li.active {
         color: var(--uui-color-text);
-        border-color: var(--uui-color-current, #3544b1);
-        box-shadow: inset 0 -2px 0 var(--uui-color-current, #3544b1);
-        font-weight: 650;
+        border-bottom-color: var(--uui-color-current, #3544b1);
+        border-bottom-width: 3px;
+        font-weight: 700;
       }
 
       .step-hint {

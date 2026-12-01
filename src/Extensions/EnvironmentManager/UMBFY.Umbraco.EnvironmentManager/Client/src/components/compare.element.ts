@@ -48,6 +48,34 @@ import { resolveActiveStage, type SyncStage } from "../ui/sync-stage.js";
 
 export type { SyncStage } from "../ui/sync-stage.js";
 
+/** The order the backoffice itself presents these types in. */
+const KIND_ORDER = [
+  "DocumentType",
+  "ElementType",
+  "Composition",
+  "DataType",
+  "Template",
+  "DictionaryItem",
+  "Language",
+  "Domain",
+];
+
+const KIND_LABELS: Record<string, string> = {
+  DocumentType: "Document Types",
+  ElementType: "Element Types",
+  Composition: "Compositions",
+  DataType: "Data Types",
+  Template: "Templates",
+  DictionaryItem: "Dictionary Items",
+  Language: "Languages",
+  Domain: "Domains",
+};
+
+/** A type's name as an editor knows it; an unknown kind keeps its own name rather than vanishing. */
+function kindLabel(kind: string): string {
+  return KIND_LABELS[kind] ?? kind;
+}
+
 export type SyncStageDetail = { stage: SyncStage };
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
 
@@ -95,6 +123,19 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
    * exist yet.
    */
   @state() private _viewStage: SyncStage | "" = "";
+
+  /**
+   * Stable keys the operator picked to promote, or empty for "everything".
+   *
+   * The plan endpoint has always taken `{ mode: "selected", differenceIds }` — matched against
+   * each difference's StableKey — but the UI only ever sent `mode: "all"`. Promoting one document
+   * type without dragging the rest along was therefore possible on the server and impossible on
+   * screen.
+   */
+  @state() private _selectedKeys = new Set<string>();
+
+  /** Kinds the operator collapsed, so a long category can be folded away. */
+  @state() private _collapsedKinds = new Set<string>();
 
   /** Set when hosted inside Sync & Deploy, which already renders the page title. */
   @property({ type: Boolean })
@@ -283,6 +324,117 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     }
   }
 
+  /** Differences by Umbraco type, in the order the backoffice presents those types. */
+  #groupedDifferences(): Array<[string, ComparisonDifferenceDto[]]> {
+    const byKind = new Map<string, ComparisonDifferenceDto[]>();
+    for (const d of this._detail?.differences ?? []) {
+      const list = byKind.get(d.kind);
+      if (list) list.push(d);
+      else byKind.set(d.kind, [d]);
+    }
+    return [...byKind.entries()].sort(
+      (a, b) => KIND_ORDER.indexOf(a[0]) - KIND_ORDER.indexOf(b[0]) || a[0].localeCompare(b[0]),
+    );
+  }
+
+  #toggleKey(key: string, on: boolean): void {
+    const next = new Set(this._selectedKeys);
+    if (on) next.add(key);
+    else next.delete(key);
+    this._selectedKeys = next;
+  }
+
+  #toggleKind(items: ComparisonDifferenceDto[], on: boolean): void {
+    const next = new Set(this._selectedKeys);
+    for (const d of items) {
+      if (on) next.add(d.stableKey);
+      else next.delete(d.stableKey);
+    }
+    this._selectedKeys = next;
+  }
+
+  #toggleCollapsed(kind: string): void {
+    const next = new Set(this._collapsedKinds);
+    if (next.has(kind)) next.delete(kind);
+    else next.add(kind);
+    this._collapsedKinds = next;
+  }
+
+  #renderGroup(kind: string, items: ComparisonDifferenceDto[]) {
+    const collapsed = this._collapsedKinds.has(kind);
+    const chosen = items.filter((d) => this._selectedKeys.has(d.stableKey)).length;
+    const changed = items.filter((d) => d.state !== "Unchanged").length;
+
+    return html`
+      <section class="group">
+        <header class="group-head">
+          <label class="group-pick">
+            <input
+              type="checkbox"
+              .checked=${chosen === items.length && items.length > 0}
+              .indeterminate=${chosen > 0 && chosen < items.length}
+              @change=${(e: Event) => this.#toggleKind(items, (e.target as HTMLInputElement).checked)}
+            />
+            <span class="group-name">${kindLabel(kind)}</span>
+          </label>
+          <span class="group-counts">
+            ${changed > 0
+              ? html`<span class="group-changed">${changed} ${this.localize.term("environmentManager_compareChanged")}</span>`
+              : nothing}
+            <span class="em-meta">${items.length}</span>
+          </span>
+          <button
+            type="button"
+            class="group-toggle"
+            aria-expanded=${collapsed ? "false" : "true"}
+            @click=${() => this.#toggleCollapsed(kind)}
+          >
+            ${collapsed ? "▸" : "▾"}
+          </button>
+        </header>
+        ${collapsed
+          ? nothing
+          : html`
+              <ul class="diff-list">
+                ${repeat(
+                  items,
+                  (d) => `${d.kind}:${d.stableKey}`,
+                  (d) => {
+                    const finding = this.#findingFor(d);
+                    return html`
+                      <li>
+                        <input
+                          type="checkbox"
+                          aria-label=${d.name}
+                          .checked=${this._selectedKeys.has(d.stableKey)}
+                          @change=${(e: Event) =>
+                            this.#toggleKey(d.stableKey, (e.target as HTMLInputElement).checked)}
+                        />
+                        <button
+                          type="button"
+                          class=${this._selected?.stableKey === d.stableKey && this._selected?.kind === d.kind ? "active" : ""}
+                          @click=${() => {
+                            this._selected = d;
+                          }}
+                        >
+                          <span class="badge ${d.state.toLowerCase()}" aria-label=${d.state}>${this.#stateLabel(d.state)}</span>
+                          ${finding
+                            ? html`<span class="risk ${finding.riskLevel.toLowerCase()}" aria-label=${finding.riskLevel}
+                                >${finding.riskLevel}${finding.blocksAutomaticPlanning ? " · BLOCKING" : ""}</span
+                              >`
+                            : nothing}
+                          <strong>${d.name}</strong>
+                        </button>
+                      </li>
+                    `;
+                  },
+                )}
+              </ul>
+            `}
+      </section>
+    `;
+  }
+
   async #createPlan(): Promise<void> {
     if (!this._summary) return;
     this._planning = true;
@@ -292,7 +444,9 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     this._eligibility = null;
     try {
       this._plan = await this.#withAuth((getConfig) =>
-        createPromotionPlan(getConfig, this._summary!.id, "all", [], this.#abort?.signal),
+        this._selectedKeys.size > 0
+          ? createPromotionPlan(getConfig, this._summary!.id, "selected", [...this._selectedKeys], this.#abort?.signal)
+          : createPromotionPlan(getConfig, this._summary!.id, "all", [], this.#abort?.signal),
       );
     } catch (err) {
       this._error = err instanceof Error ? err.message : this.localize.term("environmentManager_compareFailed");
@@ -806,11 +960,21 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                   ? nothing
                   : html`
                 <ul class="summary" aria-label=${this.localize.term("environmentManager_compareSummary")}>
-                  <li><span class="badge added" aria-label="Added">+</span> Added ${this._summary.added}</li>
-                  <li><span class="badge modified" aria-label="Modified">~</span> Modified ${this._summary.modified}</li>
-                  <li><span class="badge removed" aria-label="Removed">−</span> Removed ${this._summary.removed}</li>
-                  <li><span class="badge conflict" aria-label="Conflict">!</span> Conflicts ${this._summary.conflict}</li>
-                  <li><span class="badge unchanged" aria-label="Unchanged">=</span> Unchanged ${this._summary.unchanged}</li>
+                  ${[
+                    { state: "added", sign: "+", label: "Added", value: this._summary.added },
+                    { state: "modified", sign: "~", label: "Modified", value: this._summary.modified },
+                    { state: "removed", sign: "−", label: "Removed", value: this._summary.removed },
+                    { state: "conflict", sign: "!", label: "Conflicts", value: this._summary.conflict },
+                    { state: "unchanged", sign: "=", label: "Unchanged", value: this._summary.unchanged },
+                  ].map(
+                    (s) => html`
+                      <li class="stat state-${s.state}" ?data-zero=${s.value === 0}>
+                        <span class="badge ${s.state}" aria-hidden="true">${s.sign}</span>
+                        <span class="stat-value">${s.value}</span>
+                        <span class="stat-label">${s.label}</span>
+                      </li>
+                    `,
+                  )}
                 </ul>
 
                 ${this._impact
@@ -1421,35 +1585,15 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                 </div>
 
                 <div class="split">
-                  <ul class="diff-list">
-                    ${repeat(
-                      this._detail?.differences ?? [],
-                      (d) => `${d.kind}:${d.stableKey}`,
-                      (d) => {
-                        const finding = this.#findingFor(d);
-                        return html`
-                        <li>
-                          <button
-                            type="button"
-                            class=${this._selected?.stableKey === d.stableKey && this._selected?.kind === d.kind ? "active" : ""}
-                            @click=${() => {
-                              this._selected = d;
-                            }}
-                          >
-                            <span class="badge ${d.state.toLowerCase()}" aria-label=${d.state}>${this.#stateLabel(d.state)}</span>
-                            ${finding
-                              ? html`<span class="risk ${finding.riskLevel.toLowerCase()}" aria-label=${finding.riskLevel}
-                                  >${finding.riskLevel}${finding.blocksAutomaticPlanning ? " · BLOCKING" : ""}</span
-                                >`
-                              : nothing}
-                            <span class="kind">${d.kind}</span>
-                            <strong>${d.name}</strong>
-                          </button>
-                        </li>
-                      `;
-                      },
-                    )}
-                  </ul>
+                  <div class="groups">
+                    ${this.#groupedDifferences().map(([kind, items]) => this.#renderGroup(kind, items))}
+                    ${this._detail && this._detail.totalFiltered > this._detail.differences.length
+                      ? html`<p class="em-meta truncated">
+                          ${this.localize.term("environmentManager_compareShowingSome")}
+                          ${this._detail.differences.length} / ${this._detail.totalFiltered}
+                        </p>`
+                      : nothing}
+                  </div>
 
                   <aside class="detail">
                     ${this._selected ? this.#renderDetail(this._selected) : html`<p>${this.localize.term("environmentManager_compareSelectItem")}</p>`}
@@ -1486,7 +1630,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
         : nothing}
       ${d.conflict
         ? html`
-            <div class="conflict" role="alert">
+            <div class="conflict-alert" role="alert">
               <strong>${this.localize.term("environmentManager_compareConflict")}</strong>
               <p>${d.conflict.message}</p>
               <p>Code: ${d.conflict.code}</p>
@@ -1799,33 +1943,141 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     .error {
       color: var(--uui-color-danger);
     }
+    /* Five counts of the same kind read as five of the same thing. They were loose text at
+       different widths, so the eye had to re-measure each one. */
     .summary {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uui-size-space-4);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+      gap: var(--uui-size-space-3);
       list-style: none;
       padding: 0;
       margin: 0;
+    }
+
+    .stat {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      align-items: center;
+      gap: var(--uui-size-space-2);
+      padding: var(--uui-size-space-3) var(--uui-size-space-4);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface, transparent);
+    }
+
+    /* A count of zero is the normal case and should not compete with one that is not. */
+    .stat[data-zero] {
+      color: var(--uui-color-text-alt);
+      background: var(--uui-color-surface-alt, transparent);
+    }
+
+    .stat-value {
+      font-size: var(--uui-type-h5-size, 1.25rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-label {
+      color: var(--uui-color-text-alt);
+      font-size: var(--uui-type-small-size);
     }
     .filters {
       display: flex;
       flex-wrap: wrap;
       gap: var(--uui-size-space-3);
     }
+    /* The list is what gets read; the detail pane is empty until something is picked, and it was
+       the wider of the two. */
     .split {
       display: grid;
-      grid-template-columns: minmax(16rem, 1fr) minmax(18rem, 1.2fr);
+      grid-template-columns: minmax(20rem, 1.4fr) minmax(16rem, 1fr);
       gap: var(--uui-size-space-4);
     }
+
+    @media (max-width: 900px) {
+      .split {
+        grid-template-columns: 1fr;
+      }
+    }
+    /* Forty rows of mixed types in one flat list meant finding "the document type I changed"
+       by reading every line. Editors think in the backoffice's own categories. */
+    .groups {
+      display: grid;
+      gap: var(--uui-size-space-3);
+      max-height: 34rem;
+      overflow: auto;
+      padding-right: var(--uui-size-space-2);
+    }
+
+    .group {
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface, transparent);
+    }
+
+    .group-head {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      align-items: center;
+      gap: var(--uui-size-space-3);
+      padding: var(--uui-size-space-2) var(--uui-size-space-3);
+      border-bottom: 1px solid var(--uui-color-border);
+    }
+
+    .group-pick {
+      display: flex;
+      align-items: center;
+      gap: var(--uui-size-space-2);
+      cursor: pointer;
+    }
+
+    .group-name {
+      font-weight: 700;
+    }
+
+    .group-counts {
+      display: flex;
+      align-items: center;
+      gap: var(--uui-size-space-2);
+    }
+
+    .group-changed {
+      font-size: var(--uui-type-small-size);
+      font-weight: 700;
+      color: var(--uui-color-warning-standalone, #ef6c00);
+    }
+
+    .group-toggle {
+      all: unset;
+      cursor: pointer;
+      padding: 0 0.25rem;
+      line-height: 1;
+    }
+
+    .group-toggle:focus-visible {
+      outline: 2px solid var(--uui-color-focus, currentColor);
+    }
+
+    .truncated {
+      margin: 0;
+    }
+
     .diff-list {
       list-style: none;
       margin: 0;
-      padding: 0;
+      padding: var(--uui-size-space-2);
       display: grid;
-      gap: 0.25rem;
-      max-height: 32rem;
-      overflow: auto;
+      gap: 0.15rem;
     }
+
+    .diff-list li {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      gap: var(--uui-size-space-2);
+    }
+    /* Every row carried the same full border, so a list of forty looked like one grey block and
+       the state of each item — the thing being read — was a 1.25rem box lost among them. */
     .diff-list button {
       width: 100%;
       text-align: left;
@@ -1833,10 +2085,32 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       grid-template-columns: auto auto auto 1fr;
       gap: 0.5rem;
       align-items: center;
-      padding: 0.5rem;
-      border: 1px solid var(--uui-color-border);
+      padding: 0.4rem 0.6rem;
+      border: 1px solid transparent;
+      border-left: 3px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
       background: transparent;
       cursor: pointer;
+    }
+
+    .diff-list button:hover {
+      background: var(--uui-color-surface-alt, transparent);
+    }
+
+    .diff-list li:has(.badge.added) button {
+      border-left-color: #2e7d32;
+    }
+
+    .diff-list li:has(.badge.modified) button {
+      border-left-color: #ef6c00;
+    }
+
+    .diff-list li:has(.badge.removed) button {
+      border-left-color: #c62828;
+    }
+
+    .diff-list li:has(.badge.conflict) button {
+      border-left-color: #6a1b9a;
     }
     .risk {
       font-size: 0.75rem;
@@ -1901,11 +2175,24 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     }
     .detail {
       border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
       padding: var(--uui-size-space-4);
       max-height: 32rem;
       overflow: auto;
     }
-    .conflict {
+
+    /* Nothing selected is the state this panel is in most of the time, and it was a tall empty
+       box with one line of text pinned to the top corner. */
+    .detail:has(> p:only-child) {
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--uui-color-text-alt);
+      background: var(--uui-color-surface-alt, transparent);
+      border-style: dashed;
+      min-height: 12rem;
+    }
+    .conflict-alert {
       border: 2px solid #6a1b9a;
       padding: var(--uui-size-space-3);
       margin: var(--uui-size-space-3) 0;

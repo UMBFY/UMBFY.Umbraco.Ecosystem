@@ -252,6 +252,8 @@ export default {
       "Authorise and run it. Progress is kept on the server — closing this view does not stop a running transfer.",
     compareChangeEnvironments: "Change",
     syncStepsLabel: "Sync and deploy progress",
+    compareChanged: "changed",
+    compareShowingSome: "Showing the first",
     compareChoose: "Choose an environment\u2026",
     compareChooseBoth: "Choose both environments to compare.",
     compareNeedsPeerTitle: "Nothing to compare yet",

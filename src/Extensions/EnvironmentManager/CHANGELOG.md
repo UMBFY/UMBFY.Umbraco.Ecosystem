@@ -46,6 +46,18 @@
 
 ### Changed
 
+- **Differences are grouped by Umbraco type, and a promotion can be narrowed to some of them.**
+  Everything arrived as one flat list, so finding the document type you changed meant reading every
+  row, and the plan was always built from the whole comparison. The plan endpoint has always
+  accepted `{ mode: "selected", differenceIds }`, matched against each difference's stable key —
+  the UI simply never sent it. Items and whole categories can now be ticked, and Create plan
+  promotes the selection when there is one. Categories fold away, and the list says when it is
+  showing only the first page of a large comparison rather than implying it is the whole set.
+- **The comparison summary reads as five counts of the same kind.** `.conflict` styled both the
+  summary badge and the detail-panel alert, so the alert's 2px border and padding inflated the
+  Conflicts chip into a mis-sized box next to four small ones. The counts are now equal-width
+  cells, a zero is muted rather than competing, and each difference row carries its state as a
+  coloured edge instead of one more grey border.
 - **Sync & Deploy shows one stage at a time.** Selecting environments, the comparison, the
   differences, the plan, preflight, approval, execution, verification and recovery all rendered in
   one column, so the page answered "everything at once" to the question "what do I do now?". Each
