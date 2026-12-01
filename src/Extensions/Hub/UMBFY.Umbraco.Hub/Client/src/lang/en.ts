@@ -96,7 +96,9 @@ export default {
     openPortalLicenses: "Open licenses",
     openPortalUpdates: "Open package updates",
     openPortalSupport: "Open support",
-    licenseRequired: "License required",
+    // Shown on a package nobody has bought. It used to read "License required", which names the
+    // problem and not the remedy; the link now goes to the product that sells it.
+    licenseRequired: "Buy a license",
     manageSubscription: "Manage subscription",
     packageNotFound: "Package not found.",
     reportIssue: "Report issue",
