@@ -411,10 +411,14 @@ public sealed class HubController : ManagementApiControllerBase
             return model;
         }
 
-        string? portalLicenses = BuildPortalUrl(
+        // No subscription to manage means nobody has bought this package. Sending them to the licences
+        // list shows an empty page to the one person most likely to want to buy, so point at the
+        // product that sells it instead. The portal resolves the package id, because the product page
+        // is addressed by product id and a package only knows its own id.
+        string? portalBuy = BuildPortalUrl(
             NormalizePortalBaseUrl(_ecosystemOptions.PublicPortalBaseUrl),
-            "/licenses");
-        if (string.IsNullOrWhiteSpace(portalLicenses))
+            "/products/by-package/" + Uri.EscapeDataString(package.Id));
+        if (string.IsNullOrWhiteSpace(portalBuy))
         {
             return model;
         }
@@ -431,7 +435,7 @@ public sealed class HubController : ManagementApiControllerBase
             Capabilities = model.Capabilities,
             LicenseStatus = model.LicenseStatus,
             LicensePlan = model.LicensePlan,
-            ManageSubscriptionUrl = portalLicenses,
+            ManageSubscriptionUrl = portalBuy,
             UpdateStatus = model.UpdateStatus,
             LatestCompatibleVersion = model.LatestCompatibleVersion,
             UpdateReason = model.UpdateReason,
