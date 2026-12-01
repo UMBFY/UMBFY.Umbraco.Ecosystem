@@ -16,17 +16,20 @@ public sealed class EnvironmentComparisonService : IEnvironmentComparisonService
     private readonly ISnapshotStore _snapshots;
     private readonly IComparisonStore _comparisons;
     private readonly SnapshotComparisonEngine _engine;
+    private readonly ISnapshotCaptureService _capture;
 
     public EnvironmentComparisonService(
         IEnvironmentRegistry registry,
         ISnapshotStore snapshots,
         IComparisonStore comparisons,
-        SnapshotComparisonEngine engine)
+        SnapshotComparisonEngine engine,
+        ISnapshotCaptureService capture)
     {
         _registry = Ensure.NotNull(registry, nameof(registry));
         _snapshots = Ensure.NotNull(snapshots, nameof(snapshots));
         _comparisons = Ensure.NotNull(comparisons, nameof(comparisons));
         _engine = Ensure.NotNull(engine, nameof(engine));
+        _capture = Ensure.NotNull(capture, nameof(capture));
     }
 
     public async Task<EnvironmentComparison> CompareAsync(
@@ -57,6 +60,8 @@ public sealed class EnvironmentComparisonService : IEnvironmentComparisonService
                 request.SourceSnapshotId,
                 request.UseLatestSuccessfulSnapshots,
                 "Source",
+                sourceEnv.Name,
+                actor,
                 cancellationToken)
             .ConfigureAwait(false);
         EnvironmentSnapshot target = await ResolveSnapshotAsync(
@@ -64,6 +69,8 @@ public sealed class EnvironmentComparisonService : IEnvironmentComparisonService
                 request.TargetSnapshotId,
                 request.UseLatestSuccessfulSnapshots,
                 "Target",
+                targetEnv.Name,
+                actor,
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -131,11 +138,24 @@ public sealed class EnvironmentComparisonService : IEnvironmentComparisonService
         return new ComparisonDetailPage(comparison, page, filtered.Length);
     }
 
+    /// <summary>
+    /// Finds the snapshot to compare, capturing one if the environment has none yet.
+    /// </summary>
+    /// <remarks>
+    /// Comparing used to fail outright when either side had never been snapshotted —
+    /// "Source environment has no successful snapshot." The direction that happened to have one
+    /// worked, so the fix looked like swapping source and target, which silently compares the wrong
+    /// way round. Snapshots are housekeeping the operator did not ask about: "use the latest
+    /// snapshot" should mean taking one when there is no latest, which is what asking to compare
+    /// implies anyway.
+    /// </remarks>
     private async Task<EnvironmentSnapshot> ResolveSnapshotAsync(
         Guid environmentId,
         Guid? snapshotId,
         bool useLatest,
         string label,
+        string environmentName,
+        string? actor,
         CancellationToken cancellationToken)
     {
         if (snapshotId is not null && snapshotId != Guid.Empty)
@@ -149,7 +169,42 @@ public sealed class EnvironmentComparisonService : IEnvironmentComparisonService
             throw new InvalidOperationException($"{label} snapshot id is required when useLatestSuccessfulSnapshots is false.");
         }
 
-        return await _snapshots.GetLatestSuccessfulAsync(environmentId, cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidOperationException($"{label} environment has no successful snapshot.");
+        EnvironmentSnapshot? latest = await _snapshots
+            .GetLatestSuccessfulAsync(environmentId, cancellationToken)
+            .ConfigureAwait(false);
+        if (latest is not null)
+        {
+            return latest;
+        }
+
+        try
+        {
+            EnvironmentSnapshot captured = await _capture
+                .CaptureAsync(environmentId, actor, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (captured.Status != SnapshotCaptureStatus.Completed)
+            {
+                throw new InvalidOperationException(
+                    $"{label} environment \"{environmentName}\" has no snapshot, and taking one "
+                    + $"{DescribeFailure(captured)}. Check that the environment is reachable and its "
+                    + "inbound key is still valid, then compare again.");
+            }
+
+            return captured;
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("already running", StringComparison.OrdinalIgnoreCase))
+        {
+            // Another request is capturing this environment right now: it will have a snapshot in a
+            // moment, which is a wait rather than a failure.
+            throw new InvalidOperationException(
+                $"{label} environment \"{environmentName}\" is being snapshotted right now. "
+                + "Compare again once it finishes.");
+        }
     }
+
+    private static string DescribeFailure(EnvironmentSnapshot snapshot) =>
+        string.IsNullOrWhiteSpace(snapshot.ErrorMessage)
+            ? $"ended as {snapshot.Status}"
+            : $"failed: {snapshot.ErrorMessage}";
 }
