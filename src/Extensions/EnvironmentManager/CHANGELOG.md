@@ -44,6 +44,16 @@
 
 - **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
 
+### Changed
+
+- **Sync & Deploy shows one stage at a time.** Selecting environments, the comparison, the
+  differences, the plan, preflight, approval, execution, verification and recovery all rendered in
+  one column, so the page answered "everything at once" to the question "what do I do now?". Each
+  stage now shows its own work; the chosen pair stays on screen in a compact bar with a way back to
+  change it, and the step rail — which looked like four buttons and did nothing — returns to any
+  stage already reached. A request to skip ahead is ignored: there is no plan to review before one
+  is built.
+
 ### Fixed
 
 - **A site that has been restarted is no longer mistaken for a cluster.** Node heartbeats live in the

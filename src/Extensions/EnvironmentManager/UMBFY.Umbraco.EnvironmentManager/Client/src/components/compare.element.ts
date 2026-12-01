@@ -44,9 +44,9 @@ import {
   type RecoveryPlanDto,
 } from "../api/recovery.api.js";
 import { UMBFY_EM_SECTION_PATH } from "../constants.js";
+import { resolveActiveStage, type SyncStage } from "../ui/sync-stage.js";
 
-/** Stages of the compare → plan → review → deploy workflow. */
-export type SyncStage = "select" | "compare" | "review" | "deploy";
+export type { SyncStage } from "../ui/sync-stage.js";
 
 export type SyncStageDetail = { stage: SyncStage };
 import { fetchEnvironments, fetchLatestSnapshot, type EnvironmentDto, type SnapshotDetailDto } from "../api/environments.api.js";
@@ -85,6 +85,16 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
   @state() private _executing = false;
   @state() private _productionConfirmed = false;
   private _lastNotifiedStage: SyncStage | "" = "";
+
+  /**
+   * A stage the operator asked to go back to, or "" to follow the work.
+   *
+   * The workflow shows one stage at a time now, so there has to be a way back: a plan is built
+   * from a comparison, and checking it against the differences again is the obvious thing to want
+   * before approving. It never runs ahead of the work — you cannot review a plan that does not
+   * exist yet.
+   */
+  @state() private _viewStage: SyncStage | "" = "";
 
   /** Set when hosted inside Sync & Deploy, which already renders the page title. */
   @property({ type: Boolean })
@@ -652,8 +662,19 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     return "select";
   }
 
+  /** The stage on screen: where the work has reached, or an earlier one the operator went back to. */
+  get #activeStage(): SyncStage {
+    return resolveActiveStage(this.#stage, this._viewStage);
+  }
+
+  /** Show an earlier stage. Called by the stepper in the Sync & Deploy shell. */
+  showStage(stage: SyncStage): void {
+    this._viewStage = stage === this.#stage ? "" : stage;
+  }
+
   override updated(): void {
-    const stage = this.#stage;
+    // The stepper has to follow what is on screen, not race ahead of it.
+    const stage = this.#activeStage;
     if (stage === this._lastNotifiedStage) {
       return;
     }
@@ -687,7 +708,27 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
             : html`<p class="readonly">${this.localize.term("environmentManager_compareReadOnly")}</p>`}
         </header>
 
-        ${this._items.length < 2
+        ${this.#activeStage !== "select" && this._summary
+          ? html`
+              <div class="context-bar">
+                <span class="context-pair">
+                  <strong>${this.#envName(this._summary.sourceEnvironmentId)}</strong>
+                  <span aria-hidden="true">→</span>
+                  <strong>${this.#envName(this._summary.targetEnvironmentId)}</strong>
+                </span>
+                <uui-button
+                  look="secondary"
+                  compact
+                  label=${this.localize.term("environmentManager_compareChangeEnvironments")}
+                  @click=${() => this.showStage("select")}
+                ></uui-button>
+              </div>
+            `
+          : nothing}
+
+        ${this.#activeStage !== "select"
+          ? nothing
+          : this._items.length < 2
           ? html`
               <div class="needs-peer" data-testid="compare-needs-peer">
                 <strong>${this.localize.term("environmentManager_compareNeedsPeerTitle")}</strong>
@@ -758,9 +799,12 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
         ${this._summary
           ? html`
               <section class="results" aria-live="polite">
-                <h2>
+                <h2 class="visually-hidden">
                   ${this.#envName(this._summary.sourceEnvironmentId)} → ${this.#envName(this._summary.targetEnvironmentId)}
                 </h2>
+                ${this.#activeStage !== "compare"
+                  ? nothing
+                  : html`
                 <ul class="summary" aria-label=${this.localize.term("environmentManager_compareSummary")}>
                   <li><span class="badge added" aria-label="Added">+</span> Added ${this._summary.added}</li>
                   <li><span class="badge modified" aria-label="Modified">~</span> Modified ${this._summary.modified}</li>
@@ -800,8 +844,11 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                     `
                   : nothing}
 
-                ${this._plan
-                  ? html`
+                `}
+
+                ${this.#activeStage === "compare" || !this._plan
+                  ? nothing
+                  : html`
                       <div class="plan-summary" aria-label=${this.localize.term("environmentManager_planTitle")}>
                         <h3>${this.localize.term("environmentManager_planTitle")}</h3>
                         <p>
@@ -1324,9 +1371,11 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                             : nothing}
                         </div>
                       </div>
-                    `
-                  : nothing}
+                    `}
 
+                ${this.#activeStage !== "compare"
+                  ? nothing
+                  : html`
                 <div class="filters">
                   <select
                     .value=${this._stateFilter}
@@ -1406,6 +1455,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                     ${this._selected ? this.#renderDetail(this._selected) : html`<p>${this.localize.term("environmentManager_compareSelectItem")}</p>`}
                   </aside>
                 </div>
+                `}
               </section>
             `
           : nothing}
@@ -1695,6 +1745,38 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       margin: 0;
       color: var(--uui-color-text-alt);
       max-width: 60ch;
+    }
+
+    /* Once the selectors are gone, the chosen pair still has to be on screen: a plan is a
+       direction, and "which way round is this?" must never need a click to answer. */
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .context-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--uui-size-space-3);
+      padding: var(--uui-size-space-3) var(--uui-size-space-4);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface-alt, transparent);
+    }
+
+    .context-pair {
+      margin-right: auto;
+      display: flex;
+      align-items: center;
+      gap: var(--uui-size-space-2);
     }
 
     .blocked-why {
