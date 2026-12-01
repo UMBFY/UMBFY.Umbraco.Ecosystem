@@ -9,6 +9,7 @@ using UMBFY.Umbraco.Hub.HubRegistration;
 using UMBFY.Umbraco.Shared.Configuration;
 using UMBFY.Umbraco.Shared.Diagnostics;
 using UMBFY.Umbraco.Shared.Ecosystem;
+using UMBFY.Umbraco.Shared.Licensing.Entitlements;
 using UMBFY.Umbraco.Shared.PackageRegistry;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
@@ -197,6 +198,9 @@ public sealed class HubController : ManagementApiControllerBase
             PortalUpdatesUrl = BuildPortalUrl(portalBase, "/installations"),
             PortalSupportUrl = BuildPortalUrl(portalBase, "/support"),
             PortalInstallationsUrl = BuildPortalUrl(portalBase, "/installations"),
+            // Classified with the same rule the packages use to decide a host needs no licence, so
+            // "this is a development machine" means one thing across the whole product.
+            IsDevelopmentHost = UmbfyLicenseHosts.IsDevelopment(HttpContext?.Request.Host.Host),
         });
     }
 

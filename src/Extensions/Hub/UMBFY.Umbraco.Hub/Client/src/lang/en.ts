@@ -61,6 +61,10 @@ export default {
     actionsColumn: "Actions",
     accountTitle: "UMBFY account",
     accountConnectedHint: "Licences and update checks sync automatically in the background.",
+    // Shown instead of the connect prompt when the backoffice is served from localhost, a
+    // loopback address, or a .localhost, .local or .test name.
+    accountDevelopmentHint:
+      "This is a development site, so every feature is already enabled and no licence is needed. Connect your UMBFY account on the live site, where the licence applies.",
     accountNotConnectedHint: "The packages work without an account. Connect to bring in your licences and update checks.",
     accountNoPortalHint: "The packages work without an account. Connecting is not set up on this site yet (UMBFY:Ecosystem:PublicPortalBaseUrl).",
     installationId: "Installation",
