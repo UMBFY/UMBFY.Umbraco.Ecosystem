@@ -285,6 +285,22 @@ public sealed class InstallationActivationService : IInstallationActivationServi
                     .ConfigureAwait(false);
             }
 
+            // The other order: the plan was bought or granted before this site existed, so its
+            // capacity has been sitting unused. Re-raising the activation of each live entitlement
+            // lets the outbox put this site to work the same way it would have at purchase. The
+            // handler only assigns what is unassigned, so re-raising costs nothing when there is
+            // nothing to do.
+            List<Guid> liveEntitlementIds = await _db.Entitlements
+                .Where(x => x.OrganizationId == organizationId
+                    && (x.Status == EntitlementStatus.Active || x.Status == EntitlementStatus.Grace))
+                .Select(x => x.Id)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (Guid liveEntitlementId in liveEntitlementIds)
+            {
+                CommercialOutboxHelper.EnqueueEntitlementActivated(_db, liveEntitlementId, now);
+            }
+
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 

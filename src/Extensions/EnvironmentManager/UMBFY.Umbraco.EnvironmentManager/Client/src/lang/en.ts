@@ -268,6 +268,8 @@ export default {
     approvalInvalidated: "APPROVAL INVALIDATED",
     approvalDestructiveAck: "I understand this plan contains destructive changes.",
     approvalCriticalAck: "I understand this plan contains critical risk changes.",
+    approvalSelfNotAllowed:
+      "The person who requested this promotion cannot approve it: approval needs a second pair of eyes. Another backoffice user with approval rights must approve it, or — if you work alone — set UMBFY:EnvironmentManager:Approval:RequesterCanApproveOwnPlan to true in appsettings.json.",
     approvalRejectReason: "Rejection reason",
     approvalEligibility: "Execution eligibility",
     approvalFingerprint: "Plan fingerprint",

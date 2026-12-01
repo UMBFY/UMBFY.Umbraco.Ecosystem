@@ -2,38 +2,61 @@
 @model UMBFY.Ecosystem.Admin.Pages.Audit.IndexModel
 @{
     ViewData["Title"] = "Audit";
+    bool filtered = !string.IsNullOrWhiteSpace(Model.OperatorEmail) || !string.IsNullOrWhiteSpace(Model.Action) || !string.IsNullOrWhiteSpace(Model.TargetType);
 }
 
-<form method="get" class="toolbar">
-    <div class="form-field"><label>Operator email</label><input name="operatorEmail" class="form-control" value="@Model.OperatorEmail" /></div>
-    <div class="form-field"><label>Action</label><input name="action" class="form-control" value="@Model.Action" /></div>
-    <div class="form-field"><label>Target type</label><input name="targetType" class="form-control" value="@Model.TargetType" /></div>
-    <button type="submit" class="btn btn-primary">Filter</button>
-</form>
+<p class="page-intro">Every operator action, who did it, and whether it was allowed.</p>
 
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
-{
-    <div class="error-banner">@Model.ErrorMessage</div>
-}
-else if (Model.PageData is not null)
-{
-    <div class="panel">
-        <p class="muted">@Model.PageData.Total events</p>
-        <table class="data-table">
-            <thead><tr><th>When</th><th>Operator</th><th>Action</th><th>Target</th><th>Outcome</th><th>Reason</th></tr></thead>
-            <tbody>
-            @foreach (var e in Model.PageData.Items)
-            {
-                <tr>
-                    <td class="mono">@e.TimestampUtc.ToString("u")</td>
-                    <td>@(e.OperatorEmail ?? "—")</td>
-                    <td class="mono">@e.Action</td>
-                    <td>@e.TargetType @(e.TargetId)</td>
-                    <td><span class="badge badge-@(e.Outcome == "Succeeded" ? "ok" : e.Outcome == "Denied" ? "warn" : "danger")">@e.Outcome</span></td>
-                    <td>@(e.Reason ?? "—")</td>
-                </tr>
-            }
-            </tbody>
-        </table>
-    </div>
-}
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+
+<div class="panel panel-flush">
+    <form method="get" class="table-toolbar" role="search">
+        <div class="form-field"><label for="operatorEmail">Operator email</label><input id="operatorEmail" name="operatorEmail" type="search" class="form-control" value="@Model.OperatorEmail" /></div>
+        <div class="form-field"><label for="action">Action</label><input id="action" name="action" type="search" class="form-control" value="@Model.Action" /></div>
+        <div class="form-field"><label for="targetType">Target type</label><input id="targetType" name="targetType" type="search" class="form-control" value="@Model.TargetType" /></div>
+        <button type="submit" class="btn btn-primary btn-sm"><ui-icon name="search" /> Filter</button>
+        @if (filtered)
+        {
+            <a class="btn btn-ghost btn-sm" asp-page="./Index">Clear</a>
+        }
+    </form>
+
+    @if (Model.PageData is not null)
+    {
+        @if (Model.PageData.Items.Count == 0)
+        {
+            <ui-empty icon="clipboard" title="No audit events" message="@(filtered ? "Nothing matches these filters." : "Operator actions will appear here.")" level="3" />
+        }
+        else
+        {
+            <div class="list-meta"><span>@Model.PageData.Total event@(Model.PageData.Total == 1 ? "" : "s")</span></div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">When</th>
+                        <th scope="col">Operator</th>
+                        <th scope="col">Action</th>
+                        <th scope="col">Target</th>
+                        <th scope="col">Outcome</th>
+                        <th scope="col">Reason</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var e in Model.PageData.Items)
+                    {
+                        <tr>
+                            <td class="nowrap" title="@e.TimestampUtc.ToString("u")">@UiFormat.RelativeTime(e.TimestampUtc)<span class="cell-sub mono">@e.TimestampUtc.UtcDateTime.ToString("yyyy-MM-dd HH:mm")</span></td>
+                            <td>@(e.OperatorEmail ?? "—")</td>
+                            <td><span class="chip">@e.Action</span></td>
+                            <td>@e.TargetType<span class="cell-sub mono">@e.TargetId</span></td>
+                            <td><ui-status value="@e.Outcome" /></td>
+                            <td>@(e.Reason ?? "—")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>

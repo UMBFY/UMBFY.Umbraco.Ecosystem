@@ -1,0 +1,195 @@
+@page "/commerce/products/new"
+@model UMBFY.Ecosystem.Admin.Pages.Commerce.Products.NewModel
+@{
+    ViewData["Title"] = "New product";
+}
+
+<a class="back-link" asp-page="./Index"><ui-icon name="arrow-left" /> Products</a>
+
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+
+@if (Model.Created is { } created)
+{
+    <div class="hero-card tone-ok">
+        <span class="hero-icon"><ui-icon name="circle-check" /></span>
+        <div class="hero-body">
+            <h2>Ready to use</h2>
+            <p>
+                <strong>@created.ProductName — @created.PlanName</strong> is active and covers
+                @created.InstallationLimit site@(created.InstallationLimit == 1 ? "" : "s").
+                Nothing else is needed before it can be given to a customer.
+            </p>
+            <div class="form-actions">
+                <a class="btn btn-primary" asp-page="/Licensing/Grant"><ui-icon name="gift" /> Give it to an organization</a>
+                <a class="btn" asp-page="./Details" asp-route-id="@created.ProductId">Open the product</a>
+            </div>
+            @if (created.NeedsPricePublishedToSellOnline)
+            {
+                @* The one step this screen deliberately leaves undone. Publishing pushes the price to
+                   the payment provider, so it fails without live keys — and licensing never needs it. *@
+                <p class="form-hint">
+                    To let customers buy it themselves with a card, open the plan and publish its
+                    price. That needs a live payment provider. Granting the plan does not.
+                </p>
+            }
+        </div>
+    </div>
+}
+
+@if (!Model.CanCreate)
+{
+    <ui-alert tone="info" message="Your role cannot create products." />
+}
+else
+{
+    <section class="panel form-narrow-lg" aria-label="New product">
+        <p class="muted">
+            Creates the product, its first plan and its price together, all active and ready to use.
+            You can add more plans, change prices or restrict features afterwards.
+        </p>
+
+        <form method="post" class="form-stack">
+            @Html.AntiForgeryToken()
+
+            <div class="form-field">
+                <label for="ProductName">What are you selling?</label>
+                <input id="ProductName" name="ProductName" class="form-control" value="@Model.ProductName"
+                       placeholder="UMBFY Starter Kit" required />
+                <p class="form-hint">The name customers see. The product code is made from it.</p>
+            </div>
+
+            @* Chosen, never typed. The id has to equal exactly what an installation reports about
+               itself, and a product built on a near-miss matches nothing for ever without saying
+               why. The list comes from the package feed. *@
+            <div class="form-field">
+                <label for="PackageId">Which package does it license?</label>
+                @if (Model.Packages.Count > 0)
+                {
+                    <select id="PackageId" name="PackageId" class="form-select mono"
+                            data-toggles="#package-id-manual" data-toggles-when="__other__">
+                        <option value="">Not a package</option>
+                        @foreach (var package in Model.Packages)
+                        {
+                            <option value="@package.PackageId" selected="@(package.PackageId == Model.PackageId)">
+                                @package.Name
+                                @(package.LatestStableVersion is null ? "" : $"({package.LatestStableVersion})")
+                                @(package.HasProduct ? "— already has a product" : "")
+                            </option>
+                        }
+                        <option value="__other__">Not listed &mdash; type it instead</option>
+                    </select>
+                    <p class="form-hint">
+                        From the package feed. <a asp-page="./Index">Products</a> can refresh it if a
+                        release is newer than the list.
+                    </p>
+                    <div class="form-field" id="package-id-manual">
+                        <label for="PackageIdManual">Package id</label>
+                        <input id="PackageIdManual" name="PackageIdManual" class="form-control mono"
+                               value="@Model.PackageIdManual" placeholder="UMBFY.Umbraco.StarterKit" />
+                        <p class="form-hint">
+                            Exactly as the site reports it &mdash;
+                            <a asp-page="/Installations/Index">Installations</a> shows what each site has.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    @* No feed, or it has not run yet. Typing is the fallback, not the default. *@
+                    <input id="PackageId" name="PackageId" class="form-control mono" value="@Model.PackageId"
+                           placeholder="UMBFY.Umbraco.StarterKit" />
+                    <p class="form-hint">
+                        No packages are known yet. Must match the id the site reports exactly &mdash;
+                        <a asp-page="/Installations/Index">Installations</a> shows what each site has.
+                    </p>
+                }
+            </div>
+
+            <div class="form-field">
+                <label for="Description">Description</label>
+                <input id="Description" name="Description" class="form-control" value="@Model.Description" />
+                <p class="form-hint">Optional.</p>
+            </div>
+
+            <div class="form-grid cols-3">
+                <div class="form-field">
+                    <label for="PlanName">Plan name</label>
+                    <input id="PlanName" name="PlanName" class="form-control" value="@Model.PlanName" required />
+                    <p class="form-hint">E.g. Pro, Agency, Single site.</p>
+                </div>
+                <div class="form-field">
+                    <label for="InstallationLimit">Sites included</label>
+                    <input id="InstallationLimit" name="InstallationLimit" type="number" min="1" class="form-control"
+                           value="@Model.InstallationLimit" required />
+                    <p class="form-hint">How many installations one purchase covers.</p>
+                </div>
+                <div class="form-field">
+                    <label for="TrialDays">Free trial days</label>
+                    <input id="TrialDays" name="TrialDays" type="number" min="0" class="form-control"
+                           value="@Model.TrialDays" />
+                    <p class="form-hint">0 for none.</p>
+                </div>
+            </div>
+
+            <div class="form-field">
+                <label for="SellingMode">How is it paid for?</label>
+                <select id="SellingMode" name="SellingMode" class="form-select" data-toggles="#price-fields" data-toggles-when="online">
+                    <option value="invoiced" selected="@(!string.Equals(Model.SellingMode, "online", StringComparison.OrdinalIgnoreCase))">
+                        Invoiced or internal &mdash; you give it to the customer yourself
+                    </option>
+                    <option value="online" selected="@(string.Equals(Model.SellingMode, "online", StringComparison.OrdinalIgnoreCase))">
+                        Customers buy it themselves with a card
+                    </option>
+                </select>
+                <p class="form-hint">
+                    Invoiced needs no payment provider and works today: the customer is offered
+                    contact rather than checkout, and you grant them the plan. Card payment needs a
+                    live payment provider before anyone can actually pay.
+                </p>
+            </div>
+
+            <div class="form-grid cols-3" id="price-fields">
+                <div class="form-field">
+                    <label for="Amount">Price</label>
+                    <input id="Amount" name="Amount" type="number" step="0.01" min="0" class="form-control"
+                           value="@(Model.Amount == 0 ? string.Empty : Model.Amount.ToString("0.00"))" />
+                    <p class="form-hint">Per site, per interval.</p>
+                </div>
+                <div class="form-field">
+                    <label for="Currency">Currency</label>
+                    <select id="Currency" name="Currency" class="form-select">
+                        @foreach (string code in new[] { "GBP", "EUR", "USD", "INR" })
+                        {
+                            <option value="@code" selected="@(string.Equals(Model.Currency, code, StringComparison.OrdinalIgnoreCase))">@code</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="BillingInterval">Charged</label>
+                    <select id="BillingInterval" name="BillingInterval" class="form-select">
+                        <option value="Monthly" selected="@(string.Equals(Model.BillingInterval, "Monthly", StringComparison.OrdinalIgnoreCase))">Every month</option>
+                        <option value="Yearly" selected="@(string.Equals(Model.BillingInterval, "Yearly", StringComparison.OrdinalIgnoreCase))">Every year</option>
+                        <option value="None" selected="@(string.Equals(Model.BillingInterval, "None", StringComparison.OrdinalIgnoreCase))">Once, owned outright</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary"><ui-icon name="package" /> Create and activate</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel" aria-label="What this does">
+        <h2 class="section-title">What this does</h2>
+        <ol class="howto-list">
+            <li>Creates the product and makes it active.</li>
+            <li>Creates the plan with your site limit and makes it active.</li>
+            <li>Creates the price, if you set one, as a draft.</li>
+            <li>Leaves the plan ready to grant to an organization.</li>
+        </ol>
+        <p class="form-hint">
+            Features are not restricted: the plan licenses the whole package. Open the plan afterwards
+            to limit it to particular features.
+        </p>
+    </section>
+}

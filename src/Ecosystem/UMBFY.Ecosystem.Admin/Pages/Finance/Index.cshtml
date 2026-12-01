@@ -4,49 +4,57 @@
     ViewData["Title"] = "Finance";
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.Banner))
-{
-    <div class="panel">@Model.Banner</div>
-}
+<partial name="_FinanceTabs" model="@("/Finance/Index")" />
+
+<ui-alert tone="info" message="@Model.Banner" />
+
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
+    <ui-alert tone="danger" message="@Model.ErrorMessage" />
 }
 else if (Model.Overview is not null)
 {
-    <div class="stat-grid">
-        <div class="stat-card"><span>Past due invoices</span><strong>@Model.Overview.PastDueInvoiceCount</strong></div>
-        <div class="stat-card"><span>Open dunning</span><strong>@Model.Overview.OpenDunningCount</strong></div>
-        <div class="stat-card"><span>Failed refunds</span><strong>@Model.Overview.FailedRefundCount</strong></div>
-        <div class="stat-card"><span>Unreconciled drift</span><strong>@Model.Overview.UnreconciledDriftCount</strong></div>
-    </div>
-    <div class="toolbar">
-        <a class="btn btn-secondary" asp-page="/Finance/Invoices/Index">Invoices</a>
-        <a class="btn btn-secondary" asp-page="/Finance/Payments">Payments</a>
-        <a class="btn btn-secondary" asp-page="/Finance/Dunning/Index">Dunning</a>
-        <a class="btn btn-secondary" asp-page="/Finance/Refunds/Index">Refunds</a>
-        <a class="btn btn-secondary" asp-page="/Finance/CreditNotes/Index">Credit notes</a>
-        <form method="post" asp-page-handler="Reconcile">
+    var o = Model.Overview;
+    <div class="page-header">
+        <p class="page-intro">Collections health across invoices, dunning and refunds. Reconciliation compares local state with the payment provider and repairs drift.</p>
+        <form method="post" asp-page-handler="Reconcile" class="page-actions">
             @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-primary">Run reconciliation</button>
+            <button type="submit" class="btn btn-primary"><ui-icon name="refresh" /> Run reconciliation</button>
         </form>
     </div>
-    <div class="panel">
-        <h2>Open dunning</h2>
-        <table class="data-table">
-            <thead><tr><th>Org</th><th>Status</th><th>Attempts</th><th>Grace ends</th><th></th></tr></thead>
-            <tbody>
-            @foreach (var row in Model.OpenDunning)
-            {
-                <tr>
-                    <td>@(row.OrganizationName ?? row.OrganizationId.ToString("N")[..8])</td>
-                    <td>@row.Status</td>
-                    <td>@row.AttemptCount</td>
-                    <td class="mono">@(row.GraceEndsUtc?.ToString("u") ?? "—")</td>
-                    <td><a asp-page="/Finance/Dunning/Details" asp-route-id="@row.Id">Open</a></td>
-                </tr>
-            }
-            </tbody>
-        </table>
+
+    <div class="metric-grid">
+        @foreach (var (label, value, icon, target) in new[]
+        {
+            ("Past due invoices", o.PastDueInvoiceCount, "receipt", "/Finance/Invoices/Index"),
+            ("Open dunning", o.OpenDunningCount, "alert-triangle", "/Finance/Dunning/Index"),
+            ("Failed refunds", o.FailedRefundCount, "undo", "/Finance/Refunds/Index"),
+            ("Unreconciled drift", o.UnreconciledDriftCount, "activity", "/Finance/Index"),
+        })
+        {
+            <a class="metric-card @(value > 0 ? "is-attention" : null)" asp-page="@target">
+                <div class="metric-top">
+                    <span class="metric-label">@label</span>
+                    <span class="metric-icon @(value > 0 ? "tone-warn" : null)"><ui-icon name="@icon" /></span>
+                </div>
+                <p class="metric-value">@value</p>
+                <p class="metric-hint">@(value == 0 ? "All clear" : "Needs review")</p>
+            </a>
+        }
     </div>
+
+    <section class="panel panel-flush" aria-labelledby="dunning-heading">
+        <div class="panel-head">
+            <h2 id="dunning-heading">Open dunning</h2>
+            <a asp-page="/Finance/Dunning/Index">All cases</a>
+        </div>
+        @if (Model.OpenDunning.Count == 0)
+        {
+            <ui-empty icon="circle-check" title="No open dunning cases" message="Every subscription is collecting normally." level="3" compact="true" />
+        }
+        else
+        {
+            <partial name="Dunning/_DunningTable" model="Model.OpenDunning" />
+        }
+    </section>
 }

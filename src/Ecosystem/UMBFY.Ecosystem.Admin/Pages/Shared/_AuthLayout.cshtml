@@ -1,23 +1,47 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app="admin">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] | UMBFY Admin</title>
+    <link rel="icon" href="~/_content/UMBFY.Ecosystem.Ui/brand/favicon.svg" type="image/svg+xml" />
+    <script src="~/_content/UMBFY.Ecosystem.Ui/js/umbfy-theme.js" asp-append-version="true"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="~/css/admin.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/_content/UMBFY.Ecosystem.Ui/css/umbfy-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
 </head>
 <body class="auth-body">
     <div class="auth-shell">
         <div class="auth-brand">
-            <a asp-page="/Index" class="brand-mark">UMBFY Admin</a>
-            <p class="brand-tagline">Internal operations console for ecosystem health, licensing, and support.</p>
+            <a asp-page="/Index" class="ui-brand">
+                <span class="ui-brand-logo"><ui-brand-mark /></span>
+                <span class="ui-brand-text">
+                    <span class="ui-brand-name">UMBFY</span>
+                    <span class="ui-brand-sub">Operations</span>
+                </span>
+            </a>
+            <div class="auth-hero">
+                <h2>Operations console</h2>
+                <p class="brand-tagline">Internal tooling for ecosystem health, commerce, licensing and support. Every action is audited against your operator account.</p>
+                <ul class="auth-points">
+                    <li><ui-icon name="activity" /><span>Watch installations, outbox and payment health in one place.</span></li>
+                    <li><ui-icon name="shield-check" /><span>Grant plans and issue licence keys without leaving the console.</span></li>
+                    <li><ui-icon name="clipboard" /><span>Trace every change through the audit trail.</span></li>
+                </ul>
+            </div>
+            <p class="auth-foot">Authorised UMBFY operators only.</p>
         </div>
         <main class="auth-main">
+            <button type="button" class="ui-icon-btn auth-theme" data-theme-toggle aria-label="Theme">
+                <ui-icon name="monitor" class="theme-system" />
+                <ui-icon name="sun" class="theme-light" />
+                <ui-icon name="moon" class="theme-dark" />
+            </button>
             @RenderBody()
         </main>
     </div>
+    <script src="~/_content/UMBFY.Ecosystem.Ui/js/umbfy-ui.js" asp-append-version="true"></script>
 </body>
 </html>

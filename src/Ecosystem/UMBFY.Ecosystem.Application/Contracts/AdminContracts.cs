@@ -196,6 +196,12 @@ public sealed class AdminSupportSummaryDto
     public string? Severity { get; init; }
     public Guid? AssignedOperatorId { get; init; }
     public string? AssignedOperatorEmail { get; init; }
+
+    /// <summary>Who it is assigned to, as a person rather than an identifier.</summary>
+    public string? AssignedOperatorName { get; init; }
+
+    /// <summary>Their role, so it is clear whether the right kind of person has it.</summary>
+    public string? AssignedOperatorRole { get; init; }
     public DateTimeOffset CreatedUtc { get; init; }
     public DateTimeOffset UpdatedUtc { get; init; }
 }
@@ -378,4 +384,22 @@ public sealed class AdminSearchResultDto
     public required string Id { get; init; }
     public required string Title { get; init; }
     public string? Subtitle { get; init; }
+}
+
+
+/// <summary>An operator, for pickers and for showing who did what.</summary>
+public sealed class AdminOperatorSummaryDto
+{
+    public required Guid Id { get; init; }
+
+    public required string DisplayName { get; init; }
+
+    public required string Email { get; init; }
+
+    public required string Role { get; init; }
+
+    public required string Status { get; init; }
+
+    /// <summary>False for a disabled or locked account, which should not be given new work.</summary>
+    public required bool Assignable { get; init; }
 }

@@ -46,6 +46,14 @@
 
 ### Fixed
 
+- **A single operator can approve their own promotion.** The approval policy forbids self-approval and
+  nothing carried configuration into it, so the evaluator always fell back to its own default: on a site
+  with one backoffice user, a promotion they requested could never be approved by anyone and `Approve`
+  failed with `SelfApprovalNotAllowed`. The policy is now built from
+  `UMBFY:EnvironmentManager:Approval` — `RequesterCanApproveOwnPlan` (off by default, so team
+  governance is unchanged) plus the three required-approval counts, each floored at `1` so a `0` in
+  configuration cannot remove the gate. While self-approval is off, the approval panel says who has to
+  approve and which setting changes it, instead of only failing on the click.
 - **A site that has been restarted is no longer mistaken for a cluster.** Node heartbeats live in the
   shared database, so they outlive the process that wrote them. A node past the stale threshold was
   marked Stale but still counted towards the topology for ever, and each application start takes a
