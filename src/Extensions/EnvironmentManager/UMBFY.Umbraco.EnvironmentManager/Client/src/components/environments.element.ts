@@ -629,6 +629,19 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
                       (item) => this.#renderEnvironmentCard(item),
                     )}
                   </ul>
+                  ${this._items.length === 1
+                    ? html`
+                        <div class="next-step" data-testid="environments-next-step">
+                          <strong>${this.localize.term("environmentManager_environmentsOnlyLocalTitle")}</strong>
+                          <p>${this.localize.term("environmentManager_environmentsOnlyLocalDetail")}</p>
+                          <uui-button
+                            look="primary"
+                            label=${this.localize.term("environmentManager_connectEnvironment")}
+                            @click=${() => this.#openConnect("paste")}
+                          ></uui-button>
+                        </div>
+                      `
+                    : nothing}
                 `}
       </section>
     `;
@@ -1218,6 +1231,25 @@ export class UmbfyEnvironmentManagerEnvironmentsElement extends UmbLitElement {
     .empty {
       display: grid;
       gap: var(--uui-size-space-2);
+    }
+
+    /* The list is never empty — the local instance registers itself — so the only state a new
+       install ever sees is one row and no hint that connecting a second site is the next move. */
+    .next-step {
+      display: grid;
+      justify-items: start;
+      gap: var(--uui-size-space-2);
+      margin-top: var(--uui-size-space-5);
+      padding: var(--uui-size-space-5);
+      border: 1px dashed var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface-alt, transparent);
+    }
+
+    .next-step p {
+      margin: 0;
+      color: var(--uui-color-text-alt);
+      max-width: 70ch;
     }
     .muted {
       color: var(--uui-color-text-alt);

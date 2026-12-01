@@ -43,6 +43,7 @@ import {
   type RecoveryExecutionDto,
   type RecoveryPlanDto,
 } from "../api/recovery.api.js";
+import { UMBFY_EM_SECTION_PATH } from "../constants.js";
 
 /** Stages of the compare → plan → review → deploy workflow. */
 export type SyncStage = "select" | "compare" | "review" | "deploy";
@@ -179,6 +180,26 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     this._missingDependencies = [];
     this._impact = null;
     await this.#refreshFreshness();
+  }
+
+  /**
+   * Why Compare cannot run, or "" when it can.
+   *
+   * The button used to be disabled with nothing to say. Both selects also showed the same
+   * environment on a single-environment install, because no target was chosen and the select
+   * had no empty option to show for it — so the screen looked ready and refused to work.
+   */
+  #compareBlockedReason(): string {
+    if (this._comparing) {
+      return "";
+    }
+    if (!this._sourceId || !this._targetId) {
+      return this.localize.term("environmentManager_compareChooseBoth");
+    }
+    if (this._sourceId === this._targetId) {
+      return this.localize.term("environmentManager_compareSameEnvironment");
+    }
+    return "";
   }
 
   async #compare(): Promise<void> {
@@ -661,13 +682,29 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
           ${this.embedded
             ? nothing
             : html`<p>${this.localize.term("environmentManager_compareSubtitle")}</p>`}
-          <p class="readonly">${this.localize.term("environmentManager_compareReadOnly")}</p>
+          ${this._items.length < 2
+            ? nothing
+            : html`<p class="readonly">${this.localize.term("environmentManager_compareReadOnly")}</p>`}
         </header>
 
+        ${this._items.length < 2
+          ? html`
+              <div class="needs-peer" data-testid="compare-needs-peer">
+                <strong>${this.localize.term("environmentManager_compareNeedsPeerTitle")}</strong>
+                <p>${this.localize.term("environmentManager_compareNeedsPeerDetail")}</p>
+                <uui-button
+                  look="primary"
+                  href=${`${UMBFY_EM_SECTION_PATH}/view/environments`}
+                  label=${this.localize.term("environmentManager_connectEnvironment")}
+                ></uui-button>
+              </div>
+            `
+          : html`
         <div class="selectors">
           <label>
             <span>${this.localize.term("environmentManager_compareSource")}</span>
             <select .value=${this._sourceId} @change=${this.#onSourceChange}>
+              <option value="">${this.localize.term("environmentManager_compareChoose")}</option>
               ${repeat(
                 this._items,
                 (e) => e.id,
@@ -687,6 +724,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
           <label>
             <span>${this.localize.term("environmentManager_compareTarget")}</span>
             <select .value=${this._targetId} @change=${this.#onTargetChange}>
+              <option value="">${this.localize.term("environmentManager_compareChoose")}</option>
               ${repeat(
                 this._items,
                 (e) => e.id,
@@ -706,10 +744,14 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
           <uui-button
             look="primary"
             label=${this.localize.term("environmentManager_compareAction")}
-            ?disabled=${this._comparing || !this._sourceId || !this._targetId}
+            ?disabled=${this.#compareBlockedReason() !== ""}
             @click=${() => void this.#compare()}
           ></uui-button>
+          ${this.#compareBlockedReason()
+            ? html`<small class="blocked-why">${this.#compareBlockedReason()}</small>`
+            : nothing}
         </div>
+        `}
 
         ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
 
@@ -1635,6 +1677,30 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
       grid-template-columns: 1fr auto 1fr;
       gap: var(--uui-size-space-4);
       align-items: start;
+    }
+
+    /* A single-environment install has nothing to compare against. Showing the selectors
+       anyway produced two identical dropdowns and a button that refused to work. */
+    .needs-peer {
+      display: grid;
+      justify-items: start;
+      gap: var(--uui-size-space-2);
+      padding: var(--uui-size-space-5);
+      border: 1px dashed var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface-alt, transparent);
+    }
+
+    .needs-peer p {
+      margin: 0;
+      color: var(--uui-color-text-alt);
+      max-width: 60ch;
+    }
+
+    .blocked-why {
+      display: block;
+      margin-top: var(--uui-size-space-2);
+      color: var(--uui-color-text-alt);
     }
     label {
       display: grid;

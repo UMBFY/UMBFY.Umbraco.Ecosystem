@@ -309,6 +309,7 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
 
         if (local is not null)
         {
+            local = await _environments.DescribeLocalInstanceAsync(local, cancellationToken).ConfigureAwait(false);
             return Ok(EnvironmentMapper.Map(local));
         }
 
@@ -327,6 +328,7 @@ public sealed class EnvironmentsController : ManagementApiControllerBase
             ManagedEnvironment created = await _environments
                 .RegisterAsync(request, actor: user.Name, cancellationToken)
                 .ConfigureAwait(false);
+            created = await _environments.DescribeLocalInstanceAsync(created, cancellationToken).ConfigureAwait(false);
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, EnvironmentMapper.Map(created));
         }
         catch (InvalidOperationException)
