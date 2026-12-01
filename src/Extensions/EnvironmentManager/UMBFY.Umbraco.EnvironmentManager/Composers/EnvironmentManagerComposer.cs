@@ -123,7 +123,17 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IEnvironmentImpactService, EnvironmentImpactService>();
         builder.Services.AddSingleton<PromotionPlanEngine>();
         builder.Services.AddSingleton<IEnvironmentPromotionPlanService, EnvironmentPromotionPlanService>();
-        builder.Services.AddSingleton<ApprovalPolicyEvaluator>();
+        // Built from configuration rather than taking the evaluator's default. Nothing used to supply
+        // a policy, so the default stood and its "you may not approve your own plan" rule could not be
+        // changed — which left a single-operator site unable to approve anything it requested.
+        builder.Services.AddSingleton(sp =>
+        {
+            ApprovalOptions approval = sp
+                .GetRequiredService<IOptions<EnvironmentManagerOptions>>()
+                .Value.Approval ?? new ApprovalOptions();
+
+            return new ApprovalPolicyEvaluator(approval.ToPolicy());
+        });
         builder.Services.AddSingleton<ApprovalRequestFactory>();
         builder.Services.AddSingleton<GovernanceEvaluator>();
         builder.Services.AddSingleton<IEnvironmentApprovalService, EnvironmentApprovalService>();
