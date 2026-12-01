@@ -943,6 +943,32 @@ public sealed class AdminSupportOpsService : IAdminSupportOpsService
         _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AdminOperatorSummaryDto>> ListOperatorsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        List<UmbfyOperator> operators = await _db.UmbfyOperators.AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // Ordered by name after loading: this is a short list of colleagues, and SQLite cannot
+        // order by every column type the way SQL Server can, so the two providers agree this way.
+        return operators
+            .OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .Select(x => new AdminOperatorSummaryDto
+            {
+                Id = x.Id,
+                DisplayName = x.DisplayName,
+                Email = x.Email,
+                Role = x.Role.ToString(),
+                Status = x.Status.ToString(),
+                // A disabled or locked account should not collect new work, but it still has to be
+                // nameable: tickets already assigned to it must show who holds them.
+                Assignable = x.Status == OperatorStatus.Active,
+            })
+            .ToList();
+    }
+
     public async Task<AdminPagedResultDto<AdminSupportSummaryDto>> ListAsync(
         string? status,
         int skip,
@@ -2035,11 +2061,14 @@ internal static class AdminMapping
             .Select(x => x.AssignedOperatorId!.Value)
             .Distinct()
             .ToList();
-        Dictionary<Guid, string> assigneeEmails = assigneeIds.Count == 0
+        Dictionary<Guid, AssigneeDisplay> assignees = assigneeIds.Count == 0
             ? []
             : await db.UmbfyOperators.AsNoTracking()
                 .Where(x => assigneeIds.Contains(x.Id))
-                .ToDictionaryAsync(x => x.Id, x => x.Email, cancellationToken)
+                .ToDictionaryAsync(
+                    x => x.Id,
+                    x => new AssigneeDisplay(x.Email, x.DisplayName, x.Role.ToString()),
+                    cancellationToken)
                 .ConfigureAwait(false);
 
         return rows.Select(row => new AdminSupportSummaryDto
@@ -2056,11 +2085,22 @@ internal static class AdminMapping
             Status = row.Status.ToString(),
             Severity = row.Severity?.ToString(),
             AssignedOperatorId = row.AssignedOperatorId,
+            // A person, not a key. Showing the identifier told an operator nothing about who was
+            // dealing with a ticket, and the name and role were already on the record.
             AssignedOperatorEmail = row.AssignedOperatorId is Guid aid
-                ? assigneeEmails.GetValueOrDefault(aid)
+                ? assignees.GetValueOrDefault(aid)?.Email
+                : null,
+            AssignedOperatorName = row.AssignedOperatorId is Guid nid
+                ? assignees.GetValueOrDefault(nid)?.DisplayName
+                : null,
+            AssignedOperatorRole = row.AssignedOperatorId is Guid rid
+                ? assignees.GetValueOrDefault(rid)?.Role
                 : null,
             CreatedUtc = row.CreatedUtc,
             UpdatedUtc = row.UpdatedUtc,
         }).ToList();
     }
 }
+
+/// <summary>An assignee as a person: who they are and what they do.</summary>
+internal sealed record AssigneeDisplay(string Email, string DisplayName, string Role);

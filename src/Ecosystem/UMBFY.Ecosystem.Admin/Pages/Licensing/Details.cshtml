@@ -2,45 +2,85 @@
 @model UMBFY.Ecosystem.Admin.Pages.Licensing.DetailsModel
 @inject AdminSession AdminSession
 @{
-    ViewData["Title"] = "License";
+    ViewData["Title"] = Model.Item is { } item ? item.ProductName ?? item.PackageId ?? "License" : "License";
 }
 
-<p><a asp-page="./Index">← Licenses</a></p>
-@if (!string.IsNullOrWhiteSpace(Model.Message))
-{
-    <div class="success-banner">@Model.Message</div>
-}
+<a class="back-link" asp-page="./Index"><ui-icon name="arrow-left" /> Licenses</a>
+
+<ui-alert tone="success" message="@Model.Message" />
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
+    <ui-alert tone="danger" message="@Model.ErrorMessage" />
 }
 else if (Model.Item is not null)
 {
     var l = Model.Item;
-    <div class="panel">
-        <h2>@(l.ProductName ?? l.PackageId ?? "License")</h2>
-        <p class="muted">@l.OrganizationName · Status @l.Status · Entitlement @(l.EntitlementStatus ?? "—")</p>
-        <p class="mono">Valid to @(l.ValidToUtc?.ToString("u") ?? "—") · Grace @(l.GraceUntilUtc?.ToString("u") ?? "—")</p>
+    <div class="dash-grid">
+        <section class="panel" aria-labelledby="license-heading">
+            <div class="panel-head">
+                <h2 id="license-heading">License</h2>
+                <ui-status value="@l.Status" />
+            </div>
+            <dl class="kv-list">
+                <dt>Organization</dt>
+                <dd><a asp-page="/Organizations/Details" asp-route-id="@l.OrganizationId">@(l.OrganizationName ?? l.OrganizationId.ToString())</a></dd>
+                <dt>Product</dt><dd>@(l.ProductName ?? "—")</dd>
+                <dt>Package</dt><dd class="mono">@(l.PackageId ?? "—")</dd>
+                <dt>Installation</dt>
+                <dd>
+                    @if (l.InstallationId is Guid installationId)
+                    {
+                        <a class="mono" asp-page="/Installations/Details" asp-route-id="@installationId">@installationId</a>
+                    }
+                    else
+                    {
+                        <span class="subtle">Not assigned</span>
+                    }
+                </dd>
+                <dt>Entitlement</dt><dd>@if (l.EntitlementStatus is null) { <span class="subtle">—</span> } else { <ui-status value="@l.EntitlementStatus" /> }</dd>
+                <dt>Valid to</dt><dd>@(l.ValidToUtc?.ToString("d MMM yyyy HH:mm") ?? "No expiry")</dd>
+                <dt>Grace until</dt><dd>@(l.GraceUntilUtc?.ToString("d MMM yyyy HH:mm") ?? "—")</dd>
+            </dl>
+        </section>
+
+        @if (AdminSession.CanMutateLicenses)
+        {
+            <aside>
+                <section class="panel" aria-labelledby="actions-heading">
+                    <div class="panel-head"><h2 id="actions-heading">Change status</h2></div>
+                    <p class="muted">Every change needs a reason, which is recorded in the audit log. Installations pick it up at their next licence sync.</p>
+                    <div class="form-stack">
+                        <form method="post" asp-page-handler="Suspend" class="form-stack">
+                            @Html.AntiForgeryToken()
+                            <div class="form-field">
+                                <label for="suspendReason">Suspend: reason</label>
+                                <input id="suspendReason" name="reason" class="form-control" required />
+                            </div>
+                            <div class="form-actions"><button type="submit" class="btn btn-secondary" data-confirm="Suspend this license?">Suspend</button></div>
+                        </form>
+                        <form method="post" asp-page-handler="Resume" class="form-stack">
+                            @Html.AntiForgeryToken()
+                            <div class="form-field">
+                                <label for="resumeReason">Resume: reason</label>
+                                <input id="resumeReason" name="reason" class="form-control" required />
+                            </div>
+                            <div class="form-actions"><button type="submit" class="btn btn-secondary">Resume</button></div>
+                        </form>
+                    </div>
+                </section>
+                <section class="panel tone-danger-panel" aria-labelledby="revoke-heading">
+                    <div class="panel-head"><h2 id="revoke-heading">Revoke</h2></div>
+                    <p class="muted">Permanent. The installation loses licensed features at its next sync.</p>
+                    <form method="post" asp-page-handler="Revoke" class="form-stack">
+                        @Html.AntiForgeryToken()
+                        <div class="form-field">
+                            <label for="revokeReason">Reason</label>
+                            <input id="revokeReason" name="reason" class="form-control" required />
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-danger" data-confirm="Revoke this license permanently? This cannot be undone.">Revoke license</button></div>
+                    </form>
+                </section>
+            </aside>
+        }
     </div>
-    @if (AdminSession.CanMutateLicenses)
-    {
-        <div class="panel stack">
-            <h2>Mutations (reason required)</h2>
-            <form method="post" asp-page-handler="Revoke" class="toolbar">
-                @Html.AntiForgeryToken()
-                <div class="form-field"><label for="revokeReason">Revoke reason</label><input id="revokeReason" name="reason" class="form-control" required /></div>
-                <button type="submit" class="btn btn-danger">Revoke</button>
-            </form>
-            <form method="post" asp-page-handler="Suspend" class="toolbar">
-                @Html.AntiForgeryToken()
-                <div class="form-field"><label for="suspendReason">Suspend reason</label><input id="suspendReason" name="reason" class="form-control" required /></div>
-                <button type="submit" class="btn btn-primary">Suspend</button>
-            </form>
-            <form method="post" asp-page-handler="Resume" class="toolbar">
-                @Html.AntiForgeryToken()
-                <div class="form-field"><label for="resumeReason">Resume reason</label><input id="resumeReason" name="reason" class="form-control" required /></div>
-                <button type="submit" class="btn btn-primary">Resume</button>
-            </form>
-        </div>
-    }
 }

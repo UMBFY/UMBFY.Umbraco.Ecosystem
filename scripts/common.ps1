@@ -74,6 +74,49 @@ function Get-ExtensionClient {
     return $client
 }
 
+<#
+.SYNOPSIS
+    Finds a Python 3 interpreter on this machine.
+.DESCRIPTION
+    Pack-Extension.ps1 hard-coded 'python3', which does not exist on Windows: the launcher is 'py' and
+    the interpreter is usually 'python'. Packing therefore failed on the self-hosted Windows runner
+    with "The term 'python3' is not recognized". It went unnoticed because ci stopped at the test step
+    long before it ever reached packing.
+
+    Each candidate is run rather than merely located. On Windows, 'python' is often an App Execution
+    Alias that exists on PATH but only opens the Microsoft Store and exits non-zero, so Get-Command
+    finding it proves nothing.
+#>
+function Resolve-Python3 {
+    $candidates = @(
+        @{ File = 'python3'; Prefix = @() },
+        @{ File = 'python';  Prefix = @() },
+        @{ File = 'py';      Prefix = @('-3') }
+    )
+
+    foreach ($candidate in $candidates) {
+        if (-not (Get-Command $candidate.File -ErrorAction SilentlyContinue)) {
+            continue
+        }
+
+        try {
+            $version = & $candidate.File @($candidate.Prefix + '--version') 2>&1 | Out-String
+        }
+        catch {
+            continue
+        }
+
+        if ($LASTEXITCODE -eq 0 -and $version -match 'Python\s+3\.') {
+            return $candidate
+        }
+    }
+
+    throw ("Python 3 was not found. Tried: " +
+        (($candidates | ForEach-Object { ($_.File + ' ' + ($_.Prefix -join ' ')).Trim() }) -join ', ') +
+        ". Install Python 3 and make sure it is on PATH for the account running this script " +
+        "(on a self-hosted runner that is the runner service account, not your own).")
+}
+
 function Invoke-Native {
     param(
         [Parameter(Mandatory)][string]$FilePath,

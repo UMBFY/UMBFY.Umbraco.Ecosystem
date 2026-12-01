@@ -1,30 +1,59 @@
 @page "/finance/refunds"
 @model UMBFY.Ecosystem.Admin.Pages.Finance.Refunds.IndexModel
 @{
-    ViewData["Title"] = "Refunds";
+    ViewData["Title"] = "Finance";
 }
 
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+<partial name="_FinanceTabs" model="@("/Finance/Refunds/Index")" />
+
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+
+@if (string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
-}
-else
-{
-    <div class="panel">
-        <table class="data-table">
-            <thead><tr><th>Payment</th><th>Status</th><th>Amount</th><th>Reason</th><th>Requested</th></tr></thead>
-            <tbody>
-            @foreach (var row in Model.Items)
-            {
-                <tr>
-                    <td class="mono">@row.PaymentId.ToString("N")[..8]</td>
-                    <td>@row.Status</td>
-                    <td>@row.AmountMinor @row.Currency</td>
-                    <td>@row.Reason</td>
-                    <td class="mono">@row.RequestedUtc.ToString("u")</td>
-                </tr>
-            }
-            </tbody>
-        </table>
+    <div class="panel panel-flush">
+        @if (Model.Items.Count == 0)
+        {
+            <ui-empty icon="undo" title="No refunds" message="Refunds created from Payments or an invoice appear here." />
+        }
+        else
+        {
+            <div class="list-meta"><span>@Model.Items.Count refund@(Model.Items.Count == 1 ? "" : "s")</span></div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Requested</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="num">Amount</th>
+                            <th scope="col">Reason</th>
+                            <th scope="col">Payment</th>
+                            <th scope="col">Invoice</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var row in Model.Items)
+                    {
+                        <tr>
+                            <td class="nowrap" title="@row.RequestedUtc.ToString("u")">@UiFormat.RelativeTime(row.RequestedUtc)</td>
+                            <td><ui-status value="@row.Status" /></td>
+                            <td class="num">@UiFormat.Money(row.AmountMinor, row.Currency)</td>
+                            <td><span class="clamp-2">@row.Reason</span></td>
+                            <td class="mono">@row.PaymentId.ToString("N")[..8]</td>
+                            <td>
+                                @if (row.InvoiceId is Guid invoiceId)
+                                {
+                                    <a class="mono" asp-page="/Finance/Invoices/Details" asp-route-id="@invoiceId">@invoiceId.ToString("N")[..8]</a>
+                                }
+                                else
+                                {
+                                    <span class="subtle">—</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
     </div>
 }

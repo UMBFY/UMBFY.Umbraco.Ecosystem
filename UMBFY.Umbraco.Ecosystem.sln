@@ -123,6 +123,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.StarterKit.Ar
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.StarterKit.Umbraco17.Tests", "src\Extensions\StarterKit\tests\UMBFY.Umbraco.StarterKit.Umbraco17.Tests\UMBFY.Umbraco.StarterKit.Umbraco17.Tests.csproj", "{A47C75DF-BA57-42F4-B1A7-3384A732C321}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Ecosystem.Ui", "src\Ecosystem\UMBFY.Ecosystem.Ui\UMBFY.Ecosystem.Ui.csproj", "{92E24ECA-F775-4E40-B504-B063C1F587AD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -589,6 +591,18 @@ Global
 		{A47C75DF-BA57-42F4-B1A7-3384A732C321}.Release|x64.Build.0 = Release|Any CPU
 		{A47C75DF-BA57-42F4-B1A7-3384A732C321}.Release|x86.ActiveCfg = Release|Any CPU
 		{A47C75DF-BA57-42F4-B1A7-3384A732C321}.Release|x86.Build.0 = Release|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Debug|x64.Build.0 = Debug|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Debug|x86.Build.0 = Debug|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Release|x64.ActiveCfg = Release|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Release|x64.Build.0 = Release|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Release|x86.ActiveCfg = Release|Any CPU
+		{92E24ECA-F775-4E40-B504-B063C1F587AD}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -648,5 +662,6 @@ Global
 		{E6CFBEEA-252F-4865-A7C9-CD89F3533BD2} = {50650798-38FE-45FF-3DEE-483BB8CFB228}
 		{20FC7439-3D75-4286-9E2C-9D18EBB05FE1} = {50650798-38FE-45FF-3DEE-483BB8CFB228}
 		{A47C75DF-BA57-42F4-B1A7-3384A732C321} = {50650798-38FE-45FF-3DEE-483BB8CFB228}
+		{92E24ECA-F775-4E40-B504-B063C1F587AD} = {9DC2CAAD-1FCE-1D51-10FC-32E32E030E4E}
 	EndGlobalSection
 EndGlobal

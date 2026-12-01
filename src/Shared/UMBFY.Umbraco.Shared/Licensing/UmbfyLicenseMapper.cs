@@ -30,6 +30,10 @@ public static class UmbfyLicenseMapper
             PackageId = packageId,
             State = state,
             IsUsable = usable,
+            // UmbfyLicenseInfo has carried a LicenseId all along and nothing ever set it, so the
+            // Licensing panel showed "License id —" for every portal-licensed site. It is the value a
+            // customer quotes in a support ticket, and the one an operator matches against Admin.
+            LicenseId = license.LicenseId == Guid.Empty ? null : license.LicenseId.ToString("D"),
             ValidUntil = license.ValidToUtc,
             Reason = BuildReason(state, license.HumanStatus, license.ValidToUtc),
             LastValidatedUtc = lastValidatedUtc ?? utcNow,

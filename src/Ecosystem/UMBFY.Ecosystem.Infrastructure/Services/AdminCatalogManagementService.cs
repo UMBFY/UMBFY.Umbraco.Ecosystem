@@ -66,6 +66,34 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         }).ToList();
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AdminCatalogPackageDto>> ListCatalogPackagesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        List<CatalogPackage> packages = await _db.CatalogPackages.AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        HashSet<string> licensed = (await _db.Products.AsNoTracking()
+                .Where(x => x.PackageId != null)
+                .Select(x => x.PackageId!)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // Ordered after loading so SQLite and SQL Server agree on it.
+        return packages
+            .OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(x => new AdminCatalogPackageDto
+            {
+                PackageId = x.PackageId,
+                Name = x.Name,
+                LatestStableVersion = x.LatestStableVersion,
+                HasProduct = licensed.Contains(x.PackageId),
+            })
+            .ToList();
+    }
+
     public async Task<AdminProductDetailDto?> GetProductAsync(
         Guid productId,
         CancellationToken cancellationToken = default)
@@ -92,6 +120,169 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
             .ConfigureAwait(false);
 
         return MapProductDetail(product, plans, priceCounts);
+    }
+
+    /// <summary>
+    /// Creates an active product, an active plan and, unless the plan is invoiced or internal, a
+    /// draft price, in one unit of work.
+    /// </summary>
+    /// <remarks>
+    /// The per-step methods each enforce an ordering rule — a plan cannot activate before its
+    /// product, a paid plan cannot activate without a usable price — which an operator working
+    /// through the screens discovers one error at a time. Here the whole shape is known up front, so
+    /// the rules are checked before anything is written and the three rows are saved together: a
+    /// failure leaves no half-built product behind, which chaining the individual calls cannot
+    /// promise.
+    ///
+    /// The price is deliberately left Draft. Publishing pushes it to the payment provider, and on a
+    /// platform with no live provider that is the step that fails — yet nothing about licensing needs
+    /// it, so it is not part of getting a plan ready to grant.
+    /// </remarks>
+    public async Task<AdminQuickSetupResultDto> QuickSetupProductAsync(
+        Guid operatorId,
+        string operatorEmail,
+        AdminQuickSetupProductRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        string productName = RequireName(request.ProductName);
+        string planName = RequireName(request.PlanName);
+        string productCode = Slug(productName, nameof(request.ProductName));
+        string planCode = Slug(planName, nameof(request.PlanName));
+
+        if (request.InstallationLimit < 1)
+        {
+            throw new ArgumentException("A plan must cover at least one installation.");
+        }
+
+        if (request.TrialDays < 0)
+        {
+            throw new ArgumentException("Trial days must be zero or greater.");
+        }
+
+        if (await _db.Products
+                .AnyAsync(x => x.Code == productCode || x.Sku == productCode, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw new InvalidOperationException(
+                $"A product already exists with the code '{productCode}', derived from this name. "
+                    + "Choose a different product name, or add the plan to the existing product.");
+        }
+
+        // Interval decides the billing type: a recurring charge is a subscription, a one-off is a
+        // perpetual purchase. An invoiced plan is a subscription that no provider ever sees.
+        BillingInterval interval = BillingInterval.None;
+        long amountMinor = 0;
+        string currency = string.Empty;
+        if (!request.InvoicedOrInternal)
+        {
+            if (request.AmountMinor <= 0)
+            {
+                throw new ArgumentException(
+                    "A priced plan needs an amount above zero. For a plan with no price, choose "
+                        + "invoiced or internal instead.");
+            }
+
+            currency = RequireName(request.Currency).ToUpperInvariant();
+            amountMinor = request.AmountMinor;
+            Money.Validate(currency, amountMinor);
+            interval = ParseBillingInterval(request.BillingInterval, allowNone: true);
+        }
+
+        BillingType billingType = request.InvoicedOrInternal || interval != BillingInterval.None
+            ? BillingType.Subscription
+            : BillingType.PerpetualPurchase;
+
+        // Restricting to selected features is validated against the package's own catalogue, so a
+        // typo cannot produce a plan that grants nothing. An empty list licenses the whole package.
+        string? capabilitiesJson = request.Capabilities is { Count: > 0 }
+            ? SerializeCapabilities(request.Capabilities, PackageCapabilityCatalog.For(TrimOrNull(request.PackageId)))
+            : null;
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var product = new Product
+        {
+            Id = Guid.NewGuid(),
+            Code = productCode,
+            Sku = productCode,
+            Name = productName,
+            Description = TrimOrNull(request.Description),
+            PackageId = TrimOrNull(request.PackageId),
+            SortOrder = 0,
+            Status = ProductCatalogStatus.Active,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        };
+
+        var plan = new ProductPlan
+        {
+            Id = Guid.NewGuid(),
+            ProductId = product.Id,
+            Code = planCode,
+            Name = planName,
+            Description = null,
+            BillingType = billingType,
+            BillingInterval = interval,
+            TrialDays = request.TrialDays,
+            InstallationLimit = request.InstallationLimit,
+            EntitlementType = planCode,
+            CapabilitiesJson = capabilitiesJson,
+            // An invoiced or internal plan is provisioned by an operator, which is also what lets it
+            // be active with no price at all.
+            RequiresManualProvisioning = request.InvoicedOrInternal,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+        };
+        plan.ApplyStatus(ProductPlanStatus.Active);
+
+        ProductPrice? price = null;
+        if (!request.InvoicedOrInternal)
+        {
+            price = new ProductPrice
+            {
+                Id = Guid.NewGuid(),
+                PlanId = plan.Id,
+                Currency = currency,
+                AmountMinor = amountMinor,
+                BillingInterval = interval,
+                Status = ProductPriceStatus.Draft,
+                EffectiveFromUtc = now,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+            };
+        }
+
+        _db.Products.Add(product);
+        _db.ProductPlans.Add(plan);
+        if (price is not null)
+        {
+            _db.ProductPrices.Add(price);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        await AuditAsync(
+                operatorId,
+                operatorEmail,
+                "CatalogQuickSetup",
+                "Product",
+                product.Id,
+                AdminAuditOutcome.Succeeded,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return new AdminQuickSetupResultDto
+        {
+            ProductId = product.Id,
+            PlanId = plan.Id,
+            PriceId = price?.Id,
+            ProductName = product.Name,
+            PlanName = plan.Name,
+            InstallationLimit = plan.InstallationLimit,
+            ReadyToGrant = true,
+            NeedsPricePublishedToSellOnline = price is not null,
+        };
     }
 
     public async Task<AdminProductDetailDto> CreateProductAsync(
@@ -1248,6 +1439,37 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         }
 
         return code;
+    }
+
+    /// <summary>
+    /// A code derived from a display name, so the operator is never asked for one. Stricter than
+    /// <see cref="NormalizeCode"/>, which only lowercases and replaces spaces: a name may hold dots,
+    /// ampersands or punctuation that have no business in a code.
+    /// </summary>
+    private static string Slug(string value, string field)
+    {
+        var builder = new System.Text.StringBuilder(value.Length);
+        foreach (char c in value.Trim().ToLowerInvariant())
+        {
+            if (char.IsAsciiLetterOrDigit(c))
+            {
+                builder.Append(c);
+            }
+            else if (builder.Length > 0 && builder[^1] != '-')
+            {
+                builder.Append('-');
+            }
+        }
+
+        string slug = builder.ToString().Trim('-');
+        if (slug.Length is < 2 or > 64)
+        {
+            throw new ArgumentException(
+                $"'{value}' does not give a usable code. Use at least two letters or digits.",
+                field);
+        }
+
+        return slug;
     }
 
     private static string RequireName(string? value)

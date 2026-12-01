@@ -840,6 +840,11 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                                   : nothing}
                                 ${this._approval.status === "Pending"
                                   ? html`
+                                      ${this._approval.selfApprovalAllowed
+                                        ? nothing
+                                        : html`<p class="readonly">
+                                            ${this.localize.term("environmentManager_approvalSelfNotAllowed")}
+                                          </p>`}
                                       ${this._approval.destructiveAcknowledgementRequired
                                         ? html`<label>
                                             <input

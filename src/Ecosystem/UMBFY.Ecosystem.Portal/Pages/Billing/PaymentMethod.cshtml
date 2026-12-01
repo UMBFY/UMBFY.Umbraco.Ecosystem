@@ -6,25 +6,27 @@
 
 <div class="page-header">
     <div>
-        <h1>Payment method</h1>
-        <p>Update your card using the provider-hosted secure flow.</p>
+        <h1>Billing</h1>
+        <p>Update your card using the payment provider's secure page.</p>
     </div>
-    <a class="btn btn-secondary btn-sm" asp-page="/Billing/Index">Overview</a>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(Model.Banner))
-{
-    <div class="panel attention-panel"><p class="healthy-copy">@Model.Banner</p></div>
-}
+<partial name="_BillingTabs" model="@("/Billing/PaymentMethod")" />
+
+<ui-alert tone="success" message="@Model.Banner" />
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 
-<div class="panel">
-    <p>Card details are never collected or stored by UMBFY. You will be redirected to the payment provider.</p>
-    <form method="post">
-        @Html.AntiForgeryToken()
-        <button type="submit" class="btn btn-primary">Update payment method</button>
-    </form>
+<div class="hero-card form-narrow-lg">
+    <span class="hero-icon"><ui-icon name="shield-check" /></span>
+    <div class="hero-body">
+        <h2>Update payment method</h2>
+        <p>Card details are never collected or stored by UMBFY. You will be taken to the payment provider to make the change, then brought back here.</p>
+        <form method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-primary">Continue to secure page <ui-icon name="external-link" /></button>
+        </form>
+    </div>
 </div>

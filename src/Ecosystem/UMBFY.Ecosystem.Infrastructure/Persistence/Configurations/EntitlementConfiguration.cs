@@ -14,5 +14,8 @@ public sealed class EntitlementConfiguration : IEntityTypeConfiguration<Entitlem
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
         builder.HasIndex(x => new { x.OrganizationId, x.SourceType, x.SourceId }).IsUnique();
         builder.HasIndex(x => new { x.OrganizationId, x.ProductId });
+
+        // Finding a bundle's parts, to show them together and to revoke them with the purchase.
+        builder.HasIndex(x => x.ParentEntitlementId);
     }
 }
