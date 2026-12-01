@@ -62,6 +62,36 @@ public sealed class GovernanceEvaluatorTests
     }
 
     [Fact]
+    public void SelfApproval_IsAllowedWhenTheSiteConfiguresIt()
+    {
+        // A site with one operator could never approve anything it requested: the default forbids it
+        // and nothing supplied another policy, so the request simply sat there for ever. The rule is
+        // right for a team, which is why it stays the default, but it has to be possible to opt out.
+        var soloPolicy = new ApprovalPolicy(
+            ApprovalPolicyVersion.CurrentLabel,
+            requesterCanApproveOwnPlan: true);
+        var evaluator = new ApprovalPolicyEvaluator(soloPolicy);
+        var governance = new GovernanceEvaluator(evaluator);
+        var factory = new ApprovalRequestFactory(evaluator);
+
+        PromotionPlan plan = Plan(Snap([Doc(Guid.Parse("dddddddd-dddd-4ddd-8ddd-dddddddd0801"), "D", "d")]), Snap([]));
+        ApprovalRequest request = factory.Create(plan, "alice");
+
+        GovernanceEvaluation evaluation = governance.EvaluateDecision(
+            plan,
+            request,
+            Fresh(plan),
+            PassedPreflight(plan),
+            "alice",
+            destructiveAcknowledged: false,
+            criticalRiskAcknowledged: false,
+            DateTimeOffset.UtcNow);
+
+        Assert.True(evaluation.CanApprove);
+        Assert.DoesNotContain("SelfApprovalNotAllowed", evaluation.Reasons);
+    }
+
+    [Fact]
     public void DestructiveAcknowledgement_Required()
     {
         Guid seo = Guid.Parse("dddddddd-dddd-4ddd-8ddd-dddddddd0801");

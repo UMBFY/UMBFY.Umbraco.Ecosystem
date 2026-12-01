@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <RootNamespace>UMBFY.Ecosystem.Ui</RootNamespace>
+    <AssemblyName>UMBFY.Ecosystem.Ui</AssemblyName>
+    <Description>Shared UMBFY design system for the customer Portal and operator Admin: tokens, components, icons and shell behaviour, served as static web assets under /_content/UMBFY.Ecosystem.Ui/.</Description>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

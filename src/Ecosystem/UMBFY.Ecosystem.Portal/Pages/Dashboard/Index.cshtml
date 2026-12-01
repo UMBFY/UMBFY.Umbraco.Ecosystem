@@ -1,173 +1,242 @@
 @page "/dashboard"
 @model UMBFY.Ecosystem.Portal.Pages.Dashboard.IndexModel
+@inject PortalSession PortalSession
 @{
     ViewData["Title"] = "Dashboard";
+    string firstName = (PortalSession.DisplayName ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
 }
 
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Dashboard is null)
 {
-    <div>@await Html.PartialAsync("_LoadingState")</div>
+    <partial name="_LoadingState" />
 }
 else
 {
     var d = Model.Dashboard;
+    var m = d.Metrics;
+    bool licensesNeedAttention = m.LicenseHealth is not ("Healthy" or "None" or "");
+    (string heroTone, string heroIcon) = Model.NextActionKind switch
+    {
+        "Payment" => ("tone-warn", "credit-card"),
+        "Connect" => (string.Empty, "plug"),
+        "Activate" => (string.Empty, "key"),
+        _ => ("tone-ok", "circle-check"),
+    };
+
     <div class="page-header">
         <div>
-            <p class="eyebrow">Organization</p>
-            <h1>@d.OrganizationName</h1>
+            <p class="eyebrow">@d.OrganizationName</p>
+            <h1>@(string.IsNullOrEmpty(firstName) ? "Welcome back" : $"Welcome back, {firstName}")</h1>
             <p class="lede">
-                @d.Metrics.InstallationCount installation@(d.Metrics.InstallationCount == 1 ? "" : "s")
-                | @d.Metrics.ActivePackageCount active package@(d.Metrics.ActivePackageCount == 1 ? "" : "s")
-                | Licenses: @d.Metrics.LicenseHealth.Replace("ExpiringSoon", "Expiring soon")
+                @m.InstallationCount installation@(m.InstallationCount == 1 ? "" : "s")
+                · @m.ActivePackageCount active package@(m.ActivePackageCount == 1 ? "" : "s")
+                · @(m.LicenseHealth switch
+                {
+                    null or "" or "None" => "no licenses yet",
+                    "Healthy" => "licenses healthy",
+                    _ => "licenses " + UiFormat.Humanize(m.LicenseHealth).ToLowerInvariant(),
+                })
             </p>
         </div>
-        <div>
-            <div>@await Html.PartialAsync("_StatusBadge", d.HealthStatus)</div>
+        <div class="page-actions">
+            <partial name="_StatusBadge" model="d.HealthStatus" />
+            <a class="btn btn-secondary" asp-page="/Support/New"><ui-icon name="message" />New support request</a>
         </div>
     </div>
-
-    @if (!string.IsNullOrWhiteSpace(Model.NextActionTitle))
-    {
-        <div class="panel attention-panel" aria-labelledby="next-action-heading">
-            <h2 id="next-action-heading">Next step</h2>
-            <p><strong>@Model.NextActionTitle</strong></p>
-            <p class="healthy-copy">@Model.NextActionDescription</p>
-            @if (!string.IsNullOrWhiteSpace(Model.NextActionHref))
-            {
-                <p><a class="btn btn-primary btn-sm" href="@Model.NextActionHref">Continue</a></p>
-            }
-        </div>
-    }
-
-    <div class="panel attention-panel" aria-labelledby="attention-heading">
-        <h2 id="attention-heading">Needs attention</h2>
-        @if (d.HealthStatus == "Healthy" || d.AttentionItems.Count == 0)
-        {
-            <p class="healthy-copy">Everything looks healthy.</p>
-        }
-        else
-        {
-            <ul class="attention-list">
-                @foreach (var item in d.AttentionItems)
-                {
-                    <li class="attention-item severity-@item.Severity.ToLowerInvariant()">
-                        <span class="attention-mark" aria-hidden="true">⚠</span>
-                        <span>
-                            <span class="visually-hidden">@item.Severity:</span>
-                            @item.Message
-                        </span>
-                    </li>
-                }
-            </ul>
-        }
-    </div>
-
-    @if (d.Onboarding is not null && !d.Onboarding.IsComplete)
-    {
-        <div class="panel" aria-labelledby="onboarding-heading">
-            <div class="panel-head">
-                <h2 id="onboarding-heading">Get started</h2>
-                <span class="muted">@d.Onboarding.CompletedCount / @d.Onboarding.TotalCount</span>
-            </div>
-            <ul class="attention-list">
-                @foreach (var step in d.Onboarding.Steps)
-                {
-                    <li class="attention-item">
-                        <span class="attention-mark" aria-hidden="true">@(step.Completed ? "✓" : "○")</span>
-                        <span>
-                            <strong>@step.Title</strong>
-                            <span class="muted"> — @step.Description</span>
-                            @if (!step.Completed && !string.IsNullOrWhiteSpace(step.Href))
-                            {
-                                <a href="@step.Href">Continue</a>
-                            }
-                        </span>
-                    </li>
-                }
-            </ul>
-        </div>
-    }
 
     <div class="metric-grid" aria-label="Account metrics">
-        <article class="metric-card"><p class="label">Active subscriptions</p><p class="metric-value">@d.Metrics.ActiveSubscriptionCount</p></article>
-        <article class="metric-card"><p class="label">Active licenses</p><p class="metric-value">@d.Metrics.ActiveLicenseCount</p></article>
-        <article class="metric-card"><p class="label">Trials ending soon</p><p class="metric-value">@d.Metrics.TrialsEndingSoonCount</p></article>
-        <article class="metric-card"><p class="label">Payment attention</p><p class="metric-value">@d.Metrics.PaymentAttentionCount</p></article>
+        <a class="metric-card" asp-page="/Installations/Index">
+            <div class="metric-top"><span class="metric-label">Installations</span><span class="metric-icon"><ui-icon name="server" /></span></div>
+            <p class="metric-value">@m.InstallationCount</p>
+            <p class="metric-hint">@m.ActiveInstallationCount active</p>
+        </a>
+        <a class="metric-card @(licensesNeedAttention ? "is-attention" : null)" asp-page="/Licenses/Index">
+            <div class="metric-top"><span class="metric-label">Active licenses</span><span class="metric-icon @(licensesNeedAttention ? "tone-warn" : null)"><ui-icon name="key" /></span></div>
+            <p class="metric-value">@m.ActiveLicenseCount</p>
+            <p class="metric-hint">@(licensesNeedAttention ? "Some licenses need attention" : "All licenses healthy")</p>
+        </a>
+        <a class="metric-card @(m.TrialsEndingSoonCount > 0 ? "is-attention" : null)" asp-page="/Subscriptions/Index">
+            <div class="metric-top"><span class="metric-label">Active subscriptions</span><span class="metric-icon @(m.TrialsEndingSoonCount > 0 ? "tone-warn" : null)"><ui-icon name="repeat" /></span></div>
+            <p class="metric-value">@m.ActiveSubscriptionCount</p>
+            <p class="metric-hint">@(m.TrialsEndingSoonCount > 0 ? $"{m.TrialsEndingSoonCount} trial{(m.TrialsEndingSoonCount == 1 ? "" : "s")} ending soon" : "No trials ending soon")</p>
+        </a>
+        <a class="metric-card @(m.PaymentAttentionCount > 0 ? "is-attention" : null)" asp-page="/Billing/Index">
+            <div class="metric-top"><span class="metric-label">Payment attention</span><span class="metric-icon @(m.PaymentAttentionCount > 0 ? "tone-danger" : null)"><ui-icon name="credit-card" /></span></div>
+            <p class="metric-value">@m.PaymentAttentionCount</p>
+            <p class="metric-hint">@(m.PaymentAttentionCount > 0 ? "Needs action in Billing" : "Payments are up to date")</p>
+        </a>
     </div>
 
-    <div class="panel" aria-labelledby="installations-heading">
-        <div class="panel-head">
-            <h2 id="installations-heading">Installations</h2>
-            <a asp-page="/Installations/Index">View all</a>
-        </div>
-        @if (d.Installations.Count == 0)
-        {
-            <div class="state-panel state-empty">
-        <h2>No installations yet</h2>
-        <p>Connect an Umbraco installation using the UMBFY Hub to manage licenses, packages and support here.</p>
-    </div>
-        }
-        else
-        {
-            <div class="card-grid">
-                @foreach (var inst in d.Installations.Take(4))
+    <div class="dash-grid">
+        <div>
+            @if (!string.IsNullOrWhiteSpace(Model.NextActionTitle))
+            {
+                <section class="hero-card @heroTone" aria-labelledby="next-action-heading">
+                    <span class="hero-icon"><ui-icon name="@heroIcon" /></span>
+                    <div class="hero-body">
+                        <p class="hero-kicker">Next step</p>
+                        <h2 id="next-action-heading">@Model.NextActionTitle</h2>
+                        <p>@Model.NextActionDescription</p>
+                        @if (!string.IsNullOrWhiteSpace(Model.NextActionHref))
+                        {
+                            <a class="btn btn-primary" href="@Model.NextActionHref">Continue<ui-icon name="arrow-right" /></a>
+                        }
+                    </div>
+                </section>
+            }
+
+            <section class="panel" aria-labelledby="installations-heading">
+                <div class="panel-head">
+                    <h2 id="installations-heading">Installations</h2>
+                    <a asp-page="/Installations/Index">View all</a>
+                </div>
+                @if (d.Installations.Count == 0)
                 {
-                    <article class="soft-card">
-                        <h3>@PortalDisplay.InstallationTitle(inst.DisplayName, inst.Domain, inst.Id)</h3>
-                        <p class="muted">@(inst.Domain ?? "No domain reported")</p>
-                        <p>
-                            @PortalDisplay.EnvironmentLabel(inst.Environment)
-                            | @(string.IsNullOrWhiteSpace(inst.UmbracoVersion) ? "Umbraco unknown" : $"Umbraco {inst.UmbracoVersion}")
-                            | @inst.Packages.Count package@(inst.Packages.Count == 1 ? "" : "s")
-                        </p>
-                        <p class="muted">Last seen: @PortalDisplay.RelativeTime(inst.LastSeenUtc)</p>
-                        <a class="btn btn-secondary btn-sm" asp-page="/Installations/Details" asp-route-id="@inst.Id">View installation</a>
-                    </article>
+                    <ui-empty icon="server" title="No installations yet" message="Install UMBFY Hub on an Umbraco site to manage its licenses, packages and support here." level="3">
+                        <a class="btn btn-primary btn-sm" asp-page="/Installations/Index"><ui-icon name="plug" />Connect a site</a>
+                    </ui-empty>
                 }
-            </div>
-        }
-    </div>
+                else
+                {
+                    <div class="card-grid">
+                        @foreach (var inst in d.Installations.Take(4))
+                        {
+                            <a class="soft-card" asp-page="/Installations/Details" asp-route-id="@inst.Id">
+                                <div class="metric-top">
+                                    <h3>@PortalDisplay.InstallationTitle(inst.DisplayName, inst.Domain, inst.Id)</h3>
+                                    <partial name="_StatusBadge" model="PortalDisplay.EnvironmentLabel(inst.Environment)" />
+                                </div>
+                                <p class="muted">@(inst.Domain ?? "No domain reported")</p>
+                                <p class="subtle">
+                                    @(string.IsNullOrWhiteSpace(inst.UmbracoVersion) ? "Umbraco version unknown" : $"Umbraco {inst.UmbracoVersion}")
+                                    · @inst.Packages.Count package@(inst.Packages.Count == 1 ? "" : "s")
+                                    · Seen @PortalDisplay.RelativeTime(inst.LastSeenUtc).ToLowerInvariant()
+                                </p>
+                            </a>
+                        }
+                    </div>
+                }
+            </section>
 
-    <div class="panel" aria-labelledby="support-heading">
-        <div class="panel-head">
-            <h2 id="support-heading">Recent support</h2>
-            <a asp-page="/Support/Index">View all</a>
+            <section class="panel @(d.RecentSupport.Count > 0 ? "panel-flush" : null)" aria-labelledby="support-heading">
+                <div class="panel-head">
+                    <h2 id="support-heading">Recent support</h2>
+                    <a asp-page="/Support/Index">View all</a>
+                </div>
+                @if (d.RecentSupport.Count == 0)
+                {
+                    <ui-empty icon="life-buoy" title="No support activity yet" message="Report an issue or send feedback whenever you need help." level="3">
+                        <a class="btn btn-secondary btn-sm" asp-page="/Support/New"><ui-icon name="plus" />New request</a>
+                    </ui-empty>
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Title</th>
+                                    <th scope="col">Package</th>
+                                    <th scope="col">Type</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Updated</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var s in d.RecentSupport.Take(5))
+                            {
+                                <tr>
+                                    <td><a asp-page="/Support/Details" asp-route-id="@s.Id">@s.Title</a></td>
+                                    <td class="muted">@(s.PackageId ?? "—")</td>
+                                    <td>@s.Type</td>
+                                    <td><partial name="_StatusBadge" model="PortalDisplay.SupportStatusLabel(s.Status)" /></td>
+                                    <td class="muted nowrap">@PortalDisplay.RelativeTime(s.UpdatedUtc)</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
         </div>
-        @if (d.RecentSupport.Count == 0)
-        {
-            <div>@await Html.PartialAsync("_EmptyState", ("No support activity yet", "Report an issue or send feedback when you need help."))</div>
-        }
-        else
-        {
-            <div class="table-wrap">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Title</th>
-                            <th scope="col">Package</th>
-                            <th scope="col">Type</th>
-                            <th scope="col">Status</th>
-                            <th scope="col">Updated</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    @foreach (var s in d.RecentSupport.Take(5))
-                    {
-                        <tr>
-                            <td><a asp-page="/Support/Details" asp-route-id="@s.Id">@s.Title</a></td>
-                            <td>@(s.PackageId ?? "-")</td>
-                            <td>@s.Type</td>
-                            <td>@await Html.PartialAsync("_StatusBadge", @PortalDisplay.SupportStatusLabel(s.Status))</td>
-                            <td>@PortalDisplay.RelativeTime(s.UpdatedUtc)</td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
-        }
+
+        <div>
+            <section class="panel" aria-labelledby="attention-heading">
+                <div class="panel-head"><h2 id="attention-heading">Needs attention</h2></div>
+                @if (d.HealthStatus == "Healthy" || d.AttentionItems.Count == 0)
+                {
+                    <p class="all-clear"><ui-icon name="circle-check" />Everything looks healthy.</p>
+                }
+                else
+                {
+                    <ul class="attention-list">
+                        @foreach (var item in d.AttentionItems)
+                        {
+                            string severity = item.Severity.ToLowerInvariant();
+                            <li class="attention-item severity-@severity">
+                                <span class="attention-mark"><ui-icon name="@(severity is "critical" or "high" or "error" ? "alert-circle" : "alert-triangle")" /></span>
+                                <span><span class="visually-hidden">@item.Severity:</span>@item.Message</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            @if (d.Onboarding is not null && !d.Onboarding.IsComplete)
+            {
+                int percent = d.Onboarding.TotalCount == 0 ? 0 : d.Onboarding.CompletedCount * 100 / d.Onboarding.TotalCount;
+                <section class="panel" aria-labelledby="onboarding-heading">
+                    <div class="panel-head">
+                        <h2 id="onboarding-heading">Get started</h2>
+                        <span class="subtle">@d.Onboarding.CompletedCount of @d.Onboarding.TotalCount done</span>
+                    </div>
+                    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@percent" aria-label="Setup progress"><span style="width:@percent%"></span></div>
+                    <ol class="steps">
+                        @foreach (var step in d.Onboarding.Steps)
+                        {
+                            <li class="step @(step.Completed ? "is-done" : null)">
+                                <span class="step-mark"><ui-icon name="@(step.Completed ? "circle-check" : "circle")" /></span>
+                                <span class="step-body">
+                                    <span class="step-title">@step.Title</span>
+                                    @if (!step.Completed)
+                                    {
+                                        <span class="step-desc">@step.Description</span>
+                                    }
+                                </span>
+                                @if (!step.Completed && !string.IsNullOrWhiteSpace(step.Href))
+                                {
+                                    <a class="step-link" href="@step.Href">Start</a>
+                                }
+                            </li>
+                        }
+                    </ol>
+                </section>
+            }
+
+            <section class="panel" aria-labelledby="shortcuts-heading">
+                <div class="panel-head"><h2 id="shortcuts-heading">Shortcuts</h2></div>
+                <div class="quick-actions">
+                    <a class="quick-action" asp-page="/Products/Index">
+                        <span class="metric-icon"><ui-icon name="store" /></span>
+                        <span class="quick-action-text"><strong>Browse products</strong><span>Plans, trials and features</span></span>
+                        <ui-icon name="chevron-right" />
+                    </a>
+                    <a class="quick-action" asp-page="/Licenses/Index">
+                        <span class="metric-icon"><ui-icon name="key" /></span>
+                        <span class="quick-action-text"><strong>Assign a license</strong><span>Put plan capacity on a site</span></span>
+                        <ui-icon name="chevron-right" />
+                    </a>
+                    <a class="quick-action" asp-page="/Billing/Index">
+                        <span class="metric-icon"><ui-icon name="credit-card" /></span>
+                        <span class="quick-action-text"><strong>Billing &amp; invoices</strong><span>Payment method and history</span></span>
+                        <ui-icon name="chevron-right" />
+                    </a>
+                </div>
+            </section>
+        </div>
     </div>
 }

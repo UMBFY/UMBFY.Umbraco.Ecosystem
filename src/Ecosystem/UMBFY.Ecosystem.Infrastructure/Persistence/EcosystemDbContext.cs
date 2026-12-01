@@ -31,6 +31,8 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<ProductPlan> ProductPlans => Set<ProductPlan>();
 
+    public DbSet<PlanBundleItem> PlanBundleItems => Set<PlanBundleItem>();
+
     public DbSet<ProductPrice> ProductPrices => Set<ProductPrice>();
 
     public DbSet<PaymentProviderCatalogMapping> PaymentProviderCatalogMappings => Set<PaymentProviderCatalogMapping>();

@@ -2305,6 +2305,9 @@
           "UMBFY.Ecosystem.Domain": "[1.0.0, )"
         }
       },
+      "umbfy.ecosystem.ui": {
+        "type": "Project"
+      },
       "umbfy.umbraco.collaboration": {
         "type": "Project",
         "dependencies": {

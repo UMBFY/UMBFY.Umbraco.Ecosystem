@@ -16,6 +16,14 @@ public static class PackageCapabilityCatalog
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly Lazy<IReadOnlyDictionary<string, IReadOnlyList<AdminCapabilityOptionDto>>> Catalogs = new(Load);
 
+    /// <summary>
+    /// The package ids that ship a catalogue, in order. Only a product whose package id appears here
+    /// can back an offline licence key, so the operator UI names them rather than leaving someone to
+    /// guess why their plan is not offered.
+    /// </summary>
+    public static IReadOnlyList<string> PackageIds =>
+        Catalogs.Value.Keys.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+
     /// <summary>The features of a package, or an empty list for packages without a catalogue.</summary>
     public static IReadOnlyList<AdminCapabilityOptionDto> For(string? packageId) =>
         packageId is not null && Catalogs.Value.TryGetValue(packageId.Trim(), out IReadOnlyList<AdminCapabilityOptionDto>? catalog) ? catalog : [];

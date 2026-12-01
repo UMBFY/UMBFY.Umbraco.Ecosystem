@@ -127,6 +127,12 @@ public interface IAdminSupportOpsService
 {
     Task<AdminPagedResultDto<AdminSupportSummaryDto>> ListAsync(string? status, int skip, int take, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The operators a ticket can be given to, so assigning is a choice from a list rather than a
+    /// pasted identifier.
+    /// </summary>
+    Task<IReadOnlyList<AdminOperatorSummaryDto>> ListOperatorsAsync(CancellationToken cancellationToken = default);
+
     Task<AdminSupportDetailDto?> GetAsync(Guid submissionId, CancellationToken cancellationToken = default);
 
     Task SetStatusAsync(Guid operatorId, string operatorEmail, Guid submissionId, string status, CancellationToken cancellationToken = default);

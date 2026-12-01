@@ -4,188 +4,244 @@
     ViewData["Title"] = Model.Detail?.Summary.Name ?? "Organization";
 }
 
-<p><a asp-page="./Index">← Organizations</a></p>
+<a class="back-link" asp-page="./Index"><ui-icon name="arrow-left" /> Organizations</a>
 
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="error-banner">@Model.ErrorMessage</div>
+    <ui-alert tone="danger" message="@Model.ErrorMessage" />
 }
 else if (Model.Detail is null)
 {
-    <p class="muted">Not found.</p>
+    <ui-empty icon="building" title="Organization not found" />
 }
 else
 {
     var d = Model.Detail;
-    <div class="panel">
-        <h2>@d.Summary.Name</h2>
-        <p class="muted">Status @d.Summary.Status · Created @d.Summary.CreatedUtc.ToString("u")</p>
-        @if (!string.IsNullOrWhiteSpace(Model.Diagnosis))
-        {
-            <p class="diagnosis"><strong>Diagnosis:</strong> @Model.Diagnosis</p>
-            @if (Model.ShowOperationsRetryLink)
-            {
-                <p><a asp-page="/Operations/Index">Open Operations — retry outbox / reconciliation</a></p>
-            }
-        }
-        @if (d.Warnings.Count > 0)
-        {
-            <ul>
-                @foreach (var w in d.Warnings)
-                {
-                    <li class="severity-warning">@w</li>
-                }
-            </ul>
-        }
+    bool paymentAttention = d.Subscriptions.Any(s => s.Status is "PastDue" or "Suspended");
+
+    <div class="page-header">
+        <div>
+            <p class="eyebrow">Organization</p>
+            <h2 class="page-heading">@d.Summary.Name</h2>
+            <p>Created @d.Summary.CreatedUtc.ToString("d MMM yyyy")</p>
+        </div>
+        <div class="page-actions">
+            <ui-status value="@d.Summary.Status" />
+        </div>
     </div>
 
-    <div class="panel">
-        <h2>Commercial chain</h2>
-        <div class="two-col">
-            <section>
-                <h3>Organization</h3>
-                <p>@d.Summary.Name · @d.Summary.Status</p>
-                <p class="muted">Members @d.Summary.MemberCount · Installations @d.Summary.InstallationCount</p>
-                <p class="muted">Active subscriptions @d.Summary.ActiveSubscriptionCount · Active licenses @d.Summary.ActiveLicenseCount</p>
+    @if (!string.IsNullOrWhiteSpace(Model.Diagnosis))
+    {
+        <ui-alert tone="warning">
+            <p><strong>Diagnosis:</strong> @Model.Diagnosis</p>
+            @if (Model.ShowOperationsRetryLink)
+            {
+                <p><a asp-page="/Operations/Index">Open Operations to retry the outbox or reconciliation</a></p>
+            }
+        </ui-alert>
+    }
+    @if (paymentAttention)
+    {
+        <ui-alert tone="warning" message="Payment attention: one or more subscriptions are past due or suspended. Use Operations retries; do not set statuses manually." />
+    }
+    @foreach (var w in d.Warnings)
+    {
+        <ui-alert tone="warning" message="@w" />
+    }
+
+    <div class="metric-grid">
+        <div class="metric-card">
+            <div class="metric-top"><span class="metric-label">Members</span><span class="metric-icon"><ui-icon name="users" /></span></div>
+            <p class="metric-value">@d.Summary.MemberCount</p>
+        </div>
+        <div class="metric-card">
+            <div class="metric-top"><span class="metric-label">Installations</span><span class="metric-icon"><ui-icon name="server" /></span></div>
+            <p class="metric-value">@d.Summary.InstallationCount</p>
+        </div>
+        <div class="metric-card @(paymentAttention ? "is-attention" : null)">
+            <div class="metric-top"><span class="metric-label">Active subscriptions</span><span class="metric-icon @(paymentAttention ? "tone-warn" : null)"><ui-icon name="repeat" /></span></div>
+            <p class="metric-value">@d.Summary.ActiveSubscriptionCount</p>
+        </div>
+        <div class="metric-card">
+            <div class="metric-top"><span class="metric-label">Active licenses</span><span class="metric-icon"><ui-icon name="key" /></span></div>
+            <p class="metric-value">@d.Summary.ActiveLicenseCount</p>
+        </div>
+    </div>
+
+    <div class="dash-grid">
+        <div>
+            <section class="panel panel-flush" aria-labelledby="subs-heading">
+                <div class="panel-head"><h2 id="subs-heading">Subscriptions <span class="subtle">@d.Subscriptions.Count</span></h2></div>
+                @if (d.Subscriptions.Count == 0)
+                {
+                    <ui-empty icon="repeat" title="No subscriptions" level="3" compact="true" />
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th scope="col">Product</th><th scope="col">Plan</th><th scope="col">Status</th><th scope="col">Entitlement</th><th scope="col">Period end</th></tr></thead>
+                            <tbody>
+                            @foreach (var s in d.Subscriptions)
+                            {
+                                <tr>
+                                    <td>@(s.ProductName ?? "—")</td>
+                                    <td>@(s.PlanName ?? "—")</td>
+                                    <td><ui-status value="@s.Status" /></td>
+                                    <td>@if (s.EntitlementStatus is null) { <span class="subtle">—</span> } else { <ui-status value="@s.EntitlementStatus" /> }</td>
+                                    <td class="nowrap">@(s.CurrentPeriodEndUtc?.ToString("d MMM yyyy") ?? "—")</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
             </section>
-            <section>
-                <h3>Payment / onboarding</h3>
+
+            <section class="panel panel-flush" aria-labelledby="inst-heading">
+                <div class="panel-head"><h2 id="inst-heading">Installations <span class="subtle">@d.Installations.Count</span></h2></div>
+                @if (d.Installations.Count == 0)
+                {
+                    <ui-empty icon="server" title="No installations connected" level="3" compact="true" />
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th scope="col">Name</th><th scope="col">Environment</th><th scope="col">Status</th><th scope="col">Health</th><th scope="col">Last seen</th></tr></thead>
+                            <tbody>
+                            @foreach (var i in d.Installations)
+                            {
+                                <tr>
+                                    <td><a asp-page="/Installations/Details" asp-route-id="@i.Id">@(i.DisplayName ?? i.Domain ?? i.Id.ToString("D"))</a></td>
+                                    <td>@i.Environment</td>
+                                    <td><ui-status value="@i.Status" /></td>
+                                    <td><ui-status value="@i.Health" /></td>
+                                    <td class="nowrap" title="@i.LastSeenUtc?.ToString("u")">@UiFormat.RelativeTime(i.LastSeenUtc)</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            <section class="panel panel-flush" aria-labelledby="lic-heading">
+                <div class="panel-head"><h2 id="lic-heading">Licenses <span class="subtle">@d.Licenses.Count</span></h2></div>
+                @if (d.Licenses.Count == 0)
+                {
+                    <ui-empty icon="key" title="No licenses issued" level="3" compact="true" />
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead><tr><th scope="col">Product</th><th scope="col">Package</th><th scope="col">Status</th><th scope="col">Valid to</th><th scope="col">Installation</th></tr></thead>
+                            <tbody>
+                            @foreach (var l in d.Licenses)
+                            {
+                                <tr>
+                                    <td>@(l.ProductName ?? "—")</td>
+                                    <td class="mono">@(l.PackageId ?? "—")</td>
+                                    <td><ui-status value="@l.Status" /></td>
+                                    <td class="nowrap">@(l.ValidToUtc?.ToString("d MMM yyyy") ?? "—")</td>
+                                    <td>
+                                        @if (l.InstallationId is Guid installationId)
+                                        {
+                                            <a class="mono" asp-page="/Installations/Details" asp-route-id="@installationId">@installationId.ToString("D")[..8]</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="subtle">—</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
+
+        <aside>
+            <section class="panel" aria-labelledby="onboarding-heading">
+                <div class="panel-head"><h2 id="onboarding-heading">Onboarding</h2></div>
                 @if (d.Onboarding is not null)
                 {
                     var o = d.Onboarding;
-                    <ul class="checklist">
-                        <li>@(o.EmailVerified ? "✓" : "✗") Email verified</li>
-                        <li>@(o.OrganizationExists ? "✓" : "✗") Organization ready</li>
-                        <li>@(o.HasActiveEntitlement ? "✓" : "✗") Package / subscription active</li>
-                        <li>@(o.HasRegisteredInstallation ? "✓" : "✗") Installation connected</li>
-                        <li>@(o.HasAssignment ? "✓" : "✗") Entitlement assigned</li>
-                        <li>@(o.HasActiveLicense ? "✓" : "✗") License active</li>
+                    int percent = o.TotalCount == 0 ? 0 : (int)Math.Round(o.CompletedCount * 100.0 / o.TotalCount);
+                    <div class="usage-head">
+                        <span><strong>@o.CompletedCount</strong> of @o.TotalCount steps</span>
+                        @if (o.IsComplete)
+                        {
+                            <span class="status-badge status-ok">Done</span>
+                        }
+                    </div>
+                    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@percent" aria-label="Onboarding progress"><span style="width:@percent%"></span></div>
+                    <ul class="steps">
+                        @foreach (var (done, label) in new[]
+                        {
+                            (o.EmailVerified, "Email verified"),
+                            (o.OrganizationExists, "Organization ready"),
+                            (o.HasActiveEntitlement, "Package or subscription active"),
+                            (o.HasRegisteredInstallation, "Installation connected"),
+                            (o.HasAssignment, "Entitlement assigned"),
+                            (o.HasActiveLicense, "License active"),
+                        })
+                        {
+                            <li class="step @(done ? "is-done" : null)">
+                                <span class="step-mark" aria-hidden="true"><ui-icon name="@(done ? "circle-check" : "circle")" /></span>
+                                <span class="step-body"><span class="step-title">@label</span></span>
+                                <span class="visually-hidden">@(done ? "complete" : "not complete")</span>
+                            </li>
+                        }
                     </ul>
-                    <p class="muted">@o.CompletedCount / @o.TotalCount complete@(o.IsComplete ? " — done" : "")</p>
                 }
                 else
                 {
                     <p class="muted">Onboarding status unavailable.</p>
                 }
-                @if (d.Subscriptions.Any(s => s.Status is "PastDue" or "Suspended"))
+            </section>
+
+            <section class="panel panel-flush" aria-labelledby="members-heading">
+                <div class="panel-head"><h2 id="members-heading">Members <span class="subtle">@d.Members.Count</span></h2></div>
+                <ul class="stack-list panel-body">
+                    @foreach (var m in d.Members)
+                    {
+                        <li class="stack-item">
+                            <div class="person">
+                                <span class="ui-avatar" aria-hidden="true">@UiFormat.Initials(m.Email)</span>
+                                <span>
+                                    <span class="item-title">@m.Email</span>
+                                    <span class="item-meta">@m.Role</span>
+                                </span>
+                            </div>
+                            <ui-status value="@m.Status" />
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            <section class="panel" aria-labelledby="notes-heading">
+                <div class="panel-head"><h2 id="notes-heading">Internal notes</h2></div>
+                @if (d.InternalNotes.Count == 0)
                 {
-                    <p class="severity-warning">Payment attention: one or more subscriptions are past due or suspended. Use Operations retries — do not set statuses manually.</p>
+                    <p class="muted">No notes.</p>
+                }
+                else
+                {
+                    <ol class="timeline">
+                        @foreach (var n in d.InternalNotes)
+                        {
+                            <li>
+                                <div class="timeline-head"><span class="item-title">@n.AuthorEmail</span><span class="item-meta" title="@n.CreatedUtc.ToString("u")">@UiFormat.RelativeTime(n.CreatedUtc)</span></div>
+                                <p class="pre-wrap">@n.Body</p>
+                            </li>
+                        }
+                    </ol>
                 }
             </section>
-        </div>
-
-        <h3>Subscriptions (@d.Subscriptions.Count)</h3>
-        @if (d.Subscriptions.Count == 0)
-        {
-            <p class="muted">No subscriptions.</p>
-        }
-        else
-        {
-            <table class="data-table">
-                <thead><tr><th>Product</th><th>Plan</th><th>Status</th><th>Entitlement</th><th>Period end</th></tr></thead>
-                <tbody>
-                @foreach (var s in d.Subscriptions)
-                {
-                    <tr>
-                        <td>@(s.ProductName ?? "-")</td>
-                        <td>@(s.PlanName ?? "-")</td>
-                        <td>@s.Status</td>
-                        <td>@(s.EntitlementStatus ?? "-")</td>
-                        <td>@(s.CurrentPeriodEndUtc?.ToString("u") ?? "-")</td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        }
-
-        <h3>Installations (@d.Installations.Count)</h3>
-        @if (d.Installations.Count == 0)
-        {
-            <p class="muted">No installations connected.</p>
-        }
-        else
-        {
-            <table class="data-table">
-                <thead><tr><th>Name</th><th>Environment</th><th>Status</th><th>Health</th><th>Last seen</th></tr></thead>
-                <tbody>
-                @foreach (var i in d.Installations)
-                {
-                    <tr>
-                        <td><a asp-page="/Installations/Details" asp-route-id="@i.Id">@(i.DisplayName ?? i.Domain ?? i.Id.ToString("D"))</a></td>
-                        <td>@i.Environment</td>
-                        <td>@i.Status</td>
-                        <td>@i.Health</td>
-                        <td>@(i.LastSeenUtc?.ToString("u") ?? "Never")</td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        }
-
-        <h3>Licenses (@d.Licenses.Count)</h3>
-        @if (d.Licenses.Count == 0)
-        {
-            <p class="muted">No licenses issued.</p>
-        }
-        else
-        {
-            <table class="data-table">
-                <thead><tr><th>Product</th><th>Package</th><th>Status</th><th>Valid to</th><th>Installation</th></tr></thead>
-                <tbody>
-                @foreach (var l in d.Licenses)
-                {
-                    <tr>
-                        <td>@(l.ProductName ?? "-")</td>
-                        <td class="mono">@(l.PackageId ?? "-")</td>
-                        <td>@l.Status</td>
-                        <td>@(l.ValidToUtc?.ToString("u") ?? "-")</td>
-                        <td>@(l.InstallationId?.ToString("D") ?? "-")</td>
-                    </tr>
-                }
-                </tbody>
-            </table>
-        }
-    </div>
-
-    @if (d.Onboarding is not null)
-    {
-        var o = d.Onboarding;
-        <div class="panel">
-            <h2>Onboarding</h2>
-            <ul class="checklist">
-                <li>@(o.EmailVerified ? "✓" : "✗") Email verified</li>
-                <li>@(o.OrganizationExists ? "✓" : "✗") Organization ready</li>
-                <li>@(o.HasActiveEntitlement ? "✓" : "✗") Package / subscription active</li>
-                <li>@(o.HasRegisteredInstallation ? "✓" : "✗") Installation connected</li>
-                <li>@(o.HasAssignment ? "✓" : "✗") Entitlement assigned</li>
-                <li>@(o.HasActiveLicense ? "✓" : "✗") License active</li>
-            </ul>
-            <p class="muted">@o.CompletedCount / @o.TotalCount complete@(o.IsComplete ? " — done" : "")</p>
-        </div>
-    }
-    <div class="two-col">
-        <section class="panel">
-            <h2>Members (@d.Members.Count)</h2>
-            <table class="data-table">
-                <thead><tr><th>Email</th><th>Role</th><th>Status</th></tr></thead>
-                <tbody>
-                @foreach (var m in d.Members)
-                {
-                    <tr><td>@m.Email</td><td>@m.Role</td><td>@m.Status</td></tr>
-                }
-                </tbody>
-            </table>
-        </section>
-        <section class="panel">
-            <h2>Internal notes</h2>
-            @foreach (var n in d.InternalNotes)
-            {
-                <p><strong>@n.AuthorEmail</strong> <span class="muted mono">@n.CreatedUtc.ToString("u")</span><br />@n.Body</p>
-            }
-            @if (d.InternalNotes.Count == 0)
-            {
-                <p class="muted">No notes.</p>
-            }
-        </section>
+        </aside>
     </div>
 }

@@ -7,38 +7,39 @@
 <div class="page-header">
     <div>
         <h1>Products</h1>
-        <p>Browse UMBFY packages available for your organization.</p>
+        <p>UMBFY packages and plans available to your organization.</p>
     </div>
 </div>
 
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Products.Count == 0)
 {
-    <div class="state-panel state-empty">
-        <h2>No products available</h2>
-        <p>Active catalog products will appear here when published.</p>
-    </div>
+    <ui-empty icon="store" title="No products available" message="Published catalog products will appear here." />
 }
 else
 {
     <div class="card-grid">
         @foreach (var product in Model.Products)
         {
-            <article class="soft-card">
-                <h2>@product.Name</h2>
-                <p class="muted">@(product.Description ?? product.Code)</p>
-                @if (product.FromAmountMinorUnits is long amount && !string.IsNullOrWhiteSpace(product.FromCurrency))
-                {
-                    <p>
-                        From @PortalMoneyDisplay.Format(amount, product.FromCurrency)
-                        / @PortalMoneyDisplay.IntervalLabel(product.FromBillingInterval)
-                    </p>
-                }
-                <a class="btn btn-secondary btn-sm" asp-page="/Products/Details" asp-route-id="@product.Id">View plans</a>
-            </article>
+            <a class="soft-card product-card" asp-page="/Products/Details" asp-route-id="@product.Id">
+                <span class="metric-icon"><ui-icon name="package" /></span>
+                <h2 class="h5">@product.Name</h2>
+                <p class="muted clamp-2">@(product.Description ?? product.Code)</p>
+                <div class="product-foot">
+                    @if (product.FromAmountMinorUnits is long amount && !string.IsNullOrWhiteSpace(product.FromCurrency))
+                    {
+                        <span class="price-from">From <strong>@PortalMoneyDisplay.Format(amount, product.FromCurrency)</strong> / @PortalMoneyDisplay.IntervalLabel(product.FromBillingInterval)</span>
+                    }
+                    else
+                    {
+                        <span class="price-from">See plans</span>
+                    }
+                    <ui-icon name="arrow-right" />
+                </div>
+            </a>
         }
     </div>
 }
