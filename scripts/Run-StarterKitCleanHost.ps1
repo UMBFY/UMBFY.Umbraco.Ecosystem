@@ -130,65 +130,39 @@ else {
     }
 }
 
-# The host's configuration, applied only for the child process.
-#
-# This used to be written out as a bash script and run through /bin/bash after a `chmod +x`. None of
-# those three exist on Windows, so the clean-host validation could never run on the self-hosted
-# runner: it failed with "The term 'chmod' is not recognized" before Umbraco was ever started. It
-# went unseen because the job stopped at the test step, and then at packing, long before reaching
-# here. Setting the variables around the launch does the same job with no shell at all, so one code
-# path serves both platforms.
-$hostEnvironment = [ordered]@{
-    ASPNETCORE_ENVIRONMENT                                = 'Development'
-    ASPNETCORE_URLS                                       = $Urls
-    DOTNET_LAUNCH_PROFILE                                 = ''
-    ConnectionStrings__umbracoDbDSN                       = "Data Source=$dbFile;Cache=Shared;Foreign Keys=True;Pooling=True"
-    ConnectionStrings__umbracoDbDSN_ProviderName          = 'Microsoft.Data.Sqlite'
-    Umbraco__CMS__Unattended__InstallUnattended           = 'true'
-    Umbraco__CMS__Unattended__UpgradeUnattended           = 'true'
-    Umbraco__CMS__Global__InstallMissingDatabase          = 'true'
-    Umbraco__CMS__Unattended__UnattendedUserName          = $adminName
-    Umbraco__CMS__Unattended__UnattendedUserEmail         = $adminUser
-    Umbraco__CMS__Unattended__UnattendedUserPassword      = $adminPassword
-    Umbraco__CMS__Unattended__UnattendedTelemetryLevel    = 'Minimal'
-    Umbraco__CMS__WebRouting__UmbracoApplicationUrl       = "$($Urls.TrimEnd('/'))/"
-    UMBFY__StarterKit__ActiveThemeId                      = 'umbfy.theme.neutral'
-}
+# Isolate env mutations to this process launch via a wrapper script so the parent shell is untouched.
+$launcher = Join-Path $hostScratch 'run-host.sh'
+$launcherBody = @"
+#!/usr/bin/env bash
+set -euo pipefail
+export ASPNETCORE_ENVIRONMENT=Development
+export ASPNETCORE_URLS='$Urls'
+export DOTNET_LAUNCH_PROFILE=
+export ConnectionStrings__umbracoDbDSN='Data Source=$dbFile;Cache=Shared;Foreign Keys=True;Pooling=True'
+export ConnectionStrings__umbracoDbDSN_ProviderName='Microsoft.Data.Sqlite'
+export Umbraco__CMS__Unattended__InstallUnattended=true
+export Umbraco__CMS__Unattended__UpgradeUnattended=true
+export Umbraco__CMS__Global__InstallMissingDatabase=true
+export Umbraco__CMS__Unattended__UnattendedUserName='$adminName'
+export Umbraco__CMS__Unattended__UnattendedUserEmail='$adminUser'
+export Umbraco__CMS__Unattended__UnattendedUserPassword='$adminPassword'
+export Umbraco__CMS__Unattended__UnattendedTelemetryLevel=Minimal
+export Umbraco__CMS__WebRouting__UmbracoApplicationUrl='$($Urls.TrimEnd('/'))/'
+export UMBFY__StarterKit__ActiveThemeId='umbfy.theme.neutral'
+cd '$hostScratch'
+exec dotnet run --project CleanHost.csproj -c Release --no-build --no-launch-profile
+"@
+Set-Content -Path $launcher -Value $launcherBody -Encoding UTF8
+& chmod +x $launcher
 
 if (Test-Path $logFile) { Remove-Item -LiteralPath $logFile -Force }
 if (Test-Path $errLogFile) { Remove-Item -LiteralPath $errLogFile -Force }
 
-# A child inherits the environment as it stands when it is created, so the values are restored
-# immediately afterwards and the calling shell is left exactly as it was found — which is what the
-# wrapper script was there to guarantee.
-$previousEnvironment = @{}
-foreach ($name in $hostEnvironment.Keys) {
-    $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
-}
-
-try {
-    foreach ($name in $hostEnvironment.Keys) {
-        [Environment]::SetEnvironmentVariable($name, $hostEnvironment[$name])
-    }
-
-    $proc = Start-Process -FilePath 'dotnet' `
-        -ArgumentList @(
-            'run',
-            '--project', 'CleanHost.csproj',
-            '-c', 'Release',
-            '--no-build',
-            '--no-launch-profile'
-        ) `
-        -WorkingDirectory $hostScratch `
-        -PassThru `
-        -RedirectStandardOutput $logFile `
-        -RedirectStandardError $errLogFile
-}
-finally {
-    foreach ($name in $previousEnvironment.Keys) {
-        [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name])
-    }
-}
+$proc = Start-Process -FilePath '/bin/bash' -ArgumentList @($launcher) `
+    -WorkingDirectory $hostScratch `
+    -PassThru `
+    -RedirectStandardOutput $logFile `
+    -RedirectStandardError $errLogFile
 
 $meta = [ordered]@{
     runId               = $RunId
