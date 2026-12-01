@@ -1,6 +1,8 @@
 import { css, html, nothing, customElement, property, state, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { UMBFY_EM_DIFFERENCE_DETAILS_MODAL } from "../modals/difference-details.modal.token.js";
 import {
   createComparison,
   fetchComparisonDetail,
@@ -413,9 +415,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                         <button
                           type="button"
                           class=${this._selected?.stableKey === d.stableKey && this._selected?.kind === d.kind ? "active" : ""}
-                          @click=${() => {
-                            this._selected = d;
-                          }}
+                          @click=${() => void this.#openDifference(d)}
                         >
                           <span class="badge ${d.state.toLowerCase()}" aria-label=${d.state}>${this.#stateLabel(d.state)}</span>
                           ${finding
@@ -1589,8 +1589,7 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                   />
                 </div>
 
-                <div class="split">
-                  <div class="groups">
+                <div class="groups">
                     ${this.#groupedDifferences().map(([kind, items]) => this.#renderGroup(kind, items))}
                     ${this._detail && this._detail.totalFiltered > this._detail.differences.length
                       ? html`<p class="em-meta truncated">
@@ -1600,10 +1599,6 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
                       : nothing}
                   </div>
 
-                  <aside class="detail">
-                    ${this._selected ? this.#renderDetail(this._selected) : html`<p>${this.localize.term("environmentManager_compareSelectItem")}</p>`}
-                  </aside>
-                </div>
                 `}
               </section>
             `
@@ -1612,214 +1607,32 @@ export class UmbfyEnvironmentManagerCompareElement extends UmbLitElement {
     `;
   }
 
-  #renderDetail(d: ComparisonDifferenceDto) {
-    const finding = this.#findingFor(d);
-    const itemMissing = this._missingDependencies.filter(
-      (m) => m.requiredByStableKey === d.stableKey || m.missingStableKey === d.stableKey,
-    );
-    const ambiguous = (this._dependencyAnalysis?.ambiguousDependencies ?? []).filter(
-      (e) => e.fromStableKey === d.stableKey || e.toStableKey === d.stableKey,
-    );
-    const cycles = (this._dependencyAnalysis?.cycles ?? []).filter((c) => c.path.includes(d.stableKey));
-
-    return html`
-      <h3>${d.name}</h3>
-      <p><span class="badge ${d.state.toLowerCase()}" aria-label=${d.state}>${this.#stateLabel(d.state)}</span> ${d.kind} · ${d.state}</p>
-      <p class="meta">Match: ${d.matchConfidence}${d.logicalIdentity ? html` · Logical: ${d.logicalIdentity}` : nothing}</p>
-      ${d.summary ? html`<p>${d.summary}</p>` : nothing}
-      ${d.state === "Added"
-        ? html`<p>${this.localize.term("environmentManager_compareAddedDetail")}</p>`
-        : nothing}
-      ${d.state === "Removed"
-        ? html`<p>${this.localize.term("environmentManager_compareRemovedDetail")}</p>`
-        : nothing}
-      ${d.conflict
-        ? html`
-            <div class="conflict-alert" role="alert">
-              <strong>${this.localize.term("environmentManager_compareConflict")}</strong>
-              <p>${d.conflict.message}</p>
-              <p>Code: ${d.conflict.code}</p>
-              <ul>
-                ${repeat(
-                  d.conflict.candidateIdentities,
-                  (c) => c,
-                  (c) => html`<li><code>${c}</code></li>`,
-                )}
-              </ul>
-            </div>
-          `
-        : nothing}
-      ${d.fieldDifferences.length
-        ? html`
-            <table>
-              <thead>
-                <tr>
-                  <th>Path</th>
-                  <th>Change</th>
-                  <th>Source</th>
-                  <th>Target</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${repeat(
-                  d.fieldDifferences,
-                  (f) => f.path,
-                  (f) => html`
-                    <tr>
-                      <td><code>${f.path}</code></td>
-                      <td>${f.changeType}</td>
-                      <td><code>${f.sourceValue ?? "null"}</code></td>
-                      <td><code>${f.targetValue ?? "null"}</code></td>
-                    </tr>
-                  `,
-                )}
-              </tbody>
-            </table>
-          `
-        : nothing}
-
-      ${finding
-        ? html`
-            <section class="impact-detail">
-              <h4>${this.localize.term("environmentManager_impactTitle")}</h4>
-              <p>
-                <strong>${finding.riskLevel}</strong> · ${finding.riskScore}/100 · ${finding.changeNature}
-                ${finding.blocksAutomaticPlanning
-                  ? html` · <span class="blocking">${this.localize.term("environmentManager_impactBlocking")}</span>`
-                  : nothing}
-              </p>
-              <p class="meta">
-                ${this.localize.term("environmentManager_impactBlastRadius")}:
-                ${finding.directDependentCount} direct · ${finding.transitiveDependentCount} transitive
-              </p>
-              ${finding.directDependents.length
-                ? html`
-                    <p><strong>${this.localize.term("environmentManager_impactDirectDependents")}</strong></p>
-                    <ul>
-                      ${repeat(
-                        finding.directDependents,
-                        (x) => x,
-                        (x) => html`<li><code>${x}</code></li>`,
-                      )}
-                    </ul>
-                  `
-                : nothing}
-              ${finding.transitiveDependents.length
-                ? html`
-                    <p><strong>${this.localize.term("environmentManager_impactTransitiveDependents")}</strong></p>
-                    <ul>
-                      ${repeat(
-                        finding.transitiveDependents.slice(0, 20),
-                        (x) => x,
-                        (x) => html`<li><code>${x}</code></li>`,
-                      )}
-                    </ul>
-                  `
-                : nothing}
-              ${finding.destructiveChanges.length
-                ? html`
-                    <div class="destructive" role="status">
-                      <strong>${this.localize.term("environmentManager_impactDestructive")}</strong>
-                      <ul>
-                        ${repeat(
-                          finding.destructiveChanges,
-                          (x) => `${x.code}:${x.evidencePath ?? ""}`,
-                          (x) => html`<li>${x.description}${x.evidencePath ? html` · <code>${x.evidencePath}</code>` : nothing}</li>`,
-                        )}
-                      </ul>
-                    </div>
-                  `
-                : nothing}
-              <p><strong>${this.localize.term("environmentManager_impactBreakdown")}</strong></p>
-              <ul class="factors">
-                ${repeat(
-                  finding.riskFactors,
-                  (f) => `${f.code}:${f.message}`,
-                  (f) => html`<li>+${f.contribution} ${f.message}</li>`,
-                )}
-              </ul>
-            </section>
-          `
-        : nothing}
-
-      <section class="deps">
-        <h4>${this.localize.term("environmentManager_dependenciesTitle")}</h4>
-        ${this._dependencyAnalysis
-          ? html`<p class="meta">
-              ${this.localize.term("environmentManager_dependenciesSummary")}:
-              ${this._dependencyAnalysis.summary.nodes} nodes ·
-              ${this._dependencyAnalysis.summary.edges} edges ·
-              ${this._dependencyAnalysis.summary.missing} missing ·
-              ${this._dependencyAnalysis.summary.cycles} cycles
-            </p>`
-          : html`<p class="meta">${this.localize.term("environmentManager_dependenciesUnavailable")}</p>`}
-
-        ${itemMissing.length
-          ? html`
-              <div class="missing" role="alert">
-                <strong>${this.localize.term("environmentManager_dependenciesMissing")}</strong>
-                <ul>
-                  ${repeat(
-                    itemMissing,
-                    (m) => `${m.requiredByStableKey}:${m.missingStableKey}:${m.type}`,
-                    (m) => html`
-                      <li>
-                        <strong>${m.missingDisplayName ?? m.missingStableKey}</strong>
-                        <span class="kind">${m.type}</span>
-                        <p>
-                          ${this.localize.term("environmentManager_dependenciesRequiredBy")}:
-                          ${m.requiredByDisplayName}
-                        </p>
-                        <p class="meta">
-                          ${this.localize.term("environmentManager_dependenciesEvidence")}:
-                          <code>${m.evidencePath}</code>
-                        </p>
-                        <p class="meta">${this.localize.term("environmentManager_dependenciesTargetMissing")}</p>
-                      </li>
-                    `,
-                  )}
-                </ul>
-              </div>
-            `
-          : nothing}
-
-        ${ambiguous.length
-          ? html`
-              <div class="ambiguous" role="status">
-                <strong>${this.localize.term("environmentManager_dependenciesAmbiguous")}</strong>
-                <ul>
-                  ${repeat(
-                    ambiguous,
-                    (e) => `${e.fromStableKey}:${e.toStableKey}:${e.evidencePath}`,
-                    (e) => html`
-                      <li>
-                        <code>${e.toDisplayName ?? e.toStableKey}</code>
-                        <p class="meta">${e.detail ?? this.localize.term("environmentManager_dependenciesNoAutoResolve")}</p>
-                      </li>
-                    `,
-                  )}
-                </ul>
-              </div>
-            `
-          : nothing}
-
-        ${cycles.length
-          ? html`
-              <div class="cycle" role="status">
-                <strong>${this.localize.term("environmentManager_dependenciesCycle")}</strong>
-                <ul>
-                  ${repeat(
-                    cycles,
-                    (c) => c.display,
-                    (c) => html`<li><code>${c.display}</code></li>`,
-                  )}
-                </ul>
-                <p class="meta">${this.localize.term("environmentManager_dependenciesCycleNote")}</p>
-              </div>
-            `
-          : nothing}
-      </section>
-    `;
+  /**
+   * Open one difference in a sidebar.
+   *
+   * The detail used to live in a pane pinned beside the list, so the list had half the width and
+   * the other half sat empty until something was picked — which is most of the time. The
+   * backoffice already has a place for "tell me more about this row".
+   */
+  async #openDifference(d: ComparisonDifferenceDto): Promise<void> {
+    this._selected = d;
+    try {
+      await umbOpenModal(this, UMBFY_EM_DIFFERENCE_DETAILS_MODAL, {
+        data: {
+          difference: d,
+          finding: this.#findingFor(d),
+          missing: this._missingDependencies.filter(
+            (m) => m.requiredByStableKey === d.stableKey || m.missingStableKey === d.stableKey,
+          ),
+          ambiguous: (this._dependencyAnalysis?.ambiguousDependencies ?? []).filter(
+            (e) => e.fromStableKey === d.stableKey || e.toStableKey === d.stableKey,
+          ),
+          cycles: (this._dependencyAnalysis?.cycles ?? []).filter((c) => c.path.includes(d.stableKey)),
+        },
+      });
+    } catch {
+      /* dismissed */
+    }
   }
 
   static override styles = css`

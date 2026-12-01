@@ -53,6 +53,12 @@
   the UI simply never sent it. Items and whole categories can now be ticked, and Create plan
   promotes the selection when there is one. Categories fold away, and the list says when it is
   showing only the first page of a large comparison rather than implying it is the whole set.
+- **A difference opens in a sidebar instead of a pane pinned beside the list.** The detail pane took
+  half the width of the view and stood empty until something was picked, which is most of the time,
+  so the list of differences was squeezed into the other half. The detail is now an Umbraco sidebar
+  modal — the backoffice's own answer to "tell me more about this row" — and the list has the full
+  width. The comparison-wide dependency counts stayed on the compare screen, where they describe
+  what they are about, rather than following one item into its sidebar.
 - **The comparison summary reads as five counts of the same kind.** `.conflict` styled both the
   summary badge and the detail-panel alert, so the alert's 2px border and padding inflated the
   Conflicts chip into a mis-sized box next to four small ones. The counts are now equal-width
