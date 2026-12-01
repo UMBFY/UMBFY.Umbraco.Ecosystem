@@ -206,6 +206,12 @@ public sealed class EnvironmentManagerComposer : IComposer
             UmbracoApplicationStartedNotification,
             EnvironmentManagerSectionAccessHandler>();
 
+        // The local environment has no endpoint to probe, so without this its Umbraco version and
+        // last-checked time render as "—" on every screen that lists environments.
+        builder.AddNotificationAsyncHandler<
+            UmbracoApplicationStartedNotification,
+            LocalEnvironmentDescriptionHandler>();
+
         builder.Services
             .AddHttpClient(HttpRemoteEnvironmentClient.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler

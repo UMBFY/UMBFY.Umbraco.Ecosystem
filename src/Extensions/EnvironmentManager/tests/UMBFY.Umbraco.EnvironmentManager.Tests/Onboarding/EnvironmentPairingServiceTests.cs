@@ -12,6 +12,7 @@ using UMBFY.Umbraco.EnvironmentManager.Persistence;
 using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.EnvironmentManager.Services;
 using Xunit;
+using Umbraco.Cms.Core.Configuration;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Tests.Onboarding;
 
@@ -205,7 +206,12 @@ public sealed class EnvironmentPairingServiceTests
                 LocalEnvironmentType = "Local",
             });
             var validator = new RemoteEndpointValidator(options);
-            var registryService = new EnvironmentRegistryService(registry, credentials, validator);
+            var registryService = new EnvironmentRegistryService(
+                registry,
+                credentials,
+                validator,
+                new UmbracoVersion(),
+                new EnvironmentManagerModule());
             var connections = new EnvironmentConnectionService(
                 registry,
                 credentials,

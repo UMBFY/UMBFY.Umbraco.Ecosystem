@@ -6,26 +6,10 @@ import "./compare.element.js";
 import type { SyncStage, SyncStageDetail } from "./compare.element.js";
 
 const STAGES: Array<{ stage: SyncStage; label: string; hint: string }> = [
-  {
-    stage: "select",
-    label: "1. Select",
-    hint: "Choose source and destination environments. Identical selection is blocked by the planner.",
-  },
-  {
-    stage: "compare",
-    label: "2. Compare",
-    hint: "Run comparison, inspect differences, dependencies, and impact.",
-  },
-  {
-    stage: "review",
-    label: "3. Review",
-    hint: "Review the server-side plan: approvals, risks, and blockers.",
-  },
-  {
-    stage: "deploy",
-    label: "4. Deploy",
-    hint: "Authorize and execute. Progress reflects durable server state — closing this view does not cancel a running transfer.",
-  },
+  { stage: "select", label: "environmentManager_syncStageSelect", hint: "environmentManager_syncStageSelectHint" },
+  { stage: "compare", label: "environmentManager_syncStageCompare", hint: "environmentManager_syncStageCompareHint" },
+  { stage: "review", label: "environmentManager_syncStageReview", hint: "environmentManager_syncStageReviewHint" },
+  { stage: "deploy", label: "environmentManager_syncStageDeploy", hint: "environmentManager_syncStageDeployHint" },
 ];
 
 /**
@@ -57,13 +41,7 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
           subtitle=${this.localize.term("environmentManager_syncDeploySubtitle")}
         ></umbfy-em-page-header>
 
-        <p class="scope" role="note">
-          ${this.localize.term("environmentManager_syncDeployScopeNote")}
-          <span class="scope-aside">
-            Free edition may restrict deployment, bootstrap, verification, recovery and advanced approvals —
-            Licensing lists what is enabled.
-          </span>
-        </p>
+        <p class="scope" role="note">${this.localize.term("environmentManager_syncDeployScopeNote")}</p>
 
         <ol class="steps" aria-label="Sync and deploy progress">
           ${STAGES.map((stage, index) => {
@@ -71,13 +49,13 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
             const passed = index < this.#stageIndex();
             return html`
               <li class=${current ? "active" : passed ? "passed" : ""} aria-current=${current ? "step" : "false"}>
-                <span>${stage.label}</span>
+                <span>${this.localize.term(stage.label)}</span>
               </li>
             `;
           })}
         </ol>
 
-        <p class="em-meta step-hint">${STAGES[this.#stageIndex()].hint}</p>
+        <p class="em-meta step-hint">${this.localize.term(STAGES[this.#stageIndex()].hint)}</p>
 
         <div class="workflow" data-stage=${this._stage}>
           <umbfy-environment-manager-compare

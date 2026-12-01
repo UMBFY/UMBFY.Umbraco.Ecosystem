@@ -62,6 +62,30 @@
   for a side that has none, which is what asking to compare implies. A snapshot that already exists
   is still reused, an explicitly named snapshot id is never replaced by a fresh capture, and a
   capture that fails reports which environment and why instead of a bare "no successful snapshot".
+- **A site that has been restarted is no longer mistaken for a cluster.** Node heartbeats live in the
+  shared database, so they outlive the process that wrote them. A node past the stale threshold was
+  marked Stale but still counted towards the topology for ever, and each application start takes a
+  new node identity from the hosting instance id. A single site restarted a few times therefore
+  reported itself as a multi-node cluster with Partial confidence, and readiness blocked every
+  promotion on a site with no cluster at all. A node silent for more than an hour no longer counts —
+  far longer than the stale threshold, so a peer that is merely restarting, deploying or recycling
+  still counts and promotion safety does not quietly relax.
+- **The local environment shows its own Umbraco version.** It is registered with no endpoint, because
+  there is nothing to call: it is this site. Nothing ever probed it, so the one environment a new
+  install has appeared on every screen with "—" for its Umbraco version and "—" for when it was last
+  checked. The version is in process; it is now recorded at start-up.
+- **The dashboard no longer contradicts itself on a fresh install.** `setupIncomplete` records only
+  that nobody clicked through the setup guide to the end, and it was counted as a problem: a fresh
+  install showed "Needs attention 1" linking to an empty Activity list, and a warning that setup was
+  incomplete, next to a readiness badge reading Ready. Whether the guide was finished is now a
+  suggestion beside the guide, not a count of problems. "Ready" also had the info tone, which the
+  backoffice theme paints the same pink-red as the active tab, so a healthy system announced itself
+  in the colour everything else uses for trouble.
+- **Sync & Deploy no longer offers a comparison it cannot run.** With one environment registered both
+  selects showed it — no target had been chosen, and the select had no empty option to show for that
+  — so the screen looked ready and refused to work, and the button was disabled with nothing to say.
+  A single-environment install now gets the reason and a way to connect a second environment, on both
+  Sync & Deploy and Environments, and Compare says what is missing when it cannot run.
 - **Lists no longer page in memory.** Ten NPoco stores (deployments, approvals, promotion plans, drift
   baselines/checks/events, recovery plans/assessments/approvals/executions, credential audits) fetched the whole
   table and then applied `Skip`/`Take` in LINQ, so every request read every row. They now page in SQL with

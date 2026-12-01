@@ -69,4 +69,14 @@ public static class EnvironmentManagerConstants
 
     /// <summary>Heartbeats older than this are marked Stale and never reported as Healthy.</summary>
     public static readonly TimeSpan DefaultNodeHeartbeatStale = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// A node silent for longer than this is treated as gone rather than stale, and no longer counts
+    /// towards the cluster topology.
+    /// </summary>
+    /// <remarks>
+    /// Generous on purpose: well beyond a restart, a deployment or a slow recycle, so a node that is
+    /// merely down still counts as a peer and promotion safety does not quietly relax.
+    /// </remarks>
+    public static readonly TimeSpan DefaultNodeHeartbeatExpiry = TimeSpan.FromHours(1);
 }
