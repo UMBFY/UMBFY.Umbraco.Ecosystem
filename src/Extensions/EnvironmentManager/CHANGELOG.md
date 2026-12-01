@@ -44,6 +44,16 @@
 
 - **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
 
+### Changed
+
+- **Pairing is the way environments get connected.** "Share this environment" was hidden inside an
+  unlabelled "More…" dropdown, while the route beside it opened a form that defaulted Authentication
+  to "API key" and then refused to save without one — so the first attempt at adding an environment
+  by hand always ended in "API key is required for remote ApiKey authentication." before the
+  operator had done anything wrong. Share is now a button of its own, a new environment starts with
+  no credential, and the single-environment panel points at pairing with the full form named as the
+  fallback for a peer that cannot generate a code.
+
 ### Fixed
 
 - **A site that has been restarted is no longer mistaken for a cluster.** Node heartbeats live in the
