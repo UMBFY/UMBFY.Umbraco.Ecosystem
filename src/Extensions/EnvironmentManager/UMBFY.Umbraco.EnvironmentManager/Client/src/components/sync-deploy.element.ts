@@ -26,6 +26,21 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
     this._stage = event.detail.stage;
   }
 
+  /**
+   * Go back to a stage already reached.
+   *
+   * The rail looked like four buttons and did nothing, while the workflow showed every stage at
+   * once — so there was no way to re-read the differences behind a plan, and nothing to read the
+   * rail as except decoration.
+   */
+  #goTo(stage: SyncStage): void {
+    this.renderRoot
+      .querySelector<HTMLElement & { showStage?: (s: SyncStage) => void }>(
+        "umbfy-environment-manager-compare",
+      )
+      ?.showStage?.(stage);
+  }
+
   #stageIndex(): number {
     return Math.max(
       0,
@@ -43,13 +58,17 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
 
         <p class="scope" role="note">${this.localize.term("environmentManager_syncDeployScopeNote")}</p>
 
-        <ol class="steps" aria-label="Sync and deploy progress">
+        <ol class="steps" aria-label=${this.localize.term("environmentManager_syncStepsLabel")}>
           ${STAGES.map((stage, index) => {
             const current = index === this.#stageIndex();
             const passed = index < this.#stageIndex();
             return html`
               <li class=${current ? "active" : passed ? "passed" : ""} aria-current=${current ? "step" : "false"}>
-                <span>${this.localize.term(stage.label)}</span>
+                ${passed
+                  ? html`<button type="button" @click=${() => this.#goTo(stage.stage)}>
+                      ${this.localize.term(stage.label)}
+                    </button>`
+                  : html`<span>${this.localize.term(stage.label)}</span>`}
               </li>
             `;
           })}
@@ -107,9 +126,30 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
         color: var(--uui-color-text-alt);
       }
 
+      /* A finished step is a way back, not the headline. In the positive colour it outshouted the
+         step the operator is actually on. */
       .steps li.passed {
-        color: var(--uui-color-text);
-        border-color: var(--uui-color-positive, var(--uui-color-border-emphasis));
+        color: var(--uui-color-text-alt);
+        border-color: var(--uui-color-border);
+      }
+
+      .steps li button {
+        all: unset;
+        cursor: pointer;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+      }
+
+      .steps li button:hover,
+      .steps li button:focus-visible {
+        text-decoration: underline;
+      }
+
+      .steps li button:focus-visible {
+        outline: 2px solid var(--uui-color-focus, currentColor);
+        outline-offset: 2px;
       }
 
       .steps li.active {

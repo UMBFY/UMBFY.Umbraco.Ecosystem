@@ -46,6 +46,13 @@
 
 ### Changed
 
+- **Sync & Deploy shows one stage at a time.** Selecting environments, the comparison, the
+  differences, the plan, preflight, approval, execution, verification and recovery all rendered in
+  one column, so the page answered "everything at once" to the question "what do I do now?". Each
+  stage now shows its own work; the chosen pair stays on screen in a compact bar with a way back to
+  change it, and the step rail — which looked like four buttons and did nothing — returns to any
+  stage already reached. A request to skip ahead is ignored: there is no plan to review before one
+  is built.
 - **Pairing is the way environments get connected.** "Share this environment" was hidden inside an
   unlabelled "More…" dropdown, while the route beside it opened a form that defaulted Authentication
   to "API key" and then refused to save without one — so the first attempt at adding an environment
