@@ -7,36 +7,25 @@
 
 @if (Model.Item is not null)
 {
-    <p><a asp-page="/Commerce/Products/Details" asp-route-id="@Model.Item.ProductId">← @Model.Item.ProductName</a></p>
+    <a class="back-link" asp-page="/Commerce/Products/Details" asp-route-id="@Model.Item.ProductId" asp-route-tab="plans"><ui-icon name="arrow-left" /> @(Model.Item.ProductName ?? "Product")</a>
 }
-@if (!string.IsNullOrWhiteSpace(Model.Message))
-{
-    <div class="success-banner">@Model.Message</div>
-}
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
-{
-    <div class="error-banner">@Model.ErrorMessage</div>
-}
+<ui-alert tone="success" message="@Model.Message" />
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
 @if (Model.Item is not null)
 {
     var plan = Model.Item;
-    <div class="panel">
-        <h2>@plan.Name</h2>
-        <p class="muted">@plan.Code · @plan.BillingType / @plan.BillingInterval · <span class="badge badge-muted">@plan.Status</span></p>
-        <p>@(plan.Description ?? "No description.")</p>
-        <p class="muted">Trial @plan.TrialDays day(s) · Installations @plan.InstallationLimit · Entitlement @plan.EntitlementType@(plan.RequiresManualProvisioning ? " · Manual provisioning" : "")</p>
-        @if (plan.Features.Count > 0)
-        {
-            <ul>
-                @foreach (var feature in plan.Features)
-                {
-                    <li>@feature</li>
-                }
-            </ul>
-        }
-        @if (AdminSession.CanMutateFinance)
-        {
-            <div class="toolbar">
+    bool canEdit = AdminSession.CanMutateFinance && !string.Equals(plan.Status, "Retired", StringComparison.OrdinalIgnoreCase);
+
+    <div class="page-header">
+        <div>
+            <p class="eyebrow mono">@plan.Code</p>
+            <h2 class="page-heading">@plan.Name</h2>
+            <p>@(plan.Description ?? "No description.")</p>
+        </div>
+        <div class="page-actions">
+            <ui-status value="@plan.Status" />
+            @if (AdminSession.CanMutateFinance)
+            {
                 @if (!string.Equals(plan.Status, "Active", StringComparison.OrdinalIgnoreCase))
                 {
                     <form method="post" asp-page-handler="Activate">
@@ -48,156 +37,289 @@
                 {
                     <form method="post" asp-page-handler="Retire">
                         @Html.AntiForgeryToken()
-                        <button type="submit" class="btn btn-ghost">Retire plan</button>
+                        <button type="submit" class="btn btn-ghost" data-confirm="Retire @plan.Name? Existing subscribers keep it; new customers can no longer choose it.">Retire plan</button>
                     </form>
                 }
-            </div>
-        }
+            }
+        </div>
     </div>
 
-    <div class="panel">
-        <h2>Features included</h2>
-        <p class="muted">
-            What installations licensed on this plan can use. The package enforces it: features outside the plan are not
-            offered to editors and are hidden on the website. Changes reach installations the next time they refresh their licences.
-        </p>
-        @{
-            bool restricted = plan.Capabilities is not null;
-            var chosen = new HashSet<string>(plan.Capabilities ?? [], StringComparer.OrdinalIgnoreCase);
-        }
-        @if (AdminSession.CanMutateFinance && !string.Equals(plan.Status, "Retired", StringComparison.OrdinalIgnoreCase))
-        {
-            <form method="post" asp-page-handler="Capabilities" class="form-stack">
-                @Html.AntiForgeryToken()
-                <fieldset class="capability-mode">
-                    <legend class="visually-hidden">Which features</legend>
-                    <label><input type="radio" name="CapabilityMode" value="all" checked="@(!restricted)" /> Every feature of the product</label>
-                    <label><input type="radio" name="CapabilityMode" value="selected" checked="@restricted" /> Only the features ticked below</label>
-                </fieldset>
-                @if (plan.CapabilityCatalog.Count > 0)
+    <div class="dash-grid">
+        <div>
+            <section class="panel" aria-labelledby="features-heading">
+                <div class="panel-head"><h2 id="features-heading">Features included</h2></div>
+                <p class="muted">
+                    What installations licensed on this plan can use. The package enforces it: features outside the plan are not
+                    offered to editors and are hidden on the website. Changes reach installations the next time they refresh their licences.
+                </p>
+                @{
+                    bool restricted = plan.Capabilities is not null;
+                    var chosen = new HashSet<string>(plan.Capabilities ?? [], StringComparer.OrdinalIgnoreCase);
+                }
+                @if (canEdit)
                 {
-                    <div class="capability-groups">
-                        @foreach (var group in plan.CapabilityCatalog.GroupBy(c => c.Group))
+                    <form method="post" asp-page-handler="Capabilities" class="form-stack">
+                        @Html.AntiForgeryToken()
+                        <fieldset class="capability-mode">
+                            <legend class="visually-hidden">Which features</legend>
+                            <label class="check"><input type="radio" name="CapabilityMode" value="all" checked="@(!restricted)" /> Every feature of the product</label>
+                            <label class="check"><input type="radio" name="CapabilityMode" value="selected" checked="@restricted" /> Only the features ticked below</label>
+                        </fieldset>
+                        @if (plan.CapabilityCatalog.Count > 0)
                         {
-                            <fieldset class="capability-group">
-                                <legend>@group.Key</legend>
-                                @foreach (var capability in group)
+                            <div class="capability-groups">
+                                @foreach (var group in plan.CapabilityCatalog.GroupBy(c => c.Group))
                                 {
-                                    <label class="capability">
-                                        @if (capability.Core)
+                                    <fieldset class="capability-group">
+                                        <legend>@group.Key</legend>
+                                        @foreach (var capability in group)
                                         {
-                                            <input type="checkbox" checked disabled /> <span>@capability.Name <span class="capability-note">always included</span></span>
+                                            <label class="capability">
+                                                @if (capability.Core)
+                                                {
+                                                    <input type="checkbox" checked disabled /> <span>@capability.Name <span class="capability-note">always included</span></span>
+                                                }
+                                                else
+                                                {
+                                                    <input type="checkbox" name="SelectedCapabilities" value="@capability.Key" checked="@chosen.Contains(capability.Key)" data-name="@capability.Name" data-requires="@(capability.Requires.Count > 0 ? string.Join(' ', capability.Requires) : null)" /> @capability.Name
+                                                }
+                                            </label>
                                         }
-                                        else
-                                        {
-                                            <input type="checkbox" name="SelectedCapabilities" value="@capability.Key" checked="@chosen.Contains(capability.Key)" data-name="@capability.Name" data-requires="@(capability.Requires.Count > 0 ? string.Join(' ', capability.Requires) : null)" /> @capability.Name
-                                        }
-                                    </label>
+                                    </fieldset>
                                 }
-                            </fieldset>
+                            </div>
                         }
-                    </div>
+                        else
+                        {
+                            <div class="form-field">
+                                <label for="CapabilityText">Feature keys (one per line)</label>
+                                <textarea id="CapabilityText" name="CapabilityText" class="form-control mono" rows="6">@string.Join("\n", plan.Capabilities ?? [])</textarea>
+                            </div>
+                        }
+                        <div class="capability-warning" data-kit-warning hidden role="status">
+                            <p data-kit-warning-text></p>
+                            <button type="button" class="btn btn-secondary" data-kit-complete>Add what the kits need</button>
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-primary">Save features</button></div>
+                    </form>
+                    <script src="~/js/plan-features.js" asp-append-version="true"></script>
+                }
+                else if (!restricted)
+                {
+                    <p>Every feature of the product.</p>
                 }
                 else
                 {
-                    <div class="form-field">
-                        <label for="CapabilityText">Feature keys (one per line)</label>
-                        <textarea id="CapabilityText" name="CapabilityText" class="form-control" rows="6">@string.Join("\n", plan.Capabilities ?? [])</textarea>
-                    </div>
+                    <ul class="chip-list">
+                        @foreach (var key in plan.Capabilities!)
+                        {
+                            <li class="chip">@(plan.CapabilityCatalog.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase))?.Name ?? key)</li>
+                        }
+                    </ul>
                 }
-                <div class="capability-warning" data-kit-warning hidden role="status">
-                    <p data-kit-warning-text></p>
-                    <button type="button" class="btn btn-secondary" data-kit-complete>Add what the kits need</button>
-                </div>
-                <div class="toolbar"><button type="submit" class="btn btn-primary">Save features</button></div>
-            </form>
-            <script src="~/js/plan-features.js" asp-append-version="true"></script>
-        }
-        else if (!restricted)
-        {
-            <p>Every feature of the product.</p>
-        }
-        else
-        {
-            <ul>
-                @foreach (var key in plan.Capabilities!)
-                {
-                    <li>@(plan.CapabilityCatalog.FirstOrDefault(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase))?.Name ?? key)</li>
-                }
-            </ul>
-        }
-    </div>
+            </section>
 
-    <div class="panel">
-        <h2>Prices</h2>
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th>Amount</th>
-                    <th>Interval</th>
-                    <th>Status</th>
-                    <th>Sync</th>
-                    <th>Provider ref</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-            @if (plan.Prices.Count == 0)
-            {
-                <tr><td colspan="6" class="muted">No prices.</td></tr>
-            }
-            else
-            {
-                @foreach (var price in plan.Prices)
+            <section class="panel panel-flush" aria-labelledby="prices-heading">
+                <div class="panel-head"><h2 id="prices-heading">Prices <span class="subtle">@plan.Prices.Count</span></h2></div>
+                @if (plan.Prices.Count == 0)
                 {
-                    <tr>
-                        <td class="mono">@price.AmountMinor @price.Currency</td>
-                        <td>@price.BillingInterval</td>
-                        <td><span class="badge badge-muted">@price.Status</span></td>
-                        <td>@price.SyncStatus@(string.IsNullOrWhiteSpace(price.SyncError) ? "" : $" · {price.SyncError}")</td>
-                        <td class="mono">@(price.ProviderPriceReference ?? "—")</td>
-                        <td>
-                            @if (AdminSession.CanMutateFinance && !string.Equals(price.Status, "Retired", StringComparison.OrdinalIgnoreCase))
-                            {
-                                <form method="post" asp-page-handler="PublishPrice" class="toolbar" style="margin-bottom:0.35rem;">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="PriceId" value="@price.Id" />
-                                    <div class="form-field"><label for="confirm-publish-@price.Id">Confirm</label><input id="confirm-publish-@price.Id" name="ConfirmText" class="form-control" placeholder="PUBLISH" /></div>
-                                    <button type="submit" class="btn btn-primary">Publish</button>
-                                </form>
-                                <form method="post" asp-page-handler="SyncPrice" style="display:inline;">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="PriceId" value="@price.Id" />
-                                    <button type="submit" class="btn btn-secondary">Sync</button>
-                                </form>
-                                <form method="post" asp-page-handler="RetirePrice" class="toolbar" style="margin-top:0.35rem;">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="PriceId" value="@price.Id" />
-                                    <div class="form-field"><label for="confirm-retire-@price.Id">Confirm</label><input id="confirm-retire-@price.Id" name="ConfirmText" class="form-control" placeholder="RETIRE" /></div>
-                                    <button type="submit" class="btn btn-ghost">Retire</button>
-                                </form>
-                            }
-                        </td>
-                    </tr>
+                    <ui-empty icon="tag" title="No prices" message="@(canEdit ? "Add a price below, then publish it to the payment provider." : null)" level="3" compact="true" />
                 }
-            }
-            </tbody>
-        </table>
-    </div>
+                else
+                {
+                    <ul class="stack-list panel-body">
+                        @foreach (var price in plan.Prices)
+                        {
+                            bool retired = string.Equals(price.Status, "Retired", StringComparison.OrdinalIgnoreCase);
+                            <li class="stack-item is-block">
+                                <div class="card-head">
+                                    <div>
+                                        <span class="item-title">@UiFormat.Money(price.AmountMinor, price.Currency) <span class="subtle">/ @UiFormat.Humanize(price.BillingInterval).ToLowerInvariant()</span></span>
+                                        <span class="item-meta">
+                                            From @price.EffectiveFromUtc.ToString("d MMM yyyy")@(price.EffectiveUntilUtc is { } until ? $" until {until:d MMM yyyy}" : "")
+                                            · <span class="mono">@(price.ProviderPriceReference ?? "not published")</span>
+                                        </span>
+                                        @if (!string.IsNullOrWhiteSpace(price.SyncError))
+                                        {
+                                            <span class="item-meta text-danger">@price.SyncError</span>
+                                        }
+                                    </div>
+                                    <div class="badge-row">
+                                        <ui-status value="@price.Status" />
+                                        <ui-status value="@price.SyncStatus" label="@($"Sync: {UiFormat.Humanize(price.SyncStatus)}")" />
+                                    </div>
+                                </div>
+                                @if (AdminSession.CanMutateFinance && !retired)
+                                {
+                                    <details class="disclosure">
+                                        <summary>Publish, sync or retire</summary>
+                                        <div class="form-stack">
+                                            <form method="post" asp-page-handler="PublishPrice" class="form-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="PriceId" value="@price.Id" />
+                                                <div class="form-field">
+                                                    <label for="confirm-publish-@price.Id">Type PUBLISH to confirm</label>
+                                                    <input id="confirm-publish-@price.Id" name="ConfirmText" class="form-control" placeholder="PUBLISH" autocomplete="off" />
+                                                </div>
+                                                <button type="submit" class="btn btn-primary"><ui-icon name="send" /> Publish</button>
+                                            </form>
+                                            <form method="post" asp-page-handler="SyncPrice" class="form-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="PriceId" value="@price.Id" />
+                                                <button type="submit" class="btn btn-secondary"><ui-icon name="refresh" /> Sync with provider</button>
+                                            </form>
+                                            <form method="post" asp-page-handler="RetirePrice" class="form-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="PriceId" value="@price.Id" />
+                                                <div class="form-field">
+                                                    <label for="confirm-retire-@price.Id">Type RETIRE to confirm</label>
+                                                    <input id="confirm-retire-@price.Id" name="ConfirmText" class="form-control" placeholder="RETIRE" autocomplete="off" />
+                                                </div>
+                                                <button type="submit" class="btn btn-danger">Retire</button>
+                                            </form>
+                                        </div>
+                                    </details>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
 
-    @if (AdminSession.CanMutateFinance && !string.Equals(plan.Status, "Retired", StringComparison.OrdinalIgnoreCase))
-    {
-        <div class="panel">
-            <h2>Add price</h2>
-            <form method="post" asp-page-handler="AddPrice" class="form-stack">
-                @Html.AntiForgeryToken()
-                <div class="toolbar">
-                    <div class="form-field"><label for="Currency">Currency</label><input id="Currency" name="Currency" class="form-control" value="@Model.Currency" required /></div>
-                    <div class="form-field"><label for="AmountMinor">Amount (minor)</label><input id="AmountMinor" name="AmountMinor" type="number" class="form-control" value="@Model.AmountMinor" required /></div>
-                    <div class="form-field"><label for="BillingInterval">Interval</label><input id="BillingInterval" name="BillingInterval" class="form-control" value="@Model.BillingInterval" required /></div>
-                </div>
-                <button type="submit" class="btn btn-primary">Add price</button>
-            </form>
+            @if (canEdit)
+            {
+                <section class="panel" aria-labelledby="add-price-heading">
+                    <div class="panel-head"><h2 id="add-price-heading">Add price</h2></div>
+                    <form method="post" asp-page-handler="AddPrice" class="form-stack">
+                        @Html.AntiForgeryToken()
+                        <div class="form-grid cols-2">
+                            @* Money as a person writes it, and intervals the platform accepts. This
+                               asked for minor units, so 49.00 had to be typed as 4900, and its
+                               interval box suggested "Month", which is not a value the API takes. *@
+                            <div class="form-field">
+                                <label for="Currency">Currency</label>
+                                <select id="Currency" name="Currency" class="form-select" required>
+                                    @foreach (string code in new[] { "GBP", "EUR", "USD", "INR" })
+                                    {
+                                        <option value="@code" selected="@(string.Equals(Model.Currency, code, StringComparison.OrdinalIgnoreCase))">@code</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="Amount">Price</label>
+                                <input id="Amount" name="Amount" type="number" min="0" step="0.01" class="form-control" value="@(Model.Amount == 0 ? string.Empty : Model.Amount.ToString("0.00"))" required />
+                                <p class="form-hint">Per site, per interval. Enter 49.00, not 4900.</p>
+                            </div>
+                            <div class="form-field">
+                                <label for="BillingInterval">Charged</label>
+                                <select id="BillingInterval" name="BillingInterval" class="form-select" required>
+                                    <option value="Monthly" selected="@(Model.BillingInterval == "Monthly")">Every month</option>
+                                    <option value="Yearly" selected="@(Model.BillingInterval == "Yearly")">Every year</option>
+                                    <option value="None" selected="@(Model.BillingInterval == "None")">Once, owned outright</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-primary"><ui-icon name="plus" /> Add price</button></div>
+                    </form>
+                </section>
+            }
         </div>
-    }
+
+        <aside>
+            <section class="panel" aria-labelledby="terms-heading">
+                <div class="panel-head"><h2 id="terms-heading">Terms</h2></div>
+                <dl class="kv-list">
+                    <dt>Billing</dt><dd>@UiFormat.Humanize(plan.BillingType) · @UiFormat.Humanize(plan.BillingInterval)</dd>
+                    <dt>Trial</dt><dd>@(plan.TrialDays == 0 ? "None" : $"{plan.TrialDays} day{(plan.TrialDays == 1 ? "" : "s")}")</dd>
+                    <dt>Installations</dt><dd>@plan.InstallationLimit</dd>
+                    <dt>Entitlement</dt><dd>@UiFormat.Humanize(plan.EntitlementType)</dd>
+                    <dt>Provisioning</dt><dd>@(plan.RequiresManualProvisioning ? "Manual" : "Automatic")</dd>
+                </dl>
+            </section>
+            @if (Model.Bundle is { } bundle)
+            {
+                var addable = bundle.Candidates.Where(c => c.UnavailableReason is null).ToList();
+                <section class="panel" aria-labelledby="bundle-heading">
+                    <div class="panel-head"><h2 id="bundle-heading">Included plans</h2></div>
+                    <p class="form-hint">
+                        A plan listed here is handed to the customer when they buy this one, as an
+                        entitlement of its own for its own package. Each is covered on
+                        @plan.InstallationLimit site@(plan.InstallationLimit == 1 ? "" : "s"), the
+                        number this plan sells.
+                    </p>
+
+                    @if (bundle.Contents.Count == 0)
+                    {
+                        <p class="muted">Nothing yet. An ordinary plan licenses only its own product.</p>
+                    }
+                    else
+                    {
+                        <ul class="assign-list">
+                            @foreach (var item in bundle.Contents)
+                            {
+                                <li>
+                                    <span class="assign-name">
+                                        <span>@item.ProductName &mdash; @item.PlanName</span>
+                                        @if (!item.Deliverable)
+                                        {
+                                            @* Sold but no longer active: the customer would not receive it. *@
+                                            <ui-status value="@(item.PlanStatus == "Active" ? item.ProductStatus : item.PlanStatus)"
+                                                       label="Not delivered" tone="warn" />
+                                        }
+                                        else if (!string.IsNullOrWhiteSpace(item.PackageId))
+                                        {
+                                            <span class="cell-sub mono">@item.PackageId</span>
+                                        }
+                                    </span>
+                                    @if (AdminSession.CanMutateFinance)
+                                    {
+                                        <form method="post" asp-page-handler="RemoveBundleItem" class="form-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="IncludedPlanId" value="@item.PlanId" />
+                                            <button type="submit" class="btn btn-ghost btn-sm"
+                                                    data-confirm="Remove @item.ProductName from this bundle? Customers who already bought it keep what it gave them.">Remove</button>
+                                        </form>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    @if (AdminSession.CanMutateFinance && addable.Count > 0)
+                    {
+                        <form method="post" asp-page-handler="AddBundleItem" class="assign-form stack-form">
+                            @Html.AntiForgeryToken()
+                            <label class="visually-hidden" for="IncludedPlanId">Plan to include</label>
+                            <select id="IncludedPlanId" name="IncludedPlanId" class="form-select">
+                                @foreach (var candidate in addable)
+                                {
+                                    <option value="@candidate.PlanId">@candidate.ProductName &mdash; @candidate.PlanName</option>
+                                }
+                            </select>
+                            <button type="submit" class="btn btn-primary btn-sm"><ui-icon name="package" /> Include</button>
+                        </form>
+                    }
+                    else if (AdminSession.CanMutateFinance && bundle.Contents.Count == 0)
+                    {
+                        <p class="muted">
+                            No plan can be added. A plan is offered here only when it and its product
+                            are <strong>Active</strong>, and bundles cannot contain bundles.
+                        </p>
+                    }
+                </section>
+            }
+            @if (plan.Features.Count > 0)
+            {
+                <section class="panel" aria-labelledby="marketing-heading">
+                    <div class="panel-head"><h2 id="marketing-heading">Listed features</h2></div>
+                    <ul class="check-list">
+                        @foreach (var feature in plan.Features)
+                        {
+                            <li><ui-icon name="check" /> @feature</li>
+                        }
+                    </ul>
+                </section>
+            }
+        </aside>
+    </div>
 }

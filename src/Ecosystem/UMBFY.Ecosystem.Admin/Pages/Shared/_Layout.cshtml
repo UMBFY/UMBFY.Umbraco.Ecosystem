@@ -1,64 +1,121 @@
+@using UMBFY.Ecosystem.Ui
 @inject AdminSession AdminSession
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @{
     string currentPath = Context.Request.Path.Value ?? string.Empty;
-    string NavClass(string segment) =>
-        currentPath.StartsWith(segment, StringComparison.OrdinalIgnoreCase) ? "nav-link is-active" : "nav-link";
+    bool IsActive(string segment) => currentPath.StartsWith(segment, StringComparison.OrdinalIgnoreCase);
+    // "Licenses" owns /licensing but not its sub-pages, and "Operations" not its notifications page; each highlights itself.
+    bool IsLicensesRoot() => IsActive("/licensing") && !IsActive("/licensing/keys") && !IsActive("/licensing/grant");
+    bool IsOperationsRoot() => IsActive("/operations") && !IsActive("/operations/notifications");
+    string NavClass(bool active) => active ? "ui-nav-link is-active" : "ui-nav-link";
+    string? Current(bool active) => active ? "page" : null;
+
+    string operatorName = AdminSession.DisplayName ?? "Operator";
+    string environment = HostEnvironment.EnvironmentName;
+    string environmentClass = "ui-env ui-env-" + environment.ToLowerInvariant();
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app="admin">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] | UMBFY Admin</title>
+    <link rel="icon" href="~/_content/UMBFY.Ecosystem.Ui/brand/favicon.svg" type="image/svg+xml" />
+    <script src="~/_content/UMBFY.Ecosystem.Ui/js/umbfy-theme.js" asp-append-version="true"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="~/css/admin.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/_content/UMBFY.Ecosystem.Ui/css/umbfy-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
 </head>
-<body class="admin-body">
-    <div class="admin-shell">
-        <aside class="admin-sidebar" aria-label="Primary">
-            <div class="sidebar-brand">
-                <a asp-page="/Dashboard/Index" class="brand-mark">UMBFY Admin</a>
-                <span class="brand-sub">Operations</span>
+<body>
+<a class="ui-skip-link" href="#main">Skip to main content</a>
+    <div class="ui-shell" data-shell>
+        <aside class="ui-sidebar" id="sidebar" aria-label="Primary">
+            <div class="ui-sidebar-head">
+                <a asp-page="/Dashboard/Index" class="ui-brand">
+                    <span class="ui-brand-logo"><ui-brand-mark /></span>
+                    <span class="ui-brand-text">
+                        <span class="ui-brand-name">UMBFY</span>
+                        <span class="ui-brand-sub">Operations</span>
+                    </span>
+                </a>
+                <button type="button" class="ui-icon-btn ui-sidebar-close" data-nav-close aria-label="Close navigation">
+                    <ui-icon name="x" />
+                </button>
             </div>
-            <nav class="sidebar-nav">
-                <a class="@NavClass("/dashboard")" asp-page="/Dashboard/Index">Dashboard</a>
-                <a class="@NavClass("/organizations")" asp-page="/Organizations/Index">Organizations</a>
-                <a class="@NavClass("/installations")" asp-page="/Installations/Index">Installations</a>
-                <a class="@NavClass("/usage")" asp-page="/Usage/Index">Usage</a>
-                <a class="@NavClass("/commerce/products")" asp-page="/Commerce/Products/Index">Products</a>
-                <a class="@NavClass("/commerce/subscriptions")" asp-page="/Commerce/Subscriptions/Index">Subscriptions</a>
-                <a class="@NavClass("/commerce/billing")" asp-page="/Commerce/Billing/Index">Payment providers</a>
-                <a class="@NavClass("/finance")" asp-page="/Finance/Index">Finance</a>
-                <a class="@(currentPath.StartsWith("/licensing", StringComparison.OrdinalIgnoreCase) && !currentPath.StartsWith("/licensing/keys", StringComparison.OrdinalIgnoreCase) ? "nav-link is-active" : "nav-link")" asp-page="/Licensing/Index">Licenses</a>
-                <a class="@NavClass("/licensing/keys")" asp-page="/Licensing/Keys">Licence keys</a>
-                <a class="@NavClass("/releases")" asp-page="/Releases/Index">Releases</a>
-                <a class="@NavClass("/support")" asp-page="/Support/Index">Support</a>
-                <a class="@NavClass("/feedback")" asp-page="/Feedback/Index">Feedback</a>
-                <a class="@NavClass("/operations")" asp-page="/Operations/Index">Operations</a>
-                <a class="@NavClass("/operations/notifications")" asp-page="/Operations/Notifications">Notifications</a>
-                <a class="@NavClass("/audit")" asp-page="/Audit/Index">Audit</a>
-            </nav>
-            <div class="sidebar-foot">
-                <div class="operator-meta">
-                    <strong>@(AdminSession.DisplayName ?? "Operator")</strong>
-                    <span>@(AdminSession.Role ?? "—")</span>
+            <nav class="ui-nav">
+                <div class="ui-nav-group">
+                    <a class="@NavClass(IsActive("/dashboard"))" aria-current="@Current(IsActive("/dashboard"))" asp-page="/Dashboard/Index"><ui-icon name="dashboard" />Dashboard</a>
                 </div>
-                <form method="post" asp-page="/Account/Logout">
+                <div class="ui-nav-group" role="group" aria-labelledby="nav-customers">
+                    <p class="ui-nav-heading" id="nav-customers">Customers</p>
+                    <a class="@NavClass(IsActive("/organizations"))" aria-current="@Current(IsActive("/organizations"))" asp-page="/Organizations/Index"><ui-icon name="building" />Organizations</a>
+                    <a class="@NavClass(IsActive("/installations"))" aria-current="@Current(IsActive("/installations"))" asp-page="/Installations/Index"><ui-icon name="server" />Installations</a>
+                    <a class="@NavClass(IsActive("/usage"))" aria-current="@Current(IsActive("/usage"))" asp-page="/Usage/Index"><ui-icon name="bar-chart" />Usage</a>
+                </div>
+                <div class="ui-nav-group" role="group" aria-labelledby="nav-commerce">
+                    <p class="ui-nav-heading" id="nav-commerce">Commerce</p>
+                    <a class="@NavClass(IsActive("/commerce/products"))" aria-current="@Current(IsActive("/commerce/products"))" asp-page="/Commerce/Products/Index"><ui-icon name="package" />Products</a>
+                    <a class="@NavClass(IsActive("/commerce/subscriptions"))" aria-current="@Current(IsActive("/commerce/subscriptions"))" asp-page="/Commerce/Subscriptions/Index"><ui-icon name="repeat" />Subscriptions</a>
+                    <a class="@NavClass(IsActive("/finance"))" aria-current="@Current(IsActive("/finance"))" asp-page="/Finance/Index"><ui-icon name="landmark" />Finance</a>
+                    <a class="@NavClass(IsActive("/commerce/billing"))" aria-current="@Current(IsActive("/commerce/billing"))" asp-page="/Commerce/Billing/Index"><ui-icon name="plug" />Payment providers</a>
+                </div>
+                <div class="ui-nav-group" role="group" aria-labelledby="nav-licensing">
+                    <p class="ui-nav-heading" id="nav-licensing">Licensing</p>
+                    <a class="@NavClass(IsLicensesRoot())" aria-current="@Current(IsLicensesRoot())" asp-page="/Licensing/Index"><ui-icon name="shield-check" />Licenses</a>
+                    <a class="@NavClass(IsActive("/licensing/grant"))" aria-current="@Current(IsActive("/licensing/grant"))" asp-page="/Licensing/Grant"><ui-icon name="gift" />Grant a plan</a>
+                    <a class="@NavClass(IsActive("/licensing/keys"))" aria-current="@Current(IsActive("/licensing/keys"))" asp-page="/Licensing/Keys"><ui-icon name="key" />Licence keys</a>
+                </div>
+                <div class="ui-nav-group" role="group" aria-labelledby="nav-product">
+                    <p class="ui-nav-heading" id="nav-product">Product</p>
+                    <a class="@NavClass(IsActive("/releases"))" aria-current="@Current(IsActive("/releases"))" asp-page="/Releases/Index"><ui-icon name="rocket" />Releases</a>
+                    <a class="@NavClass(IsActive("/support"))" aria-current="@Current(IsActive("/support"))" asp-page="/Support/Index"><ui-icon name="life-buoy" />Support</a>
+                    <a class="@NavClass(IsActive("/feedback"))" aria-current="@Current(IsActive("/feedback"))" asp-page="/Feedback/Index"><ui-icon name="message" />Feedback</a>
+                </div>
+                <div class="ui-nav-group" role="group" aria-labelledby="nav-system">
+                    <p class="ui-nav-heading" id="nav-system">System</p>
+                    <a class="@NavClass(IsOperationsRoot())" aria-current="@Current(IsOperationsRoot())" asp-page="/Operations/Index"><ui-icon name="activity" />Operations</a>
+                    <a class="@NavClass(IsActive("/operations/notifications"))" aria-current="@Current(IsActive("/operations/notifications"))" asp-page="/Operations/Notifications"><ui-icon name="bell" />Notifications</a>
+                    <a class="@NavClass(IsActive("/audit"))" aria-current="@Current(IsActive("/audit"))" asp-page="/Audit/Index"><ui-icon name="clipboard" />Audit</a>
+                </div>
+            </nav>
+            <div class="ui-sidebar-foot">
+                <span class="ui-avatar" aria-hidden="true">@UiFormat.Initials(operatorName)</span>
+                <span class="ui-user-meta">
+                    <span class="ui-user-name">@operatorName</span>
+                    <span class="ui-user-role">@(AdminSession.Role ?? "—")</span>
+                </span>
+                <form method="post" asp-page="/Account/Logout" class="d-inline">
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="btn btn-ghost">Log out</button>
+                    <button type="submit" class="ui-icon-btn" aria-label="Log out" title="Log out"><ui-icon name="log-out" /></button>
                 </form>
             </div>
         </aside>
-        <main class="admin-main">
-            <header class="admin-topbar">
-                <h1 class="page-title">@ViewData["Title"]</h1>
+        <div class="ui-backdrop" data-nav-backdrop data-nav-close hidden></div>
+
+        <div class="ui-main">
+            <header class="ui-topbar">
+                <button type="button" class="ui-icon-btn ui-nav-toggle" data-nav-toggle aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+                    <ui-icon name="menu" />
+                </button>
+                <h1 class="ui-topbar-title page-title">@ViewData["Title"]</h1>
+                <div class="ui-topbar-spacer"></div>
+                <div class="ui-topbar-actions">
+                    <span class="@environmentClass" title="Hosting environment">@environment</span>
+                    <button type="button" class="ui-icon-btn" data-theme-toggle aria-label="Theme">
+                        <ui-icon name="monitor" class="theme-system" />
+                        <ui-icon name="sun" class="theme-light" />
+                        <ui-icon name="moon" class="theme-dark" />
+                    </button>
+                </div>
             </header>
-            <div class="admin-content">
+            <main class="ui-content" id="main">
                 @RenderBody()
-            </div>
-        </main>
+            </main>
+        </div>
     </div>
+    <script src="~/_content/UMBFY.Ecosystem.Ui/js/umbfy-ui.js" asp-append-version="true"></script>
+    @(await RenderSectionAsync("Scripts", false))
 </body>
 </html>

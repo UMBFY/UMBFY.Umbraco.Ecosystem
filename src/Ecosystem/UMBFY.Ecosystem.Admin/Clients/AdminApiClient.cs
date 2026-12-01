@@ -96,6 +96,9 @@ public interface IAdminApiClient
 
     Task<AdminSupportDetailDto?> GetSupportAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Operators, for the assignee picker.</summary>
+    Task<IReadOnlyList<AdminOperatorSummaryDto>> ListOperatorsAsync(CancellationToken cancellationToken = default);
+
     Task SetSupportStatusAsync(Guid id, string status, CancellationToken cancellationToken = default);
 
     Task AssignSupportAsync(Guid id, Guid operatorId, CancellationToken cancellationToken = default);
@@ -107,9 +110,19 @@ public interface IAdminApiClient
 
     Task<IReadOnlyList<AdminRatingSummaryDto>> ListRatingsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Packages a product can license, so the id is chosen rather than typed.</summary>
+    Task<IReadOnlyList<AdminCatalogPackageDto>> ListCatalogPackagesAsync(CancellationToken cancellationToken = default);
+
+    Task<AdminPackageSyncResultDto?> SyncPackagesAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AdminProductSummaryDto>> ListProductsAsync(CancellationToken cancellationToken = default);
 
     Task<AdminProductDetailDto?> GetProductAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Creates an active product, plan and draft price in one call.</summary>
+    Task<AdminQuickSetupResultDto?> QuickSetupProductAsync(
+        AdminQuickSetupProductRequest request,
+        CancellationToken cancellationToken = default);
 
     Task<AdminProductDetailDto?> CreateProductAsync(CreateAdminProductRequest request, CancellationToken cancellationToken = default);
 
@@ -130,6 +143,20 @@ public interface IAdminApiClient
     Task<AdminLicenceKeysDto?> GetLicenceKeysAsync(CancellationToken cancellationToken = default);
 
     Task<AdminIssuedLicenceKeyDto?> IssueLicenceKeyAsync(IssueAdminLicenceKeyRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gives an organization an entitlement directly, with no payment provider involved.
+    /// </summary>
+    Task<AdminGrantedEntitlementDto?> GrantEntitlementAsync(
+        AdminGrantEntitlementRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>What a plan includes, and what else it could include.</summary>
+    Task<AdminPlanBundleDto?> GetPlanBundleAsync(Guid planId, CancellationToken cancellationToken = default);
+
+    Task AddBundleItemAsync(Guid planId, Guid includedPlanId, CancellationToken cancellationToken = default);
+
+    Task RemoveBundleItemAsync(Guid planId, Guid includedPlanId, CancellationToken cancellationToken = default);
 
     Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -448,6 +475,10 @@ public sealed class AdminApiClient : IAdminApiClient
     public Task<AdminSupportDetailDto?> GetSupportAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetAsync<AdminSupportDetailDto>($"api/admin/v1/support/{id:D}", cancellationToken);
 
+    public Task<IReadOnlyList<AdminOperatorSummaryDto>> ListOperatorsAsync(
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminOperatorSummaryDto>("api/admin/v1/operators", cancellationToken);
+
     public async Task SetSupportStatusAsync(Guid id, string status, CancellationToken cancellationToken = default) =>
         await PostAsync<object>($"api/admin/v1/support/{id:D}/status", new { status }, cancellationToken)
             .ConfigureAwait(false);
@@ -473,11 +504,23 @@ public sealed class AdminApiClient : IAdminApiClient
     public Task<IReadOnlyList<AdminRatingSummaryDto>> ListRatingsAsync(CancellationToken cancellationToken = default) =>
         GetListAsync<AdminRatingSummaryDto>("api/admin/v1/ratings", cancellationToken);
 
+    public Task<IReadOnlyList<AdminCatalogPackageDto>> ListCatalogPackagesAsync(
+        CancellationToken cancellationToken = default) =>
+        GetListAsync<AdminCatalogPackageDto>("api/admin/v1/packages", cancellationToken);
+
+    public Task<AdminPackageSyncResultDto?> SyncPackagesAsync(CancellationToken cancellationToken = default) =>
+        PostAsync<AdminPackageSyncResultDto>("api/admin/v1/catalog/sync-packages", new { }, cancellationToken);
+
     public Task<IReadOnlyList<AdminProductSummaryDto>> ListProductsAsync(CancellationToken cancellationToken = default) =>
         GetListAsync<AdminProductSummaryDto>("api/admin/v1/products", cancellationToken);
 
     public Task<AdminProductDetailDto?> GetProductAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetAsync<AdminProductDetailDto>($"api/admin/v1/products/{id:D}", cancellationToken);
+
+    public Task<AdminQuickSetupResultDto?> QuickSetupProductAsync(
+        AdminQuickSetupProductRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminQuickSetupResultDto>("api/admin/v1/catalog/quick-setup", request, cancellationToken);
 
     public Task<AdminProductDetailDto?> CreateProductAsync(
         CreateAdminProductRequest request,
@@ -526,6 +569,31 @@ public sealed class AdminApiClient : IAdminApiClient
         IssueAdminLicenceKeyRequest request,
         CancellationToken cancellationToken = default) =>
         PostAsync<AdminIssuedLicenceKeyDto>("api/admin/v1/licence-keys", request, cancellationToken);
+
+    public Task<AdminGrantedEntitlementDto?> GrantEntitlementAsync(
+        AdminGrantEntitlementRequest request,
+        CancellationToken cancellationToken = default) =>
+        PostAsync<AdminGrantedEntitlementDto>("api/admin/v1/entitlements/grant", request, cancellationToken);
+
+    public Task<AdminPlanBundleDto?> GetPlanBundleAsync(Guid planId, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminPlanBundleDto>($"api/admin/v1/plans/{planId:D}/bundle", cancellationToken);
+
+    public async Task AddBundleItemAsync(
+        Guid planId,
+        Guid includedPlanId,
+        CancellationToken cancellationToken = default) =>
+        await PostAsync<object>(
+                $"api/admin/v1/plans/{planId:D}/bundle/items",
+                new { includedPlanId },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+    public async Task RemoveBundleItemAsync(
+        Guid planId,
+        Guid includedPlanId,
+        CancellationToken cancellationToken = default) =>
+        await DeleteAsync($"api/admin/v1/plans/{planId:D}/bundle/items/{includedPlanId:D}", cancellationToken)
+            .ConfigureAwait(false);
 
     public async Task ActivatePlanAsync(Guid id, CancellationToken cancellationToken = default) =>
         await PostAsync<object>($"api/admin/v1/plans/{id:D}/activate", new { }, cancellationToken)
@@ -795,6 +863,13 @@ public sealed class AdminApiClient : IAdminApiClient
             .PutAsJsonAsync(path, body, _json, cancellationToken)
             .ConfigureAwait(false);
         return await ReadResponseAsync<T>(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task DeleteAsync(string path, CancellationToken cancellationToken)
+    {
+        using HttpResponseMessage response = await _http.DeleteAsync(path, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureSuccessAsync(response).ConfigureAwait(false);
     }
 
     private async Task<T?> ReadResponseAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)

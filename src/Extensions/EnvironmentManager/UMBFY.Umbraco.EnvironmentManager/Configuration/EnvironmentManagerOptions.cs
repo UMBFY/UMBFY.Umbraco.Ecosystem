@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using UMBFY.Umbraco.EnvironmentManager.Domain.Approval;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Hosting;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Configuration;
@@ -82,6 +83,12 @@ public sealed class EnvironmentManagerOptions
     public bool RequireConfirmedClusterTopologyForMutation { get; set; } = true;
 
     /// <summary>
+    /// How promotion plans are approved. Defaults keep the existing behaviour: one approval, and the
+    /// person who requested it cannot give it.
+    /// </summary>
+    public ApprovalOptions Approval { get; set; } = new();
+
+    /// <summary>
     /// Disposable live-validation fixture controls. Disabled by default.
     /// Mutates only the local Umbraco install when enabled — never remote peers.
     /// </summary>
@@ -123,4 +130,53 @@ public sealed class LicenseSigningKeyOptions
     /// <summary>The PUBLIC key, PEM encoded. Never a private key.</summary>
     [Required]
     public string PublicKeyPem { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Approval rules for promotion plans.
+/// </summary>
+/// <remarks>
+/// These were fixed in code: the evaluator always fell back to its default policy, nothing ever
+/// supplied another, and the default forbids approving your own plan. On a site with one operator —
+/// a solo developer or a small agency, which is most of them — that made every promotion permanently
+/// unapprovable: the request could be raised and then nobody existed who could approve it.
+///
+/// The defaults here are the previous behaviour exactly, so a team sees no change and only someone
+/// who needs to opt out has to know this section exists.
+/// </remarks>
+public sealed class ApprovalOptions
+{
+    /// <summary>
+    /// Whether the person who requested a promotion may also approve it.
+    /// </summary>
+    /// <remarks>
+    /// Off by default. Turning it on is a deliberate choice to trade the second pair of eyes for
+    /// being able to ship alone; the audit trail still records that the same person did both.
+    /// </remarks>
+    public bool RequesterCanApproveOwnPlan { get; set; }
+
+    /// <summary>Approvals needed for a change with no elevated risk.</summary>
+    public int StandardRequiredApprovals { get; set; } = 1;
+
+    /// <summary>Approvals needed for a high-risk change.</summary>
+    public int HighRiskRequiredApprovals { get; set; } = 1;
+
+    /// <summary>Approvals needed for a destructive change.</summary>
+    public int DestructiveRequiredApprovals { get; set; } = 1;
+
+    /// <summary>
+    /// Builds the policy the governance evaluator runs on.
+    /// </summary>
+    /// <remarks>
+    /// The mapping lives here rather than in the composer so that it can be tested: the composer
+    /// needs an Umbraco builder to construct, and the bug this replaced was precisely that nothing
+    /// carried configuration into the policy — the evaluator fell back to its own default, which
+    /// forbids self-approval, so a single-operator site could never approve anything it requested.
+    /// </remarks>
+    public ApprovalPolicy ToPolicy() => new(
+        ApprovalPolicyVersion.CurrentLabel,
+        standardRequiredApprovals: StandardRequiredApprovals,
+        highRiskRequiredApprovals: HighRiskRequiredApprovals,
+        destructiveRequiredApprovals: DestructiveRequiredApprovals,
+        requesterCanApproveOwnPlan: RequesterCanApproveOwnPlan);
 }

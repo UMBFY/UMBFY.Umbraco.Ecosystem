@@ -14,6 +14,30 @@ description: Working on the UMBFY commercial platform in src/Ecosystem (API, Por
 - Route groups: `/api/ecosystem/v1` (Hub ↔ platform: installations, activation, licences, updates, feedback),
   `/api/portal/v1` (customers, `PortalBearer`), `/api/admin/v1` (operators, `AdminBearer`).
 - Background services in the API: commercial outbox, dunning, notification scheduler, database backups.
+- `Ui` is the shared presentation library for Portal and Admin (assets under `/_content/UMBFY.Ecosystem.Ui/`).
+  It must stay presentation-only (`Ecosystem_Ui_Is_Presentation_Only`).
+
+## Portal and Admin UI
+
+One design system, two personalities (`data-app="portal|admin"` on `<html>`; theme via `data-theme`, toggled by
+`umbfy-ui.js`). Build pages from the shared pieces instead of page-local CSS:
+
+- Tag helpers: `<ui-icon name>`, `<ui-alert tone="info|success|warning|danger" message>` (renders nothing when the
+  message is blank, so `ErrorMessage`/`Banner` need no `@if`), `<ui-empty icon title message level compact>` (use
+  `level="3"` inside a section that already has an `h2`), `<ui-status value [label] [tone]>`.
+- Formatting: `UiFormat.Money(minor, currency)` for every amount (never print minor units),
+  `UiFormat.RelativeTime` with the exact UTC in `title`, `UiFormat.Humanize` for enum-like values, `UiStatus.Tone`
+  for badge colour. Extend `UiStatus` when a new status word appears; do not colour statuses per page.
+- Patterns: list pages use `panel panel-flush` → `table-toolbar` (GET filters, Clear link) → `list-meta` →
+  `table-wrap > data-table` → `ui-empty`; detail pages use `back-link` → `dash-grid` (main + `aside`) with `kv-list`
+  panels; forms use `form-grid cols-2`, `form-field`, `form-hint`, `form-actions`; sibling pages use `tabs`.
+- Admin: the topbar renders `ViewData["Title"]` as the page `h1`; pages do not add another `h1`.
+- CSP is `script-src 'self'`: no inline scripts or handlers. Behaviour is attribute-driven in `umbfy-ui.js`:
+  `data-confirm` on a destructive submit button, `data-autosubmit` on a filter select (keep a `<noscript>` submit),
+  `data-copy-target` for copy buttons. Inline `style` is only for data-driven custom properties (`style="--w:40%"`).
+- New icons go in `wwwroot/icons.svg` (24px stroke icons); an unknown name silently renders a blank icon, so check the sprite.
+- Razor gotcha: never name a loop variable `page` (`@page` is a directive), and after bulk edits check for a stray
+  `else`, which Razor renders as text instead of failing the build.
 
 ## Adding a feature
 

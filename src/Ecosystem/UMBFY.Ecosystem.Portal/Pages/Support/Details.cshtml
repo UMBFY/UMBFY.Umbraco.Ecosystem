@@ -1,49 +1,77 @@
 @page "/support/{id:guid}"
 @model UMBFY.Ecosystem.Portal.Pages.Support.DetailsModel
 @{ ViewData["Title"] = Model.Submission?.Title ?? "Support request"; }
+
+<a class="back-link" asp-page="/Support/Index"><ui-icon name="arrow-left" /> Support</a>
+
 @if (Model.HasError)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Submission is null)
 {
-    <div>@await Html.PartialAsync("_LoadingState")</div>
+    <partial name="_LoadingState" />
 }
 else
 {
     var s = Model.Submission;
-    var created = s.CreatedUtc.ToString("d MMM yyyy HH:mm");
-    var updated = s.UpdatedUtc.ToString("d MMM yyyy HH:mm");
-    var createdShort = s.CreatedUtc.ToString("d MMM");
-    var updatedShort = s.UpdatedUtc.ToString("d MMM");
+    string status = PortalDisplay.SupportStatusLabel(s.Status);
     <div class="page-header">
         <div>
-            <p class="eyebrow">Support</p>
+            <p class="eyebrow">@UiFormat.Humanize(s.Type)</p>
             <h1>@s.Title</h1>
-            <p class="lede">@s.Type | @(s.PackageId ?? "General")</p>
+            <p>@(s.PackageId ?? "General") · opened @PortalDisplay.RelativeTime(s.CreatedUtc).ToLowerInvariant()</p>
         </div>
-        <div>@await Html.PartialAsync("_StatusBadge", @PortalDisplay.SupportStatusLabel(s.Status))</div>
+        <div class="page-actions">
+            <partial name="_StatusBadge" model="@status" />
+        </div>
     </div>
-    <div class="panel detail-grid">
-        <div><span class="label">Status</span><p>@PortalDisplay.SupportStatusLabel(s.Status)</p></div>
-        <div><span class="label">Package</span><p>@(s.PackageId ?? "-")</p></div>
-        <div><span class="label">Installation</span><p>@(s.InstallationId?.ToString("D") ?? "-")</p></div>
-        <div><span class="label">Severity</span><p>@(s.Severity ?? "-")</p></div>
-        <div><span class="label">Created</span><p>@created UTC</p></div>
-        <div><span class="label">Updated</span><p>@updated UTC</p></div>
-    </div>
-    <div class="panel">
-        <h2>Description</h2>
-        <p style="white-space:pre-wrap;color:var(--umbfy-ink)">@s.Description</p>
-    </div>
-    <div class="panel">
-        <h2>Activity</h2>
-        <ul class="attention-list">
-            <li>@createdShort - Submitted</li>
-            @if (s.UpdatedUtc > s.CreatedUtc.AddMinutes(1))
-            {
-                <li>@updatedShort - Status: @PortalDisplay.SupportStatusLabel(s.Status)</li>
-            }
-        </ul>
+
+    <div class="dash-grid">
+        <div>
+            <section class="panel" aria-labelledby="description-heading">
+                <div class="panel-head"><h2 id="description-heading">Description</h2></div>
+                <p class="pre-wrap">@s.Description</p>
+            </section>
+            <section class="panel" aria-labelledby="activity-heading">
+                <div class="panel-head"><h2 id="activity-heading">Activity</h2></div>
+                <ol class="timeline">
+                    @if (s.UpdatedUtc > s.CreatedUtc.AddMinutes(1))
+                    {
+                        <li>
+                            <div class="timeline-head"><span>Status changed to</span> <partial name="_StatusBadge" model="@status" /></div>
+                            <p class="item-meta">@s.UpdatedUtc.ToString("d MMM yyyy HH:mm") UTC</p>
+                        </li>
+                    }
+                    <li>
+                        <div class="timeline-head"><span>Request submitted</span></div>
+                        <p class="item-meta">@s.CreatedUtc.ToString("d MMM yyyy HH:mm") UTC</p>
+                    </li>
+                </ol>
+            </section>
+        </div>
+        <aside>
+            <section class="panel" aria-labelledby="details-heading">
+                <div class="panel-head"><h2 id="details-heading">Details</h2></div>
+                <dl class="kv-list">
+                    <dt>Status</dt><dd>@status</dd>
+                    <dt>Type</dt><dd>@UiFormat.Humanize(s.Type)</dd>
+                    <dt>Severity</dt><dd>@(string.IsNullOrWhiteSpace(s.Severity) ? "—" : UiFormat.Humanize(s.Severity))</dd>
+                    <dt>Package</dt><dd>@(s.PackageId ?? "—")</dd>
+                    <dt>Installation</dt>
+                    <dd>
+                        @if (s.InstallationId is Guid installationId)
+                        {
+                            <a class="mono" asp-page="/Installations/Details" asp-route-id="@installationId">@installationId.ToString("D")[..8]</a>
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
+                    </dd>
+                    <dt>Last updated</dt><dd title="@s.UpdatedUtc.ToString("u")">@PortalDisplay.RelativeTime(s.UpdatedUtc)</dd>
+                </dl>
+            </section>
+        </aside>
     </div>
 }

@@ -67,6 +67,28 @@ public sealed class UmbfyLicenseMapperTests
         Assert.Equal("Pro", info.PlanName);
         Assert.Equal(dto.ManageSubscriptionUrl, info.ManageSubscriptionUrl);
         Assert.Contains("ends soon", info.Reason, StringComparison.OrdinalIgnoreCase);
+        // This test set a LicenseId from the start and never checked it, which is how the mapper came
+        // to drop it: the Licensing panel showed "License id —" for every portal-licensed site.
+        Assert.Equal(dto.LicenseId.ToString("D"), info.LicenseId);
+    }
+
+    [Fact]
+    public void FromInstallationLicense_LeavesTheIdUnsetWhenThePortalSentNone()
+    {
+        var dto = new UmbfyInstallationLicenseDto
+        {
+            LicenseId = Guid.Empty,
+            PackageId = "UMBFY.Umbraco.EnvironmentManager",
+            ProductName = "Environment Manager",
+            Status = "Active",
+            HumanStatus = "Active",
+        };
+
+        UmbfyLicenseInfo info = UmbfyLicenseMapper.FromInstallationLicense(dto, Now);
+
+        // An all-zero Guid is not an identifier worth quoting in a support ticket, so the panel should
+        // keep showing a dash rather than 00000000-0000-0000-0000-000000000000.
+        Assert.Null(info.LicenseId);
     }
 
     [Fact]
