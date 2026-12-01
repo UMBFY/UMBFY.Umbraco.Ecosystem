@@ -250,6 +250,8 @@ export default {
     syncStageDeploy: "4. Deploy",
     syncStageDeployHint:
       "Authorise and run it. Progress is kept on the server — closing this view does not stop a running transfer.",
+    compareChangeEnvironments: "Change",
+    syncStepsLabel: "Sync and deploy progress",
     compareChoose: "Choose an environment\u2026",
     compareChooseBoth: "Choose both environments to compare.",
     compareNeedsPeerTitle: "Nothing to compare yet",
