@@ -536,8 +536,12 @@ src/Extensions/**/wwwroot/App_Plugins/
 /.cursor/*
 dump.rdb
 
-# Local ecosystem SQLite
+# Local ecosystem SQLite, and the timestamped backups the API writes beside it.
+# The backups are copies of the live platform database — organisations, licences, customers —
+# so they must never reach git. The bare name alone did not match them.
 **/umbfy-ecosystem.db
+**/umbfy-ecosystem-*.db
+src/Ecosystem/UMBFY.Ecosystem.Api/Data/backups/
 
 # StarterKit QA lab output
 .qa-work/
