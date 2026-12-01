@@ -520,6 +520,9 @@ appsettings-schema.json
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+# SQLite write-ahead files beside a *.db database, left by running the API locally.
+*.db-shm
+*.db-wal
 *.sdf
 
 # Starter Kit isolated CMS validation runs (never development databases)
@@ -545,3 +548,5 @@ deploy/docker/.env
 
 # Runtime data-protection key ring / attachments created by the Ecosystem hosts.
 App_Data/
+*.db
+*.dll

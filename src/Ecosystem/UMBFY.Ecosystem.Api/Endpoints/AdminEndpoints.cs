@@ -31,11 +31,14 @@ public static class AdminEndpoints
         read.MapGet("/releases", ListReleasesAsync);
         read.MapGet("/support", ListSupportAsync);
         read.MapGet("/support/{id:guid}", GetSupportAsync);
+        read.MapGet("/operators", ListOperatorsAsync);
+        read.MapGet("/packages", ListCatalogPackagesAsync);
         read.MapGet("/feedback", ListFeedbackAsync);
         read.MapGet("/ratings", ListRatingsAsync);
         read.MapGet("/products", ListProductsAsync);
         read.MapGet("/products/{id:guid}", GetProductAsync);
         read.MapGet("/plans/{id:guid}", GetPlanAsync);
+        read.MapGet("/plans/{id:guid}/bundle", GetBundleAsync);
         read.MapGet("/payment-providers/{provider}/status", GetPaymentProviderStatusAsync);
         read.MapGet("/payment-providers/events", ListPaymentEventsAsync);
         read.MapGet("/operations/jobs", ListJobsAsync);
@@ -55,6 +58,8 @@ public static class AdminEndpoints
         support.MapPost("/notes", AddNoteAsync);
 
         RouteGroupBuilder finance = admin.MapGroup(string.Empty).RequireAuthorization(AdminAuthDefaults.AdminFinance);
+        finance.MapPost("/catalog/quick-setup", QuickSetupProductAsync);
+        finance.MapPost("/catalog/sync-packages", SyncPackagesAsync);
         finance.MapPost("/products", CreateProductAsync);
         finance.MapPut("/products/{id:guid}", UpdateProductAsync);
         finance.MapPost("/products/{id:guid}/activate", ActivateProductAsync);
@@ -62,12 +67,15 @@ public static class AdminEndpoints
         finance.MapPost("/products/{id:guid}/plans", CreatePlanAsync);
         finance.MapPut("/plans/{id:guid}", UpdatePlanAsync);
         finance.MapPut("/plans/{id:guid}/capabilities", UpdatePlanCapabilitiesAsync);
+        finance.MapPost("/plans/{id:guid}/bundle/items", AddBundleItemAsync);
+        finance.MapDelete("/plans/{id:guid}/bundle/items/{includedPlanId:guid}", RemoveBundleItemAsync);
         finance.MapPost("/plans/{id:guid}/activate", ActivatePlanAsync);
         finance.MapPost("/plans/{id:guid}/retire", RetirePlanAsync);
         finance.MapPost("/plans/{id:guid}/prices", CreatePriceAsync);
         finance.MapPost("/prices/{id:guid}/publish", PublishPriceAsync);
         finance.MapPost("/prices/{id:guid}/retire", RetirePriceAsync);
         finance.MapPost("/prices/{id:guid}/sync", SyncPriceAsync);
+        finance.MapPost("/entitlements/grant", GrantEntitlementAsync);
         finance.MapPost("/payment-providers/{provider}/test", TestPaymentProviderAsync);
         finance.MapGet("/licence-keys", GetLicenceKeysAsync);
         finance.MapPost("/licence-keys", IssueLicenceKeyAsync);
@@ -563,6 +571,12 @@ public static class AdminEndpoints
         return dto is null ? Results.NotFound() : Results.Ok(dto);
     }
 
+    // So a ticket is given to a person chosen from a list, rather than to a pasted identifier.
+    private static async Task<IResult> ListOperatorsAsync(
+        IAdminSupportOpsService support,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await support.ListOperatorsAsync(cancellationToken).ConfigureAwait(false));
+
     private static async Task<IResult> SetSupportStatusAsync(
         Guid id,
         HttpContext httpContext,
@@ -763,6 +777,84 @@ public static class AdminEndpoints
         }
     }
 
+    // The packages a product can license, so the id is chosen from what exists rather than typed.
+    private static async Task<IResult> ListCatalogPackagesAsync(
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken) =>
+        Results.Ok(await catalog.ListCatalogPackagesAsync(cancellationToken).ConfigureAwait(false));
+
+    // Asks the package feed what is published and brings the catalogue in line. Runs on a timer as
+    // well; this is for an operator who has just pushed a release and does not want to wait.
+    private static async Task<IResult> SyncPackagesAsync(
+        HttpContext httpContext,
+        IPackageCatalogSyncService sync,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            PackageCatalogSyncResult result = await sync
+                .SyncAsync(operatorId, email, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(new AdminPackageSyncResultDto
+            {
+                Discovered = result.Discovered,
+                PackagesAdded = result.PackagesAdded,
+                PackagesUpdated = result.PackagesUpdated,
+                DraftProductsCreated = result.DraftProductsCreated,
+                Skipped = result.Skipped,
+            });
+        }
+        catch (HttpRequestException ex)
+        {
+            // The feed is someone else's service. Say so plainly rather than returning a 500 that
+            // looks like the platform broke.
+            return Results.Problem(
+                detail: "The package feed could not be reached: " + ex.Message,
+                statusCode: StatusCodes.Status502BadGateway);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // Creates product, plan and price together, already active. The per-step endpoints each refuse
+    // until the step before it is done, which an operator has to learn from errors; this applies the
+    // ordering itself and leaves the price Draft, since publishing it needs a payment provider and
+    // licensing does not.
+    private static async Task<IResult> QuickSetupProductAsync(
+        AdminQuickSetupProductRequest body,
+        HttpContext httpContext,
+        IAdminCatalogManagementService catalog,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminQuickSetupResultDto result = await catalog
+                .QuickSetupProductAsync(operatorId, email, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Conflict(new { error = ex.Message });
+        }
+    }
+
     private static async Task<IResult> UpdateProductAsync(
         Guid id,
         HttpContext httpContext,
@@ -789,6 +881,37 @@ public static class AdminEndpoints
         catch (InvalidOperationException ex)
         {
             return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // Grants an organization an entitlement with no payment provider involved. Checkout always
+    // resolves a provider, and the only implemented ones are Stripe and Test — the latter refused in
+    // Production — so without this an organization cannot hold an entitlement unless Stripe is live.
+    private static async Task<IResult> GrantEntitlementAsync(
+        AdminGrantEntitlementRequest body,
+        HttpContext httpContext,
+        IAdminEntitlementGrantService grants,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            AdminGrantedEntitlementDto granted = await grants
+                .GrantAsync(operatorId, email, body, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.Ok(granted);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Conflict(new { error = ex.Message });
         }
     }
 
@@ -971,6 +1094,62 @@ public static class AdminEndpoints
         {
             return Results.BadRequest(new { error = ex.Message });
         }
+    }
+
+    // A bundle is a plan that includes other plans, so one purchase licenses several packages. The
+    // packages stay independent on NuGet and each still finds its own licence by its own package id.
+    private static async Task<IResult> GetBundleAsync(
+        Guid id,
+        IPlanBundleService bundles,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<AdminBundleItemDto> contents = await bundles.GetContentsAsync(id, cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<AdminBundleCandidateDto> candidates = await bundles
+            .GetCandidatesAsync(id, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(new AdminPlanBundleDto { Contents = contents, Candidates = candidates });
+    }
+
+    private static async Task<IResult> AddBundleItemAsync(
+        Guid id,
+        AdminBundleItemRequest body,
+        HttpContext httpContext,
+        IPlanBundleService bundles,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await bundles.AddAsync(operatorId, email, id, body.IncludedPlanId, cancellationToken)
+                .ConfigureAwait(false);
+            return Results.NoContent();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> RemoveBundleItemAsync(
+        Guid id,
+        Guid includedPlanId,
+        HttpContext httpContext,
+        IPlanBundleService bundles,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetOperator(httpContext, out Guid operatorId, out string email))
+        {
+            return Results.Unauthorized();
+        }
+
+        await bundles.RemoveAsync(operatorId, email, id, includedPlanId, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> ActivatePlanAsync(

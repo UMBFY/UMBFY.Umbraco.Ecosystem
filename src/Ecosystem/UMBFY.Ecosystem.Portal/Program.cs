@@ -147,8 +147,8 @@ app.Use(async (context, next) =>
         headers["X-Frame-Options"] = "DENY";
         headers["Content-Security-Policy"] =
             "default-src 'self'; "
-            + "script-src 'self' https://cdn.jsdelivr.net; "
-            + "style-src 'self' https://cdn.jsdelivr.net https://fonts.googleapis.com 'unsafe-inline'; "
+            + "script-src 'self'; "
+            + "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
             + "font-src 'self' https://fonts.gstatic.com data:; "
             + "img-src 'self' data:; "
             + "connect-src 'self'; "

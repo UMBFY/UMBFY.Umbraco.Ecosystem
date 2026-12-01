@@ -12,7 +12,7 @@ Marketplace; the platform is deployed as its own services.
 | Host logic | `src/Platform/UMBFY.Umbraco.Core` | Host-only business logic (packages must not depend on this) |
 | Shared | `src/Shared` | `UMBFY.Umbraco.Shared` contracts (registry, licensing, diagnostics) and the shared backoffice helpers |
 | Extensions | `src/Extensions/<Name>` | Independently packable Razor Class Library packages, including the Hub |
-| Commercial platform | `src/Ecosystem` | API, customer Portal and operator Admin: catalogue, billing, licences, installations, support |
+| Commercial platform | `src/Ecosystem` | API, customer Portal and operator Admin: catalogue, billing, licences, installations, support. Portal and Admin share one design system, `UMBFY.Ecosystem.Ui` (tokens, light/dark theme, layout shell, tag helpers) |
 
 There is **no** umbrella NuGet package. Each extension publishes on its own (`UMBFY.Umbraco.<Name>`).
 
@@ -48,6 +48,7 @@ See [Releasing](../publishing/RELEASING.md) for the exact tag and CI flow.
 | Contributors (people and AI assistants) | [CLAUDE.md](../../CLAUDE.md), [Development](../development/DEVELOPMENT.md), [ADRs](../architecture/adr/README.md) |
 | Release managers | [Releasing](../publishing/RELEASING.md) |
 | Operators of the platform | [Production operations](PRODUCTION-OPERATIONS.md), [runbooks](../runbooks/README.md) |
+| Onboarding and licensing a site | [Licensing an installation](LICENSING-AN-INSTALLATION.md) |
 
 ## Support
 

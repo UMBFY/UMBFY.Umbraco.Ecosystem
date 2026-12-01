@@ -4,7 +4,7 @@ namespace UMBFY.Ecosystem.Domain.Commerce;
 public static class Money
 {
     private static readonly HashSet<string> SupportedCurrencies =
-        new(StringComparer.OrdinalIgnoreCase) { "GBP", "EUR", "USD" };
+        new(StringComparer.OrdinalIgnoreCase) { "GBP", "EUR", "USD", "INR" };
 
     public static bool IsSupportedCurrency(string currency) =>
         !string.IsNullOrWhiteSpace(currency)
@@ -16,7 +16,7 @@ public static class Money
         if (!IsSupportedCurrency(currency))
         {
             throw new ArgumentException(
-                $"Currency must be a supported 3-letter ISO code (GBP, EUR, USD). Value: '{currency}'.",
+                $"Currency must be a supported 3-letter ISO code (GBP, EUR, USD, INR). Value: '{currency}'.",
                 nameof(currency));
         }
     }

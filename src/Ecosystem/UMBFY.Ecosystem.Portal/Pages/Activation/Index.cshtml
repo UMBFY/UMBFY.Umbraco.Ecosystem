@@ -7,85 +7,74 @@
     <div>
         <p class="eyebrow">Connection</p>
         <h1>Connect installation</h1>
-        <p class="lede">Confirm this Umbraco Hub installation belongs to your organization.</p>
+        <p>Confirm this Umbraco site belongs to your organization.</p>
     </div>
 </div>
 
 @if (Model.Confirmed)
 {
-    <div class="soft-card">
-        <h2>Connected</h2>
-        <p>This installation is now linked to your organization. Licenses and package updates can be managed from the portal.</p>
-        @if (Model.ConfirmedInstallationId is Guid installationId)
-        {
-            <a class="btn btn-primary" asp-page="/Installations/Details" asp-route-id="@installationId">View installation</a>
-        }
-        <a class="btn btn-secondary" asp-page="/Installations/Index">All installations</a>
+    <div class="hero-card tone-ok activation-panel">
+        <span class="hero-icon"><ui-icon name="circle-check" /></span>
+        <div class="hero-body">
+            <h2>Connected</h2>
+            <p>This installation is now linked to your organization. Manage its licenses and package updates from the portal.</p>
+            <div class="btn-row">
+                @if (Model.ConfirmedInstallationId is Guid installationId)
+                {
+                    <a class="btn btn-primary btn-sm" asp-page="/Installations/Details" asp-route-id="@installationId">View installation</a>
+                }
+                <a class="btn btn-secondary btn-sm" asp-page="/Installations/Index">All installations</a>
+            </div>
+        </div>
     </div>
 }
 else if (Model.HasError && Model.Activation is null)
 {
-    <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
+    <partial name="_ErrorState" model="Model.ErrorMessage" />
 }
 else if (Model.Activation is null)
 {
-    <div>@await Html.PartialAsync("_LoadingState")</div>
+    <partial name="_LoadingState" />
 }
 else
 {
-    @if (Model.HasError)
-    {
-        <div>@await Html.PartialAsync("_ErrorState", Model.ErrorMessage)</div>
-    }
+    <ui-alert tone="danger" message="@(Model.HasError ? Model.ErrorMessage : null)" />
 
-    <div class="soft-card activation-panel">
-        <h2>Installation</h2>
-        <p>
-            <span class="label">Name</span>
-            @(string.IsNullOrWhiteSpace(Model.Activation.DisplayName) ? "Unnamed installation" : Model.Activation.DisplayName)
-        </p>
-        <p>
-            <span class="label">Domain</span>
-            @(Model.Activation.Domain ?? "Not reported")
-        </p>
-        <p>
-            <span class="label">Environment</span>
-            @(Model.Activation.Environment ?? "Unknown")
-        </p>
-        <p>
-            <span class="label">Versions</span>
-            Umbraco @(Model.Activation.UmbracoVersion ?? "unknown")
-            · Hub @(Model.Activation.HubVersion ?? "unknown")
-        </p>
-        <p class="muted">Expires @Model.Activation.ExpiresUtc.UtcDateTime.ToString("u") UTC</p>
+    <div class="panel activation-panel">
+        <div class="panel-head">
+            <h2><ui-icon name="server" /> @(string.IsNullOrWhiteSpace(Model.Activation.DisplayName) ? "Unnamed installation" : Model.Activation.DisplayName)</h2>
+            <span class="ui-env ui-env-@((Model.Activation.Environment ?? "unknown").ToLowerInvariant())">@(Model.Activation.Environment ?? "Unknown")</span>
+        </div>
+        <dl class="kv-list">
+            <dt>Domain</dt><dd>@(Model.Activation.Domain ?? "Not reported")</dd>
+            <dt>Umbraco</dt><dd class="mono">@(Model.Activation.UmbracoVersion ?? "unknown")</dd>
+            <dt>UMBFY Hub</dt><dd class="mono">@(Model.Activation.HubVersion ?? "unknown")</dd>
+            <dt>Request expires</dt><dd>@Model.Activation.ExpiresUtc.UtcDateTime.ToString("d MMM yyyy HH:mm") UTC</dd>
+        </dl>
 
-        <form method="post" class="activation-form">
+        <form method="post" class="form-grid section-gap">
             @Html.AntiForgeryToken()
+            <partial name="_ValidationSummary" />
             <div class="form-field">
                 <label asp-for="Input.OrganizationId">Organization</label>
-                <select asp-for="Input.OrganizationId" class="org-select">
+                <select asp-for="Input.OrganizationId" class="form-select">
                     @foreach (var org in Model.AvailableOrganizations)
                     {
-                        if (org.Id == Model.Input.OrganizationId)
-                        {
-                            <option value="@org.Id" selected>@org.Name</option>
-                        }
-                        else
-                        {
-                            <option value="@org.Id">@org.Name</option>
-                        }
+                        <option value="@org.Id" selected="@(org.Id == Model.Input.OrganizationId)">@org.Name</option>
                     }
                 </select>
             </div>
             <div class="form-field">
-                <label asp-for="Input.DisplayName">Display name (optional)</label>
+                <label asp-for="Input.DisplayName">Display name <span class="subtle">(optional)</span></label>
                 <input asp-for="Input.DisplayName" class="form-control" maxlength="200" />
             </div>
             <div class="form-field">
-                <label asp-for="Input.Domain">Domain (optional)</label>
+                <label asp-for="Input.Domain">Domain <span class="subtle">(optional)</span></label>
                 <input asp-for="Input.Domain" class="form-control" maxlength="253" />
             </div>
-            <button type="submit" class="btn btn-primary">Confirm connection</button>
+            <div>
+                <button type="submit" class="btn btn-primary"><ui-icon name="plug" /> Confirm connection</button>
+            </div>
         </form>
     </div>
 }

@@ -82,6 +82,7 @@ public sealed class AdminLicenceKeyService : IAdminLicenceKeyService
             KeyId = _signer.Signer?.KeyId,
             SignerDescription = _signer.Description,
             Plans = options,
+            CatalogPackageIds = PackageCapabilityCatalog.PackageIds,
             Issued = await MapAsync(issued, cancellationToken).ConfigureAwait(false),
         };
     }

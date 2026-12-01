@@ -13,6 +13,9 @@
       "umbfy.ecosystem.domain": {
         "type": "Project"
       },
+      "umbfy.ecosystem.ui": {
+        "type": "Project"
+      },
       "umbfy.umbraco.shared": {
         "type": "Project"
       },

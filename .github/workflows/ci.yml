@@ -21,10 +21,6 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    env:
-      # MADNATX cannot write Program Files; install SDK under runner temp.
-      DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet
-      DOTNET_ROOT: ${{ runner.temp }}\dotnet
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,6 +38,8 @@ jobs:
       - run: npm run build
 
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           global-json-file: global.json
 
@@ -104,9 +102,6 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    env:
-      DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet
-      DOTNET_ROOT: ${{ runner.temp }}\dotnet
     steps:
       - uses: actions/checkout@v4
         with:
@@ -120,6 +115,8 @@ jobs:
       - run: npm ci
 
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           global-json-file: global.json
 
@@ -189,15 +186,14 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    env:
-      DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet
-      DOTNET_ROOT: ${{ runner.temp }}\dotnet
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           global-json-file: global.json
 

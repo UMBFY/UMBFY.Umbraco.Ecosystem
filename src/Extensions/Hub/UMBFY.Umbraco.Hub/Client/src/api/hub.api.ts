@@ -37,6 +37,7 @@ export interface HubSummaryDto {
   disabledPackageCount: number;
   portalBaseUrl?: string | null;
   isConnected?: boolean;
+  isDevelopmentHost?: boolean;
   organizationId?: string | null;
   installationId?: string | null;
   portalLicensesUrl?: string | null;
@@ -456,6 +457,7 @@ export function normalizeSummary(raw: Record<string, unknown>): HubSummaryDto {
     portalLicensesUrl: (raw.portalLicensesUrl ?? raw.PortalLicensesUrl ?? null) as string | null,
     portalUpdatesUrl: (raw.portalUpdatesUrl ?? raw.PortalUpdatesUrl ?? null) as string | null,
     portalSupportUrl: (raw.portalSupportUrl ?? raw.PortalSupportUrl ?? null) as string | null,
+    isDevelopmentHost: Boolean(raw.isDevelopmentHost ?? raw.IsDevelopmentHost ?? false),
     portalInstallationsUrl: (raw.portalInstallationsUrl ?? raw.PortalInstallationsUrl ?? null) as
       | string
       | null,

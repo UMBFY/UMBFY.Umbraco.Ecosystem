@@ -1,5 +1,6 @@
 @model string?
 <div class="state-panel state-error" role="alert">
+    <span class="state-icon"><ui-icon name="alert-circle" /></span>
     <h2>Unable to load this page</h2>
     <p>@(string.IsNullOrWhiteSpace(Model) ? "Something went wrong while contacting the portal API." : Model)</p>
 </div>
