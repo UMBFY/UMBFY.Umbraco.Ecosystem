@@ -62,3 +62,26 @@ dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Umbra
 
 No options class (`UMBFY:ContentStudio`) yet, so semantic mappings are not configurable per site. No persistence,
 background jobs, provider credentials or content writes.
+
+## M3 readiness (proposed, documentation only)
+
+M3 (reviewed text proposals) is **not implemented** and ADR-0018 is still Proposed. The design and decision documents
+live with the rest of the product docs in [`docs/packages/ContentStudio`](../../../../docs/packages/ContentStudio/README.md):
+
+- [M3-ARCHITECTURE.md](../../../../docs/packages/ContentStudio/M3-ARCHITECTURE.md): end-to-end design and non-goals.
+- [M3-SEMANTIC-MAPPING.md](../../../../docs/packages/ContentStudio/M3-SEMANTIC-MAPPING.md): persisting the semantic
+  mappings that `Health/Semantics/SemanticPropertyResolver.cs` currently holds only in memory.
+- [M3-PROVIDERS-BYOK.md](../../../../docs/packages/ContentStudio/M3-PROVIDERS-BYOK.md): provider contract, credentials,
+  SSRF/egress, transmission consent.
+- [M3-JOBS-PROPOSALS.md](../../../../docs/packages/ContentStudio/M3-JOBS-PROPOSALS.md): job and proposal state machines,
+  persistence, retention.
+- [M3-UI.md](../../../../docs/packages/ContentStudio/M3-UI.md): backoffice UX.
+- [MARKETING-INTEGRATION.md](../../../../docs/packages/ContentStudio/MARKETING-INTEGRATION.md): optional Marketing boundary.
+- [OWNER-DECISIONS.md](../../../../docs/packages/ContentStudio/OWNER-DECISIONS.md) and
+  [M3-BACKLOG.md](../../../../docs/packages/ContentStudio/M3-BACKLOG.md): decisions and implementation-ready issue
+  descriptions (none `Ready`).
+- [VALIDATION-EVIDENCE-M2.1.md](../../../../docs/packages/ContentStudio/VALIDATION-EVIDENCE-M2.1.md): M2.1 runtime and
+  package verification evidence (PASS / FAIL / BLOCKED / NOT RUN).
+
+Until those decisions are accepted, the rules on this page stand: endpoints are `GET` only, and the package holds no
+credentials, persistence or content writes.

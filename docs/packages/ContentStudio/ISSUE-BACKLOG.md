@@ -2,6 +2,12 @@
 
 **This is a proposed backlog, not an assertion that GitHub issues exist.** Create a separate development issue from each row once its design decisions and dependencies have been reviewed. Agents only pick tasks explicitly marked `Ready` by the owner/team. `M0` is the first release of implementation tasks; the documents themselves are the planning artifact.
 
+## Current status
+
+- **M0–M2 shipped** on the integration branch `feature/ai-content-automation` as package `0.3.0` (not yet published to NuGet): Hub-registered package, schema discovery, permission-scoped inventory, and read-only content health with **provisional** scoring (`content-health-v1-provisional`). Still open owner gates: ADR-0018 acceptance (CS-001) and scoring-policy approval and pilot sign-off (CS-022).
+- **M3 is in readiness (documentation only).** The design is in [M3-ARCHITECTURE.md](M3-ARCHITECTURE.md) and its companion documents, the decisions are in [OWNER-DECISIONS.md](OWNER-DECISIONS.md), and the implementation-ready issue descriptions are in [M3-BACKLOG.md](M3-BACKLOG.md). **ADR-0018 is still Proposed, and no M3 row below is `Ready`.** Architecture-dependent M3 rows are `Needs decision`.
+- Row status vocabulary is defined under "Issue contract" below. The M3 rows (CS-030 to CS-032 and M3.1 to M3.7) and MA-001 are all `Proposed` or `Needs decision`; none has a GitHub issue.
+
 | ID | Stage | Deliverable | Depends on | Acceptance proof |
 | --- | --- | --- | --- | --- |
 | CS-001 | M0 | Decide product boundary, ADR-0018 status, roles, capability licensing, privacy and naming | None | Owner-approved decisions recorded; no unresolved interface/storage blockers |
@@ -16,6 +22,14 @@
 | CS-030 | M3 | Proposal entities, state machine, audit, retention and migrations | CS-022 | Idempotent DB tests, stale/revert safety, no writes on proposal create |
 | CS-031 | M3 | BYOK configuration and provider-independent structured adapter | CS-030 | DP key-ring health, secrets never returned/logged, schema validation |
 | CS-032 | M3 | Text/SEO proposal diff with individual acceptance and save draft | CS-031 | Auth+version double-check; denied/rejected/invalid never writes |
+| M3.1 | M3 | **Needs decision.** Persistent semantic mapping configuration (site / type / culture / role, drift detection, export/import); refines the M2 in-memory mapping limitation | CS-022; OD-01, OD-06, OD-08, OD-09 | Explicit mappings persist and win; drifted mappings refused for writes; identical behaviour on SQLite and SQL Server |
+| M3.2 | M3 | **Needs decision.** Provider adapters and BYOK settings (refines CS-031): two adapters, protected write-only credentials, fail-closed egress, transmission consent | M3.3 conventions; OD-01 to OD-05, OD-08 | Secrets never returned/logged; SSRF and no-key-ring cases fail closed; contract tests on a fake server |
+| M3.3 | M3 | **Needs decision.** Durable generation jobs (refines CS-030): lease-based worker, idempotency, cancel, recovery, caps, retention | OD-01, OD-06, OD-07, OD-13 | Concurrency/crash tests; migrations idempotent on both providers; no provider call in a request |
+| M3.4 | M3 | **Needs decision.** Structured generation and whole-output validation (part of CS-032) | M3.1, M3.2, M3.3; OD-09, OD-10 | Invalid output rejected whole; no proposal from invalid output; injection fixtures inert |
+| M3.5 | M3 | **Needs decision.** Proposal review UI (part of CS-032) | M3.4; OD-08, OD-10, OD-11 | All states, keyboard access, no fake controls, no publish control |
+| M3.6 | M3 | **Needs decision.** Authorised draft application and per-field revert (part of CS-032 and CS-030) | M3.4, M3.5; OD-07, OD-10 | Draft only; stale/denied/failed never writes; revert conflict-aware; audit complete |
+| M3.7 | M3 | **Not Ready.** AI Studio integrated validation: release evidence on 17/18, SQLite/SQL Server, single and two-node | M3.1 to M3.6 | Every safety invariant has a referenced passing test; residual risks reported |
+| MA-001 | Separate | **Needs decision / not Ready.** Marketing Automation foundation (UMBFY.Marketing); independent of M3; file-based brief handoff only | OD-12 and a Marketing ADR | No coupling to Content Studio; no credentials in briefs; no social connectors |
 | CS-040 | M4 | Block Grid candidate selection and semantic mapping | CS-011, CS-032 | Only allowed aliases/areas, reasoned choice, unknown layout rejected |
 | CS-041 | M4 | Block Grid nested preview/accept/write/revert | CS-040 | Unselected blocks preserved; 17/18 editor round trip and conflict tests |
 | CS-050 | M5 | Existing media matching and alt-text proposal review | CS-032 | Permission checks, context-specific accessible alt, no silent writes |
@@ -41,7 +55,7 @@ Copy the template in `.github/ISSUE_TEMPLATE/content-studio-task.md`, with:
 2. Delivery agent loads `.claude/skills/content-studio-delivery/SKILL.md` and project instructions, then picks **one** Ready issue without unresolved dependencies.
 3. Implementer reads `.claude/skills/pkg-content-studio/SKILL.md`, writes tests before or alongside code and stays inside issue scope.
 4. QA reviewer follows `.claude/skills/content-studio-qa/SKILL.md` and `REVIEW.md`, reports evidence and remaining risks.
-5. Agent opens draft PR targeting `develop`; owner reviews, resolves design decisions and controls merge/release. An automated runner, scheduling service and permissions are **not** installed by this backlog.
+5. Agent opens draft PR targeting `feature/ai-content-automation` (owner decision 2026-11-30; only an owner-approved, release-ready integration PR targets `develop`); owner reviews, resolves design decisions and controls merge/release. An automated runner, scheduling service and permissions are **not** installed by this backlog.
 
 ## Definition of blocked
 

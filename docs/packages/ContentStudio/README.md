@@ -1,9 +1,16 @@
 # ContentStudio: planning hub
 
-**Status:** Architecture and delivery proposal. The M0/M1 package (CS-002/CS-003) exists at
+**Status:** Architecture and delivery proposal. **M0, M1 and M2 have shipped** on the integration branch
+`feature/ai-content-automation` (package `0.3.0`, not yet published to NuGet) at
 [`src/Extensions/ContentStudio`](../../../src/Extensions/ContentStudio/README.md): Hub registration, schema discovery,
-property capability classification, Block Grid/List introspection, permission-scoped inventory and a Content-section
-dashboard (Overview / All content / Schema). No scoring, proposals or AI providers yet.
+property capability classification, Block Grid/List introspection, permission-scoped inventory, read-only content
+health and editorial SEO findings with **provisional** scoring (owner approval pending), and a Content-section dashboard
+(Overview / All content / Health & SEO / Schema) plus a document workspace view. There are still **no proposals, AI
+providers, credentials, persistence, background jobs or content writes**.
+
+**M3 is in readiness (documentation only).** The M3 design, decision record and implementation-ready issue descriptions
+are linked in the table below. **ADR-0018 is still Proposed**; nothing in the M3 documents is approved, and no M3 issue
+is `Ready`.
 
 **Product:** `UMBFY.Umbraco.ContentStudio`, an independently installable Umbraco 17/18 backoffice package that helps teams understand, improve, create and review website content. It must work with any site's content types. Starter Kit integration improves guidance but is not required.
 
@@ -17,6 +24,20 @@ dashboard (Overview / All content / Schema). No scoring, proposals or AI provide
 | [ISSUE-BACKLOG.md](ISSUE-BACKLOG.md) | Small, agent-ready tasks with acceptance tests and prerequisites |
 | [QA-TEST-PLAN.md](QA-TEST-PLAN.md) | Quality matrix, adversarial cases, evidence and release acceptance |
 | [ENGINEERING-RUNBOOK.md](ENGINEERING-RUNBOOK.md) | Current CLI onboarding, issue handoff, independent CI and guarded execution |
+
+**M3 readiness documents (Proposed, owner-gated; no implementation):**
+
+| Document | Purpose |
+| --- | --- |
+| [M3-ARCHITECTURE.md](M3-ARCHITECTURE.md) | End-to-end M3 design: schema-driven generation, BYOK, adapters, human approval, draft-only apply, revert, multi-node; explicit non-goals |
+| [M3-SEMANTIC-MAPPING.md](M3-SEMANTIC-MAPPING.md) | Persistent site-specific semantic roles, scopes, explicit vs suggested vs guidance, drift detection, storage recommendation |
+| [M3-PROVIDERS-BYOK.md](M3-PROVIDERS-BYOK.md) | Provider-independent contract, proposed targets, credential protection, key ring, SSRF/egress, transmission consent |
+| [M3-JOBS-PROPOSALS.md](M3-JOBS-PROPOSALS.md) | Job and proposal state machines, persistence, leases, idempotency, retention, audit, the 14-step workflow |
+| [M3-UI.md](M3-UI.md) | Lit/UUI UX for Create & Improve, proposal review, settings and history |
+| [MARKETING-INTEGRATION.md](MARKETING-INTEGRATION.md) | Optional UMBFY.Marketing boundary; no coupling, no social connectors in readiness |
+| [OWNER-DECISIONS.md](OWNER-DECISIONS.md) | Decision record (OD-01 to OD-13) with recommendations, alternatives, consequences and risks |
+| [M3-BACKLOG.md](M3-BACKLOG.md) | Implementation-ready descriptions M3.1 to M3.7 and MA-001; none is `Ready` |
+| [VALIDATION-EVIDENCE-M2.1.md](VALIDATION-EVIDENCE-M2.1.md) | M2.1 runtime / package verification evidence (PASS/FAIL/BLOCKED/NOT RUN); scoring observations; ADR-0018 still Proposed |
 
 ## Non-negotiable product posture
 
