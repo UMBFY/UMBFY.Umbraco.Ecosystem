@@ -1,10 +1,10 @@
 # Content Studio for Umbraco
 
-Content Studio is the foundation of a schema-aware content intelligence workspace for Umbraco 17 and Umbraco 18.
+Content Studio is a schema-aware content intelligence workspace for Umbraco 17 and Umbraco 18.
 
-**This release (0.1.0) is the package foundation only.** It installs the package, registers it with the UMBFY Hub and
-adds a Content Studio dashboard that shows the package status. Content inventory, content health and SEO scoring
-arrive in later releases. Content Studio does not read, change, publish or delete any content or media.
+**This release (0.2.0) adds read-only site intelligence.** It discovers document and element types, property editor
+capabilities, Block Grid / Block List configuration, and a permission-scoped content inventory. Content Studio does
+not change, publish or delete any content or media. Health scoring and AI drafting arrive later.
 
 - NuGet: `UMBFY.Umbraco.ContentStudio`
 - Supports: Umbraco 17 and Umbraco 18 (`[17.0.0, 19.0.0)`)
@@ -21,26 +21,41 @@ dotnet add package UMBFY.Umbraco.ContentStudio
 
 Build and run the site. No configuration, database tables or migrations are needed.
 
-## What you get in 0.1.0
+## What you get in 0.2.0
 
-- **Content Studio dashboard** in the Content section: the installed version and an explanation of what comes next.
-- **Hub registration**: Content Studio appears in the UMBFY Hub package list with public diagnostics (version, enabled
-  features, and the fact that it makes no content writes).
-- **Status endpoint**: `GET /umbraco/management/api/v1/umbfy/content-studio/status`, which returns the package id, name
-  and version.
+- **Content Studio dashboard** (Content section) with Overview, All content and Schema tabs.
+- **Hub registration** with public diagnostics (version, features, no content writes).
+- **Management API** (Content section policy, GET only):
+  - `GET /umbraco/management/api/v1/umbfy/content-studio/status`
+  - `GET /umbraco/management/api/v1/umbfy/content-studio/overview`
+  - `GET /umbraco/management/api/v1/umbfy/content-studio/schema`
+  - `GET /umbraco/management/api/v1/umbfy/content-studio/inventory`
+  - `GET /umbraco/management/api/v1/umbfy/content-studio/inventory/{key}`
+
+### Supported property editors (capability kinds)
+
+Short text, long text, rich text, numeric, boolean, date/time, dropdown, checkbox list, content picker, media picker,
+multi URL picker, Block Grid, Block List. Other built-in editors are **unsupported**; custom editors are **unknown**.
+Content Studio never guesses serialization for unsupported editors.
+
+### Inventory behaviour
+
+Results are limited to the caller's content start nodes and Browse permission. Lists are paged (max 100 per page) with
+a hard scan limit. Property values are never returned.
 
 ## Permissions
 
 Everything is checked on the server, not only hidden in the UI:
 
-- Anonymous requests to Content Studio endpoints return `401`.
-- Backoffice users without access to the **Content** section get `403` and do not see the dashboard.
-- Every Content Studio endpoint is read-only (`GET`). Other HTTP methods are rejected.
+- Anonymous requests return `401`.
+- Backoffice users without the **Content** section get `403`.
+- Inventory items outside the user's start nodes are omitted (and detail lookups return `404`).
+- Every Content Studio endpoint is read-only (`GET`).
 
 ## What this release does not do
 
-No content scanning, scoring, suggestions, AI providers, image generation, campaign automation, social connectors or
-publishing workflows. No settings, API keys or credentials are read or stored.
+No SEO scoring, AI providers, image generation, campaign automation, social connectors, publishing workflows,
+persistence or credentials.
 
 ## Support / Feedback
 

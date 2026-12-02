@@ -5,7 +5,7 @@
   "LicenseTypes": ["Free"],
   "PackageType": "Package",
   "Title": "Content Studio for Umbraco",
-  "Description": "The foundation of a schema-aware content intelligence workspace for Umbraco 17 and Umbraco 18. This release adds a Content Studio dashboard and Hub registration; it never changes content.",
+  "Description": "Schema-aware content intelligence for Umbraco 17 and 18: discover document types, property editor capabilities, Block Grid configuration and a permission-scoped content inventory. It never changes content.",
   "Tags": ["umbraco", "umbraco-marketplace", "content", "seo", "backoffice", "editor-tools"],
   "VersionDependencyMode": "SemVer",
   "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",

@@ -6,7 +6,7 @@ import {
   type ContentStudioAuthConfig,
 } from "./content-studio-status.api.js";
 
-const status = { packageId: "UMBFY.Umbraco.ContentStudio", name: "Content Studio", version: "0.1.0" };
+const status = { packageId: "UMBFY.Umbraco.ContentStudio", name: "Content Studio", version: "0.2.0" };
 
 function config(token?: string): () => Promise<ContentStudioAuthConfig> {
   return async () => ({ base: "https://site.test", token: async () => token, credentials: "same-origin" });
