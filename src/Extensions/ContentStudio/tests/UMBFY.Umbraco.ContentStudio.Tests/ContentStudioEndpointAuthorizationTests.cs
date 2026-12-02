@@ -13,19 +13,32 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Api;
+using UMBFY.Umbraco.ContentStudio.Discovery;
+using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.Inventory;
+using UMBFY.Umbraco.ContentStudio.Inventory.Models;
+using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
+using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Web.Common.Authorization;
 using Xunit;
 
 namespace UMBFY.Umbraco.ContentStudio.Tests;
 
 /// <summary>
-/// Runs the real controller through the ASP.NET Core routing and authorization pipeline. Umbraco's back-office and
-/// Content section policies are stood in for by equivalents with the same names, so this proves the endpoint is
-/// bound to them and denies by default; the live host check proves Umbraco's own policy definitions.
+/// Runs the real controllers through the ASP.NET Core routing and authorization pipeline. Umbraco's back-office and
+/// Content section policies are stood in for by equivalents with the same names, so this proves the endpoints are
+/// bound to them and deny by default; the live host check proves Umbraco's own policy definitions.
 /// </summary>
 public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
 {
-    private const string StatusUrl = "/umbraco/management/api/v1/umbfy/content-studio/status";
+    private static readonly string[] ReadUrls =
+    [
+        "/umbraco/management/api/v1/umbfy/content-studio/status",
+        "/umbraco/management/api/v1/umbfy/content-studio/overview",
+        "/umbraco/management/api/v1/umbfy/content-studio/schema",
+        "/umbraco/management/api/v1/umbfy/content-studio/inventory",
+    ];
 
     private IHost? _host;
     private HttpClient? _client;
@@ -39,6 +52,9 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
                 web.ConfigureServices(services =>
                 {
                     services.AddSingleton<IContentStudioModule, ContentStudioModule>();
+                    services.AddSingleton<ISchemaDiscoveryService, FakeSchemaDiscoveryService>();
+                    services.AddSingleton<IContentInventoryService, FakeContentInventoryService>();
+                    services.AddSingleton<IBackOfficeSecurityAccessor, FakeBackOfficeSecurityAccessor>();
                     services.AddAuthentication(TestAuthHandler.SchemeName)
                         .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
                     services.AddAuthorization(options =>
@@ -75,26 +91,26 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
         }
     }
 
-    [Fact]
-    public async Task AnonymousCaller_IsChallenged()
+    [Theory]
+    [MemberData(nameof(AllReadUrls))]
+    public async Task AnonymousCaller_IsChallenged(string url)
     {
-        using HttpResponseMessage response = await _client!.GetAsync(StatusUrl);
-
+        using HttpResponseMessage response = await _client!.GetAsync(url);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
-    public async Task BackOfficeUserWithoutContentSection_IsForbidden()
+    [Theory]
+    [MemberData(nameof(AllReadUrls))]
+    public async Task BackOfficeUserWithoutContentSection_IsForbidden(string url)
     {
-        using HttpResponseMessage response = await SendAs(TestAuthHandler.UserWithoutContentSection);
-
+        using HttpResponseMessage response = await SendAs(TestAuthHandler.UserWithoutContentSection, url);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
     public async Task BackOfficeUserWithContentSection_ReadsPackageStatus()
     {
-        using HttpResponseMessage response = await SendAs(TestAuthHandler.ContentEditor);
+        using HttpResponseMessage response = await SendAs(TestAuthHandler.ContentEditor, ReadUrls[0]);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -103,12 +119,22 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("/umbraco/management/api/v1/umbfy/content-studio/schema")]
+    [InlineData("/umbraco/management/api/v1/umbfy/content-studio/overview")]
+    [InlineData("/umbraco/management/api/v1/umbfy/content-studio/inventory")]
+    public async Task BackOfficeUserWithContentSection_ReadsIntelligenceEndpoints(string url)
+    {
+        using HttpResponseMessage response = await SendAs(TestAuthHandler.ContentEditor, url);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
     [InlineData("POST")]
     [InlineData("PUT")]
     [InlineData("DELETE")]
     public async Task MutatingVerbs_AreNotServed(string method)
     {
-        using var request = new HttpRequestMessage(new HttpMethod(method), StatusUrl);
+        using var request = new HttpRequestMessage(new HttpMethod(method), ReadUrls[0]);
         request.Headers.Add(TestAuthHandler.Header, TestAuthHandler.ContentEditor);
 
         using HttpResponseMessage response = await _client!.SendAsync(request);
@@ -116,19 +142,79 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
     }
 
-    private async Task<HttpResponseMessage> SendAs(string identity)
+    public static TheoryData<string> AllReadUrls()
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, StatusUrl);
+        var data = new TheoryData<string>();
+        foreach (string url in ReadUrls)
+        {
+            data.Add(url);
+        }
+
+        return data;
+    }
+
+    private async Task<HttpResponseMessage> SendAs(string identity, string url)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Add(TestAuthHandler.Header, identity);
         return await _client!.SendAsync(request);
     }
 
-    /// <summary>
-    /// Stands in for the parts of a booted Umbraco host this test does not exercise: resolves the
-    /// <c>[umbracoBackOffice]</c> route token to the default path, and drops Umbraco's runtime action filters
-    /// (maintenance mode and similar), which need a booted site. Authorization is endpoint metadata, not one of
-    /// these filters, so it is untouched.
-    /// </summary>
+    private sealed class FakeSchemaDiscoveryService : ISchemaDiscoveryService
+    {
+        public Task<SchemaSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new SchemaSnapshot
+            {
+                Fingerprint = "test",
+                GeneratedUtc = DateTimeOffset.UtcNow,
+                Coverage = new CapabilityCoverage
+                {
+                    PropertyCount = 0,
+                    SupportedCount = 0,
+                    UnsupportedCount = 0,
+                    UnknownCount = 0,
+                },
+            });
+    }
+
+    private sealed class FakeContentInventoryService : IContentInventoryService
+    {
+        public Task<ContentInventoryPage> GetPageAsync(
+            IUser user,
+            ContentInventoryQuery query,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ContentInventoryPage
+            {
+                Items = [],
+                Total = 0,
+                Skip = query.NormalizedSkip,
+                Take = query.NormalizedTake,
+                Truncated = false,
+                Scanned = 0,
+            });
+
+        public Task<ContentInventoryItem?> GetItemAsync(
+            IUser user,
+            Guid contentKey,
+            string? culture,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<ContentInventoryItem?>(null);
+    }
+
+    private sealed class FakeBackOfficeSecurityAccessor : IBackOfficeSecurityAccessor
+    {
+        public IBackOfficeSecurity? BackOfficeSecurity { get; } = new FakeBackOfficeSecurity();
+    }
+
+    private sealed class FakeBackOfficeSecurity : IBackOfficeSecurity
+    {
+        public IUser? CurrentUser { get; } = FakeUser.Instance;
+
+        public bool IsAuthenticated() => true;
+
+        public bool UserHasSectionAccess(string section, IUser user) => true;
+    }
+
     private sealed class UmbracoHostConvention : IApplicationModelConvention
     {
         public void Apply(ApplicationModel application)

@@ -9,7 +9,7 @@ public sealed class ContentStudioUmbfyPackage : IUmbfyPackage
     public string Name => ContentStudioConstants.PackageName;
 
     public string Description =>
-        "Understand and improve your site's content. This release installs the foundation; content inventory, health and SEO scoring follow.";
+        "Understand your site's content structure: inventory, document types, property editors and Block Grid capabilities. Health scoring and AI drafting follow later.";
 
     public string Version => UmbfyPackageVersion.FromType(typeof(ContentStudioUmbfyPackage));
 

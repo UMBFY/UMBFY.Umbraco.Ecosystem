@@ -8,12 +8,14 @@ Product architecture, backoffice UX, delivery plan and QA plan live in
 | Path | What |
 | --- | --- |
 | `UMBFY.Umbraco.ContentStudio/ContentStudioConstants.cs` | Package id, alias prefix, static asset path, API group |
-| `UMBFY.Umbraco.ContentStudio/Composers/ContentStudioComposer.cs` | DI: module, Hub package registration, Hub diagnostics |
-| `UMBFY.Umbraco.ContentStudio/Authorization/ContentStudioAuthorizationPolicies.cs` | The only policies Content Studio endpoints may use |
-| `UMBFY.Umbraco.ContentStudio/Api/` | `GET umbfy/content-studio/status` management API endpoint |
-| `UMBFY.Umbraco.ContentStudio/HubRegistration`, `HubDiagnostics` | `IUmbfyPackage` and `IUmbfyPackageDiagnosticsProvider` (Shared contracts) |
-| `UMBFY.Umbraco.ContentStudio/Client/` | Lit/TypeScript/Vite backoffice client (dashboard, localization, status API client) |
-| `tests/UMBFY.Umbraco.ContentStudio.Tests` | Registration, DI, Hub, authorization (in-memory host) and security convention tests |
+| `UMBFY.Umbraco.ContentStudio/Composers/ContentStudioComposer.cs` | DI: module, Hub registration, discovery, inventory |
+| `UMBFY.Umbraco.ContentStudio/Authorization/` | Content section policies + content start-node access scope |
+| `UMBFY.Umbraco.ContentStudio/Discovery/` | Schema fingerprint, property capability classifier, Block Grid/List introspector, schema cache |
+| `UMBFY.Umbraco.ContentStudio/Inventory/` | Permission-scoped content inventory (metadata only) |
+| `UMBFY.Umbraco.ContentStudio/Api/` | Status, overview, schema and inventory management API endpoints |
+| `UMBFY.Umbraco.ContentStudio/HubRegistration`, `HubDiagnostics` | Shared Hub contracts |
+| `UMBFY.Umbraco.ContentStudio/Client/` | Lit/TypeScript/Vite dashboard (Overview / All content / Schema) |
+| `tests/UMBFY.Umbraco.ContentStudio.Tests` | Registration, DI, Hub, authorization, classifier, access scope |
 | `tests/UMBFY.Umbraco.ContentStudio.Umbraco17.Tests` | Umbraco 17 API compatibility checks |
 
 ## Security rules for new endpoints
@@ -21,9 +23,15 @@ Product architecture, backoffice UX, delivery plan and QA plan live in
 - Derive from `ManagementApiControllerBase` and declare `[Authorize(Policy = ContentStudioAuthorizationPolicies.…)]`.
   `ContentStudioSecurityTests` fails the build for a controller without a Content Studio policy or with
   `[AllowAnonymous]`.
-- Endpoints are `GET` only until a milestone introduces reviewed writes; the security tests enforce that too, so a
-  write endpoint must change the test deliberately, together with its own permission and audit design.
-- Responses must not expose configuration values, secrets or content the caller cannot read.
+- Endpoints are `GET` only until a milestone introduces reviewed writes; the security tests enforce that too.
+- Inventory must re-check start-node / Browse scope server-side. Never trust `siteRootKey` from the client without
+  validating access.
+- Responses must not expose configuration secrets or content property values.
+
+## Caching
+
+`SchemaSnapshotCache` is process-local and keyed by schema fingerprint. Schema definitions are not user-scoped.
+Inventory responses are never cached across users.
 
 ## Build and test
 
@@ -38,7 +46,6 @@ dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Tests
 dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Umbraco17.Tests -p:UmbracoChannel=17
 ```
 
-## Not in 0.1.0
+## Not in 0.2.0
 
-No options class (`UMBFY:ContentStudio`) yet: one is added with the first real setting. No persistence, background
-jobs, notification handlers or third-party calls.
+No options class (`UMBFY:ContentStudio`) yet. No persistence, background jobs, provider credentials or content writes.
