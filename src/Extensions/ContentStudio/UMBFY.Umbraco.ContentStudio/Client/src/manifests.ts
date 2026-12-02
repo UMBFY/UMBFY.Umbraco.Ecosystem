@@ -1,6 +1,9 @@
+import { UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
 import {
   CONTENT_SECTION_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
+  CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
+  CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_LOCALIZATION_ALIAS,
 } from "./constants.js";
 
@@ -29,6 +32,24 @@ export const manifests: Array<UmbExtensionManifest> = [
       {
         alias: "Umb.Condition.SectionAlias",
         match: CONTENT_SECTION_ALIAS,
+      },
+    ],
+  },
+  {
+    type: "workspaceView",
+    alias: CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
+    name: "Content Studio Health & SEO (Document)",
+    element: () => import("./components/content-studio-workspace.element.js"),
+    weight: 40,
+    meta: {
+      label: "#contentStudio_healthWorkspaceTitle",
+      pathname: "content-studio-health",
+      icon: "icon-checkbox",
+    },
+    conditions: [
+      {
+        alias: UMB_WORKSPACE_CONDITION_ALIAS,
+        match: CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
       },
     ],
   },
