@@ -15,6 +15,8 @@ using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Api;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.Health;
+using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Inventory;
 using UMBFY.Umbraco.ContentStudio.Inventory.Models;
 using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
@@ -38,6 +40,8 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
         "/umbraco/management/api/v1/umbfy/content-studio/overview",
         "/umbraco/management/api/v1/umbfy/content-studio/schema",
         "/umbraco/management/api/v1/umbfy/content-studio/inventory",
+        "/umbraco/management/api/v1/umbfy/content-studio/health/summary",
+        "/umbraco/management/api/v1/umbfy/content-studio/health",
     ];
 
     private IHost? _host;
@@ -54,6 +58,7 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
                     services.AddSingleton<IContentStudioModule, ContentStudioModule>();
                     services.AddSingleton<ISchemaDiscoveryService, FakeSchemaDiscoveryService>();
                     services.AddSingleton<IContentInventoryService, FakeContentInventoryService>();
+                    services.AddSingleton<IContentHealthAssessmentService, FakeContentHealthAssessmentService>();
                     services.AddSingleton<IBackOfficeSecurityAccessor, FakeBackOfficeSecurityAccessor>();
                     services.AddAuthentication(TestAuthHandler.SchemeName)
                         .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
@@ -122,10 +127,52 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/schema")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/overview")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/inventory")]
+    [InlineData("/umbraco/management/api/v1/umbfy/content-studio/health/summary")]
+    [InlineData("/umbraco/management/api/v1/umbfy/content-studio/health")]
     public async Task BackOfficeUserWithContentSection_ReadsIntelligenceEndpoints(string url)
     {
         using HttpResponseMessage response = await SendAs(TestAuthHandler.ContentEditor, url);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task HealthItemEndpoint_IsProtected_AndReturnsNotFoundForUnknownContent()
+    {
+        string url = $"/umbraco/management/api/v1/umbfy/content-studio/health/{Guid.NewGuid()}";
+
+        using HttpResponseMessage anonymous = await _client!.GetAsync(url);
+        using HttpResponseMessage noSection = await SendAs(TestAuthHandler.UserWithoutContentSection, url);
+        using HttpResponseMessage editor = await SendAs(TestAuthHandler.ContentEditor, url);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, noSection.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, editor.StatusCode);
+    }
+
+    [Fact]
+    public async Task HealthSummaryEndpoint_ReturnsProvisionalPolicyAndInsufficientEvidenceForEmptyScope()
+    {
+        using HttpResponseMessage response = await SendAs(
+            TestAuthHandler.ContentEditor,
+            "/umbraco/management/api/v1/umbfy/content-studio/health/summary");
+
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("content-health-v1-provisional", body.RootElement.GetProperty("scoringPolicyVersion").GetString());
+        Assert.True(body.RootElement.GetProperty("insufficientEvidence").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("averageOverallScore").ValueKind);
+    }
+
+    [Fact]
+    public async Task OverviewEndpoint_IncludesTheOptionalHealthSummary()
+    {
+        using HttpResponseMessage response = await SendAs(
+            TestAuthHandler.ContentEditor,
+            "/umbraco/management/api/v1/umbfy/content-studio/overview");
+
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(
+            "content-health-v1-provisional",
+            body.RootElement.GetProperty("health").GetProperty("scoringPolicyVersion").GetString());
     }
 
     [Theory]
@@ -199,6 +246,56 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
             string? culture,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<ContentInventoryItem?>(null);
+    }
+
+    private sealed class FakeContentHealthAssessmentService : IContentHealthAssessmentService
+    {
+        private const string PolicyVersion = "content-health-v1-provisional";
+
+        public Task<ContentHealthAssessment?> AssessAsync(
+            IUser user,
+            Guid contentKey,
+            string assessmentScope,
+            string? culture,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<ContentHealthAssessment?>(null);
+
+        public Task<ContentHealthAssessmentPage> AssessPageAsync(
+            IUser user,
+            ContentHealthQuery query,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ContentHealthAssessmentPage
+            {
+                Items = [],
+                Total = 0,
+                Skip = query.NormalizedSkip,
+                Take = query.NormalizedTake,
+                Truncated = false,
+                Scanned = 0,
+                ScoringPolicyVersion = PolicyVersion,
+                AssessmentScope = query.AssessmentScope,
+            });
+
+        public Task<ContentHealthSummary> SummarizeAsync(
+            IUser user,
+            ContentHealthQuery query,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ContentHealthSummary
+            {
+                ScoringPolicyVersion = PolicyVersion,
+                AssessmentScope = query.AssessmentScope,
+                SchemaFingerprint = "test",
+                AssessedCount = 0,
+                ScannedCount = 0,
+                Truncated = false,
+                PagesNeedingImprovement = 0,
+                HighPriorityFindingCount = 0,
+                AverageCoverageRatio = 0,
+                InsufficientEvidence = true,
+                TopFindings = [],
+                RecommendedActions = [],
+                ElapsedMilliseconds = 0,
+            });
     }
 
     private sealed class FakeBackOfficeSecurityAccessor : IBackOfficeSecurityAccessor

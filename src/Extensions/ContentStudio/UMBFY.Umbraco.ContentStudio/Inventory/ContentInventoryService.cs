@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Models.PublishedContent;
@@ -15,6 +16,7 @@ public sealed class ContentInventoryService : IContentInventoryService
 
     private readonly IContentService _content;
     private readonly IContentTypeService _contentTypes;
+    private readonly IIdKeyMap _idKeys;
     private readonly IContentStudioAccessService _access;
     private readonly ContentPublicationState _publication;
     private readonly IPublishedUrlProvider? _urls;
@@ -23,6 +25,7 @@ public sealed class ContentInventoryService : IContentInventoryService
     public ContentInventoryService(
         IContentService content,
         IContentTypeService contentTypes,
+        IIdKeyMap idKeys,
         IContentStudioAccessService access,
         ContentPublicationState publication,
         ILogger<ContentInventoryService> logger,
@@ -30,6 +33,7 @@ public sealed class ContentInventoryService : IContentInventoryService
     {
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _contentTypes = contentTypes ?? throw new ArgumentNullException(nameof(contentTypes));
+        _idKeys = idKeys ?? throw new ArgumentNullException(nameof(idKeys));
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _publication = publication ?? throw new ArgumentNullException(nameof(publication));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -153,7 +157,7 @@ public sealed class ContentInventoryService : IContentInventoryService
             return null;
         }
 
-        IContent? content = _content.GetById(contentKey);
+        IContent? content = ByKey(contentKey);
         if (content is null || content.Trashed)
         {
             return null;
@@ -175,7 +179,7 @@ public sealed class ContentInventoryService : IContentInventoryService
     {
         if (siteRootKey is Guid key)
         {
-            IContent? root = _content.GetById(key);
+            IContent? root = ByKey(key);
             if (root is not null && !root.Trashed && scope.Contains(root.Path))
             {
                 yield return root;
@@ -320,6 +324,16 @@ public sealed class ContentInventoryService : IContentInventoryService
         }
 
         return PublicationStatuses.Draft;
+    }
+
+    /// <summary>
+    /// Loads a document by key. <c>IContentService.GetById(Guid)</c> moved to a base interface in
+    /// Umbraco 18, so the key is mapped to the id (same API on 17 and 18).
+    /// </summary>
+    private IContent? ByKey(Guid key)
+    {
+        Attempt<int> id = _idKeys.GetIdForKey(key, UmbracoObjectTypes.Document);
+        return id.Success ? _content.GetById(id.Result) : null;
     }
 
     private Guid? ResolveSiteRootKey(string path, IDictionary<int, Guid?> cache)

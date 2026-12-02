@@ -4,6 +4,7 @@ import {
   CONTENT_STUDIO_SCHEMA_PATH,
 } from "../constants.js";
 import { contentStudioGet, type ContentStudioAuthConfig } from "./content-studio-http.js";
+import type { ContentHealthSummary } from "./content-studio-health.api.js";
 
 export interface CapabilityCoverage {
   propertyCount: number;
@@ -24,6 +25,8 @@ export interface ContentStudioOverview {
   inventoryTruncated: boolean;
   coverage: CapabilityCoverage;
   cultures: string[];
+  /** Provisional health summary; absent on older servers or when the assessment is unavailable. */
+  health?: ContentHealthSummary | null;
 }
 
 export interface PropertyCapability {
@@ -134,9 +137,10 @@ export async function fetchContentStudioOverview(
   signal?: AbortSignal,
   fetchImpl: typeof fetch = fetch,
   siteRootKey?: string,
+  assessmentScope?: "draft" | "published",
 ): Promise<ContentStudioOverview> {
   return contentStudioGet<ContentStudioOverview>(
-    withQuery(CONTENT_STUDIO_OVERVIEW_PATH, { siteRootKey }),
+    withQuery(CONTENT_STUDIO_OVERVIEW_PATH, { siteRootKey, assessmentScope }),
     getConfig,
     signal,
     fetchImpl,

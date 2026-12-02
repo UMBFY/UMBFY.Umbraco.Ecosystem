@@ -1,6 +1,9 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.Discovery;
+using UMBFY.Umbraco.ContentStudio.Health;
+using UMBFY.Umbraco.ContentStudio.Health.Rules;
+using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
 using UMBFY.Umbraco.ContentStudio.HubRegistration;
 using UMBFY.Umbraco.ContentStudio.Inventory;
@@ -27,5 +30,9 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IContentStudioAccessService, ContentStudioAccessService>();
         builder.Services.TryAddSingleton<ContentPublicationState>();
         builder.Services.TryAddSingleton<IContentInventoryService, ContentInventoryService>();
+
+        builder.Services.TryAddSingleton<SemanticPropertyResolver>();
+        builder.Services.TryAddSingleton<ContentHealthRuleCatalog>();
+        builder.Services.TryAddSingleton<IContentHealthAssessmentService, ContentHealthAssessmentService>();
     }
 }

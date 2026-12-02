@@ -12,10 +12,11 @@ Product architecture, backoffice UX, delivery plan and QA plan live in
 | `UMBFY.Umbraco.ContentStudio/Authorization/` | Content section policies + content start-node access scope |
 | `UMBFY.Umbraco.ContentStudio/Discovery/` | Schema fingerprint, property capability classifier, Block Grid/List introspector, schema cache |
 | `UMBFY.Umbraco.ContentStudio/Inventory/` | Permission-scoped content inventory (metadata only) |
-| `UMBFY.Umbraco.ContentStudio/Api/` | Status, overview, schema and inventory management API endpoints |
+| `UMBFY.Umbraco.ContentStudio/Health/` | Content health engine: `Rules/` (rule catalog), `Semantics/` (semantic property resolver), `Scoring/` (provisional policy and calculator), `Models/`, assessment service |
+| `UMBFY.Umbraco.ContentStudio/Api/` | Status, overview, schema, inventory and health management API endpoints |
 | `UMBFY.Umbraco.ContentStudio/HubRegistration`, `HubDiagnostics` | Shared Hub contracts |
-| `UMBFY.Umbraco.ContentStudio/Client/` | Lit/TypeScript/Vite dashboard (Overview / All content / Schema) |
-| `tests/UMBFY.Umbraco.ContentStudio.Tests` | Registration, DI, Hub, authorization, classifier, access scope |
+| `UMBFY.Umbraco.ContentStudio/Client/` | Lit/TypeScript/Vite dashboard (Overview / All content / Health & SEO / Schema) and the document workspace view |
+| `tests/UMBFY.Umbraco.ContentStudio.Tests` | Registration, DI, Hub, authorization, classifier, access scope, scoring, semantic mapping, health rules |
 | `tests/UMBFY.Umbraco.ContentStudio.Umbraco17.Tests` | Umbraco 17 API compatibility checks |
 
 ## Security rules for new endpoints
@@ -46,6 +47,18 @@ dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Tests
 dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Umbraco17.Tests -p:UmbracoChannel=17
 ```
 
-## Not in 0.2.0
+## Content health (M2)
 
-No options class (`UMBFY:ContentStudio`) yet. No persistence, background jobs, provider credentials or content writes.
+- Rules, semantic mapping and limitations: [CONTENT-HEALTH.md](CONTENT-HEALTH.md).
+- Provisional weights, statuses, thresholds and the owner approval gate: [SCORING-POLICY.md](SCORING-POLICY.md).
+- Health endpoints are read-only and derive from the same permission scope as the inventory. Health responses carry
+  rule ids, aliases and remediation text, not property values. Results are computed per request and not cached across
+  users.
+- Dashboard UI: `Client/src/components/content-studio-dashboard.element.ts` (Health & SEO tab and overview summary),
+  `content-studio-health-detail.element.ts` (shared per-page findings view) and `content-studio-workspace.element.ts`
+  (document workspace view).
+
+## Not in 0.3.0
+
+No options class (`UMBFY:ContentStudio`) yet, so semantic mappings are not configurable per site. No persistence,
+background jobs, provider credentials or content writes.

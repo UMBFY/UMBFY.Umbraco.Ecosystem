@@ -15,7 +15,7 @@ describe("content studio intelligence API clients", () => {
     const body = {
       packageId: "UMBFY.Umbraco.ContentStudio",
       name: "Content Studio",
-      version: "0.2.0",
+      version: "0.3.0",
       schemaFingerprint: "abc",
       documentTypeCount: 1,
       elementTypeCount: 2,
@@ -31,6 +31,48 @@ describe("content studio intelligence API clients", () => {
     expect(fetchImpl.mock.calls[0][0]).toBe(
       "https://site.test/umbraco/management/api/v1/umbfy/content-studio/overview",
     );
+  });
+
+  it("passes the assessment scope and exposes the optional health summary", async () => {
+    const body = {
+      packageId: "UMBFY.Umbraco.ContentStudio",
+      name: "Content Studio",
+      version: "0.3.0",
+      schemaFingerprint: "abc",
+      documentTypeCount: 1,
+      elementTypeCount: 0,
+      blockEditorCount: 0,
+      inventoryTotal: 0,
+      inventoryTruncated: false,
+      coverage: { propertyCount: 0, supportedCount: 0, unsupportedCount: 0, unknownCount: 0 },
+      cultures: [],
+      health: {
+        scoringPolicyVersion: "content-health-v1-provisional",
+        assessmentScope: "published",
+        schemaFingerprint: "abc",
+        assessedCount: 0,
+        scannedCount: 0,
+        truncated: false,
+        pagesNeedingImprovement: 0,
+        highPriorityFindingCount: 0,
+        averageOverallScore: null,
+        averageContentQualityScore: null,
+        averageSeoReadinessScore: null,
+        averageAccessibilityMediaScore: null,
+        averageStructureTrustScore: null,
+        averageCoverageRatio: 0,
+        insufficientEvidence: true,
+        topFindings: [],
+        recommendedActions: [],
+        elapsedMilliseconds: 1,
+      },
+    };
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify(body), { status: 200 }));
+
+    const overview = await fetchContentStudioOverview(config(), undefined, fetchImpl, undefined, "published");
+
+    expect(overview.health?.insufficientEvidence).toBe(true);
+    expect(String(fetchImpl.mock.calls[0][0])).toContain("assessmentScope=published");
   });
 
   it("GETs schema", async () => {

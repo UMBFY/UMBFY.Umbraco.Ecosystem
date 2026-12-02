@@ -13,12 +13,26 @@ import {
   type ContentTypeProfile,
 } from "../api/content-studio-intelligence.api.js";
 import {
+  CONTENT_HEALTH_CATEGORIES,
+  CONTENT_HEALTH_SEVERITIES,
+  fetchContentHealthPage,
+  fetchContentHealthSummary,
+  formatCoverage,
+  formatScore,
+  type ContentAssessmentScope,
+  type ContentHealthAssessment,
+  type ContentHealthAssessmentPage,
+  type ContentHealthSummary,
+} from "../api/content-studio-health.api.js";
+import {
   requestErrorKind,
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
 } from "../api/content-studio-http.js";
+import "./content-studio-health-detail.element.js";
+import { CATEGORY_TERMS, PRIORITY_TERMS, SEVERITY_TERMS, priorityColor } from "./health-terms.js";
 
-type TabId = "overview" | "inventory" | "schema";
+type TabId = "overview" | "inventory" | "health" | "schema";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -27,6 +41,7 @@ const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
 };
 
 const PAGE_SIZE = 25;
+const ContentHealthQueryMaxTake = 100;
 
 @customElement("umbfy-content-studio-dashboard")
 export class ContentStudioDashboardElement extends UmbLitElement {
@@ -69,6 +84,33 @@ export class ContentStudioDashboardElement extends UmbLitElement {
   @state()
   private _detailOpen = false;
 
+  @state()
+  private _healthSummary?: ContentHealthSummary;
+
+  @state()
+  private _healthPage?: ContentHealthAssessmentPage;
+
+  @state()
+  private _healthScope: ContentAssessmentScope = "draft";
+
+  @state()
+  private _healthCategory = "";
+
+  @state()
+  private _healthSeverity = "";
+
+  @state()
+  private _healthSearch = "";
+
+  @state()
+  private _healthSkip = 0;
+
+  @state()
+  private _healthExpandedKey?: string;
+
+  @state()
+  private _inventoryHealthByKey: Record<string, ContentHealthAssessment> = {};
+
   #abort?: AbortController;
 
   override connectedCallback(): void {
@@ -100,25 +142,73 @@ export class ContentStudioDashboardElement extends UmbLitElement {
 
     try {
       if (this._tab === "overview") {
-        this._overview = await fetchContentStudioOverview(() => this.#authConfig(), abort.signal);
+        this._overview = await fetchContentStudioOverview(
+          () => this.#authConfig(),
+          abort.signal,
+          undefined,
+          undefined,
+          this._healthScope,
+        );
       } else if (this._tab === "schema") {
         this._schema = await fetchContentStudioSchema(() => this.#authConfig(), abort.signal);
+      } else if (this._tab === "health") {
+        const [summary, page] = await Promise.all([
+          fetchContentHealthSummary(
+            () => this.#authConfig(),
+            { assessmentScope: this._healthScope },
+            abort.signal,
+          ),
+          fetchContentHealthPage(
+            () => this.#authConfig(),
+            {
+              skip: this._healthSkip,
+              take: PAGE_SIZE,
+              assessmentScope: this._healthScope,
+              category: this._healthCategory || undefined,
+              severity: this._healthSeverity || undefined,
+              search: this._healthSearch || undefined,
+            },
+            abort.signal,
+          ),
+        ]);
+        this._healthSummary = summary;
+        this._healthPage = page;
       } else {
         if (!this._schema) {
           this._schema = await fetchContentStudioSchema(() => this.#authConfig(), abort.signal);
         }
-        this._inventory = await fetchContentStudioInventory(
-          () => this.#authConfig(),
-          {
-            skip: this._skip,
-            take: PAGE_SIZE,
-            search: this._search || undefined,
-            publicationStatus: this._publicationStatus || undefined,
-            documentTypeAlias: this._documentTypeAlias || undefined,
-            culture: this._culture || undefined,
-          },
-          abort.signal,
-        );
+        const [inventory, healthPage] = await Promise.all([
+          fetchContentStudioInventory(
+            () => this.#authConfig(),
+            {
+              skip: this._skip,
+              take: PAGE_SIZE,
+              search: this._search || undefined,
+              publicationStatus: this._publicationStatus || undefined,
+              documentTypeAlias: this._documentTypeAlias || undefined,
+              culture: this._culture || undefined,
+            },
+            abort.signal,
+          ),
+          fetchContentHealthPage(
+            () => this.#authConfig(),
+            {
+              skip: 0,
+              take: ContentHealthQueryMaxTake,
+              assessmentScope: this._healthScope,
+              search: this._search || undefined,
+              documentTypeAlias: this._documentTypeAlias || undefined,
+              culture: this._culture || undefined,
+            },
+            abort.signal,
+          ).catch(() => undefined),
+        ]);
+        this._inventory = inventory;
+        const byKey: Record<string, ContentHealthAssessment> = {};
+        for (const item of healthPage?.items ?? []) {
+          byKey[item.contentKey] = item;
+        }
+        this._inventoryHealthByKey = byKey;
       }
     } catch (error) {
       if (abort.signal.aborted) return;
@@ -132,11 +222,18 @@ export class ContentStudioDashboardElement extends UmbLitElement {
     if (this._tab === tab) return;
     this._tab = tab;
     this._skip = 0;
+    this._healthSkip = 0;
     void this.#loadActiveTab();
   }
 
   #applyInventoryFilters(): void {
     this._skip = 0;
+    void this.#loadActiveTab();
+  }
+
+  #applyHealthFilters(): void {
+    this._healthSkip = 0;
+    this._healthExpandedKey = undefined;
     void this.#loadActiveTab();
   }
 
@@ -165,6 +262,7 @@ export class ContentStudioDashboardElement extends UmbLitElement {
       <div class="tabs" role="tablist" aria-label=${this.localize.term("contentStudio_title")}>
         ${this.#tabButton("overview", "contentStudio_tabOverview")}
         ${this.#tabButton("inventory", "contentStudio_tabInventory")}
+        ${this.#tabButton("health", "contentStudio_tabHealth")}
         ${this.#tabButton("schema", "contentStudio_tabSchema")}
       </div>
 
@@ -205,6 +303,7 @@ export class ContentStudioDashboardElement extends UmbLitElement {
 
     if (this._tab === "overview") return this.#renderOverview();
     if (this._tab === "schema") return this.#renderSchema();
+    if (this._tab === "health") return this.#renderHealth();
     return this.#renderInventory();
   }
 
@@ -243,6 +342,89 @@ export class ContentStudioDashboardElement extends UmbLitElement {
           ? html`<p class="warn" role="status">${this.localize.term("contentStudio_overviewTruncated")}</p>`
           : nothing}
       </uui-box>
+      <uui-box headline=${this.localize.term("contentStudio_healthOverviewHeadline")}>
+        ${this.#renderScopeSelect()}
+        ${overview.health
+          ? this.#renderHealthSummary(overview.health)
+          : html`<p class="empty-inline">${this.localize.term("contentStudio_healthUnavailable")}</p>`}
+      </uui-box>
+    `;
+  }
+
+  #renderScopeSelect() {
+    return html`<div class="filters">
+      <label>
+        <span>${this.localize.term("contentStudio_healthScope")}</span>
+        <select
+          .value=${this._healthScope}
+          @change=${(e: Event) => {
+            this._healthScope = (e.target as HTMLSelectElement).value as ContentAssessmentScope;
+            this.#applyHealthFilters();
+          }}
+        >
+          <option value="draft" ?selected=${this._healthScope === "draft"}>
+            ${this.localize.term("contentStudio_healthScopeDraft")}
+          </option>
+          <option value="published" ?selected=${this._healthScope === "published"}>
+            ${this.localize.term("contentStudio_healthScopePublished")}
+          </option>
+        </select>
+      </label>
+    </div>`;
+  }
+
+  #renderHealthSummary(health: ContentHealthSummary) {
+    const websiteScore = formatScore(health.averageOverallScore);
+    const showScore = !health.insufficientEvidence && websiteScore !== undefined;
+    const categories: Array<[string, number | null]> = [
+      ["contentQuality", health.averageContentQualityScore],
+      ["seoReadiness", health.averageSeoReadinessScore],
+      ["accessibilityMedia", health.averageAccessibilityMediaScore],
+      ["structureTrust", health.averageStructureTrustScore],
+    ];
+
+    return html`
+      <p class="meta">${this.localize.term("contentStudio_healthProvisional", health.scoringPolicyVersion)}</p>
+      <div class="metrics" role="list">
+        <div class="metric" role="listitem">
+          ${showScore
+            ? html`<span class="metric-value">${websiteScore}<small>/100</small></span>`
+            : html`<span class="metric-value muted">${this.localize.term("contentStudio_healthInsufficient")}</span>`}
+          <span class="metric-label">${this.localize.term("contentStudio_healthWebsiteScore")}</span>
+        </div>
+        <div class="metric" role="listitem">
+          <span class="metric-value">${formatCoverage(health.averageCoverageRatio)}</span>
+          <span class="metric-label">${this.localize.term("contentStudio_healthCoverage")}</span>
+        </div>
+        ${this.#metric(this.localize.term("contentStudio_healthAssessed"), health.assessedCount)}
+        ${this.#metric(this.localize.term("contentStudio_healthNeedsImprovement"), health.pagesNeedingImprovement)}
+        ${this.#metric(this.localize.term("contentStudio_healthHighPriority"), health.highPriorityFindingCount)}
+      </div>
+      ${!showScore
+        ? html`<p class="meta" role="status">${this.localize.term("contentStudio_healthInsufficientHelp")}</p>`
+        : nothing}
+      ${health.truncated
+        ? html`<p class="warn" role="status">
+            ${this.localize.term("contentStudio_healthTruncated", String(health.scannedCount))}
+          </p>`
+        : nothing}
+      <h3 class="sub">${this.localize.term("contentStudio_healthCategoryScores")}</h3>
+      <div class="metrics" role="list">
+        ${categories.map(
+          ([id, value]) => html`<div class="metric" role="listitem">
+            <span class="metric-value ${formatScore(value) === undefined ? "muted" : ""}"
+              >${formatScore(value) ?? this.localize.term("contentStudio_healthNoScore")}</span
+            >
+            <span class="metric-label">${this.localize.term(CATEGORY_TERMS[id])}</span>
+          </div>`,
+        )}
+      </div>
+      <h3 class="sub">${this.localize.term("contentStudio_healthTopActions")}</h3>
+      ${health.recommendedActions.length
+        ? html`<ul class="actions">
+            ${health.recommendedActions.map((action) => html`<li>${action}</li>`)}
+          </ul>`
+        : html`<p class="empty-inline">${this.localize.term("contentStudio_healthNoActions")}</p>`}
     `;
   }
 
@@ -259,6 +441,12 @@ export class ContentStudioDashboardElement extends UmbLitElement {
 
     return html`
       <uui-box headline=${this.localize.term("contentStudio_tabInventory")}>
+        <p class="meta">
+          ${this.localize.term("contentStudio_healthInventoryLink")}
+          <uui-button look="secondary" compact @click=${() => this.#selectTab("health")}>
+            ${this.localize.term("contentStudio_healthOpenTab")}
+          </uui-button>
+        </p>
         <div class="filters">
           <uui-input
             label=${this.localize.term("contentStudio_inventorySearch")}
@@ -313,29 +501,45 @@ export class ContentStudioDashboardElement extends UmbLitElement {
                     <th scope="col">${this.localize.term("contentStudio_inventoryName")}</th>
                     <th scope="col">${this.localize.term("contentStudio_inventoryType")}</th>
                     <th scope="col">${this.localize.term("contentStudio_inventoryStatus")}</th>
-                    <th scope="col">${this.localize.term("contentStudio_inventoryUpdated")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_healthColScore")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_healthColSeo")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_healthColFindings")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_healthColPriority")}</th>
                     <th scope="col">${this.localize.term("contentStudio_inventoryUrl")}</th>
                     <th scope="col"><span class="sr-only">${this.localize.term("contentStudio_inventoryDetails")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
-                  ${page.items.map(
-                    (item) => html`<tr>
+                  ${page.items.map((item) => {
+                    const health = this._inventoryHealthByKey[item.key];
+                    return html`<tr>
                       <td>${item.name}</td>
                       <td>${item.documentTypeAlias}</td>
                       <td>${item.publicationStatus}</td>
-                      <td>${new Date(item.updateDate).toLocaleString()}</td>
+                      <td>${health ? (formatScore(health.overallScore) ?? this.localize.term("contentStudio_healthInsufficient")) : "—"}</td>
+                      <td>${health ? (formatScore(health.seoReadinessScore) ?? "—") : "—"}</td>
+                      <td>${health ? health.findingCount : "—"}</td>
+                      <td>
+                        ${health
+                          ? html`<uui-tag .color=${priorityColor(health.priority)}
+                              >${this.localize.term(PRIORITY_TERMS[health.priority] ?? "contentStudio_priorityLow")}</uui-tag
+                            >`
+                          : "—"}
+                      </td>
                       <td>${item.publishedUrl ?? "—"}</td>
                       <td>
                         <uui-button look="secondary" compact @click=${() => void this.#openDetail(item.key)}>
                           ${this.localize.term("contentStudio_inventoryDetails")}
                         </uui-button>
                       </td>
-                    </tr>`,
-                  )}
+                    </tr>`;
+                  })}
                 </tbody>
               </table>
-              ${this.#renderPager(page)}
+              ${this.#renderPager(page, (skip) => {
+                this._skip = skip;
+                void this.#loadActiveTab();
+              })}
               ${page.truncated
                 ? html`<p class="warn" role="status">${this.localize.term("contentStudio_inventoryTruncated")}</p>`
                 : nothing}
@@ -344,30 +548,176 @@ export class ContentStudioDashboardElement extends UmbLitElement {
     `;
   }
 
-  #renderPager(page: ContentStudioInventoryPage) {
+  #renderPager(page: { skip: number; take: number; total: number }, onSkip: (skip: number) => void) {
     const pageNumber = Math.floor(page.skip / page.take) + 1;
     const pageCount = Math.max(1, Math.ceil(page.total / page.take));
     return html`<div class="pager">
       <uui-button
         look="secondary"
         ?disabled=${page.skip <= 0}
-        @click=${() => {
-          this._skip = Math.max(0, page.skip - page.take);
-          void this.#loadActiveTab();
-        }}
+        @click=${() => onSkip(Math.max(0, page.skip - page.take))}
         >${this.localize.term("contentStudio_inventoryPrev")}</uui-button
       >
       <span>${this.localize.term("contentStudio_inventoryPage", String(pageNumber), String(pageCount))}</span>
       <uui-button
         look="secondary"
         ?disabled=${page.skip + page.take >= page.total}
-        @click=${() => {
-          this._skip = page.skip + page.take;
-          void this.#loadActiveTab();
-        }}
+        @click=${() => onSkip(page.skip + page.take)}
         >${this.localize.term("contentStudio_inventoryNext")}</uui-button
       >
     </div>`;
+  }
+
+  #renderHealth() {
+    const summary = this._healthSummary;
+    const page = this._healthPage;
+
+    return html`
+      <uui-box headline=${this.localize.term("contentStudio_healthHeadline")}>
+        ${summary ? this.#renderHealthSummary(summary) : nothing}
+      </uui-box>
+      <uui-box headline=${this.localize.term("contentStudio_tabHealth")}>
+        <div class="filters">
+          <label>
+            <span>${this.localize.term("contentStudio_healthScope")}</span>
+            <select
+              .value=${this._healthScope}
+              @change=${(e: Event) => {
+                this._healthScope = (e.target as HTMLSelectElement).value as ContentAssessmentScope;
+                this.#applyHealthFilters();
+              }}
+            >
+              <option value="draft" ?selected=${this._healthScope === "draft"}>
+                ${this.localize.term("contentStudio_healthScopeDraft")}
+              </option>
+              <option value="published" ?selected=${this._healthScope === "published"}>
+                ${this.localize.term("contentStudio_healthScopePublished")}
+              </option>
+            </select>
+          </label>
+          <label>
+            <span>${this.localize.term("contentStudio_healthFilterCategory")}</span>
+            <select
+              .value=${this._healthCategory}
+              @change=${(e: Event) => {
+                this._healthCategory = (e.target as HTMLSelectElement).value;
+                this.#applyHealthFilters();
+              }}
+            >
+              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              ${CONTENT_HEALTH_CATEGORIES.map(
+                (id) => html`<option value=${id} ?selected=${id === this._healthCategory}>
+                  ${this.localize.term(CATEGORY_TERMS[id])}
+                </option>`,
+              )}
+            </select>
+          </label>
+          <label>
+            <span>${this.localize.term("contentStudio_healthFilterSeverity")}</span>
+            <select
+              .value=${this._healthSeverity}
+              @change=${(e: Event) => {
+                this._healthSeverity = (e.target as HTMLSelectElement).value;
+                this.#applyHealthFilters();
+              }}
+            >
+              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              ${CONTENT_HEALTH_SEVERITIES.map(
+                (id) => html`<option value=${id} ?selected=${id === this._healthSeverity}>
+                  ${this.localize.term(SEVERITY_TERMS[id])}
+                </option>`,
+              )}
+            </select>
+          </label>
+          <uui-input
+            label=${this.localize.term("contentStudio_inventorySearch")}
+            .value=${this._healthSearch}
+            @input=${(e: Event) => {
+              this._healthSearch = (e.target as HTMLInputElement).value;
+            }}
+            @keydown=${(e: KeyboardEvent) => {
+              if (e.key === "Enter") this.#applyHealthFilters();
+            }}
+          ></uui-input>
+          <uui-button look="secondary" @click=${() => this.#applyHealthFilters()}>
+            ${this.localize.term("contentStudio_statusRetry")}
+          </uui-button>
+        </div>
+
+        ${!page || page.items.length === 0
+          ? html`<p class="empty-inline">${this.localize.term("contentStudio_healthNoContent")}</p>`
+          : html`
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th scope="col">${this.localize.term("contentStudio_healthColContent")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_inventoryType")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_healthColScore")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_healthColSeo")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_healthColQuality")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_healthColFindings")}</th>
+                    <th scope="col">${this.localize.term("contentStudio_healthColPriority")}</th>
+                    <th scope="col">
+                      <span class="sr-only">${this.localize.term("contentStudio_inventoryDetails")}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${page.items.map((item) => this.#renderHealthRow(item))}
+                </tbody>
+              </table>
+              ${this.#renderPager(page, (skip) => {
+                this._healthSkip = skip;
+                this._healthExpandedKey = undefined;
+                void this.#loadActiveTab();
+              })}
+              ${page.truncated
+                ? html`<p class="warn" role="status">
+                    ${this.localize.term("contentStudio_healthTruncated", String(page.scanned))}
+                  </p>`
+                : nothing}
+            `}
+      </uui-box>
+    `;
+  }
+
+  #renderHealthRow(item: ContentHealthAssessment) {
+    const expanded = this._healthExpandedKey === item.contentKey;
+    const noScore = this.localize.term("contentStudio_healthNoScore");
+    return html`<tr>
+        <td>${item.contentName}</td>
+        <td>${item.documentTypeAlias}</td>
+        <td>${formatScore(item.overallScore) ?? noScore}</td>
+        <td>${formatScore(item.seoReadinessScore) ?? noScore}</td>
+        <td>${formatScore(item.contentQualityScore) ?? noScore}</td>
+        <td>${item.findingCount}</td>
+        <td>
+          <uui-tag look="primary" color=${priorityColor(item.priority)}
+            >${PRIORITY_TERMS[item.priority] ? this.localize.term(PRIORITY_TERMS[item.priority]) : item.priority}</uui-tag
+          >
+        </td>
+        <td>
+          <uui-button
+            look="secondary"
+            compact
+            aria-expanded=${expanded ? "true" : "false"}
+            @click=${() => {
+              this._healthExpandedKey = expanded ? undefined : item.contentKey;
+            }}
+          >
+            ${expanded
+              ? this.localize.term("contentStudio_healthHideFindings")
+              : this.localize.term("contentStudio_healthViewFindings")}
+          </uui-button>
+        </td>
+      </tr>
+      ${expanded
+        ? html`<tr class="detail-row">
+            <td colspan="8">
+              <umbfy-content-studio-health-detail .assessment=${item}></umbfy-content-studio-health-detail>
+            </td>
+          </tr>`
+        : nothing}`;
   }
 
   #renderDetailDialog() {
@@ -539,8 +889,36 @@ export class ContentStudioDashboardElement extends UmbLitElement {
         font-weight: 600;
       }
 
+      .metric-value small {
+        font-size: var(--uui-type-small-size);
+        font-weight: 400;
+        color: var(--uui-color-text-alt);
+      }
+
+      .metric-value.muted {
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-default-size);
+      }
+
       .metric-label {
         color: var(--uui-color-text-alt);
+      }
+
+      .sub {
+        margin: var(--uui-size-space-5) 0 var(--uui-size-space-3);
+        font-size: var(--uui-type-h5-size);
+      }
+
+      .actions {
+        margin: 0;
+        padding-left: var(--uui-size-space-5);
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-2);
+      }
+
+      .detail-row td {
+        background: var(--uui-color-surface-alt);
       }
 
       .meta {

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0
+
+Content health and editorial SEO (M2). Not yet published to NuGet. Scoring is **provisional** (policy
+`content-health-v1-provisional`) and needs owner approval before it is presented as a production capability; see
+`docs/SCORING-POLICY.md`.
+
+- Read-only health assessment engine: 12 rules across content quality, SEO readiness, accessibility & media and
+  structure & trust, each with a stable id/version, severity, explanation and remediation (`docs/CONTENT-HEALTH.md`).
+- Semantic property resolver with explicit / suggested / unmapped confidence; unmapped roles are reported as not
+  assessed rather than failed. Utility pages (contact, thank-you, 404, …) are exempt from main-content rules.
+- Scoring: weighted category scores, coverage-based insufficient-evidence handling (no score instead of a false 0 or
+  100), priority and site summary.
+- Management API (Content section policy, `GET` only): `…/health/summary`, `…/health`, `…/health/{key}`; the overview
+  response now carries an optional `health` summary.
+- Dashboard: new **Health & SEO** tab (scope, category and severity filters, findings and remediation, truncated and
+  empty states); the Overview tab shows the site health summary.
+- Document workspace view **Health & SEO** with a draft/published scope toggle.
+- Still no content or media writes, AI providers, persistence or credentials. Assessments read configured metadata, not
+  rendered pages, and make no search-ranking or accessibility-compliance claims.
+
 ## 0.2.0
 
 Content intelligence (M1). Not yet published to NuGet.

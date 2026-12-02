@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Inventory.Models;
 
 namespace UMBFY.Umbraco.ContentStudio.Api.Models;
@@ -26,6 +27,8 @@ public sealed class ContentStudioOverviewResponse
     public required CapabilityCoverage Coverage { get; init; }
 
     public required IReadOnlyList<string> Cultures { get; init; }
+
+    public ContentHealthSummary? Health { get; init; }
 }
 
 public sealed class ContentStudioSchemaResponse

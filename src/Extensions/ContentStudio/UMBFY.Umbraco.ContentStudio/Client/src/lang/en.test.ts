@@ -19,7 +19,13 @@ describe("Content Studio English localization", () => {
   });
 
   it("defines every term the dashboard and manifests use", () => {
-    const used = [...termsUsedIn("components/content-studio-dashboard.element.ts"), ...termsUsedIn("manifests.ts")];
+    const used = [
+      ...termsUsedIn("components/content-studio-dashboard.element.ts"),
+      ...termsUsedIn("components/content-studio-workspace.element.ts"),
+      ...termsUsedIn("components/content-studio-health-detail.element.ts"),
+      ...termsUsedIn("components/health-terms.ts"),
+      ...termsUsedIn("manifests.ts"),
+    ];
     expect(used.length).toBeGreaterThan(0);
     for (const key of used) {
       expect(Object.keys(en.contentStudio)).toContain(key);

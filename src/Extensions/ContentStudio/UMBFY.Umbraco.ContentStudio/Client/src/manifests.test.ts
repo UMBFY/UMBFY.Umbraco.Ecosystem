@@ -3,14 +3,24 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { manifests as bundleManifests } from "./bundle.manifests.js";
-import { CONTENT_STUDIO_DASHBOARD_ALIAS, CONTENT_STUDIO_LOCALIZATION_ALIAS } from "./constants.js";
+import {
+  CONTENT_STUDIO_DASHBOARD_ALIAS,
+  CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
+  CONTENT_STUDIO_HEALTH_PATH,
+  CONTENT_STUDIO_HEALTH_SUMMARY_PATH,
+  CONTENT_STUDIO_LOCALIZATION_ALIAS,
+} from "./constants.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("Content Studio manifests", () => {
-  it("bundle registers exactly the localization and one dashboard", () => {
+  it("bundle registers exactly the localization, one dashboard and one document workspace view", () => {
     expect(bundleManifests.map((m) => m.alias).sort()).toEqual(
-      [CONTENT_STUDIO_DASHBOARD_ALIAS, CONTENT_STUDIO_LOCALIZATION_ALIAS].sort(),
+      [
+        CONTENT_STUDIO_DASHBOARD_ALIAS,
+        CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
+        CONTENT_STUDIO_LOCALIZATION_ALIAS,
+      ].sort(),
     );
   });
 
@@ -27,18 +37,42 @@ describe("Content Studio manifests", () => {
     expect(dashboard?.meta).toMatchObject({ pathname: "content-studio", label: "#contentStudio_dashboardLabel" });
   });
 
+  it("binds the Health & SEO workspace view to the document workspace only", () => {
+    const view = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS);
+    expect(view?.type).toBe("workspaceView");
+    expect(view?.conditions).toEqual([{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Document" }]);
+    expect(view?.meta).toMatchObject({
+      pathname: "content-studio-health",
+      label: "#contentStudio_healthWorkspaceTitle",
+    });
+  });
+
   it("dashboard element declares default and element exports for the extension loader", () => {
     const source = readFileSync(join(root, "src/components/content-studio-dashboard.element.ts"), "utf8");
     expect(source).toMatch(/export default \w+/);
     expect(source).toMatch(/export \{ \w+ as element \}/);
   });
 
+  it("workspace element declares default and element exports for the extension loader", () => {
+    const source = readFileSync(join(root, "src/components/content-studio-workspace.element.ts"), "utf8");
+    expect(source).toMatch(/export default \w+/);
+    expect(source).toMatch(/export \{ \w+ as element \}/);
+    expect(source).toContain("UMB_ENTITY_WORKSPACE_CONTEXT");
+  });
+
+  it("health routes are read-only GET paths under the Content Studio API", () => {
+    expect(CONTENT_STUDIO_HEALTH_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/health");
+    expect(CONTENT_STUDIO_HEALTH_SUMMARY_PATH).toBe(`${CONTENT_STUDIO_HEALTH_PATH}/summary`);
+  });
+
   it("backoffice manifest loads the built bundle from the package's App_Plugins folder", () => {
     const pkg = JSON.parse(readFileSync(join(root, "public/umbraco-package.json"), "utf8")) as {
       id: string;
+      version: string;
       extensions: Array<{ type: string; js: string }>;
     };
     expect(pkg.id).toBe("UMBFY.Umbraco.ContentStudio");
+    expect(pkg.version).toBe("0.3.0");
     expect(pkg.extensions).toEqual([
       expect.objectContaining({ type: "bundle", js: "/App_Plugins/UMBFY.ContentStudio/umbfy-content-studio.js" }),
     ]);
