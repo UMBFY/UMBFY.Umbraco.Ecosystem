@@ -5,8 +5,10 @@
 > `Ready`.** Architecture-dependent items are `Needs decision`. Agents must not pick any item up from this file; the
 > owner marks an issue `Ready` (see [ISSUE-BACKLOG.md](ISSUE-BACKLOG.md), "Work picking and handoff").
 > [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) /
-> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) remain **Proposed**. Use
-> [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) for the minimum OD set before M3.1.
+> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) remain **Proposed**.
+> [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) / OD-14 record the owner-confirmed
+> modular provider packaging model only. Use [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) for gates before
+> M3.1 / M3.2.*.
 
 **Target branch for every item:** `feature/ai-content-automation` (owner decision 2026-11-30; see
 [DELIVERY-PLAN.md](DELIVERY-PLAN.md)). Draft PRs only, reviewer `harikrishna43`; no merge, tag, publish or deploy.
@@ -16,24 +18,31 @@ Only an owner-approved, release-ready integration PR may target `develop`.
 compiles against Umbraco 17 with range `[17.0.0,19.0.0)`; tested on Umbraco 18 (default) and 17
 (`-p:UmbracoChannel=17`); `scripts/verify.sh` run and summarised; docs and `CHANGELOG.md` updated; no secrets, customer
 data or AI model names in code, fixtures, logs, docs or commit/PR text; existing authored content untouched until
-explicit approval; the package references Shared and Umbraco only.
+explicit approval; core references Shared, Umbraco and (when authorised) `ContentStudio.AI.Abstrations` only — never
+concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md)).
 
 ## Overview
 
 | ID | Title | Relates to existing rows | Status | Blocking decisions |
 | --- | --- | --- | --- | --- |
 | M3.1 | Semantic mapping configuration | New (extracted from CS-040 "semantic mapping" and the M2 in-memory limitation) | **Needs decision** | OD-01, OD-06, OD-08, OD-09 |
-| M3.2 | Provider adapters + BYOK settings | CS-031 | **Needs decision** | OD-01, OD-02, OD-03, OD-04, OD-05, OD-08 |
+| M3.2.1 | AI Abstrations + dynamic provider registry | CS-031 / ADR-0020 | **Needs decision** | OD-01, OD-14; Abstrations contract review |
+| M3.2.2 | Secure provider connection configuration (core) | CS-031 | **Needs decision** | OD-01, OD-04, OD-05, OD-08, OD-14 |
+| M3.2.3 | OpenAI provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
+| M3.2.4 | Gemini provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
+| M3.2.5 | Ollama provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
+| M3.2.6 | Dynamic configuration UI + task routing | CS-031 | **Needs decision** | M3.2.1, M3.2.2, OD-08 |
+| M3.2.7 | Independent packaging + installation QA matrix | New | **Needs decision** | M3.2.3–M3.2.6 |
 | M3.3 | Durable generation jobs | CS-030 (part) | **Needs decision** | OD-01, OD-06, OD-07, OD-13 |
-| M3.4 | Structured generation + output validation | CS-032 (part) | **Needs decision** | OD-01, OD-09, OD-10 |
+| M3.4 | Structured generation + output validation | CS-032 (part) | **Needs decision** | OD-01, OD-09, OD-10; M3.2.* for real providers |
 | M3.5 | Proposal review UI | CS-032 (part) | **Needs decision** | OD-01, OD-08, OD-10, OD-11 |
 | M3.6 | Authorised draft application + revert | CS-032 (part), CS-030 (apply/revert/audit) | **Needs decision** | OD-01, OD-07, OD-08, OD-10 |
-| M3.7 | AI Studio integrated validation | New (release evidence) | **Not Ready** (blocked by M3.1–M3.6) | All of the above |
+| M3.7 | AI Studio integrated validation | New (release evidence) | **Not Ready** | M3.1–M3.6 |
 | MA-001 | Marketing Automation foundation | New (separate product) | **Needs decision / not Ready** | OD-12 (and a separate Marketing ADR) |
 
-Suggested order: M3.1 and M3.3 can proceed in parallel once decided (independent persistence), M3.2 next, then
-M3.4 → M3.5 → M3.6, then M3.7. Splitting M3.3's migration into its own first PR is recommended so the schema gets a
-design review before anything depends on it. MA-001 is independent of M3 and starts only on owner approval.
+Suggested order: M3.1 and M3.3 in parallel once decided (separate migrations). M3.2.1 → M3.2.2; provider packages
+M3.2.3–M3.2.5 in parallel after M3.2.1; then M3.2.6 → M3.2.7; then M3.4 → M3.5 → M3.6 → M3.7. **One provider
+foundation/adapter PR per package** — not a single large provider integration. MA-001 independent.
 
 ---
 
@@ -81,50 +90,84 @@ design review before anything depends on it. MA-001 is independent of M3 and sta
   acknowledged because coverage and scores change; docs updated.
 - **Target branch:** `feature/ai-content-automation`.
 
-## M3.2 Provider adapters + BYOK settings
+## M3.2.1 AI abstractions and dynamic provider registry
 
 - **Status:** Needs decision
-- **Objective:** An administrator can configure a customer-owned model provider with a securely stored credential, test
-  it, and have the package use it only through a fail-closed, SSRF-safe egress gate with recorded transmission consent.
-- **Scope**
-  - Internal provider-independent contract (capabilities, health, model listing, structured generation, normalised
-    errors, usage) and **two** adapters selected by OD-03 (proposed: OpenAI-compatible and Ollama).
-  - Package-owned provider, credential, consent and setting persistence; Data Protection protection with per-credential
-    sub-purpose; write-only credential API; masked status.
-  - Key-ring health: canary round trip, configuration inspection, operator attestation; fail-closed.
-  - Egress gate: deployment allowlist, HTTPS/private-address rules, connect-time resolved-IP validation, redirect
-    refusal, size/time limits, single named `HttpClient`.
-  - Consent model and pre-flight data (host, categories); exclusions.
-  - Settings → Providers and Transmission views; manage-providers policy.
-  - **Out of scope:** generation jobs, proposals, content writes, Shared contracts, automatic failover, UMBFY-hosted
-    anything, vendor SDKs, deployment-supplied secret mode (later).
-- **Dependencies:** OD-01, OD-02, OD-03, OD-04, OD-05, OD-08; M3.3's persistence conventions if shared.
-- **Architecture refs:** [M3-PROVIDERS-BYOK.md](M3-PROVIDERS-BYOK.md), [M3-ARCHITECTURE.md](M3-ARCHITECTURE.md)
-  sections 5 and 12, ADR-0018, ADR-0015, ADR-0009.
-- **Acceptance**
-  1. Credential can be created, replaced and deleted; each requires a successful health check (create/replace) and is
-     audited.
-  2. No API response, log, diagnostic snapshot, export, exception or problem-details body ever contains the credential
-     or a derivative (asserted by tests that submit a known sentinel secret and search all outputs).
-  3. With an empty deployment allowlist, no outbound call is made; with an allowlisted host it is.
-  4. Endpoints that are loopback, link-local/metadata, private, IPv4-mapped IPv6, userinfo URLs, or hostnames resolving to
-     those fail closed unless explicitly allowed as private; DNS-rebinding and redirect-to-internal cases fail closed.
-  5. Without a durable key ring (canary failure or missing attestation) credential entry is refused and stored
-     credentials are not used; the UI states why.
-  6. Without recorded consent (or after endpoint/policy change) no call is made (`BlockedByPolicy`).
-  7. Error normalisation covers the closed set in the design; provider messages are scrubbed and capped; each adapter
-     passes the shared contract test suite against a fake server (success, 429 with `Retry-After`, auth failure, malformed
-     envelope, oversized body, timeout, cancellation).
-  8. A site with no provider configured renders and behaves exactly as before (render-path test).
-- **Security:** this item is the primary security surface. Threat-model review (SSRF, credential exposure, log leakage,
-  CSRF on write endpoints, mass-assignment of the secret field, authorisation of status vs manage); POST/PUT/DELETE only
-  with manage-providers policy; antiforgery/bearer handling as Umbraco's management API requires; secrets never in
-  query strings; dependency review (no new vendor SDKs); update `ContentStudioSecurityTests`.
-- **QA:** adversarial suite CS-QA credential and SSRF scenarios ([QA-TEST-PLAN.md](QA-TEST-PLAN.md)), multi-node key-ring
-  test (two hosts, shared vs unshared ring), restore-into-different-ring test, 17/18, UI accessibility, **no real key in
-  CI**; manual owner-run smoke test with a customer-owned key.
-- **Release blockers:** OD-03/04/05 accepted; legal-approved consent text (OD-05); runbook for key-ring configuration;
-  security review sign-off; licence feature key chosen (OD-02).
+- **Objective:** Ship `UMBFY.Umbraco.ContentStudio.AI.Abstrations` and a core registry that discovers DI-registered
+  providers safely without referencing concrete provider packages.
+- **Scope:** Capability-specific contracts; provider metadata/descriptors; contract versioning; composer registration
+  API; unique-id and compatibility validation; defective-provider isolation; architecture tests for family boundaries.
+  **Out of scope:** credentials, HTTP adapters, Settings UI, empty future provider projects.
+- **Dependencies:** OD-01, OD-14; ADR-0020 review. Parallel-safe with M3.1 (no shared tables).
+- **Architecture refs:** [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md), ADR-0020, ADR-0002.
+- **Acceptance:** Core builds against Abstrations only; fake provider registers and appears in registry; duplicate id and
+  incompatible version fail closed; throwing provider does not break status/inventory/health; no Shared AI types.
+- **Security:** No secrets on Abstrations types; registration is compile-time DI only.
+- **QA:** Unit + architecture boundary tests; 17/18 compile.
+- **Release blockers:** ADR-0020 accepted for implementation; Abstrations public surface reviewed.
+- **Target branch:** `feature/ai-content-automation`.
+
+## M3.2.2 Secure provider connection configuration
+
+- **Status:** Needs decision
+- **Objective:** Core stores connections/credentials with Data Protection, consent and SSRF-safe egress; providers
+  never own credential DBs.
+- **Scope:** Core migrations for connections/credentials/consent; write-only APIs; key-ring canary; egress gate;
+  manage-providers policy; audit. **Out of scope:** concrete vendor adapters, generation jobs, content writes.
+- **Dependencies:** OD-01, OD-04, OD-05, OD-08, OD-14; M3.2.1; coordinate migrations with M3.1 (separate tables).
+- **Architecture refs:** [M3-PROVIDERS-BYOK.md](M3-PROVIDERS-BYOK.md), M3-AI-PROVIDERS §6, ADR-0019 §7–8.
+- **Acceptance:** Create/replace/delete credential; no secret in any response/log/export; allowlist/SSRF/fail-closed
+  key ring/consent behaviours as previously specified for M3.2; uninstalled `ProviderId` connections show missing state.
+- **Security:** Primary security surface; update `ContentStudioSecurityTests` without weakening GET inventory/health.
+- **QA:** Adversarial credential/SSRF suite; multi-node key ring; **no real keys in CI**.
+- **Release blockers:** OD-04/05 accepted; consent text; key-ring runbook; OD-02 feature key for paid generation path.
+- **Target branch:** `feature/ai-content-automation`.
+
+## M3.2.3 OpenAI provider package
+
+- **Status:** Needs decision
+- **Objective:** Independently installable `UMBFY.Umbraco.ContentStudio.AI.OpenAI` registering against Abstrations.
+- **Scope:** Package project, registration, descriptor fields, structured/text (+ declared caps), fake-server contract
+  tests, README/CHANGELOG. **Out of scope:** other vendors; credential UI (core); real CI API calls.
+- **Dependencies:** OD-03, M3.2.1; preferably M3.2.2 for end-to-end host smoke (owner key).
+- **Acceptance:** Host with only this package discovers OpenAI; core nupkg has no OpenAI reference; contract tests pass.
+- **Security:** Scrubbed errors; no SDK types on Abstrations; secrets only via `ResolvedProviderConnection`.
+- **QA:** 17/18; fake HTTP; pack validation.
+- **Release blockers:** OD-03; M3.2.1 merged.
+- **Target branch:** `feature/ai-content-automation`. Separate PR from other providers.
+
+## M3.2.4 Gemini provider package
+
+- **Status:** Needs decision
+- **Objective:** Independently installable `UMBFY.Umbraco.ContentStudio.AI.Gemini`.
+- **Scope / deps / security / QA / blockers:** Same shape as M3.2.3 for Gemini; separate PR.
+- **Target branch:** `feature/ai-content-automation`.
+
+## M3.2.5 Ollama provider package
+
+- **Status:** Needs decision
+- **Objective:** Independently installable `UMBFY.Umbraco.ContentStudio.AI.Ollama` with private-endpoint rules.
+- **Scope / deps / security / QA / blockers:** Same shape as M3.2.3 for Ollama; explicit private-host allow policy tests.
+- **Target branch:** `feature/ai-content-automation`. Separate PR.
+
+## M3.2.6 Dynamic configuration UI and task routing
+
+- **Status:** Needs decision
+- **Objective:** Settings UI lists only discovered providers; connections; test; capabilities; defaults; per-task
+  routing; empty/missing/disabled states — native Lit/UUI; no arbitrary provider HTML/JS.
+- **Dependencies:** M3.2.1, M3.2.2, OD-08; at least one provider package for positive UI evidence.
+- **Acceptance:** Empty state without providers; multi-provider list; routing refuses incompatible/missing connections
+  without silent failover; a11y states covered.
+- **Out of scope:** Fake tabs for uninstalled reserved packages; generation job UI (M3.5).
+- **Target branch:** `feature/ai-content-automation`.
+
+## M3.2.7 Independent packaging and installation QA
+
+- **Status:** Needs decision
+- **Objective:** Prove the ten-row installation matrix in [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) §10 on Umbraco 17/18;
+  nupkg graphs; upgrade/uninstall; docs for install/remove.
+- **Dependencies:** M3.2.3–M3.2.6.
+- **Acceptance:** Matrix evidence recorded; core nupkg has no concrete provider; architecture tests green.
 - **Target branch:** `feature/ai-content-automation`.
 
 ## M3.3 Durable generation jobs
