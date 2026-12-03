@@ -3,19 +3,21 @@
 > **Status: Proposed. Every decision below is open.** Nothing here is approved. Recommendations are an architect's
 > proposal for the owner (`harikrishna43`) to accept, amend or reject. Until a decision is recorded as **Accepted**
 > (in an ADR or an owner-signed amendment to this table), the work it gates stays `Needs decision` in
-> [M3-BACKLOG.md](M3-BACKLOG.md). [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is
-> still **Proposed**; this document does not change its status.
+> [M3-BACKLOG.md](M3-BACKLOG.md). [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) and
+> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) are still **Proposed**.
+> Merging [#387](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/387) (M3 readiness docs) did **not** accept
+> any OD-* row.
 
-How to use: record the outcome by changing a decision's **Status** (`Proposed` → `Accepted` / `Rejected` / `Deferred`),
-adding the date and, where the decision touches an ADR, a public contract, licensing, permissions, stored schema or
-secrets handling, a superseding or amending ADR in the same PR (repo rule 10). Do not infer acceptance from silence or
-from an implementation PR.
+How to use: record outcomes on the [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) checklist, then change a
+decision's **Status** here (`Proposed` → `Accepted` / `Rejected` / `Deferred`), adding the date. Where the decision
+touches an ADR, a public contract, licensing, permissions, stored schema or secrets handling, accept or amend the
+ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from an implementation PR.
 
 ## Summary
 
 | ID | Decision | Recommended option | Gates | Status |
 | --- | --- | --- | --- | --- |
-| OD-01 | ADR-0018 acceptance | Accept **with amendments** (section OD-01) | Everything in M3 | Proposed |
+| OD-01 | ADR-0018 acceptance | Accept **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) (section OD-01) | Everything in M3 | Proposed |
 | OD-02 | Free vs paid boundary | Inventory, health, manual remediation free; provider-backed generation paid | Licence keys; M3.2+ release | Proposed |
 | OD-03 | Initial providers | Two structurally different adapters: OpenAI-compatible + Ollama; Anthropic follows | M3.2 | Proposed |
 | OD-04 | Credential storage | Data Protection-protected, package-owned table; deployment-supplied secret later | M3.2 | Proposed |
@@ -36,18 +38,18 @@ from an implementation PR.
 **Question.** Accept ADR-0018 (schema-driven, credential-free, proposal-based content generation) as the baseline for
 M3?
 
-**Recommended.** **Accept with amendments**, via an amending ADR PR (not an edit that quietly changes meaning):
+**Recommended.** **Accept with amendments** recorded in
+[ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) (not a quiet rewrite of ADR-0018):
 
-1. *Shared contract timing.* The ADR says the profile contract lands "when a consumer exists" and also that Shared
-   "require[s] two or more consumers". Clarify which holds, and whether Content Studio (reader) plus Starter Kit
-   (implementer) satisfies it.
-2. *Processor wording.* "UMBFY is therefore not a processor of customer content" is a legal conclusion stated as fact.
-   Reword to the architectural claim (UMBFY does not receive customer content in this design) and defer legal
-   characterisation to the customer and counsel.
-3. *Provider errors "verbatim".* Clarify as "provider's message after secret scrubbing and length cap", to avoid echoing
-   keys or prompts.
-4. *Add what the ADR is silent on* that M3 needs: package-owned persistence, narrower permissions per verb, retention
-   as an explicit requirement, and fail-closed behaviour without a durable key ring.
+1. *Shared contract timing.* Two-consumer rule stands; Content Studio + Starter Kit may satisfy it only in a Shared →
+   Hub → packages release; until then Shared profile contract stays deferred (package-owned mappings).
+2. *Data-processing wording.* Architectural claim only (no UMBFY-operated inference receiving customer content); no
+   absolute legal “processor” claim.
+3. *Provider errors.* Sanitized provider messages (scrub + length cap), not raw bodies or prompts.
+4. *Gaps ADR-0018 was silent on:* package-owned persistence; granular permissions per verb; retention; durable key
+   ring and fail-closed credentials; transmission consent/egress; human approval with draft-only reversible apply.
+
+Owner checklist: [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md).
 
 **Alternatives.** (a) Accept as is, and absorb the gaps in implementation PRs (risk: design decisions made in code
 review). (b) Reject or supersede with a different architecture (for example a UMBFY-hosted inference service; this

@@ -4,7 +4,9 @@
 > pasted into `.github/ISSUE_TEMPLATE/content-studio-task.md` **after** its blocking decisions are accepted. **None is
 > `Ready`.** Architecture-dependent items are `Needs decision`. Agents must not pick any item up from this file; the
 > owner marks an issue `Ready` (see [ISSUE-BACKLOG.md](ISSUE-BACKLOG.md), "Work picking and handoff").
-> [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is still **Proposed**.
+> [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) /
+> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) remain **Proposed**. Use
+> [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) for the minimum OD set before M3.1.
 
 **Target branch for every item:** `feature/ai-content-automation` (owner decision 2026-11-30; see
 [DELIVERY-PLAN.md](DELIVERY-PLAN.md)). Draft PRs only, reviewer `harikrishna43`; no merge, tag, publish or deploy.

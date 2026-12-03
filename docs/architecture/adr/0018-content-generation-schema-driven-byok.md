@@ -3,6 +3,10 @@
 - **Status:** Proposed
 - **Date:** 2026-11-20
 - **Scope:** Repo (new package), Shared, Starter Kit
+- **Amendments:** Clarifications for Content Studio M3 are proposed in
+  [ADR-0019](0019-content-studio-m3-architecture-amendments.md) (also **Proposed**). Until the owner accepts
+  ADR-0018 **with** ADR-0019, neither document is binding for M3 implementation. Merging readiness documentation
+  does not constitute acceptance.
 
 ## Context
 
@@ -40,7 +44,9 @@ without a human accepting it, and it must never run in the render path ([ADR-001
 - **Credentials belong to the customer.** UMBFY ships the package and never supplies, resells or proxies model
   capacity. Provider credentials are configured on the customer's own installation, protected with Data Protection,
   and are never logged, rendered or returned by a backoffice API (as [ADR-0015](0015-render-path-no-external-calls.md)
-  already requires for integration secrets). UMBFY is therefore not a processor of customer content.
+  already requires for integration secrets). Architecturally, UMBFY does not operate an inference service that receives
+  customer content under this design; legal roles under a given regulation are outside this ADR (see
+  [ADR-0019](0019-content-studio-m3-architecture-amendments.md) §2).
 - **Providers sit behind an adapter.** Hosted and self-hosted providers are interchangeable; no provider's types leak
   into the engine, and swapping one does not change generation behaviour.
 - **Generation never runs in the render path.** It is a backoffice action or a background job, and a site with no
@@ -66,9 +72,12 @@ without a human accepting it, and it must never run in the render path ([ADR-001
   Profiles address types and properties **by alias** and carry no Umbraco types, so Shared stays free of
   version-specific APIs. The generator works without any provider; a provider only makes its own types generate
   better. Starter Kit implements one; a customer's own code may implement one for bespoke types.
-- **The contract lands in Shared when a consumer exists.** Shared is published and additive-only, and its rules
-  require two or more consumers before a type is added. The shape is recorded here; it is added to Shared in the same
-  change that introduces the package which consumes it, following the Shared → Hub → packages release order.
+- **The contract lands in Shared only when Shared's two-consumer rule and release order are satisfied.** Shared is
+  published and additive-only and requires **two or more consumers** before a type is added. The shape is recorded
+  here. Content Studio alone is not a release of the contract; Content Studio (reader) plus Starter Kit (implementer)
+  may satisfy the rule when both ship in the same Shared → Hub → packages train
+  ([ADR-0019](0019-content-studio-m3-architecture-amendments.md) §1). Until then, Content Studio uses package-owned
+  mappings rather than a Shared profile contract.
 
 ### Where the code lives
 
@@ -93,8 +102,9 @@ Nothing is added to the platform: with no metered inference there is no server-s
   the credential is lost on recycle, so the package must detect this and say so at setup rather than failing later.
 - Cost falls on the customer's own account, so the UI must estimate before a bulk run and report after, and must cap
   or confirm large runs. Cost visibility becomes a feature rather than a support burden.
-- Support questions about provider keys, quotas and bills arrive anyway; the package must surface provider errors
-  verbatim rather than flattening them.
+- Support questions about provider keys, quotas and bills arrive anyway; the package must surface **sanitized**
+  provider errors (secret scrubbing and length cap), not raw bodies or prompts
+  ([ADR-0019](0019-content-studio-m3-architecture-amendments.md) §3).
 - Existing site content fed back into a prompt is untrusted input and must be treated as such.
 
 ## Enforced by
