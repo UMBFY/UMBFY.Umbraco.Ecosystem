@@ -16,7 +16,7 @@ ADR-0018 and ADR-0020 fix things that this design must not erode:
 2. **Credentials never leave the customer's installation in readable form.** They are protected with ASP.NET Core Data
    Protection in **Content Studio core** and are never logged, rendered or returned by a backoffice API. Provider
    packages do not own credential databases.
-3. **Providers are interchangeable behind a family abstraction** (`ContentStudio.AI.Abstrations`). Vendor types do not
+3. **Providers are interchangeable behind a family abstraction** (`ContentStudio.AI.Abstractions`). Vendor types do not
    leak into the engine. Implementations ship as **optional NuGet packages** discovered via DI registration.
 
 Two further rules follow from the risk profile of sending site content to a third party:
@@ -27,13 +27,13 @@ Two further rules follow from the risk profile of sending site content to a thir
 
 ## 2. Provider-independent contract
 
-The contract lives in **`UMBFY.Umbraco.ContentStudio.AI.Abstrations`** (Content Studio family contract — **not** Shared).
+The contract lives in **`UMBFY.Umbraco.ContentStudio.AI.Abstractions`** (Content Studio family contract — **not** Shared).
 It is illustrative until M3.2.1 is authorised. Capability-specific interfaces are preferred; see
 [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) §4.
 
 ```csharp
 // Illustrative only. Not implemented. Names are placeholders.
-public interface IAiStructuredGenerator  // in AI.Abstrations
+public interface IAiStructuredGenerator  // in AI.Abstractions
 {
     string ProviderId { get; }
     Task<StructuredGenerationResult> GenerateStructuredAsync(

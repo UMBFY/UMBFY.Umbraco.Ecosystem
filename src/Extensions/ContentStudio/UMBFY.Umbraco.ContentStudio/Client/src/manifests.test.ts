@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { manifests as bundleManifests } from "./bundle.manifests.js";
 import {
+  CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_HEALTH_PATH,
@@ -14,9 +15,10 @@ import {
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("Content Studio manifests", () => {
-  it("bundle registers exactly the localization, one dashboard and one document workspace view", () => {
+  it("bundle registers localization, Content dashboard, Settings AI dashboard and document workspace view", () => {
     expect(bundleManifests.map((m) => m.alias).sort()).toEqual(
       [
+        CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
         CONTENT_STUDIO_LOCALIZATION_ALIAS,
@@ -72,7 +74,7 @@ describe("Content Studio manifests", () => {
       extensions: Array<{ type: string; js: string }>;
     };
     expect(pkg.id).toBe("UMBFY.Umbraco.ContentStudio");
-    expect(pkg.version).toBe("0.3.0");
+    expect(pkg.version).toBe("0.3.1");
     expect(pkg.extensions).toEqual([
       expect.objectContaining({ type: "bundle", js: "/App_Plugins/UMBFY.ContentStudio/umbfy-content-studio.js" }),
     ]);

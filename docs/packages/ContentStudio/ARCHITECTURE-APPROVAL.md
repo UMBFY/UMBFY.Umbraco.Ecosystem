@@ -50,7 +50,7 @@ generation jobs (OD-13).
 | OD-11 | Scoring policy | Keep `content-health-v1-provisional` | M3.5, M3.7; health still provisional | **Proposed** | |
 | OD-12 | Marketing boundary | Separate product; file brief handoff | MA-001 | **Proposed** | |
 | OD-13 | Background execution | Lease-based hosted worker | M3.3 | **Proposed** | |
-| OD-14 | Modular AI provider packaging | Independent `AI.*` NuGets + BYOK; Abstrations not Shared | M3.2.* | **Accepted (distribution only)** | 2026-12-03 |
+| OD-14 | Modular AI provider packaging | Independent `AI.*` NuGets + BYOK; Abstractions not Shared | M3.2.* | **Accepted (distribution only)** | 2026-12-03 |
 
 ## ADR-0020 (modular providers)
 

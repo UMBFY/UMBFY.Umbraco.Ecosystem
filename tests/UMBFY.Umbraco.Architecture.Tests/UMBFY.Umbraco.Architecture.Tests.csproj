@@ -28,6 +28,7 @@
     <ProjectReference Include="..\..\src\Extensions\EnvironmentManager\UMBFY.Umbraco.EnvironmentManager\UMBFY.Umbraco.EnvironmentManager.csproj" />
     <ProjectReference Include="..\..\src\Extensions\StarterKit\UMBFY.Umbraco.StarterKit\UMBFY.Umbraco.StarterKit.csproj" />
     <ProjectReference Include="..\..\src\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio\UMBFY.Umbraco.ContentStudio.csproj" />
+    <ProjectReference Include="..\..\src\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.Abstractions\UMBFY.Umbraco.ContentStudio.AI.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\Ecosystem\UMBFY.Ecosystem.Domain\UMBFY.Ecosystem.Domain.csproj" />
     <ProjectReference Include="..\..\src\Ecosystem\UMBFY.Ecosystem.Api\UMBFY.Ecosystem.Api.csproj" />
     <ProjectReference Include="..\..\src\Ecosystem\UMBFY.Ecosystem.Ui\UMBFY.Ecosystem.Ui.csproj" />

@@ -123,5 +123,14 @@ export default {
     statusUnknown: "Unknown",
     statusPermissionRestricted: "Restricted",
     statusEvaluationError: "Error",
+    aiProvidersDashboardLabel: "Content Studio AI",
+    aiProvidersTitle: "AI providers",
+    aiProvidersIntro:
+      "Installed Content Studio AI provider packages appear here. Connection credentials are configured in a later release.",
+    aiProvidersEmpty: "No AI provider packages are installed.",
+    aiProvidersInstallHint:
+      "Install a provider NuGet such as UMBFY.Umbraco.ContentStudio.AI.OpenAI, then restart the site.",
+    aiProvidersRejected: "%0% registered provider(s) were skipped because they failed validation.",
+    aiProvidersNoCredentials: "Credential storage and connection testing are not available in this release.",
   },
 };

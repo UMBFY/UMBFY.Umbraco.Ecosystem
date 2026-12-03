@@ -23,7 +23,7 @@
 | CS-031 | M3 | BYOK configuration and provider-independent structured adapter | CS-030 | DP key-ring health, secrets never returned/logged, schema validation |
 | CS-032 | M3 | Text/SEO proposal diff with individual acceptance and save draft | CS-031 | Auth+version double-check; denied/rejected/invalid never writes |
 | M3.1 | M3 | **Needs decision.** Persistent semantic mapping configuration (site / type / culture / role, drift detection, export/import); refines the M2 in-memory mapping limitation | CS-022; OD-01, OD-06, OD-08, OD-09 | Explicit mappings persist and win; drifted mappings refused for writes; identical behaviour on SQLite and SQL Server |
-| M3.2.1 | M3 | **Needs decision.** AI.Abstrations + dynamic provider registry (ADR-0020 / OD-14) | OD-01, OD-14 | Family boundaries; defective provider isolation; no Shared AI types |
+| M3.2.1 | M3 | **Needs decision.** AI.Abstractions + dynamic provider registry (ADR-0020 / OD-14) | OD-01, OD-14 | Family boundaries; defective provider isolation; no Shared AI types |
 | M3.2.2 | M3 | **Needs decision.** Secure connections/credentials in **core** (BYOK, consent, SSRF) | OD-04, OD-05, OD-08, M3.2.1 | Secrets never returned; providers own no credential DB |
 | M3.2.3–M3.2.5 | M3 | **Needs decision.** OpenAI / Gemini / Ollama packages (separate PRs) | OD-03, M3.2.1 | Independent nupkgs; fake-server tests; no CI production keys |
 | M3.2.6 | M3 | **Needs decision.** Dynamic Settings UI + task routing | M3.2.1–M3.2.2 | Discovered providers only; no silent failover |

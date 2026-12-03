@@ -35,7 +35,7 @@ adding a general-purpose Shared contract and **without** an ad-hoc dependency ex
 | Package | Role |
 | --- | --- |
 | `UMBFY.Umbraco.ContentStudio` | Core: intelligence, health/SEO, (later) mappings, jobs, proposals, **credential store**, registry, Settings UI |
-| `UMBFY.Umbraco.ContentStudio.AI.Abstrations` | Lightweight **family contract**: provider identity, capabilities, portable request/response DTOs, registration markers. **Not** Shared |
+| `UMBFY.Umbraco.ContentStudio.AI.Abstractions` | Lightweight **family contract**: provider identity, capabilities, portable request/response DTOs, registration markers. **Not** Shared |
 | `UMBFY.Umbraco.ContentStudio.AI.<Provider>` | One NuGet per provider implementation |
 
 Named provider packages (catalogue; **do not scaffold empty projects** until an accepted backlog item ships them):
@@ -46,30 +46,30 @@ Named provider packages (catalogue; **do not scaffold empty projects** until an 
 ### 2. Dependency direction (ADR-0002 reconciliation)
 
 ```text
-ContentStudio          -> Shared, Umbraco, ContentStudio.AI.Abstrations
-ContentStudio.AI.*     -> ContentStudio.AI.Abstrations (+ provider-specific HTTP/SDK deps as needed)
+ContentStudio          -> Shared, Umbraco, ContentStudio.AI.Abstractions
+ContentStudio.AI.*     -> ContentStudio.AI.Abstractions (+ provider-specific HTTP/SDK deps as needed)
 ContentStudio.AI.*     -/-> ContentStudio, sibling AI.* packages, Hub types, Starter Kit, Web/Core
 ContentStudio          -/-> any ContentStudio.AI.<Provider>
-AI.Abstrations             -/-> ContentStudio, providers, Shared (prefer zero Shared dependency), vendor SDKs
+AI.Abstractions             -/-> ContentStudio, providers, Shared (prefer zero Shared dependency), vendor SDKs
 ```
 
-- **`AI.Abstrations` is a dedicated Content Studio extension contract**, not `UMBFY.Umbraco.Shared`. It exists so the
+- **`AI.Abstractions` is a dedicated Content Studio extension contract**, not `UMBFY.Umbraco.Shared`. It exists so the
   core and provider packages share portable shapes without becoming "sibling feature packages" that reference each
   other.
 - This is a **defined product-family boundary**, not an unapproved exception to ADR-0002. Architecture tests must
-  encode the allow-list explicitly when packages exist (core may reference Abstrations; providers may reference
-  Abstrations only among UMBFY.Umbraco.*; no provider↔provider; no core→provider).
+  encode the allow-list explicitly when packages exist (core may reference Abstractions; providers may reference
+  Abstractions only among UMBFY.Umbraco.*; no provider↔provider; no core→provider).
 - Discovery uses **documented DI / Umbraco composer registration**, not uncontrolled assembly scanning or dynamic
   assembly loading.
 
 ### 3. Contract ownership and evolution
 
-- Abstrations owns stable provider ids, display metadata descriptors, auth-mode enums, capability flags, portable
+- Abstractions owns stable provider ids, display metadata descriptors, auth-mode enums, capability flags, portable
   generation/structured-output/health/model-list/usage/cost DTOs, and normalised error kinds.
 - Prefer **capability-specific interfaces** (e.g. text, structured, image, vision) over one mega-interface.
-- Additive-only public surface on Abstrations; breaking changes require a major version. Providers declare a
+- Additive-only public surface on Abstractions; breaking changes require a major version. Providers declare a
   **contract version** the registry validates.
-- Vendor SDK types **must not** appear on Abstrations or Content Studio public APIs.
+- Vendor SDK types **must not** appear on Abstractions or Content Studio public APIs.
 
 ### 4. Registration, discovery and lifecycle
 
@@ -94,10 +94,10 @@ AI.Abstrations             -/-> ContentStudio, providers, Shared (prefer zero Sh
 ### 6. NuGet, compatibility and release
 
 - Core **must not** take a NuGet dependency on any concrete `AI.<Provider>` (no transitive install of providers).
-- Each provider package versions independently within a documented Abstrations range (e.g. Abstrations `[1.0.0,2.0.0)`).
+- Each provider package versions independently within a documented Abstractions range (e.g. Abstractions `[1.0.0,2.0.0)`).
 - Dual Umbraco channel `[17.0.0,19.0.0)` applies to all family packages (ADR-0003).
 - Independent packing, README, CHANGELOG, tests and install/remove docs per shipped provider.
-- Third parties may implement Abstrations and register the same way; UMBFY does not load arbitrary remote packages at
+- Third parties may implement Abstractions and register the same way; UMBFY does not load arbitrary remote packages at
   runtime.
 
 ### 7. What this does **not** approve
@@ -109,7 +109,7 @@ AI.Abstrations             -/-> ContentStudio, providers, Shared (prefer zero Sh
 ## Consequences
 
 - Customers install a small core and optional AI packages; intelligence works offline without AI NuGets.
-- Implementation proceeds as **separate PRs** (Abstrations + registry, connections, then each provider, then UI/routing,
+- Implementation proceeds as **separate PRs** (Abstractions + registry, connections, then each provider, then UI/routing,
   then pack/QA) — not one mega-provider PR.
 - Architecture tests grow a Content Studio AI family allow-list; Hub and other extensions remain untouched.
 - Marketing may later consume a **portable** copy of request/response shapes only if two consumers and Shared rules
