@@ -25,7 +25,8 @@ where it came from and what enforces it.
 | [0015](0015-render-path-no-external-calls.md) | Render path never waits on third parties; privacy by default | Front end |
 | [0016](0016-production-hosting-docker.md) | Hardened Linux Docker stack for production sites | Hosting |
 | [0017](0017-html-embed-opaque-origin.md) | Third-party widget code only in an opaque-origin sandboxed frame (HTML Embed) | Starter Kit |
-| [0018](0018-content-generation-schema-driven-byok.md) | Content generation: schema-driven, customer-held credentials, proposal-based | Repo, Shared, Starter Kit |
+| [0018](0018-content-generation-schema-driven-byok.md) | Content generation: schema-driven, customer-held credentials, proposal-based (**Proposed**; amended by 0019) | Repo, Shared, Starter Kit |
+| [0019](0019-content-studio-m3-architecture-amendments.md) | Amendments to ADR-0018 for Content Studio M3 (Shared sequencing, persistence, authz, retention, BYOK fail-closed, transmission, draft-only) — **Proposed** | Repo, Content Studio |
 
 ## Writing a new ADR
 

@@ -38,6 +38,8 @@ is `Ready`.
 | [OWNER-DECISIONS.md](OWNER-DECISIONS.md) | Decision record (OD-01 to OD-13) with recommendations, alternatives, consequences and risks |
 | [M3-BACKLOG.md](M3-BACKLOG.md) | Implementation-ready descriptions M3.1 to M3.7 and MA-001; none is `Ready` |
 | [VALIDATION-EVIDENCE-M2.1.md](VALIDATION-EVIDENCE-M2.1.md) | M2.1 runtime / package verification evidence (PASS/FAIL/BLOCKED/NOT RUN); scoring observations; ADR-0018 still Proposed |
+| [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) | Owner checklist for OD-01…OD-13 and ADR-0019 amendments; **nothing Accepted until the owner records it** |
+| [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) | Proposed amendments to ADR-0018 (Shared sequencing, persistence, authz, retention, BYOK, transmission, draft-only) |
 
 ## Non-negotiable product posture
 

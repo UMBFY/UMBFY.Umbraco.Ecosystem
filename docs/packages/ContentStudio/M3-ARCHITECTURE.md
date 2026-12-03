@@ -1,10 +1,11 @@
 # ContentStudio M3 architecture: reviewed text proposals (proposed)
 
 > **Status: Proposed, owner-gated.** This is readiness documentation. [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md)
-> is still **Proposed**; nothing in this document is approved, implemented or a commitment to ship. It adds no code,
-> no migrations, no provider adapters and no content mutation. Where it recommends something that touches an ADR,
-> a public contract, licensing, permissions, stored schema or retention, the matter is recorded in
-> [OWNER-DECISIONS.md](OWNER-DECISIONS.md) and stays blocked until the owner decides.
+> and [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) are still **Proposed**;
+> nothing in this document is approved, implemented or a commitment to ship. It adds no code, no migrations, no
+> provider adapters and no content mutation. Owner sign-off uses
+> [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) and [OWNER-DECISIONS.md](OWNER-DECISIONS.md). Merging #387 did
+> not accept any decision.
 
 M3 is the milestone in [DELIVERY-PLAN.md](DELIVERY-PLAN.md) that turns the read-only M0–M2 package (schema
 discovery, inventory, provisional health scoring) into a package that can **propose** text and SEO changes using the
