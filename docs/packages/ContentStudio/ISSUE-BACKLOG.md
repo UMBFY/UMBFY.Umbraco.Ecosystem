@@ -23,7 +23,11 @@
 | CS-031 | M3 | BYOK configuration and provider-independent structured adapter | CS-030 | DP key-ring health, secrets never returned/logged, schema validation |
 | CS-032 | M3 | Text/SEO proposal diff with individual acceptance and save draft | CS-031 | Auth+version double-check; denied/rejected/invalid never writes |
 | M3.1 | M3 | **Needs decision.** Persistent semantic mapping configuration (site / type / culture / role, drift detection, export/import); refines the M2 in-memory mapping limitation | CS-022; OD-01, OD-06, OD-08, OD-09 | Explicit mappings persist and win; drifted mappings refused for writes; identical behaviour on SQLite and SQL Server |
-| M3.2 | M3 | **Needs decision.** Provider adapters and BYOK settings (refines CS-031): two adapters, protected write-only credentials, fail-closed egress, transmission consent | M3.3 conventions; OD-01 to OD-05, OD-08 | Secrets never returned/logged; SSRF and no-key-ring cases fail closed; contract tests on a fake server |
+| M3.2.1 | M3 | **Needs decision.** AI.Abstrations + dynamic provider registry (ADR-0020 / OD-14) | OD-01, OD-14 | Family boundaries; defective provider isolation; no Shared AI types |
+| M3.2.2 | M3 | **Needs decision.** Secure connections/credentials in **core** (BYOK, consent, SSRF) | OD-04, OD-05, OD-08, M3.2.1 | Secrets never returned; providers own no credential DB |
+| M3.2.3–M3.2.5 | M3 | **Needs decision.** OpenAI / Gemini / Ollama packages (separate PRs) | OD-03, M3.2.1 | Independent nupkgs; fake-server tests; no CI production keys |
+| M3.2.6 | M3 | **Needs decision.** Dynamic Settings UI + task routing | M3.2.1–M3.2.2 | Discovered providers only; no silent failover |
+| M3.2.7 | M3 | **Needs decision.** Packaging + installation QA matrix | M3.2.3–M3.2.6 | Ten-row matrix on 17/18; core nupkg has no providers |
 | M3.3 | M3 | **Needs decision.** Durable generation jobs (refines CS-030): lease-based worker, idempotency, cancel, recovery, caps, retention | OD-01, OD-06, OD-07, OD-13 | Concurrency/crash tests; migrations idempotent on both providers; no provider call in a request |
 | M3.4 | M3 | **Needs decision.** Structured generation and whole-output validation (part of CS-032) | M3.1, M3.2, M3.3; OD-09, OD-10 | Invalid output rejected whole; no proposal from invalid output; injection fixtures inert |
 | M3.5 | M3 | **Needs decision.** Proposal review UI (part of CS-032) | M3.4; OD-08, OD-10, OD-11 | All states, keyboard access, no fake controls, no publish control |

@@ -1,21 +1,23 @@
 # ContentStudio M3: provider adapters and BYOK (proposed)
 
-> **Status: Proposed, owner-gated.** Design only. [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md)
-> is still **Proposed**. No adapter, credential store, endpoint or setting is implemented by this document.
-> OpenAI-compatible, Anthropic and Ollama are **proposed targets**, not commitments; the initial set is OD-03.
-> Credential storage is OD-04 and transmission consent is OD-05 in [OWNER-DECISIONS.md](OWNER-DECISIONS.md). Part of
-> the [M3 architecture](M3-ARCHITECTURE.md).
+> **Status: Proposed, owner-gated** (except packaging/BYOK distribution facts in OD-14 / ADR-0020). Design only.
+> [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is still **Proposed**. No adapter,
+> credential store, endpoint or setting is implemented by this document. Modular package layout:
+> [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) and [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md).
+> First-wave provider **packages** (proposed): OpenAI, Gemini, Ollama (OD-03). Credential storage is OD-04;
+> transmission consent is OD-05. Part of the [M3 architecture](M3-ARCHITECTURE.md).
 
 ## 1. Posture
 
-ADR-0018 fixes three things that this design must not erode:
+ADR-0018 and ADR-0020 fix things that this design must not erode:
 
-1. **The customer brings the model account.** UMBFY does not supply, resell or proxy inference. There is no UMBFY
-   server in the request path.
+1. **The customer brings the model account and API keys.** UMBFY does not supply, resell or proxy inference. There is
+   no mandatory UMBFY server in the request path.
 2. **Credentials never leave the customer's installation in readable form.** They are protected with ASP.NET Core Data
-   Protection and are never logged, rendered or returned by a backoffice API.
-3. **Providers are interchangeable behind an adapter.** Provider types do not leak into the engine, and swapping a
-   provider does not change generation behaviour.
+   Protection in **Content Studio core** and are never logged, rendered or returned by a backoffice API. Provider
+   packages do not own credential databases.
+3. **Providers are interchangeable behind a family abstraction** (`ContentStudio.AI.Abstrations`). Vendor types do not
+   leak into the engine. Implementations ship as **optional NuGet packages** discovered via DI registration.
 
 Two further rules follow from the risk profile of sending site content to a third party:
 
@@ -25,25 +27,22 @@ Two further rules follow from the risk profile of sending site content to a thir
 
 ## 2. Provider-independent contract
 
-The contract is **internal to the package** (no Shared type, no provider type). It is illustrative, not an API.
+The contract lives in **`UMBFY.Umbraco.ContentStudio.AI.Abstrations`** (Content Studio family contract — **not** Shared).
+It is illustrative until M3.2.1 is authorised. Capability-specific interfaces are preferred; see
+[M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) §4.
 
 ```csharp
 // Illustrative only. Not implemented. Names are placeholders.
-internal interface IGenerationProvider
+public interface IAiStructuredGenerator  // in AI.Abstrations
 {
-    string Kind { get; }                       // "openai-compatible" | "anthropic" | "ollama" (proposed)
-    ProviderCapabilities Capabilities { get; }
-
-    Task<ProviderHealth> CheckHealthAsync(ResolvedProviderConnection connection, CancellationToken ct);
-    Task<IReadOnlyList<ProviderModel>> ListModelsAsync(ResolvedProviderConnection connection, CancellationToken ct);
+    string ProviderId { get; }
     Task<StructuredGenerationResult> GenerateStructuredAsync(
         ResolvedProviderConnection connection, StructuredGenerationRequest request, CancellationToken ct);
 }
 ```
 
-`ResolvedProviderConnection` is built **by the egress gate** (section 7), contains the decrypted credential only in
-memory for the duration of the call, and is never serialised. Adapters do not read configuration or storage and do
-not call the credential store.
+`ResolvedProviderConnection` is built **by the core egress gate** (section 7), contains the decrypted credential only
+in memory for the duration of the call, and is never serialised. Provider packages do not read credential storage.
 
 ### 2.1 Capabilities
 

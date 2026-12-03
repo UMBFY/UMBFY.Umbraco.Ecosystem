@@ -28,6 +28,9 @@ those risk profiles separate.
    change that introduces them ([ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md)
    and Shared's own rule). Nothing in this document justifies adding one now.
 4. **No credential sharing by default.** Each product stores only the credentials it needs, protected separately.
+   Content Studio AI credentials live in **Content Studio core** ([ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md));
+   Marketing must not reference `ContentStudio.AI.*` packages or that store. A future portable Abstrations-like contract
+   in Shared is only considered when two consumers exist (ADR-0019 §1) — not in M3.
 5. **No bypass of local content permissions.** Marketing never writes Umbraco content with its own authority.
 6. **No live social connectors in readiness.** No LinkedIn or Instagram OAuth, tokens, API calls or scheduled
    publishing are built, stubbed or tested against real accounts in this PR or in M3.

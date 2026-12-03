@@ -5,8 +5,9 @@
 > (in an ADR or an owner-signed amendment to this table), the work it gates stays `Needs decision` in
 > [M3-BACKLOG.md](M3-BACKLOG.md). [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) and
 > [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) are still **Proposed**.
-> Merging [#387](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/387) (M3 readiness docs) did **not** accept
-> any OD-* row.
+> Merging [#387](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/387) (M3 readiness docs) or
+> [#388](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/388) (ADR-0019) did **not** accept OD-01…OD-13.
+> **OD-14** (modular AI provider packaging + BYOK distribution) is Accepted for that distribution model only.
 
 How to use: record outcomes on the [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) checklist, then change a
 decision's **Status** here (`Proposed` → `Accepted` / `Rejected` / `Deferred`), adding the date. Where the decision
@@ -19,8 +20,8 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | --- | --- | --- | --- | --- |
 | OD-01 | ADR-0018 acceptance | Accept **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) (section OD-01) | Everything in M3 | Proposed |
 | OD-02 | Free vs paid boundary | Inventory, health, manual remediation free; provider-backed generation paid | Licence keys; M3.2+ release | Proposed |
-| OD-03 | Initial providers | Two structurally different adapters: OpenAI-compatible + Ollama; Anthropic follows | M3.2 | Proposed |
-| OD-04 | Credential storage | Data Protection-protected, package-owned table; deployment-supplied secret later | M3.2 | Proposed |
+| OD-03 | Initial provider packages | OpenAI, Gemini and Ollama as first NuGet packages; others reserved | M3.2.3–M3.2.5 | Proposed |
+| OD-04 | Credential storage | Data Protection-protected, **core**-owned table; deployment-supplied secret later | M3.2.2 | Proposed |
 | OD-05 | Transmission consent | Per provider connection and site, explicit, versioned, revocable | M3.2, M3.3 | Proposed |
 | OD-06 | Job/proposal persistence | Package-owned tables, SQL Server + SQLite, additive forward-only migrations | M3.3 | Proposed |
 | OD-07 | Retention | Short, content-minimising defaults in `M3-JOBS-PROPOSALS.md` section 10 | M3.3, M3.6 | Proposed |
@@ -30,6 +31,7 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-11 | Scoring policy | Keep provisional; rule-level impact in review; no numeric delta until approved | M3.5, M3.7 release | Proposed |
 | OD-12 | Marketing boundary | Separate product, file-based brief handoff, no Shared contract yet | MA-001 | Proposed |
 | OD-13 | Background execution | Lease-based hosted worker on any enabled node | M3.3 | Proposed |
+| OD-14 | Modular AI provider packaging | Independently installable `ContentStudio.AI.*` NuGets + BYOK; Abstrations family contract (not Shared) | M3.2.* | **Accepted (distribution model only)** — 2026-12-03 owner confirmation |
 
 ---
 
@@ -86,32 +88,31 @@ A licence bypass is a *capability* bypass only, because UMBFY holds no inference
 
 ## OD-03 Initial providers
 
-**Question.** Which provider adapters ship first? (OpenAI-compatible, Anthropic and Ollama are the proposed targets.)
+**Question.** Which **independently installable** provider packages ship first?
 
-**Recommended.** Ship **two** structurally different adapters so the abstraction is proven: **OpenAI-compatible**
-(broadest reach) and **Ollama** (self-hosted; serves the buyers ADR-0018 identifies who require content to stay in
-their tenant). Anthropic follows once the contract has survived two implementations. No vendor SDKs; plain HTTP.
+**Recommended.** First wave: **`AI.OpenAI`**, **`AI.Gemini`**, **`AI.Ollama`** (hosted + second hosted API shape +
+self-hosted). Reserved names for later (do not scaffold empty projects): Anthropic, AzureOpenAI, DeepSeek,
+OpenAICompatible. Prefer plain HTTP over vendor SDKs where practical; vendor types never leak into Abstrations/core.
 
-**Alternatives.** (a) One adapter only (fast, but the "interchangeable" claim is untested). (b) All three (more surface,
-more fixtures, slower first release). (c) Hosted providers only (loses the self-hosted story).
+**Alternatives.** (a) OpenAI + Ollama only (faster; weaker proof of multi-vendor descriptors). (b) All reserved names
+in one release (rejected: empty packages forbidden). (c) Hosted only (loses tenant-local story).
 
-**Consequences.** Adapter-specific error mapping and fixtures per target; structured-output differences handled by a
-per-connection capability; "compatible" servers need defensive validation.
+**Consequences.** Separate NuGets, fixtures and nupkg validation per package; Settings shows only installed packages.
 
-**Risks.** "OpenAI-compatible" servers diverge; an adapter marketed as supporting a provider the team cannot test in CI
-without a real key. Mitigation: fake-server contract tests; manual owner-run smoke tests with customer-owned keys;
-make no claim about any provider's model quality or data handling.
+**Risks.** Three first-wave packages increase surface; mitigate with shared Abstrations contract tests and fake HTTP
+servers; no production keys in CI.
 
-**Status: Proposed.**
+**Status: Proposed** (packaging model itself is OD-14 Accepted; which packages ship first still needs owner confirm).
 
 ## OD-04 Credential storage
 
 **Question.** How are provider credentials stored?
 
-**Recommended.** Data Protection-protected ciphertext in a package-owned table, separate from provider settings,
-per-credential sub-purpose, write-only APIs, canary-based key-ring health, **fail-closed** without a durable shared key
-ring and an operator attestation. Add **deployment-supplied secrets** (environment/secret-store reference) as a later
-second mode for enterprise.
+**Recommended.** Data Protection-protected ciphertext in a **Content Studio core**-owned table (not in provider
+packages), separate from non-secret connection settings, per-credential sub-purpose, write-only APIs, canary-based
+key-ring health, **fail-closed** without a durable shared key ring and an operator attestation. Add
+**deployment-supplied secrets** (environment/secret-store reference) as a later second mode for enterprise. Aligns with
+OD-14 (providers must not create independent credential databases).
 
 **Alternatives.** (a) Deployment-supplied secrets only (strongest; no in-product setup; worse for agencies and small
 sites). (b) Store in Umbraco configuration or content (rejected: readable by editors/exports). (c) Reversible custom
@@ -317,7 +318,25 @@ sites).
 
 ---
 
+## OD-14 Modular AI provider packaging (distribution)
+
+**Question.** How are AI providers distributed and discovered?
+
+**Owner confirmation (2026-12-03).** Providers use **customer-owned API keys** and ship as **independently installable
+NuGet packages**. Customers install only the providers they need. Content Studio **discovers** installed providers via
+documented DI/composer registration and shows configuration only for those packages. Core intelligence/SEO works with
+**zero** AI provider packages. Abstraction is `UMBFY.Umbraco.ContentStudio.AI.Abstrations` (family contract, **not**
+Shared). See [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) and
+[M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md).
+
+**Accepted (distribution model only).** Does **not** accept OD-01…OD-13, credential storage implementation (OD-04),
+consent text (OD-05), first-wave package set (OD-03), or authorise production adapters.
+
+**Status: Accepted (distribution model only)** — 2026-12-03.
+
+---
+
 ## Decisions this record deliberately does not make
 
-Release timing; pricing; package naming changes; any merge, tag, publication or deployment; which customer pilots M3;
-acceptance of any production risk. Those remain owner actions outside this documentation PR.
+Release timing; pricing; any merge, tag, publication or deployment; which customer pilots M3; acceptance of production
+risk beyond the OD-14 distribution facts above. Those remain owner actions outside documentation PRs.

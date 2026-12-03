@@ -22,8 +22,9 @@ generation jobs (OD-13).
 | Package form | Independent Umbraco 17/18 package |
 | Free | Content intelligence, semantic mapping, auditing / health |
 | Paid | Provider-backed generation, proposal review/apply/revert |
-| Providers (first) | OpenAI-compatible + Ollama; Anthropic later |
-| Credentials | Customer-owned; Data Protection; fail-closed without durable key ring |
+| Providers (distribution) | **OD-14 Accepted:** independently installable `ContentStudio.AI.*` NuGets + BYOK |
+| Providers (first wave) | Proposed: OpenAI, Gemini, Ollama packages (OD-03 still Proposed) |
+| Credentials | Customer-owned; stored in **core**; Data Protection; fail-closed (OD-04 still Proposed) |
 | Persistence | Package-owned tables; SQL Server + SQLite |
 | Consent | Explicit site + provider connection transmission consent |
 | Permissions | Granular Content Studio policies + native node/culture checks |
@@ -38,9 +39,9 @@ generation jobs (OD-13).
 | --- | --- | --- | --- | --- | --- |
 | OD-01 | Accept ADR-0018 **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) amendments | Accept with amendments | All M3 | **Proposed** | |
 | OD-02 | Free vs paid capability boundary | Free core; paid generation | Licence keys; M3.2+ | **Proposed** | |
-| OD-03 | Initial provider adapters | OpenAI-compatible + Ollama | M3.2 | **Proposed** | |
-| OD-04 | Credential storage | DP + package table; fail-closed | M3.2 | **Proposed** | |
-| OD-05 | Transmission consent | Per connection + site; versioned | M3.2, M3.3 | **Proposed** | |
+| OD-03 | Initial provider packages | OpenAI, Gemini, Ollama first | M3.2.3–M3.2.5 | **Proposed** | |
+| OD-04 | Credential storage | DP + **core** table; fail-closed | M3.2.2 | **Proposed** | |
+| OD-05 | Transmission consent | Per connection + site; versioned | M3.2.2, M3.3 | **Proposed** | |
 | OD-06 | Job/proposal/mapping persistence | Package migrations; SQL Server + SQLite | M3.1 (mapping tables), M3.3 | **Proposed** | |
 | OD-07 | Retention defaults | Short, content-minimising | M3.3, M3.6; mapping audit retention as approved | **Proposed** | |
 | OD-08 | Permissions model | Layered policies; manage mappings separate | M3.1–M3.6 | **Proposed** | |
@@ -49,6 +50,14 @@ generation jobs (OD-13).
 | OD-11 | Scoring policy | Keep `content-health-v1-provisional` | M3.5, M3.7; health still provisional | **Proposed** | |
 | OD-12 | Marketing boundary | Separate product; file brief handoff | MA-001 | **Proposed** | |
 | OD-13 | Background execution | Lease-based hosted worker | M3.3 | **Proposed** | |
+| OD-14 | Modular AI provider packaging | Independent `AI.*` NuGets + BYOK; Abstrations not Shared | M3.2.* | **Accepted (distribution only)** | 2026-12-03 |
+
+## ADR-0020 (modular providers)
+
+| Item | Owner status |
+| --- | --- |
+| ADR-0020 packaging + discovery + family dependency direction | **Proposed** for full ADR acceptance; distribution facts match OD-14 Accepted |
+| Credential persistence / egress implementation | Still gated by OD-04 / OD-05 |
 
 ## ADR amendments covered by OD-01 / ADR-0019
 
