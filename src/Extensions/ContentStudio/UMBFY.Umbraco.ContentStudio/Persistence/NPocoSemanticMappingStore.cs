@@ -207,6 +207,37 @@ WHERE id = @11 AND revision = @12",
         return Task.CompletedTask;
     }
 
+    public Task ApplyImportAsync(
+        IReadOnlyList<SemanticMappingDto> mappings,
+        IReadOnlyList<SemanticGuidanceDto> guidance,
+        IReadOnlyList<SemanticAuditDto> audit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mappings);
+        ArgumentNullException.ThrowIfNull(guidance);
+        ArgumentNullException.ThrowIfNull(audit);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using IScope scope = _scopeProvider.CreateScope();
+        foreach (SemanticMappingDto dto in mappings)
+        {
+            dto.Culture = NormalizeCulture(dto.Culture);
+            scope.Database.Insert(dto);
+        }
+
+        foreach (SemanticGuidanceDto dto in guidance)
+        {
+            dto.Culture = NormalizeCulture(dto.Culture);
+            scope.Database.Insert(dto);
+        }
+
+        foreach (SemanticAuditDto dto in audit)
+            scope.Database.Insert(dto);
+
+        scope.Complete();
+        return Task.CompletedTask;
+    }
+
     internal static string NormalizeCulture(string? culture) =>
         string.IsNullOrWhiteSpace(culture)
             ? ContentStudioPersistenceConstants.AllCulturesSentinel

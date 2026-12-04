@@ -27,7 +27,7 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 | --- | --- | --- | --- | --- |
 | M3.1 | Semantic mapping configuration | New (extracted from CS-040 "semantic mapping" and the M2 in-memory limitation) | **Needs decision** | OD-01, OD-06, OD-08, OD-09 |
 | M3.2.1 | AI Abstractions + dynamic provider registry | CS-031 / ADR-0020 | **Needs decision** | OD-01, OD-14; Abstractions contract review |
-| M3.2.2 | Secure provider connection configuration (core) | CS-031 | **Needs decision** | OD-01, OD-04, OD-05, OD-08, OD-14 |
+| M3.2.2 | Secure provider connection configuration (core) | CS-031 | **In review (backend)** — decisions Accepted 2026-12-04; Settings UI pending | — (OD-01, OD-04, OD-05, OD-08 M3.2.2 portion Accepted) |
 | M3.2.3 | OpenAI provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
 | M3.2.4 | Gemini provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
 | M3.2.5 | Ollama provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
@@ -109,9 +109,13 @@ foundation/adapter PR per package** — not a single large provider integration.
 
 ## M3.2.2 Secure provider connection configuration
 
-- **Status:** **Blocked** — OD-01, OD-04, OD-05, OD-08 still Proposed. Contract prep + combined regression landed on
-  `task/content-studio-m3-2-2-ai-connections` / see [M3-2-2-GATE.md](M3-2-2-GATE.md). Resume full implementation only
-  after those decisions are Accepted.
+- **Status:** **In review (backend)** — OD-01, OD-04, OD-05, the M3.2.2 portion of OD-08, the connection-table portion
+  of OD-06 and connection-audit retention (OD-07) were Accepted on 2026-12-04 by the owner M3.2.2B task brief.
+  M3.2.2A (Abstractions 0.2.0 contracts) landed on `task/content-studio-m3-2-2-ai-connections`; M3.2.2B (migrations,
+  protected credentials, consent, egress, policies, Management APIs) is on
+  `task/content-studio-m3-2-2-complete-connections-3f00` as Content Studio **0.3.4**. Remaining: Settings UI (Lit),
+  SQL Server migration evidence. See [M3-2-2-GATE.md](M3-2-2-GATE.md) and
+  [VALIDATION-EVIDENCE-M3.2.2B.md](VALIDATION-EVIDENCE-M3.2.2B.md).
 - **Objective:** Core stores connections/credentials with Data Protection, consent and SSRF-safe egress; providers
   never own credential DBs.
 - **Scope:** Core migrations for connections/credentials/consent; write-only APIs; key-ring canary; egress gate;
@@ -122,7 +126,9 @@ foundation/adapter PR per package** — not a single large provider integration.
   key ring/consent behaviours as previously specified for M3.2; uninstalled `ProviderId` connections show missing state.
 - **Security:** Primary security surface; update `ContentStudioSecurityTests` without weakening GET inventory/health.
 - **QA:** Adversarial credential/SSRF suite; multi-node key ring; **no real keys in CI**.
-- **Release blockers:** OD-04/05 accepted; consent text; key-ring runbook; OD-02 feature key for paid generation path.
+- **Release blockers:** ~~OD-04/05 accepted~~ (2026-12-04); ~~consent text~~ ([CONSENT-POLICY-v1.md](CONSENT-POLICY-v1.md));
+  ~~key-ring runbook~~ ([DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md)); Settings UI; SQL Server migration
+  run; OD-02 feature key for the paid generation path.
 - **Target branch:** `feature/ai-content-automation`.
 
 ## M3.2.3 OpenAI provider package

@@ -1,12 +1,12 @@
 # ADR-0018: Content generation is schema-driven, credential-free and proposal-based
 
-- **Status:** Proposed
+- **Status:** Accepted (with the [ADR-0019](0019-content-studio-m3-architecture-amendments.md) amendments) —
+  2026-12-04, owner M3.2.2B task brief (OD-01)
 - **Date:** 2026-11-20
 - **Scope:** Repo (new package), Shared, Starter Kit
-- **Amendments:** Clarifications for Content Studio M3 are proposed in
-  [ADR-0019](0019-content-studio-m3-architecture-amendments.md) (also **Proposed**). Until the owner accepts
-  ADR-0018 **with** ADR-0019, neither document is binding for M3 implementation. Merging readiness documentation
-  does not constitute acceptance.
+- **Amendments:** [ADR-0019](0019-content-studio-m3-architecture-amendments.md) clarifies this ADR for Content Studio
+  M3 and is accepted with it. Where the two differ, ADR-0019 governs. Acceptance does not accept OD-02, OD-03 or
+  OD-10…OD-13 in [OWNER-DECISIONS.md](../../packages/ContentStudio/OWNER-DECISIONS.md).
 
 ## Context
 

@@ -299,5 +299,15 @@ public sealed class SemanticMappingResolverChainTests
 
         public Task AppendAuditAsync(SemanticAuditDto dto, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+
+        public Task ApplyImportAsync(
+            IReadOnlyList<SemanticMappingDto> mappings,
+            IReadOnlyList<SemanticGuidanceDto> guidance,
+            IReadOnlyList<SemanticAuditDto> audit,
+            CancellationToken cancellationToken = default)
+        {
+            _rows.AddRange(mappings);
+            return Task.CompletedTask;
+        }
     }
 }

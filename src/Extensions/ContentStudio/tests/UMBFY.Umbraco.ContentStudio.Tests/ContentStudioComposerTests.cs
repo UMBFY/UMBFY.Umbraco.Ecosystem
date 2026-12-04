@@ -1,6 +1,14 @@
 using System.Reflection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.ContentStudio.Ai;
+using UMBFY.Umbraco.ContentStudio.Ai.Connections;
+using UMBFY.Umbraco.ContentStudio.Ai.Consent;
+using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
+using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Composers;
+using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
 using UMBFY.Umbraco.ContentStudio.HubRegistration;
 using UMBFY.Umbraco.Shared.Diagnostics;
@@ -24,12 +32,71 @@ public sealed class ContentStudioComposerTests
     }
 
     [Fact]
-    public void Compose_RegistersSingletons()
+    public void Compose_RegistersUmbfyServicesAsSingletons()
     {
         ServiceCollection services = Compose();
 
-        Assert.All(services, descriptor => Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime));
+        // Framework plumbing from AddHttpClient/AddOptions has its own lifetimes; every UMBFY service is a singleton.
+        ServiceDescriptor[] owned = services.Where(IsUmbfyOwned).ToArray();
+        Assert.NotEmpty(owned);
+        Assert.All(owned, descriptor => Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime));
     }
+
+    [Fact]
+    public void Compose_RegistersAiConnectionServicesAndOneEgressPipeline()
+    {
+        ServiceCollection services = Compose(times: 2);
+
+        Assert.Single(services, d => d.ServiceType == typeof(AiEgressRegistrationMarker));
+        Assert.Single(services, d => d.ServiceType == typeof(IAiConnectionService));
+        Assert.Single(services, d => d.ServiceType == typeof(IAiConnectionStore));
+        Assert.Single(services, d => d.ServiceType == typeof(IAiCredentialProtector));
+        Assert.Single(services, d => d.ServiceType == typeof(IAiKeyRingHealthService));
+        Assert.Single(services, d => d.ServiceType == typeof(IAiTransmissionConsentService));
+        Assert.Single(services, d => d.ServiceType == typeof(IAiConnectionAuditService));
+        Assert.Single(services, d => d.ServiceType == typeof(IAiOutboundHttpGateway));
+    }
+
+    [Fact]
+    public void Compose_BindsSafeAiOptionDefaults()
+    {
+        ServiceCollection services = Compose();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        ContentStudioAiOptions options = provider.GetRequiredService<IOptions<ContentStudioAiOptions>>().Value;
+
+        Assert.False(options.DurableKeyRingAttested);
+        Assert.Empty(options.AllowedOutboundHosts);
+        Assert.False(options.AllowPrivateNetworkEndpoints);
+        Assert.False(options.AllowLocalOllamaEndpoints);
+        Assert.Equal(ContentStudioAiConstants.ConsentPolicyVersion, options.ConsentPolicyVersion);
+    }
+
+    [Fact]
+    public void Compose_BindsAiOptionsFromTheUmbfySection()
+    {
+        ServiceCollection services = Compose();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["UMBFY:ContentStudio:Ai:DurableKeyRingAttested"] = "true",
+                ["UMBFY:ContentStudio:Ai:AllowedOutboundHosts:0"] = "api.provider.example",
+            })
+            .Build());
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        ContentStudioAiOptions options = provider.GetRequiredService<IOptions<ContentStudioAiOptions>>().Value;
+
+        Assert.True(options.DurableKeyRingAttested);
+        Assert.Equal(["api.provider.example"], options.AllowedOutboundHosts);
+    }
+
+    private static bool IsUmbfyOwned(ServiceDescriptor descriptor) =>
+        descriptor.ServiceType.Namespace?.StartsWith("UMBFY.", StringComparison.Ordinal) == true
+        || (descriptor.ServiceType.IsGenericType
+            && descriptor.ServiceType.GetGenericArguments().Any(a => a.Namespace?.StartsWith("UMBFY.", StringComparison.Ordinal) == true)
+            && descriptor.ServiceType.Namespace?.StartsWith("Microsoft.", StringComparison.Ordinal) != true);
 
     [Fact]
     public void Compose_IsIdempotent_SoTheHubRegistryNeverSeesADuplicateId()

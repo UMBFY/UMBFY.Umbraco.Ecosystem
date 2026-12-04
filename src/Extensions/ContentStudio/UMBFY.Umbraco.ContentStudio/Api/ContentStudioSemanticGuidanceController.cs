@@ -11,7 +11,10 @@ using Umbraco.Cms.Core.Security;
 
 namespace UMBFY.Umbraco.ContentStudio.Api;
 
-/// <summary>Customer-authored semantic guidance CRUD. Package tables only; never content.</summary>
+/// <summary>
+/// Customer-authored semantic guidance CRUD. Package tables only; never content. Requests that name or touch a site
+/// root also require native Browse permission on that root.
+/// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [VersionedApiBackOfficeRoute("umbfy/content-studio/guidance")]
@@ -21,13 +24,16 @@ public sealed class ContentStudioSemanticGuidanceController : ManagementApiContr
 {
     private readonly ISemanticMappingService _mappings;
     private readonly IBackOfficeSecurityAccessor _security;
+    private readonly IContentStudioAccessService _access;
 
     public ContentStudioSemanticGuidanceController(
         ISemanticMappingService mappings,
-        IBackOfficeSecurityAccessor security)
+        IBackOfficeSecurityAccessor security,
+        IContentStudioAccessService access)
     {
         _mappings = mappings ?? throw new ArgumentNullException(nameof(mappings));
         _security = security ?? throw new ArgumentNullException(nameof(security));
+        _access = access ?? throw new ArgumentNullException(nameof(access));
     }
 
     [HttpGet]
@@ -38,6 +44,12 @@ public sealed class ContentStudioSemanticGuidanceController : ManagementApiContr
         [FromQuery] Guid? contentTypeKey = null,
         CancellationToken cancellationToken = default)
     {
+        IUser? user = CurrentUser();
+        if (user is null)
+            return Unauthorized();
+        if (!await CanAccessSitesAsync(user, cancellationToken, siteRootKey ?? Guid.Empty).ConfigureAwait(false))
+            return Forbid();
+
         return Ok(await _mappings.ListGuidanceAsync(siteRootKey, contentTypeKey, cancellationToken)
             .ConfigureAwait(false));
     }
@@ -52,6 +64,8 @@ public sealed class ContentStudioSemanticGuidanceController : ManagementApiContr
         IUser? user = CurrentUser();
         if (user is null)
             return Unauthorized();
+        if (!await CanAccessSitesAsync(user, cancellationToken, request.SiteRootKey).ConfigureAwait(false))
+            return Forbid();
 
         try
         {
@@ -78,6 +92,9 @@ public sealed class ContentStudioSemanticGuidanceController : ManagementApiContr
         IUser? user = CurrentUser();
         if (user is null)
             return Unauthorized();
+        Guid? existingSite = await _mappings.GetGuidanceSiteRootKeyAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!await CanAccessSitesAsync(user, cancellationToken, request.SiteRootKey, existingSite ?? Guid.Empty).ConfigureAwait(false))
+            return Forbid();
 
         try
         {
@@ -106,6 +123,9 @@ public sealed class ContentStudioSemanticGuidanceController : ManagementApiContr
         IUser? user = CurrentUser();
         if (user is null)
             return Unauthorized();
+        Guid? existingSite = await _mappings.GetGuidanceSiteRootKeyAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!await CanAccessSitesAsync(user, cancellationToken, existingSite ?? Guid.Empty).ConfigureAwait(false))
+            return Forbid();
 
         try
         {
@@ -124,4 +144,15 @@ public sealed class ContentStudioSemanticGuidanceController : ManagementApiContr
     }
 
     private IUser? CurrentUser() => _security.BackOfficeSecurity?.CurrentUser;
+
+    private async Task<bool> CanAccessSitesAsync(IUser user, CancellationToken cancellationToken, params Guid[] siteRootKeys)
+    {
+        foreach (Guid site in siteRootKeys.Where(k => k != Guid.Empty).Distinct())
+        {
+            if (!await _access.CanBrowseAsync(user, site, cancellationToken).ConfigureAwait(false))
+                return false;
+        }
+
+        return true;
+    }
 }

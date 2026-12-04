@@ -1,6 +1,8 @@
 import { UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
 import {
   CONTENT_SECTION_ALIAS,
+  CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
+  CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
   CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
@@ -89,5 +91,17 @@ export const manifests: Array<UmbExtensionManifest> = [
         match: SETTINGS_SECTION_ALIAS,
       },
     ],
+  },
+  {
+    type: "modal",
+    alias: CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
+    name: "Content Studio AI Connection Form Modal",
+    element: () => import("./modals/ai-connection-form.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
+    name: "Content Studio AI Consent Modal",
+    element: () => import("./modals/ai-consent.modal.element.js"),
   },
 ];

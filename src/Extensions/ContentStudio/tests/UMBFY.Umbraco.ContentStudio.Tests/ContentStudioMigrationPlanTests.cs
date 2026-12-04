@@ -1,0 +1,101 @@
+using System.Reflection;
+using NPoco;
+using UMBFY.Umbraco.ContentStudio.Persistence;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using Umbraco.Cms.Infrastructure.Migrations;
+using Umbraco.Cms.Infrastructure.Persistence.DatabaseAnnotations;
+using Xunit;
+
+namespace UMBFY.Umbraco.ContentStudio.Tests;
+
+public sealed class ContentStudioMigrationPlanTests
+{
+    [Fact]
+    public void Plan_KeepsTheSemanticMappingStep_AndAppendsTheAiConnectionsStep()
+    {
+        var plan = new ContentStudioPackageMigrationPlan();
+
+        string[] states = WalkStates(plan).ToArray();
+
+        Assert.Equal(
+            [string.Empty, ContentStudioPackageMigrationPlan.SemanticMappingStep, ContentStudioPackageMigrationPlan.AiConnectionsStep],
+            states);
+        Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
+        Assert.Equal("content-studio-ai-connections-v1", ContentStudioPackageMigrationPlan.AiConnectionsStep);
+        Assert.Equal(ContentStudioPackageMigrationPlan.AiConnectionsStep, plan.FinalState);
+        Assert.Equal("2", ContentStudioPersistenceConstants.SchemaVersion);
+    }
+
+    [Theory]
+    [InlineData(typeof(AiConnectionDto), ContentStudioPersistenceConstants.AiConnectionTableName)]
+    [InlineData(typeof(AiCredentialDto), ContentStudioPersistenceConstants.AiCredentialTableName)]
+    [InlineData(typeof(AiConsentDto), ContentStudioPersistenceConstants.AiConsentTableName)]
+    [InlineData(typeof(AiConnectionAuditDto), ContentStudioPersistenceConstants.AiConnectionAuditTableName)]
+    [InlineData(typeof(AiKeyRingCanaryDto), ContentStudioPersistenceConstants.AiKeyRingCanaryTableName)]
+    public void AiDtos_MapToPackageOwnedTables(Type dto, string table)
+    {
+        Assert.Equal(table, dto.GetCustomAttribute<TableNameAttribute>()!.Value);
+        Assert.StartsWith("umbfyContentStudio", table, StringComparison.Ordinal);
+        Assert.True(table.Length <= 64);
+    }
+
+    [Fact]
+    public void UniqueKeys_UseSentinelsNotNullableColumns()
+    {
+        AssertUniqueIndex<AiConnectionDto>("siteScopeKey", "displayName");
+        AssertUniqueIndex<AiConsentDto>("connectionId", "siteRootKey", "activeSlot");
+        AssertUniqueIndex<AiCredentialDto>("connectionId");
+    }
+
+    [Fact]
+    public void MutableAiRows_CarryARevisionForOptimisticConcurrency()
+    {
+        foreach (Type dto in new[] { typeof(AiConnectionDto), typeof(AiCredentialDto), typeof(AiConsentDto) })
+            Assert.Contains(Columns(dto), c => c.Name == "revision");
+    }
+
+    [Fact]
+    public void CredentialAndConsentRows_ReferenceTheirConnection()
+    {
+        Assert.Equal(typeof(AiConnectionDto), ForeignKeyTarget<AiCredentialDto>("connectionId"));
+        Assert.Equal(typeof(AiConnectionDto), ForeignKeyTarget<AiConsentDto>("connectionId"));
+        Assert.Null(ForeignKeyTarget<AiConnectionAuditDto>("connectionId"));
+    }
+
+    private static void AssertUniqueIndex<T>(params string[] columns)
+    {
+        IndexAttribute[] unique = typeof(T).GetProperties()
+            .SelectMany(p => p.GetCustomAttributes<IndexAttribute>())
+            .Where(i => i.IndexType == IndexTypes.UniqueNonClustered)
+            .ToArray();
+        Assert.Contains(unique, i => (i.ForColumns ?? string.Empty)
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .SequenceEqual(columns, StringComparer.Ordinal));
+
+        foreach (string column in columns)
+        {
+            PropertyInfo property = Columns(typeof(T)).Single(c => c.Name == column).Property;
+            Assert.Null(Nullable.GetUnderlyingType(property.PropertyType));
+            Assert.NotEqual(NullSettings.Null, property.GetCustomAttribute<NullSettingAttribute>()?.NullSetting ?? NullSettings.NotNull);
+        }
+    }
+
+    private static Type? ForeignKeyTarget<T>(string column) =>
+        Columns(typeof(T)).Single(c => c.Name == column).Property.GetCustomAttribute<ForeignKeyAttribute>()?.Type;
+
+    private static IEnumerable<(string Name, PropertyInfo Property)> Columns(Type dto) =>
+        dto.GetProperties()
+            .Select(p => (Name: p.GetCustomAttribute<ColumnAttribute>()?.Name ?? string.Empty, Property: p))
+            .Where(c => c.Name.Length > 0);
+
+    private static IEnumerable<string> WalkStates(MigrationPlan plan)
+    {
+        string? state = string.Empty;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (state is not null && seen.Add(state))
+        {
+            yield return state;
+            state = plan.Transitions.TryGetValue(state, out MigrationPlan.Transition? transition) ? transition?.TargetState : null;
+        }
+    }
+}

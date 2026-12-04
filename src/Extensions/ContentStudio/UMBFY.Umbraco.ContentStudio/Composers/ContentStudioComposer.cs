@@ -1,6 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Umbraco.ContentStudio.Ai;
+using UMBFY.Umbraco.ContentStudio.Ai.Connections;
+using UMBFY.Umbraco.ContentStudio.Ai.Consent;
+using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
+using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Health;
@@ -46,5 +50,16 @@ public sealed class ContentStudioComposer : IComposer
 
         // AI provider discovery (optional packages). No credentials or outbound calls here.
         builder.Services.TryAddSingleton<IContentStudioAiProviderRegistry, ContentStudioAiProviderRegistry>();
+
+        // AI connections (M3.2.2B): encrypted credentials, consent, connection audit and the guarded egress client.
+        // Options bind lazily from UMBFY:ContentStudio:Ai; nothing here contacts a provider.
+        builder.Services.AddOptions<ContentStudioAiOptions>().BindConfiguration(ContentStudioAiOptions.SectionName);
+        builder.Services.TryAddSingleton<IAiConnectionStore, NPocoAiConnectionStore>();
+        builder.Services.TryAddSingleton<IAiCredentialProtector, DataProtectionAiCredentialProtector>();
+        builder.Services.TryAddSingleton<IAiKeyRingHealthService, AiKeyRingHealthService>();
+        builder.Services.TryAddSingleton<IAiTransmissionConsentService, AiTransmissionConsentService>();
+        builder.Services.TryAddSingleton<IAiConnectionService, AiConnectionService>();
+        builder.Services.TryAddSingleton<IAiConnectionAuditService, AiConnectionAuditService>();
+        builder.Services.AddContentStudioAiEgress();
     }
 }

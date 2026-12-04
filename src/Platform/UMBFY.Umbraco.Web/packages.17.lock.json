@@ -1621,38 +1621,6 @@
           "ncrontab": "3.4.0"
         }
       },
-      "Umbraco.Cms.Persistence.Sqlite": {
-        "type": "Transitive",
-        "resolved": "17.6.2",
-        "contentHash": "KfhqJj5TLFwnRzNQ9TDdxVS3zrLSl2MvWr2LlWHLZOPMdTiVwUA9dypGh9a3KKs+yE2EJDSdHUw4dJHgMS497A==",
-        "dependencies": {
-          "Examine.Core": "3.9.0",
-          "HtmlAgilityPack": "1.12.4",
-          "MailKit": "4.17.0",
-          "Markdig": "0.45.0",
-          "Markdown": "2.2.1",
-          "Microsoft.Data.Sqlite": "10.0.10",
-          "Microsoft.Extensions.FileProviders.Embedded": "10.0.10",
-          "MiniProfiler.Shared": "4.5.4",
-          "NPoco": "6.2.0",
-          "OpenIddict.Abstractions": "7.6.0",
-          "SQLitePCLRaw.lib.e_sqlite3": "2.1.12",
-          "Serilog": "4.4.0",
-          "Serilog.Enrichers.Process": "3.0.0",
-          "Serilog.Enrichers.Thread": "4.0.0",
-          "Serilog.Expressions": "5.0.0",
-          "Serilog.Extensions.Hosting": "9.0.0",
-          "Serilog.Formatting.Compact": "3.0.0",
-          "Serilog.Formatting.Compact.Reader": "4.0.0",
-          "Serilog.Settings.Configuration": "9.0.0",
-          "Serilog.Sinks.Async": "2.1.0",
-          "Serilog.Sinks.File": "7.0.0",
-          "Serilog.Sinks.Map": "2.0.0",
-          "System.Linq.Async": "7.0.1",
-          "Umbraco.Cms.Infrastructure": "[17.6.2, 18.0.0)",
-          "ncrontab": "3.4.0"
-        }
-      },
       "Umbraco.Cms.Persistence.SqlServer": {
         "type": "Transitive",
         "resolved": "17.6.2",
@@ -1872,6 +1840,7 @@
       "umbfy.umbraco.contentstudio": {
         "type": "Project",
         "dependencies": {
+          "UMBFY.Umbraco.ContentStudio.AI.Abstractions": "[0.2.0, )",
           "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
@@ -1879,6 +1848,9 @@
           "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
         }
+      },
+      "umbfy.umbraco.contentstudio.ai.abstractions": {
+        "type": "Project"
       },
       "umbfy.umbraco.core": {
         "type": "Project",
@@ -2008,6 +1980,39 @@
         "dependencies": {
           "Microsoft.IdentityModel.JsonWebTokens": "8.14.0",
           "Microsoft.IdentityModel.Tokens": "8.14.0"
+        }
+      },
+      "Umbraco.Cms.Persistence.Sqlite": {
+        "type": "CentralTransitive",
+        "requested": "[17.6.2, )",
+        "resolved": "17.6.2",
+        "contentHash": "KfhqJj5TLFwnRzNQ9TDdxVS3zrLSl2MvWr2LlWHLZOPMdTiVwUA9dypGh9a3KKs+yE2EJDSdHUw4dJHgMS497A==",
+        "dependencies": {
+          "Examine.Core": "3.9.0",
+          "HtmlAgilityPack": "1.12.4",
+          "MailKit": "4.17.0",
+          "Markdig": "0.45.0",
+          "Markdown": "2.2.1",
+          "Microsoft.Data.Sqlite": "10.0.10",
+          "Microsoft.Extensions.FileProviders.Embedded": "10.0.10",
+          "MiniProfiler.Shared": "4.5.4",
+          "NPoco": "6.2.0",
+          "OpenIddict.Abstractions": "7.6.0",
+          "SQLitePCLRaw.lib.e_sqlite3": "2.1.12",
+          "Serilog": "4.4.0",
+          "Serilog.Enrichers.Process": "3.0.0",
+          "Serilog.Enrichers.Thread": "4.0.0",
+          "Serilog.Expressions": "5.0.0",
+          "Serilog.Extensions.Hosting": "9.0.0",
+          "Serilog.Formatting.Compact": "3.0.0",
+          "Serilog.Formatting.Compact.Reader": "4.0.0",
+          "Serilog.Settings.Configuration": "9.0.0",
+          "Serilog.Sinks.Async": "2.1.0",
+          "Serilog.Sinks.File": "7.0.0",
+          "Serilog.Sinks.Map": "2.0.0",
+          "System.Linq.Async": "7.0.1",
+          "Umbraco.Cms.Infrastructure": "[17.6.2, 18.0.0)",
+          "ncrontab": "3.4.0"
         }
       }
     }

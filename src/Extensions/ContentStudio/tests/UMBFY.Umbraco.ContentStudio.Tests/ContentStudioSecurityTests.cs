@@ -24,6 +24,28 @@ public sealed class ContentStudioSecurityTests
         typeof(ContentStudioSemanticGuidanceController),
     ];
 
+    private static readonly HashSet<Type> ConnectionControllers =
+    [
+        typeof(ContentStudioAiConnectionsController),
+        typeof(ContentStudioAiConsentController),
+        typeof(ContentStudioAiConnectionAuditController),
+    ];
+
+    private static readonly Type[] ReadOnlyControllers = Controllers
+        .Where(c => !MappingControllers.Contains(c) && !ConnectionControllers.Contains(c))
+        .ToArray();
+
+    private static readonly string[] SettingsPolicies =
+    [
+        ContentStudioAuthorizationPolicies.ManageMappings,
+        ContentStudioAuthorizationPolicies.ManageProviders,
+        ContentStudioAuthorizationPolicies.ManageConnections,
+        ContentStudioAuthorizationPolicies.ManageCredentials,
+        ContentStudioAuthorizationPolicies.ManageConsent,
+        ContentStudioAuthorizationPolicies.TestConnections,
+        ContentStudioAuthorizationPolicies.ViewConnectionAudit,
+    ];
+
     [Fact]
     public void ReadPolicy_IsUmbracosContentSectionPolicy()
     {
@@ -31,11 +53,11 @@ public sealed class ContentStudioSecurityTests
     }
 
     [Fact]
-    public void ManageMappingsPolicy_IsUmbracosSettingsSectionPolicy()
+    public void ManagePolicies_AreUmbracosSettingsSectionPolicy()
     {
-        Assert.Equal(AuthorizationPolicies.SectionAccessSettings, ContentStudioAuthorizationPolicies.ManageMappings);
+        Assert.All(SettingsPolicies, p => Assert.Equal(AuthorizationPolicies.SectionAccessSettings, p));
         Assert.Equal(
-            [ContentStudioAuthorizationPolicies.Read, ContentStudioAuthorizationPolicies.ManageMappings],
+            [ContentStudioAuthorizationPolicies.Read, .. SettingsPolicies],
             ContentStudioAuthorizationPolicies.All);
     }
 
@@ -91,26 +113,71 @@ public sealed class ContentStudioSecurityTests
     }
 
     [Fact]
-    public void InventoryAndHealthEndpoints_AreGetOnly_WithReadPolicy()
+    public void ReadOnlyControllers_AreGetOnly_WithReadPolicy()
     {
-        Type[] readOnlyControllers = Controllers
-            .Where(c => !MappingControllers.Contains(c))
-            .ToArray();
-
-        foreach (Type controller in readOnlyControllers)
+        Assert.Contains(typeof(ContentStudioAiProvidersController), ReadOnlyControllers);
+        foreach (Type controller in ReadOnlyControllers)
         {
-            string[] policies = controller.GetCustomAttributes<AuthorizeAttribute>(inherit: false)
-                .Select(a => a.Policy)
-                .OfType<string>()
-                .ToArray();
-            Assert.Contains(ContentStudioAuthorizationPolicies.Read, policies);
+            Assert.Contains(ContentStudioAuthorizationPolicies.Read, Policies(controller));
+            foreach (MethodInfo action in Actions(controller))
+                Assert.Equal(["GET"], Verbs(action));
+        }
+    }
 
+    [Fact]
+    public void ConnectionsController_RequiresManageConnections_WithStricterCredentialAndTestActions()
+    {
+        Type controller = typeof(ContentStudioAiConnectionsController);
+        Assert.Equal([ContentStudioAuthorizationPolicies.ManageConnections], Policies(controller));
+
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageCredentials, Policies(Action(controller, "ReplaceCredential")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageCredentials, Policies(Action(controller, "DeleteCredential")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.TestConnections, Policies(Action(controller, "Test")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.TestConnections, Policies(Action(controller, "DiscoverModels")));
+
+        string[] credentialVerbs = ["PUT", "DELETE"];
+        foreach (MethodInfo action in Actions(controller))
+        {
+            bool credentialRoute = action.GetCustomAttributes<HttpMethodAttribute>(inherit: true)
+                .Any(a => a.Template?.EndsWith("/credential", StringComparison.Ordinal) == true);
+            if (credentialRoute)
+            {
+                Assert.Contains(ContentStudioAuthorizationPolicies.ManageCredentials, Policies(action));
+                Assert.Subset(credentialVerbs.ToHashSet(), Verbs(action).ToHashSet());
+            }
+        }
+    }
+
+    [Fact]
+    public void ConsentController_RequiresManageConsent()
+    {
+        Assert.Equal([ContentStudioAuthorizationPolicies.ManageConsent], Policies(typeof(ContentStudioAiConsentController)));
+    }
+
+    [Fact]
+    public void ConnectionAuditController_IsGetOnly_WithViewConnectionAudit()
+    {
+        Type controller = typeof(ContentStudioAiConnectionAuditController);
+        Assert.Equal([ContentStudioAuthorizationPolicies.ViewConnectionAudit], Policies(controller));
+        foreach (MethodInfo action in Actions(controller))
+            Assert.Equal(["GET"], Verbs(action));
+    }
+
+    [Fact]
+    public void ConnectionEndpoints_NeverAcceptOrReturnCredentialMaterialInResponses()
+    {
+        foreach (Type controller in ConnectionControllers)
+        {
             foreach (MethodInfo action in Actions(controller))
             {
-                string[] verbs = action.GetCustomAttributes<HttpMethodAttribute>(inherit: true)
-                    .SelectMany(a => a.HttpMethods)
-                    .ToArray();
-                Assert.Equal(["GET"], verbs);
+                foreach (ProducesResponseTypeAttribute produces in action.GetCustomAttributes<ProducesResponseTypeAttribute>())
+                {
+                    if (produces.Type is null || produces.Type == typeof(void))
+                        continue;
+                    Assert.DoesNotContain(
+                        SecretLeakageTests.PublicPropertyNames(produces.Type),
+                        name => SecretLeakageTests.LooksSecret(name));
+                }
             }
         }
     }
@@ -139,6 +206,18 @@ public sealed class ContentStudioSecurityTests
                 $"{controller.Name} should expose mutating verbs for mapping management.");
         }
     }
+
+    private static string[] Policies(MemberInfo member) => member.GetCustomAttributes<AuthorizeAttribute>(inherit: false)
+        .Select(a => a.Policy)
+        .OfType<string>()
+        .ToArray();
+
+    private static string[] Verbs(MethodInfo action) => action.GetCustomAttributes<HttpMethodAttribute>(inherit: true)
+        .SelectMany(a => a.HttpMethods)
+        .ToArray();
+
+    private static MethodInfo Action(Type controller, string name) =>
+        Actions(controller).Single(m => m.Name == name);
 
     private static IEnumerable<MethodInfo> Actions(Type controller) => controller
         .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)

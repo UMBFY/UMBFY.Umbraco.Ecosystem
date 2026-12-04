@@ -13,7 +13,8 @@ namespace UMBFY.Umbraco.ContentStudio.Api;
 
 /// <summary>
 /// Persistent semantic mapping management. Mutates package tables only — never content.
-/// Requires Settings section access (<see cref="ContentStudioAuthorizationPolicies.ManageMappings"/>).
+/// Requires Settings section access (<see cref="ContentStudioAuthorizationPolicies.ManageMappings"/>) and, whenever a
+/// request names or touches a site root, native Browse permission on that root.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -24,13 +25,16 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
 {
     private readonly ISemanticMappingService _mappings;
     private readonly IBackOfficeSecurityAccessor _security;
+    private readonly IContentStudioAccessService _access;
 
     public ContentStudioSemanticMappingsController(
         ISemanticMappingService mappings,
-        IBackOfficeSecurityAccessor security)
+        IBackOfficeSecurityAccessor security,
+        IContentStudioAccessService access)
     {
         _mappings = mappings ?? throw new ArgumentNullException(nameof(mappings));
         _security = security ?? throw new ArgumentNullException(nameof(security));
+        _access = access ?? throw new ArgumentNullException(nameof(access));
     }
 
     [HttpGet("effective")]
@@ -44,6 +48,12 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
     {
         if (contentTypeKey == Guid.Empty)
             return BadRequest("contentTypeKey is required.");
+
+        IUser? user = CurrentUser();
+        if (user is null)
+            return Unauthorized();
+        if (!await CanAccessSitesAsync(user, cancellationToken, siteRootKey ?? Guid.Empty).ConfigureAwait(false))
+            return Forbid();
 
         try
         {
@@ -87,6 +97,8 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
         IUser? user = CurrentUser();
         if (user is null)
             return Unauthorized();
+        if (!await CanAccessSitesAsync(user, cancellationToken, request.SiteRootKey).ConfigureAwait(false))
+            return Forbid();
 
         try
         {
@@ -112,6 +124,9 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
         IUser? user = CurrentUser();
         if (user is null)
             return Unauthorized();
+        Guid? existingSite = await _mappings.GetMappingSiteRootKeyAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!await CanAccessSitesAsync(user, cancellationToken, request.SiteRootKey, existingSite ?? Guid.Empty).ConfigureAwait(false))
+            return Forbid();
 
         try
         {
@@ -139,6 +154,9 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
         IUser? user = CurrentUser();
         if (user is null)
             return Unauthorized();
+        Guid? existingSite = await _mappings.GetMappingSiteRootKeyAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!await CanAccessSitesAsync(user, cancellationToken, existingSite ?? Guid.Empty).ConfigureAwait(false))
+            return Forbid();
 
         try
         {
@@ -165,6 +183,8 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
         IUser? user = CurrentUser();
         if (user is null)
             return Unauthorized();
+        if (!await CanAccessSitesAsync(user, cancellationToken, request.SiteRootKey).ConfigureAwait(false))
+            return Forbid();
 
         try
         {
@@ -191,6 +211,9 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
         IUser? user = CurrentUser();
         if (user is null)
             return Unauthorized();
+        Guid? existingSite = await _mappings.GetMappingSiteRootKeyAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!await CanAccessSitesAsync(user, cancellationToken, existingSite ?? Guid.Empty).ConfigureAwait(false))
+            return Forbid();
 
         try
         {
@@ -214,6 +237,12 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
         [FromQuery] Guid? siteRootKey = null,
         CancellationToken cancellationToken = default)
     {
+        IUser? user = CurrentUser();
+        if (user is null)
+            return Unauthorized();
+        if (!await CanAccessSitesAsync(user, cancellationToken, siteRootKey ?? Guid.Empty).ConfigureAwait(false))
+            return Forbid();
+
         SemanticMappingExportDocument document = await _mappings.ExportAsync(siteRootKey, cancellationToken)
             .ConfigureAwait(false);
         return Ok(document);
@@ -226,6 +255,12 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
         [FromBody] SemanticMappingExportDocument document,
         CancellationToken cancellationToken = default)
     {
+        IUser? user = CurrentUser();
+        if (user is null)
+            return Unauthorized();
+        if (!await CanAccessSitesAsync(user, cancellationToken, DocumentSites(document)).ConfigureAwait(false))
+            return Forbid();
+
         try
         {
             return Ok(await _mappings.PreviewImportAsync(document, cancellationToken).ConfigureAwait(false));
@@ -246,10 +281,16 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
         IUser? user = CurrentUser();
         if (user is null)
             return Unauthorized();
+        if (!await CanAccessSitesAsync(user, cancellationToken, DocumentSites(document)).ConfigureAwait(false))
+            return Forbid();
 
         try
         {
             return Ok(await _mappings.ApplyImportAsync(document, user.Key, cancellationToken).ConfigureAwait(false));
+        }
+        catch (SemanticMappingConcurrencyException ex)
+        {
+            return Conflict(ex.Message);
         }
         catch (SemanticMappingValidationException ex)
         {
@@ -258,4 +299,22 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
     }
 
     private IUser? CurrentUser() => _security.BackOfficeSecurity?.CurrentUser;
+
+    private async Task<bool> CanAccessSitesAsync(IUser user, CancellationToken cancellationToken, params Guid[] siteRootKeys)
+    {
+        foreach (Guid site in siteRootKeys.Where(k => k != Guid.Empty).Distinct())
+        {
+            if (!await _access.CanBrowseAsync(user, site, cancellationToken).ConfigureAwait(false))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static Guid[] DocumentSites(SemanticMappingExportDocument? document) =>
+        document is null
+            ? []
+            : (document.Mappings ?? []).Select(m => m.SiteRootKey)
+                .Concat((document.Guidance ?? []).Select(g => g.SiteRootKey))
+                .ToArray();
 }

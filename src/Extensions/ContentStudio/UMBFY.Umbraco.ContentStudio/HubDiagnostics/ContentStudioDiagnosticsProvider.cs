@@ -28,7 +28,7 @@ public sealed class ContentStudioDiagnosticsProvider : IUmbfyPackageDiagnosticsP
             Entries =
             [
                 Entry("package.version", "Package version", _module.Version),
-                Entry("features", "Available features", "Schema discovery, content inventory"),
+                Entry("features", "Available features", "Schema discovery, content inventory, content health, semantic mappings, AI connections"),
                 Entry("contentWrites", "Content changes", "None"),
             ],
         });

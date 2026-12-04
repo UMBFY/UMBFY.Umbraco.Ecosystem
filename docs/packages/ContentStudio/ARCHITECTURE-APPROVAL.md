@@ -4,6 +4,11 @@
 > [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md).
 > Merging readiness docs ([#387](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/387)) did **not** accept any
 > decision. Do not treat silence, draft PRs or agent recommendations as acceptance.
+>
+> **2026-12-04 — owner M3.2.2B task brief** accepted OD-01 (with ADR-0019), OD-04, OD-05, the M3.2.2 portion of OD-08,
+> the connection-table portion of OD-06 and the connection-audit retention portion of OD-07, plus ADR-0020 for the
+> credential/egress design. It explicitly did **not** accept OD-02, OD-03 or OD-10…OD-13, and did not authorise
+> concrete provider packages or transmission of authored content.
 
 **Owner:** `harikrishna43`  
 **How to accept:** On the architecture approval PR (or a follow-up owner comment), record each row as
@@ -24,7 +29,7 @@ generation jobs (OD-13).
 | Paid | Provider-backed generation, proposal review/apply/revert |
 | Providers (distribution) | **OD-14 Accepted:** independently installable `ContentStudio.AI.*` NuGets + BYOK |
 | Providers (first wave) | Proposed: OpenAI, Gemini, Ollama packages (OD-03 still Proposed) |
-| Credentials | Customer-owned; stored in **core**; Data Protection; fail-closed (OD-04 still Proposed) |
+| Credentials | Customer-owned; stored in **core**; Data Protection; fail-closed (**OD-04 Accepted 2026-12-04**) |
 | Persistence | Package-owned tables; SQL Server + SQLite |
 | Consent | Explicit site + provider connection transmission consent |
 | Permissions | Granular Content Studio policies + native node/culture checks |
@@ -37,14 +42,14 @@ generation jobs (OD-13).
 
 | ID | Decision | Recommended | Gates | Owner status | Date / note |
 | --- | --- | --- | --- | --- | --- |
-| OD-01 | Accept ADR-0018 **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) amendments | Accept with amendments | All M3 | **Proposed** | |
+| OD-01 | Accept ADR-0018 **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) amendments | Accept with amendments | All M3 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; with all ADR-0019 amendments |
 | OD-02 | Free vs paid capability boundary | Free core; paid generation | Licence keys; M3.2+ | **Proposed** | |
 | OD-03 | Initial provider packages | OpenAI, Gemini, Ollama first | M3.2.3–M3.2.5 | **Proposed** | |
-| OD-04 | Credential storage | DP + **core** table; fail-closed | M3.2.2 | **Proposed** | |
-| OD-05 | Transmission consent | Per connection + site; versioned | M3.2.2, M3.3 | **Proposed** | |
-| OD-06 | Job/proposal/mapping persistence | Package migrations; SQL Server + SQLite | M3.1 (mapping tables), M3.3 | **Proposed** | |
-| OD-07 | Retention defaults | Short, content-minimising | M3.3, M3.6; mapping audit retention as approved | **Proposed** | |
-| OD-08 | Permissions model | Layered policies; manage mappings separate | M3.1–M3.6 | **Proposed** | |
+| OD-04 | Credential storage | DP + **core** table; fail-closed | M3.2.2 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; see [DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md) |
+| OD-05 | Transmission consent | Per connection + site; versioned | M3.2.2, M3.3 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; wording [CONSENT-POLICY-v1.md](CONSENT-POLICY-v1.md) |
+| OD-06 | Job/proposal/mapping persistence | Package migrations; SQL Server + SQLite | M3.1 (mapping tables), M3.3 | **Accepted (AI connection tables only)** | 2026-12-04 — job/proposal tables still Proposed |
+| OD-07 | Retention defaults | Short, content-minimising | M3.3, M3.6; mapping audit retention as approved | **Accepted (connection audit retention only)** | 2026-12-04 — 12 months; other retention still Proposed |
+| OD-08 | Permissions model | Layered policies; manage mappings separate | M3.1–M3.6 | **Accepted (M3.2.2 policies only)** | 2026-12-04 — connection/credential/consent/test/audit policies; generation verbs still Proposed |
 | OD-09 | Semantic mapping persistence | Package tables; Shared contract deferred | M3.1 | **Proposed** | |
 | OD-10 | Content application | Draft-only; existing docs; per-field revert | M3.4–M3.6 | **Proposed** | |
 | OD-11 | Scoring policy | Keep `content-health-v1-provisional` | M3.5, M3.7; health still provisional | **Proposed** | |
@@ -56,8 +61,9 @@ generation jobs (OD-13).
 
 | Item | Owner status |
 | --- | --- |
-| ADR-0020 packaging + discovery + family dependency direction | **Proposed** for full ADR acceptance; distribution facts match OD-14 Accepted |
-| Credential persistence / egress implementation | Still gated by OD-04 / OD-05 |
+| ADR-0020 packaging + discovery + family dependency direction | **Accepted** (distribution, OD-14, 2026-12-03) |
+| Credential persistence / egress design matching OD-14 + OD-04/OD-05 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
+| First-wave concrete provider packages (OD-03) | **Not accepted**; none created |
 
 ## ADR amendments covered by OD-01 / ADR-0019
 
@@ -65,15 +71,15 @@ Confirm each amendment when accepting OD-01:
 
 | # | Amendment | Owner status |
 | --- | --- | --- |
-| 1 | Shared: two consumers + Shared→Hub→packages sequencing; no early Shared profile contract | **Proposed** |
-| 2 | Architectural data-transmission claim only; no absolute legal “processor” claim | **Proposed** |
-| 3 | Sanitized provider errors (scrub + length cap) | **Proposed** |
-| 4 | Package-owned persistence (SQL Server + SQLite); no content-node config | **Proposed** |
-| 5 | Granular authorization per verb; layered with native permissions | **Proposed** |
-| 6 | Explicit retention requirements | **Proposed** |
-| 7 | Durable key ring; fail-closed credentials | **Proposed** |
-| 8 | Transmission consent + egress/SSRF; no render-path calls; no mandatory UMBFY cloud | **Proposed** |
-| 9 | Human approval; whole-output validation; draft-only; reversible within retention | **Proposed** |
+| 1 | Shared: two consumers + Shared→Hub→packages sequencing; no early Shared profile contract | **Accepted** (2026-12-04, with OD-01) |
+| 2 | Architectural data-transmission claim only; no absolute legal “processor” claim | **Accepted** (2026-12-04, with OD-01) |
+| 3 | Sanitized provider errors (scrub + length cap) | **Accepted** (2026-12-04, with OD-01) |
+| 4 | Package-owned persistence (SQL Server + SQLite); no content-node config | **Accepted** (2026-12-04, with OD-01) |
+| 5 | Granular authorization per verb; layered with native permissions | **Accepted** (2026-12-04, with OD-01) |
+| 6 | Explicit retention requirements | **Accepted** (2026-12-04, with OD-01) |
+| 7 | Durable key ring; fail-closed credentials | **Accepted** (2026-12-04, with OD-01) |
+| 8 | Transmission consent + egress/SSRF; no render-path calls; no mandatory UMBFY cloud | **Accepted** (2026-12-04, with OD-01) |
+| 9 | Human approval; whole-output validation; draft-only; reversible within retention | **Accepted** (2026-12-04, with OD-01) |
 
 ## Minimum set to authorise M3.1 (semantic mapping only)
 
@@ -90,6 +96,22 @@ When the owner is ready for implementation Phase B **without** providers or gene
 **Not required for M3.1:** OD-03, OD-04, OD-05, OD-10, OD-13 (and full job/proposal schema under OD-06).
 
 **Still provisional after M3.1:** OD-11 scoring policy — mapping may change coverage; do not present scores as certified.
+
+## Set accepted for M3.2.2 (2026-12-04)
+
+| Accepted | Unlocks |
+| --- | --- |
+| OD-01 (+ ADR-0019) | Architecture baseline |
+| OD-04 | Core-owned protected credential table, key-ring canary, fail-closed credential use |
+| OD-05 | Per-connection, per-site consent records with policy `content-studio-transmission-consent-v1` |
+| OD-06 (AI connection tables only) | Migration step `content-studio-ai-connections-v1` |
+| OD-07 (connection audit only) | 12-month connection audit retention |
+| OD-08 (M3.2.2 policies only) | Connection, credential, consent, test and audit policies |
+| ADR-0020 (credential/egress design) | Named egress client, SSRF guard, provider discovery of connections |
+
+**Still not authorised:** concrete OpenAI / Gemini / Ollama packages (OD-03), licence gating (OD-02), any transmission
+of authored content, jobs/proposals (OD-06/OD-13), content application (OD-10) and score claims (OD-11). Gate report:
+[M3-2-2-GATE.md](M3-2-2-GATE.md).
 
 ## Explicit non-actions until acceptance
 

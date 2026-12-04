@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 
@@ -10,8 +11,12 @@ internal sealed class InMemorySemanticMappingStore : ISemanticMappingStore
     private readonly ConcurrentDictionary<Guid, SemanticMappingDto> _mappings = new();
     private readonly ConcurrentDictionary<Guid, SemanticGuidanceDto> _guidance = new();
     private readonly ConcurrentBag<SemanticAuditDto> _audit = [];
+    private readonly Lock _importLock = new();
 
     public IReadOnlyList<SemanticAuditDto> AuditTrail => _audit.ToArray();
+
+    /// <summary>When set, <see cref="ApplyImportAsync"/> fails after this many row writes and rolls back (simulates a DB fault).</summary>
+    public int? FailImportAfterRows { get; set; }
 
     public Task<IReadOnlyList<SemanticMappingDto>> ListMappingsAsync(
         Guid? siteRootKey = null,
@@ -142,6 +147,69 @@ internal sealed class InMemorySemanticMappingStore : ISemanticMappingStore
         return Task.CompletedTask;
     }
 
+    public Task ApplyImportAsync(
+        IReadOnlyList<SemanticMappingDto> mappings,
+        IReadOnlyList<SemanticGuidanceDto> guidance,
+        IReadOnlyList<SemanticAuditDto> audit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mappings);
+        ArgumentNullException.ThrowIfNull(guidance);
+        ArgumentNullException.ThrowIfNull(audit);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_importLock)
+        {
+            List<Guid> writtenMappings = [];
+            List<Guid> writtenGuidance = [];
+            int written = 0;
+            try
+            {
+                foreach (SemanticMappingDto dto in mappings)
+                {
+                    ThrowIfInjectedFailure(written++);
+                    dto.Culture = NPocoSemanticMappingStore.NormalizeCulture(dto.Culture);
+                    bool duplicate = _mappings.Values.Any(m =>
+                        m.SiteRootKey == dto.SiteRootKey && m.ScopeKind == dto.ScopeKind
+                        && m.ContentTypeKey == dto.ContentTypeKey
+                        && string.Equals(m.Culture, dto.Culture, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(m.Role, dto.Role, StringComparison.Ordinal));
+                    if (duplicate || !_mappings.TryAdd(dto.Id, Clone(dto)!))
+                        throw new FakeDbException("Unique constraint violated.");
+                    writtenMappings.Add(dto.Id);
+                }
+
+                foreach (SemanticGuidanceDto dto in guidance)
+                {
+                    ThrowIfInjectedFailure(written++);
+                    dto.Culture = NPocoSemanticMappingStore.NormalizeCulture(dto.Culture);
+                    if (!_guidance.TryAdd(dto.Id, Clone(dto)!))
+                        throw new FakeDbException("Unique constraint violated.");
+                    writtenGuidance.Add(dto.Id);
+                }
+            }
+            catch
+            {
+                foreach (Guid id in writtenMappings)
+                    _mappings.TryRemove(id, out _);
+                foreach (Guid id in writtenGuidance)
+                    _guidance.TryRemove(id, out _);
+                throw;
+            }
+
+            foreach (SemanticAuditDto row in audit)
+                _audit.Add(row);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void ThrowIfInjectedFailure(int written)
+    {
+        if (FailImportAfterRows is int limit && written >= limit)
+            throw new FakeDbException("Simulated database failure.");
+    }
+
     private static SemanticMappingDto? Clone(SemanticMappingDto? dto) =>
         dto is null
             ? null
@@ -188,3 +256,5 @@ internal sealed class InMemorySemanticMappingStore : ISemanticMappingStore
                 UpdatedBy = dto.UpdatedBy,
             };
 }
+
+internal sealed class FakeDbException(string message) : DbException(message);

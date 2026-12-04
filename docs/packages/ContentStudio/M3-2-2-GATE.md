@@ -1,49 +1,72 @@
 # M3.2.2 architecture gate report
 
-> Prepared on the `task/content-studio-m3-2-2-ai-connections` branch after combined #390 + #391 validation.
-> Owner: `harikrishna43`. This document does **not** accept any OD.
+> M3.2.2A (AI Abstractions 0.2.0 authentication contracts, discovery filtering) was prepared on
+> `task/content-studio-m3-2-2-ai-connections`. **M3.2.2B** (secure connection management) is implemented on
+> `task/content-studio-m3-2-2-complete-connections-3f00` after the owner acceptances below. Owner: `harikrishna43`.
 
-## Owner-confirmed facts (already Accepted)
+## Owner acceptances
 
 | Item | Status |
 | --- | --- |
 | Customer-owned AI provider API keys (BYOK) | Confirmed / OD-14 distribution |
-| Independently installable AI provider packages | **OD-14 Accepted** |
-| Official account-based / keyless auth where permitted | Product direction confirmed; **implementation still gated** |
-| ADR-0020 packaging + discovery direction | Distribution facts match OD-14; full ADR still **Proposed** |
+| Independently installable AI provider packages | **OD-14 Accepted** (2026-12-03) |
+| **OD-01** ADR-0018 + ADR-0019 | **Accepted** — 2026-12-04, owner M3.2.2B task brief |
+| **OD-04** Credential storage (Data Protection, core-owned) | **Accepted** — 2026-12-04 |
+| **OD-05** Transmission consent | **Accepted** — 2026-12-04; policy `content-studio-transmission-consent-v1` |
+| **OD-08** Permissions (M3.2.2 portion) | **Accepted** — 2026-12-04 |
+| **OD-06** Persistence (connection tables only) | **Accepted** — 2026-12-04 |
+| **OD-07** Retention (connection audit only) | **Accepted** — 2026-12-04; 12 months |
+| ADR-0020 credential/egress design | **Accepted** — 2026-12-04 |
+| Official account-based / keyless auth where permitted | Product direction confirmed; **implementation still gated** (reserved modes only) |
+| OD-02, OD-03, OD-10…OD-13 | **Not accepted** |
 
-## Required Acceptances before production credential storage / egress
+## Implemented in M3.2.2A
 
-| Decision | Current status | Blocks |
-| --- | --- | --- |
-| **OD-01** ADR-0018 + ADR-0019 | **Proposed** | Entire M3 production surface |
-| **OD-04** Credential storage (Data Protection, core-owned) | **Proposed** | Connection/credential tables, encryption, key-ring canary |
-| **OD-05** Transmission consent | **Proposed** | Consent tables, consent UI, content-bound egress |
-| **OD-08** Permissions model | **Proposed** | Granular manage-connections / manage-credentials policies |
-| Persistence / retention for connections & consent | OD-06/OD-07 **Proposed** (mapping tables already shipped under M3.1 task brief) | Audit retention defaults for AI connections |
-| ADR-0020 full acceptance | **Proposed** (distribution only confirmed) | Treating credential/egress design as Accepted |
+- Extensible authentication contracts on `UMBFY.Umbraco.ContentStudio.AI.Abstractions` **0.2.0** (contract 1.1): typed
+  credential materials, reserved OAuth/enterprise modes, redacted `ToString`.
+- Discovery API filters authentication modes to `AiImplementedAuthenticationModes`.
 
-## Implemented in this PR (authorized without OD-04)
+## Implemented in M3.2.2B (Content Studio 0.3.4)
 
-- Combined regression of #390 (AI Abstractions + discovery) and #391 (semantic mapping) on the integration tip.
-- Extensible authentication contracts on `UMBFY.Umbraco.ContentStudio.AI.Abstractions` **0.2.0** (typed credential materials, reserved OAuth/enterprise modes, redacted `ToString`).
-- Discovery API filters authentication modes to `AiImplementedAuthenticationModes` so Settings cannot advertise unimplemented logins.
-- Gate documentation and backlog status update.
+1. Migration step `content-studio-ai-connections-v1` (additive; the semantic mapping step and the plan's state key are
+   unchanged): `umbfyContentStudioAiConnection`, `umbfyContentStudioAiCredential`, `umbfyContentStudioAiConsent`,
+   `umbfyContentStudioAiConnectionAudit`, `umbfyContentStudioAiKeyRingCanary`. Unique keys use sentinels
+   (`Guid.Empty` for installation-wide, an `activeSlot` column for "one active consent"), never nullable columns.
+   Mutable rows carry a revision for optimistic concurrency.
+2. Data Protection credential protector (purpose `UMBFY.Umbraco.ContentStudio.ProviderCredential.v1`, sub-purpose per
+   credential id), key-ring canary and health service. Credential operations fail closed unless the operator sets
+   `UMBFY:ContentStudio:Ai:DurableKeyRingAttested` **and** the canary decrypts.
+3. Connection service: create/update/enable/disable/delete, write-only credential replace/delete, provider-immutable
+   connections, declared-settings validation, sanitized test and model discovery, missing-provider state with no
+   fallback, unreadable-credential state, connection audit.
+4. Consent service: policy text, grant/revoke, automatic invalidation on provider identity, site scope, credential and
+   policy-version changes. Recording consent sends nothing.
+5. Egress: deployment allowlist (`UMBFY:ContentStudio:Ai:AllowedOutboundHosts`), HTTPS only (HTTP for loopback only
+   with `AllowLocalOllamaEndpoints`), metadata/link-local always blocked, private networks behind
+   `AllowPrivateNetworkEndpoints`, connect-time DNS-rebinding check, no proxy, same-host redirects with credential
+   headers stripped, bounded responses. Named client `UMBFY.ContentStudio.AiEgress`.
+6. Policies `ManageProviders`, `ManageConnections`, `ManageCredentials`, `ManageConsent`, `TestConnections`,
+   `ViewConnectionAudit` (Settings-section access), plus native Browse on any site root a request names.
+7. Management APIs: `ai/connections` (CRUD, `credential`, `test`, `models`, `key-ring`), `ai/consent`,
+   `ai/connections/audit`.
+8. Semantic mapping hardening: site Browse checks on every mapping/guidance write, import and site-filtered read;
+   `ApplyImportAsync` writes all accepted rows in one transaction.
 
-## Explicitly BLOCKED (not implemented)
+Validation: [VALIDATION-EVIDENCE-M3.2.2B.md](VALIDATION-EVIDENCE-M3.2.2B.md).
 
-1. Package migrations for AI connections, protected credentials, transmission consent, connection audit.
-2. ASP.NET Core Data Protection credential persistence, rotation, key-ring canary, fail-closed behaviour.
-3. Management APIs for connection CRUD, credential replace/delete, consent create/revoke.
-4. Granular authorization policies beyond existing Read / ManageMappings interim wiring.
-5. SSRF / egress gate and real (or fake-HTTP) outbound connection tests against providers.
-6. Settings UI for add/edit connection, credential entry, consent management, connection test actions.
-7. Concrete OpenAI / Gemini / Ollama packages.
-8. Any transmission of authored website content.
+## Also implemented in M3.2.2B (Settings UI)
 
-## Owner actions to unblock full M3.2.2
+9. Native Lit/UUI Settings dashboard: installed providers, connection list, add/edit connection sidebar modals,
+   write-only secret entry, credential replace/delete, enable/disable/delete confirmations (`UMB_CONFIRM_MODAL`),
+   test connection and model discovery when the provider declares those capabilities, transmission consent modal,
+   key-ring health banner, empty/error/permission-denied states. No forms for uninstalled providers.
 
-1. Accept **OD-01**, **OD-04**, **OD-05**, and the M3.2.2 portion of **OD-08** (plus retention notes for connection audit) on [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) / [OWNER-DECISIONS.md](OWNER-DECISIONS.md).
-2. Confirm consent copy / policy version string for OD-05.
-3. Confirm Data Protection key-ring runbook expectations for IIS / Azure / containers / multi-node (OD-04).
-4. Re-open implementation on a follow-up task branch after those rows are **Accepted**.
+## Still BLOCKED (not implemented)
+
+1. Concrete OpenAI / Gemini / Ollama packages (OD-03 not accepted).
+3. Any transmission of authored website content (no generation path exists; `ContentTransmission` resolution is gated
+   by consent but has no caller).
+4. A typed egress gateway on AI.Abstractions (would need contract 1.2). Provider packages use the named
+   `HttpClient` through `IHttpClientFactory` until then.
+5. Deployment-supplied secret references (OD-04 later mode).
+6. SQL Server migration run against a live server (see validation evidence).

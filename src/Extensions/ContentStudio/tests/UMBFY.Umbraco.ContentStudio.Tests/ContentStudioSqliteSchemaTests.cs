@@ -1,0 +1,230 @@
+using System.Globalization;
+using System.Reflection;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using NPoco;
+using UMBFY.Umbraco.ContentStudio.Persistence;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using Umbraco.Cms.Core.Configuration.Models;
+using Umbraco.Cms.Infrastructure.Persistence.DatabaseModelDefinitions;
+using Umbraco.Cms.Persistence.Sqlite.Services;
+using Xunit;
+
+namespace UMBFY.Umbraco.ContentStudio.Tests;
+
+/// <summary>
+/// Generates the package tables with Umbraco's own SQLite syntax provider (the same DDL the migration emits) and proves
+/// the unique, foreign-key and active-consent constraints on a real SQLite engine.
+/// </summary>
+public sealed class ContentStudioSqliteSchemaTests : IDisposable
+{
+    private static readonly Type[] TablesInMigrationOrder =
+    [
+        typeof(SemanticMappingDto),
+        typeof(SemanticGuidanceDto),
+        typeof(SemanticAuditDto),
+        typeof(AiConnectionDto),
+        typeof(AiCredentialDto),
+        typeof(AiConsentDto),
+        typeof(AiConnectionAuditDto),
+        typeof(AiKeyRingCanaryDto),
+    ];
+
+    private readonly SqliteConnection _connection;
+
+    public ContentStudioSqliteSchemaTests()
+    {
+        _connection = new SqliteConnection("Data Source=:memory:");
+        _connection.Open();
+        Execute("PRAGMA foreign_keys = ON;");
+
+        var syntax = new SqliteSyntaxProvider(Options.Create(new GlobalSettings()), NullLogger<SqliteSyntaxProvider>.Instance);
+        foreach (Type dto in TablesInMigrationOrder)
+        {
+            TableDefinition table = DefinitionFactory.GetTableDefinition(dto, syntax);
+            Execute(syntax.Format(table));
+            foreach (string index in syntax.Format(table.Indexes))
+                Execute(index);
+        }
+    }
+
+    public void Dispose() => _connection.Dispose();
+
+    [Fact]
+    public void BothMigrationSteps_CreateEveryPackageTable()
+    {
+        string[] tables = Query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
+
+        Assert.Contains(ContentStudioPersistenceConstants.MappingTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.AiConnectionTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.AiCredentialTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.AiConsentTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.AiConnectionAuditTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.AiKeyRingCanaryTableName, tables);
+
+        string[] indexes = Query("SELECT name FROM sqlite_master WHERE type = 'index'");
+        Assert.Contains("IX_umbfyCSAiConnection_name", indexes);
+        Assert.Contains("IX_umbfyCSAiConsent_active", indexes);
+        Assert.Contains("IX_umbfyCSAiCredential_connection", indexes);
+    }
+
+    [Fact]
+    public void ConnectionNames_AreUniquePerSiteScope()
+    {
+        Insert(Connection("Primary", Guid.Empty));
+
+        Assert.Throws<SqliteException>(() => Insert(Connection("Primary", Guid.Empty)));
+        Insert(Connection("Primary", Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void Credentials_RequireAnExistingConnection_AndAreOnePerConnection()
+    {
+        AiConnectionDto connection = Connection("Primary", Guid.Empty);
+        Insert(connection);
+
+        Assert.Throws<SqliteException>(() => Insert(Credential(Guid.NewGuid())));
+        Insert(Credential(connection.Id));
+        Assert.Throws<SqliteException>(() => Insert(Credential(connection.Id)));
+    }
+
+    [Fact]
+    public void OnlyOneActiveConsent_PerConnectionAndSite_AndRevokingFreesTheSlot()
+    {
+        AiConnectionDto connection = Connection("Primary", Guid.Empty);
+        Insert(connection);
+        Guid site = Guid.NewGuid();
+        AiConsentDto first = Consent(connection.Id, site);
+        Insert(first);
+
+        Assert.Throws<SqliteException>(() => Insert(Consent(connection.Id, site)));
+        Insert(Consent(connection.Id, Guid.Empty));
+
+        // Same statement shape as NPocoAiConnectionStore.RevokeConsentAsync.
+        int revoked = Execute(
+            $"UPDATE {ContentStudioPersistenceConstants.AiConsentTableName} SET revoked = 1, activeSlot = id, revision = revision + 1 "
+            + "WHERE id = $id AND revision = 1 AND activeSlot = $active",
+            ("$id", Text(first.Id)),
+            ("$active", Text(ContentStudioPersistenceConstants.ActiveConsentSlot)));
+        Assert.Equal(1, revoked);
+
+        Insert(Consent(connection.Id, site));
+        Assert.Equal(
+            "2",
+            Query($"SELECT COUNT(*) FROM {ContentStudioPersistenceConstants.AiConsentTableName} WHERE siteRootKey = '{Text(site)}'")[0]);
+    }
+
+    [Fact]
+    public void RevisionGuardedUpdates_AffectNoRowsWhenStale()
+    {
+        AiConnectionDto connection = Connection("Primary", Guid.Empty);
+        Insert(connection);
+
+        int stale = Execute(
+            $"UPDATE {ContentStudioPersistenceConstants.AiConnectionTableName} SET displayName = 'x', revision = 3 WHERE id = $id AND revision = 2",
+            ("$id", Text(connection.Id)));
+        int current = Execute(
+            $"UPDATE {ContentStudioPersistenceConstants.AiConnectionTableName} SET displayName = 'x', revision = 2 WHERE id = $id AND revision = 1",
+            ("$id", Text(connection.Id)));
+
+        Assert.Equal(0, stale);
+        Assert.Equal(1, current);
+    }
+
+    private static AiConnectionDto Connection(string name, Guid site) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            SiteScopeKey = site,
+            ProviderId = "umbfy.test.fake",
+            DisplayName = name,
+            Enabled = true,
+            EndpointHost = "api.provider.example",
+            EndpointBaseUrl = "https://api.provider.example/v1",
+            ModelId = "model-a",
+            AuthenticationMode = "ApiKeyHeader",
+            SettingsJson = "{}",
+            ProviderIdentityFingerprint = "fp",
+            Status = "Available",
+            Revision = 1,
+            CreatedUtc = DateTime.UtcNow,
+            UpdatedUtc = DateTime.UtcNow,
+        };
+
+    private static AiCredentialDto Credential(Guid connectionId) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            ConnectionId = connectionId,
+            ProtectedPayload = "ciphertext",
+            ProtectionPurpose = "purpose",
+            KeyRingFingerprint = "0123456789abcdef",
+            MaterialKind = "ApiKeyHeader",
+            CreatedUtc = DateTime.UtcNow,
+            RotatedUtc = DateTime.UtcNow,
+            Revision = 1,
+        };
+
+    private static AiConsentDto Consent(Guid connectionId, Guid site) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            ConnectionId = connectionId,
+            SiteRootKey = site,
+            ActiveSlot = ContentStudioPersistenceConstants.ActiveConsentSlot,
+            ProviderDestinationHost = "api.provider.example",
+            DataCategoriesJson = "[]",
+            PolicyVersion = "content-studio-transmission-consent-v1",
+            AcknowledgedUtc = DateTime.UtcNow,
+            Revision = 1,
+        };
+
+    private void Insert<T>(T dto)
+    {
+        string table = typeof(T).GetCustomAttribute<TableNameAttribute>()!.Value;
+        (string Column, object? Value)[] columns = typeof(T).GetProperties()
+            .Select(p => (Column: p.GetCustomAttribute<ColumnAttribute>()?.Name, Value: p.GetValue(dto)))
+            .Where(c => c.Column is not null)
+            .Select(c => (c.Column!, c.Value))
+            .ToArray();
+
+        using SqliteCommand command = _connection.CreateCommand();
+        command.CommandText = $"INSERT INTO {table} ({string.Join(", ", columns.Select(c => c.Column))}) "
+            + $"VALUES ({string.Join(", ", columns.Select((_, i) => $"$p{i}"))})";
+        for (int i = 0; i < columns.Length; i++)
+            command.Parameters.AddWithValue($"$p{i}", ToDb(columns[i].Value));
+        command.ExecuteNonQuery();
+    }
+
+    private int Execute(string sql, params (string Name, object Value)[] parameters)
+    {
+        using SqliteCommand command = _connection.CreateCommand();
+        command.CommandText = sql;
+        foreach ((string name, object value) in parameters)
+            command.Parameters.AddWithValue(name, value);
+        return command.ExecuteNonQuery();
+    }
+
+    private string[] Query(string sql)
+    {
+        using SqliteCommand command = _connection.CreateCommand();
+        command.CommandText = sql;
+        using SqliteDataReader reader = command.ExecuteReader();
+        var values = new List<string>();
+        while (reader.Read())
+            values.Add(Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture)!);
+        return values.ToArray();
+    }
+
+    private static string Text(Guid value) => value.ToString("D");
+
+    private static object ToDb(object? value) => value switch
+    {
+        null => DBNull.Value,
+        Guid guid => Text(guid),
+        bool flag => flag ? 1 : 0,
+        DateTime utc => utc.ToString("O", CultureInfo.InvariantCulture),
+        _ => value,
+    };
+}
