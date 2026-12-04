@@ -5,9 +5,9 @@ public static class ContentStudioPersistenceConstants
     /// <summary>
     /// Package schema generation. <c>1</c> = semantic mapping tables (M3.1); <c>2</c> = AI connection, credential,
     /// consent, connection audit and key-ring canary tables (M3.2.2); <c>3</c> = generation job, job audit and usage
-    /// tables (M3.3).
+    /// tables (M3.3); <c>4</c> = proposal and proposal-item tables plus job brief column (M3.4).
     /// </summary>
-    public const string SchemaVersion = "3";
+    public const string SchemaVersion = "4";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";
@@ -22,6 +22,18 @@ public static class ContentStudioPersistenceConstants
     public const string JobTableName = "umbfyContentStudioJob";
     public const string JobAuditTableName = "umbfyContentStudioJobAudit";
     public const string UsageTableName = "umbfyContentStudioUsage";
+
+    public const string ProposalTableName = "umbfyContentStudioProposal";
+    public const string ProposalItemTableName = "umbfyContentStudioProposalItem";
+
+    /// <summary>Maximum proposed value length stored on a proposal item (code-enforced; column is NVARCHARMAX).</summary>
+    public const int MaxProposedValueLength = 100_000;
+
+    /// <summary>Maximum items per proposal.</summary>
+    public const int MaxProposalItems = 64;
+
+    /// <summary>Maximum brief length accepted on a generation job.</summary>
+    public const int MaxBriefLength = 4000;
 
     /// <summary>Empty string sentinel for "all cultures" so unique indexes behave identically on SQL Server and SQLite.</summary>
     public const string AllCulturesSentinel = "";

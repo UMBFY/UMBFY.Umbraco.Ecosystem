@@ -265,13 +265,13 @@ public sealed class GenerationJobStoreTests
     }
 
     [Fact]
-    public async Task DeferredExecutor_NeverSucceedsWithoutProposal()
+    public async Task FakeExecutor_SucceedsOnlyWithProposalId_ForWorkerCompletePath()
     {
-        var executor = new DeferredGenerationJobExecutor();
-        GenerationJobExecutionResult result = await executor.ExecuteAsync(QueuedJob("deferred"));
-        Assert.False(result.Succeeded);
-        Assert.Equal(Guid.Empty, result.ProposalId);
-        Assert.Equal(GenerationJobFailureKinds.GenerationPipelineDeferred, result.FailureKind);
+        var executor = new FakeGenerationJobExecutor();
+        GenerationJobExecutionResult result = await executor.ExecuteAsync(QueuedJob("fake-complete"));
+        Assert.True(result.Succeeded);
+        Assert.NotEqual(Guid.Empty, result.ProposalId);
+        Assert.False(result.AlreadyCompleted);
     }
 
     [Fact]

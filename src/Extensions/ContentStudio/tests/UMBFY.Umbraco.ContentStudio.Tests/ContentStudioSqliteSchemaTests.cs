@@ -32,6 +32,8 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         typeof(GenerationJobDto),
         typeof(GenerationJobAuditDto),
         typeof(GenerationUsageDto),
+        typeof(ProposalDto),
+        typeof(ProposalItemDto),
     ];
 
     private readonly SqliteConnection _connection;
@@ -68,6 +70,8 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         Assert.Contains(ContentStudioPersistenceConstants.JobTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.JobAuditTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.UsageTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.ProposalTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.ProposalItemTableName, tables);
 
         string[] indexes = Query("SELECT name FROM sqlite_master WHERE type = 'index'");
         Assert.Contains("IX_umbfyCSAiConnection_name", indexes);
@@ -76,6 +80,8 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         Assert.Contains("IX_umbfyCSJob_idempotency", indexes);
         Assert.Contains("IX_umbfyCSJob_state_lease", indexes);
         Assert.Contains("IX_umbfyCSJob_expires", indexes);
+        Assert.Contains("IX_umbfyCSProposal_job", indexes);
+        Assert.Contains("IX_umbfyCSProposalItem_proposal", indexes);
     }
 
     [Fact]

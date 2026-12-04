@@ -13,8 +13,10 @@ using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
 using UMBFY.Umbraco.ContentStudio.HubRegistration;
 using UMBFY.Umbraco.ContentStudio.Inventory;
+using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Persistence;
+using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.Semantics;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
@@ -63,13 +65,18 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IAiConnectionAuditService, AiConnectionAuditService>();
         builder.Services.AddContentStudioAiEgress();
 
-        // Durable generation jobs (M3.3): package-owned store, deferred executor, lease-based hosted worker.
-        // No concrete OpenAI package reference; no authored-content transmission; no production fake executor.
-        // Completed requires a validated proposal id (wired in M3.4).
+        // Durable generation jobs (M3.3) + schema-driven generation / proposals (M3.4).
+        // No concrete OpenAI package reference; no production fake executor; no content apply/publish.
         builder.Services.AddOptions<ContentStudioAiJobsOptions>().BindConfiguration(ContentStudioAiJobsOptions.SectionName);
         builder.Services.TryAddSingleton<IGenerationJobStore, NPocoGenerationJobStore>();
         builder.Services.TryAddSingleton<IGenerationJobService, GenerationJobService>();
-        builder.Services.TryAddSingleton<IGenerationJobExecutor, DeferredGenerationJobExecutor>();
+        builder.Services.TryAddSingleton<IProposalStore, NPocoProposalStore>();
+        builder.Services.TryAddSingleton<IProposalService, ProposalService>();
+        builder.Services.TryAddSingleton<IGenerationExclusionPolicy, NullGenerationExclusionPolicy>();
+        builder.Services.TryAddSingleton<IGenerationContentReader, UmbracoGenerationContentReader>();
+        builder.Services.TryAddSingleton<IGenerationPlanBuilder, GenerationPlanBuilder>();
+        builder.Services.TryAddSingleton<IGenerationContextAssembler, GenerationContextAssembler>();
+        builder.Services.TryAddSingleton<IGenerationJobExecutor, SchemaDrivenGenerationJobExecutor>();
         builder.Services.AddHostedService<GenerationJobWorker>();
     }
 }

@@ -4,9 +4,11 @@ Content Studio is a schema-aware content intelligence workspace for Umbraco 17 a
 
 Content Studio provides schema and property editor discovery, Block Grid / Block List configuration, a
 permission-scoped content inventory, a provisional health score with findings and remediation for each page, persistent
-semantic mappings, (from 0.3.4) secure configuration of AI provider connections, and (from 0.3.5) durable AI generation
-jobs with a lease-based background worker. Content Studio does not change, publish or delete any content or media, and
-**no authored content is sent to any AI provider** in this release. Schema-driven drafting arrives in a later milestone.
+semantic mappings, (from 0.3.4) secure configuration of AI provider connections, (from 0.3.5) durable AI generation
+jobs with a lease-based background worker, and (from 0.3.6) schema-driven structured generation that persists
+**ReadyForReview** proposals only. Content Studio does not change, publish or delete any content or media in this
+release. Authored content is sent to a customer-configured provider only when transmission consent and egress policy
+allow it, and only for generation jobs.
 
 > Health scores are **provisional** (policy `content-health-v1-provisional`). They assess configured content and
 > editorial metadata, not rendered pages, and make no search-ranking or accessibility-compliance claims. See
@@ -27,8 +29,8 @@ dotnet add package UMBFY.Umbraco.ContentStudio
 
 Build and run the site. Content Studio's package migration creates its own tables (semantic mappings since 0.3.2;
 AI connections, credentials, consent, connection audit and key-ring canary since 0.3.4; generation jobs, job audit and
-usage since 0.3.5). Nothing else needs to be configured unless you want to store AI provider credentials or enable the
-generation worker (see below).
+usage since 0.3.5; proposals and proposal items since 0.3.6). Nothing else needs to be configured unless you want to
+store AI provider credentials or enable the generation worker (see below).
 
 ## What you get in 0.3.0
 
@@ -140,9 +142,15 @@ Generation jobs Management API (Content section access; native Browse/Update on 
 - `POST …/ai/jobs` (idempotent submit; no provider call in the request)
 - `POST …/ai/jobs/{id}/cancel`
 
-No jobs endpoint writes Umbraco content. Production registers a deferred executor in 0.3.5 (jobs fail closed with
-`GenerationPipelineDeferred` until M3.4). A job is marked `Completed` only when a validated proposal id is present.
-Test-only fake executors are not registered in production DI. No authored content is transmitted in this release.
+Proposal read API (Content section; native Browse on the site/document):
+
+- `GET /umbraco/management/api/v1/umbfy/content-studio/ai/proposals`
+- `GET …/ai/proposals/{id}`
+
+No jobs or proposals endpoint writes Umbraco content or publishes. Production registers the schema-driven generation
+executor (0.3.6). A job is marked `Completed` only with a validated proposal id (atomically with ReadyForReview
+proposal persistence). Test-only fake executors are not registered in production DI. Core never references the OpenAI
+package.
 
 **For provider package authors:** make outbound calls through the core egress client so every policy above applies:
 
@@ -166,9 +174,9 @@ Everything is checked on the server, not only hidden in the UI:
 
 ## What this release does not do
 
-No AI provider packages, generation, transmission of authored content, image generation, campaign automation, social
-connectors, publishing workflows or persistence of health results. The Settings UI for AI connections is not included
-yet; use the Management API. Health findings are advisory: nothing is fixed or published automatically.
+No content apply/publish, proposal review UI decisions, Block Grid generation, image generation, campaign automation,
+social connectors or persistence of health results. Concrete AI providers ship as separate NuGets. Health findings are
+advisory: nothing is fixed or published automatically.
 
 ## Support / Feedback
 

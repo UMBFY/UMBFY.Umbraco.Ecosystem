@@ -33,6 +33,14 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
         }
     }
 
+    /// <summary>Test helper: insert a Running job already held by a lease owner.</summary>
+    public void SeedRunning(GenerationJobDto job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        lock (_gate)
+            _jobs[job.Id] = Clone(job);
+    }
+
     public Task<GenerationJobCreateResult> CreateAsync(
         GenerationJobDto job,
         GenerationJobAuditDto audit,
@@ -444,6 +452,7 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
         ScopeKind = source.ScopeKind,
         JobType = source.JobType,
         RequestedRolesJson = source.RequestedRolesJson,
+        BriefText = source.BriefText,
         RequestedByPrincipalKey = source.RequestedByPrincipalKey,
         PermissionSnapshotHash = source.PermissionSnapshotHash,
         ProviderConnectionId = source.ProviderConnectionId,

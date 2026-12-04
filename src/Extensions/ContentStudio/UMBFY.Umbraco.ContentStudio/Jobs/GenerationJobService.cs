@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core.Models.Membership;
@@ -96,7 +97,8 @@ public sealed class GenerationJobService : IGenerationJobService
             ProviderConnectionId = request.ProviderConnectionId,
             ProviderId = request.ProviderId?.Trim() ?? string.Empty,
             ModelId = request.ModelId?.Trim() ?? string.Empty,
-            PromptTemplateVersion = "m3.3-fake-v1",
+            PromptTemplateVersion = GenerationPromptTemplates.Version,
+            BriefText = NormalizeBrief(request.Brief),
             ContentVersionId = request.ContentVersionId?.Trim() ?? string.Empty,
             ContentUpdateUtc = request.ContentUpdateUtc,
             SchemaFingerprint = request.SchemaFingerprint?.Trim() ?? string.Empty,
@@ -382,4 +384,14 @@ public sealed class GenerationJobService : IGenerationJobService
 
     private static string ComputePermissionSnapshot(Guid principalKey, Guid contentKey) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{principalKey:N}:{contentKey:N}"))).ToLowerInvariant()[..32];
+
+    private static string NormalizeBrief(string? brief)
+    {
+        if (string.IsNullOrWhiteSpace(brief))
+            return string.Empty;
+        string trimmed = brief.Trim();
+        return trimmed.Length <= ContentStudioPersistenceConstants.MaxBriefLength
+            ? trimmed
+            : trimmed[..ContentStudioPersistenceConstants.MaxBriefLength];
+    }
 }

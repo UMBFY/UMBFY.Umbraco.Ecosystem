@@ -1,0 +1,146 @@
+using System.Text;
+using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using Umbraco.Cms.Infrastructure.Scoping;
+
+namespace UMBFY.Umbraco.ContentStudio.Persistence;
+
+public sealed class NPocoProposalStore : IProposalStore
+{
+    private const string Proposals = ContentStudioPersistenceConstants.ProposalTableName;
+    private const string Items = ContentStudioPersistenceConstants.ProposalItemTableName;
+    private const string Jobs = ContentStudioPersistenceConstants.JobTableName;
+    private const string Audit = ContentStudioPersistenceConstants.JobAuditTableName;
+    private const string Usage = ContentStudioPersistenceConstants.UsageTableName;
+
+    private readonly IScopeProvider _scopeProvider;
+
+    public NPocoProposalStore(IScopeProvider scopeProvider)
+    {
+        _scopeProvider = scopeProvider ?? throw new ArgumentNullException(nameof(scopeProvider));
+    }
+
+    public Task<ProposalDto?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        return Task.FromResult(scope.Database.SingleOrDefaultById<ProposalDto>(id));
+    }
+
+    public Task<ProposalDto?> GetByJobIdAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        return Task.FromResult(scope.Database.FirstOrDefault<ProposalDto>(
+            $"SELECT * FROM {Proposals} WHERE jobId = @0",
+            jobId));
+    }
+
+    public Task<IReadOnlyList<ProposalItemDto>> ListItemsAsync(Guid proposalId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        List<ProposalItemDto> items = scope.Database.Fetch<ProposalItemDto>(
+            $"SELECT * FROM {Items} WHERE proposalId = @0 ORDER BY sortOrder ASC",
+            proposalId);
+        return Task.FromResult<IReadOnlyList<ProposalItemDto>>(items);
+    }
+
+    public Task<ProposalListResult> ListAsync(ProposalListQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sql = new StringBuilder($"SELECT * FROM {Proposals} WHERE 1 = 1");
+        var countSql = new StringBuilder($"SELECT COUNT(*) FROM {Proposals} WHERE 1 = 1");
+        var args = new List<object>();
+
+        void Filter(string clause, object value)
+        {
+            sql.Append(clause);
+            countSql.Append(clause);
+            args.Add(value);
+        }
+
+        if (query.SiteRootKey is Guid site)
+            Filter($" AND siteRootKey = @{args.Count}", site);
+        if (query.ContentKey is Guid content)
+            Filter($" AND contentKey = @{args.Count}", content);
+        if (!string.IsNullOrWhiteSpace(query.State))
+            Filter($" AND state = @{args.Count}", query.State.Trim());
+
+        sql.Append(" ORDER BY createdUtc DESC");
+        int take = Math.Clamp(query.Take, 1, 100);
+        int skip = Math.Max(0, query.Skip);
+
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        object[] parameters = args.ToArray();
+        int total = scope.Database.ExecuteScalar<int>(countSql.ToString(), parameters);
+        List<ProposalDto> items = scope.Database.SkipTake<ProposalDto>(skip, take, sql.ToString(), parameters);
+        return Task.FromResult(new ProposalListResult(items, total));
+    }
+
+    public Task<bool> TryCreateReadyForReviewAndCompleteJobAsync(
+        ProposalDto proposal,
+        IReadOnlyList<ProposalItemDto> items,
+        GenerationJobDto job,
+        string leaseOwner,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        GenerationUsageDto? usage,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (proposal.Id == Guid.Empty)
+            throw new InvalidOperationException("Proposal id is required.");
+        if (job.ProposalId != proposal.Id)
+            throw new InvalidOperationException("Job proposal id must match the proposal being persisted.");
+        if (items.Count == 0 || items.Count > ContentStudioPersistenceConstants.MaxProposalItems)
+            throw new InvalidOperationException("Proposal item count is out of bounds.");
+
+        using IScope scope = _scopeProvider.CreateScope();
+        int affected = scope.Database.Execute(
+            $"""
+             UPDATE {Jobs}
+             SET state = @0, leaseOwner = @1, leaseExpiresUtc = @2, heartbeatUtc = NULL,
+                 completedUtc = @3, actualTokens = @4, usageEstimated = @5, proposalId = @6,
+                 failureKind = '', failureMessageScrubbed = '',
+                 revision = revision + 1, updatedUtc = @3
+             WHERE id = @7 AND state = @8 AND leaseOwner = @9 AND revision = @10
+             """,
+            GenerationJobStates.Completed,
+            string.Empty,
+            ContentStudioPersistenceConstants.NoLeaseExpiresUtc,
+            job.CompletedUtc ?? DateTime.UtcNow,
+            job.ActualTokens,
+            job.UsageEstimated,
+            proposal.Id,
+            job.Id,
+            GenerationJobStates.Running,
+            leaseOwner,
+            expectedRevision);
+
+        if (affected != 1)
+        {
+            scope.Complete();
+            return Task.FromResult(false);
+        }
+
+        scope.Database.Insert(proposal);
+        foreach (ProposalItemDto item in items)
+            scope.Database.Insert(item);
+
+        scope.Database.Insert(audit);
+        if (usage is not null)
+            scope.Database.Insert(usage);
+
+        scope.Complete();
+        return Task.FromResult(true);
+    }
+}

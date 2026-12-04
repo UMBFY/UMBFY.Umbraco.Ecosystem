@@ -170,8 +170,7 @@ public sealed class GenerationJobWorker : BackgroundService
 
             if (!result.Succeeded || result.ProposalId == Guid.Empty)
             {
-                // Completed is reserved for a validated proposal (M3.4). A "success" without ProposalId is treated as
-                // failure so production never invents a Completed outcome from a test/deferred executor.
+                // Completed is reserved for a validated proposal. A "success" without ProposalId is treated as failure.
                 current.FailureKind = !result.Succeeded
                     ? (result.FailureKind ?? GenerationJobFailureKinds.ExecutorFailed)
                     : GenerationJobFailureKinds.ProposalRequired;
@@ -188,6 +187,22 @@ public sealed class GenerationJobWorker : BackgroundService
                     .ConfigureAwait(false);
                 if (!wrote)
                     _logger.LogInformation("Lease lost before failing job {JobId}; result discarded.", jobId);
+                return;
+            }
+
+            // Schema-driven executor may already have persisted the proposal and completed the job atomically.
+            if (result.AlreadyCompleted)
+            {
+                GenerationJobDto? after = await store.GetAsync(jobId, CancellationToken.None).ConfigureAwait(false);
+                if (after is null
+                    || after.State != GenerationJobStates.Completed
+                    || after.ProposalId != result.ProposalId)
+                {
+                    _logger.LogWarning(
+                        "Executor reported AlreadyCompleted for job {JobId} but the row is not Completed with the proposal.",
+                        jobId);
+                }
+
                 return;
             }
 
@@ -220,8 +235,7 @@ public sealed class GenerationJobWorker : BackgroundService
                     CancellationToken.None)
                 .ConfigureAwait(false);
             if (!completed)
-                _logger.LogInformation("Lease lost before completing job {JobId}; result discarded.", jobId);
-        }
+                _logger.LogInformation("Lease lost before completing job {JobId}; result discarded.", jobId);        }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             await ReleaseOwnedToQueuedAsync(store, jobId).ConfigureAwait(false);

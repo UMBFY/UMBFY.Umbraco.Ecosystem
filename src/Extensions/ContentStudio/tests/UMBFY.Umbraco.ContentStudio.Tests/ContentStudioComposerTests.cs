@@ -8,8 +8,10 @@ using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Composers;
+using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Persistence;
+using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
 using UMBFY.Umbraco.ContentStudio.HubRegistration;
 using UMBFY.Umbraco.Shared.Diagnostics;
@@ -118,10 +120,17 @@ public sealed class ContentStudioComposerTests
 
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobStore));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobService));
+        Assert.Single(services, d => d.ServiceType == typeof(IProposalStore));
+        Assert.Single(services, d => d.ServiceType == typeof(IProposalService));
+        Assert.Single(services, d => d.ServiceType == typeof(IGenerationPlanBuilder));
+        Assert.Single(services, d => d.ServiceType == typeof(IGenerationContextAssembler));
+        Assert.Single(services, d => d.ServiceType == typeof(IGenerationContentReader));
         ServiceDescriptor executor = Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobExecutor));
-        Assert.Equal(typeof(DeferredGenerationJobExecutor), executor.ImplementationType);
+        Assert.Equal(typeof(SchemaDrivenGenerationJobExecutor), executor.ImplementationType);
         Assert.DoesNotContain(services, d =>
             d.ImplementationType?.Name.Contains("FakeGeneration", StringComparison.Ordinal) == true);
+        Assert.DoesNotContain(services, d =>
+            d.ImplementationType?.Name.Contains("OpenAi", StringComparison.OrdinalIgnoreCase) == true);
         Assert.Contains(services, d =>
             d.ImplementationType == typeof(GenerationJobWorker)
             || d.ServiceType == typeof(GenerationJobWorker));
