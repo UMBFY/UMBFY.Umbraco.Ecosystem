@@ -1,0 +1,46 @@
+namespace UMBFY.Umbraco.ContentStudio.Ai;
+
+/// <summary>
+/// Deployment-owned AI connection settings (<c>UMBFY:ContentStudio:Ai</c>). None of these are editable from the
+/// backoffice: a backoffice administrator cannot widen egress or bypass the key-ring gate. Defaults fail closed.
+/// </summary>
+public sealed class ContentStudioAiOptions
+{
+    public const string SectionName = "UMBFY:ContentStudio:Ai";
+
+    /// <summary>
+    /// Operator attestation that the ASP.NET Core Data Protection key ring is persisted to durable storage shared by
+    /// every node with the same application name. Without it no credential is accepted or used.
+    /// </summary>
+    public bool DurableKeyRingAttested { get; set; }
+
+    /// <summary>
+    /// Optional application discriminator the operator expects every node to share. Informational: it is mixed into the
+    /// key-ring fingerprint so a mismatch between nodes is visible in diagnostics.
+    /// </summary>
+    public string? ApplicationName { get; set; }
+
+    /// <summary>
+    /// Permitted outbound provider hosts (<c>api.example.com</c>, <c>*.example.com</c> or <c>host:port</c>).
+    /// Empty = no outbound provider calls at all.
+    /// </summary>
+    public string[] AllowedOutboundHosts { get; set; } = [];
+
+    /// <summary>Permit endpoints resolving to RFC 1918 / unique-local addresses (still subject to the allowlist).</summary>
+    public bool AllowPrivateNetworkEndpoints { get; set; }
+
+    /// <summary>
+    /// Permit loopback endpoints (self-hosted local models). Only loopback is unlocked; the host must still be
+    /// allowlisted. HTTP is accepted only for loopback endpoints when this is enabled.
+    /// </summary>
+    public bool AllowLocalOllamaEndpoints { get; set; }
+
+    public int MaxResponseBytes { get; set; } = 2_000_000;
+
+    public int RequestTimeoutSeconds { get; set; } = 30;
+
+    /// <summary>Consent policy text version users acknowledge. A change invalidates every recorded consent.</summary>
+    public string ConsentPolicyVersion { get; set; } = ContentStudioAiConstants.ConsentPolicyVersion;
+
+    public int ConnectionAuditRetentionDays { get; set; } = 365;
+}

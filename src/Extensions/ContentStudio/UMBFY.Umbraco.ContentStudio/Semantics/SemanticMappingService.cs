@@ -1,3 +1,4 @@
+using System.Data.Common;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
@@ -349,76 +350,93 @@ public sealed class SemanticMappingService : ISemanticMappingService
             await ValidateImportAsync(document, cancellationToken).ConfigureAwait(false);
 
         SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
-        int createdMappings = 0;
-        int createdGuidance = 0;
+        DateTime now = DateTime.UtcNow;
+        List<SemanticMappingDto> mappings = [];
+        List<SemanticGuidanceDto> guidance = [];
+        List<SemanticAuditDto> audit = [];
 
         foreach (SemanticMappingExportRow row in acceptedMappings)
         {
-            ContentTypeProfile? type = FindType(snapshot, row.ContentTypeKey)
-                ?? FindTypeByAlias(snapshot, row.ContentTypeAlias);
-            if (type is null)
-                continue;
+            ContentTypeProfile type = FindType(snapshot, row.ContentTypeKey)
+                ?? throw new SemanticMappingValidationException(
+                    $"Import was not applied: content type '{row.ContentTypeAlias}' changed during import.");
+            (string disposition, Guid? propertyTypeKey, string? propertyAlias, string fingerprint, string status) =
+                ValidateAndFingerprint(ToWriteRequest(row, type), type);
 
-            var request = new SemanticMappingWriteRequest
+            var dto = new SemanticMappingDto
             {
+                Id = Guid.NewGuid(),
                 SiteRootKey = row.SiteRootKey,
-                ScopeKind = row.ScopeKind,
+                ScopeKind = NormalizeScopeKind(row.ScopeKind, type),
                 ContentTypeKey = type.Key,
                 ContentTypeAlias = type.Alias,
-                Culture = row.Culture,
-                Role = row.Role,
-                Disposition = row.Disposition,
-                PropertyTypeKey = row.PropertyTypeKey,
-                PropertyAlias = row.PropertyAlias,
+                Culture = NPocoSemanticMappingStore.NormalizeCulture(row.Culture),
+                Role = row.Role.Trim(),
+                Disposition = disposition,
+                PropertyTypeKey = propertyTypeKey,
+                PropertyAlias = propertyAlias,
+                Source = SemanticMappingSource.Imported,
+                BindingFingerprint = fingerprint,
+                Status = status,
+                Revision = 1,
+                CreatedUtc = now,
+                CreatedBy = actorKey,
+                UpdatedUtc = now,
+                UpdatedBy = actorKey,
             };
-
-            try
-            {
-                await UpsertNewAsync(request, actorKey, SemanticMappingSource.Imported, cancellationToken)
-                    .ConfigureAwait(false);
-                createdMappings++;
-            }
-            catch (SemanticMappingValidationException ex)
-            {
-                issues.Add(ex.Message);
-            }
+            mappings.Add(dto);
+            audit.Add(MappingAudit("import", dto, actorKey, before: null, now));
         }
 
         foreach (SemanticGuidanceExportRow row in acceptedGuidance)
         {
-            ContentTypeProfile? type = FindType(snapshot, row.ContentTypeKey)
-                ?? FindTypeByAlias(snapshot, row.ContentTypeAlias);
-            if (type is null)
-                continue;
+            ContentTypeProfile type = FindType(snapshot, row.ContentTypeKey)
+                ?? throw new SemanticMappingValidationException(
+                    $"Import was not applied: content type '{row.ContentTypeAlias}' changed during import.");
+            var dto = new SemanticGuidanceDto
+            {
+                Id = Guid.NewGuid(),
+                SiteRootKey = row.SiteRootKey,
+                ScopeKind = NormalizeScopeKind(row.ScopeKind, type),
+                ContentTypeKey = type.Key,
+                ContentTypeAlias = type.Alias,
+                Culture = NPocoSemanticMappingStore.NormalizeCulture(row.Culture),
+                Role = row.Role?.Trim() ?? string.Empty,
+                GuidanceText = row.GuidanceText.Trim(),
+                MaxLength = row.MaxLength,
+                Revision = 1,
+                CreatedUtc = now,
+                CreatedBy = actorKey,
+                UpdatedUtc = now,
+                UpdatedBy = actorKey,
+            };
+            guidance.Add(dto);
+            audit.Add(GuidanceAudit("import-guidance", dto, actorKey, now));
+        }
 
-            try
-            {
-                await CreateGuidanceAsync(new SemanticGuidanceWriteRequest
-                {
-                    SiteRootKey = row.SiteRootKey,
-                    ScopeKind = row.ScopeKind,
-                    ContentTypeKey = type.Key,
-                    ContentTypeAlias = type.Alias,
-                    Culture = row.Culture,
-                    Role = row.Role,
-                    GuidanceText = row.GuidanceText,
-                    MaxLength = row.MaxLength,
-                }, actorKey, cancellationToken).ConfigureAwait(false);
-                createdGuidance++;
-            }
-            catch (SemanticMappingValidationException ex)
-            {
-                issues.Add(ex.Message);
-            }
+        try
+        {
+            await _store.ApplyImportAsync(mappings, guidance, audit, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbException)
+        {
+            throw new SemanticMappingConcurrencyException(
+                "Import was not applied because mappings changed while it ran. No rows were written; preview and apply again.");
         }
 
         return new SemanticImportApplyResult
         {
-            CreatedMappings = createdMappings,
-            CreatedGuidance = createdGuidance,
+            CreatedMappings = mappings.Count,
+            CreatedGuidance = guidance.Count,
             Issues = issues,
         };
     }
+
+    public async Task<Guid?> GetMappingSiteRootKeyAsync(Guid id, CancellationToken cancellationToken = default) =>
+        (await _store.GetMappingAsync(id, cancellationToken).ConfigureAwait(false))?.SiteRootKey;
+
+    public async Task<Guid?> GetGuidanceSiteRootKeyAsync(Guid id, CancellationToken cancellationToken = default) =>
+        (await _store.GetGuidanceAsync(id, cancellationToken).ConfigureAwait(false))?.SiteRootKey;
 
     public ContentTypeProfile? FindType(SchemaSnapshot schema, Guid contentTypeKey) =>
         schema.DocumentTypes.Concat(schema.ElementTypes).FirstOrDefault(t => t.Key == contentTypeKey);
@@ -485,6 +503,18 @@ public sealed class SemanticMappingService : ISemanticMappingService
         }
 
         SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<SemanticMappingDto> existingMappings = await _store
+            .ListMappingsAsync(cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        IReadOnlyList<SemanticGuidanceDto> existingGuidance = await _store
+            .ListGuidanceAsync(cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        HashSet<string> mappingKeys = existingMappings
+            .Select(m => ScopeKey(m.SiteRootKey, m.ScopeKind, m.ContentTypeKey, m.Culture, m.Role))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> guidanceKeys = existingGuidance
+            .Select(g => ScopeKey(g.SiteRootKey, g.ScopeKind, g.ContentTypeKey, g.Culture, g.Role))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (SemanticMappingExportRow row in document.Mappings ?? [])
         {
@@ -498,23 +528,22 @@ public sealed class SemanticMappingService : ISemanticMappingService
 
             try
             {
-                ValidateAndFingerprint(new SemanticMappingWriteRequest
-                {
-                    SiteRootKey = row.SiteRootKey,
-                    ScopeKind = row.ScopeKind,
-                    ContentTypeKey = type.Key,
-                    Role = row.Role,
-                    Disposition = row.Disposition,
-                    PropertyTypeKey = row.PropertyTypeKey,
-                    PropertyAlias = row.PropertyAlias,
-                    Culture = row.Culture,
-                }, type);
-                acceptedMappings.Add(row with { ContentTypeKey = type.Key, ContentTypeAlias = type.Alias });
+                ValidateAndFingerprint(ToWriteRequest(row, type), type);
             }
             catch (SemanticMappingValidationException ex)
             {
                 issues.Add($"{row.ContentTypeAlias}/{row.Role}: {ex.Message}");
+                continue;
             }
+
+            string key = ScopeKey(row.SiteRootKey, NormalizeScopeKind(row.ScopeKind, type), type.Key, row.Culture, row.Role);
+            if (!mappingKeys.Add(key))
+            {
+                issues.Add($"{row.ContentTypeAlias}/{row.Role}: a mapping already exists for this scope.");
+                continue;
+            }
+
+            acceptedMappings.Add(row with { ContentTypeKey = type.Key, ContentTypeAlias = type.Alias });
         }
 
         foreach (SemanticGuidanceExportRow row in document.Guidance ?? [])
@@ -531,6 +560,13 @@ public sealed class SemanticMappingService : ISemanticMappingService
                 || row.GuidanceText.Length > ContentStudioPersistenceConstants.MaxGuidanceLength)
             {
                 issues.Add($"Guidance for '{row.ContentTypeAlias}' has invalid text length.");
+                continue;
+            }
+
+            string key = ScopeKey(row.SiteRootKey, NormalizeScopeKind(row.ScopeKind, type), type.Key, row.Culture, row.Role);
+            if (!guidanceKeys.Add(key))
+            {
+                issues.Add($"Guidance for '{row.ContentTypeAlias}/{row.Role}' already exists for this scope.");
                 continue;
             }
 
@@ -624,17 +660,31 @@ public sealed class SemanticMappingService : ISemanticMappingService
         await _store.GetMappingAsync(id, cancellationToken).ConfigureAwait(false)
         ?? throw new SemanticMappingValidationException("Mapping not found.");
 
-    private async Task AuditAsync(
+    private Task AuditAsync(
         string action,
         SemanticMappingDto dto,
         Guid actorKey,
         string? before,
-        CancellationToken cancellationToken)
-    {
-        await _store.AppendAuditAsync(new SemanticAuditDto
+        CancellationToken cancellationToken) =>
+        _store.AppendAuditAsync(MappingAudit(action, dto, actorKey, before, DateTime.UtcNow), cancellationToken);
+
+    private Task AuditGuidanceAsync(
+        string action,
+        SemanticGuidanceDto dto,
+        Guid actorKey,
+        CancellationToken cancellationToken) =>
+        _store.AppendAuditAsync(GuidanceAudit(action, dto, actorKey, DateTime.UtcNow), cancellationToken);
+
+    private static SemanticAuditDto MappingAudit(
+        string action,
+        SemanticMappingDto dto,
+        Guid actorKey,
+        string? before,
+        DateTime utc) =>
+        new()
         {
             Id = Guid.NewGuid(),
-            OccurredUtc = DateTime.UtcNow,
+            OccurredUtc = utc,
             ActorKey = actorKey,
             Action = action,
             EntityKind = "mapping",
@@ -645,19 +695,13 @@ public sealed class SemanticMappingService : ISemanticMappingService
             BeforePropertyAlias = before,
             AfterPropertyAlias = dto.PropertyAlias,
             Detail = $"{dto.Disposition}/{dto.Status}/rev{dto.Revision}",
-        }, cancellationToken).ConfigureAwait(false);
-    }
+        };
 
-    private async Task AuditGuidanceAsync(
-        string action,
-        SemanticGuidanceDto dto,
-        Guid actorKey,
-        CancellationToken cancellationToken)
-    {
-        await _store.AppendAuditAsync(new SemanticAuditDto
+    private static SemanticAuditDto GuidanceAudit(string action, SemanticGuidanceDto dto, Guid actorKey, DateTime utc) =>
+        new()
         {
             Id = Guid.NewGuid(),
-            OccurredUtc = DateTime.UtcNow,
+            OccurredUtc = utc,
             ActorKey = actorKey,
             Action = action,
             EntityKind = "guidance",
@@ -666,8 +710,30 @@ public sealed class SemanticMappingService : ISemanticMappingService
             ContentTypeAlias = dto.ContentTypeAlias,
             Role = dto.Role,
             Detail = $"len={dto.GuidanceText.Length}/rev{dto.Revision}",
-        }, cancellationToken).ConfigureAwait(false);
-    }
+        };
+
+    private static SemanticMappingWriteRequest ToWriteRequest(SemanticMappingExportRow row, ContentTypeProfile type) =>
+        new()
+        {
+            SiteRootKey = row.SiteRootKey,
+            ScopeKind = row.ScopeKind,
+            ContentTypeKey = type.Key,
+            ContentTypeAlias = type.Alias,
+            Culture = row.Culture,
+            Role = row.Role,
+            Disposition = row.Disposition,
+            PropertyTypeKey = row.PropertyTypeKey,
+            PropertyAlias = row.PropertyAlias,
+        };
+
+    private static string ScopeKey(Guid siteRootKey, string scopeKind, Guid contentTypeKey, string? culture, string? role) =>
+        string.Join(
+            '|',
+            siteRootKey.ToString("N"),
+            scopeKind,
+            contentTypeKey.ToString("N"),
+            NPocoSemanticMappingStore.NormalizeCulture(culture),
+            role?.Trim() ?? string.Empty);
 
     private static SemanticMappingView ToViewFromDto(SemanticMappingDto dto, ContentTypeProfile type)
     {

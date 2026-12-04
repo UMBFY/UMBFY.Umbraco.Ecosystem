@@ -1,6 +1,6 @@
 # ADR-0019: Amendments to ADR-0018 for Content Studio M3
 
-- **Status:** Proposed
+- **Status:** Accepted — 2026-12-04, owner M3.2.2B task brief (OD-01, all nine amendments)
 - **Date:** 2026-12-03
 - **Scope:** Repo (Content Studio), Shared (sequencing only), Starter Kit (optional consumer later)
 - **Amends:** [ADR-0018](0018-content-generation-schema-driven-byok.md) (does **not** supersede it)
@@ -10,9 +10,10 @@
 ## Context
 
 [ADR-0018](0018-content-generation-schema-driven-byok.md) remains the architectural baseline for schema-driven,
-customer-credential (BYOK), proposal-based content generation. It is still **Proposed**. Merging the M3 readiness
-documentation ([UMBFY/UMBFY.Umbraco.Ecosystem#387](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/387)) did
-**not** accept ADR-0018 or any OD-* decision.
+customer-credential (BYOK), proposal-based content generation. When this ADR was written ADR-0018 was still
+**Proposed**; merging the M3 readiness documentation
+([UMBFY/UMBFY.Umbraco.Ecosystem#387](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/387)) did **not** accept it.
+The owner accepted ADR-0018 together with this ADR on 2026-12-04 (OD-01).
 
 OD-01 asked for an **amending** ADR rather than a quiet rewrite of ADR-0018, so that the owner can accept, amend or
 reject the clarifications explicitly. The open questions were: Shared contract consumer rules and release order;
@@ -124,11 +125,11 @@ profiles **later** under the sequencing rules above.
 ## Enforced by
 
 - Owner checklist: [ARCHITECTURE-APPROVAL.md](../../packages/ContentStudio/ARCHITECTURE-APPROVAL.md)
-- Decision record: [OWNER-DECISIONS.md](../../packages/ContentStudio/OWNER-DECISIONS.md) (status remains Proposed until
-  the owner records otherwise)
+- Decision record: [OWNER-DECISIONS.md](../../packages/ContentStudio/OWNER-DECISIONS.md) (per-decision status; OD-02,
+  OD-03 and OD-10…OD-13 remain Proposed)
 - M3 design (non-normative detail): [M3-ARCHITECTURE.md](../../packages/ContentStudio/M3-ARCHITECTURE.md) and siblings
 - Architecture tests: package references Shared and Umbraco only ([ADR-0002](0002-dependency-boundaries.md))
-- Future package tests (when implementation is authorised): policy-per-verb, no credential leak, fail-closed key ring,
-  draft-only apply, whole-output rejection
+- Package tests: policy-per-verb, no credential leak and fail-closed key ring (M3.2.2B, `ContentStudioSecurityTests`,
+  `SecretLeakageTests`, `AiKeyRingHealthTests`); future: draft-only apply, whole-output rejection
 - [ADR-0009](0009-licensing-signed-offline-licences.md), [ADR-0015](0015-render-path-no-external-calls.md),
   [ADR-0018](0018-content-generation-schema-driven-byok.md)

@@ -26,6 +26,11 @@ export const CONTENT_STUDIO_INVENTORY_PATH = `${API_ROOT}/inventory`;
 export const CONTENT_STUDIO_HEALTH_PATH = `${API_ROOT}/health`;
 export const CONTENT_STUDIO_HEALTH_SUMMARY_PATH = `${CONTENT_STUDIO_HEALTH_PATH}/summary`;
 export const CONTENT_STUDIO_AI_PROVIDERS_PATH = `${API_ROOT}/ai/providers`;
+export const CONTENT_STUDIO_AI_CONNECTIONS_PATH = `${API_ROOT}/ai/connections`;
+export const CONTENT_STUDIO_AI_CONSENT_PATH = `${API_ROOT}/ai/consent`;
+
+export const CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Modal.AiConnectionForm`;
+export const CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Modal.AiConsent`;
 
 /** Management API routes (Settings section / ManageMappings policy). */
 export const CONTENT_STUDIO_MAPPINGS_PATH = `${API_ROOT}/mappings`;

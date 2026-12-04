@@ -1,6 +1,7 @@
 # ADR-0020: Content Studio AI providers are independently installable packages
 
-- **Status:** Proposed (packaging + BYOK distribution model **owner-confirmed**; remaining M3 gates unchanged)
+- **Status:** Accepted — distribution model 2026-12-03 (OD-14); credential, consent and egress design 2026-12-04
+  (owner M3.2.2B task brief, matching OD-14 + OD-04/OD-05). The first-wave provider set (OD-03) is **not** accepted.
 - **Date:** 2026-12-03
 - **Scope:** Content Studio product family (core + AI abstraction + AI provider packages)
 - **Amends / complements:** [ADR-0018](0018-content-generation-schema-driven-byok.md),
@@ -87,7 +88,13 @@ AI.Abstractions             -/-> ContentStudio, providers, Shared (prefer zero S
 - **Content Studio core owns** connection records, encrypted credentials, consent, egress policy and task routing.
 - Provider packages **do not** create credential databases or return secrets.
 - Credential handling follows OD-04 / ADR-0019 (Data Protection, write-only APIs, fail-closed without durable key
-  ring) — **storage design remains Proposed until OD-04 is Accepted**.
+  ring). **Accepted 2026-12-04 with OD-04:** ciphertext lives in the core table `umbfyContentStudioAiCredential`;
+  credential operations require the operator attestation `UMBFY:ContentStudio:Ai:DurableKeyRingAttested` and a
+  readable key-ring canary.
+- Outbound provider traffic uses the core-registered named `HttpClient` `UMBFY.ContentStudio.AiEgress` (resolved via
+  `IHttpClientFactory`): deployment allowlist, HTTPS only, metadata/link-local blocked, private networks and loopback
+  only behind deployment flags, connect-time address validation, no proxy, same-host redirects with credential headers
+  stripped, bounded responses. A typed gateway on Abstractions is deferred to a later contract minor version.
 - Only the selected provider receives the decrypted secret **in memory** for an authorised operation.
 - Manage-providers policy (OD-08) stays on core Management APIs.
 
@@ -102,8 +109,8 @@ AI.Abstractions             -/-> ContentStudio, providers, Shared (prefer zero S
 
 ### 7. What this does **not** approve
 
-- Accepting ADR-0018/0019 wholesale, OD-01…OD-13 (except the packaging/BYOK distribution facts in OD-14).
-- Credential persistence implementation, real provider HTTP calls, generation jobs, or content mutation.
+- OD-02, OD-03 or OD-10…OD-13 (ADR-0018/0019 and OD-01/04/05 were accepted separately on 2026-12-04).
+- Concrete provider packages, transmission of authored content, generation jobs, or content mutation.
 - Adding AI contracts to Shared or coupling Marketing to Content Studio credential stores.
 
 ## Consequences

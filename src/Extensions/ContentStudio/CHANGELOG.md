@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.4
+
+Secure AI provider connection management (M3.2.2B). Not yet published to NuGet. OD-01, OD-04, OD-05 and the M3.2.2
+portions of OD-06, OD-07 and OD-08 were Accepted on 2026-12-04; see `docs/packages/ContentStudio/M3-2-2-GATE.md`.
+
+- New package migration step `content-studio-ai-connections-v1` (additive; the semantic mapping step is unchanged):
+  connection, protected credential, transmission consent, connection audit and key-ring canary tables. Persistence
+  schema version `2`.
+- Credentials are protected with ASP.NET Core Data Protection (per-credential purpose), write-only, and fail closed
+  unless `UMBFY:ContentStudio:Ai:DurableKeyRingAttested` is set and the key-ring canary decrypts. See
+  `docs/packages/ContentStudio/DATA-PROTECTION-RUNBOOK.md`.
+- Transmission consent per connection and site, policy `content-studio-transmission-consent-v1`, invalidated on
+  endpoint, authentication, credential, site scope or policy changes. Recording consent sends nothing.
+- Egress policy for the named client `UMBFY.ContentStudio.AiEgress`: deployment allowlist, HTTPS only, metadata and
+  link-local always blocked, private networks and loopback behind flags, connect-time DNS checks, no proxy, same-host
+  redirects without credential headers, bounded responses.
+- Management APIs for connections, credentials, connection tests, model discovery, consent, key-ring status and
+  connection audit; new Settings-section policies for each verb.
+- Settings UI (Lit/UUI): installed providers, connection list, add/edit connection sidebar modals, write-only secret
+  entry, credential replace/delete, enable/disable/delete confirmations, test/model discovery when declared, transmission
+  consent modal, key-ring health banner, empty/error/permission-denied states.
+- Semantic mapping hardening: writes, imports and site-filtered reads now also require Browse permission on any named
+  site root; import apply writes all accepted rows in one transaction and reports duplicate/conflicting rows as issues.
+- No concrete provider packages and no transmission of authored content.
+
 ## 0.3.3
 
 M3.2.2 architecture gate + authentication contract prep. Not yet published to NuGet.

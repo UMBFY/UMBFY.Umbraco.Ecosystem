@@ -10,6 +10,12 @@ public interface IContentStudioAiProviderRegistry
 
     /// <summary>Providers that registered but failed validation (safe reasons only; no secrets).</summary>
     IReadOnlyList<ContentStudioAiProviderRejection> GetRejectedProviders();
+
+    /// <summary>
+    /// The validated provider instance for <paramref name="providerId"/>, or <c>null</c> when it is not installed or was
+    /// rejected. Callers discover capabilities by casting (<see cref="IAiConnectionTester"/>, <see cref="IAiModelCatalog"/>).
+    /// </summary>
+    IContentStudioAiProvider? FindProvider(string providerId);
 }
 
 public sealed record ContentStudioAiProviderRejection(string? ProviderId, string Reason);

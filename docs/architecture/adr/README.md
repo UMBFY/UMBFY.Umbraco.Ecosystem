@@ -25,9 +25,9 @@ where it came from and what enforces it.
 | [0015](0015-render-path-no-external-calls.md) | Render path never waits on third parties; privacy by default | Front end |
 | [0016](0016-production-hosting-docker.md) | Hardened Linux Docker stack for production sites | Hosting |
 | [0017](0017-html-embed-opaque-origin.md) | Third-party widget code only in an opaque-origin sandboxed frame (HTML Embed) | Starter Kit |
-| [0018](0018-content-generation-schema-driven-byok.md) | Content generation: schema-driven, customer-held credentials, proposal-based (**Proposed**; amended by 0019) | Repo, Shared, Starter Kit |
-| [0019](0019-content-studio-m3-architecture-amendments.md) | Amendments to ADR-0018 for Content Studio M3 (Shared sequencing, persistence, authz, retention, BYOK fail-closed, transmission, draft-only) — **Proposed** | Repo, Content Studio |
-| [0020](0020-content-studio-modular-ai-providers.md) | Content Studio AI providers as independently installable NuGet packages + family Abstractions contract — **Proposed** (OD-14 distribution Accepted) | Content Studio AI family |
+| [0018](0018-content-generation-schema-driven-byok.md) | Content generation: schema-driven, customer-held credentials, proposal-based (**Accepted** 2026-12-04 with 0019) | Repo, Shared, Starter Kit |
+| [0019](0019-content-studio-m3-architecture-amendments.md) | Amendments to ADR-0018 for Content Studio M3 (Shared sequencing, persistence, authz, retention, BYOK fail-closed, transmission, draft-only) — **Accepted** 2026-12-04 | Repo, Content Studio |
+| [0020](0020-content-studio-modular-ai-providers.md) | Content Studio AI providers as independently installable NuGet packages + family Abstractions contract — **Accepted** (distribution 2026-12-03; credential/egress design 2026-12-04; OD-03 provider set not accepted) | Content Studio AI family |
 
 ## Writing a new ADR
 

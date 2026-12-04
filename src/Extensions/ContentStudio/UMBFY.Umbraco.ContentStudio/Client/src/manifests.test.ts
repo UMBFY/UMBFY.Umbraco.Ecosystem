@@ -4,6 +4,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { manifests as bundleManifests } from "./bundle.manifests.js";
 import {
+  CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
+  CONTENT_STUDIO_AI_CONNECTIONS_PATH,
+  CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
+  CONTENT_STUDIO_AI_CONSENT_PATH,
   CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
@@ -17,9 +21,11 @@ import {
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("Content Studio manifests", () => {
-  it("bundle registers localization, Content dashboard, Settings mappings and AI dashboards, and document workspace view", () => {
+  it("bundle registers localization, dashboards, workspace view and AI connection modals", () => {
     expect(bundleManifests.map((m) => m.alias).sort()).toEqual(
       [
+        CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
+        CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
         CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
@@ -90,6 +96,13 @@ describe("Content Studio manifests", () => {
     expect(CONTENT_STUDIO_MAPPINGS_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/mappings");
   });
 
+  it("AI connection and consent routes sit under the Content Studio API root", () => {
+    expect(CONTENT_STUDIO_AI_CONNECTIONS_PATH).toBe(
+      "/umbraco/management/api/v1/umbfy/content-studio/ai/connections",
+    );
+    expect(CONTENT_STUDIO_AI_CONSENT_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/ai/consent");
+  });
+
   it("backoffice manifest loads the built bundle from the package's App_Plugins folder", () => {
     const pkg = JSON.parse(readFileSync(join(root, "public/umbraco-package.json"), "utf8")) as {
       id: string;
@@ -97,7 +110,7 @@ describe("Content Studio manifests", () => {
       extensions: Array<{ type: string; js: string }>;
     };
     expect(pkg.id).toBe("UMBFY.Umbraco.ContentStudio");
-    expect(pkg.version).toBe("0.3.3");
+    expect(pkg.version).toBe("0.3.4");
     expect(pkg.extensions).toEqual([
       expect.objectContaining({ type: "bundle", js: "/App_Plugins/UMBFY.ContentStudio/umbfy-content-studio.js" }),
     ]);

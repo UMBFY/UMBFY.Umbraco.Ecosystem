@@ -1,13 +1,21 @@
-# ContentStudio M3: owner decision record (proposed)
+# ContentStudio M3: owner decision record
 
-> **Status: Proposed. Every decision below is open.** Nothing here is approved. Recommendations are an architect's
-> proposal for the owner (`harikrishna43`) to accept, amend or reject. Until a decision is recorded as **Accepted**
-> (in an ADR or an owner-signed amendment to this table), the work it gates stays `Needs decision` in
-> [M3-BACKLOG.md](M3-BACKLOG.md). [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) and
-> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) are still **Proposed**.
+> **Status: partially accepted.** Recommendations are an architect's proposal for the owner (`harikrishna43`) to accept,
+> amend or reject. Until a decision is recorded as **Accepted** (in an ADR or an owner-signed amendment to this table),
+> the work it gates stays `Needs decision` in [M3-BACKLOG.md](M3-BACKLOG.md).
 > Merging [#387](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/387) (M3 readiness docs) or
-> [#388](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/388) (ADR-0019) did **not** accept OD-01…OD-13.
-> **OD-14** (modular AI provider packaging + BYOK distribution) is Accepted for that distribution model only.
+> [#388](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/388) (ADR-0019) did **not** accept any decision.
+>
+> - **OD-14** (modular AI provider packaging + BYOK distribution): Accepted for the distribution model only (2026-12-03).
+> - **2026-12-04, owner M3.2.2B task brief:** **OD-01**, **OD-04**, **OD-05**, the **M3.2.2 portion of OD-08**, the
+>   **connection-table portion of OD-06** and the **connection-audit retention portion of OD-07** are **Accepted**.
+>   [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is Accepted with the
+>   [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) amendments, and
+>   [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) is Accepted for the credential and
+>   egress design that matches OD-14 + OD-04/OD-05.
+> - **Still Proposed:** OD-02, OD-03, OD-09 (mapping persistence shipped under the M3.1 task brief), OD-10, OD-11,
+>   OD-12, OD-13, the job/proposal portion of OD-06, the job/proposal/usage portion of OD-07, and the generation,
+>   review/apply, revert and history verbs of OD-08.
 
 How to use: record outcomes on the [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) checklist, then change a
 decision's **Status** here (`Proposed` → `Accepted` / `Rejected` / `Deferred`), adding the date. Where the decision
@@ -18,14 +26,14 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 
 | ID | Decision | Recommended option | Gates | Status |
 | --- | --- | --- | --- | --- |
-| OD-01 | ADR-0018 acceptance | Accept **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) (section OD-01) | Everything in M3 | Proposed |
+| OD-01 | ADR-0018 acceptance | Accept **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) (section OD-01) | Everything in M3 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
 | OD-02 | Free vs paid boundary | Inventory, health, manual remediation free; provider-backed generation paid | Licence keys; M3.2+ release | Proposed |
 | OD-03 | Initial provider packages | OpenAI, Gemini and Ollama as first NuGet packages; others reserved | M3.2.3–M3.2.5 | Proposed |
-| OD-04 | Credential storage | Data Protection-protected, **core**-owned table; deployment-supplied secret later | M3.2.2 | Proposed |
-| OD-05 | Transmission consent | Per provider connection and site, explicit, versioned, revocable | M3.2, M3.3 | Proposed |
-| OD-06 | Job/proposal persistence | Package-owned tables, SQL Server + SQLite, additive forward-only migrations | M3.3 | Proposed |
-| OD-07 | Retention | Short, content-minimising defaults in `M3-JOBS-PROPOSALS.md` section 10 | M3.3, M3.6 | Proposed |
-| OD-08 | Permissions | Layered: ContentStudio policies + native node permission + manage-only admin policies | M3.1–M3.6 | Proposed |
+| OD-04 | Credential storage | Data Protection-protected, **core**-owned table; deployment-supplied secret later | M3.2.2 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
+| OD-05 | Transmission consent | Per provider connection and site, explicit, versioned, revocable | M3.2, M3.3 | **Accepted** — 2026-12-04 (M3.2.2B brief); policy `content-studio-transmission-consent-v1` |
+| OD-06 | Job/proposal persistence | Package-owned tables, SQL Server + SQLite, additive forward-only migrations | M3.3 | **Accepted for AI connection tables only** — 2026-12-04; job/proposal tables Proposed |
+| OD-07 | Retention | Short, content-minimising defaults in `M3-JOBS-PROPOSALS.md` section 10 | M3.3, M3.6 | **Accepted for connection audit only** (12 months) — 2026-12-04; rest Proposed |
+| OD-08 | Permissions | Layered: ContentStudio policies + native node permission + manage-only admin policies | M3.1–M3.6 | **Accepted for M3.2.2 policies only** — 2026-12-04; generation/apply/revert/history Proposed |
 | OD-09 | Semantic mapping | Persist explicit mappings in package tables; generation requires explicit; Shared contract deferred | M3.1 | Proposed |
 | OD-10 | Content application | Draft-only via Umbraco's content editing API; existing documents only; per-field revert | M3.4–M3.6 | Proposed |
 | OD-11 | Scoring policy | Keep provisional; rule-level impact in review; no numeric delta until approved | M3.5, M3.7 release | Proposed |
@@ -63,7 +71,9 @@ ADR PR before implementation. Rejecting (b) would require re-deriving licensing,
 **Risks.** Accepting as is leaves ambiguity about Shared; rushing acceptance to start code risks building on the
 unresolved items below.
 
-**Status: Proposed.**
+**Status: Accepted — 2026-12-04** via the owner M3.2.2B task brief. ADR-0018 is Accepted with all nine
+ADR-0019 amendments. This acceptance does not make any issue `Ready` by itself and does not accept OD-02, OD-03 or
+OD-10…OD-13.
 
 ## OD-02 Free vs paid boundary
 
@@ -125,7 +135,11 @@ node); setup UX must explain it; restored databases in a different environment s
 leads to unreadable credentials (availability, not confidentiality). A leaked database alone does not reveal keys unless
 the key ring is stored beside it: advise separating them.
 
-**Status: Proposed.**
+**Status: Accepted — 2026-12-04** via the owner M3.2.2B task brief, as recommended: Data Protection ciphertext in
+the core-owned `umbfyContentStudioAiCredential` table, sub-purpose per credential id, write-only APIs, key-ring canary,
+fail-closed without the `UMBFY:ContentStudio:Ai:DurableKeyRingAttested` operator attestation. Deployment-supplied
+secrets remain a later, separately approved mode. Operator guidance:
+[DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md).
 
 ## OD-05 Transmission consent
 
@@ -145,7 +159,11 @@ separation of duties; more setup).
 **Risks.** Wording errors create false assurance; users may over-consent. Mitigation: legal review of the text; show the
 actual destination every run.
 
-**Status: Proposed.**
+**Status: Accepted — 2026-12-04** via the owner M3.2.2B task brief: per connection and per site (installation-wide
+`Guid.Empty` allowed), explicit acknowledgement, recorded categories, destination host and policy version
+`content-studio-transmission-consent-v1`, invalidated on provider identity, credential, site scope or policy change, and
+revocable. Approved wording: [CONSENT-POLICY-v1.md](CONSENT-POLICY-v1.md). Recording consent sends nothing; no authored
+content is transmitted in M3.2.2.
 
 ## OD-06 Job and proposal persistence
 
@@ -165,7 +183,9 @@ tests on both providers.
 indexes, concurrency); table residue after uninstall. Mitigation: design review of schema before the first migration,
 both-provider fixtures, documented purge.
 
-**Status: Proposed.**
+**Status: Accepted for the AI connection tables only — 2026-12-04** (connection, credential, consent, connection
+audit and key-ring canary tables in migration step `content-studio-ai-connections-v1`). Job, proposal and apply-record
+persistence remains **Proposed**.
 
 ## OD-07 Retention
 
@@ -183,7 +203,9 @@ for diagnostics (opt-in, short retention only). (c) Longer audit windows for reg
 **Risks.** Too short blocks legitimate revert and audit; too long accumulates sensitive text. Customer-specific legal
 retention requirements may differ and are theirs to set within deployment maxima.
 
-**Status: Proposed.**
+**Status: Accepted for connection audit only — 2026-12-04:** connection, credential and consent audit metadata is
+kept 12 months by default (`UMBFY:ContentStudio:Ai:ConnectionAuditRetentionDays`, default 365) and holds no secret or
+content. Job, proposal, applied-value and usage retention remains **Proposed**.
 
 ## OD-08 Permissions
 
@@ -212,7 +234,10 @@ the right policy), not relaxed. A permission UI is Umbraco's user group editor, 
 **Risks.** A permission spike may show a difference between 17 and 18. A mismatch between ContentStudio permission and native
 node permission is a privilege-escalation risk, hence both are required.
 
-**Status: Proposed.**
+**Status: Accepted for the M3.2.2 policies only — 2026-12-04:** `ManageProviders`, `ManageConnections`,
+`ManageCredentials`, `ManageConsent`, `TestConnections` and `ViewConnectionAudit` (Settings-section access), layered
+with native Browse permission on any site root a request names. Generate, Review/Apply, Revert and View history remain
+**Proposed**; the granular Umbraco user-group permission spike is still open, so the interim mapping is section policy.
 
 ## OD-09 Semantic mapping
 

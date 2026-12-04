@@ -2,10 +2,11 @@
 
 Content Studio is a schema-aware content intelligence workspace for Umbraco 17 and Umbraco 18.
 
-**This release (0.3.0) adds read-only content health and editorial SEO checks** on top of the site intelligence from
-0.2.0: schema and property editor discovery, Block Grid / Block List configuration, a permission-scoped content
-inventory, and a provisional health score with findings and remediation for each page. Content Studio does not change,
-publish or delete any content or media. AI drafting arrives later.
+Content Studio provides schema and property editor discovery, Block Grid / Block List configuration, a
+permission-scoped content inventory, a provisional health score with findings and remediation for each page, persistent
+semantic mappings, and (from 0.3.4) secure configuration of AI provider connections. Content Studio does not change,
+publish or delete any content or media, and **no authored content is sent to any AI provider** in this release.
+AI drafting arrives later.
 
 > Health scores are **provisional** (policy `content-health-v1-provisional`). They assess configured content and
 > editorial metadata, not rendered pages, and make no search-ranking or accessibility-compliance claims. See
@@ -24,7 +25,9 @@ publish or delete any content or media. AI drafting arrives later.
 dotnet add package UMBFY.Umbraco.ContentStudio
 ```
 
-Build and run the site. No configuration, database tables or migrations are needed.
+Build and run the site. Content Studio's package migration creates its own tables (semantic mappings since 0.3.2;
+AI connections, credentials, consent, connection audit and key-ring canary since 0.3.4). Nothing else needs to be
+configured unless you want to store AI provider credentials (see below).
 
 ## What you get in 0.3.0
 
@@ -60,19 +63,83 @@ main-content checks. Assessment is limited to the same start-node and Browse sco
 Results are limited to the caller's content start nodes and Browse permission. Lists are paged (max 100 per page) with
 a hard scan limit. Property values are never returned.
 
+## AI provider connections (0.3.4)
+
+AI provider packages are installed separately; with none installed, everything above keeps working. Content Studio core
+owns connection records, credentials, consent and outbound traffic; provider packages never store secrets.
+
+- **Credentials** (API key or bearer token) are write-only: protected with ASP.NET Core Data Protection, never returned,
+  logged or exported. Storing or using them requires a durable key ring shared by every server **and** the operator
+  attestation below. Read [DATA-PROTECTION-RUNBOOK.md](../../../docs/packages/ContentStudio/DATA-PROTECTION-RUNBOOK.md)
+  before enabling it.
+- **Transmission consent** is recorded per connection and site with policy version
+  `content-studio-transmission-consent-v1` ([wording](../../../docs/packages/ContentStudio/CONSENT-POLICY-v1.md)). It is
+  withdrawn automatically when the endpoint, authentication method, credential or policy changes.
+- **Outbound traffic** only reaches hosts in the deployment allowlist, over HTTPS (HTTP only for loopback when local
+  endpoints are enabled). Cloud metadata and link-local addresses are always blocked; private networks are blocked
+  unless enabled; DNS answers are checked at connect time; redirects must stay on the same host and drop credential
+  headers; responses are size-limited.
+- **Missing provider:** if a provider package is removed, its connections show as unavailable. Content Studio never
+  switches to another provider.
+
+Configuration (`appsettings.json`):
+
+```json
+{
+  "UMBFY": {
+    "ContentStudio": {
+      "Ai": {
+        "DurableKeyRingAttested": false,
+        "AllowedOutboundHosts": [ "api.provider.example" ],
+        "AllowPrivateNetworkEndpoints": false,
+        "AllowLocalOllamaEndpoints": false,
+        "MaxResponseBytes": 2000000,
+        "RequestTimeoutSeconds": 30,
+        "ConnectionAuditRetentionDays": 365
+      }
+    }
+  }
+}
+```
+
+Allowlist entries are a host (`api.provider.example`), a subdomain wildcard (`*.provider.example`) or a host with port
+(`gateway.example:8443`, `[::1]:11434`). An entry without a port matches only the scheme's default port. An empty
+allowlist blocks all outbound calls.
+
+Management API (Settings section access; site-scoped rows also need Browse permission on the site root):
+
+- `GET|POST /umbraco/management/api/v1/umbfy/content-studio/ai/connections`, `GET|PUT|DELETE …/ai/connections/{id}`,
+  `POST …/{id}/enable`, `POST …/{id}/disable`, `GET …/ai/connections/key-ring`
+- `PUT|DELETE …/ai/connections/{id}/credential` (also requires the manage-credentials policy)
+- `POST …/ai/connections/{id}/test`, `POST …/ai/connections/{id}/models` (test policy; no content is sent)
+- `GET …/ai/consent/policy`, `GET|POST …/ai/consent`, `POST …/ai/consent/{id}/revoke`
+- `GET …/ai/connections/audit`
+
+**For provider package authors:** make outbound calls through the core egress client so every policy above applies:
+
+```csharp
+HttpClient client = httpClientFactory.CreateClient("UMBFY.ContentStudio.AiEgress");
+```
+
+Use the `AiResolvedConnection.CredentialMaterial` handed to your provider for the request only; do not cache or log it.
+
 ## Permissions
 
 Everything is checked on the server, not only hidden in the UI:
 
 - Anonymous requests return `401`.
-- Backoffice users without the **Content** section get `403`.
+- Backoffice users without the **Content** section get `403` on read endpoints.
 - Inventory items outside the user's start nodes are omitted (and detail lookups return `404`).
-- Every Content Studio endpoint is read-only (`GET`).
+- Inventory, health, schema and provider discovery endpoints are read-only (`GET`).
+- Semantic mapping and AI connection, credential, consent, test and audit endpoints require **Settings** section
+  access. Requests that name a site root also require native Browse permission on it; site-scoped connections the user
+  cannot browse are hidden.
 
 ## What this release does not do
 
-No AI providers, image generation, campaign automation, social connectors, publishing workflows, persistence of
-health results, or credentials. Health findings are advisory: nothing is fixed or published automatically.
+No AI provider packages, generation, transmission of authored content, image generation, campaign automation, social
+connectors, publishing workflows or persistence of health results. The Settings UI for AI connections is not included
+yet; use the Management API. Health findings are advisory: nothing is fixed or published automatically.
 
 ## Support / Feedback
 

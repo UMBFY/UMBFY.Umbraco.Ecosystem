@@ -40,4 +40,14 @@ public interface ISemanticMappingStore
     Task<bool> DeleteGuidanceAsync(Guid id, int expectedRevision, CancellationToken cancellationToken = default);
 
     Task AppendAuditAsync(SemanticAuditDto dto, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Inserts every imported mapping, guidance row and audit row in one transaction that completes once. When any
+    /// insert fails nothing is written and the exception propagates.
+    /// </summary>
+    Task ApplyImportAsync(
+        IReadOnlyList<SemanticMappingDto> mappings,
+        IReadOnlyList<SemanticGuidanceDto> guidance,
+        IReadOnlyList<SemanticAuditDto> audit,
+        CancellationToken cancellationToken = default);
 }

@@ -64,10 +64,20 @@ public interface ISemanticMappingService
         SemanticMappingExportDocument document,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Writes every row accepted by validation in one transaction (all or nothing). Rows rejected by validation are
+    /// reported in <see cref="SemanticImportApplyResult.Issues"/> exactly as preview reports them.
+    /// </summary>
     Task<SemanticImportApplyResult> ApplyImportAsync(
         SemanticMappingExportDocument document,
         Guid actorKey,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Site root of an existing mapping (for native browse authorization), or <c>null</c> when not found.</summary>
+    Task<Guid?> GetMappingSiteRootKeyAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Site root of existing guidance (for native browse authorization), or <c>null</c> when not found.</summary>
+    Task<Guid?> GetGuidanceSiteRootKeyAsync(Guid id, CancellationToken cancellationToken = default);
 
     ContentTypeProfile? FindType(SchemaSnapshot schema, Guid contentTypeKey);
 }

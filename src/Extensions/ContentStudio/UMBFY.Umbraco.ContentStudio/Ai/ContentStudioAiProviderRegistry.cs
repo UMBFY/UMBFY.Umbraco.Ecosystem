@@ -15,6 +15,7 @@ public sealed class ContentStudioAiProviderRegistry : IContentStudioAiProviderRe
     private readonly object _gate = new();
     private IReadOnlyList<AiProviderDescriptor>? _available;
     private IReadOnlyList<ContentStudioAiProviderRejection>? _rejected;
+    private IReadOnlyDictionary<string, IContentStudioAiProvider>? _instances;
 
     public ContentStudioAiProviderRegistry(
         IEnumerable<IContentStudioAiProvider> providers,
@@ -40,9 +41,23 @@ public sealed class ContentStudioAiProviderRegistry : IContentStudioAiProviderRe
         }
     }
 
+    public IContentStudioAiProvider? FindProvider(string providerId)
+    {
+        if (string.IsNullOrWhiteSpace(providerId))
+        {
+            return null;
+        }
+
+        lock (_gate)
+        {
+            return _instances!.TryGetValue(providerId.Trim(), out IContentStudioAiProvider? provider) ? provider : null;
+        }
+    }
+
     private void Build(IReadOnlyList<IContentStudioAiProvider> providers)
     {
         var available = new List<AiProviderDescriptor>();
+        var instances = new Dictionary<string, IContentStudioAiProvider>(StringComparer.OrdinalIgnoreCase);
         var rejected = new List<ContentStudioAiProviderRejection>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -63,6 +78,7 @@ public sealed class ContentStudioAiProviderRegistry : IContentStudioAiProviderRe
                 }
 
                 available.Add(descriptor!);
+                instances[descriptor!.ProviderId] = provider;
             }
             catch (Exception ex)
             {
@@ -80,6 +96,7 @@ public sealed class ContentStudioAiProviderRegistry : IContentStudioAiProviderRe
         {
             _available = available;
             _rejected = rejected;
+            _instances = instances;
         }
     }
 
