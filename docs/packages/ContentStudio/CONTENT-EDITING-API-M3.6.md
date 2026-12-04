@@ -14,7 +14,9 @@
 `Variants`. Each `PropertyValueModel` exposes `Alias`, `Value`, `Culture`, `Segment`.
 
 **Production writer:** `UmbracoContentStudioDraftWriter` builds a `ContentUpdateModel` containing **only** accepted
-property aliases and calls `UpdateAsync`. Unit tests may substitute `IContentStudioDraftWriter`.
+property aliases, then ensures `Variants` includes the required invariant (or culture) name entry before
+`UpdateAsync` (Umbraco 17.6+/18 ContentEditingService rejects updates that omit Variants with
+`ContentTypeCultureVarianceMismatch`). Unit tests may substitute `IContentStudioDraftWriter`.
 
 ## Draft-only proof
 

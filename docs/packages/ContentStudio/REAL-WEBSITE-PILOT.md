@@ -27,8 +27,14 @@ Captured against branch `feature/content-studio-real-website-pilot-3f00` (base `
 ```bash
 # Prefer fresh DB; reuse with CONTENT_STUDIO_PILOT_REUSE_DB=1
 ./scripts/content-studio-validation/Start-ContentStudioPilotHost.sh
-# Windows: ./scripts/content-studio-validation/Start-ContentStudioPilotHost.ps1
+# Unpaid full-path E2E (no OpenAI key): add --fake-ai / CONTENT_STUDIO_PILOT_FAKE_AI=1
+# CONTENT_STUDIO_PILOT_REUSE_DB=1 CONTENT_STUDIO_PILOT_FAKE_AI=1 ./scripts/content-studio-validation/Start-ContentStudioPilotHost.sh --fake-ai
+# Windows: ./scripts/content-studio-validation/Start-ContentStudioPilotHost.ps1 [-FakeAi] [-ReuseDatabase]
 ```
+
+Unpaid E2E evidence (fake AI provider, worker → proposal → apply → revert):
+[VALIDATION-EVIDENCE-E2E.md](VALIDATION-EVIDENCE-E2E.md). Orchestrator:
+`scripts/content-studio-validation/Run-ContentStudio-E2E.mjs`.
 
 The start script:
 

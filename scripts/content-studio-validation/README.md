@@ -6,7 +6,8 @@ Disposable environment helpers for local / cloud-agent runtime validation. **Nev
 
 | Script | Purpose |
 | --- | --- |
-| `Start-ContentStudioPilotHost.sh` / `.ps1` | Disposable Umbraco **18** HTTPS pilot host (SQLite + durable DP keys + OpenAI on Web only). See [REAL-WEBSITE-PILOT.md](../../docs/packages/ContentStudio/REAL-WEBSITE-PILOT.md) |
+| `Start-ContentStudioPilotHost.sh` / `.ps1` | Disposable Umbraco **18** HTTPS pilot host (SQLite + durable DP keys + OpenAI on Web only). `--fake-ai` / `-FakeAi` / `CONTENT_STUDIO_PILOT_FAKE_AI=1` registers Web-only `PilotFakeAiProvider`. See [REAL-WEBSITE-PILOT.md](../../docs/packages/ContentStudio/REAL-WEBSITE-PILOT.md) |
+| `Run-ContentStudio-E2E.mjs` | Unpaid Playwright + Management API E2E (login → fake connection → consent → Optimize SEO → apply → revert). Evidence: [VALIDATION-EVIDENCE-E2E.md](../../docs/packages/ContentStudio/VALIDATION-EVIDENCE-E2E.md) |
 | `Start-ContentStudioSqlServer.ps1` / `.sh` | Start or reuse disposable SQL on port **14333** |
 | `Run-ContentStudio-MultiNode.ps1` | Two-node shared SQL + DP keys harness / documentation |
 | `../Run-ContentStudio-Validation.ps1` | Full orchestrator (pack → tests → SQL → host → Playwright) |
