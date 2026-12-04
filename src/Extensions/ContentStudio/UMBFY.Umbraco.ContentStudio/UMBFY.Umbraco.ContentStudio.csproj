@@ -39,6 +39,7 @@
     -->
     <ProjectReference Include="..\..\..\Shared\UMBFY.Umbraco.Shared\UMBFY.Umbraco.Shared.csproj" />
     <ProjectReference Include="..\..\Hub\UMBFY.Umbraco.Hub\UMBFY.Umbraco.Hub.csproj" />
+    <ProjectReference Include="..\UMBFY.Umbraco.ContentStudio.AI.Abstractions\UMBFY.Umbraco.ContentStudio.AI.Abstractions.csproj" />
     <InternalsVisibleTo Include="UMBFY.Umbraco.ContentStudio.Tests" />
   </ItemGroup>
 

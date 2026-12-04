@@ -14,6 +14,8 @@ export const SETTINGS_SECTION_ALIAS = "Umb.Section.Settings";
 
 export const CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard.Settings.Mappings`;
 
+export const CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard.AiProviders`;
+
 const API_ROOT = "/umbraco/management/api/v1/umbfy/content-studio";
 
 /** Management API routes (Content section policy). */
@@ -23,6 +25,7 @@ export const CONTENT_STUDIO_SCHEMA_PATH = `${API_ROOT}/schema`;
 export const CONTENT_STUDIO_INVENTORY_PATH = `${API_ROOT}/inventory`;
 export const CONTENT_STUDIO_HEALTH_PATH = `${API_ROOT}/health`;
 export const CONTENT_STUDIO_HEALTH_SUMMARY_PATH = `${CONTENT_STUDIO_HEALTH_PATH}/summary`;
+export const CONTENT_STUDIO_AI_PROVIDERS_PATH = `${API_ROOT}/ai/providers`;
 
 /** Management API routes (Settings section / ManageMappings policy). */
 export const CONTENT_STUDIO_MAPPINGS_PATH = `${API_ROOT}/mappings`;

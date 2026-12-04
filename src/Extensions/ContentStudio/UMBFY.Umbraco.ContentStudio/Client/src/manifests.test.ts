@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { manifests as bundleManifests } from "./bundle.manifests.js";
 import {
+  CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_HEALTH_PATH,
@@ -16,9 +17,10 @@ import {
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("Content Studio manifests", () => {
-  it("bundle registers localization, Content dashboard, Settings mappings dashboard and document workspace view", () => {
+  it("bundle registers localization, Content dashboard, Settings mappings and AI dashboards, and document workspace view", () => {
     expect(bundleManifests.map((m) => m.alias).sort()).toEqual(
       [
+        CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
         CONTENT_STUDIO_LOCALIZATION_ALIAS,

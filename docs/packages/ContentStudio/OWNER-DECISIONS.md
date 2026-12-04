@@ -31,7 +31,7 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-11 | Scoring policy | Keep provisional; rule-level impact in review; no numeric delta until approved | M3.5, M3.7 release | Proposed |
 | OD-12 | Marketing boundary | Separate product, file-based brief handoff, no Shared contract yet | MA-001 | Proposed |
 | OD-13 | Background execution | Lease-based hosted worker on any enabled node | M3.3 | Proposed |
-| OD-14 | Modular AI provider packaging | Independently installable `ContentStudio.AI.*` NuGets + BYOK; Abstrations family contract (not Shared) | M3.2.* | **Accepted (distribution model only)** — 2026-12-03 owner confirmation |
+| OD-14 | Modular AI provider packaging | Independently installable `ContentStudio.AI.*` NuGets + BYOK; Abstractions family contract (not Shared) | M3.2.* | **Accepted (distribution model only)** — 2026-12-03 owner confirmation |
 
 ---
 
@@ -92,14 +92,14 @@ A licence bypass is a *capability* bypass only, because UMBFY holds no inference
 
 **Recommended.** First wave: **`AI.OpenAI`**, **`AI.Gemini`**, **`AI.Ollama`** (hosted + second hosted API shape +
 self-hosted). Reserved names for later (do not scaffold empty projects): Anthropic, AzureOpenAI, DeepSeek,
-OpenAICompatible. Prefer plain HTTP over vendor SDKs where practical; vendor types never leak into Abstrations/core.
+OpenAICompatible. Prefer plain HTTP over vendor SDKs where practical; vendor types never leak into Abstractions/core.
 
 **Alternatives.** (a) OpenAI + Ollama only (faster; weaker proof of multi-vendor descriptors). (b) All reserved names
 in one release (rejected: empty packages forbidden). (c) Hosted only (loses tenant-local story).
 
 **Consequences.** Separate NuGets, fixtures and nupkg validation per package; Settings shows only installed packages.
 
-**Risks.** Three first-wave packages increase surface; mitigate with shared Abstrations contract tests and fake HTTP
+**Risks.** Three first-wave packages increase surface; mitigate with shared Abstractions contract tests and fake HTTP
 servers; no production keys in CI.
 
 **Status: Proposed** (packaging model itself is OD-14 Accepted; which packages ship first still needs owner confirm).
@@ -325,7 +325,7 @@ sites).
 **Owner confirmation (2026-12-03).** Providers use **customer-owned API keys** and ship as **independently installable
 NuGet packages**. Customers install only the providers they need. Content Studio **discovers** installed providers via
 documented DI/composer registration and shows configuration only for those packages. Core intelligence/SEO works with
-**zero** AI provider packages. Abstraction is `UMBFY.Umbraco.ContentStudio.AI.Abstrations` (family contract, **not**
+**zero** AI provider packages. Abstraction is `UMBFY.Umbraco.ContentStudio.AI.Abstractions` (family contract, **not**
 Shared). See [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) and
 [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md).
 

@@ -18,7 +18,7 @@ This page is the end-to-end design. The detail lives in sibling documents:
 | --- | --- |
 | [M3-SEMANTIC-MAPPING.md](M3-SEMANTIC-MAPPING.md) | Which property plays which role, per site / type / culture; persistence and drift detection |
 | [M3-PROVIDERS-BYOK.md](M3-PROVIDERS-BYOK.md) | Provider contract, credential handling, SSRF/egress, transmission consent |
-| [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) | Independently installable AI NuGets, Abstrations family contract, discovery, routing (ADR-0020 / OD-14) |
+| [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) | Independently installable AI NuGets, Abstractions family contract, discovery, routing (ADR-0020 / OD-14) |
 | [M3-JOBS-PROPOSALS.md](M3-JOBS-PROPOSALS.md) | Job and proposal state machines, persistence, leases, retention, the 14-step workflow |
 | [M3-UI.md](M3-UI.md) | Backoffice UX for Create & Improve, review, settings, history |
 | [MARKETING-INTEGRATION.md](MARKETING-INTEGRATION.md) | The optional UMBFY.Marketing boundary |

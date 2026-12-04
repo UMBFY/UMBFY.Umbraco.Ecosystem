@@ -40,7 +40,7 @@ is `Ready`.
 | [VALIDATION-EVIDENCE-M2.1.md](VALIDATION-EVIDENCE-M2.1.md) | M2.1 runtime / package verification evidence (PASS/FAIL/BLOCKED/NOT RUN); scoring observations; ADR-0018 still Proposed |
 | [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) | Owner checklist for OD-01…OD-13 and ADR-0019 amendments; **nothing Accepted until the owner records it** |
 | [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) | Proposed amendments to ADR-0018 (Shared sequencing, persistence, authz, retention, BYOK, transmission, draft-only) |
-| [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) | Independently installable AI provider packages + `AI.Abstrations` family contract (OD-14 distribution Accepted) |
+| [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) | Independently installable AI provider packages + `AI.Abstractions` family contract (OD-14 distribution Accepted) |
 | [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) | Modular provider naming, dependency diagrams, discovery, Settings, routing, packaging QA matrix |
 
 ## Non-negotiable product posture
