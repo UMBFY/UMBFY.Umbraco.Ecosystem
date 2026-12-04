@@ -1,6 +1,6 @@
 # ContentStudio M3.7B validation evidence (local runtime automation)
 
-> Captured on **2026-12-04** against package **0.3.9** on branch
+> Captured on **2026-12-04** against package **0.3.10** on branch
 > `feature/content-studio-local-validation-3f00` (base `origin/feature/ai-content-automation` @ `4ff281f8` / #401).
 > Nature of work: **local runtime validation automation** — orchestrator scripts, disposable SQL helpers,
 > Playwright E2E expansion, multi-node harness docs, and a narrow **ReconcileApplyBookkeeping** safety path for
@@ -31,7 +31,7 @@ Statuses: **PASS**, **FAIL**, **BLOCKED**, **NOT RUN**.
 | Client `npm run check` | **PASS** | `tsc --noEmit` |
 | Client `npm run test` | **PASS** | **62** passed |
 | Client `npm run build` | **PASS** | Vite App_Plugins bundle |
-| `dotnet pack` ContentStudio | **PASS** | `UMBFY.Umbraco.ContentStudio.0.3.9.nupkg` |
+| `dotnet pack` ContentStudio | **PASS** | `UMBFY.Umbraco.ContentStudio.0.3.10.nupkg` (repacked after version bump) |
 | `dotnet pack` AI.Abstractions | **PASS** | `…AI.Abstractions.0.2.0.nupkg` |
 | `dotnet pack` AI.OpenAI | **PASS** | `…AI.OpenAI.0.1.0.nupkg` |
 | Reconcile BookkeepingIncomplete unit tests | **PASS** | `Reconcile_BookkeepingIncomplete_*` in `ProposalApplyRevertTests` |
@@ -46,7 +46,7 @@ Statuses: **PASS**, **FAIL**, **BLOCKED**, **NOT RUN**.
 
 | Change | Version | Why |
 | --- | --- | --- |
-| `ReconcileApplyBookkeepingAsync` + Management API `POST …/ai/apply/{applyId}/reconcile-bookkeeping` | **0.3.9** (unreleased) | Mitigate D-M37-02: complete proposal/item state when draft hashes match recorded applied values; never rewrite content; mismatch → conflict |
+| `ReconcileApplyBookkeepingAsync` + Management API `POST …/ai/apply/{applyId}/reconcile-bookkeeping` | **0.3.10** | Mitigate D-M37-02: complete proposal/item state when draft hashes match recorded applied values; never rewrite content; mismatch → conflict |
 | Validation orchestrator + SQL helpers + Playwright E2E + multi-node docs | scripts/docs | M3.7B local runtime automation |
 
 ## C. Residual risks

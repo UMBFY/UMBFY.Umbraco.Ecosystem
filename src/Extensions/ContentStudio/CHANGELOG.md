@@ -2,20 +2,26 @@
 
 ## Unreleased
 
+## 0.3.10
+
+M3.7B local runtime validation automation + apply bookkeeping reconcile. Not yet published to NuGet.
+
+- **Reconcile apply bookkeeping** (D-M37-02): `POST …/ai/apply/{applyId}/reconcile-bookkeeping` under `ApplyProposals`
+  completes proposal/item state when the live draft still matches recorded applied hashes. Never writes content;
+  mismatch → 409 conflict. Idempotent when already Successful. Client API helper + Vitest coverage.
+- Orchestrator: `scripts/Run-ContentStudio-Validation.ps1` / `.sh`; disposable SQL helpers; Playwright E2E expansion;
+  multi-node harness docs. Evidence: `VALIDATION-EVIDENCE-M3.7B.md`.
+
 ## 0.3.9
 
-M3.7 / M3.7B release-hardening for apply/revert recovery (BookkeepingIncomplete). Not yet published to NuGet.
+M3.7 release-hardening for apply/revert recovery (BookkeepingIncomplete). Not yet published to NuGet.
 
 - After a revert draft restore succeeds but package bookkeeping fails, best-effort link the source apply and treat any
   revert-scope claim (`Successful` / `PartialSuccess` / `BookkeepingIncomplete` / `InProgress`) as already-reverted so
   the UI and preflight do not offer a second revert. `UpdateOutcomeAsync` now persists `linkedOperationId`.
-- **Reconcile apply bookkeeping** (M3.7B / D-M37-02): `POST …/ai/apply/{applyId}/reconcile-bookkeeping` under
-  `ApplyProposals` completes proposal/item state when the live draft still matches recorded applied hashes. Never
-  writes content; mismatch → 409 conflict (no overwrite). Idempotent when already Successful.
 - Fault-injection coverage: apply bookkeeping incomplete remains revertible and same-scope idempotent; revert
-  bookkeeping incomplete blocks a second draft restore; reconcile match/mismatch cases. Still **no** shared-transaction
-  atomicity with Umbraco content.
-- Evidence: `docs/packages/ContentStudio/APPLY-REVERT-RECOVERY-M3.7.md`, `VALIDATION-EVIDENCE-M3.7B.md`.
+  bookkeeping incomplete blocks a second draft restore. Still **no** shared-transaction atomicity with Umbraco content.
+- Evidence: `docs/packages/ContentStudio/APPLY-REVERT-RECOVERY-M3.7.md`, `VALIDATION-EVIDENCE-M3.7.md`.
 
 ## 0.3.8
 
