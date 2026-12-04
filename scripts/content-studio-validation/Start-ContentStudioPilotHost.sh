@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Start the disposable Content Studio OpenAI pilot host (Umbraco 18 + SQLite + durable DP keys).
 # Does NOT call OpenAI. Does NOT print admin passwords.
-# Usage: ./scripts/content-studio-validation/Start-ContentStudioPilotHost.sh [--foreground]
+# Usage: ./scripts/content-studio-validation/Start-ContentStudioPilotHost.sh [--foreground] [--fake-ai]
+# Fake AI: -FakeAi / --fake-ai / CONTENT_STUDIO_PILOT_FAKE_AI=1 registers PilotFakeAiProvider (TrustedLocalEndpoint).
 set -euo pipefail
 set +H 2>/dev/null || true
 
@@ -19,18 +20,27 @@ HTTP_URL="${CONTENT_STUDIO_PILOT_HTTP:-http://127.0.0.1:39829}"
 LOG_PATH="${CONTENT_STUDIO_PILOT_LOG:-/tmp/umbfy-cs-pilot-host.log}"
 RUNNER="${CONTENT_STUDIO_PILOT_RUNNER:-/tmp/start-cs-pilot-host.sh}"
 FOREGROUND=0
+FAKE_AI="${CONTENT_STUDIO_PILOT_FAKE_AI:-0}"
 
 for arg in "$@"; do
   case "$arg" in
     --foreground|-f) FOREGROUND=1 ;;
+    --fake-ai|-FakeAi|--FakeAi) FAKE_AI=1 ;;
     --help|-h)
-      echo "Usage: $0 [--foreground]"
+      echo "Usage: $0 [--foreground] [--fake-ai|-FakeAi]"
       echo "  Env: CONTENT_STUDIO_PILOT_SQLITE, CONTENT_STUDIO_PILOT_KEYS,"
+      echo "       CONTENT_STUDIO_PILOT_REUSE_DB=1, CONTENT_STUDIO_PILOT_FAKE_AI=1,"
       echo "       UMBFY_ENV021_ADMIN_PASSWORD (same as Run-ValidationHost -Unattended disposable default)"
       exit 0
       ;;
   esac
 done
+
+if [[ "$FAKE_AI" == "1" || "$FAKE_AI" == "true" || "$FAKE_AI" == "TRUE" || "$FAKE_AI" == "yes" ]]; then
+  FAKE_AI=1
+else
+  FAKE_AI=0
+fi
 
 mkdir -p "$KEYS_PATH"
 if [[ "${CONTENT_STUDIO_PILOT_REUSE_DB:-0}" != "1" ]]; then
@@ -91,6 +101,18 @@ export UMBFY__ContentStudio__Ai__Jobs__MaxJobsPerSitePerDay=20
 export UMBFY__ContentStudio__Ai__Jobs__PollIntervalSeconds=5
 export UMBFY__ContentStudio__Ai__Jobs__LeaseDurationSeconds=120
 export UMBFY__ContentStudio__Ai__Jobs__RequestTimeoutSeconds=60
+EOF
+
+if [[ "$FAKE_AI" == "1" ]]; then
+  cat >>"$RUNNER" <<EOF
+export CONTENT_STUDIO_PILOT_FAKE_AI=1
+# TrustedLocalEndpoint sentinel for PilotFakeAiProvider (no outbound call; allowlist + loopback gate only).
+export UMBFY__ContentStudio__Ai__AllowLocalOllamaEndpoints=true
+export UMBFY__ContentStudio__Ai__AllowedOutboundHosts__1=127.0.0.1:9
+EOF
+fi
+
+cat >>"$RUNNER" <<EOF
 cd '${ROOT}'
 exec dotnet run \\
   --project '${PROJECT}' \\
@@ -107,6 +129,7 @@ echo "Content Studio pilot host"
 echo "  Channel=$CHANNEL SQLite=$SQLITE_PATH Keys=$KEYS_PATH AppName=$APP_NAME"
 echo "  URLs=${HTTPS_URL};${HTTP_URL}"
 echo "  OpenAI package: IncludeContentStudioOpenAi=true (Web host only)"
+echo "  Fake AI: FAKE_AI=$FAKE_AI (CONTENT_STUDIO_PILOT_FAKE_AI)"
 echo "  Admin password: from UnattendedUserPassword env / Run-ValidationHost default disposable (not printed)"
 echo "  Log: $LOG_PATH"
 

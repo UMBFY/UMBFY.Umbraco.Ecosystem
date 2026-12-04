@@ -1,6 +1,6 @@
 # Start the disposable Content Studio OpenAI pilot host (Umbraco 18 + SQLite + durable DP keys).
 # Does NOT call OpenAI. Does NOT print admin passwords.
-# Usage: ./scripts/content-studio-validation/Start-ContentStudioPilotHost.ps1
+# Usage: ./scripts/content-studio-validation/Start-ContentStudioPilotHost.ps1 [-FakeAi] [-ReuseDatabase]
 [CmdletBinding()]
 param(
     [string]$SqlitePath = $(if ($env:CONTENT_STUDIO_PILOT_SQLITE) { $env:CONTENT_STUDIO_PILOT_SQLITE } else { '/tmp/umbfy-cs-pilot-18.sqlite.db' }),
@@ -8,7 +8,8 @@ param(
     [string]$ApplicationName = $(if ($env:CONTENT_STUDIO_PILOT_APP_NAME) { $env:CONTENT_STUDIO_PILOT_APP_NAME } else { 'umbfy-content-studio-pilot' }),
     [ValidateSet('17', '18')]
     [string]$Channel = $(if ($env:CONTENT_STUDIO_PILOT_CHANNEL) { $env:CONTENT_STUDIO_PILOT_CHANNEL } else { '18' }),
-    [switch]$ReuseDatabase
+    [switch]$ReuseDatabase,
+    [switch]$FakeAi
 )
 
 $ErrorActionPreference = 'Stop'
@@ -62,10 +63,18 @@ $env:UMBFY__ContentStudio__Ai__Jobs__PollIntervalSeconds = '5'
 $env:UMBFY__ContentStudio__Ai__Jobs__LeaseDurationSeconds = '120'
 $env:UMBFY__ContentStudio__Ai__Jobs__RequestTimeoutSeconds = '60'
 
+$enableFakeAi = $FakeAi.IsPresent -or ($env:CONTENT_STUDIO_PILOT_FAKE_AI -eq '1') -or ($env:CONTENT_STUDIO_PILOT_FAKE_AI -eq 'true')
+if ($enableFakeAi) {
+    $env:CONTENT_STUDIO_PILOT_FAKE_AI = '1'
+    $env:UMBFY__ContentStudio__Ai__AllowLocalOllamaEndpoints = 'true'
+    $env:UMBFY__ContentStudio__Ai__AllowedOutboundHosts__1 = '127.0.0.1:9'
+}
+
 Write-Host "Content Studio pilot host"
 Write-Host "  Channel=$Channel SQLite=$SqlitePath Keys=$KeysPath AppName=$ApplicationName"
 Write-Host "  URLs=$($env:ASPNETCORE_URLS)"
 Write-Host "  OpenAI package: IncludeContentStudioOpenAi=true (Web host only)"
+Write-Host "  Fake AI: $enableFakeAi (CONTENT_STUDIO_PILOT_FAKE_AI)"
 Write-Host "  Admin password: from UnattendedUserPassword env / Run-ValidationHost default disposable (not printed)"
 
 & dotnet restore $project --configfile (Join-Path $repo 'NuGet.config') `
