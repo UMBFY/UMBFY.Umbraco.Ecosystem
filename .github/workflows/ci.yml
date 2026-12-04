@@ -80,6 +80,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Hub/Collaboration MSBuild RestoreNpm targets race when both see !Exists(node_modules)
+      # and run npm ci in parallel (EEXIST on @umbfy workspace symlinks). Pre-install once.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
