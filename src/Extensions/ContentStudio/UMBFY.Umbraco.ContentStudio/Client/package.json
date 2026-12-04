@@ -1,7 +1,7 @@
 {
   "name": "@umbfy/umbraco-content-studio",
   "private": true,
-  "version": "0.3.8",
+  "version": "0.3.9",
   "type": "module",
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('../wwwroot/App_Plugins/UMBFY.ContentStudio',{recursive:true,force:true})\"",

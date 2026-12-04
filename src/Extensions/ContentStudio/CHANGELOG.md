@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.3.9
+
+M3.7 release-hardening fix for apply/revert recovery (BookkeepingIncomplete). Not yet published to NuGet.
+
+- After a revert draft restore succeeds but package bookkeeping fails, best-effort link the source apply and treat any
+  revert-scope claim (`Successful` / `PartialSuccess` / `BookkeepingIncomplete` / `InProgress`) as already-reverted so
+  the UI and preflight do not offer a second revert. `UpdateOutcomeAsync` now persists `linkedOperationId`.
+- Fault-injection coverage: apply bookkeeping incomplete remains revertible and same-scope idempotent; revert
+  bookkeeping incomplete blocks a second draft restore. Still **no** shared-transaction atomicity with Umbraco content.
+- Evidence: `docs/packages/ContentStudio/APPLY-REVERT-RECOVERY-M3.7.md`, `VALIDATION-EVIDENCE-M3.7.md`.
+
 ## 0.3.8
 
 Authorised draft application and conflict-aware revert (M3.6). Not yet published to NuGet. Owner M3.6 brief 2026-12-04;

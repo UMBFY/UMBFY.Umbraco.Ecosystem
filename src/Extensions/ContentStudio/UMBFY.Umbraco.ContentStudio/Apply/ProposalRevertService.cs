@@ -364,6 +364,22 @@ public sealed class ProposalRevertService : IProposalRevertService
             {
                 _logger.LogError(persistEx, "Failed to persist BookkeepingIncomplete for revert {RevertId}", operation.Id);
             }
+
+            // Best-effort: link the source apply so availability / history treat the draft restore as claimed.
+            // Does not claim shared-transaction atomicity with Umbraco content.
+            try
+            {
+                source.LinkedOperationId = operation.Id;
+                await _applies.UpdateOutcomeAsync(source, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception linkEx)
+            {
+                _logger.LogError(
+                    linkEx,
+                    "Failed to link source apply {ApplyId} after BookkeepingIncomplete revert {RevertId}",
+                    source.Id,
+                    operation.Id);
+            }
         }
 
         try
@@ -415,7 +431,18 @@ public sealed class ProposalRevertService : IProposalRevertService
         IReadOnlyList<ApplyItemDto> items = await _applies.ListItemsAsync(source.Id, cancellationToken)
             .ConfigureAwait(false);
 
-        if (source.LinkedOperationId != Guid.Empty)
+        // Prefer the source link when present; also treat any revert-scope claim (including
+        // BookkeepingIncomplete / InProgress after a draft restore) as already-reverted so the UI
+        // does not offer a second revert when package linkage failed after the draft write.
+        ApplyOperationDto? existingRevert = await _applies
+            .GetByScopeAsync(ApplyOperationKinds.Revert, source.Id, 0, cancellationToken)
+            .ConfigureAwait(false);
+        if (source.LinkedOperationId != Guid.Empty
+            || (existingRevert is not null
+                && existingRevert.Outcome is ApplyOutcomes.Successful
+                    or ApplyOutcomes.PartialSuccess
+                    or ApplyOutcomes.BookkeepingIncomplete
+                    or ApplyOutcomes.InProgress))
         {
             return new RevertAvailabilityView
             {
