@@ -75,6 +75,7 @@ public sealed class GenerationJobStoreTests
         GenerationJobDto reclaimed = (await store.TryClaimNextAsync("owner-b", DateTime.UtcNow.AddMinutes(2), DateTime.UtcNow))!;
 
         claimed.ActualTokens = 99;
+        claimed.ProposalId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
         claimed.CompletedUtc = DateTime.UtcNow;
         bool wrote = await store.TryCompleteAsync(
             claimed,
@@ -215,6 +216,8 @@ public sealed class GenerationJobStoreTests
         var executor = new FakeGenerationJobExecutor();
         GenerationJobExecutionResult result = await executor.ExecuteAsync(claimed);
         Assert.True(result.Succeeded);
+        Assert.NotEqual(Guid.Empty, result.ProposalId);
+        claimed.ProposalId = result.ProposalId;
         claimed.ActualTokens = result.InputTokens + result.OutputTokens;
         claimed.CompletedUtc = DateTime.UtcNow;
         Assert.True(await store.TryCompleteAsync(
@@ -240,7 +243,35 @@ public sealed class GenerationJobStoreTests
 
         GenerationJobView? view = await service.GetAuthorizedAsync(created.Id, user);
         Assert.Equal(GenerationJobStates.Completed, view!.State);
+        Assert.Equal(result.ProposalId, view.ProposalId);
         Assert.Equal(FakeGenerationJobExecutor.FakeInputTokens + FakeGenerationJobExecutor.FakeOutputTokens, view.ActualUsage);
+    }
+
+    [Fact]
+    public async Task Complete_WithoutProposalId_IsRejected()
+    {
+        InMemoryGenerationJobStore store = new();
+        GenerationJobDto job = QueuedJob("no-proposal");
+        await store.CreateAsync(job, Audit(job), default);
+        GenerationJobDto claimed = (await store.TryClaimNextAsync("worker", DateTime.UtcNow.AddMinutes(2), DateTime.UtcNow))!;
+        claimed.CompletedUtc = DateTime.UtcNow;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.TryCompleteAsync(
+            claimed,
+            "worker",
+            claimed.Revision,
+            Audit(claimed, GenerationJobAuditActions.JobCompleted),
+            usage: null));
+    }
+
+    [Fact]
+    public async Task DeferredExecutor_NeverSucceedsWithoutProposal()
+    {
+        var executor = new DeferredGenerationJobExecutor();
+        GenerationJobExecutionResult result = await executor.ExecuteAsync(QueuedJob("deferred"));
+        Assert.False(result.Succeeded);
+        Assert.Equal(Guid.Empty, result.ProposalId);
+        Assert.Equal(GenerationJobFailureKinds.GenerationPipelineDeferred, result.FailureKind);
     }
 
     [Fact]

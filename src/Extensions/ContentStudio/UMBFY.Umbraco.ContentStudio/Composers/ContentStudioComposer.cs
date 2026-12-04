@@ -63,12 +63,13 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IAiConnectionAuditService, AiConnectionAuditService>();
         builder.Services.AddContentStudioAiEgress();
 
-        // Durable generation jobs (M3.3): package-owned store, fake executor, lease-based hosted worker.
-        // No concrete OpenAI package reference; no authored-content transmission in this milestone.
+        // Durable generation jobs (M3.3): package-owned store, deferred executor, lease-based hosted worker.
+        // No concrete OpenAI package reference; no authored-content transmission; no production fake executor.
+        // Completed requires a validated proposal id (wired in M3.4).
         builder.Services.AddOptions<ContentStudioAiJobsOptions>().BindConfiguration(ContentStudioAiJobsOptions.SectionName);
         builder.Services.TryAddSingleton<IGenerationJobStore, NPocoGenerationJobStore>();
         builder.Services.TryAddSingleton<IGenerationJobService, GenerationJobService>();
-        builder.Services.TryAddSingleton<IGenerationJobExecutor, FakeGenerationJobExecutor>();
+        builder.Services.TryAddSingleton<IGenerationJobExecutor, DeferredGenerationJobExecutor>();
         builder.Services.AddHostedService<GenerationJobWorker>();
     }
 }

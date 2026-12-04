@@ -140,8 +140,9 @@ Generation jobs Management API (Content section access; native Browse/Update on 
 - `POST …/ai/jobs` (idempotent submit; no provider call in the request)
 - `POST …/ai/jobs/{id}/cancel`
 
-No jobs endpoint writes Umbraco content. The worker uses a deterministic fake executor in 0.3.5; real provider
-generation is a later milestone.
+No jobs endpoint writes Umbraco content. Production registers a deferred executor in 0.3.5 (jobs fail closed with
+`GenerationPipelineDeferred` until M3.4). A job is marked `Completed` only when a validated proposal id is present.
+Test-only fake executors are not registered in production DI. No authored content is transmitted in this release.
 
 **For provider package authors:** make outbound calls through the core egress client so every policy above applies:
 

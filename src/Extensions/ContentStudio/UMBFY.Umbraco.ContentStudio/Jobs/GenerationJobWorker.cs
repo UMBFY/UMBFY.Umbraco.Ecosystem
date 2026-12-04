@@ -168,10 +168,16 @@ public sealed class GenerationJobWorker : BackgroundService
                 return;
             }
 
-            if (!result.Succeeded)
+            if (!result.Succeeded || result.ProposalId == Guid.Empty)
             {
-                current.FailureKind = result.FailureKind ?? GenerationJobFailureKinds.ExecutorFailed;
-                current.FailureMessageScrubbed = result.FailureMessageScrubbed ?? "Executor failed.";
+                // Completed is reserved for a validated proposal (M3.4). A "success" without ProposalId is treated as
+                // failure so production never invents a Completed outcome from a test/deferred executor.
+                current.FailureKind = !result.Succeeded
+                    ? (result.FailureKind ?? GenerationJobFailureKinds.ExecutorFailed)
+                    : GenerationJobFailureKinds.ProposalRequired;
+                current.FailureMessageScrubbed = !result.Succeeded
+                    ? (result.FailureMessageScrubbed ?? "Executor failed.")
+                    : "Completed requires a validated proposal id.";
                 current.CompletedUtc = DateTime.UtcNow;
                 bool wrote = await store.TryFailAsync(
                         current,
@@ -185,6 +191,7 @@ public sealed class GenerationJobWorker : BackgroundService
                 return;
             }
 
+            current.ProposalId = result.ProposalId;
             current.ActualTokens = result.InputTokens + result.OutputTokens;
             current.UsageEstimated = result.UsageEstimated;
             current.CompletedUtc = DateTime.UtcNow;
@@ -208,7 +215,7 @@ public sealed class GenerationJobWorker : BackgroundService
                     current,
                     _leaseOwner,
                     revision.Value,
-                    Audit(current, GenerationJobAuditActions.JobCompleted, $"tokens={current.ActualTokens}"),
+                    Audit(current, GenerationJobAuditActions.JobCompleted, $"tokens={current.ActualTokens};proposal={current.ProposalId:N}"),
                     usage,
                     CancellationToken.None)
                 .ConfigureAwait(false);

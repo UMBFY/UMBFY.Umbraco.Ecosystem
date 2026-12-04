@@ -243,16 +243,18 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         ArgumentNullException.ThrowIfNull(audit);
         ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
         cancellationToken.ThrowIfCancellationRequested();
+        if (job.ProposalId == Guid.Empty)
+            throw new InvalidOperationException("Cannot complete a generation job without a validated proposal id.");
 
         using IScope scope = _scopeProvider.CreateScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
              SET state = @0, leaseOwner = @1, leaseExpiresUtc = @2, heartbeatUtc = NULL,
-                 completedUtc = @3, actualTokens = @4, usageEstimated = @5,
+                 completedUtc = @3, actualTokens = @4, usageEstimated = @5, proposalId = @6,
                  failureKind = '', failureMessageScrubbed = '',
                  revision = revision + 1, updatedUtc = @3
-             WHERE id = @6 AND state = @7 AND leaseOwner = @8 AND revision = @9
+             WHERE id = @7 AND state = @8 AND leaseOwner = @9 AND revision = @10
              """,
             GenerationJobStates.Completed,
             string.Empty,
@@ -260,6 +262,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
             job.CompletedUtc ?? DateTime.UtcNow,
             job.ActualTokens,
             job.UsageEstimated,
+            job.ProposalId,
             job.Id,
             GenerationJobStates.Running,
             leaseOwner,

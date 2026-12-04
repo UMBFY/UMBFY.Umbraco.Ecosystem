@@ -323,6 +323,7 @@ public sealed class GenerationJobService : IGenerationJobService
             ActualUsage = job.ActualTokens,
             UsageEstimated = job.UsageEstimated,
             CorrelationId = job.CorrelationId,
+            ProposalId = job.ProposalId,
             CreatedUtc = job.CreatedUtc,
             StartedUtc = job.StartedUtc,
             CompletedUtc = job.CompletedUtc,

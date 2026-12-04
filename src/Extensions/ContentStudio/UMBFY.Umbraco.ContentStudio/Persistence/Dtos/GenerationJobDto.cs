@@ -151,6 +151,13 @@ public sealed class GenerationJobDto
     [Column("correlationId")]
     public Guid CorrelationId { get; set; }
 
+    /// <summary>
+    /// Validated proposal id when the job completed successfully. <see cref="Guid.Empty"/> until a proposal exists
+    /// (sentinel; never NULL). A job must not be <c>Completed</c> while this remains empty.
+    /// </summary>
+    [Column("proposalId")]
+    public Guid ProposalId { get; set; }
+
     [Column("createdUtc")]
     public DateTime CreatedUtc { get; set; }
 

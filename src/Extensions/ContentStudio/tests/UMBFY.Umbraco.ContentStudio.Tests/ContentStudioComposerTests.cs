@@ -118,7 +118,10 @@ public sealed class ContentStudioComposerTests
 
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobStore));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobService));
-        Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobExecutor));
+        ServiceDescriptor executor = Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobExecutor));
+        Assert.Equal(typeof(DeferredGenerationJobExecutor), executor.ImplementationType);
+        Assert.DoesNotContain(services, d =>
+            d.ImplementationType?.Name.Contains("FakeGeneration", StringComparison.Ordinal) == true);
         Assert.Contains(services, d =>
             d.ImplementationType == typeof(GenerationJobWorker)
             || d.ServiceType == typeof(GenerationJobWorker));

@@ -3,8 +3,11 @@ using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 namespace UMBFY.Umbraco.ContentStudio.Jobs;
 
 /// <summary>
-/// Provider-independent job execution boundary. M3.3 registers a deterministic fake; M3.4 wires the real provider path.
-/// Implementations must not write Umbraco content and must not bypass the named outbound transport when calling a provider.
+/// Provider-independent job execution boundary. Production registers
+/// <see cref="DeferredGenerationJobExecutor"/> until M3.4 wires schema-driven generation and proposal persistence.
+/// Implementations must not write Umbraco content and must not bypass the named outbound transport when calling a
+/// provider. A job may transition to <see cref="GenerationJobStates.Completed"/> only when
+/// <see cref="GenerationJobExecutionResult.ProposalId"/> identifies a validated proposal.
 /// </summary>
 public interface IGenerationJobExecutor
 {
@@ -16,6 +19,13 @@ public interface IGenerationJobExecutor
 public sealed class GenerationJobExecutionResult
 {
     public required bool Succeeded { get; init; }
+
+    /// <summary>
+    /// Validated proposal id required for a successful completion. <see cref="Guid.Empty"/> means no proposal exists
+    /// and the worker must not mark the job <c>Completed</c>.
+    /// </summary>
+    public Guid ProposalId { get; init; }
+
     public string? FailureKind { get; init; }
     public string? FailureMessageScrubbed { get; init; }
     public int InputTokens { get; init; }
@@ -24,12 +34,14 @@ public sealed class GenerationJobExecutionResult
 }
 
 /// <summary>
-/// Deterministic executor for M3.3. Performs no HTTP, transmits no authored content, and returns stable fake usage.
+/// Production M3.3 executor. Exercises the durable job pipeline (claim, lease, cancel, fail) without transmitting
+/// authored content or inventing a Completed outcome. M3.4 replaces this with the schema-driven generation path that
+/// persists a validated proposal before completing.
 /// </summary>
-public sealed class FakeGenerationJobExecutor : IGenerationJobExecutor
+public sealed class DeferredGenerationJobExecutor : IGenerationJobExecutor
 {
-    public const int FakeInputTokens = 12;
-    public const int FakeOutputTokens = 34;
+    public const string Message =
+        "Schema-driven generation and proposal persistence are not available in this release (M3.4).";
 
     public Task<GenerationJobExecutionResult> ExecuteAsync(
         GenerationJobDto job,
@@ -48,13 +60,12 @@ public sealed class FakeGenerationJobExecutor : IGenerationJobExecutor
             });
         }
 
-        // Deterministic success keyed off the job id so tests stay stable without talking to a provider.
         return Task.FromResult(new GenerationJobExecutionResult
         {
-            Succeeded = true,
-            InputTokens = FakeInputTokens,
-            OutputTokens = FakeOutputTokens,
-            UsageEstimated = true,
+            Succeeded = false,
+            ProposalId = Guid.Empty,
+            FailureKind = GenerationJobFailureKinds.GenerationPipelineDeferred,
+            FailureMessageScrubbed = Message,
         });
     }
 }

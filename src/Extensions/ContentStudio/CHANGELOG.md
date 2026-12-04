@@ -16,9 +16,11 @@ OD-13 were Accepted on 2026-12-04; see `docs/packages/ContentStudio/OWNER-DECISI
   DTOs only; no credentials, prompts or raw provider responses.
 - Content-section policies for GenerateContent / CreateGenerationJobs / CancelGenerationJobs / ViewGenerationJobs,
   layered with native Browse/Update on the target site and document.
-- Fake/deterministic job executor only in this release — no authored-content transmission and no content writes.
-  Real provider wiring belongs to M3.4.
+- Production registers a deferred executor (fails closed with `GenerationPipelineDeferred`). Jobs are not marked
+  `Completed` unless a validated proposal id is present (proposal persistence lands in M3.4). Test-only fake
+  executors are not registered in production DI. No authored-content transmission and no content writes in M3.3.
 - Configuration under `UMBFY:ContentStudio:Ai:Jobs` (Enabled, WorkerEnabled, poll/lease/attempt/cap/retention limits).
+- Architecture approvals recorded in #396 (OD-06/07/08/09/10/13).
 
 ## 0.3.4
 

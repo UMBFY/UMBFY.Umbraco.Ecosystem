@@ -26,6 +26,8 @@ public sealed class GenerationJobView
     public required int ActualUsage { get; init; }
     public required bool UsageEstimated { get; init; }
     public required Guid CorrelationId { get; init; }
+    /// <summary>Validated proposal id when Completed; otherwise empty.</summary>
+    public required Guid ProposalId { get; init; }
     public required DateTime CreatedUtc { get; init; }
     public DateTime? StartedUtc { get; init; }
     public DateTime? CompletedUtc { get; init; }

@@ -214,6 +214,9 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
         GenerationUsageDto? usage,
         CancellationToken cancellationToken = default)
     {
+        if (job.ProposalId == Guid.Empty)
+            throw new InvalidOperationException("Cannot complete a generation job without a validated proposal id.");
+
         lock (_gate)
         {
             if (!_jobs.TryGetValue(job.Id, out GenerationJobDto? row))
@@ -228,6 +231,7 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
             row.CompletedUtc = job.CompletedUtc ?? DateTime.UtcNow;
             row.ActualTokens = job.ActualTokens;
             row.UsageEstimated = job.UsageEstimated;
+            row.ProposalId = job.ProposalId;
             row.FailureKind = string.Empty;
             row.FailureMessageScrubbed = string.Empty;
             row.Revision++;
@@ -465,6 +469,7 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
         ActualTokens = source.ActualTokens,
         UsageEstimated = source.UsageEstimated,
         CorrelationId = source.CorrelationId,
+        ProposalId = source.ProposalId,
         CreatedUtc = source.CreatedUtc,
         StartedUtc = source.StartedUtc,
         CompletedUtc = source.CompletedUtc,
