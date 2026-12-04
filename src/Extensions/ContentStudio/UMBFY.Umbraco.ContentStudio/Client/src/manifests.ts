@@ -6,6 +6,7 @@ import {
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_LOCALIZATION_ALIAS,
+  CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
   SETTINGS_SECTION_ALIAS,
 } from "./constants.js";
 
@@ -34,6 +35,23 @@ export const manifests: Array<UmbExtensionManifest> = [
       {
         alias: "Umb.Condition.SectionAlias",
         match: CONTENT_SECTION_ALIAS,
+      },
+    ],
+  },
+  {
+    type: "dashboard",
+    alias: CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
+    name: "Content Studio Semantic Mappings",
+    element: () => import("./components/content-studio-mappings-settings.element.js"),
+    weight: 10,
+    meta: {
+      label: "#contentStudio_mappingsDashboardLabel",
+      pathname: "content-studio-mappings",
+    },
+    conditions: [
+      {
+        alias: "Umb.Condition.SectionAlias",
+        match: SETTINGS_SECTION_ALIAS,
       },
     ],
   },

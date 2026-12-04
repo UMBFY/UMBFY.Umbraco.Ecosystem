@@ -124,7 +124,9 @@ public sealed class SchemaDiscoveryService : ISchemaDiscoveryService
                 property.Mandatory,
                 property.ValidationRegExp,
                 property.Variations.ToString(),
-                dataType?.ConfigurationObject);
+                dataType?.ConfigurationObject,
+                property.Key,
+                dataType is null ? null : new DateTimeOffset(DateTime.SpecifyKind(dataType.UpdateDate, DateTimeKind.Utc)));
 
             properties.Add(capability);
             propertyCount++;

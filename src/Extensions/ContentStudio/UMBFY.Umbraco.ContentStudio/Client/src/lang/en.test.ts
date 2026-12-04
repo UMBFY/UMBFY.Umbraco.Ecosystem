@@ -23,6 +23,7 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("components/content-studio-dashboard.element.ts"),
       ...termsUsedIn("components/content-studio-workspace.element.ts"),
       ...termsUsedIn("components/content-studio-health-detail.element.ts"),
+      ...termsUsedIn("components/content-studio-mappings-settings.element.ts"),
       ...termsUsedIn("components/health-terms.ts"),
       ...termsUsedIn("manifests.ts"),
     ];

@@ -18,11 +18,25 @@ public sealed class ContentStudioSecurityTests
         .Where(t => !t.IsAbstract && typeof(ControllerBase).IsAssignableFrom(t))
         .ToArray();
 
+    private static readonly HashSet<Type> MappingControllers =
+    [
+        typeof(ContentStudioSemanticMappingsController),
+        typeof(ContentStudioSemanticGuidanceController),
+    ];
+
     [Fact]
     public void ReadPolicy_IsUmbracosContentSectionPolicy()
     {
         Assert.Equal(AuthorizationPolicies.SectionAccessContent, ContentStudioAuthorizationPolicies.Read);
-        Assert.Equal([ContentStudioAuthorizationPolicies.Read], ContentStudioAuthorizationPolicies.All);
+    }
+
+    [Fact]
+    public void ManageMappingsPolicy_IsUmbracosSettingsSectionPolicy()
+    {
+        Assert.Equal(AuthorizationPolicies.SectionAccessSettings, ContentStudioAuthorizationPolicies.ManageMappings);
+        Assert.Equal(
+            [ContentStudioAuthorizationPolicies.Read, ContentStudioAuthorizationPolicies.ManageMappings],
+            ContentStudioAuthorizationPolicies.All);
     }
 
     [Fact]
@@ -51,6 +65,19 @@ public sealed class ContentStudioSecurityTests
     }
 
     [Fact]
+    public void MappingControllers_RequireManageMappings()
+    {
+        foreach (Type controller in MappingControllers)
+        {
+            string[] policies = controller.GetCustomAttributes<AuthorizeAttribute>(inherit: false)
+                .Select(a => a.Policy)
+                .OfType<string>()
+                .ToArray();
+            Assert.Contains(ContentStudioAuthorizationPolicies.ManageMappings, policies);
+        }
+    }
+
+    [Fact]
     public void NoControllerOrAction_AllowsAnonymousAccess()
     {
         foreach (Type controller in Controllers)
@@ -64,15 +91,52 @@ public sealed class ContentStudioSecurityTests
     }
 
     [Fact]
-    public void FoundationEndpoints_AreReadOnly()
+    public void InventoryAndHealthEndpoints_AreGetOnly_WithReadPolicy()
     {
-        foreach (MethodInfo action in Controllers.SelectMany(Actions))
+        Type[] readOnlyControllers = Controllers
+            .Where(c => !MappingControllers.Contains(c))
+            .ToArray();
+
+        foreach (Type controller in readOnlyControllers)
         {
-            string[] verbs = action.GetCustomAttributes<HttpMethodAttribute>(inherit: true)
+            string[] policies = controller.GetCustomAttributes<AuthorizeAttribute>(inherit: false)
+                .Select(a => a.Policy)
+                .OfType<string>()
+                .ToArray();
+            Assert.Contains(ContentStudioAuthorizationPolicies.Read, policies);
+
+            foreach (MethodInfo action in Actions(controller))
+            {
+                string[] verbs = action.GetCustomAttributes<HttpMethodAttribute>(inherit: true)
+                    .SelectMany(a => a.HttpMethods)
+                    .ToArray();
+                Assert.Equal(["GET"], verbs);
+            }
+        }
+    }
+
+    [Fact]
+    public void MappingControllers_AllowMutatingVerbs_OnlyWithManageMappings()
+    {
+        foreach (Type controller in MappingControllers)
+        {
+            Assert.Contains(
+                ContentStudioAuthorizationPolicies.ManageMappings,
+                controller.GetCustomAttributes<AuthorizeAttribute>(inherit: false)
+                    .Select(a => a.Policy)
+                    .OfType<string>());
+
+            string[] verbs = Actions(controller)
+                .SelectMany(a => a.GetCustomAttributes<HttpMethodAttribute>(inherit: true))
                 .SelectMany(a => a.HttpMethods)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(v => v)
                 .ToArray();
 
-            Assert.Equal(["GET"], verbs);
+            Assert.Contains("GET", verbs);
+            Assert.True(
+                verbs.Any(v => v is "POST" or "PUT" or "DELETE"),
+                $"{controller.Name} should expose mutating verbs for mapping management.");
         }
     }
 

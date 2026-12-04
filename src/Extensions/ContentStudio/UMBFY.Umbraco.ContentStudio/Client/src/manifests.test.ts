@@ -10,18 +10,21 @@ import {
   CONTENT_STUDIO_HEALTH_PATH,
   CONTENT_STUDIO_HEALTH_SUMMARY_PATH,
   CONTENT_STUDIO_LOCALIZATION_ALIAS,
+  CONTENT_STUDIO_MAPPINGS_PATH,
+  CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
 } from "./constants.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("Content Studio manifests", () => {
-  it("bundle registers localization, Content dashboard, Settings AI dashboard and document workspace view", () => {
+  it("bundle registers localization, Content dashboard, Settings mappings and AI dashboards, and document workspace view", () => {
     expect(bundleManifests.map((m) => m.alias).sort()).toEqual(
       [
         CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
         CONTENT_STUDIO_LOCALIZATION_ALIAS,
+        CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
       ].sort(),
     );
   });
@@ -37,6 +40,16 @@ describe("Content Studio manifests", () => {
     expect(dashboard?.type).toBe("dashboard");
     expect(dashboard?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }]);
     expect(dashboard?.meta).toMatchObject({ pathname: "content-studio", label: "#contentStudio_dashboardLabel" });
+  });
+
+  it("shows semantic mappings in the Settings section only", () => {
+    const dashboard = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS);
+    expect(dashboard?.type).toBe("dashboard");
+    expect(dashboard?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Settings" }]);
+    expect(dashboard?.meta).toMatchObject({
+      pathname: "content-studio-mappings",
+      label: "#contentStudio_mappingsDashboardLabel",
+    });
   });
 
   it("binds the Health & SEO workspace view to the document workspace only", () => {
@@ -55,6 +68,12 @@ describe("Content Studio manifests", () => {
     expect(source).toMatch(/export \{ \w+ as element \}/);
   });
 
+  it("settings mappings element declares default and element exports for the extension loader", () => {
+    const source = readFileSync(join(root, "src/components/content-studio-mappings-settings.element.ts"), "utf8");
+    expect(source).toMatch(/export default \w+/);
+    expect(source).toMatch(/export \{ \w+ as element \}/);
+  });
+
   it("workspace element declares default and element exports for the extension loader", () => {
     const source = readFileSync(join(root, "src/components/content-studio-workspace.element.ts"), "utf8");
     expect(source).toMatch(/export default \w+/);
@@ -67,6 +86,10 @@ describe("Content Studio manifests", () => {
     expect(CONTENT_STUDIO_HEALTH_SUMMARY_PATH).toBe(`${CONTENT_STUDIO_HEALTH_PATH}/summary`);
   });
 
+  it("mappings routes sit under the Content Studio API root", () => {
+    expect(CONTENT_STUDIO_MAPPINGS_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/mappings");
+  });
+
   it("backoffice manifest loads the built bundle from the package's App_Plugins folder", () => {
     const pkg = JSON.parse(readFileSync(join(root, "public/umbraco-package.json"), "utf8")) as {
       id: string;
@@ -74,7 +97,7 @@ describe("Content Studio manifests", () => {
       extensions: Array<{ type: string; js: string }>;
     };
     expect(pkg.id).toBe("UMBFY.Umbraco.ContentStudio");
-    expect(pkg.version).toBe("0.3.1");
+    expect(pkg.version).toBe("0.3.2");
     expect(pkg.extensions).toEqual([
       expect.objectContaining({ type: "bundle", js: "/App_Plugins/UMBFY.ContentStudio/umbfy-content-studio.js" }),
     ]);

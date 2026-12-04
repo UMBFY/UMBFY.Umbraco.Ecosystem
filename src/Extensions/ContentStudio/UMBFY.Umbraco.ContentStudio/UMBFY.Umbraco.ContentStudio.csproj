@@ -5,7 +5,7 @@
     <RootNamespace>UMBFY.Umbraco.ContentStudio</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.ContentStudio</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.3.1</Version>
+    <Version>0.3.2</Version>
     <PackageId>UMBFY.Umbraco.ContentStudio</PackageId>
     <Title>Content Studio for Umbraco</Title>
     <Description>Content Studio for Umbraco: schema-aware content intelligence for Umbraco 17 and 18. This release discovers document/element types, property editor capabilities, Block Grid/List configuration and a permission-scoped content inventory, and adds a provisional, read-only Content Health and editorial SEO assessment (dashboard tab and document workspace view). It never changes content.</Description>

@@ -27,11 +27,17 @@ public sealed class ContentAssessmentContext
 
     public string? Culture { get; init; }
 
+    /// <summary>Site root for persistent mapping resolution; <see cref="Guid.Empty"/> = installation default.</summary>
+    public Guid SiteRootKey { get; init; }
+
     public required string SchemaFingerprint { get; init; }
 
     public required Discovery.Models.ContentTypeProfile DocumentType { get; init; }
 
     public required Semantics.SemanticPropertyResolver Semantics { get; init; }
+
+    public Semantics.SemanticPropertyMapping ResolveRole(string role) =>
+        Semantics.Resolve(DocumentType, role, SiteRootKey, Culture);
 
     public required Func<string, object?> GetPropertyValue { get; init; }
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.2
+
+Persistent semantic mapping foundation (M3.1). Not yet published to NuGet.
+
+- Package-owned persistence (SQL Server + SQLite via Umbraco `PackageMigrationPlan`) for website-scoped property
+  mappings, composition/culture axes, ExplicitNone, optimistic concurrency, audit rows and versioned export/import
+  with preview/validation.
+- Deterministic resolution precedence wired into Content Health (`SemanticPropertyResolver` + binding fingerprints /
+  drift detection / reconfirmation).
+- Settings-section management policy and native Lit Settings UI for mapping CRUD, promote-suggestion, reconfirm,
+  export and import preview/apply. Does not modify authored content. Scoring remains provisional.
+- OD-08 / OD-09 remain Proposed; ManageMappings uses Settings section access as the interim wiring documented in code.
+
 ## 0.3.1
 
 Modular AI provider discovery foundation (M3.2.1). Not yet published to NuGet.
@@ -38,17 +51,12 @@ Content intelligence (M1). Not yet published to NuGet.
 - Schema discovery for document types, element types, compositions, property editors, cultures and Block Grid / Block List configuration.
 - Property editor capability classification with explicit unsupported / unknown reasons (no serialization guessing).
 - Permission-scoped, paginated content inventory (search, culture, document type and publication filters) with cancellation and scan limits.
-- Management API: `GET …/overview`, `GET …/schema`, `GET …/inventory`, `GET …/inventory/{key}` — Content section policy, read-only.
-- Content Studio dashboard tabs: Overview, All content, Schema (loading / empty / error / unauthorized states).
-- Still no content or media writes, AI providers, scoring, persistence or credentials.
+- Read-only Management API under the Content section policy (`…/status`, `…/overview`, `…/schema`, `…/inventory`).
+- Backoffice dashboard (Overview / All content / Schema) and Hub registration / diagnostics.
+- No content writes, AI, credentials or Shared contract changes.
 
 ## 0.1.0
 
-Package foundation (Content Studio M0). Not yet published to NuGet.
+M0 package foundation. Not yet published to NuGet.
 
-- Independent Umbraco 17/18 package with the UMBFY Hub as a NuGet dependency; registers with the Hub and adds public
-  diagnostics through Shared contracts.
-- Content Studio dashboard in the Content section showing the package status and what later releases add.
-- Read-only status endpoint, `GET /umbraco/management/api/v1/umbfy/content-studio/status`, restricted to users with
-  Content section access (anonymous `401`, other users `403`).
-- No content reads or writes, no settings, no persistence, no third-party calls.
+- Hub registration, status dashboard and read-only status endpoint.
