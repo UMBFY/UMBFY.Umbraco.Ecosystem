@@ -371,6 +371,135 @@ public sealed class ProposalApplyService : IProposalApplyService
         };
     }
 
+    public async Task<ApplyOutcomeView> ReconcileApplyBookkeepingAsync(
+        Guid applyId,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        ApplyOperationDto operation = await _applies.GetAsync(applyId, cancellationToken).ConfigureAwait(false)
+            ?? throw new ApplyNotFoundException();
+
+        if (!await CanViewAsync(user, operation, cancellationToken).ConfigureAwait(false))
+            throw new ApplyNotFoundException();
+
+        if (operation.Kind != ApplyOperationKinds.Apply)
+            throw new ApplyValidationException("Only apply operations can reconcile bookkeeping.");
+
+        if (!await _access.CanUpdateAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false))
+            throw new ApplyForbiddenException("Native Update permission is required to reconcile apply bookkeeping.");
+
+        // Already successful → idempotent no-op (never rewrite content).
+        if (operation.Outcome == ApplyOutcomes.Successful && !operation.BookkeepingIncomplete)
+        {
+            return await ToOutcomeAsync(operation, idempotentReplay: true, user, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (operation.Outcome != ApplyOutcomes.BookkeepingIncomplete && !operation.BookkeepingIncomplete)
+        {
+            throw new ApplyValidationException(
+                $"Apply outcome '{operation.Outcome}' cannot be reconciled; expected BookkeepingIncomplete.");
+        }
+
+        IReadOnlyList<ApplyItemDto> applyItems = await _applies.ListItemsAsync(operation.Id, cancellationToken)
+            .ConfigureAwait(false);
+        List<ApplyItemDto> applied = applyItems
+            .Where(i => i.ItemOutcome == ApplyItemOutcomes.Applied)
+            .ToList();
+        if (applied.Count == 0)
+            throw new ApplyValidationException("Apply has no applied items to reconcile.");
+
+        GenerationContentSnapshot content = await _contentReader
+            .GetAsync(operation.ContentKey, NullIfEmpty(operation.Culture), cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new ApplyValidationException("Document was not found.");
+
+        foreach (ApplyItemDto item in applied)
+        {
+            content.PropertyValues.TryGetValue(item.PropertyAlias, out string? live);
+            string liveHash = GenerationOutputValidator.HashValue(live);
+            if (!string.Equals(liveHash, item.AfterValueHash, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ApplyConflictException(
+                    $"Cannot reconcile: draft property '{item.PropertyAlias}' no longer matches the recorded applied value.");
+            }
+        }
+
+        ProposalDto proposal = await _proposals.GetAsync(operation.ProposalId, cancellationToken).ConfigureAwait(false)
+            ?? throw new ApplyNotFoundException();
+
+        IReadOnlyList<ProposalItemDto> proposalItems = await _proposals
+            .ListItemsAsync(proposal.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Proposal already Applied but apply row still incomplete → clear the incomplete flag only.
+        if (proposal.State == ProposalStates.Applied)
+        {
+            operation.Outcome = ApplyOutcomes.Successful;
+            operation.BookkeepingIncomplete = false;
+            operation.FailureKind = string.Empty;
+            operation.FailureMessageScrubbed = string.Empty;
+            operation.CompletedUtc ??= DateTime.UtcNow;
+            await _applies.UpdateOutcomeAsync(operation, cancellationToken).ConfigureAwait(false);
+            return await ToOutcomeAsync(operation, idempotentReplay: true, user, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (!ProposalStates.IsReviewable(proposal.State))
+        {
+            throw new ApplyConflictException(
+                $"Cannot reconcile: proposal state '{proposal.State}' is not reviewable and is not Applied.");
+        }
+
+        var nextItems = proposalItems.Select(CloneItem).ToList();
+        HashSet<Guid> appliedProposalItemIds = applied.Select(i => i.ProposalItemId).ToHashSet();
+        foreach (ProposalItemDto item in nextItems.Where(i => appliedProposalItemIds.Contains(i.Id)))
+            item.ItemState = ProposalItemStates.Applied;
+
+        operation.Outcome = ApplyOutcomes.Successful;
+        operation.BookkeepingIncomplete = false;
+        operation.FailureKind = string.Empty;
+        operation.FailureMessageScrubbed = string.Empty;
+        operation.CompletedUtc ??= DateTime.UtcNow;
+        if (string.IsNullOrWhiteSpace(operation.AfterContentVersionId))
+            operation.AfterContentVersionId = content.ContentVersionId;
+
+        var audit = new GenerationJobAuditDto
+        {
+            Id = Guid.NewGuid(),
+            OccurredUtc = DateTime.UtcNow,
+            ActorKey = user.Key,
+            Action = ProposalAuditActions.ApplyBookkeepingReconciled,
+            JobId = proposal.JobId,
+            CorrelationId = proposal.CorrelationId,
+            Detail = Truncate(
+                $"reconcileApplyId={operation.Id:N};items={applied.Count};noContentWrite=true",
+                1024),
+        };
+
+        bool completed = await _applies
+            .TryCompleteApplyAsync(
+                operation,
+                applyItems,
+                proposal.Id,
+                operation.ProposalRevision,
+                nextItems,
+                audit,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!completed)
+        {
+            throw new ApplyConflictException(
+                "Cannot reconcile: proposal revision or state changed; reload and retry or use Revert.");
+        }
+
+        return await ToOutcomeAsync(operation, idempotentReplay: false, user, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     private async Task<(ProposalDto Proposal, IReadOnlyList<ProposalItemDto> Items, List<ApplyConflictView> Conflicts, bool CanApply, string? Blocking)>
         EvaluateAsync(
             Guid proposalId,

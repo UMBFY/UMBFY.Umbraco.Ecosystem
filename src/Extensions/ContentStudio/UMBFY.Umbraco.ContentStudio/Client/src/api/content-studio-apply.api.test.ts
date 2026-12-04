@@ -4,6 +4,7 @@ import {
   createApplyIdempotencyKey,
   fetchApplyPreflight,
   fetchRevertAvailability,
+  reconcileApplyBookkeeping,
   revertApply,
 } from "./content-studio-apply.api.js";
 
@@ -66,6 +67,36 @@ describe("content-studio-apply.api", () => {
       expectedRevision: 2,
       idempotencyKey: "idem-1",
     });
+  });
+
+  it("posts reconcile-bookkeeping without a content payload", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          applyId: "a1",
+          kind: "Apply",
+          outcome: "Successful",
+          proposalId: "p1",
+          proposalRevision: 2,
+          contentKey: "c1",
+          culture: "en",
+          beforeContentVersionId: "v1",
+          afterContentVersionId: "v2",
+          bookkeepingIncomplete: false,
+          valuesRetained: true,
+          revertAvailable: true,
+          createdUtc: "2026-01-01T00:00:00Z",
+          items: [],
+          idempotentReplay: false,
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const outcome = await reconcileApplyBookkeeping(auth, "a1", undefined, fetchImpl);
+    expect(outcome.outcome).toBe("Successful");
+    expect(String(fetchImpl.mock.calls[0][0])).toContain("/ai/apply/a1/reconcile-bookkeeping");
+    expect(fetchImpl.mock.calls[0][1]).toMatchObject({ method: "POST" });
   });
 
   it("loads revert availability and posts revert", async () => {

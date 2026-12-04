@@ -106,6 +106,25 @@ public sealed class ContentStudioApplyController : ManagementApiControllerBase
                     cancellationToken)
                 .ConfigureAwait(false))).ConfigureAwait(false);
 
+    /// <summary>
+    /// Completes package bookkeeping when draft already matches applied values after BookkeepingIncomplete.
+    /// Does not write content.
+    /// </summary>
+    [HttpPost("{applyId:guid}/reconcile-bookkeeping")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ApplyProposals)]
+    [ProducesResponseType(typeof(ApplyOutcomeView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ReconcileBookkeeping(
+        Guid applyId,
+        CancellationToken cancellationToken = default) =>
+        await Execute(async user =>
+            Ok(await _apply.ReconcileApplyBookkeepingAsync(applyId, user, cancellationToken)
+                .ConfigureAwait(false))).ConfigureAwait(false);
+
     [HttpGet("{applyId:guid}/revert/availability")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(RevertAvailabilityView), StatusCodes.Status200OK)]

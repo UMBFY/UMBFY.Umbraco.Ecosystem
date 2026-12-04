@@ -29,4 +29,14 @@ public interface IProposalApplyService
         int skip,
         int take,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Completes package bookkeeping for an apply whose draft write already succeeded
+    /// (outcome BookkeepingIncomplete) when the live draft still matches the recorded
+    /// applied values. Never writes content. Mismatch → conflict (no overwrite).
+    /// </summary>
+    Task<ApplyOutcomeView> ReconcileApplyBookkeepingAsync(
+        Guid applyId,
+        IUser user,
+        CancellationToken cancellationToken = default);
 }

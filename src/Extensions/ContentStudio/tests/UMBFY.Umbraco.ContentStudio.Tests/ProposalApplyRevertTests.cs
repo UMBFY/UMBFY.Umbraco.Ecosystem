@@ -284,6 +284,69 @@ public sealed class ProposalApplyRevertTests
     }
 
     [Fact]
+    public async Task Reconcile_BookkeepingIncomplete_WhenDraftMatches_CompletesProposal_WithoutSecondDraftWrite()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        harness.Applies.FailNextBookkeeping = true;
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        Assert.Equal(ApplyOutcomes.BookkeepingIncomplete, applied.Outcome);
+        Assert.Single(harness.DraftWriter.Calls);
+
+        // Draft already holds applied values (writer succeeded before bookkeeping failed).
+        harness.ContentReader.Values["pageTitle"] = "New heading";
+        harness.ContentReader.ContentVersionId = "v2";
+
+        ApplyOutcomeView reconciled = await harness.Apply.ReconcileApplyBookkeepingAsync(
+            applied.ApplyId,
+            harness.Reviewer);
+
+        Assert.Equal(ApplyOutcomes.Successful, reconciled.Outcome);
+        Assert.False(reconciled.BookkeepingIncomplete);
+        Assert.Single(harness.DraftWriter.Calls);
+
+        ProposalDto? stored = await harness.Proposals.GetAsync(harness.Proposal.Id);
+        Assert.Equal(ProposalStates.Applied, stored!.State);
+        Assert.Contains(
+            harness.Jobs.AuditTrail,
+            a => a.Action == ProposalAuditActions.ApplyBookkeepingReconciled);
+
+        // Idempotent second reconcile.
+        ApplyOutcomeView replay = await harness.Apply.ReconcileApplyBookkeepingAsync(
+            applied.ApplyId,
+            harness.Reviewer);
+        Assert.Equal(reconciled.ApplyId, replay.ApplyId);
+        Assert.True(replay.IdempotentReplay);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Reconcile_BookkeepingIncomplete_WhenDraftMismatches_Conflicts_WithoutOverwrite()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        harness.Applies.FailNextBookkeeping = true;
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+
+        // Human edited the draft after the incomplete apply — do not overwrite.
+        harness.ContentReader.Values["pageTitle"] = "Human edit after incomplete apply";
+        harness.ContentReader.ContentVersionId = "v2";
+
+        await Assert.ThrowsAsync<ApplyConflictException>(() =>
+            harness.Apply.ReconcileApplyBookkeepingAsync(applied.ApplyId, harness.Reviewer));
+
+        ProposalDto? stored = await harness.Proposals.GetAsync(harness.Proposal.Id);
+        Assert.NotEqual(ProposalStates.Applied, stored!.State);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
     public async Task Revert_BookkeepingFailure_SurfacesBookkeepingIncomplete_AndBlocksSecondRevert()
     {
         Harness harness = await CreateReadyHarnessAsync();
