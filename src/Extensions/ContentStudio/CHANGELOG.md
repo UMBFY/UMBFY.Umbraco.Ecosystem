@@ -13,7 +13,7 @@ Pilot E2E unblock for draft apply/revert on Umbraco 18. Not yet published to NuG
 - **Umbraco 18 AI Studio readiness:** `UmbracoGenerationContentReader` resolves documents via `IIdKeyMap` +
   `GetById(int)` so workspace readiness no longer throws `Method not found: IContentService.GetById(Guid)` on channel 18.
 
-## 0.3.11
+## 0.3.12
 
 UI polish for AI Studio / proposal review native UUI. Not yet published to NuGet.
 
