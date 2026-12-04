@@ -65,7 +65,11 @@ public sealed record ContentStudioAiProviderDto(
         d.DisplayName,
         d.Description,
         d.ContractVersion,
-        d.AuthenticationModes.Select(m => m.ToString()).ToArray(),
+        // Never advertise unimplemented OAuth/enterprise modes in Settings (M3.2.2 gate).
+        d.AuthenticationModes
+            .Where(AiImplementedAuthenticationModes.IsImplementedForConnectionConfiguration)
+            .Select(m => m.ToString())
+            .ToArray(),
         new ContentStudioAiCapabilitiesDto(
             d.Capabilities.TextGeneration,
             d.Capabilities.StructuredOutput,

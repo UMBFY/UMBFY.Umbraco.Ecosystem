@@ -4,8 +4,8 @@ namespace UMBFY.Umbraco.ContentStudio.AI.Abstractions;
 public static class ContentStudioAiContractVersions
 {
     /// <summary>Major.minor of the Abstractions package surface that providers must declare compatibility with.</summary>
-    public const string Current = "1.0";
+    public const string Current = "1.1";
 
     public const int CurrentMajor = 1;
-    public const int CurrentMinor = 0;
+    public const int CurrentMinor = 1;
 }

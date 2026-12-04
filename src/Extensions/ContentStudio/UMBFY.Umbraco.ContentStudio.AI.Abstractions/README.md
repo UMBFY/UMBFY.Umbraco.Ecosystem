@@ -19,6 +19,19 @@ features continue to work.
 2. Implement `IContentStudioAiProvider` and the capability interfaces you support.
 3. Call `services.AddContentStudioAiProvider<TProvider>()` from an Umbraco composer.
 4. Do **not** reference Content Studio core, sibling providers, Hub types or Starter Kit.
-5. Never store credentials — Content Studio core owns connection secrets (M3.2.2).
+5. Never store credentials — Content Studio core owns connection secrets (M3.2.2, gated by OD-04).
+
+### Authentication modes
+
+Advertise only modes you implement. Settings UI must only offer
+`AiImplementedAuthenticationModes.ForConnectionConfiguration` until OAuth / Managed Identity packages ship:
+
+| Mode | Status |
+| --- | --- |
+| `ApiKeyHeader`, `BearerToken`, `TrustedLocalEndpoint`, `None` | Implemented for connection configuration (after OD-04) |
+| `OAuthAuthorizationCodePkce`, `DeviceAuthorization`, `ManagedIdentity`, `WorkloadIdentityFederation`, `ServiceAccount` | Reserved — do not show login buttons until a provider implements them |
+
+Use `AiCredentialMaterial` (not a permanent single string) when resolving connections. Override `ToString` must never
+emit secret values.
 
 Contract version: see `ContentStudioAiContractVersions.Current`.
