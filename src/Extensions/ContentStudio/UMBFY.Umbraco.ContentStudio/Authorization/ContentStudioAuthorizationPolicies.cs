@@ -63,6 +63,17 @@ public static class ContentStudioAuthorizationPolicies
     /// </summary>
     public const string ReviewProposals = AuthorizationPolicies.SectionAccessContent;
 
+    /// <summary>
+    /// Apply accepted proposal items as a draft. Content section; native Update + Browse + culture/start-node checks
+    /// are enforced in the apply service.
+    /// </summary>
+    public const string ApplyProposals = AuthorizationPolicies.SectionAccessContent;
+
+    /// <summary>
+    /// Conflict-aware per-field revert of a prior apply. Content section; native Update enforced in the revert service.
+    /// </summary>
+    public const string RevertProposals = AuthorizationPolicies.SectionAccessContent;
+
     /// <summary>All policies a Content Studio controller may declare.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
@@ -80,5 +91,7 @@ public static class ContentStudioAuthorizationPolicies
         ViewGenerationJobs,
         ViewProposals,
         ReviewProposals,
+        ApplyProposals,
+        RevertProposals,
     ];
 }

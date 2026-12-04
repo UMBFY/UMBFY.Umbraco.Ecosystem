@@ -1,6 +1,7 @@
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
 import {
   acceptAllProposalItems,
   acceptProposalItem,
@@ -13,12 +14,24 @@ import {
   type ProposalView,
 } from "../api/content-studio-proposals.api.js";
 import {
+  applyProposal,
+  createApplyIdempotencyKey,
+  fetchApplyHistory,
+  fetchApplyPreflight,
+  fetchRevertAvailability,
+  revertApply,
+  type ApplyOutcomeView,
+  type RevertAvailabilityView,
+} from "../api/content-studio-apply.api.js";
+import {
   ContentStudioRequestError,
   requestErrorKind,
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
 } from "../api/content-studio-http.js";
 import type { ProposalReviewModalData, ProposalReviewModalValue } from "./proposal-review.modal.token.js";
+import { CONTENT_STUDIO_APPLY_CONFIRM_MODAL } from "./apply-confirm.modal.token.js";
+import { documentWorkspaceIsDirty, reloadDocumentWorkspace } from "../workspace/document-workspace-guard.js";
 
 @customElement("umbfy-content-studio-proposal-review-modal")
 export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement<
@@ -27,9 +40,11 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
 > {
   @state() private _loading = true;
   @state() private _busy = false;
-  @state() private _error?: ContentStudioRequestErrorKind | "conflict" | "stale";
+  @state() private _error?: ContentStudioRequestErrorKind | "conflict" | "stale" | "gone";
   @state() private _message?: string;
   @state() private _proposal?: ProposalView;
+  @state() private _applyHistory: ApplyOutcomeView[] = [];
+  @state() private _revertAvailability?: RevertAvailabilityView;
 
   #abort?: AbortController;
 
@@ -63,6 +78,16 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
     this._error = undefined;
     try {
       this._proposal = await fetchProposal(() => this.#authConfig(), id, abort.signal);
+      const history = await fetchApplyHistory(
+        () => this.#authConfig(),
+        { proposalId: id, take: 10 },
+        abort.signal,
+      );
+      this._applyHistory = history.items;
+      const latestApply = history.items.find((i) => i.kind === "Apply" && i.revertAvailable);
+      this._revertAvailability = latestApply
+        ? await fetchRevertAvailability(() => this.#authConfig(), latestApply.applyId, abort.signal)
+        : undefined;
     } catch (error) {
       if (abort.signal.aborted) return;
       this._error = requestErrorKind(error);
@@ -82,6 +107,106 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
         this._error = "conflict";
         this._message = this.localize.term("contentStudio_proposalConflict");
         await this.#load();
+      } else if (error instanceof ContentStudioRequestError && error.status === 403) {
+        this._error = "forbidden";
+      } else {
+        this._error = requestErrorKind(error);
+      }
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  async #applyToDraft(): Promise<void> {
+    const proposal = this._proposal;
+    if (!proposal) return;
+
+    this._busy = true;
+    this._error = undefined;
+    this._message = undefined;
+    try {
+      const dirty = await documentWorkspaceIsDirty((token) => this.getContext(token as never));
+      const preflight = await fetchApplyPreflight(() => this.#authConfig(), proposal.id, proposal.revision);
+      const modalManager = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
+      const confirm = await modalManager
+        ?.open(this, CONTENT_STUDIO_APPLY_CONFIRM_MODAL, {
+          data: {
+            proposalId: proposal.id,
+            contentKey: proposal.contentKey,
+            culture: proposal.culture,
+            acceptedCount: preflight.acceptedCount,
+            conflicts: preflight.conflicts,
+            blockingReason: dirty
+              ? this.localize.term("contentStudio_applyWorkspaceDirty")
+              : preflight.blockingReason,
+            workspaceDirty: dirty,
+          },
+        })
+        ?.onSubmit()
+        .catch(() => undefined);
+
+      if (!confirm?.confirmed || dirty || !preflight.canApply) {
+        if (dirty) this._message = this.localize.term("contentStudio_applyWorkspaceDirty");
+        return;
+      }
+
+      const outcome = await applyProposal(
+        () => this.#authConfig(),
+        proposal.id,
+        proposal.revision,
+        createApplyIdempotencyKey(proposal.id, proposal.revision),
+      );
+
+      if (outcome.bookkeepingIncomplete) {
+        this._message = this.localize.term("contentStudio_applyBookkeepingIncomplete");
+      } else {
+        this._message = this.localize.term("contentStudio_applySuccess");
+      }
+
+      await reloadDocumentWorkspace((token) => this.getContext(token as never));
+      await this.#load();
+    } catch (error) {
+      if (error instanceof ContentStudioRequestError && error.status === 409) {
+        this._error = "conflict";
+        this._message = this.localize.term("contentStudio_proposalConflict");
+        await this.#load();
+      } else if (error instanceof ContentStudioRequestError && error.status === 403) {
+        this._error = "forbidden";
+      } else {
+        this._error = requestErrorKind(error);
+        this._message = this.localize.term("contentStudio_applyFailed");
+      }
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  async #revertLatest(): Promise<void> {
+    const apply = this._applyHistory.find((i) => i.kind === "Apply" && i.revertAvailable);
+    if (!apply) return;
+
+    this._busy = true;
+    this._error = undefined;
+    this._message = undefined;
+    try {
+      const dirty = await documentWorkspaceIsDirty((token) => this.getContext(token as never));
+      if (dirty) {
+        this._message = this.localize.term("contentStudio_applyWorkspaceDirty");
+        return;
+      }
+
+      const outcome = await revertApply(() => this.#authConfig(), apply.applyId);
+      if (outcome.outcome === "PartialSuccess") {
+        this._message = this.localize.term("contentStudio_revertPartialSuccess");
+      } else {
+        this._message = this.localize.term("contentStudio_revertSuccess");
+      }
+      await reloadDocumentWorkspace((token) => this.getContext(token as never));
+      await this.#load();
+    } catch (error) {
+      if (error instanceof ContentStudioRequestError && error.status === 410) {
+        this._error = "gone";
+        this._message = this.localize.term("contentStudio_revertExpired");
       } else if (error instanceof ContentStudioRequestError && error.status === 403) {
         this._error = "forbidden";
       } else {
@@ -128,6 +253,11 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
 
     const proposal = this._proposal;
     const stale = proposal.state === "Stale";
+    const acceptedCount = proposal.items.filter((i) => i.itemState === "Accepted").length;
+    const canApply = !stale && (proposal.state === "ReadyForReview" || proposal.state === "PartiallyAccepted") && acceptedCount > 0;
+    const latestApply = this._applyHistory.find((i) => i.kind === "Apply");
+    const canRevert = !!latestApply?.revertAvailable && this._revertAvailability?.available;
+
     return html`
       <div class="header">
         <p>
@@ -138,8 +268,8 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
         ${stale
           ? html`<p class="warn" role="alert">${this.localize.term("contentStudio_proposalStale")}</p>`
           : nothing}
-        ${this._message ? html`<p class="warn" role="alert">${this._message}</p>` : nothing}
-        <p class="meta">${this.localize.term("contentStudio_proposalNoApply")}</p>
+        ${this._message ? html`<p class="warn" role="status">${this._message}</p>` : nothing}
+        <p class="meta">${this.localize.term("contentStudio_applyDraftOnlyWarning")}</p>
       </div>
       <div class="actions">
         <uui-button
@@ -159,7 +289,20 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
             void this.#run(() => rejectProposal(() => this.#authConfig(), proposal.id, proposal.revision))}
           >${this.localize.term("contentStudio_proposalRejectAll")}</uui-button
         >
+        <uui-button
+          look="primary"
+          color="positive"
+          ?disabled=${this._busy || !canApply}
+          @click=${() => void this.#applyToDraft()}
+          >${this.localize.term("contentStudio_applyToDraft")}</uui-button
+        >
+        ${canRevert
+          ? html`<uui-button look="secondary" ?disabled=${this._busy} @click=${() => void this.#revertLatest()}
+              >${this.localize.term("contentStudio_revertAction")}</uui-button
+            >`
+          : nothing}
       </div>
+      ${this.#renderApplyHistory()}
       ${proposal.healthImpactNotes.length
         ? html`<section class="impact" aria-label=${this.localize.term("contentStudio_proposalHealthImpact")}>
             <h3>${this.localize.term("contentStudio_proposalHealthImpact")}</h3>
@@ -171,6 +314,45 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
       <div class="items">
         ${proposal.items.map((item) => this.#renderItem(proposal, item, stale))}
       </div>
+    `;
+  }
+
+  #renderApplyHistory() {
+    if (!this._applyHistory.length && !this._revertAvailability) return nothing;
+    return html`
+      <section class="history" aria-label=${this.localize.term("contentStudio_applyHistoryTitle")}>
+        <h3>${this.localize.term("contentStudio_applyHistoryTitle")}</h3>
+        ${this._applyHistory.map(
+          (op) => html`<p class="meta">
+            ${op.kind} · ${op.outcome}
+            ${op.revertAvailableUntilUtc
+              ? html` · until ${op.revertAvailableUntilUtc}`
+              : nothing}
+            ${op.bookkeepingIncomplete
+              ? html` · ${this.localize.term("contentStudio_applyBookkeepingIncomplete")}`
+              : nothing}
+          </p>`,
+        )}
+        ${this._revertAvailability && !this._revertAvailability.available
+          ? html`<p class="warn" role="status">
+              ${this._revertAvailability.unavailableReason === "expired"
+                ? this.localize.term("contentStudio_revertExpired")
+                : this.localize.term("contentStudio_revertUnavailable")}
+            </p>`
+          : nothing}
+        ${this._revertAvailability?.fields?.length
+          ? html`<ul>
+              ${this._revertAvailability.fields.map(
+                (f) => html`<li>
+                  ${f.propertyAlias}:
+                  ${f.eligible
+                    ? this.localize.term("contentStudio_revertAction")
+                    : `${this.localize.term("contentStudio_revertConflicts")}${f.reason ? ` (${f.reason})` : ""}`}
+                </li>`,
+              )}
+            </ul>`
+          : nothing}
+      </section>
     `;
   }
 
@@ -264,6 +446,7 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
       .header,
       .actions,
       .impact,
+      .history,
       .items {
         padding: 0 var(--uui-size-layout-1) var(--uui-size-layout-1);
       }

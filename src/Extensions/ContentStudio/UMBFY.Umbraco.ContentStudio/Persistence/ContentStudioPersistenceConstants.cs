@@ -5,9 +5,10 @@ public static class ContentStudioPersistenceConstants
     /// <summary>
     /// Package schema generation. <c>1</c> = semantic mapping tables (M3.1); <c>2</c> = AI connection, credential,
     /// consent, connection audit and key-ring canary tables (M3.2.2); <c>3</c> = generation job, job audit and usage
-    /// tables (M3.3); <c>4</c> = proposal and proposal-item tables plus job brief column (M3.4).
+    /// tables (M3.3); <c>4</c> = proposal and proposal-item tables plus job brief column (M3.4);
+    /// <c>5</c> = apply/revert operation and item tables (M3.6).
     /// </summary>
-    public const string SchemaVersion = "4";
+    public const string SchemaVersion = "5";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";
@@ -26,8 +27,14 @@ public static class ContentStudioPersistenceConstants
     public const string ProposalTableName = "umbfyContentStudioProposal";
     public const string ProposalItemTableName = "umbfyContentStudioProposalItem";
 
+    public const string ApplyTableName = "umbfyContentStudioApply";
+    public const string ApplyItemTableName = "umbfyContentStudioApplyItem";
+
     /// <summary>Maximum proposed value length stored on a proposal item (code-enforced; column is NVARCHARMAX).</summary>
     public const int MaxProposedValueLength = 100_000;
+
+    /// <summary>OD-07 default: applied before/after values retained for conflict-aware revert.</summary>
+    public const int DefaultAppliedValueRetentionDays = 180;
 
     /// <summary>Maximum items per proposal.</summary>
     public const int MaxProposalItems = 64;

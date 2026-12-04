@@ -6,6 +6,7 @@ import {
   CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
   CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
+  CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
@@ -136,5 +137,11 @@ export const manifests: Array<UmbExtensionManifest> = [
     alias: CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS,
     name: "Content Studio Proposal Review Modal",
     element: () => import("./modals/proposal-review.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
+    name: "Content Studio Apply Confirm Modal",
+    element: () => import("./modals/apply-confirm.modal.element.js"),
   },
 ];

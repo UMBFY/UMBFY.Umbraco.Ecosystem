@@ -41,4 +41,8 @@ public static class ProposalAuditActions
     public const string AcceptAll = "proposal.accept-all";
     public const string RejectAll = "proposal.reject-all";
     public const string MarkedStale = "proposal.marked-stale";
+    public const string Applied = "proposal.applied";
+    public const string Reverted = "proposal.reverted";
+    public const string ApplyBookkeepingIncomplete = "proposal.apply-bookkeeping-incomplete";
+    public const string RetentionPurged = "proposal.apply-values-purged";
 }

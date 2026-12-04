@@ -206,9 +206,9 @@ Apply is a single controlled operation on one document and culture:
    binding fingerprint and the mapping revision against the proposal snapshot. Any mismatch marks the proposal
    `Stale`; nothing is written.
 3. Re-validate the accepted subset against current constraints (they may have changed).
-4. Persist through Umbraco's supported content editing APIs, **never raw SQL**. Candidate: the content editing
-   service, which validates property data and raises the standard notifications under the acting user. The final
-   choice is confirmed by a spike on both channels (decision OD-10).
+4. Persist through Umbraco's supported content editing APIs, **never raw SQL**. Confirmed (M3.6 / 0.3.8):
+   `IContentEditingService.UpdateAsync(Guid, ContentUpdateModel, Guid)` on Umbraco 17.6.2 and 18.1.1 — see
+   [CONTENT-EDITING-API-M3.6.md](CONTENT-EDITING-API-M3.6.md).
 5. Save as a draft. A published page becomes "published with pending changes" exactly as a normal edit would. Nothing
    is published, scheduled or unpublished by this package.
 6. Record the apply (who, when, proposal, items, resulting version, before/after values for the accepted fields) and

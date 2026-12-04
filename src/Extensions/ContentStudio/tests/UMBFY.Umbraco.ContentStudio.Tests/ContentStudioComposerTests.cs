@@ -7,6 +7,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
+using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.Composers;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
@@ -122,6 +123,10 @@ public sealed class ContentStudioComposerTests
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobService));
         Assert.Single(services, d => d.ServiceType == typeof(IProposalStore));
         Assert.Single(services, d => d.ServiceType == typeof(IProposalService));
+        Assert.Single(services, d => d.ServiceType == typeof(IApplyStore));
+        Assert.Single(services, d => d.ServiceType == typeof(IProposalApplyService));
+        Assert.Single(services, d => d.ServiceType == typeof(IProposalRevertService));
+        Assert.Single(services, d => d.ServiceType == typeof(IContentStudioDraftWriter));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationPlanBuilder));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationContextAssembler));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationContentReader));
@@ -152,6 +157,7 @@ public sealed class ContentStudioComposerTests
         Assert.True(options.WorkerEnabled);
         Assert.False(options.RequireFourEyes);
         Assert.Equal(30, options.RetentionDaysTerminalJobs);
+        Assert.Equal(180, options.AppliedValueRetentionDays);
         Assert.Equal(3, options.MaxAttempts);
     }
 

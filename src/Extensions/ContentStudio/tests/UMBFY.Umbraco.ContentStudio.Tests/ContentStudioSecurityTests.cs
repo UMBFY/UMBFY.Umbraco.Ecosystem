@@ -42,11 +42,17 @@ public sealed class ContentStudioSecurityTests
         typeof(ContentStudioProposalsController),
     ];
 
+    private static readonly HashSet<Type> ApplyControllers =
+    [
+        typeof(ContentStudioApplyController),
+    ];
+
     private static readonly Type[] ReadOnlyControllers = Controllers
         .Where(c => !MappingControllers.Contains(c)
             && !ConnectionControllers.Contains(c)
             && !GenerationJobControllers.Contains(c)
-            && !ProposalControllers.Contains(c))
+            && !ProposalControllers.Contains(c)
+            && !ApplyControllers.Contains(c))
         .ToArray();
 
     private static readonly string[] SettingsPolicies =
@@ -68,6 +74,8 @@ public sealed class ContentStudioSecurityTests
         ContentStudioAuthorizationPolicies.ViewGenerationJobs,
         ContentStudioAuthorizationPolicies.ViewProposals,
         ContentStudioAuthorizationPolicies.ReviewProposals,
+        ContentStudioAuthorizationPolicies.ApplyProposals,
+        ContentStudioAuthorizationPolicies.RevertProposals,
     ];
 
     [Fact]
@@ -234,6 +242,25 @@ public sealed class ContentStudioSecurityTests
         Assert.Contains(ContentStudioAuthorizationPolicies.GenerateContent, Policies(Action(controller, "PlanGet")));
         Assert.Contains(ContentStudioAuthorizationPolicies.GenerateContent, Policies(Action(controller, "PlanPost")));
         Assert.Contains("POST", Verbs(Action(controller, "PlanPost")));
+    }
+
+    [Fact]
+    public void ApplyController_RequiresViewProposals_WithApplyAndRevertPolicies()
+    {
+        Type controller = typeof(ContentStudioApplyController);
+        Assert.Equal([ContentStudioAuthorizationPolicies.ViewProposals], Policies(controller));
+
+        Assert.Equal(["GET"], Verbs(Action(controller, "History")));
+        Assert.Equal(["GET"], Verbs(Action(controller, "Get")));
+        Assert.Equal(["GET"], Verbs(Action(controller, "RevertAvailability")));
+
+        Assert.Contains(ContentStudioAuthorizationPolicies.ApplyProposals, Policies(Action(controller, "ApplyPreflight")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ApplyProposals, Policies(Action(controller, "Apply")));
+        Assert.Contains("POST", Verbs(Action(controller, "Apply")));
+
+        Assert.Contains(ContentStudioAuthorizationPolicies.RevertProposals, Policies(Action(controller, "RevertPreflight")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.RevertProposals, Policies(Action(controller, "Revert")));
+        Assert.Contains("POST", Verbs(Action(controller, "Revert")));
     }
 
     [Fact]

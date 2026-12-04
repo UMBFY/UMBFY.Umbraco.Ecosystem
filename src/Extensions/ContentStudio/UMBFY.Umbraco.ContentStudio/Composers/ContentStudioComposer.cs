@@ -5,6 +5,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
+using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Health;
@@ -65,13 +66,17 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IAiConnectionAuditService, AiConnectionAuditService>();
         builder.Services.AddContentStudioAiEgress();
 
-        // Durable generation jobs (M3.3) + schema-driven generation / proposals (M3.4).
-        // No concrete OpenAI package reference; no production fake executor; no content apply/publish.
+        // Durable generation jobs (M3.3) + schema-driven generation / proposals (M3.4) + draft apply/revert (M3.6).
+        // No concrete OpenAI package reference; no production fake executor; never publish/schedule/unpublish.
         builder.Services.AddOptions<ContentStudioAiJobsOptions>().BindConfiguration(ContentStudioAiJobsOptions.SectionName);
         builder.Services.TryAddSingleton<IGenerationJobStore, NPocoGenerationJobStore>();
         builder.Services.TryAddSingleton<IGenerationJobService, GenerationJobService>();
         builder.Services.TryAddSingleton<IProposalStore, NPocoProposalStore>();
         builder.Services.TryAddSingleton<IProposalService, ProposalService>();
+        builder.Services.TryAddSingleton<IApplyStore, NPocoApplyStore>();
+        builder.Services.TryAddSingleton<IContentStudioDraftWriter, UmbracoContentStudioDraftWriter>();
+        builder.Services.TryAddSingleton<IProposalApplyService, ProposalApplyService>();
+        builder.Services.TryAddSingleton<IProposalRevertService, ProposalRevertService>();
         builder.Services.TryAddSingleton<IGenerationExclusionPolicy, NullGenerationExclusionPolicy>();
         builder.Services.TryAddSingleton<IGenerationContentReader, UmbracoGenerationContentReader>();
         builder.Services.TryAddSingleton<IGenerationPlanBuilder, GenerationPlanBuilder>();

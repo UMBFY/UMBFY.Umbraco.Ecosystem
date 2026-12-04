@@ -35,6 +35,8 @@ public sealed class ContentStudioSqlServerSchemaTests : IAsyncLifetime
         typeof(GenerationUsageDto),
         typeof(ProposalDto),
         typeof(ProposalItemDto),
+        typeof(ApplyOperationDto),
+        typeof(ApplyItemDto),
     ];
 
     private SqlConnection? _connection;

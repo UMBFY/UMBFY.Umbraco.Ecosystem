@@ -1,3 +1,5 @@
+using UMBFY.Umbraco.ContentStudio.Persistence;
+
 namespace UMBFY.Umbraco.ContentStudio.Jobs;
 
 /// <summary>
@@ -51,11 +53,13 @@ public sealed class ContentStudioAiJobsOptions
     public int MaxJobsPerSitePerDay { get; set; } = 200;
 
     /// <summary>
-    /// When true, the job requester cannot accept/reject items on the resulting proposal unless they also hold Update
-    /// on the document and deployment policy explicitly permits self-approval (M3.5 default is false — self-approval
-    /// allowed). Apply itself remains M3.6.
+    /// When true, the job requester cannot accept/reject items or apply the resulting proposal (four-eyes). Default
+    /// false — self-approval allowed when the user holds Update.
     /// </summary>
     public bool RequireFourEyes { get; set; }
+
+    /// <summary>OD-07: days to retain applied before/after values for conflict-aware revert (hashes kept longer).</summary>
+    public int AppliedValueRetentionDays { get; set; } = ContentStudioPersistenceConstants.DefaultAppliedValueRetentionDays;
 
     public TimeSpan PollInterval => TimeSpan.FromSeconds(Math.Clamp(PollIntervalSeconds, 1, 300));
 
