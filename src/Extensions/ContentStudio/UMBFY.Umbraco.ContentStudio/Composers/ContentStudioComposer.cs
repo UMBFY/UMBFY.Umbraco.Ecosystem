@@ -76,6 +76,7 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IGenerationContentReader, UmbracoGenerationContentReader>();
         builder.Services.TryAddSingleton<IGenerationPlanBuilder, GenerationPlanBuilder>();
         builder.Services.TryAddSingleton<IGenerationContextAssembler, GenerationContextAssembler>();
+        builder.Services.TryAddSingleton<IGenerationWorkspaceService, GenerationWorkspaceService>();
         builder.Services.TryAddSingleton<IGenerationJobExecutor, SchemaDrivenGenerationJobExecutor>();
         builder.Services.AddHostedService<GenerationJobWorker>();
     }

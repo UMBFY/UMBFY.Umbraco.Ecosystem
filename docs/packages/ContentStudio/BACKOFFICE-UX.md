@@ -1,6 +1,9 @@
 # ContentStudio backoffice UX and wireframes
 
-**Status:** Proposed interaction contract. Follow Umbraco's current backoffice extension points and Hub conventions; do not replace native Content or Media sections. Ship Lit/TypeScript/Vite, accessible keyboard-first UI, responsive layouts and no external calls on front-end render.
+**Status:** Interaction contract. M3.5 (0.3.7) ships AI Studio document workspace, proposal review (no Apply), and
+dashboard proposal/job history surfaces; apply/revert remain M3.6. Follow Umbraco's current backoffice extension
+points and Hub conventions; do not replace native Content or Media sections. Ship Lit/TypeScript/Vite, accessible
+keyboard-first UI, responsive layouts and no external calls on front-end render.
 
 ## Navigation
 

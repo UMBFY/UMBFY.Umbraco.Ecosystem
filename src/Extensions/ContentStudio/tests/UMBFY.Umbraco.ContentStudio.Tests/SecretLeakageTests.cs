@@ -3,6 +3,7 @@ using System.Text.Json;
 using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
+using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
@@ -32,6 +33,12 @@ public sealed class SecretLeakageTests
         [typeof(ProposalListView)],
         [typeof(ProposalItemView)],
         [typeof(ProposalSummaryView)],
+        [typeof(ProposalHealthImpactNote)],
+        [typeof(ProposalDecisionRequest)],
+        [typeof(GenerationReadinessView)],
+        [typeof(GenerationPlanPreviewView)],
+        [typeof(GenerationPlanPreviewItem)],
+        [typeof(GenerationPlanPreviewRequest)],
     ];
 
     [Theory]

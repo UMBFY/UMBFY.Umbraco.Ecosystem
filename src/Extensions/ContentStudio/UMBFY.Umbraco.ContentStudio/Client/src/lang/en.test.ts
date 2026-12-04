@@ -25,8 +25,11 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("components/content-studio-health-detail.element.ts"),
       ...termsUsedIn("components/content-studio-mappings-settings.element.ts"),
       ...termsUsedIn("components/content-studio-ai-providers.element.ts"),
+      ...termsUsedIn("components/content-studio-ai-studio.element.ts"),
       ...termsUsedIn("modals/ai-connection-form.modal.element.ts"),
       ...termsUsedIn("modals/ai-consent.modal.element.ts"),
+      ...termsUsedIn("modals/ai-preflight.modal.element.ts"),
+      ...termsUsedIn("modals/proposal-review.modal.element.ts"),
       ...termsUsedIn("components/health-terms.ts"),
       ...termsUsedIn("manifests.ts"),
     ];

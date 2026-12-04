@@ -1,0 +1,28 @@
+import { UmbModalToken } from "@umbraco-cms/backoffice/modal";
+import { CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS } from "../constants.js";
+
+export type AiPreflightModalData = {
+  documentName: string;
+  culture: string;
+  propertyLabels: string[];
+  connectionHost: string;
+  connectionName: string;
+  modelId: string;
+  dataCategories: string[];
+  estimatedUsage: number;
+  requiresConfirmation: boolean;
+};
+
+export type AiPreflightModalValue = {
+  confirmed: boolean;
+};
+
+export const CONTENT_STUDIO_AI_PREFLIGHT_MODAL = new UmbModalToken<AiPreflightModalData, AiPreflightModalValue>(
+  CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
+  {
+    modal: {
+      type: "dialog",
+      size: "small",
+    },
+  },
+);

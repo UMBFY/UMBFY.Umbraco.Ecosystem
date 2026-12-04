@@ -12,8 +12,9 @@ using Umbraco.Cms.Core.Security;
 namespace UMBFY.Umbraco.ContentStudio.Api;
 
 /// <summary>
-/// Read-only proposal Management API (M3.4). Reuses <see cref="ContentStudioAuthorizationPolicies.ViewProposals"/>
-/// (Content section). Native Browse on the site/document is enforced in the service. No apply/decide endpoints.
+/// Proposal Management API (M3.5). Class-level <see cref="ContentStudioAuthorizationPolicies.ViewProposals"/>;
+/// decision actions add <see cref="ContentStudioAuthorizationPolicies.ReviewProposals"/>. Native Browse/Update
+/// enforced in the service. No apply/publish endpoints.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -66,6 +67,125 @@ public sealed class ContentStudioProposalsController : ManagementApiControllerBa
 
         ProposalView? proposal = await _proposals.GetAuthorizedAsync(id, user, cancellationToken).ConfigureAwait(false);
         return proposal is null ? NotFound() : Ok(proposal);
+    }
+
+    [HttpPost("{id:guid}/items/{itemId:guid}/accept")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ReviewProposals)]
+    [ProducesResponseType(typeof(ProposalView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AcceptItem(
+        Guid id,
+        Guid itemId,
+        [FromBody] ProposalDecisionRequest request,
+        CancellationToken cancellationToken = default) =>
+        await Execute(async user =>
+            Ok(await _proposals.AcceptItemAsync(id, itemId, request.ExpectedRevision, user, cancellationToken)
+                .ConfigureAwait(false))).ConfigureAwait(false);
+
+    [HttpPost("{id:guid}/items/{itemId:guid}/reject")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ReviewProposals)]
+    [ProducesResponseType(typeof(ProposalView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RejectItem(
+        Guid id,
+        Guid itemId,
+        [FromBody] ProposalDecisionRequest request,
+        CancellationToken cancellationToken = default) =>
+        await Execute(async user =>
+            Ok(await _proposals.RejectItemAsync(id, itemId, request.ExpectedRevision, user, cancellationToken)
+                .ConfigureAwait(false))).ConfigureAwait(false);
+
+    [HttpPost("{id:guid}/items/{itemId:guid}/clear")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ReviewProposals)]
+    [ProducesResponseType(typeof(ProposalView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ClearItem(
+        Guid id,
+        Guid itemId,
+        [FromBody] ProposalDecisionRequest request,
+        CancellationToken cancellationToken = default) =>
+        await Execute(async user =>
+            Ok(await _proposals.ClearItemDecisionAsync(id, itemId, request.ExpectedRevision, user, cancellationToken)
+                .ConfigureAwait(false))).ConfigureAwait(false);
+
+    [HttpPost("{id:guid}/accept-all")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ReviewProposals)]
+    [ProducesResponseType(typeof(ProposalView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AcceptAll(
+        Guid id,
+        [FromBody] ProposalDecisionRequest request,
+        CancellationToken cancellationToken = default) =>
+        await Execute(async user =>
+            Ok(await _proposals.AcceptAllEligibleAsync(id, request.ExpectedRevision, user, cancellationToken)
+                .ConfigureAwait(false))).ConfigureAwait(false);
+
+    [HttpPost("{id:guid}/reject")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ReviewProposals)]
+    [ProducesResponseType(typeof(ProposalView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RejectProposal(
+        Guid id,
+        [FromBody] ProposalDecisionRequest request,
+        CancellationToken cancellationToken = default) =>
+        await Execute(async user =>
+            Ok(await _proposals.RejectProposalAsync(id, request.ExpectedRevision, user, cancellationToken)
+                .ConfigureAwait(false))).ConfigureAwait(false);
+
+    [HttpPost("{id:guid}/refresh-stale")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ReviewProposals)]
+    [ProducesResponseType(typeof(ProposalView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RefreshStale(Guid id, CancellationToken cancellationToken = default)
+    {
+        IUser? user = CurrentUser();
+        if (user is null)
+            return Unauthorized();
+
+        ProposalView? proposal = await _proposals.RefreshStaleStateAsync(id, user, cancellationToken).ConfigureAwait(false);
+        return proposal is null ? NotFound() : Ok(proposal);
+    }
+
+    private async Task<IActionResult> Execute(Func<IUser, Task<IActionResult>> action)
+    {
+        IUser? user = CurrentUser();
+        if (user is null)
+            return Unauthorized();
+
+        try
+        {
+            return await action(user).ConfigureAwait(false);
+        }
+        catch (ProposalNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ProposalConcurrencyException ex)
+        {
+            return Conflict(ex.Message);
+        }
+        catch (ProposalStaleException ex)
+        {
+            return Conflict(ex.Message);
+        }
+        catch (ProposalDecisionForbiddenException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+        }
+        catch (ProposalValidationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (ProposalServiceException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     private IUser? CurrentUser() => _security.BackOfficeSecurity?.CurrentUser;

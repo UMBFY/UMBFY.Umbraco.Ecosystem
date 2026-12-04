@@ -14,4 +14,46 @@ public interface IProposalService
         int skip,
         int take,
         CancellationToken cancellationToken = default);
+
+    Task<ProposalView> AcceptItemAsync(
+        Guid proposalId,
+        Guid itemId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default);
+
+    Task<ProposalView> RejectItemAsync(
+        Guid proposalId,
+        Guid itemId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default);
+
+    Task<ProposalView> ClearItemDecisionAsync(
+        Guid proposalId,
+        Guid itemId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default);
+
+    Task<ProposalView> AcceptAllEligibleAsync(
+        Guid proposalId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default);
+
+    Task<ProposalView> RejectProposalAsync(
+        Guid proposalId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Re-checks content version / schema fingerprint / mapping revision and marks the proposal Stale when mismatched.
+    /// Returns the (possibly updated) authorised view.
+    /// </summary>
+    Task<ProposalView?> RefreshStaleStateAsync(
+        Guid proposalId,
+        IUser user,
+        CancellationToken cancellationToken = default);
 }

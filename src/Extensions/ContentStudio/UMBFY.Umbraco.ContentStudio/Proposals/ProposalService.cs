@@ -1,6 +1,12 @@
+using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.Discovery;
+using UMBFY.Umbraco.ContentStudio.Generation;
+using UMBFY.Umbraco.ContentStudio.Health.Models;
+using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Semantics;
 using Umbraco.Cms.Core.Models.Membership;
 
 namespace UMBFY.Umbraco.ContentStudio.Proposals;
@@ -8,12 +14,29 @@ namespace UMBFY.Umbraco.ContentStudio.Proposals;
 public sealed class ProposalService : IProposalService
 {
     private readonly IProposalStore _store;
+    private readonly IGenerationJobStore _jobs;
     private readonly IContentStudioAccessService _access;
+    private readonly IGenerationContentReader _contentReader;
+    private readonly ISchemaDiscoveryService _schema;
+    private readonly ISemanticMappingService _mappings;
+    private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
 
-    public ProposalService(IProposalStore store, IContentStudioAccessService access)
+    public ProposalService(
+        IProposalStore store,
+        IGenerationJobStore jobs,
+        IContentStudioAccessService access,
+        IGenerationContentReader contentReader,
+        ISchemaDiscoveryService schema,
+        ISemanticMappingService mappings,
+        IOptionsMonitor<ContentStudioAiJobsOptions> options)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
         _access = access ?? throw new ArgumentNullException(nameof(access));
+        _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
+        _schema = schema ?? throw new ArgumentNullException(nameof(schema));
+        _mappings = mappings ?? throw new ArgumentNullException(nameof(mappings));
+        _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
     public async Task<ProposalView?> GetAuthorizedAsync(Guid id, IUser user, CancellationToken cancellationToken = default)
@@ -25,8 +48,12 @@ public sealed class ProposalService : IProposalService
         if (!await CanViewAsync(user, proposal, cancellationToken).ConfigureAwait(false))
             return null;
 
+        proposal = await DetectAndMarkStaleIfNeededAsync(proposal, cancellationToken).ConfigureAwait(false)
+            ?? proposal;
+
         IReadOnlyList<ProposalItemDto> items = await _store.ListItemsAsync(id, cancellationToken).ConfigureAwait(false);
-        return ToView(proposal, items);
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        return ToView(proposal, items, job, canDecide: await CanDecideAsync(user, proposal, job, cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<ProposalListView> ListAuthorizedAsync(
@@ -58,7 +85,7 @@ public sealed class ProposalService : IProposalService
         {
             SiteRootKey = siteRootKey,
             ContentKey = contentKey,
-            State = string.IsNullOrWhiteSpace(state) ? ProposalStates.ReadyForReview : state,
+            State = string.IsNullOrWhiteSpace(state) ? null : state,
             Skip = skip,
             Take = take,
         };
@@ -83,24 +110,433 @@ public sealed class ProposalService : IProposalService
                 CreatedUtc = proposal.CreatedUtc,
                 ExpiresUtc = proposal.ExpiresUtc,
                 ItemCount = items.Count,
+                PendingCount = items.Count(i => i.ItemState == ProposalItemStates.Pending),
+                AcceptedCount = items.Count(i => i.ItemState == ProposalItemStates.Accepted),
+                RejectedCount = items.Count(i => i.ItemState == ProposalItemStates.Rejected),
             });
         }
 
         return new ProposalListView
         {
             Items = views,
-            Total = views.Count,
+            Total = result.Total,
             Skip = skip,
             Take = take,
         };
+    }
+
+    public Task<ProposalView> AcceptItemAsync(
+        Guid proposalId,
+        Guid itemId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default) =>
+        DecideItemAsync(proposalId, itemId, expectedRevision, user, ProposalItemStates.Accepted, ProposalAuditActions.ItemAccepted, cancellationToken);
+
+    public Task<ProposalView> RejectItemAsync(
+        Guid proposalId,
+        Guid itemId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default) =>
+        DecideItemAsync(proposalId, itemId, expectedRevision, user, ProposalItemStates.Rejected, ProposalAuditActions.ItemRejected, cancellationToken);
+
+    public async Task<ProposalView> ClearItemDecisionAsync(
+        Guid proposalId,
+        Guid itemId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        (ProposalDto proposal, IReadOnlyList<ProposalItemDto> items, GenerationJobDto? job) =
+            await LoadForDecisionAsync(proposalId, expectedRevision, user, allowStale: false, cancellationToken)
+                .ConfigureAwait(false);
+
+        ProposalItemDto item = items.FirstOrDefault(i => i.Id == itemId)
+            ?? throw new ProposalValidationException("Proposal item was not found.");
+        if (item.ItemState is not (ProposalItemStates.Accepted or ProposalItemStates.Rejected))
+            throw new ProposalValidationException("Only accepted or rejected items can clear a decision.");
+
+        var updated = items.Select(CloneItem).ToList();
+        ProposalItemDto target = updated.Single(i => i.Id == itemId);
+        target.ItemState = ProposalItemStates.Pending;
+        target.Decision = string.Empty;
+        target.DecidedBy = Guid.Empty;
+        target.DecidedUtc = null;
+
+        string newState = DeriveProposalState(updated);
+        return await PersistDecisionsAsync(
+                proposal,
+                updated,
+                job,
+                user,
+                expectedRevision,
+                newState,
+                ProposalAuditActions.ItemCleared,
+                $"item={itemId:N};role={item.Role}",
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<ProposalView> AcceptAllEligibleAsync(
+        Guid proposalId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        (ProposalDto proposal, IReadOnlyList<ProposalItemDto> items, GenerationJobDto? job) =
+            await LoadForDecisionAsync(proposalId, expectedRevision, user, allowStale: false, cancellationToken)
+                .ConfigureAwait(false);
+
+        DateTime now = DateTime.UtcNow;
+        var updated = items.Select(CloneItem).ToList();
+        int accepted = 0;
+        foreach (ProposalItemDto item in updated)
+        {
+            if (item.ItemState is not (ProposalItemStates.Pending or ProposalItemStates.Rejected))
+                continue;
+            if (!string.IsNullOrEmpty(item.UnsupportedReason) || item.ItemState == ProposalItemStates.Unsupported)
+                continue;
+            if (string.IsNullOrWhiteSpace(item.ProposedValue))
+                continue;
+
+            item.ItemState = ProposalItemStates.Accepted;
+            item.Decision = ProposalItemStates.Accepted;
+            item.DecidedBy = user.Key;
+            item.DecidedUtc = now;
+            accepted++;
+        }
+
+        if (accepted == 0)
+            throw new ProposalValidationException("No eligible items can be accepted.");
+
+        string newState = DeriveProposalState(updated);
+        return await PersistDecisionsAsync(
+                proposal,
+                updated,
+                job,
+                user,
+                expectedRevision,
+                newState,
+                ProposalAuditActions.AcceptAll,
+                $"accepted={accepted}",
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<ProposalView> RejectProposalAsync(
+        Guid proposalId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        (ProposalDto proposal, IReadOnlyList<ProposalItemDto> items, GenerationJobDto? job) =
+            await LoadForDecisionAsync(proposalId, expectedRevision, user, allowStale: false, cancellationToken)
+                .ConfigureAwait(false);
+
+        DateTime now = DateTime.UtcNow;
+        var updated = items.Select(CloneItem).ToList();
+        int rejected = 0;
+        foreach (ProposalItemDto item in updated)
+        {
+            if (item.ItemState == ProposalItemStates.Unsupported)
+                continue;
+            if (item.ItemState is ProposalItemStates.Applied or ProposalItemStates.Reverted or ProposalItemStates.RevertConflict)
+                continue;
+
+            item.ItemState = ProposalItemStates.Rejected;
+            item.Decision = ProposalItemStates.Rejected;
+            item.DecidedBy = user.Key;
+            item.DecidedUtc = now;
+            rejected++;
+        }
+
+        string newState = DeriveProposalState(updated);
+        return await PersistDecisionsAsync(
+                proposal,
+                updated,
+                job,
+                user,
+                expectedRevision,
+                newState,
+                ProposalAuditActions.RejectAll,
+                $"rejected={rejected}",
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<ProposalView?> RefreshStaleStateAsync(
+        Guid proposalId,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ProposalDto? proposal = await _store.GetAsync(proposalId, cancellationToken).ConfigureAwait(false);
+        if (proposal is null)
+            return null;
+        if (!await CanViewAsync(user, proposal, cancellationToken).ConfigureAwait(false))
+            return null;
+
+        proposal = await DetectAndMarkStaleIfNeededAsync(proposal, cancellationToken).ConfigureAwait(false)
+            ?? proposal;
+        IReadOnlyList<ProposalItemDto> items = await _store.ListItemsAsync(proposalId, cancellationToken).ConfigureAwait(false);
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        return ToView(proposal, items, job, canDecide: await CanDecideAsync(user, proposal, job, cancellationToken).ConfigureAwait(false));
+    }
+
+    private async Task<ProposalView> DecideItemAsync(
+        Guid proposalId,
+        Guid itemId,
+        int expectedRevision,
+        IUser user,
+        string decisionState,
+        string auditAction,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        (ProposalDto proposal, IReadOnlyList<ProposalItemDto> items, GenerationJobDto? job) =
+            await LoadForDecisionAsync(proposalId, expectedRevision, user, allowStale: false, cancellationToken)
+                .ConfigureAwait(false);
+
+        ProposalItemDto item = items.FirstOrDefault(i => i.Id == itemId)
+            ?? throw new ProposalValidationException("Proposal item was not found.");
+        if (item.ItemState == ProposalItemStates.Unsupported || !string.IsNullOrEmpty(item.UnsupportedReason))
+            throw new ProposalValidationException(item.UnsupportedReason ?? "Unsupported items cannot be decided.");
+        if (item.ItemState is ProposalItemStates.Applied or ProposalItemStates.Reverted or ProposalItemStates.RevertConflict)
+            throw new ProposalValidationException("Applied items cannot be re-decided in this release.");
+        if (decisionState == ProposalItemStates.Accepted && string.IsNullOrWhiteSpace(item.ProposedValue))
+            throw new ProposalValidationException("Items without a proposed value cannot be accepted.");
+
+        DateTime now = DateTime.UtcNow;
+        var updated = items.Select(CloneItem).ToList();
+        ProposalItemDto target = updated.Single(i => i.Id == itemId);
+        target.ItemState = decisionState;
+        target.Decision = decisionState;
+        target.DecidedBy = user.Key;
+        target.DecidedUtc = now;
+
+        string newState = DeriveProposalState(updated);
+        return await PersistDecisionsAsync(
+                proposal,
+                updated,
+                job,
+                user,
+                expectedRevision,
+                newState,
+                auditAction,
+                $"item={itemId:N};role={item.Role};decision={decisionState}",
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<(ProposalDto Proposal, IReadOnlyList<ProposalItemDto> Items, GenerationJobDto? Job)> LoadForDecisionAsync(
+        Guid proposalId,
+        int expectedRevision,
+        IUser user,
+        bool allowStale,
+        CancellationToken cancellationToken)
+    {
+        ProposalDto? proposal = await _store.GetAsync(proposalId, cancellationToken).ConfigureAwait(false);
+        if (proposal is null || !await CanViewAsync(user, proposal, cancellationToken).ConfigureAwait(false))
+            throw new ProposalNotFoundException();
+
+        proposal = await DetectAndMarkStaleIfNeededAsync(proposal, cancellationToken).ConfigureAwait(false)
+            ?? proposal;
+
+        if (proposal.State == ProposalStates.Stale && !allowStale)
+            throw new ProposalStaleException("This proposal is stale because content, schema or mappings changed. Regenerate to review again.");
+        if (!ProposalStates.IsReviewable(proposal.State))
+            throw new ProposalValidationException($"Proposal state '{proposal.State}' does not allow decisions.");
+        if (proposal.Revision != expectedRevision)
+            throw new ProposalConcurrencyException("The proposal was updated by another reviewer. Reload and try again.");
+
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        if (!await CanDecideAsync(user, proposal, job, cancellationToken).ConfigureAwait(false))
+            throw new ProposalDecisionForbiddenException("You do not have permission to record decisions on this proposal.");
+
+        IReadOnlyList<ProposalItemDto> items = await _store.ListItemsAsync(proposalId, cancellationToken).ConfigureAwait(false);
+        return (proposal, items, job);
+    }
+
+    private async Task<ProposalView> PersistDecisionsAsync(
+        ProposalDto proposal,
+        IReadOnlyList<ProposalItemDto> items,
+        GenerationJobDto? job,
+        IUser user,
+        int expectedRevision,
+        string newState,
+        string auditAction,
+        string detail,
+        CancellationToken cancellationToken)
+    {
+        var audit = new GenerationJobAuditDto
+        {
+            Id = Guid.NewGuid(),
+            OccurredUtc = DateTime.UtcNow,
+            ActorKey = user.Key,
+            Action = auditAction,
+            JobId = proposal.JobId,
+            CorrelationId = proposal.CorrelationId,
+            Detail = Truncate(detail, 1024),
+        };
+
+        bool ok = await _store
+            .TryApplyDecisionsAsync(proposal.Id, expectedRevision, newState, items, audit, cancellationToken)
+            .ConfigureAwait(false);
+        if (!ok)
+            throw new ProposalConcurrencyException("The proposal was updated by another reviewer. Reload and try again.");
+
+        ProposalDto? refreshed = await _store.GetAsync(proposal.Id, cancellationToken).ConfigureAwait(false)
+            ?? throw new ProposalNotFoundException();
+        IReadOnlyList<ProposalItemDto> refreshedItems =
+            await _store.ListItemsAsync(proposal.Id, cancellationToken).ConfigureAwait(false);
+        return ToView(
+            refreshed,
+            refreshedItems,
+            job,
+            canDecide: await CanDecideAsync(user, refreshed, job, cancellationToken).ConfigureAwait(false));
+    }
+
+    private async Task<ProposalDto?> DetectAndMarkStaleIfNeededAsync(
+        ProposalDto proposal,
+        CancellationToken cancellationToken)
+    {
+        if (!ProposalStates.IsReviewable(proposal.State))
+            return proposal;
+
+        string? reason = await EvaluateStaleReasonAsync(proposal, cancellationToken).ConfigureAwait(false);
+        if (reason is null)
+            return proposal;
+
+        var audit = new GenerationJobAuditDto
+        {
+            Id = Guid.NewGuid(),
+            OccurredUtc = DateTime.UtcNow,
+            ActorKey = Guid.Empty,
+            Action = ProposalAuditActions.MarkedStale,
+            JobId = proposal.JobId,
+            CorrelationId = proposal.CorrelationId,
+            Detail = Truncate(reason, 1024),
+        };
+
+        bool marked = await _store
+            .TryMarkStaleAsync(proposal.Id, proposal.Revision, audit, cancellationToken)
+            .ConfigureAwait(false);
+        if (!marked)
+            return await _store.GetAsync(proposal.Id, cancellationToken).ConfigureAwait(false);
+
+        return await _store.GetAsync(proposal.Id, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<string?> EvaluateStaleReasonAsync(ProposalDto proposal, CancellationToken cancellationToken)
+    {
+        GenerationContentSnapshot? content = await _contentReader
+            .GetAsync(proposal.ContentKey, NullIfEmpty(proposal.Culture), cancellationToken)
+            .ConfigureAwait(false);
+        if (content is null)
+            return "content-missing";
+
+        if (!string.IsNullOrWhiteSpace(proposal.ContentVersionId)
+            && !string.Equals(proposal.ContentVersionId, content.ContentVersionId, StringComparison.Ordinal))
+        {
+            return "content-version-mismatch";
+        }
+
+        Discovery.Models.SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(proposal.SchemaFingerprint)
+            && !string.Equals(proposal.SchemaFingerprint, snapshot.Fingerprint, StringComparison.Ordinal))
+        {
+            // Fingerprint alone is a cheap signal; confirm mapping revision still matches before marking stale.
+            int currentMappingRevision = await ResolveMappingRevisionAsync(proposal, content, cancellationToken)
+                .ConfigureAwait(false);
+            if (currentMappingRevision != proposal.MappingRevision)
+                return "schema-or-mapping-changed";
+        }
+
+        int mappingRevision = await ResolveMappingRevisionAsync(proposal, content, cancellationToken).ConfigureAwait(false);
+        if (mappingRevision != proposal.MappingRevision)
+            return "mapping-revision-mismatch";
+
+        return null;
+    }
+
+    private async Task<int> ResolveMappingRevisionAsync(
+        ProposalDto proposal,
+        GenerationContentSnapshot content,
+        CancellationToken cancellationToken)
+    {
+        SemanticEffectiveMappingsResponse effective = await _mappings
+            .GetEffectiveAsync(content.ContentTypeKey, proposal.SiteRootKey, NullIfEmpty(proposal.Culture), cancellationToken)
+            .ConfigureAwait(false);
+        return effective.Mappings.Count == 0
+            ? 0
+            : effective.Mappings.Max(m => m.Revision);
     }
 
     private async Task<bool> CanViewAsync(IUser user, ProposalDto proposal, CancellationToken cancellationToken) =>
         await _access.CanBrowseAsync(user, proposal.ContentKey, cancellationToken).ConfigureAwait(false)
         || await _access.CanBrowseAsync(user, proposal.SiteRootKey, cancellationToken).ConfigureAwait(false);
 
-    private static ProposalView ToView(ProposalDto proposal, IReadOnlyList<ProposalItemDto> items) =>
-        new()
+    private async Task<bool> CanDecideAsync(
+        IUser user,
+        ProposalDto proposal,
+        GenerationJobDto? job,
+        CancellationToken cancellationToken)
+    {
+        if (!await _access.CanBrowseAsync(user, proposal.ContentKey, cancellationToken).ConfigureAwait(false))
+            return false;
+
+        // Decisions themselves require Update on the document (layered with ReviewProposals policy).
+        if (!await _access.CanUpdateAsync(user, proposal.ContentKey, cancellationToken).ConfigureAwait(false))
+            return false;
+
+        if (!_options.CurrentValue.RequireFourEyes)
+            return true;
+
+        Guid requester = job?.RequestedByPrincipalKey ?? Guid.Empty;
+        if (requester == Guid.Empty || requester != user.Key)
+            return true;
+
+        // Four-eyes: requester may still decide only when they hold Update (already checked) AND policy allows —
+        // RequireFourEyes=true forbids self-approval of apply-path decisions (accept/reject that would lead to apply).
+        return false;
+    }
+
+    private static string DeriveProposalState(IReadOnlyList<ProposalItemDto> items)
+    {
+        IReadOnlyList<ProposalItemDto> decidable = items
+            .Where(i => i.ItemState is not ProposalItemStates.Unsupported)
+            .ToArray();
+
+        if (decidable.Count == 0)
+            return ProposalStates.Rejected;
+
+        if (decidable.All(i => i.ItemState == ProposalItemStates.Rejected))
+            return ProposalStates.Rejected;
+
+        if (decidable.Any(i => i.ItemState is ProposalItemStates.Accepted or ProposalItemStates.Rejected)
+            && decidable.Any(i => i.ItemState == ProposalItemStates.Pending))
+        {
+            return ProposalStates.PartiallyAccepted;
+        }
+
+        if (decidable.Any(i => i.ItemState == ProposalItemStates.Accepted))
+            return ProposalStates.PartiallyAccepted;
+
+        return ProposalStates.ReadyForReview;
+    }
+
+    private static ProposalView ToView(
+        ProposalDto proposal,
+        IReadOnlyList<ProposalItemDto> items,
+        GenerationJobDto? job,
+        bool canDecide)
+    {
+        bool reviewable = ProposalStates.IsReviewable(proposal.State);
+        return new ProposalView
         {
             Id = proposal.Id,
             JobId = proposal.JobId,
@@ -118,22 +554,99 @@ public sealed class ProposalService : IProposalService
             CorrelationId = proposal.CorrelationId,
             CreatedUtc = proposal.CreatedUtc,
             ExpiresUtc = proposal.ExpiresUtc,
-            Items = items.Select(i => new ProposalItemView
+            RequestedByPrincipalKey = job?.RequestedByPrincipalKey ?? Guid.Empty,
+            StaleReason = proposal.State == ProposalStates.Stale ? "inputs-changed" : null,
+            HealthImpactNotes = BuildHealthImpactNotes(items),
+            Items = items.Select(i =>
             {
-                Id = i.Id,
-                Role = i.Role,
-                PropertyTypeKey = i.PropertyTypeKey,
-                PropertyAlias = i.PropertyAlias,
-                Culture = i.Culture,
-                EditorKind = i.EditorKind,
-                BindingFingerprint = i.BindingFingerprint,
-                BeforeValueHash = i.BeforeValueHash,
-                BeforeValue = i.BeforeValue,
-                ProposedValue = i.ProposedValue,
-                ItemState = i.ItemState,
-                UnsupportedReason = string.IsNullOrEmpty(i.UnsupportedReason) ? null : i.UnsupportedReason,
-                Rationale = string.IsNullOrEmpty(i.Rationale) ? null : i.Rationale,
-                SortOrder = i.SortOrder,
+                bool unsupported = i.ItemState == ProposalItemStates.Unsupported || !string.IsNullOrEmpty(i.UnsupportedReason);
+                bool decidable = reviewable && canDecide && !unsupported
+                    && i.ItemState is ProposalItemStates.Pending or ProposalItemStates.Accepted or ProposalItemStates.Rejected;
+                return new ProposalItemView
+                {
+                    Id = i.Id,
+                    Role = i.Role,
+                    PropertyTypeKey = i.PropertyTypeKey,
+                    PropertyAlias = i.PropertyAlias,
+                    Culture = i.Culture,
+                    EditorKind = i.EditorKind,
+                    BindingFingerprint = i.BindingFingerprint,
+                    BeforeValueHash = i.BeforeValueHash,
+                    BeforeValue = i.BeforeValue,
+                    ProposedValue = i.ProposedValue,
+                    ItemState = i.ItemState,
+                    UnsupportedReason = string.IsNullOrEmpty(i.UnsupportedReason) ? null : i.UnsupportedReason,
+                    Rationale = string.IsNullOrEmpty(i.Rationale) ? null : i.Rationale,
+                    SortOrder = i.SortOrder,
+                    Decision = string.IsNullOrEmpty(i.Decision) ? null : i.Decision,
+                    DecidedBy = i.DecidedBy == Guid.Empty ? null : i.DecidedBy,
+                    DecidedUtc = i.DecidedUtc,
+                    CanAccept = decidable && i.ItemState != ProposalItemStates.Accepted && !string.IsNullOrWhiteSpace(i.ProposedValue),
+                    CanReject = decidable && i.ItemState != ProposalItemStates.Rejected,
+                    CanClear = decidable && i.ItemState is ProposalItemStates.Accepted or ProposalItemStates.Rejected,
+                };
             }).ToArray(),
         };
+    }
+
+    /// <summary>OD-11 Proposed: rule-level notes only — never numeric score deltas.</summary>
+    private static IReadOnlyList<ProposalHealthImpactNote> BuildHealthImpactNotes(IReadOnlyList<ProposalItemDto> items)
+    {
+        var notes = new List<ProposalHealthImpactNote>();
+        foreach (ProposalItemDto item in items.Where(i => i.ItemState is ProposalItemStates.Pending or ProposalItemStates.Accepted))
+        {
+            if (string.IsNullOrWhiteSpace(item.ProposedValue))
+                continue;
+
+            string note = item.Role switch
+            {
+                SemanticRole.SeoTitle => "SEO title: proposed value present (rule-level; no score delta).",
+                SemanticRole.SeoDescription => "SEO description: proposed value present (rule-level; no score delta).",
+                SemanticRole.SocialTitle => "Social title: proposed value present (rule-level; no score delta).",
+                SemanticRole.SocialDescription => "Social description: proposed value present (rule-level; no score delta).",
+                SemanticRole.PageHeading => "Page heading: proposed value present (rule-level; no score delta).",
+                SemanticRole.SupportingHeading => "Supporting heading: proposed value present (rule-level; no score delta).",
+                SemanticRole.MainContent => "Main content: proposed value present (rule-level; no score delta).",
+                _ => $"{item.Role}: proposed value present (rule-level; no score delta).",
+            };
+            notes.Add(new ProposalHealthImpactNote
+            {
+                Role = item.Role,
+                PropertyAlias = item.PropertyAlias,
+                Note = note,
+            });
+        }
+
+        return notes;
+    }
+
+    private static ProposalItemDto CloneItem(ProposalItemDto source) =>
+        new()
+        {
+            Id = source.Id,
+            ProposalId = source.ProposalId,
+            Role = source.Role,
+            PropertyTypeKey = source.PropertyTypeKey,
+            PropertyAlias = source.PropertyAlias,
+            Culture = source.Culture,
+            EditorKind = source.EditorKind,
+            BindingFingerprint = source.BindingFingerprint,
+            BeforeValueHash = source.BeforeValueHash,
+            BeforeValue = source.BeforeValue,
+            ProposedValue = source.ProposedValue,
+            ConstraintsJson = source.ConstraintsJson,
+            Rationale = source.Rationale,
+            ItemState = source.ItemState,
+            UnsupportedReason = source.UnsupportedReason,
+            Decision = source.Decision,
+            DecidedBy = source.DecidedBy,
+            DecidedUtc = source.DecidedUtc,
+            SortOrder = source.SortOrder,
+        };
+
+    private static string? NullIfEmpty(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string Truncate(string value, int max) =>
+        value.Length <= max ? value : value[..max];
 }
