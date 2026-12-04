@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.103.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
+**Package:** `0.104.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
 
 **Start here:** [GETTING-STARTED.md](./GETTING-STARTED.md) (setup checklist and Help) · [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 

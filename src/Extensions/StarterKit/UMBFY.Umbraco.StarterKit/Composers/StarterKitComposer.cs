@@ -227,6 +227,7 @@ public sealed class StarterKitComposer : IComposer
         // Starter sites: one-click complete websites.
         builder.Services.AddSingleton<IStarterSiteCatalog, EmbeddedStarterSiteCatalog>();
         builder.Services.AddScoped<IStarterSiteImporter, StarterSiteImporter>();
+        builder.Services.AddSingleton<IStarterSiteFirstBoot, StarterSiteFirstBoot>();
         builder.Services.AddScoped<SiteBuilder.Provisioning.ISiteProvisioningService, SiteBuilder.Provisioning.SiteProvisioningService>();
         builder.Services.AddScoped<SiteBuilder.Onboarding.IWebsiteSetupStatusService, SiteBuilder.Onboarding.WebsiteSetupStatusService>();
 

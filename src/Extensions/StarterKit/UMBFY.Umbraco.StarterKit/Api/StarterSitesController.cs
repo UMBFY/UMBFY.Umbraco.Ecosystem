@@ -131,11 +131,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     {
         // 0.99: only kits and looks the plan includes can be used to create a site.
         Licensing.UmbfyEntitlements entitlements = _licensing.ForBackoffice(Request.Host.Host);
-        string? locked = !entitlements.Has(Licensing.UmbfyFeatureCatalog.KitKey(model.KitId))
-            ? "This starter site is not included in your plan."
-            : !ThemeAllowed(entitlements, model.ThemeId ?? _catalog.Find(model.KitId)?.DefaultTheme)
-                ? "This look is not included in your plan. Choose another look."
-                : null;
+        string? locked = StarterSiteEntitlements.Locked(entitlements, model.KitId, model.ThemeId ?? _catalog.Find(model.KitId)?.DefaultTheme);
         if (locked is not null)
         {
             return BadRequest(new StarterSiteImportResponse { Success = false, Error = locked });
@@ -275,9 +271,8 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     public async Task<IActionResult> DeleteSubmission(Guid key, CancellationToken cancellationToken) =>
         await _submissions.DeleteAsync(key, cancellationToken).ConfigureAwait(false) ? Ok() : NotFound();
 
-    /// <summary>Looks outside the catalogue (custom themes) are never licensed.</summary>
     private static bool ThemeAllowed(Licensing.UmbfyEntitlements entitlements, string? themeId) =>
-        themeId is null || Licensing.UmbfyFeatureCatalog.Find(themeId) is null || entitlements.Has(themeId);
+        StarterSiteEntitlements.ThemeAllowed(entitlements, themeId);
 
     private bool IsAdmin() =>
         _security.BackOfficeSecurity?.CurrentUser?.IsAdmin() ?? false;
