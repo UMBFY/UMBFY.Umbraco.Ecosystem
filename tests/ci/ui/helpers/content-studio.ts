@@ -61,6 +61,13 @@ export async function openProposalReview(page: Page): Promise<void> {
 }
 
 export async function acceptVisibleProposalItems(page: Page): Promise<void> {
+  const acceptRadios = page.locator(
+    "umbfy-content-studio-proposal-review-modal uui-radio[value='accept'], umbfy-content-studio-proposal-review-modal input[type='radio']",
+  );
+  const radioCount = await acceptRadios.count();
+  for (let i = 0; i < Math.min(radioCount, 5); i++) {
+    await acceptRadios.nth(i).click().catch(() => undefined);
+  }
   const acceptButtons = page.getByRole("button", { name: /^accept$/i });
   const count = await acceptButtons.count();
   for (let i = 0; i < Math.min(count, 5); i++) {

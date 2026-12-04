@@ -301,14 +301,14 @@ export class ContentStudioDashboardElement extends UmbLitElement {
         <p class="tagline">${this.localize.term("contentStudio_tagline")}</p>
       </header>
 
-      <div class="tabs" role="tablist" aria-label=${this.localize.term("contentStudio_title")}>
+      <uui-tab-group class="tabs" aria-label=${this.localize.term("contentStudio_title")}>
         ${this.#tabButton("overview", "contentStudio_tabOverview")}
         ${this.#tabButton("inventory", "contentStudio_tabInventory")}
         ${this.#tabButton("health", "contentStudio_tabHealth")}
         ${this.#tabButton("proposals", "contentStudio_tabProposals")}
         ${this.#tabButton("history", "contentStudio_tabHistory")}
         ${this.#tabButton("schema", "contentStudio_tabSchema")}
-      </div>
+      </uui-tab-group>
 
       ${this.#renderBody()}
       ${this._detailOpen ? this.#renderDetailDialog() : nothing}
@@ -317,12 +317,11 @@ export class ContentStudioDashboardElement extends UmbLitElement {
 
   #tabButton(id: TabId, labelKey: string) {
     const selected = this._tab === id;
-    return html`<uui-button
-      role="tab"
-      look=${selected ? "primary" : "secondary"}
-      aria-selected=${selected ? "true" : "false"}
+    return html`<uui-tab
+      label=${this.localize.term(labelKey)}
+      ?active=${selected}
       @click=${() => this.#selectTab(id)}
-      >${this.localize.term(labelKey)}</uui-button
+      >${this.localize.term(labelKey)}</uui-tab
     >`;
   }
 
@@ -358,22 +357,42 @@ export class ContentStudioDashboardElement extends UmbLitElement {
     return html`
       <uui-box headline=${this.localize.term("contentStudio_tabProposals")}>
         <div class="filters">
-          <label>
-            ${this.localize.term("contentStudio_proposalState")}
-            <select
-              .value=${this._proposalState}
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-proposal-state"
+              >${this.localize.term("contentStudio_proposalState")}</uui-label
+            >
+            <uui-select
+              id="cs-proposal-state"
+              label=${this.localize.term("contentStudio_proposalState")}
+              .options=${[
+                {
+                  name: this.localize.term("contentStudio_proposalStateReady"),
+                  value: "ReadyForReview",
+                  selected: this._proposalState === "ReadyForReview",
+                },
+                {
+                  name: this.localize.term("contentStudio_proposalStatePartial"),
+                  value: "PartiallyAccepted",
+                  selected: this._proposalState === "PartiallyAccepted",
+                },
+                {
+                  name: this.localize.term("contentStudio_proposalStateRejected"),
+                  value: "Rejected",
+                  selected: this._proposalState === "Rejected",
+                },
+                {
+                  name: this.localize.term("contentStudio_proposalStateStale"),
+                  value: "Stale",
+                  selected: this._proposalState === "Stale",
+                },
+              ]}
               @change=${(e: Event) => {
                 this._proposalState = (e.target as HTMLSelectElement).value;
                 this._proposalSkip = 0;
                 void this.#loadActiveTab();
               }}
-            >
-              <option value="ReadyForReview">${this.localize.term("contentStudio_proposalStateReady")}</option>
-              <option value="PartiallyAccepted">${this.localize.term("contentStudio_proposalStatePartial")}</option>
-              <option value="Rejected">${this.localize.term("contentStudio_proposalStateRejected")}</option>
-              <option value="Stale">${this.localize.term("contentStudio_proposalStateStale")}</option>
-            </select>
-          </label>
+            ></uui-select>
+          </uui-form-layout-item>
         </div>
         ${!page?.items.length
           ? html`<p class="empty-inline">${this.localize.term("contentStudio_proposalsEmpty")}</p>`
@@ -432,24 +451,52 @@ export class ContentStudioDashboardElement extends UmbLitElement {
     return html`
       <uui-box headline=${this.localize.term("contentStudio_tabHistory")}>
         <div class="filters">
-          <label>
-            ${this.localize.term("contentStudio_aiStudioJobStatus")}
-            <select
-              .value=${this._jobState}
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-job-state"
+              >${this.localize.term("contentStudio_aiStudioJobStatus")}</uui-label
+            >
+            <uui-select
+              id="cs-job-state"
+              label=${this.localize.term("contentStudio_aiStudioJobStatus")}
+              .options=${[
+                {
+                  name: this.localize.term("contentStudio_inventoryFilterAll"),
+                  value: "",
+                  selected: this._jobState === "",
+                },
+                {
+                  name: this.localize.term("contentStudio_aiStudioJobQueued"),
+                  value: "Queued",
+                  selected: this._jobState === "Queued",
+                },
+                {
+                  name: this.localize.term("contentStudio_aiStudioJobRunning"),
+                  value: "Running",
+                  selected: this._jobState === "Running",
+                },
+                {
+                  name: this.localize.term("contentStudio_aiStudioJobCompleted"),
+                  value: "Completed",
+                  selected: this._jobState === "Completed",
+                },
+                {
+                  name: this.localize.term("contentStudio_aiStudioJobFailed"),
+                  value: "Failed",
+                  selected: this._jobState === "Failed",
+                },
+                {
+                  name: this.localize.term("contentStudio_aiStudioJobCancelled"),
+                  value: "Cancelled",
+                  selected: this._jobState === "Cancelled",
+                },
+              ]}
               @change=${(e: Event) => {
                 this._jobState = (e.target as HTMLSelectElement).value;
                 this._jobSkip = 0;
                 void this.#loadActiveTab();
               }}
-            >
-              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
-              <option value="Queued">Queued</option>
-              <option value="Running">Running</option>
-              <option value="Completed">Completed</option>
-              <option value="Failed">Failed</option>
-              <option value="Cancelled">Cancelled</option>
-            </select>
-          </label>
+            ></uui-select>
+          </uui-form-layout-item>
         </div>
         ${!page?.items.length
           ? html`<p class="empty-inline">${this.localize.term("contentStudio_jobsEmpty")}</p>`
@@ -1073,9 +1120,8 @@ export class ContentStudioDashboardElement extends UmbLitElement {
       }
 
       .tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--uui-size-space-3);
+        display: block;
+        margin-bottom: var(--uui-size-space-2);
       }
 
       .status {

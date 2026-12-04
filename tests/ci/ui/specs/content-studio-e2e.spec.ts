@@ -66,9 +66,13 @@ test.describe("Content Studio E2E", () => {
     if (!existingProposal) {
       await selectOperation(page, "improve");
       // Property checkboxes: click first available mapped property if present.
-      const property = page.locator("umbfy-content-studio-ai-studio input[type='checkbox']").first();
+      const property = page
+        .locator(
+          "umbfy-content-studio-ai-studio uui-checkbox, umbfy-content-studio-ai-studio input[type='checkbox']",
+        )
+        .first();
       if (await property.count()) {
-        await property.check({ force: true }).catch(() => undefined);
+        await property.click({ force: true }).catch(() => undefined);
       }
       await clickGenerate(page);
       // Preflight modal confirm when shown.

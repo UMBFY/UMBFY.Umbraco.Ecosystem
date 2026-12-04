@@ -13,6 +13,16 @@ Pilot E2E unblock for draft apply/revert on Umbraco 18. Not yet published to NuG
 - **Umbraco 18 AI Studio readiness:** `UmbracoGenerationContentReader` resolves documents via `IIdKeyMap` +
   `GetById(int)` so workspace readiness no longer throws `Method not found: IContentService.GetById(Guid)` on channel 18.
 
+## 0.3.11
+
+UI polish for AI Studio / proposal review native UUI. Not yet published to NuGet.
+
+- AI Studio, proposal review, preflight and apply-confirm modals use `uui-box`, `uui-form-layout-item`,
+  `uui-select` / `uui-input` / `uui-textarea` / `uui-checkbox`, `uui-radio-group`, and `uui-tag` so the
+  backoffice matches Umbraco patterns (no raw form controls).
+- Dashboard tab chrome uses `uui-tab-group` / `uui-tab`; proposal and job filters use `uui-select`.
+- Keeps existing behaviour, APIs and localisation keys; adds status/tag labels only where needed.
+
 ## 0.3.10
 
 M3.7B local runtime validation automation + apply bookkeeping reconcile. Not yet published to NuGet.
