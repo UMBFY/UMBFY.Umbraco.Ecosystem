@@ -30,6 +30,9 @@ public sealed class ContentStudioSqlServerSchemaTests : IAsyncLifetime
         typeof(AiConsentDto),
         typeof(AiConnectionAuditDto),
         typeof(AiKeyRingCanaryDto),
+        typeof(GenerationJobDto),
+        typeof(GenerationJobAuditDto),
+        typeof(GenerationUsageDto),
     ];
 
     private SqlConnection? _connection;
@@ -103,6 +106,9 @@ DROP DATABASE [{_databaseName}];";
         Assert.Contains(ContentStudioPersistenceConstants.AiConsentTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.AiConnectionAuditTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.AiKeyRingCanaryTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.JobTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.JobAuditTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.UsageTableName, tables);
     }
 
     [Fact]

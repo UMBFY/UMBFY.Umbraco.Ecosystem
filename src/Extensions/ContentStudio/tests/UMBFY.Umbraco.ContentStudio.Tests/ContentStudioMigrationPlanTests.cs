@@ -11,19 +11,45 @@ namespace UMBFY.Umbraco.ContentStudio.Tests;
 public sealed class ContentStudioMigrationPlanTests
 {
     [Fact]
-    public void Plan_KeepsTheSemanticMappingStep_AndAppendsTheAiConnectionsStep()
+    public void Plan_KeepsPriorSteps_AndAppendsGenerationJobsStep()
     {
         var plan = new ContentStudioPackageMigrationPlan();
 
         string[] states = WalkStates(plan).ToArray();
 
         Assert.Equal(
-            [string.Empty, ContentStudioPackageMigrationPlan.SemanticMappingStep, ContentStudioPackageMigrationPlan.AiConnectionsStep],
+            [
+                string.Empty,
+                ContentStudioPackageMigrationPlan.SemanticMappingStep,
+                ContentStudioPackageMigrationPlan.AiConnectionsStep,
+                ContentStudioPackageMigrationPlan.GenerationJobsStep,
+            ],
             states);
         Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
         Assert.Equal("content-studio-ai-connections-v1", ContentStudioPackageMigrationPlan.AiConnectionsStep);
-        Assert.Equal(ContentStudioPackageMigrationPlan.AiConnectionsStep, plan.FinalState);
-        Assert.Equal("2", ContentStudioPersistenceConstants.SchemaVersion);
+        Assert.Equal("content-studio-generation-jobs-v1", ContentStudioPackageMigrationPlan.GenerationJobsStep);
+        Assert.Equal(ContentStudioPackageMigrationPlan.GenerationJobsStep, plan.FinalState);
+        Assert.Equal("3", ContentStudioPersistenceConstants.SchemaVersion);
+    }
+
+    [Theory]
+    [InlineData(typeof(GenerationJobDto), ContentStudioPersistenceConstants.JobTableName)]
+    [InlineData(typeof(GenerationJobAuditDto), ContentStudioPersistenceConstants.JobAuditTableName)]
+    [InlineData(typeof(GenerationUsageDto), ContentStudioPersistenceConstants.UsageTableName)]
+    public void GenerationJobDtos_MapToPackageOwnedTables(Type dto, string table)
+    {
+        Assert.Equal(table, dto.GetCustomAttribute<TableNameAttribute>()!.Value);
+        Assert.StartsWith("umbfyContentStudio", table, StringComparison.Ordinal);
+        Assert.True(table.Length <= 64);
+    }
+
+    [Fact]
+    public void JobIdempotencyKey_IsUnique_AndUsesNonNullableColumns()
+    {
+        AssertUniqueIndex<GenerationJobDto>("idempotencyKey");
+        Assert.Contains(Columns(typeof(GenerationJobDto)), c => c.Name == "revision");
+        Assert.Contains(Columns(typeof(GenerationJobDto)), c => c.Name == "leaseOwner");
+        Assert.Contains(Columns(typeof(GenerationJobDto)), c => c.Name == "leaseExpiresUtc");
     }
 
     [Theory]

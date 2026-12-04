@@ -60,6 +60,8 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
                     services.AddSingleton<IContentInventoryService, FakeContentInventoryService>();
                     services.AddSingleton<IContentHealthAssessmentService, FakeContentHealthAssessmentService>();
                     services.AddSingleton<IBackOfficeSecurityAccessor, FakeBackOfficeSecurityAccessor>();
+                    // Controllers from the package assembly are discovered; register job deps so the host can construct them.
+                    services.AddSingleton<UMBFY.Umbraco.ContentStudio.Jobs.IGenerationJobService, UnavailableGenerationJobService>();
                     services.AddAuthentication(TestAuthHandler.SchemeName)
                         .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
                     services.AddAuthorization(options =>
@@ -296,6 +298,49 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
                 RecommendedActions = [],
                 ElapsedMilliseconds = 0,
             });
+    }
+
+    private sealed class UnavailableGenerationJobService : UMBFY.Umbraco.ContentStudio.Jobs.IGenerationJobService
+    {
+        public Task<UMBFY.Umbraco.ContentStudio.Jobs.GenerationJobEstimate> EstimateAsync(
+            UMBFY.Umbraco.ContentStudio.Jobs.GenerationJobSubmitRequest request,
+            IUser user,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<UMBFY.Umbraco.ContentStudio.Jobs.GenerationJobView> SubmitAsync(
+            UMBFY.Umbraco.ContentStudio.Jobs.GenerationJobSubmitRequest request,
+            IUser user,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<UMBFY.Umbraco.ContentStudio.Jobs.GenerationJobView?> GetAuthorizedAsync(
+            Guid id,
+            IUser user,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<UMBFY.Umbraco.ContentStudio.Jobs.GenerationJobView?>(null);
+
+        public Task<UMBFY.Umbraco.ContentStudio.Jobs.GenerationJobListView> ListAuthorizedAsync(
+            IUser user,
+            Guid? siteRootKey,
+            Guid? contentKey,
+            string? state,
+            int skip,
+            int take,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new UMBFY.Umbraco.ContentStudio.Jobs.GenerationJobListView
+            {
+                Items = [],
+                Total = 0,
+                Skip = skip,
+                Take = take,
+            });
+
+        public Task<UMBFY.Umbraco.ContentStudio.Jobs.GenerationJobView> CancelAsync(
+            Guid id,
+            IUser user,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeBackOfficeSecurityAccessor : IBackOfficeSecurityAccessor

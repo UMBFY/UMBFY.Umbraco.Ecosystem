@@ -29,6 +29,9 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         typeof(AiConsentDto),
         typeof(AiConnectionAuditDto),
         typeof(AiKeyRingCanaryDto),
+        typeof(GenerationJobDto),
+        typeof(GenerationJobAuditDto),
+        typeof(GenerationUsageDto),
     ];
 
     private readonly SqliteConnection _connection;
@@ -62,11 +65,37 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         Assert.Contains(ContentStudioPersistenceConstants.AiConsentTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.AiConnectionAuditTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.AiKeyRingCanaryTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.JobTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.JobAuditTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.UsageTableName, tables);
 
         string[] indexes = Query("SELECT name FROM sqlite_master WHERE type = 'index'");
         Assert.Contains("IX_umbfyCSAiConnection_name", indexes);
         Assert.Contains("IX_umbfyCSAiConsent_active", indexes);
         Assert.Contains("IX_umbfyCSAiCredential_connection", indexes);
+        Assert.Contains("IX_umbfyCSJob_idempotency", indexes);
+        Assert.Contains("IX_umbfyCSJob_state_lease", indexes);
+        Assert.Contains("IX_umbfyCSJob_expires", indexes);
+    }
+
+    [Fact]
+    public void JobIdempotencyKeys_AreUnique_AndLeaseClaimIsRevisionGuarded()
+    {
+        Insert(Job("idem-a"));
+        Assert.Throws<SqliteException>(() => Insert(Job("idem-a")));
+
+        GenerationJobDto job = Job("idem-b");
+        Insert(job);
+
+        int stale = Execute(
+            $"UPDATE {ContentStudioPersistenceConstants.JobTableName} SET state = 'Running', revision = 3 WHERE id = $id AND state = 'Queued' AND revision = 2",
+            ("$id", Text(job.Id)));
+        int current = Execute(
+            $"UPDATE {ContentStudioPersistenceConstants.JobTableName} SET state = 'Running', leaseOwner = 'w1', revision = 2 WHERE id = $id AND state = 'Queued' AND revision = 1",
+            ("$id", Text(job.Id)));
+
+        Assert.Equal(0, stale);
+        Assert.Equal(1, current);
     }
 
     [Fact]
@@ -178,6 +207,42 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
             PolicyVersion = "content-studio-transmission-consent-v1",
             AcknowledgedUtc = DateTime.UtcNow,
             Revision = 1,
+        };
+
+    private static GenerationJobDto Job(string idempotencyKey) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            State = "Queued",
+            Revision = 1,
+            SiteRootKey = Guid.NewGuid(),
+            ContentKey = Guid.NewGuid(),
+            Culture = string.Empty,
+            Segment = string.Empty,
+            ScopeKind = "Improve",
+            JobType = "generate-fields",
+            RequestedRolesJson = "[]",
+            RequestedByPrincipalKey = Guid.NewGuid(),
+            PermissionSnapshotHash = "hash",
+            ProviderConnectionId = Guid.NewGuid(),
+            ProviderId = "umbfy.test.fake",
+            ModelId = "fake-1",
+            PromptTemplateVersion = "m3.3-fake-v1",
+            ContentVersionId = "v1",
+            SchemaFingerprint = "fp",
+            MappingRevision = 1,
+            IdempotencyKey = idempotencyKey,
+            AttemptCount = 0,
+            MaxAttempts = 3,
+            LeaseOwner = string.Empty,
+            LeaseExpiresUtc = ContentStudioPersistenceConstants.NoLeaseExpiresUtc,
+            CancelRequestedBy = Guid.Empty,
+            EstimatedTokens = 10,
+            UsageEstimated = true,
+            CorrelationId = Guid.NewGuid(),
+            CreatedUtc = DateTime.UtcNow,
+            UpdatedUtc = DateTime.UtcNow,
+            ExpiresUtc = DateTime.UtcNow.AddDays(30),
         };
 
     private void Insert<T>(T dto)

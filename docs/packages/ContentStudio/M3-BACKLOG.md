@@ -36,7 +36,7 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 | M3.2.5 | Ollama provider package | CS-031 | **Deferred** — after OpenAI E2E validated | OD-03 Accepted; owner prioritization deferral |
 | M3.2.6 | Dynamic configuration UI + task routing | CS-031 | **Partial** — Settings connection UI in 0.3.4; generation routing later | M3.2.1, M3.2.2; OD-08 generation verbs Accepted 2026-12-04 |
 | M3.2.7 | Independent packaging + installation QA matrix | New | **In progress (PR A)** — fixtures + fake-HTTP lifecycle; live host owner smoke | M3.2.3 |
-| M3.3 | Durable generation jobs | CS-030 (part) | **Decisions Accepted** — authorised after approval PR merges | OD-01, OD-06, OD-07, OD-08, OD-13 (Accepted 2026-12-04) |
+| M3.3 | Durable generation jobs | CS-030 (part) | **Implemented** on `feature/content-studio-m3-3-generation-jobs-3f00` (0.3.5) — draft PR pending | OD-01, OD-06, OD-07, OD-08, OD-13 (Accepted 2026-12-04) |
 | M3.4 | Structured generation + output validation | CS-032 (part) | **Decisions Accepted** — after M3.3 | OD-01, OD-08, OD-09, OD-10 Accepted; OpenAI provider |
 | M3.5 | Proposal review UI | CS-032 (part) | **Partial gate** — OD-11 still Proposed | OD-01, OD-08, OD-10 Accepted; OD-11 Proposed |
 | M3.6 | Authorised draft application + revert | CS-032 (part), CS-030 (apply/revert/audit) | **Decisions Accepted** — after M3.4/M3.5 | OD-01, OD-07, OD-08, OD-10 (Accepted 2026-12-04) |
@@ -188,8 +188,9 @@ per package** — not a single large provider integration. MA-001 independent (O
 
 ## M3.3 Durable generation jobs
 
-- **Status:** Decisions Accepted (2026-12-04) — implementation authorised after the architecture approval PR merges to
-  `feature/ai-content-automation`. Owner may mark the GitHub issue `Ready`; do not invent Ready from this backlog page.
+- **Status:** Implemented on `feature/content-studio-m3-3-generation-jobs-3f00` (0.3.5); see
+  [VALIDATION-EVIDENCE-M3.3.md](VALIDATION-EVIDENCE-M3.3.md). Decisions Accepted (2026-12-04). Draft PR left to the
+  coordinating agent.
 - **Objective:** Generation requests are persisted as jobs and run by a lease-based background worker that is correct on
   multi-node, cancellable, recoverable, bounded and auditable, with no provider-specific behaviour.
 - **Scope**

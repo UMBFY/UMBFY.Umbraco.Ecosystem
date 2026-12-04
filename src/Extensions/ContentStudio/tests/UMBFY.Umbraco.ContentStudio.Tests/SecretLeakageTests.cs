@@ -3,6 +3,7 @@ using System.Text.Json;
 using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
+using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
 using Xunit;
 
@@ -22,6 +23,10 @@ public sealed class SecretLeakageTests
         [typeof(AiConsentView)],
         [typeof(AiConsentPolicyView)],
         [typeof(AiKeyRingHealth)],
+        [typeof(GenerationJobView)],
+        [typeof(GenerationJobListView)],
+        [typeof(GenerationJobEstimate)],
+        [typeof(GenerationJobSubmitRequest)],
     ];
 
     [Theory]

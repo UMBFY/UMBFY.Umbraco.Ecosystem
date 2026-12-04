@@ -5,14 +5,15 @@ using Umbraco.Cms.Infrastructure.Migrations;
 namespace UMBFY.Umbraco.ContentStudio.Persistence;
 
 /// <summary>
-/// Package-owned tables. Steps are additive and forward-only: semantic mappings, guidance and audit (M3.1), then AI
-/// connections, protected credentials, transmission consent, connection audit and the key-ring canary (M3.2.2).
-/// No job or proposal tables — those belong to later M3 slices.
+/// Package-owned tables. Steps are additive and forward-only: semantic mappings, guidance and audit (M3.1); AI
+/// connections, protected credentials, transmission consent, connection audit and the key-ring canary (M3.2.2);
+/// generation jobs, job audit and usage (M3.3). Proposal tables belong to later M3 slices.
 /// </summary>
 public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
 {
     public const string SemanticMappingStep = "content-studio-semantic-mapping-v1";
     public const string AiConnectionsStep = "content-studio-ai-connections-v1";
+    public const string GenerationJobsStep = "content-studio-generation-jobs-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -23,7 +24,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     {
         From(string.Empty)
             .To<CreateContentStudioSemanticMappingTables>(SemanticMappingStep)
-            .To<CreateContentStudioAiConnectionTables>(AiConnectionsStep);
+            .To<CreateContentStudioAiConnectionTables>(AiConnectionsStep)
+            .To<CreateContentStudioGenerationJobTables>(GenerationJobsStep);
     }
 }
 
@@ -73,6 +75,28 @@ public sealed class CreateContentStudioAiConnectionTables : AsyncMigrationBase
 
         if (!TableExists(ContentStudioPersistenceConstants.AiKeyRingCanaryTableName))
             Create.Table<AiKeyRingCanaryDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateContentStudioGenerationJobTables : AsyncMigrationBase
+{
+    public CreateContentStudioGenerationJobTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(ContentStudioPersistenceConstants.JobTableName))
+            Create.Table<GenerationJobDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.JobAuditTableName))
+            Create.Table<GenerationJobAuditDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.UsageTableName))
+            Create.Table<GenerationUsageDto>().Do();
 
         return Task.CompletedTask;
     }

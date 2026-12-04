@@ -1,0 +1,45 @@
+namespace UMBFY.Umbraco.ContentStudio.Jobs;
+
+/// <summary>Explicit job states (M3-JOBS-PROPOSALS §2). Terminal states are final.</summary>
+public static class GenerationJobStates
+{
+    public const string Queued = "Queued";
+    public const string Running = "Running";
+    public const string Completed = "Completed";
+    public const string Failed = "Failed";
+    public const string Cancelled = "Cancelled";
+
+    public static bool IsTerminal(string state) =>
+        state is Completed or Failed or Cancelled;
+
+    public static bool IsActive(string state) =>
+        state is Queued or Running;
+}
+
+/// <summary>Normalised failure kinds recorded on the job row (scrubbed; never raw provider text).</summary>
+public static class GenerationJobFailureKinds
+{
+    public const string ValidationFailed = "ValidationFailed";
+    public const string BlockedByPolicy = "BlockedByPolicy";
+    public const string Expired = "Expired";
+    public const string PermissionLost = "PermissionLost";
+    public const string SchemaChanged = "SchemaChanged";
+    public const string CredentialRemoved = "CredentialRemoved";
+    public const string WorkerShutdown = "WorkerShutdown";
+    public const string AttemptsExhausted = "AttemptsExhausted";
+    public const string Cancelled = "Cancelled";
+    public const string ExecutorFailed = "ExecutorFailed";
+}
+
+/// <summary>Append-only audit action names for generation jobs.</summary>
+public static class GenerationJobAuditActions
+{
+    public const string JobRequested = "job.requested";
+    public const string JobStarted = "job.started";
+    public const string JobCompleted = "job.completed";
+    public const string JobFailed = "job.failed";
+    public const string JobCancelled = "job.cancelled";
+    public const string JobLeaseRecovered = "job.lease-recovered";
+    public const string JobLeaseLost = "job.lease-lost";
+    public const string RetentionPurged = "retention.purged";
+}

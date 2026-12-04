@@ -31,8 +31,15 @@ public sealed class ContentStudioSecurityTests
         typeof(ContentStudioAiConnectionAuditController),
     ];
 
+    private static readonly HashSet<Type> GenerationJobControllers =
+    [
+        typeof(ContentStudioGenerationJobsController),
+    ];
+
     private static readonly Type[] ReadOnlyControllers = Controllers
-        .Where(c => !MappingControllers.Contains(c) && !ConnectionControllers.Contains(c))
+        .Where(c => !MappingControllers.Contains(c)
+            && !ConnectionControllers.Contains(c)
+            && !GenerationJobControllers.Contains(c))
         .ToArray();
 
     private static readonly string[] SettingsPolicies =
@@ -46,6 +53,14 @@ public sealed class ContentStudioSecurityTests
         ContentStudioAuthorizationPolicies.ViewConnectionAudit,
     ];
 
+    private static readonly string[] GenerationPolicies =
+    [
+        ContentStudioAuthorizationPolicies.GenerateContent,
+        ContentStudioAuthorizationPolicies.CreateGenerationJobs,
+        ContentStudioAuthorizationPolicies.CancelGenerationJobs,
+        ContentStudioAuthorizationPolicies.ViewGenerationJobs,
+    ];
+
     [Fact]
     public void ReadPolicy_IsUmbracosContentSectionPolicy()
     {
@@ -56,8 +71,18 @@ public sealed class ContentStudioSecurityTests
     public void ManagePolicies_AreUmbracosSettingsSectionPolicy()
     {
         Assert.All(SettingsPolicies, p => Assert.Equal(AuthorizationPolicies.SectionAccessSettings, p));
+    }
+
+    [Fact]
+    public void GenerationPolicies_AreUmbracosContentSectionPolicy()
+    {
+        Assert.All(GenerationPolicies, p => Assert.Equal(AuthorizationPolicies.SectionAccessContent, p));
         Assert.Equal(
-            [ContentStudioAuthorizationPolicies.Read, .. SettingsPolicies],
+            [
+                ContentStudioAuthorizationPolicies.Read,
+                .. SettingsPolicies,
+                .. GenerationPolicies,
+            ],
             ContentStudioAuthorizationPolicies.All);
     }
 
@@ -161,6 +186,16 @@ public sealed class ContentStudioSecurityTests
         Assert.Equal([ContentStudioAuthorizationPolicies.ViewConnectionAudit], Policies(controller));
         foreach (MethodInfo action in Actions(controller))
             Assert.Equal(["GET"], Verbs(action));
+    }
+
+    [Fact]
+    public void GenerationJobsController_RequiresViewJobs_WithCreateCancelAndGenerateActions()
+    {
+        Type controller = typeof(ContentStudioGenerationJobsController);
+        Assert.Equal([ContentStudioAuthorizationPolicies.ViewGenerationJobs], Policies(controller));
+        Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Submit")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.GenerateContent, Policies(Action(controller, "Estimate")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.CancelGenerationJobs, Policies(Action(controller, "Cancel")));
     }
 
     [Fact]
