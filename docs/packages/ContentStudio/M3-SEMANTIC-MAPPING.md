@@ -1,8 +1,9 @@
-# ContentStudio M3: persistent semantic mapping (proposed)
+# ContentStudio M3: persistent semantic mapping
 
-> **Status: Proposed, owner-gated.** Design only. [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md)
-> is still **Proposed**. Nothing here is implemented; no table, migration, endpoint or Shared contract is added by
-> this document. Decisions are tracked in [OWNER-DECISIONS.md](OWNER-DECISIONS.md) (OD-09 in particular). Part of the
+> **Status: Design Accepted for OD-09 (2026-12-04).** This document remains the design reference. Mapping persistence
+> implementation is milestone work (M3.1 / write-capable generation gates), not this file.
+> [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is **Accepted** with ADR-0019.
+> Decisions: [OWNER-DECISIONS.md](OWNER-DECISIONS.md) (OD-09 Accepted). Part of the
 > [M3 architecture](M3-ARCHITECTURE.md).
 
 ## 1. Why this exists

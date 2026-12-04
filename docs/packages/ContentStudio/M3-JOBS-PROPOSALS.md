@@ -1,9 +1,11 @@
-# ContentStudio M3: generation jobs and proposals (proposed)
+# ContentStudio M3: generation jobs and proposals
 
-> **Status: Proposed, owner-gated.** Design only. [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md)
-> is still **Proposed**. No table, migration, worker or endpoint is implemented by this document. Persistence and
-> retention are OD-06, OD-07 and OD-13 in [OWNER-DECISIONS.md](OWNER-DECISIONS.md). Part of the
-> [M3 architecture](M3-ARCHITECTURE.md). Extends [ARCHITECTURE.md](ARCHITECTURE.md) sections 4 and 6.
+> **Status: Design Accepted for OD-06 / OD-07 / OD-08 / OD-10 / OD-13 (2026-12-04).** This document remains the design
+> reference; tables, migrations, workers and endpoints are implemented in milestone PRs (M3.3+), not by this file.
+> [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is **Accepted** with ADR-0019.
+> Persistence, retention, permissions verbs, draft-only apply and lease-based workers are Accepted in
+> [OWNER-DECISIONS.md](OWNER-DECISIONS.md). Part of the [M3 architecture](M3-ARCHITECTURE.md). Extends
+> [ARCHITECTURE.md](ARCHITECTURE.md) sections 4 and 6.
 
 ## 1. Two state machines, never merged
 
@@ -298,9 +300,9 @@ re-check of 3 and 4 rather than automatic staleness, to avoid false positives fr
 
 ## 10. Retention
 
-Proposed defaults (all configurable; **owner approval required** before implementation, OD-07):
+**Accepted defaults** (2026-12-04, OD-07). Configurable by administrators within documented safe limits:
 
-| Data | Proposed retention | Reason |
+| Data | Accepted retention | Reason |
 | --- | --- | --- |
 | Terminal jobs (`Completed`/`Failed`/`Cancelled`) | 30 days | Operational history |
 | `Rejected` and `Stale` proposals (including values) | 30 days | Short; contains customer content |
@@ -308,7 +310,7 @@ Proposed defaults (all configurable; **owner approval required** before implemen
 | Before/after **values** | Purged at the end of the revert window; hashes retained | Customer content minimisation |
 | Audit rows (ids, actors, times, outcomes; no content) | 12 months | Accountability |
 | Usage ledger | 13 months aggregated, per-attempt rows shorter | Cost reporting |
-| Prompts / raw provider output | Not stored by default | Minimisation |
+| Raw prompts / raw provider responses | **Not retained** | Minimisation |
 
 Mechanics: an expiry timestamp on each row; a sweep job (also lease-coordinated) deletes in bounded batches; purge
 writes its own audit entry (counts, not content); a manual "purge all content stored by Content Studio" administrator
@@ -374,10 +376,19 @@ plan's state is recorded by Umbraco so each step runs once. The strategy therefo
 Implementing any table, migration, worker, endpoint or UI; bulk and multi-page jobs (M7); Block Grid proposals
 (M4); media proposals (M5); creating new documents; publishing; scheduling.
 
-## 16. Open questions for the owner
+## 16. Resolved by owner approval (2026-12-04) and remaining open questions
+
+**Resolved**
+
+1. Retention defaults Accepted (section 10); raw prompts and raw provider responses are **not** retained (OD-07).
+2. Worker policy Accepted: lease-based hosted workers on deployment-enabled nodes; multi-node SQL Server; single-node
+   SQLite; no Redis/Hangfire/RabbitMQ/mandatory cloud (OD-13).
+3. Content application Accepted: draft-only on existing documents; conflict-aware per-property revert; never auto-
+   publish (OD-10). Inline edit of proposed values before accept remains an implementation detail for M3.5 UX.
+4. Four-eyes: configurable; self-approval only when the user holds both required permissions **and** the deployment
+   policy permits it (OD-08).
+
+**Still open (does not block M3.3)**
 
 1. Confirm the interpretations in section 3 (internal `Draft`, revert as an apply record, regeneration supersedes).
-2. Retention defaults and whether prompts may ever be stored (OD-07).
-3. Worker node policy: any node with a lease, or backoffice nodes only (OD-13).
-4. Whether reviewers may edit a proposed value before accepting (OD-10).
-5. Whether four-eyes (requester cannot apply) is a default, an option or out of scope (OD-08).
+2. Exact M3.5 UX for inline edit of a proposed value before accepting.
