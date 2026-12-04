@@ -135,9 +135,13 @@ internal sealed class StaticOptionsMonitor<T>(T value) : IOptionsMonitor<T>
 internal sealed class FakeAccessService : IContentStudioAccessService
 {
     public HashSet<Guid> DeniedSites { get; } = [];
+    public HashSet<Guid> DeniedUpdate { get; } = [];
 
     public ContentAccessScope GetScope(IUser user) => ContentAccessScope.All;
 
     public Task<bool> CanBrowseAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default) =>
         Task.FromResult(!DeniedSites.Contains(contentKey));
+
+    public Task<bool> CanUpdateAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default) =>
+        Task.FromResult(!DeniedSites.Contains(contentKey) && !DeniedUpdate.Contains(contentKey));
 }

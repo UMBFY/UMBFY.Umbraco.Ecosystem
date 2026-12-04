@@ -13,6 +13,7 @@ using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
 using UMBFY.Umbraco.ContentStudio.HubRegistration;
 using UMBFY.Umbraco.ContentStudio.Inventory;
+using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Semantics;
 using UMBFY.Umbraco.Shared.DependencyInjection;
@@ -61,5 +62,14 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IAiConnectionService, AiConnectionService>();
         builder.Services.TryAddSingleton<IAiConnectionAuditService, AiConnectionAuditService>();
         builder.Services.AddContentStudioAiEgress();
+
+        // Durable generation jobs (M3.3): package-owned store, deferred executor, lease-based hosted worker.
+        // No concrete OpenAI package reference; no authored-content transmission; no production fake executor.
+        // Completed requires a validated proposal id (wired in M3.4).
+        builder.Services.AddOptions<ContentStudioAiJobsOptions>().BindConfiguration(ContentStudioAiJobsOptions.SectionName);
+        builder.Services.TryAddSingleton<IGenerationJobStore, NPocoGenerationJobStore>();
+        builder.Services.TryAddSingleton<IGenerationJobService, GenerationJobService>();
+        builder.Services.TryAddSingleton<IGenerationJobExecutor, DeferredGenerationJobExecutor>();
+        builder.Services.AddHostedService<GenerationJobWorker>();
     }
 }

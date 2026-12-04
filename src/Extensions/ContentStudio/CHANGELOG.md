@@ -2,9 +2,25 @@
 
 ## Unreleased
 
-- OpenAI E2E PR A: representative kit-independent website fixtures and OpenAI connection-lifecycle validation tests
-  (fake HTTP). Delivery plan prioritizes OpenAI before other providers; generation jobs remain gated on OD-06/07/13.
-  See `docs/packages/ContentStudio/VALIDATION-EVIDENCE-OPENAI-E2E-PR-A.md`.
+## 0.3.5
+
+Durable AI generation jobs (M3.3). Not yet published to NuGet. OD-06, OD-07, OD-08 (generation verbs), OD-09, OD-10 and
+OD-13 were Accepted on 2026-12-04; see `docs/packages/ContentStudio/OWNER-DECISIONS.md` and
+`docs/packages/ContentStudio/VALIDATION-EVIDENCE-M3.3.md`.
+
+- New package migration step `content-studio-generation-jobs-v1` (additive after AI connections): job, job-audit and
+  usage tables. Persistence schema version `3`.
+- Lease-based hosted worker with atomic claim (affected-row count), heartbeat, expired-lease recovery, cancel,
+  bounded retention sweep (terminal jobs, 30 days default) and graceful shutdown. No Redis/Hangfire/RabbitMQ.
+- Management API `umbfy/content-studio/ai/jobs` for estimate, submit (idempotent), get, list and cancel. Structured
+  DTOs only; no credentials, prompts or raw provider responses.
+- Content-section policies for GenerateContent / CreateGenerationJobs / CancelGenerationJobs / ViewGenerationJobs,
+  layered with native Browse/Update on the target site and document.
+- Production registers a deferred executor (fails closed with `GenerationPipelineDeferred`). Jobs are not marked
+  `Completed` unless a validated proposal id is present (proposal persistence lands in M3.4). Test-only fake
+  executors are not registered in production DI. No authored-content transmission and no content writes in M3.3.
+- Configuration under `UMBFY:ContentStudio:Ai:Jobs` (Enabled, WorkerEnabled, poll/lease/attempt/cap/retention limits).
+- Architecture approvals recorded in #396 (OD-06/07/08/09/10/13).
 
 ## 0.3.4
 

@@ -8,6 +8,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Composers;
+using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
 using UMBFY.Umbraco.ContentStudio.HubRegistration;
@@ -111,13 +112,36 @@ public sealed class ContentStudioComposerTests
     }
 
     [Fact]
-    public void Compose_RegistersNoBackgroundWorkOrNotificationHandlers()
+    public void Compose_RegistersGenerationJobServicesAndHostedWorker_WithoutNotificationHandlers()
     {
-        ServiceCollection services = Compose();
+        ServiceCollection services = Compose(times: 2);
 
-        Assert.DoesNotContain(services, d => d.ServiceType.Name.Contains("HostedService", StringComparison.Ordinal));
+        Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobStore));
+        Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobService));
+        ServiceDescriptor executor = Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobExecutor));
+        Assert.Equal(typeof(DeferredGenerationJobExecutor), executor.ImplementationType);
+        Assert.DoesNotContain(services, d =>
+            d.ImplementationType?.Name.Contains("FakeGeneration", StringComparison.Ordinal) == true);
+        Assert.Contains(services, d =>
+            d.ImplementationType == typeof(GenerationJobWorker)
+            || d.ServiceType == typeof(GenerationJobWorker));
         Assert.DoesNotContain(services, d => d.ServiceType.Name.Contains("NotificationHandler", StringComparison.Ordinal));
         Assert.DoesNotContain(services, d => d.ServiceType.Name.Contains("RecurringBackgroundJob", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Compose_BindsSafeJobOptionDefaults()
+    {
+        ServiceCollection services = Compose();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        ContentStudioAiJobsOptions options = provider.GetRequiredService<IOptions<ContentStudioAiJobsOptions>>().Value;
+
+        Assert.True(options.Enabled);
+        Assert.True(options.WorkerEnabled);
+        Assert.Equal(30, options.RetentionDaysTerminalJobs);
+        Assert.Equal(3, options.MaxAttempts);
     }
 
     private static ServiceCollection Compose(int times = 1)

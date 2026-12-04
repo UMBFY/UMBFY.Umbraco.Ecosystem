@@ -4,9 +4,10 @@ public static class ContentStudioPersistenceConstants
 {
     /// <summary>
     /// Package schema generation. <c>1</c> = semantic mapping tables (M3.1); <c>2</c> = AI connection, credential,
-    /// consent, connection audit and key-ring canary tables (M3.2.2).
+    /// consent, connection audit and key-ring canary tables (M3.2.2); <c>3</c> = generation job, job audit and usage
+    /// tables (M3.3).
     /// </summary>
-    public const string SchemaVersion = "2";
+    public const string SchemaVersion = "3";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";
@@ -17,6 +18,10 @@ public static class ContentStudioPersistenceConstants
     public const string AiConsentTableName = "umbfyContentStudioAiConsent";
     public const string AiConnectionAuditTableName = "umbfyContentStudioAiConnectionAudit";
     public const string AiKeyRingCanaryTableName = "umbfyContentStudioAiKeyRingCanary";
+
+    public const string JobTableName = "umbfyContentStudioJob";
+    public const string JobAuditTableName = "umbfyContentStudioJobAudit";
+    public const string UsageTableName = "umbfyContentStudioUsage";
 
     /// <summary>Empty string sentinel for "all cultures" so unique indexes behave identically on SQL Server and SQLite.</summary>
     public const string AllCulturesSentinel = "";
@@ -33,6 +38,15 @@ public static class ContentStudioPersistenceConstants
     /// </summary>
     public static readonly Guid ActiveConsentSlot = Guid.Empty;
 
+    /// <summary>
+    /// Sentinel for <c>leaseExpiresUtc</c> when no worker holds the lease. Far past so worker scans never treat an
+    /// idle row as expired-running work.
+    /// </summary>
+    public static readonly DateTime NoLeaseExpiresUtc = DateTime.SpecifyKind(new DateTime(2000, 1, 1), DateTimeKind.Utc);
+
     /// <summary>Guidance length cap (customer text that may later be sent to a provider).</summary>
     public const int MaxGuidanceLength = 4000;
+
+    /// <summary>Scrubbed failure message length cap.</summary>
+    public const int MaxFailureMessageLength = 1024;
 }

@@ -57,7 +57,18 @@ public sealed class ContentStudioAccessService : IContentStudioAccessService
         return ContentAccessScope.FromStartNodePaths(paths);
     }
 
-    public async Task<bool> CanBrowseAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default)
+    public Task<bool> CanBrowseAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default) =>
+        AuthorizeAsync(user, contentKey, ActionBrowse.ActionLetter, "browse", cancellationToken);
+
+    public Task<bool> CanUpdateAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default) =>
+        AuthorizeAsync(user, contentKey, ActionUpdate.ActionLetter, "update", cancellationToken);
+
+    private async Task<bool> AuthorizeAsync(
+        IUser user,
+        Guid contentKey,
+        string actionLetter,
+        string actionLabel,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
         cancellationToken.ThrowIfCancellationRequested();
@@ -69,13 +80,13 @@ public sealed class ContentStudioAccessService : IContentStudioAccessService
         try
         {
             ContentAuthorizationStatus status = await _contentPermissions
-                .AuthorizeAccessAsync(user, contentKey, ActionBrowse.ActionLetter)
+                .AuthorizeAccessAsync(user, contentKey, actionLetter)
                 .ConfigureAwait(false);
             return status == ContentAuthorizationStatus.Success;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Content Studio browse authorization failed for content {ContentKey}", contentKey);
+            _logger.LogWarning(ex, "Content Studio {Action} authorization failed for content {ContentKey}", actionLabel, contentKey);
             return false;
         }
     }

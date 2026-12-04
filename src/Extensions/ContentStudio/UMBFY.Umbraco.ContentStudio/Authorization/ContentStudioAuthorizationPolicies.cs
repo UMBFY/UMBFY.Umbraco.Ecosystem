@@ -8,11 +8,10 @@ namespace UMBFY.Umbraco.ContentStudio.Authorization;
 /// rather than becoming reachable by any back-office user.
 /// </summary>
 /// <remarks>
-/// OD-08 (M3.2.2 portion) Accepted 2026-12-04: every manage verb has its own named policy so a later release can bind
-/// them to granular Umbraco permissions without touching controllers. In this release all manage policies bind to
-/// Umbraco's <see cref="AuthorizationPolicies.SectionAccessSettings"/> (administrator-oriented by default), distinct from
-/// the Content-section read access used by inventory and health. Native node permissions are layered on top in the
-/// controllers when a request names a site root.
+/// OD-08 Accepted 2026-12-04: every manage/generate verb has its own named policy so a later release can bind them to
+/// granular Umbraco permissions without touching controllers. Manage policies bind to
+/// <see cref="AuthorizationPolicies.SectionAccessSettings"/>; generation job verbs bind to
+/// <see cref="AuthorizationPolicies.SectionAccessContent"/> (layered with native Browse/Update on the target node).
 /// </remarks>
 public static class ContentStudioAuthorizationPolicies
 {
@@ -43,6 +42,18 @@ public static class ContentStudioAuthorizationPolicies
     /// <summary>Read the connection, credential and consent audit trail.</summary>
     public const string ViewConnectionAudit = AuthorizationPolicies.SectionAccessSettings;
 
+    /// <summary>Generate content (pre-flight estimate). Content section; native Update on the document is also required.</summary>
+    public const string GenerateContent = AuthorizationPolicies.SectionAccessContent;
+
+    /// <summary>Create / enqueue generation jobs. Content section; native Update on the document is also required.</summary>
+    public const string CreateGenerationJobs = AuthorizationPolicies.SectionAccessContent;
+
+    /// <summary>Cancel generation jobs the caller is authorised to see.</summary>
+    public const string CancelGenerationJobs = AuthorizationPolicies.SectionAccessContent;
+
+    /// <summary>View authorised generation jobs and history (scoped; no cross-site leakage).</summary>
+    public const string ViewGenerationJobs = AuthorizationPolicies.SectionAccessContent;
+
     /// <summary>All policies a Content Studio controller may declare.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
@@ -54,5 +65,9 @@ public static class ContentStudioAuthorizationPolicies
         ManageConsent,
         TestConnections,
         ViewConnectionAudit,
+        GenerateContent,
+        CreateGenerationJobs,
+        CancelGenerationJobs,
+        ViewGenerationJobs,
     ];
 }

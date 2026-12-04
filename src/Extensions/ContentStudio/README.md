@@ -4,9 +4,9 @@ Content Studio is a schema-aware content intelligence workspace for Umbraco 17 a
 
 Content Studio provides schema and property editor discovery, Block Grid / Block List configuration, a
 permission-scoped content inventory, a provisional health score with findings and remediation for each page, persistent
-semantic mappings, and (from 0.3.4) secure configuration of AI provider connections. Content Studio does not change,
-publish or delete any content or media, and **no authored content is sent to any AI provider** in this release.
-AI drafting arrives later.
+semantic mappings, (from 0.3.4) secure configuration of AI provider connections, and (from 0.3.5) durable AI generation
+jobs with a lease-based background worker. Content Studio does not change, publish or delete any content or media, and
+**no authored content is sent to any AI provider** in this release. Schema-driven drafting arrives in a later milestone.
 
 > Health scores are **provisional** (policy `content-health-v1-provisional`). They assess configured content and
 > editorial metadata, not rendered pages, and make no search-ranking or accessibility-compliance claims. See
@@ -26,8 +26,9 @@ dotnet add package UMBFY.Umbraco.ContentStudio
 ```
 
 Build and run the site. Content Studio's package migration creates its own tables (semantic mappings since 0.3.2;
-AI connections, credentials, consent, connection audit and key-ring canary since 0.3.4). Nothing else needs to be
-configured unless you want to store AI provider credentials (see below).
+AI connections, credentials, consent, connection audit and key-ring canary since 0.3.4; generation jobs, job audit and
+usage since 0.3.5). Nothing else needs to be configured unless you want to store AI provider credentials or enable the
+generation worker (see below).
 
 ## What you get in 0.3.0
 
@@ -95,7 +96,19 @@ Configuration (`appsettings.json`):
         "AllowLocalOllamaEndpoints": false,
         "MaxResponseBytes": 2000000,
         "RequestTimeoutSeconds": 30,
-        "ConnectionAuditRetentionDays": 365
+        "ConnectionAuditRetentionDays": 365,
+        "Jobs": {
+          "Enabled": true,
+          "WorkerEnabled": true,
+          "PollIntervalSeconds": 5,
+          "MaxConcurrentJobs": 2,
+          "LeaseDurationSeconds": 120,
+          "MaxAttempts": 3,
+          "MaxQueuedJobs": 100,
+          "MaxRunningJobs": 10,
+          "RetentionDaysTerminalJobs": 30,
+          "RequestTimeoutSeconds": 60
+        }
       }
     }
   }
@@ -106,6 +119,10 @@ Allowlist entries are a host (`api.provider.example`), a subdomain wildcard (`*.
 (`gateway.example:8443`, `[::1]:11434`). An entry without a port matches only the scheme's default port. An empty
 allowlist blocks all outbound calls.
 
+Set `Jobs:WorkerEnabled` to `false` on front-end-only nodes. SQLite deployments are single-node only for job claiming.
+Terminal jobs are retained for `RetentionDaysTerminalJobs` (default 30); active jobs are never swept. Raw prompts and
+provider responses are not stored.
+
 Management API (Settings section access; site-scoped rows also need Browse permission on the site root):
 
 - `GET|POST /umbraco/management/api/v1/umbfy/content-studio/ai/connections`, `GET|PUT|DELETE …/ai/connections/{id}`,
@@ -114,6 +131,18 @@ Management API (Settings section access; site-scoped rows also need Browse permi
 - `POST …/ai/connections/{id}/test`, `POST …/ai/connections/{id}/models` (test policy; no content is sent)
 - `GET …/ai/consent/policy`, `GET|POST …/ai/consent`, `POST …/ai/consent/{id}/revoke`
 - `GET …/ai/connections/audit`
+
+Generation jobs Management API (Content section access; native Browse/Update on the site/document also required):
+
+- `GET /umbraco/management/api/v1/umbfy/content-studio/ai/jobs`
+- `GET …/ai/jobs/{id}`
+- `POST …/ai/jobs/estimate`
+- `POST …/ai/jobs` (idempotent submit; no provider call in the request)
+- `POST …/ai/jobs/{id}/cancel`
+
+No jobs endpoint writes Umbraco content. Production registers a deferred executor in 0.3.5 (jobs fail closed with
+`GenerationPipelineDeferred` until M3.4). A job is marked `Completed` only when a validated proposal id is present.
+Test-only fake executors are not registered in production DI. No authored content is transmitted in this release.
 
 **For provider package authors:** make outbound calls through the core egress client so every policy above applies:
 
