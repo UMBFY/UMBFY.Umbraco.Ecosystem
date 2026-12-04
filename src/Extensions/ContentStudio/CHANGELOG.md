@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.3
+
+M3.2.2 architecture gate + authentication contract prep. Not yet published to NuGet.
+
+- Depends on `UMBFY.Umbraco.ContentStudio.AI.Abstractions` **0.2.0** (typed credential materials; reserved OAuth/enterprise
+  auth modes; discovery API advertises only implemented connection-configuration modes).
+- **Does not** add credential storage, consent persistence, egress or connection Settings CRUD — blocked until OD-01,
+  OD-04, OD-05 and OD-08 are Accepted (see `docs/packages/ContentStudio/M3-2-2-GATE.md`).
+- Combined #390 + #391 regression: discovery, semantic mapping and health remain available with zero providers.
+
 ## 0.3.2
 
 Persistent semantic mapping foundation (M3.1). Not yet published to NuGet.

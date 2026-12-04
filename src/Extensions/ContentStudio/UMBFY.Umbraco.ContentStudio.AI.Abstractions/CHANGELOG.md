@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+- Expand `AiAuthenticationMode` for OAuth PKCE, device authorization, Managed Identity, WIF, service account and
+  trusted local endpoints (append-only).
+- Add typed `AiCredentialMaterial` hierarchy and redacted `ToString` overrides so connections are not permanently
+  limited to a single API-key string.
+- `AiResolvedConnection` accepts optional `CredentialMaterial` and redacts secrets in `ToString`.
+- `AiImplementedAuthenticationModes` lists modes safe to advertise in Settings until OAuth/enterprise flows ship.
+- Contract version `1.1` (major still 1).
+
 ## 0.1.0
 
 - Initial portable contracts: provider identity, descriptors, capabilities, configuration fields, model descriptors,

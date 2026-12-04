@@ -109,7 +109,9 @@ foundation/adapter PR per package** — not a single large provider integration.
 
 ## M3.2.2 Secure provider connection configuration
 
-- **Status:** Needs decision
+- **Status:** **Blocked** — OD-01, OD-04, OD-05, OD-08 still Proposed. Contract prep + combined regression landed on
+  `task/content-studio-m3-2-2-ai-connections` / see [M3-2-2-GATE.md](M3-2-2-GATE.md). Resume full implementation only
+  after those decisions are Accepted.
 - **Objective:** Core stores connections/credentials with Data Protection, consent and SSRF-safe egress; providers
   never own credential DBs.
 - **Scope:** Core migrations for connections/credentials/consent; write-only APIs; key-ring canary; egress gate;

@@ -38,14 +38,24 @@ public sealed record AiModelDescriptor(
     string DisplayName,
     IReadOnlyList<string> CapabilityTags);
 
-/// <summary>Non-secret connection settings passed into provider calls. Secrets are injected separately by core.</summary>
+/// <summary>
+/// Non-secret connection settings plus in-memory credential material for a single provider call.
+/// Prefer <see cref="CredentialMaterial"/>; <see cref="Credential"/> remains for API-key string callers.
+/// Core injects secrets; providers must never persist or log them. <see cref="ToString"/> is redacted.
+/// </summary>
 public sealed record AiResolvedConnection(
     string ConnectionId,
     string ProviderId,
     string? Endpoint,
     string? ModelId,
     IReadOnlyDictionary<string, string> Settings,
-    string? Credential);
+    string? Credential,
+    AiCredentialMaterial? CredentialMaterial = null)
+{
+    /// <inheritdoc />
+    public override string ToString() =>
+        $"AiResolvedConnection(ConnectionId={ConnectionId}, ProviderId={ProviderId}, ModelId={ModelId}, Credential=redacted)";
+}
 
 public sealed record AiProviderHealthResult(
     bool Healthy,
