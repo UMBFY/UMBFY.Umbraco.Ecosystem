@@ -447,6 +447,78 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
     `;
   }
 
+  #renderPropertyPicker() {
+    const items = this._plan?.items ?? [];
+    const selectedCount = items.filter((i) => this._selectedRoles.includes(i.role)).length;
+    return html`
+      <div class="props-header">
+        <p class="props-hint">${this.localize.term("contentStudio_aiStudioPropertiesHint")}</p>
+        <uui-tag look="secondary" color=${selectedCount > 0 ? "positive" : "warning"}
+          >${this.localize.term(
+            "contentStudio_aiStudioSelectedCount",
+            String(selectedCount),
+            String(items.length),
+          )}</uui-tag
+        >
+      </div>
+      <div class="props" role="group" aria-label=${this.localize.term("contentStudio_aiStudioProperties")}>
+        ${items.map((item) => {
+          const included = this._selectedRoles.includes(item.role);
+          return html`<div
+            class="prop-card ${included ? "is-on" : "is-off"}"
+            role="checkbox"
+            tabindex="0"
+            aria-checked=${included ? "true" : "false"}
+            aria-label=${`${item.label}: ${
+              included
+                ? this.localize.term("contentStudio_aiStudioInclude")
+                : this.localize.term("contentStudio_aiStudioSkip")
+            }`}
+            @click=${() => this.#toggleRole(item.role, !included)}
+            @keydown=${(e: KeyboardEvent) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                this.#toggleRole(item.role, !included);
+              }
+            }}
+          >
+            <div class="prop-card-main">
+              <div class="prop-card-title">
+                <span class="prop-label">${item.label}</span>
+                <span class="role">${item.role}</span>
+              </div>
+              <p class="preview">${this.#truncatePreview(item.currentValuePreview || "")}</p>
+              ${item.maxChars
+                ? html`<uui-tag look="secondary"
+                    >${this.localize.term("contentStudio_aiStudioMaxChars", String(item.maxChars))}</uui-tag
+                  >`
+                : nothing}
+            </div>
+            <div
+              class="prop-card-side"
+              @click=${(e: Event) => e.stopPropagation()}
+              @keydown=${(e: Event) => e.stopPropagation()}
+            >
+              <uui-toggle
+                label=${included
+                  ? this.localize.term("contentStudio_aiStudioInclude")
+                  : this.localize.term("contentStudio_aiStudioSkip")}
+                .checked=${included}
+                @change=${(e: Event) =>
+                  this.#toggleRole(item.role, (e.target as HTMLInputElement).checked)}
+              ></uui-toggle>
+              <uui-tag look="secondary" color=${included ? "positive" : "default"}
+                >${included
+                  ? this.localize.term("contentStudio_aiStudioInclude")
+                  : this.localize.term("contentStudio_aiStudioSkip")}</uui-tag
+              >
+            </div>
+          </div>`;
+        })}
+      </div>
+    `;
+  }
+
   #renderComposer() {
     const operationOptions = OPERATION_OPTIONS.map((op) => ({
       name: this.localize.term(op.term),
@@ -476,29 +548,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         </uui-box>
 
         <uui-box headline=${this.localize.term("contentStudio_aiStudioProperties")}>
-          <div class="props" role="group" aria-label=${this.localize.term("contentStudio_aiStudioProperties")}>
-            ${(this._plan?.items ?? []).map(
-              (item) => html`<div class="prop-row">
-                <uui-checkbox
-                  .checked=${this._selectedRoles.includes(item.role)}
-                  label=${item.label}
-                  @change=${(e: Event) =>
-                    this.#toggleRole(item.role, (e.target as HTMLInputElement).checked)}
-                >
-                  <span class="prop-label">${item.label}</span>
-                </uui-checkbox>
-                <div class="prop-meta">
-                  <span class="role">${item.role}</span>
-                  ${item.maxChars
-                    ? html`<uui-tag look="secondary"
-                        >${this.localize.term("contentStudio_aiStudioMaxChars", String(item.maxChars))}</uui-tag
-                      >`
-                    : nothing}
-                </div>
-                <p class="preview">${this.#truncatePreview(item.currentValuePreview || "")}</p>
-              </div>`,
-            )}
-          </div>
+          ${this.#renderPropertyPicker()}
           ${(this._plan?.unsupported ?? []).length
             ? html`<div class="unsupported" role="status">
                 <strong>${this.localize.term("contentStudio_aiStudioUnsupported")}</strong>
@@ -677,36 +727,85 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         font-size: var(--uui-type-small-size);
       }
 
-      .props {
+      .props-header {
         display: flex;
-        flex-direction: column;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--uui-size-space-3);
+        margin-bottom: var(--uui-size-space-4);
+      }
+
+      .props-hint {
+        margin: 0;
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+        max-width: 36rem;
+      }
+
+      .props {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
         gap: var(--uui-size-space-4);
       }
 
-      .prop-row {
+      .prop-card {
+        --prop-accent: var(--uui-color-border-emphasis);
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
-        gap: var(--uui-size-space-2) var(--uui-size-space-3);
+        gap: var(--uui-size-space-4);
         align-items: start;
-        padding-bottom: var(--uui-size-space-3);
-        border-bottom: 1px solid var(--uui-color-divider);
+        padding: var(--uui-size-space-5);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-surface);
+        box-shadow: var(--uui-shadow-depth-1);
+        cursor: pointer;
+        transition:
+          border-color 160ms ease,
+          box-shadow 160ms ease,
+          background 160ms ease;
       }
 
-      .prop-row:last-of-type {
-        border-bottom: none;
-        padding-bottom: 0;
+      .prop-card:focus-visible {
+        outline: 2px solid var(--uui-color-focus);
+        outline-offset: 2px;
       }
 
-      .prop-label {
-        font-weight: 600;
+      .prop-card.is-on {
+        --prop-accent: var(--uui-color-positive);
+        border-color: color-mix(in srgb, var(--prop-accent) 45%, var(--uui-color-border));
+        background: color-mix(in srgb, var(--prop-accent) 6%, var(--uui-color-surface));
+        box-shadow: var(--uui-shadow-depth-2);
       }
 
-      .prop-meta {
+      .prop-card.is-off {
+        opacity: 0.88;
+      }
+
+      .prop-card-main {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-2);
+        min-width: 0;
+      }
+
+      .prop-card-title {
         display: flex;
         flex-wrap: wrap;
         gap: var(--uui-size-space-2);
-        align-items: center;
-        justify-content: flex-end;
+        align-items: baseline;
+      }
+
+      .prop-label {
+        font-weight: 700;
+      }
+
+      .prop-card-side {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: var(--uui-size-space-2);
       }
 
       .role {
@@ -715,15 +814,16 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
       }
 
       .preview {
-        grid-column: 1 / -1;
         margin: 0;
         color: var(--uui-color-text-alt);
         font-size: var(--uui-type-small-size);
+        line-height: 1.4;
       }
 
       .unsupported {
         margin-top: var(--uui-size-space-4);
         padding: var(--uui-size-space-3);
+        border-radius: var(--uui-border-radius);
         background: var(--uui-color-surface-alt);
         color: var(--uui-color-text-alt);
         font-size: var(--uui-type-small-size);
@@ -776,12 +876,14 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
       }
 
       @media (max-width: 720px) {
-        .prop-row {
+        .prop-card {
           grid-template-columns: 1fr;
         }
 
-        .prop-meta {
-          justify-content: flex-start;
+        .prop-card-side {
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
         }
       }
     `,

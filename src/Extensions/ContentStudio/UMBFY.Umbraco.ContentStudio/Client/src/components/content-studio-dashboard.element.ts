@@ -37,6 +37,7 @@ import "./content-studio-health-detail.element.js";
 import { CATEGORY_TERMS, PRIORITY_TERMS, SEVERITY_TERMS, priorityColor } from "./health-terms.js";
 
 type TabId = "overview" | "inventory" | "health" | "schema" | "proposals" | "history";
+type MetricTone = "neutral" | "accent" | "positive" | "warning" | "danger";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -577,18 +578,46 @@ export class ContentStudioDashboardElement extends UmbLitElement {
       </section>`;
     }
 
+    const unsupported = overview.coverage.unsupportedCount + overview.coverage.unknownCount;
     return html`
       <uui-box headline=${this.localize.term("contentStudio_overviewHeadline")}>
-        <div class="metrics" role="list">
-          ${this.#metric(this.localize.term("contentStudio_overviewDocumentTypes"), overview.documentTypeCount)}
-          ${this.#metric(this.localize.term("contentStudio_overviewElementTypes"), overview.elementTypeCount)}
-          ${this.#metric(this.localize.term("contentStudio_overviewBlockEditors"), overview.blockEditorCount)}
-          ${this.#metric(this.localize.term("contentStudio_overviewInventory"), overview.inventoryTotal)}
-          ${this.#metric(this.localize.term("contentStudio_overviewSupported"), overview.coverage.supportedCount)}
-          ${this.#metric(
-            this.localize.term("contentStudio_overviewUnsupported"),
-            overview.coverage.unsupportedCount + overview.coverage.unknownCount,
-          )}
+        <div class="metric-grid" role="list">
+          ${this.#metricCard({
+            label: this.localize.term("contentStudio_overviewDocumentTypes"),
+            hint: this.localize.term("contentStudio_overviewDocumentTypesHint"),
+            value: overview.documentTypeCount,
+            tone: "accent",
+          })}
+          ${this.#metricCard({
+            label: this.localize.term("contentStudio_overviewElementTypes"),
+            hint: this.localize.term("contentStudio_overviewElementTypesHint"),
+            value: overview.elementTypeCount,
+            tone: "accent",
+          })}
+          ${this.#metricCard({
+            label: this.localize.term("contentStudio_overviewBlockEditors"),
+            hint: this.localize.term("contentStudio_overviewBlockEditorsHint"),
+            value: overview.blockEditorCount,
+            tone: "neutral",
+          })}
+          ${this.#metricCard({
+            label: this.localize.term("contentStudio_overviewInventory"),
+            hint: this.localize.term("contentStudio_overviewInventoryHint"),
+            value: overview.inventoryTotal,
+            tone: "positive",
+          })}
+          ${this.#metricCard({
+            label: this.localize.term("contentStudio_overviewSupported"),
+            hint: this.localize.term("contentStudio_overviewSupportedHint"),
+            value: overview.coverage.supportedCount,
+            tone: "positive",
+          })}
+          ${this.#metricCard({
+            label: this.localize.term("contentStudio_overviewUnsupported"),
+            hint: this.localize.term("contentStudio_overviewUnsupportedHint"),
+            value: unsupported,
+            tone: unsupported > 0 ? "warning" : "neutral",
+          })}
         </div>
         <p class="meta">
           ${this.localize.term("contentStudio_statusVersion", overview.version)} ·
@@ -634,8 +663,13 @@ export class ContentStudioDashboardElement extends UmbLitElement {
   }
 
   #renderHealthSummary(health: ContentHealthSummary) {
-    const websiteScore = formatScore(health.averageOverallScore);
-    const showScore = !health.insufficientEvidence && websiteScore !== undefined;
+    const websiteScoreNum =
+      health.insufficientEvidence || health.averageOverallScore == null
+        ? undefined
+        : Math.round(health.averageOverallScore);
+    const showScore = websiteScoreNum !== undefined;
+    const coveragePct =
+      health.averageCoverageRatio == null ? undefined : Math.round(health.averageCoverageRatio * 100);
     const categories: Array<[string, number | null]> = [
       ["contentQuality", health.averageContentQualityScore],
       ["seoReadiness", health.averageSeoReadinessScore],
@@ -645,20 +679,42 @@ export class ContentStudioDashboardElement extends UmbLitElement {
 
     return html`
       <p class="meta">${this.localize.term("contentStudio_healthProvisional", health.scoringPolicyVersion)}</p>
-      <div class="metrics" role="list">
-        <div class="metric" role="listitem">
-          ${showScore
-            ? html`<span class="metric-value">${websiteScore}<small>/100</small></span>`
-            : html`<span class="metric-value muted">${this.localize.term("contentStudio_healthInsufficient")}</span>`}
-          <span class="metric-label">${this.localize.term("contentStudio_healthWebsiteScore")}</span>
-        </div>
-        <div class="metric" role="listitem">
-          <span class="metric-value">${formatCoverage(health.averageCoverageRatio)}</span>
-          <span class="metric-label">${this.localize.term("contentStudio_healthCoverage")}</span>
-        </div>
-        ${this.#metric(this.localize.term("contentStudio_healthAssessed"), health.assessedCount)}
-        ${this.#metric(this.localize.term("contentStudio_healthNeedsImprovement"), health.pagesNeedingImprovement)}
-        ${this.#metric(this.localize.term("contentStudio_healthHighPriority"), health.highPriorityFindingCount)}
+      <div class="metric-grid health-metrics" role="list">
+        ${this.#metricCard({
+          label: this.localize.term("contentStudio_healthWebsiteScore"),
+          hint: this.localize.term("contentStudio_healthWebsiteScoreHint"),
+          value: showScore ? websiteScoreNum : this.localize.term("contentStudio_healthInsufficient"),
+          suffix: showScore ? this.localize.term("contentStudio_overviewMetricOf") : undefined,
+          tone: showScore ? this.#scoreTone(websiteScoreNum) : "neutral",
+          featured: true,
+          ratio: showScore ? websiteScoreNum / 100 : undefined,
+          muted: !showScore,
+        })}
+        ${this.#metricCard({
+          label: this.localize.term("contentStudio_healthCoverage"),
+          hint: this.localize.term("contentStudio_healthCoverageHint"),
+          value: coveragePct === undefined ? "—" : formatCoverage(health.averageCoverageRatio),
+          tone: coveragePct === undefined ? "neutral" : this.#scoreTone(coveragePct),
+          ratio: coveragePct === undefined ? undefined : coveragePct / 100,
+        })}
+        ${this.#metricCard({
+          label: this.localize.term("contentStudio_healthAssessed"),
+          hint: this.localize.term("contentStudio_healthAssessedHint"),
+          value: health.assessedCount,
+          tone: "accent",
+        })}
+        ${this.#metricCard({
+          label: this.localize.term("contentStudio_healthNeedsImprovement"),
+          hint: this.localize.term("contentStudio_healthNeedsImprovementHint"),
+          value: health.pagesNeedingImprovement,
+          tone: health.pagesNeedingImprovement > 0 ? "warning" : "positive",
+        })}
+        ${this.#metricCard({
+          label: this.localize.term("contentStudio_healthHighPriority"),
+          hint: this.localize.term("contentStudio_healthHighPriorityHint"),
+          value: health.highPriorityFindingCount,
+          tone: health.highPriorityFindingCount > 0 ? "danger" : "positive",
+        })}
       </div>
       ${!showScore
         ? html`<p class="meta" role="status">${this.localize.term("contentStudio_healthInsufficientHelp")}</p>`
@@ -669,15 +725,17 @@ export class ContentStudioDashboardElement extends UmbLitElement {
           </p>`
         : nothing}
       <h3 class="sub">${this.localize.term("contentStudio_healthCategoryScores")}</h3>
-      <div class="metrics" role="list">
-        ${categories.map(
-          ([id, value]) => html`<div class="metric" role="listitem">
-            <span class="metric-value ${formatScore(value) === undefined ? "muted" : ""}"
-              >${formatScore(value) ?? this.localize.term("contentStudio_healthNoScore")}</span
-            >
-            <span class="metric-label">${this.localize.term(CATEGORY_TERMS[id])}</span>
-          </div>`,
-        )}
+      <div class="metric-grid category-metrics" role="list">
+        ${categories.map(([id, value]) => {
+          const scoreNum = value == null ? undefined : Math.round(value);
+          return this.#metricCard({
+            label: this.localize.term(CATEGORY_TERMS[id]),
+            value: scoreNum ?? this.localize.term("contentStudio_healthNoScore"),
+            tone: scoreNum === undefined ? "neutral" : this.#scoreTone(scoreNum),
+            ratio: scoreNum === undefined ? undefined : scoreNum / 100,
+            muted: scoreNum === undefined,
+          });
+        })}
       </div>
       <h3 class="sub">${this.localize.term("contentStudio_healthTopActions")}</h3>
       ${health.recommendedActions.length
@@ -688,11 +746,49 @@ export class ContentStudioDashboardElement extends UmbLitElement {
     `;
   }
 
-  #metric(label: string, value: number) {
-    return html`<div class="metric" role="listitem">
-      <span class="metric-value">${value}</span>
-      <span class="metric-label">${label}</span>
-    </div>`;
+  #scoreTone(score: number): MetricTone {
+    if (score >= 80) return "positive";
+    if (score >= 55) return "warning";
+    return "danger";
+  }
+
+  #metricCard(opts: {
+    label: string;
+    value: string | number;
+    hint?: string;
+    suffix?: string;
+    tone?: MetricTone;
+    featured?: boolean;
+    ratio?: number;
+    muted?: boolean;
+  }) {
+    const tone = opts.tone ?? "neutral";
+    const ratio =
+      opts.ratio === undefined ? undefined : Math.max(0, Math.min(1, opts.ratio));
+    return html`<article
+      class="metric-card tone-${tone} ${opts.featured ? "featured" : ""}"
+      role="listitem"
+    >
+      <div class="metric-card-body">
+        <span class="metric-label">${opts.label}</span>
+        <span class="metric-value ${opts.muted ? "muted" : ""}"
+          >${opts.value}${opts.suffix
+            ? html`<small>${opts.suffix}</small>`
+            : nothing}</span
+        >
+        ${opts.hint ? html`<span class="metric-hint">${opts.hint}</span>` : nothing}
+      </div>
+      ${ratio === undefined
+        ? nothing
+        : html`<div
+            class="metric-bar"
+            role="presentation"
+            aria-hidden="true"
+            style=${`--metric-ratio: ${ratio}`}
+          >
+            <span class="metric-bar-fill"></span>
+          </div>`}
+    </article>`;
   }
 
   #renderInventory() {
@@ -1131,36 +1227,138 @@ export class ContentStudioDashboardElement extends UmbLitElement {
         gap: var(--uui-size-space-4);
       }
 
-      .metrics {
+      .metric-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
         gap: var(--uui-size-space-4);
       }
 
-      .metric {
+      .health-metrics {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      }
+
+      .category-metrics {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      }
+
+      .metric-card {
+        --metric-accent: var(--uui-color-border-emphasis);
+        position: relative;
         display: flex;
         flex-direction: column;
-        gap: var(--uui-size-space-1);
+        gap: var(--uui-size-space-3);
+        padding: var(--uui-size-space-5);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        background:
+          linear-gradient(
+            135deg,
+            color-mix(in srgb, var(--metric-accent) 8%, var(--uui-color-surface)) 0%,
+            var(--uui-color-surface) 48%
+          );
+        box-shadow: var(--uui-shadow-depth-1);
+        overflow: hidden;
+        min-height: 7.5rem;
+      }
+
+      .metric-card::before {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 3px;
+        background: var(--metric-accent);
+      }
+
+      .metric-card.tone-accent {
+        --metric-accent: var(--uui-color-current, #1b264f);
+      }
+
+      .metric-card.tone-positive {
+        --metric-accent: var(--uui-color-positive);
+      }
+
+      .metric-card.tone-warning {
+        --metric-accent: var(--uui-color-warning);
+      }
+
+      .metric-card.tone-danger {
+        --metric-accent: var(--uui-color-danger);
+      }
+
+      .metric-card.tone-neutral {
+        --metric-accent: var(--uui-color-border-emphasis);
+      }
+
+      .metric-card.featured {
+        grid-column: span 2;
+        min-height: 9rem;
+      }
+
+      .metric-card-body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-2);
+        min-width: 0;
+      }
+
+      .metric-label {
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
       }
 
       .metric-value {
-        font-size: var(--uui-type-h3-size);
-        font-weight: 600;
+        font-size: clamp(1.75rem, 2.4vw, 2.25rem);
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
       }
 
       .metric-value small {
+        display: inline-block;
+        margin-left: var(--uui-size-space-2);
         font-size: var(--uui-type-small-size);
-        font-weight: 400;
+        font-weight: 500;
         color: var(--uui-color-text-alt);
+        letter-spacing: 0;
       }
 
       .metric-value.muted {
         color: var(--uui-color-text-alt);
         font-size: var(--uui-type-default-size);
+        font-weight: 600;
+        letter-spacing: 0;
       }
 
-      .metric-label {
+      .metric-hint {
         color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+        line-height: 1.35;
+      }
+
+      .metric-bar {
+        height: 0.35rem;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--metric-accent) 18%, var(--uui-color-surface-alt));
+        overflow: hidden;
+        margin-top: auto;
+      }
+
+      .metric-bar-fill {
+        display: block;
+        height: 100%;
+        width: calc(var(--metric-ratio, 0) * 100%);
+        border-radius: inherit;
+        background: var(--metric-accent);
+        transition: width 240ms ease;
+      }
+
+      @media (max-width: 720px) {
+        .metric-card.featured {
+          grid-column: span 1;
+        }
       }
 
       .sub {
