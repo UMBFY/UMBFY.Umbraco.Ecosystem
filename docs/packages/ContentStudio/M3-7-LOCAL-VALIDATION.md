@@ -2,7 +2,9 @@
 
 > Reproducible steps for Windows PowerShell and bash. Prefer these on a self-hosted or Windows machine when the cloud
 > agent cannot access Docker, SQL Server, or a disposable signed-in host.
-> Package under test after M3.7 / M3.7B hardening: Content Studio **0.3.9**.
+> Package under test after M3.7 / M3.7B hardening: Content Studio **0.3.10**.
+>
+> **Owner screenshot guide (HTTPS host):** [OWNER-RUNTIME-VALIDATION-GUIDE.md](OWNER-RUNTIME-VALIDATION-GUIDE.md).
 >
 > **M3.7B orchestrator:** [`scripts/Run-ContentStudio-Validation.ps1`](../../../scripts/Run-ContentStudio-Validation.ps1)
 > (Windows) and [`scripts/Run-ContentStudio-Validation.sh`](../../../scripts/Run-ContentStudio-Validation.sh) (bash).
