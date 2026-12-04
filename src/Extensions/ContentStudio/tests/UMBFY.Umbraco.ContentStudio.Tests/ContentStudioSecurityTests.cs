@@ -36,10 +36,16 @@ public sealed class ContentStudioSecurityTests
         typeof(ContentStudioGenerationJobsController),
     ];
 
+    private static readonly HashSet<Type> ProposalControllers =
+    [
+        typeof(ContentStudioProposalsController),
+    ];
+
     private static readonly Type[] ReadOnlyControllers = Controllers
         .Where(c => !MappingControllers.Contains(c)
             && !ConnectionControllers.Contains(c)
-            && !GenerationJobControllers.Contains(c))
+            && !GenerationJobControllers.Contains(c)
+            && !ProposalControllers.Contains(c))
         .ToArray();
 
     private static readonly string[] SettingsPolicies =
@@ -59,6 +65,7 @@ public sealed class ContentStudioSecurityTests
         ContentStudioAuthorizationPolicies.CreateGenerationJobs,
         ContentStudioAuthorizationPolicies.CancelGenerationJobs,
         ContentStudioAuthorizationPolicies.ViewGenerationJobs,
+        ContentStudioAuthorizationPolicies.ViewProposals,
     ];
 
     [Fact]
@@ -196,6 +203,15 @@ public sealed class ContentStudioSecurityTests
         Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Submit")));
         Assert.Contains(ContentStudioAuthorizationPolicies.GenerateContent, Policies(Action(controller, "Estimate")));
         Assert.Contains(ContentStudioAuthorizationPolicies.CancelGenerationJobs, Policies(Action(controller, "Cancel")));
+    }
+
+    [Fact]
+    public void ProposalsController_IsGetOnly_WithViewProposals()
+    {
+        Type controller = typeof(ContentStudioProposalsController);
+        Assert.Equal([ContentStudioAuthorizationPolicies.ViewProposals], Policies(controller));
+        foreach (MethodInfo action in Actions(controller))
+            Assert.Equal(["GET"], Verbs(action));
     }
 
     [Fact]

@@ -60,6 +60,8 @@ public sealed class GenerationJobSubmitRequest
     public int MappingRevision { get; set; }
     public string? IdempotencyKey { get; set; }
     public int? EstimatedUsage { get; set; }
+    /// <summary>Optional editorial brief (customer content). Capped; never logged.</summary>
+    public string? Brief { get; set; }
     /// <summary>Bound estimate confirmation (not a credential). Required when <see cref="GenerationJobEstimate.RequiresConfirmation"/>.</summary>
     public string? ConfirmationBound { get; set; }
 }

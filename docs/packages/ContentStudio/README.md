@@ -48,6 +48,10 @@ still does not transmit authored content or write CMS content.
 | [CONSENT-POLICY-v1.md](CONSENT-POLICY-v1.md) | Transmission consent wording, policy `content-studio-transmission-consent-v1` |
 | [DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md) | Durable Data Protection key ring for IIS, Azure, containers and multi-node hosting |
 | [VALIDATION-EVIDENCE-M3.2.2B.md](VALIDATION-EVIDENCE-M3.2.2B.md) | M3.2.2B build/test evidence (SQLite PASS, SQL Server NOT RUN) |
+| [VALIDATION-EVIDENCE-M3.3.md](VALIDATION-EVIDENCE-M3.3.md) | M3.3 durable jobs evidence |
+| [VALIDATION-EVIDENCE-M3.4.md](VALIDATION-EVIDENCE-M3.4.md) | M3.4 schema-driven generation + proposals evidence |
+| [RICH-TEXT-SUBSET.md](RICH-TEXT-SUBSET.md) | Implemented rich-text output subset and sanitiser policy (M3.4) |
+| [PROMPT-THREAT-MODEL.md](PROMPT-THREAT-MODEL.md) | Implemented prompt/context threat model (M3.4) |
 
 ## Non-negotiable product posture
 

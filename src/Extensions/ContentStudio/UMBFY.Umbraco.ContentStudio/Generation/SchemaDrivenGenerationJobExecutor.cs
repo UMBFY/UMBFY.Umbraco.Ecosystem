@@ -1,0 +1,385 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.ContentStudio.Ai;
+using UMBFY.Umbraco.ContentStudio.Ai.Connections;
+using UMBFY.Umbraco.ContentStudio.Ai.Egress;
+using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Persistence;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Proposals;
+
+namespace UMBFY.Umbraco.ContentStudio.Generation;
+
+/// <summary>
+/// Production M3.4 executor: plan → context → structured provider call → whole-output validation → atomic
+/// ReadyForReview proposal + job Complete. Never writes Umbraco content. Core stays provider-independent.
+/// </summary>
+public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
+{
+    public const int MaxValidationAttempts = 3;
+
+    private static readonly JsonSerializerOptions ConstraintsJson = new() { WriteIndented = false };
+
+    private readonly IGenerationContentReader _contentReader;
+    private readonly IGenerationPlanBuilder _planBuilder;
+    private readonly IGenerationContextAssembler _contextAssembler;
+    private readonly IContentStudioAiProviderRegistry _providers;
+    private readonly IAiConnectionService _connections;
+    private readonly IProposalStore _proposals;
+    private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
+    private readonly ILogger<SchemaDrivenGenerationJobExecutor> _logger;
+
+    public SchemaDrivenGenerationJobExecutor(
+        IGenerationContentReader contentReader,
+        IGenerationPlanBuilder planBuilder,
+        IGenerationContextAssembler contextAssembler,
+        IContentStudioAiProviderRegistry providers,
+        IAiConnectionService connections,
+        IProposalStore proposals,
+        IOptionsMonitor<ContentStudioAiJobsOptions> options,
+        ILogger<SchemaDrivenGenerationJobExecutor> logger)
+    {
+        _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
+        _planBuilder = planBuilder ?? throw new ArgumentNullException(nameof(planBuilder));
+        _contextAssembler = contextAssembler ?? throw new ArgumentNullException(nameof(contextAssembler));
+        _providers = providers ?? throw new ArgumentNullException(nameof(providers));
+        _connections = connections ?? throw new ArgumentNullException(nameof(connections));
+        _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+
+    public async Task<GenerationJobExecutionResult> ExecuteAsync(
+        GenerationJobDto job,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (job.CancelRequestedUtc is not null)
+        {
+            return new GenerationJobExecutionResult
+            {
+                Succeeded = false,
+                FailureKind = GenerationJobFailureKinds.Cancelled,
+                FailureMessageScrubbed = "Cancel observed before execution.",
+            };
+        }
+
+        if (string.IsNullOrWhiteSpace(job.LeaseOwner))
+        {
+            return Fail(GenerationJobFailureKinds.ExecutorFailed, "Job has no lease owner.");
+        }
+
+        GenerationContentSnapshot? content = await _contentReader
+            .GetAsync(job.ContentKey, NullIfEmpty(job.Culture), cancellationToken)
+            .ConfigureAwait(false);
+        if (content is null)
+            return Fail(GenerationJobFailureKinds.PermissionLost, "Target content was not found.");
+
+        if (content.IsExcluded)
+            return Fail(GenerationJobFailureKinds.BlockedByPolicy, content.ExclusionReason ?? "Content type is excluded.");
+
+        IReadOnlyList<string> roles = ParseRoles(job.RequestedRolesJson);
+        GenerationPlan plan = await _planBuilder.BuildAsync(
+                content,
+                job.SiteRootKey,
+                NullIfEmpty(job.Culture),
+                roles,
+                job.SchemaFingerprint,
+                job.MappingRevision,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (plan.Items.Count == 0)
+        {
+            return Fail(
+                GenerationJobFailureKinds.BlockedByPolicy,
+                "No Valid text mappings were available for the requested roles.");
+        }
+
+        IContentStudioAiProvider? provider = _providers.FindProvider(job.ProviderId);
+        if (provider is null)
+            return Fail(GenerationJobFailureKinds.CredentialRemoved, "AI provider package is not installed.");
+
+        if (provider is not IAiStructuredGenerator structured)
+            return Fail(GenerationJobFailureKinds.BlockedByPolicy, "Provider does not support structured generation.");
+
+        AiResolvedConnection connection;
+        try
+        {
+            connection = await _connections.ResolveForOutboundAsync(
+                    job.ProviderConnectionId,
+                    AiOutboundPurpose.ContentTransmission,
+                    job.SiteRootKey,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (AiConnectionPolicyException ex)
+        {
+            return Fail(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
+        }
+
+        GenerationContextBundle context = await _contextAssembler
+            .AssembleAsync(plan, content, job.BriefText, job.SiteRootKey, cancellationToken)
+            .ConfigureAwait(false);
+
+        string instructions = GenerationPromptTemplates.BuildInstructions(plan);
+        IReadOnlyList<AiUntrustedSegment> segments = GenerationPromptTemplates.BuildUntrustedSegments(plan, context);
+        string jsonSchema = GenerationJsonSchemaBuilder.Build(plan);
+
+        int inputTokens = 0;
+        int outputTokens = 0;
+        bool usageEstimated = true;
+        string? lastFailure = null;
+
+        for (int attempt = 1; attempt <= MaxValidationAttempts; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (job.CancelRequestedUtc is not null)
+            {
+                return new GenerationJobExecutionResult
+                {
+                    Succeeded = false,
+                    FailureKind = GenerationJobFailureKinds.Cancelled,
+                    FailureMessageScrubbed = "Cancel observed during execution.",
+                };
+            }
+
+            AiStructuredGenerationResult providerResult;
+            try
+            {
+                providerResult = await structured.GenerateStructuredAsync(
+                        connection,
+                        new AiStructuredGenerationRequest(
+                            job.CorrelationId.ToString("N"),
+                            job.ModelId,
+                            instructions,
+                            segments,
+                            jsonSchema,
+                            MaxOutputTokens: Math.Clamp(_options.CurrentValue.RequestTimeoutSeconds * 40, 256, 8192),
+                            Timeout: _options.CurrentValue.RequestTimeout),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    "Structured generation failed for job {JobId} attempt {Attempt} (correlation {CorrelationId}).",
+                    job.Id,
+                    attempt,
+                    job.CorrelationId);
+                lastFailure = AiErrorSanitizer.Sanitize(ex.Message);
+                if (attempt >= MaxValidationAttempts)
+                    return Fail(GenerationJobFailureKinds.ExecutorFailed, lastFailure);
+                continue;
+            }
+
+            inputTokens += providerResult.Usage.InputTokens ?? 0;
+            outputTokens += providerResult.Usage.OutputTokens ?? 0;
+            usageEstimated = providerResult.Usage.Estimated;
+
+            GenerationValidationResult validation = GenerationOutputValidator.Validate(plan, providerResult.OutputJson);
+            if (!validation.Accepted || validation.Values is null)
+            {
+                lastFailure = AiErrorSanitizer.Sanitize(validation.FailureReason ?? "Validation failed.");
+                if (attempt >= MaxValidationAttempts)
+                    return Fail(GenerationJobFailureKinds.ValidationFailed, lastFailure);
+                continue;
+            }
+
+            Guid proposalId = Guid.NewGuid();
+            DateTime now = DateTime.UtcNow;
+            var proposal = new ProposalDto
+            {
+                Id = proposalId,
+                JobId = job.Id,
+                State = ProposalStates.ReadyForReview,
+                Revision = 1,
+                SiteRootKey = job.SiteRootKey,
+                ContentKey = job.ContentKey,
+                Culture = job.Culture,
+                Segment = job.Segment,
+                ContentVersionId = string.IsNullOrWhiteSpace(job.ContentVersionId)
+                    ? plan.ContentVersionId
+                    : job.ContentVersionId,
+                ContentUpdateUtc = job.ContentUpdateUtc ?? plan.ContentUpdateUtc,
+                SchemaFingerprint = plan.SchemaFingerprint,
+                MappingRevision = plan.MappingRevision,
+                PromptTemplateVersion = GenerationPromptTemplates.Version,
+                ProviderId = job.ProviderId,
+                ModelId = string.IsNullOrWhiteSpace(providerResult.ModelUsed) ? job.ModelId : providerResult.ModelUsed!,
+                SupersedesProposalId = Guid.Empty,
+                CorrelationId = job.CorrelationId,
+                CreatedUtc = now,
+                UpdatedUtc = now,
+                ExpiresUtc = now.AddDays(_options.CurrentValue.EffectiveRetentionDays),
+            };
+
+            List<ProposalItemDto> items = [];
+            int order = 0;
+            foreach (GenerationPlanItem planItem in plan.Items)
+            {
+                string proposed = validation.Values[planItem.Role];
+                items.Add(new ProposalItemDto
+                {
+                    Id = Guid.NewGuid(),
+                    ProposalId = proposalId,
+                    Role = planItem.Role,
+                    PropertyTypeKey = planItem.PropertyTypeKey,
+                    PropertyAlias = planItem.PropertyAlias,
+                    Culture = plan.Culture,
+                    EditorKind = planItem.EditorKind,
+                    BindingFingerprint = planItem.BindingFingerprint,
+                    BeforeValueHash = GenerationOutputValidator.HashValue(planItem.CurrentValue),
+                    BeforeValue = TruncateStored(planItem.CurrentValue),
+                    ProposedValue = TruncateStored(proposed),
+                    ConstraintsJson = JsonSerializer.Serialize(new
+                    {
+                        planItem.Mandatory,
+                        planItem.MaxChars,
+                        planItem.ValidationRegExp,
+                        planItem.EditorKind,
+                    }, ConstraintsJson),
+                    Rationale = string.Empty,
+                    ItemState = ProposalItemStates.Pending,
+                    UnsupportedReason = string.Empty,
+                    Decision = string.Empty,
+                    DecidedBy = Guid.Empty,
+                    SortOrder = order++,
+                });
+            }
+
+            foreach (GenerationUnsupportedTarget unsupported in plan.Unsupported)
+            {
+                items.Add(new ProposalItemDto
+                {
+                    Id = Guid.NewGuid(),
+                    ProposalId = proposalId,
+                    Role = unsupported.Role,
+                    PropertyTypeKey = Guid.Empty,
+                    PropertyAlias = unsupported.PropertyAlias ?? string.Empty,
+                    Culture = plan.Culture,
+                    EditorKind = string.Empty,
+                    BindingFingerprint = string.Empty,
+                    BeforeValueHash = GenerationOutputValidator.HashValue(null),
+                    ItemState = ProposalItemStates.Unsupported,
+                    UnsupportedReason = Truncate(unsupported.Reason, 512),
+                    Decision = string.Empty,
+                    DecidedBy = Guid.Empty,
+                    ConstraintsJson = "{}",
+                    SortOrder = order++,
+                });
+            }
+
+            job.ProposalId = proposalId;
+            job.ActualTokens = inputTokens + outputTokens;
+            job.UsageEstimated = usageEstimated;
+            job.CompletedUtc = now;
+            job.PromptTemplateVersion = GenerationPromptTemplates.Version;
+
+            var usage = new GenerationUsageDto
+            {
+                Id = Guid.NewGuid(),
+                JobId = job.Id,
+                AttemptNumber = job.AttemptCount,
+                SiteRootKey = job.SiteRootKey,
+                PrincipalKey = job.RequestedByPrincipalKey,
+                DayUtc = now.Date,
+                ProviderId = job.ProviderId,
+                ModelId = proposal.ModelId,
+                InputTokens = inputTokens,
+                OutputTokens = outputTokens,
+                Estimated = usageEstimated,
+                CreatedUtc = now,
+            };
+
+            var audit = new GenerationJobAuditDto
+            {
+                Id = Guid.NewGuid(),
+                OccurredUtc = now,
+                ActorKey = Guid.Empty,
+                Action = GenerationJobAuditActions.JobCompleted,
+                JobId = job.Id,
+                CorrelationId = job.CorrelationId,
+                Detail = $"proposal={proposalId:N};items={plan.Items.Count};unsupported={plan.Unsupported.Count};tokens={job.ActualTokens}",
+            };
+
+            bool persisted = await _proposals.TryCreateReadyForReviewAndCompleteJobAsync(
+                    proposal,
+                    items,
+                    job,
+                    job.LeaseOwner,
+                    job.Revision,
+                    audit,
+                    usage,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!persisted)
+            {
+                _logger.LogInformation(
+                    "Lease lost before persisting proposal for job {JobId}; discarding validated output.",
+                    job.Id);
+                return Fail(GenerationJobFailureKinds.WorkerShutdown, "Lease lost before proposal persistence.");
+            }
+
+            return new GenerationJobExecutionResult
+            {
+                Succeeded = true,
+                ProposalId = proposalId,
+                AlreadyCompleted = true,
+                InputTokens = inputTokens,
+                OutputTokens = outputTokens,
+                UsageEstimated = usageEstimated,
+            };
+        }
+
+        return Fail(GenerationJobFailureKinds.ValidationFailed, lastFailure ?? "Validation failed.");
+    }
+
+    private static GenerationJobExecutionResult Fail(string kind, string message) =>
+        new()
+        {
+            Succeeded = false,
+            ProposalId = Guid.Empty,
+            FailureKind = kind,
+            FailureMessageScrubbed = Truncate(AiErrorSanitizer.Sanitize(message), 1024),
+        };
+
+    private static IReadOnlyList<string> ParseRoles(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return GenerationSupportedRoles.TextRoles;
+        try
+        {
+            string[]? roles = JsonSerializer.Deserialize<string[]>(json);
+            return roles is { Length: > 0 } ? roles : GenerationSupportedRoles.TextRoles;
+        }
+        catch (JsonException)
+        {
+            return GenerationSupportedRoles.TextRoles;
+        }
+    }
+
+    private static string? NullIfEmpty(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? TruncateStored(string? value)
+    {
+        if (value is null)
+            return null;
+        return value.Length <= ContentStudioPersistenceConstants.MaxProposedValueLength
+            ? value
+            : value[..ContentStudioPersistenceConstants.MaxProposedValueLength];
+    }
+
+    private static string Truncate(string value, int max) =>
+        value.Length <= max ? value : value[..max];
+}

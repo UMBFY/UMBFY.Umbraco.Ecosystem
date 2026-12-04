@@ -54,6 +54,9 @@ public static class ContentStudioAuthorizationPolicies
     /// <summary>View authorised generation jobs and history (scoped; no cross-site leakage).</summary>
     public const string ViewGenerationJobs = AuthorizationPolicies.SectionAccessContent;
 
+    /// <summary>View authorised proposals (scoped; no cross-site leakage). Same Content-section binding as jobs.</summary>
+    public const string ViewProposals = AuthorizationPolicies.SectionAccessContent;
+
     /// <summary>All policies a Content Studio controller may declare.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
@@ -69,5 +72,6 @@ public static class ContentStudioAuthorizationPolicies
         CreateGenerationJobs,
         CancelGenerationJobs,
         ViewGenerationJobs,
+        ViewProposals,
     ];
 }

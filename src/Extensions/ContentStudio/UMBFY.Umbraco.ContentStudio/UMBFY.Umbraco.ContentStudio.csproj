@@ -5,10 +5,10 @@
     <RootNamespace>UMBFY.Umbraco.ContentStudio</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.ContentStudio</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.3.5</Version>
+    <Version>0.3.6</Version>
     <PackageId>UMBFY.Umbraco.ContentStudio</PackageId>
     <Title>Content Studio for Umbraco</Title>
-    <Description>Content Studio for Umbraco: schema-aware content intelligence for Umbraco 17 and 18. Discovers document/element types, property editor capabilities, Block Grid/List configuration and a permission-scoped content inventory; provides a provisional, read-only Content Health and editorial SEO assessment and persistent semantic mappings; manages AI provider connections with write-only, Data Protection-encrypted customer credentials, transmission consent and a guarded egress policy; and runs durable, lease-based AI generation jobs (Completed only with a validated proposal). It never changes content and sends no authored content to AI providers in this release.</Description>
+    <Description>Content Studio for Umbraco: schema-aware content intelligence for Umbraco 17 and 18. Discovers document/element types, property editor capabilities, Block Grid/List configuration and a permission-scoped content inventory; provides a provisional, read-only Content Health and editorial SEO assessment and persistent semantic mappings; manages AI provider connections with write-only, Data Protection-encrypted customer credentials, transmission consent and a guarded egress policy; runs durable, lease-based AI generation jobs; and produces schema-driven, validated ReadyForReview proposals (no content apply/publish in this release).</Description>
     <PackageTags>umbraco;umbraco-marketplace;umbfy;content-studio;content;seo;backoffice;editor-tools;umbraco-v17;umbraco-v18</PackageTags>
     <!-- Marketplace loads umbraco-marketplace.json from PackageProjectUrl (extension folder, not repo root). -->
     <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/ContentStudio</PackageProjectUrl>

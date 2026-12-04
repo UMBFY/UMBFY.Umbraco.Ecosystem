@@ -1,0 +1,144 @@
+using UMBFY.Umbraco.ContentStudio.Persistence;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+
+namespace UMBFY.Umbraco.ContentStudio.Tests.Helpers;
+
+internal sealed class InMemoryProposalStore : IProposalStore
+{
+    private readonly Lock _gate = new();
+    private readonly Dictionary<Guid, ProposalDto> _proposals = [];
+    private readonly List<ProposalItemDto> _items = [];
+    private readonly InMemoryGenerationJobStore _jobs;
+
+    public InMemoryProposalStore(InMemoryGenerationJobStore jobs)
+    {
+        _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
+    }
+
+    public Task<ProposalDto?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+            return Task.FromResult(_proposals.TryGetValue(id, out ProposalDto? p) ? Clone(p) : null);
+    }
+
+    public Task<ProposalDto?> GetByJobIdAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            ProposalDto? p = _proposals.Values.FirstOrDefault(x => x.JobId == jobId);
+            return Task.FromResult(p is null ? null : Clone(p));
+        }
+    }
+
+    public Task<IReadOnlyList<ProposalItemDto>> ListItemsAsync(Guid proposalId, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+            return Task.FromResult<IReadOnlyList<ProposalItemDto>>(
+                _items.Where(i => i.ProposalId == proposalId).OrderBy(i => i.SortOrder).Select(Clone).ToArray());
+    }
+
+    public Task<IReadOnlyList<ProposalDto>> ListAllAsync()
+    {
+        lock (_gate)
+            return Task.FromResult<IReadOnlyList<ProposalDto>>(_proposals.Values.Select(Clone).ToArray());
+    }
+
+    public Task<ProposalListResult> ListAsync(ProposalListQuery query, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            IEnumerable<ProposalDto> q = _proposals.Values;
+            if (query.SiteRootKey is Guid site)
+                q = q.Where(p => p.SiteRootKey == site);
+            if (query.ContentKey is Guid content)
+                q = q.Where(p => p.ContentKey == content);
+            if (!string.IsNullOrWhiteSpace(query.State))
+                q = q.Where(p => p.State == query.State);
+            ProposalDto[] page = q.OrderByDescending(p => p.CreatedUtc)
+                .Skip(Math.Max(0, query.Skip))
+                .Take(Math.Clamp(query.Take, 1, 100))
+                .Select(Clone)
+                .ToArray();
+            return Task.FromResult(new ProposalListResult(page, page.Length));
+        }
+    }
+
+    public async Task<bool> TryCreateReadyForReviewAndCompleteJobAsync(
+        ProposalDto proposal,
+        IReadOnlyList<ProposalItemDto> items,
+        GenerationJobDto job,
+        string leaseOwner,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        GenerationUsageDto? usage,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(audit);
+
+        bool completed = await _jobs.TryCompleteAsync(job, leaseOwner, expectedRevision, audit, usage, cancellationToken)
+            .ConfigureAwait(false);
+        if (!completed)
+            return false;
+
+        lock (_gate)
+        {
+            _proposals[proposal.Id] = Clone(proposal);
+            foreach (ProposalItemDto item in items)
+                _items.Add(Clone(item));
+        }
+
+        return true;
+    }
+
+    private static ProposalDto Clone(ProposalDto source) =>
+        new()
+        {
+            Id = source.Id,
+            JobId = source.JobId,
+            State = source.State,
+            Revision = source.Revision,
+            SiteRootKey = source.SiteRootKey,
+            ContentKey = source.ContentKey,
+            Culture = source.Culture,
+            Segment = source.Segment,
+            ContentVersionId = source.ContentVersionId,
+            ContentUpdateUtc = source.ContentUpdateUtc,
+            SchemaFingerprint = source.SchemaFingerprint,
+            MappingRevision = source.MappingRevision,
+            PromptTemplateVersion = source.PromptTemplateVersion,
+            ProviderId = source.ProviderId,
+            ModelId = source.ModelId,
+            SupersedesProposalId = source.SupersedesProposalId,
+            CorrelationId = source.CorrelationId,
+            CreatedUtc = source.CreatedUtc,
+            ExpiresUtc = source.ExpiresUtc,
+            UpdatedUtc = source.UpdatedUtc,
+        };
+
+    private static ProposalItemDto Clone(ProposalItemDto source) =>
+        new()
+        {
+            Id = source.Id,
+            ProposalId = source.ProposalId,
+            Role = source.Role,
+            PropertyTypeKey = source.PropertyTypeKey,
+            PropertyAlias = source.PropertyAlias,
+            Culture = source.Culture,
+            EditorKind = source.EditorKind,
+            BindingFingerprint = source.BindingFingerprint,
+            BeforeValueHash = source.BeforeValueHash,
+            BeforeValue = source.BeforeValue,
+            ProposedValue = source.ProposedValue,
+            ConstraintsJson = source.ConstraintsJson,
+            Rationale = source.Rationale,
+            ItemState = source.ItemState,
+            UnsupportedReason = source.UnsupportedReason,
+            Decision = source.Decision,
+            DecidedBy = source.DecidedBy,
+            DecidedUtc = source.DecidedUtc,
+            SortOrder = source.SortOrder,
+        };
+}

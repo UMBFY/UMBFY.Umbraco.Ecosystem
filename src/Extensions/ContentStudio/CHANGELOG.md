@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 0.3.6
+
+Schema-driven AI content generation and proposal persistence (M3.4). Not yet published to NuGet. OD-01, OD-04, OD-05,
+OD-06, OD-07, OD-08, OD-09, OD-10, OD-13 and OD-14 (Accepted scopes) authorise this slice; OD-02 / OD-11 / OD-12 remain
+Proposed. See `docs/packages/ContentStudio/VALIDATION-EVIDENCE-M3.4.md`, `RICH-TEXT-SUBSET.md` and
+`PROMPT-THREAT-MODEL.md`.
+
+- New package migration step `content-studio-proposals-v1` (after generation jobs): proposal and proposal-item tables;
+  additive `briefText` on jobs. Persistence schema version `4`.
+- Production DI registers `SchemaDrivenGenerationJobExecutor` (replaces deferred executor). No Fake executor and no
+  OpenAI package reference in core.
+- Capability → generation plan (short/long/rich text; Valid explicit mappings for pageHeading, supportingHeading,
+  mainContent, seoTitle, seoDescription, socialTitle, socialDescription), JSON Schema derivation, untrusted context
+  assembly, versioned prompt template `content-studio-generation-v1`.
+- Whole-output validation (parse, schema, length/mandatory, rich-text subset sanitiser). Bounded regeneration then
+  `Failed(ValidationFailed)` with no proposal row.
+- Atomic ReadyForReview proposal + job Complete (lease-guarded). Worker still requires ProposalId for Completed.
+- Read-only Management API `umbfy/content-studio/ai/proposals` under `ViewProposals` (Content section). No apply/publish.
+
 ## 0.3.5
 
 Durable AI generation jobs (M3.3). Not yet published to NuGet. OD-06, OD-07, OD-08 (generation verbs), OD-09, OD-10 and

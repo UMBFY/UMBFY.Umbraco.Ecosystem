@@ -54,6 +54,14 @@ public sealed class GenerationJobDto
     [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
     public string RequestedRolesJson { get; set; } = "[]";
 
+    /// <summary>
+    /// Optional editorial brief (customer content). Retained with the job row and purged with terminal-job retention.
+    /// Never logged or copied into audit detail. Empty string when absent (sentinel; never NULL).
+    /// </summary>
+    [Column("briefText")]
+    [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
+    public string BriefText { get; set; } = string.Empty;
+
     [Column("requestedByPrincipalKey")]
     [Index(IndexTypes.NonClustered, Name = "IX_umbfyCSJob_principal", ForColumns = "requestedByPrincipalKey,createdUtc")]
     public Guid RequestedByPrincipalKey { get; set; }

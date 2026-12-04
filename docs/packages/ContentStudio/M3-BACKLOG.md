@@ -37,7 +37,7 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 | M3.2.6 | Dynamic configuration UI + task routing | CS-031 | **Partial** — Settings connection UI in 0.3.4; generation routing later | M3.2.1, M3.2.2; OD-08 generation verbs Accepted 2026-12-04 |
 | M3.2.7 | Independent packaging + installation QA matrix | New | **In progress (PR A)** — fixtures + fake-HTTP lifecycle; live host owner smoke | M3.2.3 |
 | M3.3 | Durable generation jobs | CS-030 (part) | **Implemented** on `feature/content-studio-m3-3-generation-jobs-3f00` (0.3.5) — draft PR pending | OD-01, OD-06, OD-07, OD-08, OD-13 (Accepted 2026-12-04) |
-| M3.4 | Structured generation + output validation | CS-032 (part) | **Decisions Accepted** — after M3.3 | OD-01, OD-08, OD-09, OD-10 Accepted; OpenAI provider |
+| M3.4 | Structured generation + output validation | CS-032 (part) | **Implemented** on `feature/content-studio-m3-4-content-generation-3f00` (0.3.6) — draft PR pending | OD-01, OD-08, OD-09, OD-10 Accepted; OpenAI provider; #397 |
 | M3.5 | Proposal review UI | CS-032 (part) | **Partial gate** — OD-11 still Proposed | OD-01, OD-08, OD-10 Accepted; OD-11 Proposed |
 | M3.6 | Authorised draft application + revert | CS-032 (part), CS-030 (apply/revert/audit) | **Decisions Accepted** — after M3.4/M3.5 | OD-01, OD-07, OD-08, OD-10 (Accepted 2026-12-04) |
 | M3.7 | AI Studio integrated validation | New (release evidence) | **Not Ready** | M3.1–M3.6 |
@@ -226,7 +226,7 @@ per package** — not a single large provider integration. MA-001 independent (O
 
 ## M3.4 Structured generation + output validation
 
-- **Status:** Decisions Accepted for OD-08/09/10 (2026-12-04) — starts after M3.3; OpenAI-first; await owner Ready issue.
+- **Status:** **Implemented** on `feature/content-studio-m3-4-content-generation-3f00` (package 0.3.6; draft PR pending). OpenAI-first.
 - **Objective:** The worker turns a mapped, permitted selection of text/SEO fields into a schema-constrained provider
   request and accepts only a **fully valid** result as a persisted proposal.
 - **Scope**

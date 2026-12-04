@@ -11,7 +11,7 @@ namespace UMBFY.Umbraco.ContentStudio.Tests;
 public sealed class ContentStudioMigrationPlanTests
 {
     [Fact]
-    public void Plan_KeepsPriorSteps_AndAppendsGenerationJobsStep()
+    public void Plan_KeepsPriorSteps_AndAppendsProposalsStep()
     {
         var plan = new ContentStudioPackageMigrationPlan();
 
@@ -23,19 +23,23 @@ public sealed class ContentStudioMigrationPlanTests
                 ContentStudioPackageMigrationPlan.SemanticMappingStep,
                 ContentStudioPackageMigrationPlan.AiConnectionsStep,
                 ContentStudioPackageMigrationPlan.GenerationJobsStep,
+                ContentStudioPackageMigrationPlan.ProposalsStep,
             ],
             states);
         Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
         Assert.Equal("content-studio-ai-connections-v1", ContentStudioPackageMigrationPlan.AiConnectionsStep);
         Assert.Equal("content-studio-generation-jobs-v1", ContentStudioPackageMigrationPlan.GenerationJobsStep);
-        Assert.Equal(ContentStudioPackageMigrationPlan.GenerationJobsStep, plan.FinalState);
-        Assert.Equal("3", ContentStudioPersistenceConstants.SchemaVersion);
+        Assert.Equal("content-studio-proposals-v1", ContentStudioPackageMigrationPlan.ProposalsStep);
+        Assert.Equal(ContentStudioPackageMigrationPlan.ProposalsStep, plan.FinalState);
+        Assert.Equal("4", ContentStudioPersistenceConstants.SchemaVersion);
     }
 
     [Theory]
     [InlineData(typeof(GenerationJobDto), ContentStudioPersistenceConstants.JobTableName)]
     [InlineData(typeof(GenerationJobAuditDto), ContentStudioPersistenceConstants.JobAuditTableName)]
     [InlineData(typeof(GenerationUsageDto), ContentStudioPersistenceConstants.UsageTableName)]
+    [InlineData(typeof(ProposalDto), ContentStudioPersistenceConstants.ProposalTableName)]
+    [InlineData(typeof(ProposalItemDto), ContentStudioPersistenceConstants.ProposalItemTableName)]
     public void GenerationJobDtos_MapToPackageOwnedTables(Type dto, string table)
     {
         Assert.Equal(table, dto.GetCustomAttribute<TableNameAttribute>()!.Value);
