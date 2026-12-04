@@ -257,6 +257,8 @@ public sealed class ContentStudioSecurityTests
         Assert.Contains(ContentStudioAuthorizationPolicies.ApplyProposals, Policies(Action(controller, "ApplyPreflight")));
         Assert.Contains(ContentStudioAuthorizationPolicies.ApplyProposals, Policies(Action(controller, "Apply")));
         Assert.Contains("POST", Verbs(Action(controller, "Apply")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ApplyProposals, Policies(Action(controller, "ReconcileBookkeeping")));
+        Assert.Contains("POST", Verbs(Action(controller, "ReconcileBookkeeping")));
 
         Assert.Contains(ContentStudioAuthorizationPolicies.RevertProposals, Policies(Action(controller, "RevertPreflight")));
         Assert.Contains(ContentStudioAuthorizationPolicies.RevertProposals, Policies(Action(controller, "Revert")));

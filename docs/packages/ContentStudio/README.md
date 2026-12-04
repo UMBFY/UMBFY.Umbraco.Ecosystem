@@ -53,6 +53,7 @@ still does not transmit authored content or write CMS content.
 | [VALIDATION-EVIDENCE-M3.5.md](VALIDATION-EVIDENCE-M3.5.md) | M3.5 AI Studio + proposal review evidence |
 | [VALIDATION-EVIDENCE-M3.6.md](VALIDATION-EVIDENCE-M3.6.md) | M3.6 apply/revert evidence |
 | [VALIDATION-EVIDENCE-M3.7.md](VALIDATION-EVIDENCE-M3.7.md) | M3.7 integrated validation + release-hardening evidence (formal release NOT READY) |
+| [VALIDATION-EVIDENCE-M3.7B.md](VALIDATION-EVIDENCE-M3.7B.md) | M3.7B local runtime validation automation (SQL helpers, orchestrator, Playwright E2E, reconcile) |
 | [M3-7-QA-MATRIX.md](M3-7-QA-MATRIX.md) | Consolidated M3.7 QA matrix (PASS/FAIL/BLOCKED/NOT RUN) |
 | [M3-7-LOCAL-VALIDATION.md](M3-7-LOCAL-VALIDATION.md) | Owner-run PowerShell/bash for pack, host, Playwright, SQL, multi-node |
 | [APPLY-REVERT-RECOVERY-M3.7.md](APPLY-REVERT-RECOVERY-M3.7.md) | BookkeepingIncomplete recovery findings + 0.3.9 fix |

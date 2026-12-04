@@ -54,8 +54,9 @@ See [APPLY-REVERT-RECOVERY-M3.7.md](APPLY-REVERT-RECOVERY-M3.7.md).
 
 1. Formal release still gated by **OD-02** and **OD-11** (**Proposed**).
 2. Live SQL Server, browser, OpenAI, and multi-node evidence remain owner-run.
-3. Apply BookkeepingIncomplete still leaves proposal non-`Applied` (accepted fail-safe; draft authoritative).
-4. Cloud agent cannot prove render-path or signed-in backoffice UX.
+3. Apply BookkeepingIncomplete proposal reconcile was Accepted risk in M3.7; **Mitigated in M3.7B** via
+   `ReconcileApplyBookkeeping` (draft-hash match only; no content rewrite). Residual: no shared txn with Umbraco.
+4. Cloud agent M3.7 could not prove render-path or signed-in backoffice UX — see M3.7B follow-up.
 
 ## D. Formal release gate note
 
@@ -66,6 +67,7 @@ See [APPLY-REVERT-RECOVERY-M3.7.md](APPLY-REVERT-RECOVERY-M3.7.md).
 
 | Doc |
 | --- |
+| **[VALIDATION-EVIDENCE-M3.7B.md](VALIDATION-EVIDENCE-M3.7B.md)** (local runtime automation follow-up) |
 | [M3-7-QA-MATRIX.md](M3-7-QA-MATRIX.md) |
 | [M3-7-LOCAL-VALIDATION.md](M3-7-LOCAL-VALIDATION.md) |
 | [APPLY-REVERT-RECOVERY-M3.7.md](APPLY-REVERT-RECOVERY-M3.7.md) |

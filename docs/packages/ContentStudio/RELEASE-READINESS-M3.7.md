@@ -25,17 +25,18 @@
 | Client check/test/build | Yes | PASS (61 vitest) |
 | NuGet pack core + Abstractions + OpenAI | Yes | PASS (0.3.9 / 0.2.0 / 0.1.0) |
 | Architecture tests | Yes | PASS (68) |
-| Apply/revert BookkeepingIncomplete recovery | Yes | PASS (0.3.9 fix + tests) |
-| SQL Server disposable schema | Yes for formal | **NOT RUN** (`CONTENT_STUDIO_SQLSERVER_CONNECTION`) |
-| Live host 17/18 + Playwright | Yes for formal | **BLOCKED / NOT RUN** |
+| Apply/revert BookkeepingIncomplete recovery | Yes | PASS (0.3.9 fix + M3.7B reconcile) |
+| SQL Server disposable schema | Yes for formal | **See [VALIDATION-EVIDENCE-M3.7B.md](VALIDATION-EVIDENCE-M3.7B.md)** |
+| Live host 17/18 + Playwright | Yes for formal | **See M3.7B evidence** (may remain BLOCKED) |
 | Owner OpenAI BYOK smoke | Yes for formal | **NOT RUN** |
-| Multi-node shared DB + key ring | Yes for formal | **NOT RUN** |
+| Multi-node shared DB + key ring | Yes for formal | Harness docs; **NOT RUN** unless hosts start |
+| M3.7B local runtime automation | Supporting | Scripts + evidence under M3.7B |
 | No Gemini/Ollama/Block Grid gen/media gen/Marketing in this release | Yes | PASS (not implemented) |
 
 ## Owner actions before formal M3 release proposal
 
 1. Accept or amend **OD-02** and **OD-11**.
-2. Run [M3-7-LOCAL-VALIDATION.md](M3-7-LOCAL-VALIDATION.md) on Windows/self-hosted with SQL + disposable hosts.
+2. Run [M3-7-LOCAL-VALIDATION.md](M3-7-LOCAL-VALIDATION.md) / `scripts/Run-ContentStudio-Validation.ps1` on Windows/self-hosted with SQL + disposable hosts. See [VALIDATION-EVIDENCE-M3.7B.md](VALIDATION-EVIDENCE-M3.7B.md).
 3. Complete [OPENAI-OWNER-SMOKE-M3.7.md](OPENAI-OWNER-SMOKE-M3.7.md).
 4. Attach Playwright evidence under an agreed path (do not invent screenshots).
 5. Re-evaluate [DEFECT-REGISTER-M3.7.md](DEFECT-REGISTER-M3.7.md).

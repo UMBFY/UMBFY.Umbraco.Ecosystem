@@ -1,8 +1,13 @@
-# M3.7 local / owner validation commands
+# M3.7 / M3.7B local / owner validation commands
 
 > Reproducible steps for Windows PowerShell and bash. Prefer these on a self-hosted or Windows machine when the cloud
 > agent cannot access Docker, SQL Server, or a disposable signed-in host.
-> Package under test after M3.7 hardening: Content Studio **0.3.9**.
+> Package under test after M3.7 / M3.7B hardening: Content Studio **0.3.9**.
+>
+> **M3.7B orchestrator:** [`scripts/Run-ContentStudio-Validation.ps1`](../../../scripts/Run-ContentStudio-Validation.ps1)
+> (Windows) and [`scripts/Run-ContentStudio-Validation.sh`](../../../scripts/Run-ContentStudio-Validation.sh) (bash).
+> SQL helpers: [`scripts/content-studio-validation/`](../../../scripts/content-studio-validation/).
+> Evidence master: [VALIDATION-EVIDENCE-M3.7B.md](VALIDATION-EVIDENCE-M3.7B.md).
 
 ## 0. Secrets and env (never commit)
 
@@ -42,8 +47,10 @@ dotnet pack src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio.AI.Abstract
 dotnet pack src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAI/UMBFY.Umbraco.ContentStudio.AI.OpenAI.csproj -c Release -o artifacts/packages/ContentStudio.AI.OpenAI
 ```
 
-Helper script (repo): [`scripts/Run-ContentStudio-M37-Validation.sh`](../../../scripts/Run-ContentStudio-M37-Validation.sh)
-(automated suites only; does not start Docker/SQL/host).
+Helper scripts (repo):
+- M3.7B full orchestrator: [`scripts/Run-ContentStudio-Validation.ps1`](../../../scripts/Run-ContentStudio-Validation.ps1) /
+  [`.sh`](../../../scripts/Run-ContentStudio-Validation.sh) (pack, tests, optional SQL/host/Playwright; fake provider default).
+- Legacy M3.7 automated suites only: [`scripts/Run-ContentStudio-M37-Validation.sh`](../../../scripts/Run-ContentStudio-M37-Validation.sh).
 
 ## 2. Automated suites (both channels)
 
@@ -94,16 +101,19 @@ npx playwright install chromium
 npx playwright test --project=chromium-content-studio
 ```
 
-Specs: `tests/ci/ui/specs/content-studio.spec.ts` (dashboard, AI providers, mappings, optional AI Studio/review).
+Specs: `tests/ci/ui/specs/content-studio.spec.ts` (smoke) and `content-studio-e2e.spec.ts` (full flow when
+`UMBFY_CI_DOCUMENT_KEY` is set). Helpers: `tests/ci/ui/helpers/content-studio.ts`.
 
 ## 6. Multi-node sketch (owner / self-hosted)
 
+Scripted harness: [`scripts/content-studio-validation/Run-ContentStudio-MultiNode.ps1`](../../../scripts/content-studio-validation/Run-ContentStudio-MultiNode.ps1).
+
 1. Shared SQL Server database; identical Content Studio schema version.
-2. Shared Data Protection key ring ([DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md)).
+2. Shared Data Protection key ring (`CONTENT_STUDIO_DP_KEYS_PATH`; [DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md)).
 3. Two host instances (different `node` ids); both run the generation job worker.
 4. Queue a job on node A; confirm only one lease owner runs it; cancel/recover with killed node.
 5. Apply same proposal revision from two nodes → one Successful, other idempotent replay.
-6. Record results; no fabricated timings.
+6. Record results; no fabricated timings. If hosts cannot start → **NOT RUN** with the exact error.
 
 ## 7. OpenAI owner smoke
 

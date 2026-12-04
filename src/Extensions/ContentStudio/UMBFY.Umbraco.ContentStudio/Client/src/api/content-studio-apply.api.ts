@@ -142,6 +142,25 @@ export async function fetchApplyOutcome(
   );
 }
 
+/** Completes package bookkeeping when draft already matches applied values. Does not write content. */
+export async function reconcileApplyBookkeeping(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  applyId: string,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ApplyOutcomeView> {
+  const result = await contentStudioSendJson<ApplyOutcomeView>(
+    `${CONTENT_STUDIO_AI_APPLY_PATH}/${applyId}/reconcile-bookkeeping`,
+    "POST",
+    getConfig,
+    {},
+    signal,
+    fetchImpl,
+  );
+  if (!result) throw new Error("Empty reconcile-bookkeeping response");
+  return result;
+}
+
 export async function fetchApplyHistory(
   getConfig: () => Promise<ContentStudioAuthConfig>,
   query: { contentKey?: string; proposalId?: string; skip?: number; take?: number } = {},

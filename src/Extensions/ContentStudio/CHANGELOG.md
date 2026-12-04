@@ -2,9 +2,19 @@
 
 ## Unreleased
 
+## 0.3.10
+
+M3.7B local runtime validation automation + apply bookkeeping reconcile. Not yet published to NuGet.
+
+- **Reconcile apply bookkeeping** (D-M37-02): `POST …/ai/apply/{applyId}/reconcile-bookkeeping` under `ApplyProposals`
+  completes proposal/item state when the live draft still matches recorded applied hashes. Never writes content;
+  mismatch → 409 conflict. Idempotent when already Successful. Client API helper + Vitest coverage.
+- Orchestrator: `scripts/Run-ContentStudio-Validation.ps1` / `.sh`; disposable SQL helpers; Playwright E2E expansion;
+  multi-node harness docs. Evidence: `VALIDATION-EVIDENCE-M3.7B.md`.
+
 ## 0.3.9
 
-M3.7 release-hardening fix for apply/revert recovery (BookkeepingIncomplete). Not yet published to NuGet.
+M3.7 release-hardening for apply/revert recovery (BookkeepingIncomplete). Not yet published to NuGet.
 
 - After a revert draft restore succeeds but package bookkeeping fails, best-effort link the source apply and treat any
   revert-scope claim (`Successful` / `PartialSuccess` / `BookkeepingIncomplete` / `InProgress`) as already-reverted so

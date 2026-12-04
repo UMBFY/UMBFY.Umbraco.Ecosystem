@@ -10,9 +10,10 @@ jobs with a lease-based background worker, (from 0.3.6) schema-driven structured
 0.3.9) authorised **draft-only apply** of accepted proposal items with conflict-aware per-field revert and hardened
 `BookkeepingIncomplete` recovery. Content Studio never publishes, schedules or unpublishes; publishing remains a native
 Umbraco action. Authored content is sent to a customer-configured provider only when transmission consent and egress
-policy allow it, and only for generation jobs. M3.7 integrated validation evidence:
-[VALIDATION-EVIDENCE-M3.7.md](../../../docs/packages/ContentStudio/VALIDATION-EVIDENCE-M3.7.md) (formal M3 release
-still **NOT READY** while OD-02/OD-11 remain Proposed).
+policy allow it, and only for generation jobs. M3.7 / M3.7B validation evidence:
+[VALIDATION-EVIDENCE-M3.7.md](../../../docs/packages/ContentStudio/VALIDATION-EVIDENCE-M3.7.md),
+[VALIDATION-EVIDENCE-M3.7B.md](../../../docs/packages/ContentStudio/VALIDATION-EVIDENCE-M3.7B.md)
+(formal M3 release still **NOT READY** while OD-02/OD-11 remain Proposed).
 
 > Health scores are **provisional** (policy `content-health-v1-provisional`). They assess configured content and
 > editorial metadata, not rendered pages, and make no search-ranking or accessibility-compliance claims. See

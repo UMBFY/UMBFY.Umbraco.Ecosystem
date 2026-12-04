@@ -44,5 +44,6 @@ public static class ProposalAuditActions
     public const string Applied = "proposal.applied";
     public const string Reverted = "proposal.reverted";
     public const string ApplyBookkeepingIncomplete = "proposal.apply-bookkeeping-incomplete";
+    public const string ApplyBookkeepingReconciled = "proposal.apply-bookkeeping-reconciled";
     public const string RetentionPurged = "proposal.apply-values-purged";
 }
