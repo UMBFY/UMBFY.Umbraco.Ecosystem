@@ -3,11 +3,17 @@ namespace UMBFY.Umbraco.ContentStudio.Discovery.Models;
 /// <summary>Schema-aware capability of one property. Never invents serialization for unsupported editors.</summary>
 public sealed class PropertyCapability
 {
+    /// <summary>Umbraco property type key. Empty when unknown (legacy fixtures).</summary>
+    public Guid Key { get; init; }
+
     public required string Alias { get; init; }
 
     public required string Name { get; init; }
 
     public required Guid DataTypeKey { get; init; }
+
+    /// <summary>Data type update stamp used in binding fingerprints when available.</summary>
+    public DateTimeOffset? DataTypeUpdatedUtc { get; init; }
 
     public required string PropertyEditorAlias { get; init; }
 

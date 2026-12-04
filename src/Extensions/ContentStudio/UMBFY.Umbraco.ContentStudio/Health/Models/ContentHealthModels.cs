@@ -37,13 +37,19 @@ public static class ContentAssessmentScope
 public static class SemanticMappingConfidence
 {
     public const string Explicit = "explicit";
+    /// <summary>Persisted intentional absence of a property for this role (not the same as unmapped).</summary>
+    public const string ExplicitNone = "explicitNone";
     public const string Suggested = "suggested";
     public const string Unmapped = "unmapped";
+    /// <summary>Two composition-level mappings conflict; not resolved arbitrarily.</summary>
+    public const string Ambiguous = "ambiguous";
 }
 
+/// <summary>Append-only semantic role ids. Never reuse or repurpose an id.</summary>
 public static class SemanticRole
 {
     public const string PageHeading = "pageHeading";
+    public const string SupportingHeading = "supportingHeading";
     public const string MainContent = "mainContent";
     public const string SeoTitle = "seoTitle";
     public const string SeoDescription = "seoDescription";
@@ -53,6 +59,61 @@ public static class SemanticRole
     public const string SocialTitle = "socialTitle";
     public const string SocialDescription = "socialDescription";
     public const string ImageAltText = "imageAltText";
+    public const string CtaText = "ctaText";
+    public const string CtaDestination = "ctaDestination";
+    /// <summary>Guidance-only: purpose of a component/element type (not a property mapping).</summary>
+    public const string ComponentPurpose = "componentPurpose";
+
+    /// <summary>All known roles in stable declaration order. Append only.</summary>
+    public static IReadOnlyList<string> All { get; } =
+    [
+        PageHeading,
+        SupportingHeading,
+        MainContent,
+        SeoTitle,
+        SeoDescription,
+        CanonicalUrl,
+        Robots,
+        SocialImage,
+        SocialTitle,
+        SocialDescription,
+        ImageAltText,
+        CtaText,
+        CtaDestination,
+        ComponentPurpose,
+    ];
+
+    /// <summary>Roles that resolve to a property (excludes guidance-only <see cref="ComponentPurpose"/>).</summary>
+    public static IReadOnlyList<string> PropertyRoles { get; } =
+        All.Where(r => r != ComponentPurpose).ToArray();
+}
+
+public static class SemanticMappingStatus
+{
+    public const string Valid = "Valid";
+    public const string NeedsReview = "NeedsReview";
+    public const string Broken = "Broken";
+    public const string Ambiguous = "Ambiguous";
+}
+
+public static class SemanticMappingDisposition
+{
+    public const string Property = "Property";
+    public const string None = "None";
+}
+
+public static class SemanticMappingSource
+{
+    public const string Explicit = "Explicit";
+    public const string PromotedSuggestion = "PromotedSuggestion";
+    public const string Imported = "Imported";
+}
+
+public static class SemanticScopeKind
+{
+    public const string DocumentType = "DocumentType";
+    public const string ElementType = "ElementType";
+    public const string Composition = "Composition";
 }
 
 public sealed class ContentHealthFinding

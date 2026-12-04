@@ -18,7 +18,9 @@ public sealed class PropertyEditorCapabilityClassifier
         bool mandatory,
         string? validationRegExp,
         string? variations,
-        object? configurationObject)
+        object? configurationObject,
+        Guid propertyTypeKey = default,
+        DateTimeOffset? dataTypeUpdatedUtc = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(alias);
         ArgumentException.ThrowIfNullOrWhiteSpace(propertyEditorAlias);
@@ -30,9 +32,11 @@ public sealed class PropertyEditorCapabilityClassifier
 
         return new PropertyCapability
         {
+            Key = propertyTypeKey,
             Alias = alias,
             Name = name,
             DataTypeKey = dataTypeKey,
+            DataTypeUpdatedUtc = dataTypeUpdatedUtc,
             PropertyEditorAlias = propertyEditorAlias,
             Kind = kind,
             Supported = supported,

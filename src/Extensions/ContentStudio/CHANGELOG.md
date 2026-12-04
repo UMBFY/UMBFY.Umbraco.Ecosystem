@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.2
+
+Persistent semantic mapping foundation (M3.1). Not yet published to NuGet.
+
+- Package-owned persistence (SQL Server + SQLite via Umbraco `PackageMigrationPlan`) for website-scoped property
+  mappings, composition/culture axes, ExplicitNone, optimistic concurrency, audit rows and versioned export/import
+  with preview/validation.
+- Deterministic resolution precedence wired into Content Health (`SemanticPropertyResolver` + binding fingerprints /
+  drift detection / reconfirmation).
+- Settings-section management policy and native Lit Settings UI for mapping CRUD, promote-suggestion, reconfirm,
+  export and import preview/apply. Does not modify authored content. Scoring remains provisional.
+- OD-08 / OD-09 remain Proposed; ManageMappings uses Settings section access as the interim wiring documented in code.
+
 ## 0.3.0
 
 Content health and editorial SEO (M2). Not yet published to NuGet. Scoring is **provisional** (policy

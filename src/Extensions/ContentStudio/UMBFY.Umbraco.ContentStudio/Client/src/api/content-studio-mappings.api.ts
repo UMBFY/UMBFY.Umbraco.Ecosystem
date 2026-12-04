@@ -1,0 +1,260 @@
+import {
+  CONTENT_STUDIO_MAPPINGS_EFFECTIVE_PATH,
+  CONTENT_STUDIO_MAPPINGS_EXPORT_PATH,
+  CONTENT_STUDIO_MAPPINGS_IMPORT_APPLY_PATH,
+  CONTENT_STUDIO_MAPPINGS_IMPORT_PREVIEW_PATH,
+  CONTENT_STUDIO_MAPPINGS_PATH,
+  CONTENT_STUDIO_MAPPINGS_PROMOTE_PATH,
+  CONTENT_STUDIO_MAPPINGS_SUGGESTIONS_PATH,
+} from "../constants.js";
+import {
+  contentStudioGet,
+  contentStudioSendJson,
+  type ContentStudioAuthConfig,
+} from "./content-studio-http.js";
+
+export type SemanticMappingDisposition = "Property" | "None";
+export type SemanticMappingConfidence =
+  | "explicit"
+  | "explicitNone"
+  | "suggested"
+  | "unmapped"
+  | "ambiguous";
+
+export interface SemanticMappingView {
+  id: string;
+  siteRootKey: string;
+  scopeKind: string;
+  contentTypeKey: string;
+  contentTypeAlias: string;
+  culture: string;
+  role: string;
+  disposition: string;
+  propertyTypeKey?: string | null;
+  propertyAlias?: string | null;
+  source: string;
+  bindingFingerprint: string;
+  status: string;
+  revision: number;
+  confidence: SemanticMappingConfidence | string;
+  reason?: string | null;
+  isWriteEligible: boolean;
+}
+
+export interface SemanticEffectiveMappingsResponse {
+  siteRootKey: string;
+  contentTypeKey: string;
+  contentTypeAlias: string;
+  culture?: string | null;
+  mappings: SemanticMappingView[];
+  driftCount: number;
+}
+
+export interface SemanticSuggestionView {
+  role: string;
+  propertyAlias: string;
+  reason: string;
+  confidence: string;
+}
+
+export interface SemanticMappingWriteRequest {
+  siteRootKey: string;
+  scopeKind: string;
+  contentTypeKey: string;
+  contentTypeAlias?: string | null;
+  culture?: string | null;
+  role: string;
+  disposition: SemanticMappingDisposition | string;
+  propertyTypeKey?: string | null;
+  propertyAlias?: string | null;
+  expectedRevision?: number | null;
+}
+
+export interface SemanticMappingExportDocument {
+  schemaVersion: string;
+  exportedUtc: string;
+  mappings: Array<Record<string, unknown>>;
+  guidance: Array<Record<string, unknown>>;
+}
+
+export interface SemanticImportPreviewResult {
+  acceptedCount: number;
+  rejectedCount: number;
+  issues: string[];
+  acceptedMappings: Array<Record<string, unknown>>;
+  acceptedGuidance: Array<Record<string, unknown>>;
+}
+
+export interface SemanticImportApplyResult {
+  createdMappings: number;
+  createdGuidance: number;
+  issues: string[];
+}
+
+function withQuery(path: string, params: Record<string, string | number | undefined | null>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    query.set(key, String(value));
+  }
+  const qs = query.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+export async function fetchEffectiveMappings(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  contentTypeKey: string,
+  siteRootKey?: string,
+  culture?: string,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SemanticEffectiveMappingsResponse> {
+  const path = withQuery(CONTENT_STUDIO_MAPPINGS_EFFECTIVE_PATH, {
+    contentTypeKey,
+    siteRootKey,
+    culture,
+  });
+  return contentStudioGet(path, getConfig, signal, fetchImpl);
+}
+
+export async function fetchMappingSuggestions(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  contentTypeKey: string,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SemanticSuggestionView[]> {
+  const path = withQuery(CONTENT_STUDIO_MAPPINGS_SUGGESTIONS_PATH, { contentTypeKey });
+  return contentStudioGet(path, getConfig, signal, fetchImpl);
+}
+
+export async function createMapping(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  request: SemanticMappingWriteRequest,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SemanticMappingView> {
+  const created = await contentStudioSendJson<SemanticMappingView>(
+    CONTENT_STUDIO_MAPPINGS_PATH,
+    "POST",
+    getConfig,
+    request,
+    signal,
+    fetchImpl,
+  );
+  if (!created) throw new Error("Create mapping returned an empty body.");
+  return created;
+}
+
+export async function updateMapping(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  id: string,
+  request: SemanticMappingWriteRequest,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SemanticMappingView> {
+  const updated = await contentStudioSendJson<SemanticMappingView>(
+    `${CONTENT_STUDIO_MAPPINGS_PATH}/${id}`,
+    "PUT",
+    getConfig,
+    request,
+    signal,
+    fetchImpl,
+  );
+  if (!updated) throw new Error("Update mapping returned an empty body.");
+  return updated;
+}
+
+export async function deleteMapping(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  id: string,
+  expectedRevision: number,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const path = withQuery(`${CONTENT_STUDIO_MAPPINGS_PATH}/${id}`, { expectedRevision });
+  await contentStudioSendJson(path, "DELETE", getConfig, undefined, signal, fetchImpl);
+}
+
+export async function promoteSuggestion(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  request: SemanticMappingWriteRequest,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SemanticMappingView> {
+  const created = await contentStudioSendJson<SemanticMappingView>(
+    CONTENT_STUDIO_MAPPINGS_PROMOTE_PATH,
+    "POST",
+    getConfig,
+    request,
+    signal,
+    fetchImpl,
+  );
+  if (!created) throw new Error("Promote suggestion returned an empty body.");
+  return created;
+}
+
+export async function reconfirmMapping(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  id: string,
+  expectedRevision: number,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SemanticMappingView> {
+  const path = withQuery(`${CONTENT_STUDIO_MAPPINGS_PATH}/${id}/reconfirm`, { expectedRevision });
+  const updated = await contentStudioSendJson<SemanticMappingView>(
+    path,
+    "POST",
+    getConfig,
+    undefined,
+    signal,
+    fetchImpl,
+  );
+  if (!updated) throw new Error("Reconfirm mapping returned an empty body.");
+  return updated;
+}
+
+export async function exportMappings(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  siteRootKey?: string,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SemanticMappingExportDocument> {
+  const path = withQuery(CONTENT_STUDIO_MAPPINGS_EXPORT_PATH, { siteRootKey });
+  return contentStudioGet(path, getConfig, signal, fetchImpl);
+}
+
+export async function previewImportMappings(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  document: SemanticMappingExportDocument,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SemanticImportPreviewResult> {
+  const preview = await contentStudioSendJson<SemanticImportPreviewResult>(
+    CONTENT_STUDIO_MAPPINGS_IMPORT_PREVIEW_PATH,
+    "POST",
+    getConfig,
+    document,
+    signal,
+    fetchImpl,
+  );
+  if (!preview) throw new Error("Import preview returned an empty body.");
+  return preview;
+}
+
+export async function applyImportMappings(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  document: SemanticMappingExportDocument,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SemanticImportApplyResult> {
+  const result = await contentStudioSendJson<SemanticImportApplyResult>(
+    CONTENT_STUDIO_MAPPINGS_IMPORT_APPLY_PATH,
+    "POST",
+    getConfig,
+    document,
+    signal,
+    fetchImpl,
+  );
+  if (!result) throw new Error("Import apply returned an empty body.");
+  return result;
+}

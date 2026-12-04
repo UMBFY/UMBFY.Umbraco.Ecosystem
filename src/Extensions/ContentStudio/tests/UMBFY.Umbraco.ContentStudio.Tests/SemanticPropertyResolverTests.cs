@@ -128,7 +128,7 @@ public sealed class SemanticPropertyResolverTests
 
         IReadOnlyList<SemanticPropertyMapping> all = new SemanticPropertyResolver().ResolveAll(type);
 
-        Assert.Equal(10, all.Count);
+        Assert.Equal(SemanticRole.PropertyRoles.Count, all.Count);
         Assert.All(all, m => Assert.Equal(SemanticMappingConfidence.Unmapped, m.Confidence));
         Assert.Equal(all.Count, all.Select(m => m.Role).Distinct().Count());
     }

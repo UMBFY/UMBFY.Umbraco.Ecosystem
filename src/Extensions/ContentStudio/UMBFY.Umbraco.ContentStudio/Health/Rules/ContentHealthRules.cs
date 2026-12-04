@@ -9,6 +9,14 @@ namespace UMBFY.Umbraco.ContentStudio.Health.Rules;
 
 internal static class RuleHelpers
 {
+    public static bool IsExplicitNone(SemanticPropertyMapping mapping) =>
+        mapping.Confidence == SemanticMappingConfidence.ExplicitNone;
+
+    public static bool IsUnmappedForAssessment(SemanticPropertyMapping mapping) =>
+        mapping.Confidence is SemanticMappingConfidence.Unmapped or SemanticMappingConfidence.Ambiguous
+        || (mapping.PropertyAlias is null && mapping.Confidence != SemanticMappingConfidence.ExplicitNone)
+        || mapping.Status == SemanticMappingStatus.Broken;
+
     public static ContentHealthFinding Result(
         IContentHealthRule rule,
         string status,
@@ -149,8 +157,24 @@ public sealed class ExpectedMainContentRule : IContentHealthRule
                 "No action required for this rule.");
         }
 
-        SemanticPropertyMapping mapping = context.Semantics.Resolve(context.DocumentType, SemanticRole.MainContent);
-        if (mapping.Confidence == SemanticMappingConfidence.Unmapped || mapping.PropertyAlias is null)
+        SemanticPropertyMapping mapping = context.ResolveRole(SemanticRole.MainContent);
+        if (RuleHelpers.IsExplicitNone(mapping))
+        {
+            return RuleHelpers.Result(this, ContentHealthEvaluationStatus.NotApplicable,
+                "Main content intentionally unmapped",
+                mapping.Reason,
+                "No action required; this type was marked as having no main content property.");
+        }
+
+        if (RuleHelpers.IsUnmappedForAssessment(mapping))
+        {
+            return RuleHelpers.Result(this, ContentHealthEvaluationStatus.Unknown,
+                "Main content mapping unknown",
+                mapping.Reason,
+                "Provide explicit semantic mapping for main content, or leave unassessed.");
+        }
+
+        if (mapping.PropertyAlias is null)
         {
             return RuleHelpers.Result(this, ContentHealthEvaluationStatus.Unknown,
                 "Main content mapping unknown",
@@ -203,7 +227,7 @@ public sealed class ThinContentAdvisoryRule : IContentHealthRule
                 "No action required.");
         }
 
-        SemanticPropertyMapping mapping = context.Semantics.Resolve(context.DocumentType, SemanticRole.MainContent);
+        SemanticPropertyMapping mapping = context.ResolveRole(SemanticRole.MainContent);
         if (mapping.Confidence != SemanticMappingConfidence.Explicit || mapping.PropertyAlias is null)
         {
             return RuleHelpers.Result(this, ContentHealthEvaluationStatus.NotApplicable,
@@ -246,7 +270,14 @@ public sealed class SeoTitlePresentRule : IContentHealthRule
 
     public ContentHealthFinding Evaluate(ContentAssessmentContext context)
     {
-        SemanticPropertyMapping mapping = context.Semantics.Resolve(context.DocumentType, SemanticRole.SeoTitle);
+        SemanticPropertyMapping mapping = context.ResolveRole(SemanticRole.SeoTitle);
+        if (RuleHelpers.IsExplicitNone(mapping))
+        {
+            return RuleHelpers.Result(this, ContentHealthEvaluationStatus.NotApplicable,
+                "Role intentionally unmapped", mapping.Reason,
+                "No action required for this intentionally unmapped role.");
+        }
+
         if (mapping.PropertyAlias is null)
         {
             return RuleHelpers.Result(this, ContentHealthEvaluationStatus.Unknown,
@@ -287,7 +318,14 @@ public sealed class SeoDescriptionPresentRule : IContentHealthRule
 
     public ContentHealthFinding Evaluate(ContentAssessmentContext context)
     {
-        SemanticPropertyMapping mapping = context.Semantics.Resolve(context.DocumentType, SemanticRole.SeoDescription);
+        SemanticPropertyMapping mapping = context.ResolveRole(SemanticRole.SeoDescription);
+        if (RuleHelpers.IsExplicitNone(mapping))
+        {
+            return RuleHelpers.Result(this, ContentHealthEvaluationStatus.NotApplicable,
+                "Role intentionally unmapped", mapping.Reason,
+                "No action required for this intentionally unmapped role.");
+        }
+
         if (mapping.PropertyAlias is null)
         {
             return RuleHelpers.Result(this, ContentHealthEvaluationStatus.Unknown,
@@ -328,7 +366,7 @@ public sealed class SeoTitleLengthRule : IContentHealthRule
 
     public ContentHealthFinding Evaluate(ContentAssessmentContext context)
     {
-        SemanticPropertyMapping mapping = context.Semantics.Resolve(context.DocumentType, SemanticRole.SeoTitle);
+        SemanticPropertyMapping mapping = context.ResolveRole(SemanticRole.SeoTitle);
         if (mapping.PropertyAlias is null)
         {
             return RuleHelpers.Result(this, ContentHealthEvaluationStatus.NotApplicable,
@@ -378,7 +416,7 @@ public sealed class SeoDescriptionLengthRule : IContentHealthRule
 
     public ContentHealthFinding Evaluate(ContentAssessmentContext context)
     {
-        SemanticPropertyMapping mapping = context.Semantics.Resolve(context.DocumentType, SemanticRole.SeoDescription);
+        SemanticPropertyMapping mapping = context.ResolveRole(SemanticRole.SeoDescription);
         if (mapping.PropertyAlias is null)
         {
             return RuleHelpers.Result(this, ContentHealthEvaluationStatus.NotApplicable,
@@ -429,7 +467,14 @@ public sealed class DuplicateSeoTitleRule : IContentHealthRule
 
     public ContentHealthFinding Evaluate(ContentAssessmentContext context)
     {
-        SemanticPropertyMapping mapping = context.Semantics.Resolve(context.DocumentType, SemanticRole.SeoTitle);
+        SemanticPropertyMapping mapping = context.ResolveRole(SemanticRole.SeoTitle);
+        if (RuleHelpers.IsExplicitNone(mapping))
+        {
+            return RuleHelpers.Result(this, ContentHealthEvaluationStatus.NotApplicable,
+                "Role intentionally unmapped", mapping.Reason,
+                "No action required for this intentionally unmapped role.");
+        }
+
         if (mapping.PropertyAlias is null)
         {
             return RuleHelpers.Result(this, ContentHealthEvaluationStatus.Unknown,
@@ -487,7 +532,7 @@ public sealed class CanonicalUrlRule : IContentHealthRule
 
     public ContentHealthFinding Evaluate(ContentAssessmentContext context)
     {
-        SemanticPropertyMapping mapping = context.Semantics.Resolve(context.DocumentType, SemanticRole.CanonicalUrl);
+        SemanticPropertyMapping mapping = context.ResolveRole(SemanticRole.CanonicalUrl);
         if (mapping.PropertyAlias is null)
         {
             return RuleHelpers.Result(this, ContentHealthEvaluationStatus.NotApplicable,
@@ -552,7 +597,7 @@ public sealed class MediaAltTextRule : IContentHealthRule
                 "No action required.");
         }
 
-        SemanticPropertyMapping altMapping = context.Semantics.Resolve(context.DocumentType, SemanticRole.ImageAltText);
+        SemanticPropertyMapping altMapping = context.ResolveRole(SemanticRole.ImageAltText);
         List<string> missingAlt = [];
         foreach (PropertyCapability media in mediaProps)
         {

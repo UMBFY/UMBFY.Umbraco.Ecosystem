@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.Discovery;
@@ -7,6 +8,8 @@ using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
 using UMBFY.Umbraco.ContentStudio.HubRegistration;
 using UMBFY.Umbraco.ContentStudio.Inventory;
+using UMBFY.Umbraco.ContentStudio.Persistence;
+using UMBFY.Umbraco.ContentStudio.Semantics;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -31,7 +34,12 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<ContentPublicationState>();
         builder.Services.TryAddSingleton<IContentInventoryService, ContentInventoryService>();
 
-        builder.Services.TryAddSingleton<SemanticPropertyResolver>();
+        // PackageMigrationPlan subclasses are discovered by Umbraco conventionally (same as MediaOrder).
+        builder.Services.TryAddSingleton<ISemanticMappingStore, NPocoSemanticMappingStore>();
+        builder.Services.TryAddSingleton<SemanticPropertyResolver>(sp =>
+            new SemanticPropertyResolver(sp.GetRequiredService<ISemanticMappingStore>()));
+        builder.Services.TryAddSingleton<ISemanticMappingService, SemanticMappingService>();
+
         builder.Services.TryAddSingleton<ContentHealthRuleCatalog>();
         builder.Services.TryAddSingleton<IContentHealthAssessmentService, ContentHealthAssessmentService>();
     }
