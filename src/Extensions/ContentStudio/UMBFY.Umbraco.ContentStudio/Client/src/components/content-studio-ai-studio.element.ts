@@ -40,6 +40,22 @@ const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
 const BRIEF_MAX = 4000;
 const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
 
+const OPERATION_OPTIONS: { value: GenerationWorkspaceOperation; term: string }[] = [
+  { value: "improve", term: "contentStudio_aiStudioOpImprove" },
+  { value: "generate", term: "contentStudio_aiStudioOpGenerate" },
+  { value: "seo", term: "contentStudio_aiStudioOpSeo" },
+  { value: "social", term: "contentStudio_aiStudioOpSocial" },
+  { value: "health-remediate", term: "contentStudio_aiStudioOpHealth" },
+];
+
+const JOB_STATE_TERMS: Record<string, string> = {
+  Queued: "contentStudio_aiStudioJobQueued",
+  Running: "contentStudio_aiStudioJobRunning",
+  Completed: "contentStudio_aiStudioJobCompleted",
+  Failed: "contentStudio_aiStudioJobFailed",
+  Cancelled: "contentStudio_aiStudioJobCancelled",
+};
+
 @customElement("umbfy-content-studio-ai-studio")
 export class ContentStudioAiStudioElement extends UmbLitElement {
   @state() private _loading = true;
@@ -202,6 +218,56 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
     return this._connections.find((c) => c.id === this._connectionId);
   }
 
+  #truncatePreview(value: string, max = 160): string {
+    const text = value?.trim() || "—";
+    return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  }
+
+  #jobStateColor(state: string): "default" | "positive" | "warning" | "danger" {
+    switch (state) {
+      case "Completed":
+        return "positive";
+      case "Failed":
+        return "danger";
+      case "Cancelled":
+        return "warning";
+      case "Running":
+      case "Queued":
+        return "default";
+      default:
+        return "default";
+    }
+  }
+
+  #jobStateLabel(state: string): string {
+    const term = JOB_STATE_TERMS[state];
+    return term ? this.localize.term(term) : state;
+  }
+
+  #headerStatusTag() {
+    if (this._job) {
+      return html`<uui-tag look="secondary" color=${this.#jobStateColor(this._job.state)}
+        >${this.#jobStateLabel(this._job.state)}</uui-tag
+      >`;
+    }
+    if (this._notSaved) {
+      return html`<uui-tag look="secondary" color="warning"
+        >${this.localize.term("contentStudio_aiStudioNotReady")}</uui-tag
+      >`;
+    }
+    if (this._readiness?.ready) {
+      return html`<uui-tag look="secondary" color="positive"
+        >${this.localize.term("contentStudio_aiStudioReadyTag")}</uui-tag
+      >`;
+    }
+    if (this._readiness) {
+      return html`<uui-tag look="secondary" color="warning"
+        >${this.localize.term("contentStudio_aiStudioNotReady")}</uui-tag
+      >`;
+    }
+    return nothing;
+  }
+
   async #openPreflightAndSubmit(): Promise<void> {
     if (!this.#unique || !this._plan || !this._readiness?.ready) return;
     const connection = this.#connection();
@@ -310,10 +376,16 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
 
   override render() {
     return html`
-      <uui-box headline=${this.localize.term("contentStudio_aiStudioTitle")}>
-        <p class="meta">${this.localize.term("contentStudio_aiStudioIntro")}</p>
+      <div class="layout">
+        <header class="header">
+          <div class="header-text">
+            <h2>${this.localize.term("contentStudio_aiStudioTitle")}</h2>
+            <p class="intro">${this.localize.term("contentStudio_aiStudioIntro")}</p>
+          </div>
+          ${this.#headerStatusTag()}
+        </header>
         ${this.#renderBody()}
-      </uui-box>
+      </div>
     `;
   }
 
@@ -325,12 +397,14 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
       </div>`;
     }
     if (this._notSaved) {
-      return html`<p role="status">${this.localize.term("contentStudio_aiStudioUnsaved")}</p>`;
+      return html`<uui-box>
+        <p role="status">${this.localize.term("contentStudio_aiStudioUnsaved")}</p>
+      </uui-box>`;
     }
     if (this._error) {
       return html`<div class="status" role="alert">
         <span>${this.localize.term(ERROR_TERMS[this._error])}</span>
-        <uui-button look="secondary" @click=${() => void this.#load()}
+        <uui-button look="secondary" label=${this.localize.term("contentStudio_statusRetry")} @click=${() => void this.#load()}
           >${this.localize.term("contentStudio_statusRetry")}</uui-button
         >
       </div>`;
@@ -350,116 +424,205 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
       return html`<p class="ok" role="status">${this.localize.term("contentStudio_aiStudioReady")}</p>`;
     }
     return html`
-      <section class="readiness" aria-label=${this.localize.term("contentStudio_aiStudioReadiness")}>
-        <h3>${this.localize.term("contentStudio_aiStudioReadiness")}</h3>
-        <ul>
+      <uui-box headline=${this.localize.term("contentStudio_aiStudioReadiness")}>
+        <ul class="issues">
           ${readiness.issues.map(
             (issue) => html`<li>
-              ${issue.message}
-              ${issue.remedy === "settings-ai"
-                ? html` · ${this.localize.term("contentStudio_aiStudioLinkSettingsAi")}`
-                : nothing}
-              ${issue.remedy === "settings-mappings"
-                ? html` · ${this.localize.term("contentStudio_aiStudioLinkMappings")}`
-                : nothing}
-              ${issue.remedy === "content-save"
-                ? html` · ${this.localize.term("contentStudio_aiStudioUnsaved")}`
-                : nothing}
+              <div class="issue">
+                <span>${issue.message}</span>
+                ${issue.remedy === "settings-ai"
+                  ? html`<span class="remedy">${this.localize.term("contentStudio_aiStudioLinkSettingsAi")}</span>`
+                  : nothing}
+                ${issue.remedy === "settings-mappings"
+                  ? html`<span class="remedy">${this.localize.term("contentStudio_aiStudioLinkMappings")}</span>`
+                  : nothing}
+                ${issue.remedy === "content-save"
+                  ? html`<span class="remedy">${this.localize.term("contentStudio_aiStudioUnsaved")}</span>`
+                  : nothing}
+              </div>
             </li>`,
           )}
         </ul>
-      </section>
+      </uui-box>
+    `;
+  }
+
+  #renderPropertyPicker() {
+    const items = this._plan?.items ?? [];
+    const selectedCount = items.filter((i) => this._selectedRoles.includes(i.role)).length;
+    return html`
+      <div class="props-header">
+        <p class="props-hint">${this.localize.term("contentStudio_aiStudioPropertiesHint")}</p>
+        <uui-tag look="secondary" color=${selectedCount > 0 ? "positive" : "warning"}
+          >${this.localize.term(
+            "contentStudio_aiStudioSelectedCount",
+            String(selectedCount),
+            String(items.length),
+          )}</uui-tag
+        >
+      </div>
+      <div class="props" role="group" aria-label=${this.localize.term("contentStudio_aiStudioProperties")}>
+        ${items.map((item) => {
+          const included = this._selectedRoles.includes(item.role);
+          return html`<div
+            class="prop-card ${included ? "is-on" : "is-off"}"
+            role="checkbox"
+            tabindex="0"
+            aria-checked=${included ? "true" : "false"}
+            aria-label=${`${item.label}: ${
+              included
+                ? this.localize.term("contentStudio_aiStudioInclude")
+                : this.localize.term("contentStudio_aiStudioSkip")
+            }`}
+            @click=${() => this.#toggleRole(item.role, !included)}
+            @keydown=${(e: KeyboardEvent) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                this.#toggleRole(item.role, !included);
+              }
+            }}
+          >
+            <div class="prop-card-main">
+              <div class="prop-card-title">
+                <span class="prop-label">${item.label}</span>
+                <span class="role">${item.role}</span>
+              </div>
+              <p class="preview">${this.#truncatePreview(item.currentValuePreview || "")}</p>
+              ${item.maxChars
+                ? html`<uui-tag look="secondary"
+                    >${this.localize.term("contentStudio_aiStudioMaxChars", String(item.maxChars))}</uui-tag
+                  >`
+                : nothing}
+            </div>
+            <div
+              class="prop-card-side"
+              @click=${(e: Event) => e.stopPropagation()}
+              @keydown=${(e: Event) => e.stopPropagation()}
+            >
+              <uui-toggle
+                label=${included
+                  ? this.localize.term("contentStudio_aiStudioInclude")
+                  : this.localize.term("contentStudio_aiStudioSkip")}
+                .checked=${included}
+                @change=${(e: Event) =>
+                  this.#toggleRole(item.role, (e.target as HTMLInputElement).checked)}
+              ></uui-toggle>
+              <uui-tag look="secondary" color=${included ? "positive" : "default"}
+                >${included
+                  ? this.localize.term("contentStudio_aiStudioInclude")
+                  : this.localize.term("contentStudio_aiStudioSkip")}</uui-tag
+              >
+            </div>
+          </div>`;
+        })}
+      </div>
     `;
   }
 
   #renderComposer() {
+    const operationOptions = OPERATION_OPTIONS.map((op) => ({
+      name: this.localize.term(op.term),
+      value: op.value,
+      selected: this._operation === op.value,
+    }));
+    const connectionOptions = this._connections.map((c) => ({
+      name: `${c.displayName} (${c.endpointHost})`,
+      value: c.id,
+      selected: c.id === this._connectionId,
+    }));
+
     return html`
       <div class="composer">
-        <label>
-          ${this.localize.term("contentStudio_aiStudioOperation")}
-          <select .value=${this._operation} @change=${(e: Event) => void this.#onOperationChange(e)}>
-            <option value="improve">${this.localize.term("contentStudio_aiStudioOpImprove")}</option>
-            <option value="generate">${this.localize.term("contentStudio_aiStudioOpGenerate")}</option>
-            <option value="seo">${this.localize.term("contentStudio_aiStudioOpSeo")}</option>
-            <option value="social">${this.localize.term("contentStudio_aiStudioOpSocial")}</option>
-            <option value="health-remediate">${this.localize.term("contentStudio_aiStudioOpHealth")}</option>
-          </select>
-        </label>
+        <uui-box headline=${this.localize.term("contentStudio_aiStudioOperation")}>
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-ai-operation"
+              >${this.localize.term("contentStudio_aiStudioOperation")}</uui-label
+            >
+            <uui-select
+              id="cs-ai-operation"
+              label=${this.localize.term("contentStudio_aiStudioOperation")}
+              .options=${operationOptions}
+              @change=${(e: Event) => void this.#onOperationChange(e)}
+            ></uui-select>
+          </uui-form-layout-item>
+        </uui-box>
 
-        <fieldset>
-          <legend>${this.localize.term("contentStudio_aiStudioProperties")}</legend>
-          ${(this._plan?.items ?? []).map(
-            (item) => html`<label class="prop">
-              <input
-                type="checkbox"
-                .checked=${this._selectedRoles.includes(item.role)}
-                @change=${(e: Event) =>
-                  this.#toggleRole(item.role, (e.target as HTMLInputElement).checked)}
-              />
-              <span
-                >${item.label} · ${item.role}
-                ${item.maxChars
-                  ? html` (${this.localize.term("contentStudio_aiStudioMaxChars", String(item.maxChars))})`
-                  : nothing}</span
-              >
-              <span class="preview">${item.currentValuePreview || "—"}</span>
-            </label>`,
-          )}
-          ${(this._plan?.unsupported ?? []).map(
-            (u) =>
-              html`<p class="meta" role="status">
-                ${u.role}: ${u.reason}
-              </p>`,
-          )}
-        </fieldset>
+        <uui-box headline=${this.localize.term("contentStudio_aiStudioProperties")}>
+          ${this.#renderPropertyPicker()}
+          ${(this._plan?.unsupported ?? []).length
+            ? html`<div class="unsupported" role="status">
+                <strong>${this.localize.term("contentStudio_aiStudioUnsupported")}</strong>
+                <ul>
+                  ${(this._plan?.unsupported ?? []).map(
+                    (u) => html`<li>${u.role}: ${u.reason}</li>`,
+                  )}
+                </ul>
+              </div>`
+            : nothing}
+        </uui-box>
 
-        <label>
-          ${this.localize.term("contentStudio_aiStudioConnection")}
-          <select
-            .value=${this._connectionId}
-            @change=${(e: Event) => {
-              this._connectionId = (e.target as HTMLSelectElement).value;
-              this._modelId = this.#connection()?.modelId ?? "";
-            }}
+        <uui-box headline=${this.localize.term("contentStudio_aiStudioConnection")}>
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-ai-connection"
+              >${this.localize.term("contentStudio_aiStudioConnection")}</uui-label
+            >
+            <uui-select
+              id="cs-ai-connection"
+              label=${this.localize.term("contentStudio_aiStudioConnection")}
+              .options=${connectionOptions}
+              @change=${(e: Event) => {
+                this._connectionId = (e.target as HTMLSelectElement).value;
+                this._modelId = this.#connection()?.modelId ?? "";
+              }}
+            ></uui-select>
+          </uui-form-layout-item>
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-ai-model"
+              >${this.localize.term("contentStudio_aiConnectionModel")}</uui-label
+            >
+            <uui-input
+              id="cs-ai-model"
+              label=${this.localize.term("contentStudio_aiConnectionModel")}
+              .value=${this._modelId}
+              @input=${(e: Event) => {
+                this._modelId = (e.target as HTMLInputElement).value;
+              }}
+            ></uui-input>
+          </uui-form-layout-item>
+        </uui-box>
+
+        <uui-box headline=${this.localize.term("contentStudio_aiStudioBrief")}>
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-ai-brief"
+              >${this.localize.term("contentStudio_aiStudioBrief")}</uui-label
+            >
+            <uui-textarea
+              id="cs-ai-brief"
+              label=${this.localize.term("contentStudio_aiStudioBrief")}
+              rows="4"
+              maxlength=${BRIEF_MAX}
+              .value=${this._brief}
+              @input=${(e: Event) => {
+                this._brief = (e.target as HTMLTextAreaElement).value;
+              }}
+            ></uui-textarea>
+            <span class="char-count" slot="description"
+              >${this._brief.length} / ${BRIEF_MAX}</span
+            >
+          </uui-form-layout-item>
+        </uui-box>
+
+        <div class="actions">
+          <uui-button
+            look="primary"
+            color="positive"
+            label=${this.localize.term("contentStudio_aiStudioGenerate")}
+            ?disabled=${this._busy || !this._connectionId || !this.#selectedItems().length}
+            .state=${this._busy ? "waiting" : undefined}
+            @click=${() => void this.#openPreflightAndSubmit()}
+            >${this.localize.term("contentStudio_aiStudioGenerate")}</uui-button
           >
-            ${this._connections.map(
-              (c) => html`<option value=${c.id}>${c.displayName} (${c.endpointHost})</option>`,
-            )}
-          </select>
-        </label>
-
-        <label>
-          ${this.localize.term("contentStudio_aiConnectionModel")}
-          <input
-            type="text"
-            .value=${this._modelId}
-            @input=${(e: Event) => {
-              this._modelId = (e.target as HTMLInputElement).value;
-            }}
-          />
-        </label>
-
-        <label>
-          ${this.localize.term("contentStudio_aiStudioBrief")}
-          <textarea
-            rows="4"
-            maxlength=${BRIEF_MAX}
-            .value=${this._brief}
-            @input=${(e: Event) => {
-              this._brief = (e.target as HTMLTextAreaElement).value;
-            }}
-          ></textarea>
-          <span class="meta"
-            >${this._brief.length} / ${BRIEF_MAX}</span
-          >
-        </label>
-
-        <uui-button
-          look="primary"
-          ?disabled=${this._busy || !this._connectionId || !this.#selectedItems().length}
-          @click=${() => void this.#openPreflightAndSubmit()}
-          >${this.localize.term("contentStudio_aiStudioGenerate")}</uui-button
-        >
+        </div>
       </div>
     `;
   }
@@ -469,24 +632,35 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
     if (!job) return nothing;
     const cancellable = isCancellableJobState(job.state, job.cancelRequested);
     return html`
-      <section class="job" aria-live="polite">
-        <h3>${this.localize.term("contentStudio_aiStudioJobStatus")}</h3>
-        <p>
-          ${job.state}
-          ${job.failureKind ? html` · ${job.failureKind}` : nothing}
-          ${job.failureMessage ? html` — ${job.failureMessage}` : nothing}
-        </p>
-        ${cancellable
-          ? html`<uui-button look="secondary" @click=${() => void this.#cancelJob()}
-              >${this.localize.term("contentStudio_aiStudioCancel")}</uui-button
-            >`
-          : nothing}
-        ${job.state === "Completed" && job.proposalId && job.proposalId !== EMPTY_GUID
-          ? html`<uui-button look="primary" @click=${() => void this.#openProposal(job.proposalId)}
-              >${this.localize.term("contentStudio_aiStudioOpenProposal")}</uui-button
-            >`
-          : nothing}
-      </section>
+      <uui-box headline=${this.localize.term("contentStudio_aiStudioJobStatus")}>
+        <div class="job" aria-live="polite">
+          <div class="job-state">
+            <uui-tag look="secondary" color=${this.#jobStateColor(job.state)}
+              >${this.#jobStateLabel(job.state)}</uui-tag
+            >
+            ${job.failureKind ? html`<span class="meta">${job.failureKind}</span>` : nothing}
+          </div>
+          ${job.failureMessage ? html`<p class="failure" role="status">${job.failureMessage}</p>` : nothing}
+          <div class="job-actions">
+            ${cancellable
+              ? html`<uui-button
+                  look="secondary"
+                  label=${this.localize.term("contentStudio_aiStudioCancel")}
+                  @click=${() => void this.#cancelJob()}
+                  >${this.localize.term("contentStudio_aiStudioCancel")}</uui-button
+                >`
+              : nothing}
+            ${job.state === "Completed" && job.proposalId && job.proposalId !== EMPTY_GUID
+              ? html`<uui-button
+                  look="primary"
+                  label=${this.localize.term("contentStudio_aiStudioOpenProposal")}
+                  @click=${() => void this.#openProposal(job.proposalId)}
+                  >${this.localize.term("contentStudio_aiStudioOpenProposal")}</uui-button
+                >`
+              : nothing}
+          </div>
+        </div>
+      </uui-box>
     `;
   }
 
@@ -496,45 +670,221 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         display: block;
         padding: var(--uui-size-layout-1);
       }
-      .meta {
-        color: var(--uui-color-text-alt);
+
+      .layout {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-5);
       }
+
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--uui-size-space-3);
+      }
+
+      .header h2 {
+        margin: 0;
+        font-size: var(--uui-type-h4-size);
+        font-weight: 600;
+      }
+
+      .intro {
+        margin: var(--uui-size-space-2) 0 0;
+        color: var(--uui-color-text-alt);
+        max-width: 48rem;
+      }
+
       .ok {
+        margin: 0;
         color: var(--uui-color-positive-standalone);
       }
-      .composer,
-      .readiness,
-      .job {
+
+      .composer {
         display: flex;
         flex-direction: column;
         gap: var(--uui-size-space-4);
-        margin-top: var(--uui-size-space-4);
       }
-      label {
+
+      .issues {
+        margin: 0;
+        padding-left: var(--uui-size-space-5);
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-3);
+      }
+
+      .issue {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-1);
+      }
+
+      .remedy {
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+      }
+
+      .props-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--uui-size-space-3);
+        margin-bottom: var(--uui-size-space-4);
+      }
+
+      .props-hint {
+        margin: 0;
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+        max-width: 36rem;
+      }
+
+      .props {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: var(--uui-size-space-4);
+      }
+
+      .prop-card {
+        --prop-accent: var(--uui-color-border-emphasis);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--uui-size-space-4);
+        align-items: start;
+        padding: var(--uui-size-space-5);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-surface);
+        box-shadow: var(--uui-shadow-depth-1);
+        cursor: pointer;
+        transition:
+          border-color 160ms ease,
+          box-shadow 160ms ease,
+          background 160ms ease;
+      }
+
+      .prop-card:focus-visible {
+        outline: 2px solid var(--uui-color-focus);
+        outline-offset: 2px;
+      }
+
+      .prop-card.is-on {
+        --prop-accent: var(--uui-color-positive);
+        border-color: color-mix(in srgb, var(--prop-accent) 45%, var(--uui-color-border));
+        background: color-mix(in srgb, var(--prop-accent) 6%, var(--uui-color-surface));
+        box-shadow: var(--uui-shadow-depth-2);
+      }
+
+      .prop-card.is-off {
+        opacity: 0.88;
+      }
+
+      .prop-card-main {
         display: flex;
         flex-direction: column;
         gap: var(--uui-size-space-2);
+        min-width: 0;
       }
-      .prop {
-        display: grid;
-        grid-template-columns: auto 1fr;
+
+      .prop-card-title {
+        display: flex;
+        flex-wrap: wrap;
         gap: var(--uui-size-space-2);
-        align-items: start;
+        align-items: baseline;
       }
-      .prop .preview {
-        grid-column: 2;
+
+      .prop-label {
+        font-weight: 700;
+      }
+
+      .prop-card-side {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: var(--uui-size-space-2);
+      }
+
+      .role {
         color: var(--uui-color-text-alt);
-        font-size: 0.9em;
+        font-size: var(--uui-type-small-size);
       }
+
+      .preview {
+        margin: 0;
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+        line-height: 1.4;
+      }
+
+      .unsupported {
+        margin-top: var(--uui-size-space-4);
+        padding: var(--uui-size-space-3);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-surface-alt);
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+      }
+
+      .unsupported ul {
+        margin: var(--uui-size-space-2) 0 0;
+        padding-left: var(--uui-size-space-5);
+      }
+
+      .char-count {
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+      }
+
+      .actions,
+      .job-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-3);
+      }
+
+      .job {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-3);
+      }
+
+      .job-state {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-3);
+        align-items: center;
+      }
+
+      .meta {
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+      }
+
+      .failure {
+        margin: 0;
+        color: var(--uui-color-danger-standalone);
+      }
+
       .status {
         display: flex;
         gap: var(--uui-size-space-3);
         align-items: center;
       }
-      textarea,
-      input,
-      select {
-        width: 100%;
+
+      @media (max-width: 720px) {
+        .prop-card {
+          grid-template-columns: 1fr;
+        }
+
+        .prop-card-side {
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+        }
       }
     `,
   ];

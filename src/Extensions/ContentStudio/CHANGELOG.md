@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.3.12
+
+UI polish for AI Studio / proposal review native UUI. Not yet published to NuGet.
+
+- AI Studio, proposal review, preflight and apply-confirm modals use `uui-box`, `uui-form-layout-item`,
+  `uui-select` / `uui-input` / `uui-textarea` / `uui-toggle`, `uui-radio-group`, and `uui-tag` so the
+  backoffice matches Umbraco patterns (no raw form controls).
+- Dashboard tab chrome uses `uui-tab-group` / `uui-tab`; proposal and job filters use `uui-select`.
+- Overview and health analysis numbers render as individual metric cards with tone accents and score bars.
+- AI Studio property picker uses Include/Skip toggle cards (explicit true/false) instead of checkboxes.
+- Keeps existing behaviour, APIs and localisation keys; adds status/tag/hint labels only where needed.
+
 ## 0.3.11
 
 Pilot E2E unblock for draft apply/revert on Umbraco 18. Not yet published to NuGet.

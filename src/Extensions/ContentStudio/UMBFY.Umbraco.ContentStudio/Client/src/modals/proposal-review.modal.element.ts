@@ -222,12 +222,84 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
     this.modalContext?.submit();
   }
 
+  #proposalStateColor(state: string): "default" | "positive" | "warning" | "danger" {
+    switch (state) {
+      case "ReadyForReview":
+        return "default";
+      case "PartiallyAccepted":
+        return "warning";
+      case "Rejected":
+        return "danger";
+      case "Stale":
+        return "warning";
+      default:
+        return "default";
+    }
+  }
+
+  #proposalStateLabel(state: string): string {
+    switch (state) {
+      case "ReadyForReview":
+        return this.localize.term("contentStudio_proposalStateReady");
+      case "PartiallyAccepted":
+        return this.localize.term("contentStudio_proposalStatePartial");
+      case "Rejected":
+        return this.localize.term("contentStudio_proposalStateRejected");
+      case "Stale":
+        return this.localize.term("contentStudio_proposalStateStale");
+      default:
+        return state;
+    }
+  }
+
+  #itemStateMeta(item: ProposalItemView): {
+    label: string;
+    color: "default" | "positive" | "warning" | "danger";
+  } {
+    if (item.unsupportedReason || item.itemState === "Unsupported") {
+      return {
+        label: this.localize.term("contentStudio_proposalItemUnsupported"),
+        color: "warning",
+      };
+    }
+    switch (item.itemState) {
+      case "Accepted":
+        return { label: this.localize.term("contentStudio_proposalItemAccepted"), color: "positive" };
+      case "Rejected":
+        return { label: this.localize.term("contentStudio_proposalItemRejected"), color: "danger" };
+      default:
+        return { label: this.localize.term("contentStudio_proposalItemPending"), color: "default" };
+    }
+  }
+
+  #decisionValue(item: ProposalItemView): string {
+    if (item.itemState === "Accepted") return "accept";
+    if (item.itemState === "Rejected") return "reject";
+    return "";
+  }
+
+  async #onDecisionChange(proposal: ProposalView, item: ProposalItemView, event: Event): Promise<void> {
+    const value = String((event.target as HTMLInputElement).value ?? "");
+    if (value === "accept" && item.canAccept) {
+      await this.#run(() =>
+        acceptProposalItem(() => this.#authConfig(), proposal.id, item.id, proposal.revision),
+      );
+    } else if (value === "reject" && item.canReject) {
+      await this.#run(() =>
+        rejectProposalItem(() => this.#authConfig(), proposal.id, item.id, proposal.revision),
+      );
+    }
+  }
+
   override render() {
     return html`
       <umb-body-layout headline=${this.localize.term("contentStudio_proposalReviewTitle")}>
         ${this.#renderBody()}
         <div slot="actions">
-          <uui-button look="secondary" @click=${() => this.#close()}
+          <uui-button
+            look="secondary"
+            label=${this.localize.term("contentStudio_inventoryClose")}
+            @click=${() => this.#close()}
             >${this.localize.term("contentStudio_inventoryClose")}</uui-button
           >
         </div>
@@ -243,76 +315,93 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
       </div>`;
     }
     if (this._error === "forbidden" || this._error === "unauthorized") {
-      return html`<p role="alert">${this.localize.term(
+      return html`<p class="pad" role="alert">${this.localize.term(
         this._error === "forbidden" ? "contentStudio_statusForbidden" : "contentStudio_statusUnauthorized",
       )}</p>`;
     }
     if (!this._proposal) {
-      return html`<p role="alert">${this.localize.term("contentStudio_statusFailed")}</p>`;
+      return html`<p class="pad" role="alert">${this.localize.term("contentStudio_statusFailed")}</p>`;
     }
 
     const proposal = this._proposal;
     const stale = proposal.state === "Stale";
     const acceptedCount = proposal.items.filter((i) => i.itemState === "Accepted").length;
-    const canApply = !stale && (proposal.state === "ReadyForReview" || proposal.state === "PartiallyAccepted") && acceptedCount > 0;
+    const canApply =
+      !stale &&
+      (proposal.state === "ReadyForReview" || proposal.state === "PartiallyAccepted") &&
+      acceptedCount > 0;
     const latestApply = this._applyHistory.find((i) => i.kind === "Apply");
     const canRevert = !!latestApply?.revertAvailable && this._revertAvailability?.available;
 
     return html`
-      <div class="header">
-        <p>
-          ${this.localize.term("contentStudio_proposalState")}: <strong>${proposal.state}</strong>
-          · ${proposal.providerId} / ${proposal.modelId}
-          · ${proposal.culture || this.localize.term("contentStudio_aiPreflightInvariant")}
-        </p>
+      <div class="layout">
+        <div class="header-meta">
+          <uui-tag look="secondary" color=${this.#proposalStateColor(proposal.state)}
+            >${this.#proposalStateLabel(proposal.state)}</uui-tag
+          >
+          <span class="meta"
+            >${proposal.providerId} / ${proposal.modelId} ·
+            ${proposal.culture || this.localize.term("contentStudio_aiPreflightInvariant")}</span
+          >
+        </div>
         ${stale
-          ? html`<p class="warn" role="alert">${this.localize.term("contentStudio_proposalStale")}</p>`
+          ? html`<uui-box>
+              <p class="warn" role="alert">${this.localize.term("contentStudio_proposalStale")}</p>
+            </uui-box>`
           : nothing}
-        ${this._message ? html`<p class="warn" role="status">${this._message}</p>` : nothing}
-        <p class="meta">${this.localize.term("contentStudio_applyDraftOnlyWarning")}</p>
-      </div>
-      <div class="actions">
-        <uui-button
-          look="secondary"
-          ?disabled=${this._busy || stale}
-          @click=${() =>
-            void this.#run(() =>
-              acceptAllProposalItems(() => this.#authConfig(), proposal.id, proposal.revision),
-            )}
-          >${this.localize.term("contentStudio_proposalAcceptAll")}</uui-button
-        >
-        <uui-button
-          look="secondary"
-          color="danger"
-          ?disabled=${this._busy || stale}
-          @click=${() =>
-            void this.#run(() => rejectProposal(() => this.#authConfig(), proposal.id, proposal.revision))}
-          >${this.localize.term("contentStudio_proposalRejectAll")}</uui-button
-        >
-        <uui-button
-          look="primary"
-          color="positive"
-          ?disabled=${this._busy || !canApply}
-          @click=${() => void this.#applyToDraft()}
-          >${this.localize.term("contentStudio_applyToDraft")}</uui-button
-        >
-        ${canRevert
-          ? html`<uui-button look="secondary" ?disabled=${this._busy} @click=${() => void this.#revertLatest()}
-              >${this.localize.term("contentStudio_revertAction")}</uui-button
-            >`
+        ${this._message ? html`<p class="message" role="status">${this._message}</p>` : nothing}
+        <uui-box>
+          <p class="notice" role="note">${this.localize.term("contentStudio_applyDraftOnlyWarning")}</p>
+        </uui-box>
+        <div class="actions" role="toolbar" aria-label=${this.localize.term("contentStudio_proposalReviewTitle")}>
+          <uui-button
+            look="secondary"
+            label=${this.localize.term("contentStudio_proposalAcceptAll")}
+            ?disabled=${this._busy || stale}
+            @click=${() =>
+              void this.#run(() =>
+                acceptAllProposalItems(() => this.#authConfig(), proposal.id, proposal.revision),
+              )}
+            >${this.localize.term("contentStudio_proposalAcceptAll")}</uui-button
+          >
+          <uui-button
+            look="secondary"
+            color="danger"
+            label=${this.localize.term("contentStudio_proposalRejectAll")}
+            ?disabled=${this._busy || stale}
+            @click=${() =>
+              void this.#run(() => rejectProposal(() => this.#authConfig(), proposal.id, proposal.revision))}
+            >${this.localize.term("contentStudio_proposalRejectAll")}</uui-button
+          >
+          <uui-button
+            look="primary"
+            color="positive"
+            label=${this.localize.term("contentStudio_applyToDraft")}
+            ?disabled=${this._busy || !canApply}
+            @click=${() => void this.#applyToDraft()}
+            >${this.localize.term("contentStudio_applyToDraft")}</uui-button
+          >
+          ${canRevert
+            ? html`<uui-button
+                look="secondary"
+                label=${this.localize.term("contentStudio_revertAction")}
+                ?disabled=${this._busy}
+                @click=${() => void this.#revertLatest()}
+                >${this.localize.term("contentStudio_revertAction")}</uui-button
+              >`
+            : nothing}
+        </div>
+        ${this.#renderApplyHistory()}
+        ${proposal.healthImpactNotes.length
+          ? html`<uui-box headline=${this.localize.term("contentStudio_proposalHealthImpact")}>
+              <ul class="notes">
+                ${proposal.healthImpactNotes.map((n) => html`<li>${n.note}</li>`)}
+              </ul>
+            </uui-box>`
           : nothing}
-      </div>
-      ${this.#renderApplyHistory()}
-      ${proposal.healthImpactNotes.length
-        ? html`<section class="impact" aria-label=${this.localize.term("contentStudio_proposalHealthImpact")}>
-            <h3>${this.localize.term("contentStudio_proposalHealthImpact")}</h3>
-            <ul>
-              ${proposal.healthImpactNotes.map((n) => html`<li>${n.note}</li>`)}
-            </ul>
-          </section>`
-        : nothing}
-      <div class="items">
-        ${proposal.items.map((item) => this.#renderItem(proposal, item, stale))}
+        <div class="items">
+          ${proposal.items.map((item) => this.#renderItem(proposal, item, stale))}
+        </div>
       </div>
     `;
   }
@@ -320,14 +409,11 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
   #renderApplyHistory() {
     if (!this._applyHistory.length && !this._revertAvailability) return nothing;
     return html`
-      <section class="history" aria-label=${this.localize.term("contentStudio_applyHistoryTitle")}>
-        <h3>${this.localize.term("contentStudio_applyHistoryTitle")}</h3>
+      <uui-box headline=${this.localize.term("contentStudio_applyHistoryTitle")}>
         ${this._applyHistory.map(
           (op) => html`<p class="meta">
             ${op.kind} · ${op.outcome}
-            ${op.revertAvailableUntilUtc
-              ? html` · until ${op.revertAvailableUntilUtc}`
-              : nothing}
+            ${op.revertAvailableUntilUtc ? html` · until ${op.revertAvailableUntilUtc}` : nothing}
             ${op.bookkeepingIncomplete
               ? html` · ${this.localize.term("contentStudio_applyBookkeepingIncomplete")}`
               : nothing}
@@ -341,7 +427,7 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
             </p>`
           : nothing}
         ${this._revertAvailability?.fields?.length
-          ? html`<ul>
+          ? html`<ul class="notes">
               ${this._revertAvailability.fields.map(
                 (f) => html`<li>
                   ${f.propertyAlias}:
@@ -352,23 +438,29 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
               )}
             </ul>`
           : nothing}
-      </section>
+      </uui-box>
     `;
   }
 
   #renderItem(proposal: ProposalView, item: ProposalItemView, stale: boolean) {
     const unsupported = !!item.unsupportedReason || item.itemState === "Unsupported";
+    const stateMeta = this.#itemStateMeta(item);
     return html`
       <uui-box headline=${`${item.role} · ${item.propertyAlias}`}>
+        <div class="item-status">
+          <uui-tag look="secondary" color=${stateMeta.color}>${stateMeta.label}</uui-tag>
+        </div>
         ${unsupported
-          ? html`<p role="status">${this.localize.term("contentStudio_proposalUnsupported")}: ${item.unsupportedReason}</p>`
+          ? html`<p role="status">
+              ${this.localize.term("contentStudio_proposalUnsupported")}: ${item.unsupportedReason}
+            </p>`
           : nothing}
         <div class="diff">
-          <div>
+          <div class="diff-col">
             <h4>${this.localize.term("contentStudio_proposalBefore")}</h4>
             <pre class="value">${proposalValueAsText(item.beforeValue)}</pre>
           </div>
-          <div>
+          <div class="diff-col">
             <h4>${this.localize.term("contentStudio_proposalAfter")}</h4>
             <pre class="value">${proposalValueAsText(item.proposedValue)}</pre>
           </div>
@@ -377,51 +469,33 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
         ${unsupported || stale
           ? nothing
           : html`
-              <div
-                class="decision"
-                role="radiogroup"
-                aria-label=${this.localize.term("contentStudio_proposalDecision", item.propertyAlias)}
-              >
-                <label>
-                  <input
-                    type="radio"
-                    name=${`decision-${item.id}`}
-                    .checked=${item.itemState === "Accepted"}
+              <div class="decision-row">
+                <uui-radio-group
+                  name=${`decision-${item.id}`}
+                  .value=${this.#decisionValue(item)}
+                  ?disabled=${this._busy}
+                  aria-label=${this.localize.term("contentStudio_proposalDecision", item.propertyAlias)}
+                  @change=${(e: Event) => void this.#onDecisionChange(proposal, item, e)}
+                >
+                  <uui-radio
+                    value="accept"
+                    label=${this.localize.term("contentStudio_proposalAccept")}
                     ?disabled=${this._busy || !item.canAccept}
-                    @change=${() =>
-                      void this.#run(() =>
-                        acceptProposalItem(
-                          () => this.#authConfig(),
-                          proposal.id,
-                          item.id,
-                          proposal.revision,
-                        ),
-                      )}
-                  />
-                  ${this.localize.term("contentStudio_proposalAccept")}
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name=${`decision-${item.id}`}
-                    .checked=${item.itemState === "Rejected"}
+                    >${this.localize.term("contentStudio_proposalAccept")}</uui-radio
+                  >
+                  <uui-radio
+                    value="reject"
+                    label=${this.localize.term("contentStudio_proposalReject")}
                     ?disabled=${this._busy || !item.canReject}
-                    @change=${() =>
-                      void this.#run(() =>
-                        rejectProposalItem(
-                          () => this.#authConfig(),
-                          proposal.id,
-                          item.id,
-                          proposal.revision,
-                        ),
-                      )}
-                  />
-                  ${this.localize.term("contentStudio_proposalReject")}
-                </label>
+                    >${this.localize.term("contentStudio_proposalReject")}</uui-radio
+                  >
+                </uui-radio-group>
+                <uui-tag look="secondary" color=${stateMeta.color}>${stateMeta.label}</uui-tag>
                 ${item.canClear
                   ? html`<uui-button
                       look="secondary"
                       compact
+                      label=${this.localize.term("contentStudio_proposalClear")}
                       ?disabled=${this._busy}
                       @click=${() =>
                         void this.#run(() =>
@@ -443,23 +517,56 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
 
   static override styles = [
     css`
-      .header,
-      .actions,
-      .impact,
-      .history,
-      .items {
+      .layout {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-4);
         padding: 0 var(--uui-size-layout-1) var(--uui-size-layout-1);
       }
+
+      .pad {
+        padding: var(--uui-size-layout-1);
+      }
+
+      .header-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-3);
+        align-items: center;
+      }
+
       .actions {
         display: flex;
         gap: var(--uui-size-space-3);
         flex-wrap: wrap;
       }
+
+      .items {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-4);
+      }
+
+      .item-status {
+        display: flex;
+        margin-bottom: var(--uui-size-space-3);
+      }
+
       .diff {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: var(--uui-size-space-4);
       }
+
+      .diff-col h4 {
+        margin: 0 0 var(--uui-size-space-2);
+        font-size: var(--uui-type-small-size);
+        font-weight: 600;
+        color: var(--uui-color-text-alt);
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+      }
+
       .value {
         white-space: pre-wrap;
         word-break: break-word;
@@ -467,30 +574,46 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
         padding: var(--uui-size-space-3);
         margin: 0;
         font-family: inherit;
+        min-height: var(--uui-size-layout-2);
       }
-      .decision {
+
+      .decision-row {
         display: flex;
+        flex-wrap: wrap;
         gap: var(--uui-size-space-4);
         align-items: center;
-        margin-top: var(--uui-size-space-3);
+        margin-top: var(--uui-size-space-4);
       }
+
       .meta {
         color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+        margin: 0;
       }
-      .warn {
+
+      .notice {
+        margin: 0;
+        color: var(--uui-color-text-alt);
+      }
+
+      .warn,
+      .message {
+        margin: 0;
         color: var(--uui-color-warning-standalone);
       }
+
+      .notes {
+        margin: 0;
+        padding-left: var(--uui-size-space-5);
+      }
+
       .status {
         display: flex;
         gap: var(--uui-size-space-3);
         align-items: center;
         padding: var(--uui-size-layout-1);
       }
-      .items {
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-4);
-      }
+
       @media (max-width: 720px) {
         .diff {
           grid-template-columns: 1fr;
