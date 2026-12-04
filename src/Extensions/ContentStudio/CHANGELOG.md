@@ -2,17 +2,6 @@
 
 ## Unreleased
 
-## 0.3.11
-
-Pilot E2E unblock for draft apply/revert on Umbraco 18. Not yet published to NuGet.
-
-- **Draft apply Variants:** `UmbracoContentStudioDraftWriter` now supplies the required invariant (or culture)
-  `VariantModel` name entry on `ContentUpdateModel` before `IContentEditingService.UpdateAsync`. Omitting Variants
-  caused `ContentTypeCultureVarianceMismatch` on invariant Starter Kit pages (Umbraco 17.6+/18 ContentEditingService
-  contract). Apply and revert both benefit.
-- **Umbraco 18 AI Studio readiness:** `UmbracoGenerationContentReader` resolves documents via `IIdKeyMap` +
-  `GetById(int)` so workspace readiness no longer throws `Method not found: IContentService.GetById(Guid)` on channel 18.
-
 ## 0.3.12
 
 UI polish for AI Studio / proposal review native UUI. Not yet published to NuGet.
@@ -24,6 +13,17 @@ UI polish for AI Studio / proposal review native UUI. Not yet published to NuGet
 - Overview and health analysis numbers render as individual metric cards with tone accents and score bars.
 - AI Studio property picker uses Include/Skip toggle cards (explicit true/false) instead of checkboxes.
 - Keeps existing behaviour, APIs and localisation keys; adds status/tag/hint labels only where needed.
+
+## 0.3.11
+
+Pilot E2E unblock for draft apply/revert on Umbraco 18. Not yet published to NuGet.
+
+- **Draft apply Variants:** `UmbracoContentStudioDraftWriter` now supplies the required invariant (or culture)
+  `VariantModel` name entry on `ContentUpdateModel` before `IContentEditingService.UpdateAsync`. Omitting Variants
+  caused `ContentTypeCultureVarianceMismatch` on invariant Starter Kit pages (Umbraco 17.6+/18 ContentEditingService
+  contract). Apply and revert both benefit.
+- **Umbraco 18 AI Studio readiness:** `UmbracoGenerationContentReader` resolves documents via `IIdKeyMap` +
+  `GetById(int)` so workspace readiness no longer throws `Method not found: IContentService.GetById(Guid)` on channel 18.
 
 ## 0.3.10
 
