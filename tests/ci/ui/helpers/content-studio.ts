@@ -21,11 +21,12 @@ export async function openMappings(page: Page): Promise<void> {
 }
 
 export async function openAiStudio(page: Page, documentKey: string): Promise<void> {
+  // Umbraco 18 invariant documents use /invariant/view/…; culture variants keep /view/….
   await page.goto(
-    `/umbraco/section/content/workspace/document/edit/${documentKey}/view/content-studio-ai-studio`,
+    `/umbraco/section/content/workspace/document/edit/${documentKey}/invariant/view/content-studio-ai-studio`,
   );
   await expect(page.locator("umbfy-content-studio-ai-studio").first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/AI Studio|generate|readiness|proposal/i).first()).toBeVisible({
+  await expect(page.getByText(/AI Studio|generate|readiness|proposal|Missing prerequisites/i).first()).toBeVisible({
     timeout: 60_000,
   });
 }

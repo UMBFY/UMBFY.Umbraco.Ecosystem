@@ -506,6 +506,8 @@ artifacts/
 *.p12
 secrets.json
 appsettings.*.local.json
+# Optional Content Studio pilot overlay (prefer env; never commit keys)
+**/appsettings.ContentStudioPilot.json
 **/Properties/ServiceDependencies/
 
 # Umbraco validation host

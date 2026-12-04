@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Umbraco 18 AI Studio readiness:** `UmbracoGenerationContentReader` resolves documents via `IIdKeyMap` +
+  `GetById(int)` so workspace readiness no longer throws `Method not found: IContentService.GetById(Guid)` on channel 18.
+
 ## 0.3.10
 
 M3.7B local runtime validation automation + apply bookkeeping reconcile. Not yet published to NuGet.

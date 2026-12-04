@@ -14,6 +14,8 @@ internal static class ValidationHostConfiguration
     {
         configuration.AddJsonFile($"appsettings.Umbraco{channel}.json", optional: true, reloadOnChange: true);
         configuration.AddJsonFile($"appsettings.Umbraco{channel}.local.json", optional: true, reloadOnChange: true);
+        // Optional local-only pilot overlay (gitignored). Prefer env vars for attestation secrets.
+        configuration.AddJsonFile("appsettings.ContentStudioPilot.json", optional: true, reloadOnChange: true);
         configuration.AddEnvironmentVariables();
 
         // Docker / Kubernetes secrets: one file per setting, "__" in the file name for ":".
@@ -38,9 +40,14 @@ internal static class ValidationHostConfiguration
         }
 
         Directory.CreateDirectory(keysPath);
+        string? configuredApplicationName = builder.Configuration["UMBFY:DataProtection:ApplicationName"];
+        string applicationName = string.IsNullOrWhiteSpace(configuredApplicationName)
+            ? "UMBFY.Umbraco.Web"
+            : configuredApplicationName;
+
         IDataProtectionBuilder dataProtection = builder.Services.AddDataProtection()
             .PersistKeysToFileSystem(new DirectoryInfo(keysPath))
-            .SetApplicationName("UMBFY.Umbraco.Web");
+            .SetApplicationName(applicationName);
 
         // Encrypts the key ring at rest. Linux has no DPAPI, so without a certificate the keys are plain XML.
         string? certificatePath = builder.Configuration["UMBFY:DataProtection:CertificatePath"];

@@ -129,6 +129,7 @@ Then use fake-provider / deterministic HTTP for unpaid CI, or
 
 ## Related docs
 
+- [REAL-WEBSITE-PILOT.md](REAL-WEBSITE-PILOT.md) — disposable HTTPS site with real content, OpenAI discovered, DP attested, mappings, AI Studio readiness
 - [M3-7-LOCAL-VALIDATION.md](M3-7-LOCAL-VALIDATION.md)
 - [VALIDATION-EVIDENCE-M3.7B.md](VALIDATION-EVIDENCE-M3.7B.md)
 - [OPENAI-OWNER-SMOKE-M3.7.md](OPENAI-OWNER-SMOKE-M3.7.md)
