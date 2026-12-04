@@ -1,3 +1,4 @@
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 
@@ -10,11 +11,16 @@ namespace UMBFY.Umbraco.ContentStudio.Generation;
 public sealed class UmbracoGenerationContentReader : IGenerationContentReader
 {
     private readonly IContentService _contentService;
+    private readonly IIdKeyMap _idKeys;
     private readonly IGenerationExclusionPolicy _exclusions;
 
-    public UmbracoGenerationContentReader(IContentService contentService, IGenerationExclusionPolicy exclusions)
+    public UmbracoGenerationContentReader(
+        IContentService contentService,
+        IIdKeyMap idKeys,
+        IGenerationExclusionPolicy exclusions)
     {
         _contentService = contentService ?? throw new ArgumentNullException(nameof(contentService));
+        _idKeys = idKeys ?? throw new ArgumentNullException(nameof(idKeys));
         _exclusions = exclusions ?? throw new ArgumentNullException(nameof(exclusions));
     }
 
@@ -24,7 +30,10 @@ public sealed class UmbracoGenerationContentReader : IGenerationContentReader
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        IContent? content = _contentService.GetById(contentKey);
+        // IContentService.GetById(Guid) moved off the concrete interface in Umbraco 18 — map key → id
+        // (same pattern as inventory/health and Starter Kit) so 17 and 18 both work.
+        Attempt<int> id = _idKeys.GetIdForKey(contentKey, UmbracoObjectTypes.Document);
+        IContent? content = id.Success ? _contentService.GetById(id.Result) : null;
         if (content is null)
             return Task.FromResult<GenerationContentSnapshot?>(null);
 

@@ -6,6 +6,7 @@ Disposable environment helpers for local / cloud-agent runtime validation. **Nev
 
 | Script | Purpose |
 | --- | --- |
+| `Start-ContentStudioPilotHost.sh` / `.ps1` | Disposable Umbraco **18** HTTPS pilot host (SQLite + durable DP keys + OpenAI on Web only). See [REAL-WEBSITE-PILOT.md](../../docs/packages/ContentStudio/REAL-WEBSITE-PILOT.md) |
 | `Start-ContentStudioSqlServer.ps1` / `.sh` | Start or reuse disposable SQL on port **14333** |
 | `Run-ContentStudio-MultiNode.ps1` | Two-node shared SQL + DP keys harness / documentation |
 | `../Run-ContentStudio-Validation.ps1` | Full orchestrator (pack → tests → SQL → host → Playwright) |
