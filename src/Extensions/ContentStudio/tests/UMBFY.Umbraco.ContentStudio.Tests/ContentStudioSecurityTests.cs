@@ -34,6 +34,7 @@ public sealed class ContentStudioSecurityTests
     private static readonly HashSet<Type> GenerationJobControllers =
     [
         typeof(ContentStudioGenerationJobsController),
+        typeof(ContentStudioGenerationWorkspaceController),
     ];
 
     private static readonly HashSet<Type> ProposalControllers =
@@ -66,6 +67,7 @@ public sealed class ContentStudioSecurityTests
         ContentStudioAuthorizationPolicies.CancelGenerationJobs,
         ContentStudioAuthorizationPolicies.ViewGenerationJobs,
         ContentStudioAuthorizationPolicies.ViewProposals,
+        ContentStudioAuthorizationPolicies.ReviewProposals,
     ];
 
     [Fact]
@@ -206,12 +208,32 @@ public sealed class ContentStudioSecurityTests
     }
 
     [Fact]
-    public void ProposalsController_IsGetOnly_WithViewProposals()
+    public void ProposalsController_RequiresViewProposals_WithReviewDecisionActions()
     {
         Type controller = typeof(ContentStudioProposalsController);
         Assert.Equal([ContentStudioAuthorizationPolicies.ViewProposals], Policies(controller));
-        foreach (MethodInfo action in Actions(controller))
-            Assert.Equal(["GET"], Verbs(action));
+
+        Assert.Equal(["GET"], Verbs(Action(controller, "List")));
+        Assert.Equal(["GET"], Verbs(Action(controller, "Get")));
+
+        foreach (string name in new[] { "AcceptItem", "RejectItem", "ClearItem", "AcceptAll", "RejectProposal", "RefreshStale" })
+        {
+            MethodInfo action = Action(controller, name);
+            Assert.Contains(ContentStudioAuthorizationPolicies.ReviewProposals, Policies(action));
+            Assert.Contains("POST", Verbs(action));
+            Assert.DoesNotContain("GET", Verbs(action));
+        }
+    }
+
+    [Fact]
+    public void GenerationWorkspaceController_RequiresViewJobs_WithGenerateOnPlan()
+    {
+        Type controller = typeof(ContentStudioGenerationWorkspaceController);
+        Assert.Equal([ContentStudioAuthorizationPolicies.ViewGenerationJobs], Policies(controller));
+        Assert.Equal(["GET"], Verbs(Action(controller, "Readiness")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.GenerateContent, Policies(Action(controller, "PlanGet")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.GenerateContent, Policies(Action(controller, "PlanPost")));
+        Assert.Contains("POST", Verbs(Action(controller, "PlanPost")));
     }
 
     [Fact]

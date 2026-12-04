@@ -29,10 +29,14 @@ import {
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
 } from "../api/content-studio-http.js";
+import { fetchGenerationJobs, type GenerationJobListView } from "../api/content-studio-jobs.api.js";
+import { fetchProposals, type ProposalListView } from "../api/content-studio-proposals.api.js";
+import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
+import { CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL } from "../modals/proposal-review.modal.token.js";
 import "./content-studio-health-detail.element.js";
 import { CATEGORY_TERMS, PRIORITY_TERMS, SEVERITY_TERMS, priorityColor } from "./health-terms.js";
 
-type TabId = "overview" | "inventory" | "health" | "schema";
+type TabId = "overview" | "inventory" | "health" | "schema" | "proposals" | "history";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -111,6 +115,24 @@ export class ContentStudioDashboardElement extends UmbLitElement {
   @state()
   private _inventoryHealthByKey: Record<string, ContentHealthAssessment> = {};
 
+  @state()
+  private _proposals?: ProposalListView;
+
+  @state()
+  private _proposalState = "ReadyForReview";
+
+  @state()
+  private _proposalSkip = 0;
+
+  @state()
+  private _jobs?: GenerationJobListView;
+
+  @state()
+  private _jobState = "";
+
+  @state()
+  private _jobSkip = 0;
+
   #abort?: AbortController;
 
   override connectedCallback(): void {
@@ -173,6 +195,26 @@ export class ContentStudioDashboardElement extends UmbLitElement {
         ]);
         this._healthSummary = summary;
         this._healthPage = page;
+      } else if (this._tab === "proposals") {
+        this._proposals = await fetchProposals(
+          () => this.#authConfig(),
+          {
+            state: this._proposalState || undefined,
+            skip: this._proposalSkip,
+            take: PAGE_SIZE,
+          },
+          abort.signal,
+        );
+      } else if (this._tab === "history") {
+        this._jobs = await fetchGenerationJobs(
+          () => this.#authConfig(),
+          {
+            state: this._jobState || undefined,
+            skip: this._jobSkip,
+            take: PAGE_SIZE,
+          },
+          abort.signal,
+        );
       } else {
         if (!this._schema) {
           this._schema = await fetchContentStudioSchema(() => this.#authConfig(), abort.signal);
@@ -263,6 +305,8 @@ export class ContentStudioDashboardElement extends UmbLitElement {
         ${this.#tabButton("overview", "contentStudio_tabOverview")}
         ${this.#tabButton("inventory", "contentStudio_tabInventory")}
         ${this.#tabButton("health", "contentStudio_tabHealth")}
+        ${this.#tabButton("proposals", "contentStudio_tabProposals")}
+        ${this.#tabButton("history", "contentStudio_tabHistory")}
         ${this.#tabButton("schema", "contentStudio_tabSchema")}
       </div>
 
@@ -304,7 +348,176 @@ export class ContentStudioDashboardElement extends UmbLitElement {
     if (this._tab === "overview") return this.#renderOverview();
     if (this._tab === "schema") return this.#renderSchema();
     if (this._tab === "health") return this.#renderHealth();
+    if (this._tab === "proposals") return this.#renderProposals();
+    if (this._tab === "history") return this.#renderHistory();
     return this.#renderInventory();
+  }
+
+  #renderProposals() {
+    const page = this._proposals;
+    return html`
+      <uui-box headline=${this.localize.term("contentStudio_tabProposals")}>
+        <div class="filters">
+          <label>
+            ${this.localize.term("contentStudio_proposalState")}
+            <select
+              .value=${this._proposalState}
+              @change=${(e: Event) => {
+                this._proposalState = (e.target as HTMLSelectElement).value;
+                this._proposalSkip = 0;
+                void this.#loadActiveTab();
+              }}
+            >
+              <option value="ReadyForReview">${this.localize.term("contentStudio_proposalStateReady")}</option>
+              <option value="PartiallyAccepted">${this.localize.term("contentStudio_proposalStatePartial")}</option>
+              <option value="Rejected">${this.localize.term("contentStudio_proposalStateRejected")}</option>
+              <option value="Stale">${this.localize.term("contentStudio_proposalStateStale")}</option>
+            </select>
+          </label>
+        </div>
+        ${!page?.items.length
+          ? html`<p class="empty-inline">${this.localize.term("contentStudio_proposalsEmpty")}</p>`
+          : html`<table class="table">
+              <thead>
+                <tr>
+                  <th>${this.localize.term("contentStudio_proposalState")}</th>
+                  <th>${this.localize.term("contentStudio_aiPreflightCulture")}</th>
+                  <th>${this.localize.term("contentStudio_proposalItems")}</th>
+                  <th>${this.localize.term("contentStudio_inventoryUpdated")}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${page.items.map(
+                  (item) => html`<tr>
+                    <td>${item.state}</td>
+                    <td>${item.culture || "—"}</td>
+                    <td>${item.pendingCount}/${item.itemCount}</td>
+                    <td>${new Date(item.createdUtc).toLocaleString()}</td>
+                    <td>
+                      <uui-button look="secondary" @click=${() => void this.#openProposal(item.id)}
+                        >${this.localize.term("contentStudio_aiStudioOpenProposal")}</uui-button
+                      >
+                    </td>
+                  </tr>`,
+                )}
+              </tbody>
+            </table>
+            <div class="pager">
+              <uui-button
+                look="secondary"
+                ?disabled=${this._proposalSkip <= 0}
+                @click=${() => {
+                  this._proposalSkip = Math.max(0, this._proposalSkip - PAGE_SIZE);
+                  void this.#loadActiveTab();
+                }}
+                >${this.localize.term("contentStudio_inventoryPrev")}</uui-button
+              >
+              <uui-button
+                look="secondary"
+                ?disabled=${this._proposalSkip + PAGE_SIZE >= (page.total ?? 0)}
+                @click=${() => {
+                  this._proposalSkip += PAGE_SIZE;
+                  void this.#loadActiveTab();
+                }}
+                >${this.localize.term("contentStudio_inventoryNext")}</uui-button
+              >
+            </div>`}
+      </uui-box>
+    `;
+  }
+
+  #renderHistory() {
+    const page = this._jobs;
+    return html`
+      <uui-box headline=${this.localize.term("contentStudio_tabHistory")}>
+        <div class="filters">
+          <label>
+            ${this.localize.term("contentStudio_aiStudioJobStatus")}
+            <select
+              .value=${this._jobState}
+              @change=${(e: Event) => {
+                this._jobState = (e.target as HTMLSelectElement).value;
+                this._jobSkip = 0;
+                void this.#loadActiveTab();
+              }}
+            >
+              <option value="">${this.localize.term("contentStudio_inventoryFilterAll")}</option>
+              <option value="Queued">Queued</option>
+              <option value="Running">Running</option>
+              <option value="Completed">Completed</option>
+              <option value="Failed">Failed</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </label>
+        </div>
+        ${!page?.items.length
+          ? html`<p class="empty-inline">${this.localize.term("contentStudio_jobsEmpty")}</p>`
+          : html`<table class="table">
+              <thead>
+                <tr>
+                  <th>${this.localize.term("contentStudio_aiStudioJobStatus")}</th>
+                  <th>${this.localize.term("contentStudio_aiStudioOperation")}</th>
+                  <th>${this.localize.term("contentStudio_aiPreflightCulture")}</th>
+                  <th>${this.localize.term("contentStudio_inventoryUpdated")}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${page.items.map(
+                  (job) => html`<tr>
+                    <td>
+                      ${job.state}
+                      ${job.failureKind
+                        ? html`<span class="meta"> · ${job.failureKind}${job.failureMessage ? `: ${job.failureMessage}` : ""}</span>`
+                        : nothing}
+                    </td>
+                    <td>${job.scopeKind}</td>
+                    <td>${job.culture || "—"}</td>
+                    <td>${new Date(job.createdUtc).toLocaleString()}</td>
+                    <td>
+                      ${job.state === "Completed" &&
+                      job.proposalId &&
+                      job.proposalId !== "00000000-0000-0000-0000-000000000000"
+                        ? html`<uui-button look="secondary" @click=${() => void this.#openProposal(job.proposalId)}
+                            >${this.localize.term("contentStudio_aiStudioOpenProposal")}</uui-button
+                          >`
+                        : nothing}
+                    </td>
+                  </tr>`,
+                )}
+              </tbody>
+            </table>
+            <div class="pager">
+              <uui-button
+                look="secondary"
+                ?disabled=${this._jobSkip <= 0}
+                @click=${() => {
+                  this._jobSkip = Math.max(0, this._jobSkip - PAGE_SIZE);
+                  void this.#loadActiveTab();
+                }}
+                >${this.localize.term("contentStudio_inventoryPrev")}</uui-button
+              >
+              <uui-button
+                look="secondary"
+                ?disabled=${this._jobSkip + PAGE_SIZE >= (page.total ?? 0)}
+                @click=${() => {
+                  this._jobSkip += PAGE_SIZE;
+                  void this.#loadActiveTab();
+                }}
+                >${this.localize.term("contentStudio_inventoryNext")}</uui-button
+              >
+            </div>`}
+      </uui-box>
+    `;
+  }
+
+  async #openProposal(proposalId: string): Promise<void> {
+    const modalManager = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
+    await modalManager
+      ?.open(this, CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL, { data: { proposalId } })
+      ?.onSubmit()
+      .catch(() => undefined);
   }
 
   #renderOverview() {

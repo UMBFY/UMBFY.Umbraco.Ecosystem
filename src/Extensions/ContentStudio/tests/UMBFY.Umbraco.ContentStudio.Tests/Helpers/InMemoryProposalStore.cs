@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Proposals;
 
 namespace UMBFY.Umbraco.ContentStudio.Tests.Helpers;
 
@@ -91,6 +92,80 @@ internal sealed class InMemoryProposalStore : IProposalStore
         }
 
         return true;
+    }
+
+    public Task<bool> TryApplyDecisionsAsync(
+        Guid proposalId,
+        int expectedRevision,
+        string newState,
+        IReadOnlyList<ProposalItemDto> items,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(audit);
+        lock (_gate)
+        {
+            if (!_proposals.TryGetValue(proposalId, out ProposalDto? existing))
+                return Task.FromResult(false);
+            if (existing.Revision != expectedRevision)
+                return Task.FromResult(false);
+            if (existing.State is not (ProposalStates.ReadyForReview or ProposalStates.PartiallyAccepted))
+                return Task.FromResult(false);
+
+            existing.State = newState;
+            existing.Revision++;
+            existing.UpdatedUtc = DateTime.UtcNow;
+            _proposals[proposalId] = Clone(existing);
+
+            foreach (ProposalItemDto item in items)
+            {
+                int index = _items.FindIndex(i => i.Id == item.Id && i.ProposalId == proposalId);
+                if (index >= 0)
+                    _items[index] = Clone(item);
+            }
+
+            _jobs.InsertAuditSync(audit);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> TryMarkStaleAsync(
+        Guid proposalId,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        lock (_gate)
+        {
+            if (!_proposals.TryGetValue(proposalId, out ProposalDto? existing))
+                return Task.FromResult(false);
+            if (existing.Revision != expectedRevision)
+                return Task.FromResult(false);
+            if (existing.State is not (ProposalStates.ReadyForReview or ProposalStates.PartiallyAccepted))
+                return Task.FromResult(false);
+
+            existing.State = ProposalStates.Stale;
+            existing.Revision++;
+            existing.UpdatedUtc = DateTime.UtcNow;
+            _proposals[proposalId] = Clone(existing);
+            _jobs.InsertAuditSync(audit);
+            return Task.FromResult(true);
+        }
+    }
+
+    /// <summary>Test helper: seed a proposal + items without completing a job.</summary>
+    public void Seed(ProposalDto proposal, IReadOnlyList<ProposalItemDto> items)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+        ArgumentNullException.ThrowIfNull(items);
+        lock (_gate)
+        {
+            _proposals[proposal.Id] = Clone(proposal);
+            foreach (ProposalItemDto item in items)
+                _items.Add(Clone(item));
+        }
     }
 
     private static ProposalDto Clone(ProposalDto source) =>

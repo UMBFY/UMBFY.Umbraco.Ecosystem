@@ -50,6 +50,13 @@ public sealed class ContentStudioAiJobsOptions
     /// <summary>Per-site per-UTC-day job create cap.</summary>
     public int MaxJobsPerSitePerDay { get; set; } = 200;
 
+    /// <summary>
+    /// When true, the job requester cannot accept/reject items on the resulting proposal unless they also hold Update
+    /// on the document and deployment policy explicitly permits self-approval (M3.5 default is false — self-approval
+    /// allowed). Apply itself remains M3.6.
+    /// </summary>
+    public bool RequireFourEyes { get; set; }
+
     public TimeSpan PollInterval => TimeSpan.FromSeconds(Math.Clamp(PollIntervalSeconds, 1, 300));
 
     public TimeSpan LeaseDuration => TimeSpan.FromSeconds(Math.Clamp(LeaseDurationSeconds, 30, 600));

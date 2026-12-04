@@ -1,6 +1,7 @@
 using System.Text;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Proposals;
 using Umbraco.Cms.Infrastructure.Scoping;
 
 namespace UMBFY.Umbraco.ContentStudio.Persistence;
@@ -140,6 +141,98 @@ public sealed class NPocoProposalStore : IProposalStore
         if (usage is not null)
             scope.Database.Insert(usage);
 
+        scope.Complete();
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> TryApplyDecisionsAsync(
+        Guid proposalId,
+        int expectedRevision,
+        string newState,
+        IReadOnlyList<ProposalItemDto> items,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentException.ThrowIfNullOrWhiteSpace(newState);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        DateTime now = DateTime.UtcNow;
+        using IScope scope = _scopeProvider.CreateScope();
+        int affected = scope.Database.Execute(
+            $"""
+             UPDATE {Proposals}
+             SET state = @0, revision = revision + 1, updatedUtc = @1
+             WHERE id = @2 AND revision = @3
+               AND state IN (@4, @5)
+             """,
+            newState.Trim(),
+            now,
+            proposalId,
+            expectedRevision,
+            ProposalStates.ReadyForReview,
+            ProposalStates.PartiallyAccepted);
+
+        if (affected != 1)
+        {
+            scope.Complete();
+            return Task.FromResult(false);
+        }
+
+        foreach (ProposalItemDto item in items)
+        {
+            scope.Database.Execute(
+                $"""
+                 UPDATE {Items}
+                 SET itemState = @0, decision = @1, decidedBy = @2, decidedUtc = @3
+                 WHERE id = @4 AND proposalId = @5
+                 """,
+                item.ItemState,
+                item.Decision ?? string.Empty,
+                item.DecidedBy,
+                (object?)item.DecidedUtc ?? DBNull.Value,
+                item.Id,
+                proposalId);
+        }
+
+        scope.Database.Insert(audit);
+        scope.Complete();
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> TryMarkStaleAsync(
+        Guid proposalId,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        DateTime now = DateTime.UtcNow;
+        using IScope scope = _scopeProvider.CreateScope();
+        int affected = scope.Database.Execute(
+            $"""
+             UPDATE {Proposals}
+             SET state = @0, revision = revision + 1, updatedUtc = @1
+             WHERE id = @2 AND revision = @3
+               AND state IN (@4, @5)
+             """,
+            ProposalStates.Stale,
+            now,
+            proposalId,
+            expectedRevision,
+            ProposalStates.ReadyForReview,
+            ProposalStates.PartiallyAccepted);
+
+        if (affected != 1)
+        {
+            scope.Complete();
+            return Task.FromResult(false);
+        }
+
+        scope.Database.Insert(audit);
         scope.Complete();
         return Task.FromResult(true);
     }

@@ -435,9 +435,16 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
 
     public Task InsertAuditAsync(GenerationJobAuditDto audit, CancellationToken cancellationToken = default)
     {
+        InsertAuditSync(audit);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Used by <see cref="InMemoryProposalStore"/> while already holding its own gate.</summary>
+    public void InsertAuditSync(GenerationJobAuditDto audit)
+    {
+        ArgumentNullException.ThrowIfNull(audit);
         lock (_gate)
             _audit.Add(Clone(audit));
-        return Task.CompletedTask;
     }
 
     private static GenerationJobDto Clone(GenerationJobDto source) => new()

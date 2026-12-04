@@ -29,6 +29,25 @@ public interface IProposalStore
         GenerationJobAuditDto audit,
         GenerationUsageDto? usage,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Conditionally updates proposal state/revision and replaces item decision fields. Returns <c>false</c> when the
+    /// expected proposal revision no longer matches (caller treats as HTTP 409).
+    /// </summary>
+    Task<bool> TryApplyDecisionsAsync(
+        Guid proposalId,
+        int expectedRevision,
+        string newState,
+        IReadOnlyList<ProposalItemDto> items,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Marks a proposal Stale under the expected revision. Returns false on conflict.</summary>
+    Task<bool> TryMarkStaleAsync(
+        Guid proposalId,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record ProposalListResult(IReadOnlyList<ProposalDto> Items, int Total);

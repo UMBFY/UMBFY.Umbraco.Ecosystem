@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.3.7
+
+AI Studio workspace and proposal review (M3.5). Not yet published to NuGet. Owner M3.5 brief 2026-12-04; OD-11 remains
+**Proposed** (rule-level health impact only — no numeric score deltas). No apply/draft-save/revert/publish in this
+slice. See `docs/packages/ContentStudio/VALIDATION-EVIDENCE-M3.5.md`.
+
+- Proposal decision Management API: accept/reject item, accept-all eligible, reject proposal, clear decision,
+  refresh-stale. Policy `ReviewProposals` (Content section) layered with Browse/Update. Optimistic concurrency on
+  proposal `Revision` (HTTP 409). Persist `DecidedBy`/`DecidedUtc`/item state; transition ReadyForReview ↔
+  PartiallyAccepted; Rejected when all rejected. Stale detection (content version / fingerprint / mapping revision)
+  refuses accept. Audit rows for decisions. `RequireFourEyes` on `ContentStudioAiJobsOptions` (default false).
+- Generation workspace APIs: readiness and plan preview (GET/POST) reusing `GenerationPlanBuilder`.
+- Document workspace view **AI Studio**: readiness, operation/property/connection/brief, preflight modal, job
+  polling with cancel, open proposal review. Proposal review modal: before/after text, accept/reject, no Apply.
+- Dashboard tabs for pending proposals and AI job history from list APIs.
+- Client 0.3.7; AI.Abstractions stays 0.2.0; AI.OpenAI stays 0.1.0.
+
 ## 0.3.6
 
 Schema-driven AI content generation and proposal persistence (M3.4). Not yet published to NuGet. OD-01, OD-04, OD-05,

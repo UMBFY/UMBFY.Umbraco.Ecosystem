@@ -5,31 +5,40 @@ import { describe, expect, it } from "vitest";
 import { manifests as bundleManifests } from "./bundle.manifests.js";
 import {
   CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
-  CONTENT_STUDIO_AI_CONNECTIONS_PATH,
   CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
+  CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
+  CONTENT_STUDIO_AI_CONNECTIONS_PATH,
   CONTENT_STUDIO_AI_CONSENT_PATH,
+  CONTENT_STUDIO_AI_JOBS_PATH,
+  CONTENT_STUDIO_AI_PROPOSALS_PATH,
   CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
+  CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
+  CONTENT_STUDIO_AI_WORKSPACE_PATH,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_HEALTH_PATH,
   CONTENT_STUDIO_HEALTH_SUMMARY_PATH,
   CONTENT_STUDIO_LOCALIZATION_ALIAS,
   CONTENT_STUDIO_MAPPINGS_PATH,
+  CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS,
   CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
 } from "./constants.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("Content Studio manifests", () => {
-  it("bundle registers localization, dashboards, workspace view and AI connection modals", () => {
+  it("bundle registers localization, dashboards, workspace views and AI modals", () => {
     expect(bundleManifests.map((m) => m.alias).sort()).toEqual(
       [
         CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
         CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
+        CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
         CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
+        CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
         CONTENT_STUDIO_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
         CONTENT_STUDIO_LOCALIZATION_ALIAS,
+        CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS,
         CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
       ].sort(),
     );
@@ -68,6 +77,16 @@ describe("Content Studio manifests", () => {
     });
   });
 
+  it("binds the AI Studio workspace view to the document workspace only", () => {
+    const view = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS);
+    expect(view?.type).toBe("workspaceView");
+    expect(view?.conditions).toEqual([{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Document" }]);
+    expect(view?.meta).toMatchObject({
+      pathname: "content-studio-ai-studio",
+      label: "#contentStudio_aiStudioTitle",
+    });
+  });
+
   it("dashboard element declares default and element exports for the extension loader", () => {
     const source = readFileSync(join(root, "src/components/content-studio-dashboard.element.ts"), "utf8");
     expect(source).toMatch(/export default \w+/);
@@ -87,6 +106,14 @@ describe("Content Studio manifests", () => {
     expect(source).toContain("UMB_ENTITY_WORKSPACE_CONTEXT");
   });
 
+  it("AI Studio element declares default and element exports for the extension loader", () => {
+    const source = readFileSync(join(root, "src/components/content-studio-ai-studio.element.ts"), "utf8");
+    expect(source).toMatch(/export default \w+/);
+    expect(source).toMatch(/export \{ \w+ as element \}/);
+    expect(source).toContain("UMB_ENTITY_WORKSPACE_CONTEXT");
+    expect(source).not.toMatch(/\bApply\b/);
+  });
+
   it("health routes are read-only GET paths under the Content Studio API", () => {
     expect(CONTENT_STUDIO_HEALTH_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/health");
     expect(CONTENT_STUDIO_HEALTH_SUMMARY_PATH).toBe(`${CONTENT_STUDIO_HEALTH_PATH}/summary`);
@@ -103,6 +130,12 @@ describe("Content Studio manifests", () => {
     expect(CONTENT_STUDIO_AI_CONSENT_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/ai/consent");
   });
 
+  it("jobs, proposals and workspace routes sit under the Content Studio AI API root", () => {
+    expect(CONTENT_STUDIO_AI_JOBS_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/ai/jobs");
+    expect(CONTENT_STUDIO_AI_PROPOSALS_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/ai/proposals");
+    expect(CONTENT_STUDIO_AI_WORKSPACE_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/ai/workspace");
+  });
+
   it("backoffice manifest loads the built bundle from the package's App_Plugins folder", () => {
     const pkg = JSON.parse(readFileSync(join(root, "public/umbraco-package.json"), "utf8")) as {
       id: string;
@@ -110,7 +143,7 @@ describe("Content Studio manifests", () => {
       extensions: Array<{ type: string; js: string }>;
     };
     expect(pkg.id).toBe("UMBFY.Umbraco.ContentStudio");
-    expect(pkg.version).toBe("0.3.6");
+    expect(pkg.version).toBe("0.3.7");
     expect(pkg.extensions).toEqual([
       expect.objectContaining({ type: "bundle", js: "/App_Plugins/UMBFY.ContentStudio/umbfy-content-studio.js" }),
     ]);

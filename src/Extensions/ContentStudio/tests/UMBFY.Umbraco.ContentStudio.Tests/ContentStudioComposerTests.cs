@@ -125,6 +125,7 @@ public sealed class ContentStudioComposerTests
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationPlanBuilder));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationContextAssembler));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationContentReader));
+        Assert.Single(services, d => d.ServiceType == typeof(IGenerationWorkspaceService));
         ServiceDescriptor executor = Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobExecutor));
         Assert.Equal(typeof(SchemaDrivenGenerationJobExecutor), executor.ImplementationType);
         Assert.DoesNotContain(services, d =>
@@ -149,6 +150,7 @@ public sealed class ContentStudioComposerTests
 
         Assert.True(options.Enabled);
         Assert.True(options.WorkerEnabled);
+        Assert.False(options.RequireFourEyes);
         Assert.Equal(30, options.RetentionDaysTerminalJobs);
         Assert.Equal(3, options.MaxAttempts);
     }

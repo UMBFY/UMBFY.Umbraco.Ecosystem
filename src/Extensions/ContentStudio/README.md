@@ -5,10 +5,11 @@ Content Studio is a schema-aware content intelligence workspace for Umbraco 17 a
 Content Studio provides schema and property editor discovery, Block Grid / Block List configuration, a
 permission-scoped content inventory, a provisional health score with findings and remediation for each page, persistent
 semantic mappings, (from 0.3.4) secure configuration of AI provider connections, (from 0.3.5) durable AI generation
-jobs with a lease-based background worker, and (from 0.3.6) schema-driven structured generation that persists
-**ReadyForReview** proposals only. Content Studio does not change, publish or delete any content or media in this
-release. Authored content is sent to a customer-configured provider only when transmission consent and egress policy
-allow it, and only for generation jobs.
+jobs with a lease-based background worker, (from 0.3.6) schema-driven structured generation that persists
+**ReadyForReview** proposals, and (from 0.3.7) an **AI Studio** document workspace with proposal review (accept/reject
+only — no draft apply yet). Content Studio does not change, publish or delete any content or media in this release.
+Authored content is sent to a customer-configured provider only when transmission consent and egress policy allow it,
+and only for generation jobs.
 
 > Health scores are **provisional** (policy `content-health-v1-provisional`). They assess configured content and
 > editorial metadata, not rendered pages, and make no search-ranking or accessibility-compliance claims. See
@@ -109,7 +110,8 @@ Configuration (`appsettings.json`):
           "MaxQueuedJobs": 100,
           "MaxRunningJobs": 10,
           "RetentionDaysTerminalJobs": 30,
-          "RequestTimeoutSeconds": 60
+          "RequestTimeoutSeconds": 60,
+          "RequireFourEyes": false
         }
       }
     }
@@ -142,10 +144,22 @@ Generation jobs Management API (Content section access; native Browse/Update on 
 - `POST …/ai/jobs` (idempotent submit; no provider call in the request)
 - `POST …/ai/jobs/{id}/cancel`
 
-Proposal read API (Content section; native Browse on the site/document):
+Proposal API (Content section; native Browse on the site/document; decisions also need Update + `ReviewProposals`):
 
 - `GET /umbraco/management/api/v1/umbfy/content-studio/ai/proposals`
 - `GET …/ai/proposals/{id}`
+- `POST …/ai/proposals/{id}/items/{itemId}/accept|reject|clear`
+- `POST …/ai/proposals/{id}/accept-all`
+- `POST …/ai/proposals/{id}/reject`
+- `POST …/ai/proposals/{id}/refresh-stale`
+
+AI Studio workspace API (Content section):
+
+- `GET …/ai/workspace/readiness`
+- `GET|POST …/ai/workspace/plan`
+
+Backoffice surfaces (0.3.7): document workspace **AI Studio**, proposal review modal (no Apply), dashboard
+**Proposals** and **AI history** tabs.
 
 No jobs or proposals endpoint writes Umbraco content or publishes. Production registers the schema-driven generation
 executor (0.3.6). A job is marked `Completed` only with a validated proposal id (atomically with ReadyForReview
@@ -174,9 +188,10 @@ Everything is checked on the server, not only hidden in the UI:
 
 ## What this release does not do
 
-No content apply/publish, proposal review UI decisions, Block Grid generation, image generation, campaign automation,
-social connectors or persistence of health results. Concrete AI providers ship as separate NuGets. Health findings are
-advisory: nothing is fixed or published automatically.
+No content apply/draft-save/revert/publish, Block Grid generation, image generation, campaign automation, social
+connectors or persistence of health results. Proposal accept/reject is review-only until M3.6. Concrete AI providers
+ship as separate NuGets. Health findings are advisory: nothing is fixed or published automatically. OD-11 score
+deltas are not shown (rule-level notes only).
 
 ## Support / Feedback
 

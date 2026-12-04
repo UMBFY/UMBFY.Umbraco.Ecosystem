@@ -57,6 +57,12 @@ public static class ContentStudioAuthorizationPolicies
     /// <summary>View authorised proposals (scoped; no cross-site leakage). Same Content-section binding as jobs.</summary>
     public const string ViewProposals = AuthorizationPolicies.SectionAccessContent;
 
+    /// <summary>
+    /// Record accept/reject decisions on proposals. Content section; native Browse (and Update where required) is
+    /// enforced in the service. Distinct named policy so a later release can bind a granular Umbraco permission.
+    /// </summary>
+    public const string ReviewProposals = AuthorizationPolicies.SectionAccessContent;
+
     /// <summary>All policies a Content Studio controller may declare.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
@@ -73,5 +79,6 @@ public static class ContentStudioAuthorizationPolicies
         CancelGenerationJobs,
         ViewGenerationJobs,
         ViewProposals,
+        ReviewProposals,
     ];
 }
