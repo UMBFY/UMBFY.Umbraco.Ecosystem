@@ -16,12 +16,11 @@
 > - **2026-12-04, owner M3.2.3 task brief:** **OD-03** Accepted (OpenAI first; Gemini/Ollama follow-on PRs).
 > - **2026-12-04, owner OpenAI E2E content-automation brief:** Prioritize completing the OpenAI end-to-end generation
 >   workflow before other provider packages. **Gemini, Ollama, Anthropic, Azure OpenAI, DeepSeek and other providers
->   are temporarily deferred** (OD-03 first-wave names remain Accepted; empty scaffolds still forbidden). This brief
->   does **not** accept OD-02, OD-09, OD-10, OD-13, job/proposal persistence (OD-06), job/proposal/usage retention
->   (OD-07), or generation/review/apply/revert/history verbs (OD-08).
-> - **Still Proposed:** OD-02, OD-09 (mapping persistence shipped under the M3.1 task brief), OD-10, OD-11,
->   OD-12, OD-13, the job/proposal portion of OD-06, the job/proposal/usage portion of OD-07, and the generation,
->   review/apply, revert and history verbs of OD-08.
+>   are temporarily deferred** (OD-03 first-wave names remain Accepted; empty scaffolds still forbidden).
+> - **2026-12-04, owner M3 generation architecture approval:** **OD-06**, **OD-07**, **OD-08**, **OD-09**, **OD-10**
+>   and **OD-13** are **Accepted** (full scopes below). Authorises M3.3 durable jobs and subsequent M3.4–M3.6
+>   generation / proposal / apply work subject to incremental migrations. Does **not** accept OD-02, OD-11 or OD-12.
+> - **Still Proposed:** OD-02 (free vs paid / licence keys), OD-11 (scoring policy), OD-12 (Marketing boundary).
 
 How to use: record outcomes on the [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) checklist, then change a
 decision's **Status** here (`Proposed` → `Accepted` / `Rejected` / `Deferred`), adding the date. Where the decision
@@ -37,14 +36,14 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-03 | Initial provider packages | OpenAI, Gemini and Ollama as first NuGet packages; others reserved | M3.2.3–M3.2.5 | **Accepted** — 2026-12-04 (M3.2.3); OpenAI E2E prioritized; Gemini/Ollama deferred until OpenAI workflow validated |
 | OD-04 | Credential storage | Data Protection-protected, **core**-owned table; deployment-supplied secret later | M3.2.2 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
 | OD-05 | Transmission consent | Per provider connection and site, explicit, versioned, revocable | M3.2, M3.3 | **Accepted** — 2026-12-04 (M3.2.2B brief); policy `content-studio-transmission-consent-v1` |
-| OD-06 | Job/proposal persistence | Package-owned tables, SQL Server + SQLite, additive forward-only migrations | M3.3 | **Accepted for AI connection tables only** — 2026-12-04; job/proposal tables Proposed |
-| OD-07 | Retention | Short, content-minimising defaults in `M3-JOBS-PROPOSALS.md` section 10 | M3.3, M3.6 | **Accepted for connection audit only** (12 months) — 2026-12-04; rest Proposed |
-| OD-08 | Permissions | Layered: ContentStudio policies + native node permission + manage-only admin policies | M3.1–M3.6 | **Accepted for M3.2.2 policies only** — 2026-12-04; generation/apply/revert/history Proposed |
-| OD-09 | Semantic mapping | Persist explicit mappings in package tables; generation requires explicit; Shared contract deferred | M3.1 | Proposed |
-| OD-10 | Content application | Draft-only via Umbraco's content editing API; existing documents only; per-field revert | M3.4–M3.6 | Proposed |
+| OD-06 | Job/proposal persistence | Package-owned tables, SQL Server + SQLite, additive forward-only migrations | M3.3 | **Accepted** — 2026-12-04 (connections earlier; jobs/proposals/apply/audit/usage now Accepted; incremental) |
+| OD-07 | Retention | Short, content-minimising defaults in `M3-JOBS-PROPOSALS.md` section 10 | M3.3, M3.6 | **Accepted** — 2026-12-04 (connection audit earlier; full job/proposal/usage defaults now Accepted) |
+| OD-08 | Permissions | Layered: ContentStudio policies + native node permission + manage-only admin policies | M3.1–M3.6 | **Accepted** — 2026-12-04 (M3.2.2 earlier; generation/review/apply/revert/history now Accepted) |
+| OD-09 | Semantic mapping | Persist explicit mappings in package tables; generation requires explicit; Shared contract deferred | M3.1 | **Accepted** — 2026-12-04 (owner M3 generation architecture approval) |
+| OD-10 | Content application | Draft-only via Umbraco's content editing API; existing documents only; per-field revert | M3.4–M3.6 | **Accepted** — 2026-12-04 (owner M3 generation architecture approval) |
 | OD-11 | Scoring policy | Keep provisional; rule-level impact in review; no numeric delta until approved | M3.5, M3.7 release | Proposed |
 | OD-12 | Marketing boundary | Separate product, file-based brief handoff, no Shared contract yet | MA-001 | Proposed |
-| OD-13 | Background execution | Lease-based hosted worker on any enabled node | M3.3 | Proposed |
+| OD-13 | Background execution | Lease-based hosted worker on any enabled node | M3.3 | **Accepted** — 2026-12-04 (owner M3 generation architecture approval) |
 | OD-14 | Modular AI provider packaging | Independently installable `ContentStudio.AI.*` NuGets + BYOK; Abstractions family contract (not Shared) | M3.2.* | **Accepted (distribution model only)** — 2026-12-03 owner confirmation |
 
 ---
@@ -192,9 +191,15 @@ tests on both providers.
 indexes, concurrency); table residue after uninstall. Mitigation: design review of schema before the first migration,
 both-provider fixtures, documented purge.
 
-**Status: Accepted for the AI connection tables only — 2026-12-04** (connection, credential, consent, connection
-audit and key-ring canary tables in migration step `content-studio-ai-connections-v1`). Job, proposal and apply-record
-persistence remains **Proposed**.
+**Status: Accepted — 2026-12-04** via the owner M3 generation architecture approval (`harikrishna43`). Scope:
+
+- Package-owned tables for **generation jobs, proposals, proposal items, apply records, audit records and usage
+  records**, in addition to the already-Accepted AI connection / credential / consent / connection-audit / key-ring
+  canary tables (`content-studio-ai-connections-v1`).
+- SQL Server and SQLite; additive migrations; optimistic concurrency; atomic operations; portable types; sentinel
+  values instead of `NULL` in unique keys.
+- Tables are implemented **incrementally per milestone** (M3.3 jobs first; proposal/apply tables in M3.4–M3.6).
+- Connection-table acceptance from the M3.2.2B brief (2026-12-04) is preserved.
 
 ## OD-07 Retention
 
@@ -212,9 +217,21 @@ for diagnostics (opt-in, short retention only). (c) Longer audit windows for reg
 **Risks.** Too short blocks legitimate revert and audit; too long accumulates sensitive text. Customer-specific legal
 retention requirements may differ and are theirs to set within deployment maxima.
 
-**Status: Accepted for connection audit only — 2026-12-04:** connection, credential and consent audit metadata is
-kept 12 months by default (`UMBFY:ContentStudio:Ai:ConnectionAuditRetentionDays`, default 365) and holds no secret or
-content. Job, proposal, applied-value and usage retention remains **Proposed**.
+**Status: Accepted — 2026-12-04** via the owner M3 generation architecture approval (`harikrishna43`). Approved
+defaults (administrators may configure within documented safe limits):
+
+| Data | Retention |
+| --- | --- |
+| Terminal generation jobs | **30 days** |
+| Rejected and stale proposals | **30 days** |
+| Applied proposal values | **180 days**, then hashes only |
+| Audit metadata | **12 months** |
+| Aggregated usage statistics | **13 months** |
+| Raw prompts | **Not retained** |
+| Raw provider responses | **Not retained** |
+
+Active (non-terminal) jobs are protected from retention cleanup. Connection-audit retention Accepted earlier
+(M3.2.2B: 12 months, no secrets/content) is preserved.
 
 ## OD-08 Permissions
 
@@ -243,10 +260,18 @@ the right policy), not relaxed. A permission UI is Umbraco's user group editor, 
 **Risks.** A permission spike may show a difference between 17 and 18. A mismatch between ContentStudio permission and native
 node permission is a privilege-escalation risk, hence both are required.
 
-**Status: Accepted for the M3.2.2 policies only — 2026-12-04:** `ManageProviders`, `ManageConnections`,
-`ManageCredentials`, `ManageConsent`, `TestConnections` and `ViewConnectionAudit` (Settings-section access), layered
-with native Browse permission on any site root a request names. Generate, Review/Apply, Revert and View history remain
-**Proposed**; the granular Umbraco user-group permission spike is still open, so the interim mapping is section policy.
+**Status: Accepted — 2026-12-04** via the owner M3 generation architecture approval (`harikrishna43`). Scope:
+
+- Granular Content Studio permissions covering: generate content; create generation jobs; cancel generation jobs;
+  view authorized jobs and history; review proposals; apply proposals; revert changes; manage semantic mappings;
+  manage providers and connections; manage transmission consent.
+- Combined with native Umbraco document, start-node and culture authorization; default deny; revalidation at request,
+  execution and application time.
+- Native Umbraco user-group permissions where supported, with the documented deployment policy fallback where
+  necessary.
+- Configurable four-eyes approval; self-approval only when the user holds both required permissions **and** the
+  deployment policy permits it.
+- M3.2.2 connection/credential/consent/test/audit policies Accepted earlier (2026-12-04) are preserved.
 
 ## OD-09 Semantic mapping
 
@@ -268,7 +293,11 @@ assessable in health, which may shift scores.
 **Risks.** Mapping fatigue (mitigated by one-click promote and export/import); drift after schema changes (mitigated by
 fingerprints and refusal).
 
-**Status: Proposed.**
+**Status: Accepted — 2026-12-04** via the owner M3 generation architecture approval (`harikrishna43`). Persistent
+explicit semantic mappings, schema fingerprints, mapping revisions, drift detection and reconfirmation. Only **valid
+explicit** mappings may participate in write-capable AI generation. No unnecessary Shared contracts; no hardcoded
+Starter Kit aliases. Mapping persistence shipped under the M3.1 task brief is now formally Accepted under this
+decision.
 
 ## OD-10 Content application
 
@@ -291,7 +320,12 @@ values (retention, OD-07).
 **Risks.** Edge cases in variant and invariant content, and in other packages' handlers reacting to saves. A content-editing
 API behaviour difference between 17 and 18. Mitigation: spike; dual-channel round-trip tests.
 
-**Status: Proposed.**
+**Status: Accepted — 2026-12-04** via the owner M3 generation architecture approval (`harikrishna43`). Generated
+content must first become a validated, reviewable proposal. Authorized editors accept or reject individual proposed
+changes. Apply approved changes only to **existing** Umbraco documents as **drafts**. Conflict-aware per-property
+revert. Revalidate content versions, existing values, permissions, schema and mapping revisions before applying.
+**Never** automatically publish. Implementation remains milestone-gated (M3.4–M3.6); this acceptance authorises those
+PRs, it does not ship apply/revert in the M3.3 jobs PR.
 
 ## OD-11 Scoring policy
 
@@ -348,7 +382,12 @@ sites).
 
 **Risks.** Double provider calls after crash (bounded, disclosed); lease tuning.
 
-**Status: Proposed.**
+**Status: Accepted — 2026-12-04** via the owner M3 generation architecture approval (`harikrishna43`). Durable,
+deployment-enabled hosted background workers with database-backed leases, atomic job claiming, heartbeats, lease
+renewal, idempotency, bounded retries, cancellation, graceful shutdown, restart recovery, and multi-node coordination
+on SQL Server. SQLite is supported for **single-node** deployments. No required Redis, Hangfire, RabbitMQ or
+mandatory external cloud infrastructure. Do **not** blindly retry uncertain paid provider requests. Do **not** claim
+exactly-once provider execution.
 
 ---
 

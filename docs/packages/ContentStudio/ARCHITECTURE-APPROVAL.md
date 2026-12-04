@@ -7,8 +7,11 @@
 >
 > **2026-12-04 — owner M3.2.2B task brief** accepted OD-01 (with ADR-0019), OD-04, OD-05, the M3.2.2 portion of OD-08,
 > the connection-table portion of OD-06 and the connection-audit retention portion of OD-07, plus ADR-0020 for the
-> credential/egress design. It explicitly did **not** accept OD-02, OD-03 or OD-10…OD-13, and did not authorise
-> concrete provider packages or transmission of authored content.
+> credential/egress design.
+>
+> **2026-12-04 — owner M3 generation architecture approval** (`harikrishna43`) accepted **OD-06**, **OD-07**,
+> **OD-08**, **OD-09**, **OD-10** and **OD-13** at the full scopes recorded in
+> [OWNER-DECISIONS.md](OWNER-DECISIONS.md). **OD-02**, **OD-11** and **OD-12** remain Proposed.
 
 **Owner:** `harikrishna43`  
 **How to accept:** On the architecture approval PR (or a follow-up owner comment), record each row as
@@ -16,26 +19,25 @@
 [OWNER-DECISIONS.md](OWNER-DECISIONS.md) in the **same** merge (or an immediate follow-up PR). Where an ADR is
 accepted, set its Status to `Accepted` only when the owner has said so.
 
-**Partial approval:** Implement **only** capabilities gated by Accepted rows. Example: accepting OD-01, OD-08, OD-09
-and the mapping portion of OD-06 may unlock M3.1 semantic mapping; it does **not** unlock providers (OD-03/04/05) or
-generation jobs (OD-13).
+**Partial approval:** Implement **only** capabilities gated by Accepted rows. Tables and features remain
+incremental per milestone even when the decision is Accepted.
 
-## Recommended product direction (for review — not auto-approved)
+## Recommended product direction
 
 | Theme | Recommendation |
 | --- | --- |
 | Package form | Independent Umbraco 17/18 package |
 | Free | Content intelligence, semantic mapping, auditing / health |
-| Paid | Provider-backed generation, proposal review/apply/revert |
+| Paid | Provider-backed generation, proposal review/apply/revert (**OD-02 still Proposed** for licence keys) |
 | Providers (distribution) | **OD-14 Accepted:** independently installable `ContentStudio.AI.*` NuGets + BYOK |
-| Providers (first wave) | **OD-03 Accepted:** OpenAI, Gemini, Ollama (OpenAI first PR) |
-| Credentials | Customer-owned; stored in **core**; Data Protection; fail-closed (**OD-04 Accepted 2026-12-04**) |
-| Persistence | Package-owned tables; SQL Server + SQLite |
-| Consent | Explicit site + provider connection transmission consent |
-| Permissions | Granular Content Studio policies + native node/culture checks |
-| Execution | Durable lease-based background workers |
-| Writes | Human-approved, draft-only, reversible; never auto-publish |
-| Marketing | Separate product; no mandatory coupling |
+| Providers (first wave) | **OD-03 Accepted:** OpenAI first; Gemini/Ollama deferred until OpenAI E2E validated |
+| Credentials | Customer-owned; stored in **core**; Data Protection; fail-closed (**OD-04 Accepted**) |
+| Persistence | Package-owned tables; SQL Server + SQLite (**OD-06 Accepted**) |
+| Consent | Explicit site + provider connection transmission consent (**OD-05 Accepted**) |
+| Permissions | Granular Content Studio policies + native node/culture checks (**OD-08 Accepted**) |
+| Execution | Durable lease-based background workers (**OD-13 Accepted**) |
+| Writes | Human-approved, draft-only, reversible; never auto-publish (**OD-10 Accepted**) |
+| Marketing | Separate product; no mandatory coupling (**OD-12 Proposed**) |
 | Cloud | No mandatory UMBFY cloud inference service |
 
 ## Checklist
@@ -44,17 +46,17 @@ generation jobs (OD-13).
 | --- | --- | --- | --- | --- | --- |
 | OD-01 | Accept ADR-0018 **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) amendments | Accept with amendments | All M3 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; with all ADR-0019 amendments |
 | OD-02 | Free vs paid capability boundary | Free core; paid generation | Licence keys; M3.2+ | **Proposed** | |
-| OD-03 | Initial provider packages | OpenAI, Gemini, Ollama first | M3.2.3–M3.2.5 | **Accepted** | 2026-12-04 — M3.2.3 owner brief; OpenAI ships first |
-| OD-04 | Credential storage | DP + **core** table; fail-closed | M3.2.2 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; see [DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md) |
-| OD-05 | Transmission consent | Per connection + site; versioned | M3.2.2, M3.3 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; wording [CONSENT-POLICY-v1.md](CONSENT-POLICY-v1.md) |
-| OD-06 | Job/proposal/mapping persistence | Package migrations; SQL Server + SQLite | M3.1 (mapping tables), M3.3 | **Accepted (AI connection tables only)** | 2026-12-04 — job/proposal tables still Proposed |
-| OD-07 | Retention defaults | Short, content-minimising | M3.3, M3.6; mapping audit retention as approved | **Accepted (connection audit retention only)** | 2026-12-04 — 12 months; other retention still Proposed |
-| OD-08 | Permissions model | Layered policies; manage mappings separate | M3.1–M3.6 | **Accepted (M3.2.2 policies only)** | 2026-12-04 — connection/credential/consent/test/audit policies; generation verbs still Proposed |
-| OD-09 | Semantic mapping persistence | Package tables; Shared contract deferred | M3.1 | **Proposed** | |
-| OD-10 | Content application | Draft-only; existing docs; per-field revert | M3.4–M3.6 | **Proposed** | |
+| OD-03 | Initial provider packages | OpenAI, Gemini, Ollama first | M3.2.3–M3.2.5 | **Accepted** | 2026-12-04 — M3.2.3 owner brief; OpenAI ships first; Gemini/Ollama deferred |
+| OD-04 | Credential storage | DP + **core** table; fail-closed | M3.2.2 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief |
+| OD-05 | Transmission consent | Per connection + site; versioned | M3.2.2, M3.3 | **Accepted** | 2026-12-04 — owner M3.2.2B; [CONSENT-POLICY-v1.md](CONSENT-POLICY-v1.md) |
+| OD-06 | Job/proposal/mapping persistence | Package migrations; SQL Server + SQLite | M3.1–M3.6 | **Accepted** | 2026-12-04 — connections (M3.2.2B) + jobs/proposals/apply/audit/usage (M3 generation approval); incremental |
+| OD-07 | Retention defaults | Short, content-minimising | M3.3, M3.6 | **Accepted** | 2026-12-04 — connection audit (M3.2.2B) + job/proposal/usage defaults (M3 generation approval) |
+| OD-08 | Permissions model | Layered policies; manage mappings separate | M3.1–M3.6 | **Accepted** | 2026-12-04 — M3.2.2 policies + generation/review/apply/revert/history (M3 generation approval) |
+| OD-09 | Semantic mapping persistence | Package tables; Shared contract deferred | M3.1 | **Accepted** | 2026-12-04 — owner M3 generation architecture approval |
+| OD-10 | Content application | Draft-only; existing docs; per-field revert | M3.4–M3.6 | **Accepted** | 2026-12-04 — owner M3 generation architecture approval |
 | OD-11 | Scoring policy | Keep `content-health-v1-provisional` | M3.5, M3.7; health still provisional | **Proposed** | |
 | OD-12 | Marketing boundary | Separate product; file brief handoff | MA-001 | **Proposed** | |
-| OD-13 | Background execution | Lease-based hosted worker | M3.3 | **Proposed** | |
+| OD-13 | Background execution | Lease-based hosted worker | M3.3 | **Accepted** | 2026-12-04 — owner M3 generation architecture approval |
 | OD-14 | Modular AI provider packaging | Independent `AI.*` NuGets + BYOK; Abstractions not Shared | M3.2.* | **Accepted (distribution only)** | 2026-12-03 |
 
 ## ADR-0020 (modular providers)
@@ -63,11 +65,9 @@ generation jobs (OD-13).
 | --- | --- |
 | ADR-0020 packaging + discovery + family dependency direction | **Accepted** (distribution, OD-14, 2026-12-03) |
 | Credential persistence / egress design matching OD-14 + OD-04/OD-05 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
-| First-wave concrete provider packages (OD-03) | **Accepted** — OpenAI first (M3.2.3); Gemini/Ollama follow-on PRs |
+| First-wave concrete provider packages (OD-03) | **Accepted** — OpenAI first (M3.2.3); Gemini/Ollama deferred until OpenAI E2E |
 
 ## ADR amendments covered by OD-01 / ADR-0019
-
-Confirm each amendment when accepting OD-01:
 
 | # | Amendment | Owner status |
 | --- | --- | --- |
@@ -81,22 +81,6 @@ Confirm each amendment when accepting OD-01:
 | 8 | Transmission consent + egress/SSRF; no render-path calls; no mandatory UMBFY cloud | **Accepted** (2026-12-04, with OD-01) |
 | 9 | Human approval; whole-output validation; draft-only; reversible within retention | **Accepted** (2026-12-04, with OD-01) |
 
-## Minimum set to authorise M3.1 (semantic mapping only)
-
-When the owner is ready for implementation Phase B **without** providers or generation:
-
-| Required | Why |
-| --- | --- |
-| OD-01 (+ ADR-0019) | Architecture baseline |
-| OD-08 | Mapping manage/read policies |
-| OD-09 | Persistent mappings + Shared deferred |
-| OD-06 (mapping/audit tables only) or explicit note that mapping persistence is approved under OD-09 | Package-owned storage |
-| OD-07 as it applies to **mapping audit** retention (or Deferred with a temporary default recorded) | Audit lifecycle |
-
-**Not required for M3.1:** OD-03, OD-04, OD-05, OD-10, OD-13 (and full job/proposal schema under OD-06).
-
-**Still provisional after M3.1:** OD-11 scoring policy — mapping may change coverage; do not present scores as certified.
-
 ## Set accepted for M3.2.2 (2026-12-04)
 
 | Accepted | Unlocks |
@@ -109,20 +93,27 @@ When the owner is ready for implementation Phase B **without** providers or gene
 | OD-08 (M3.2.2 policies only) | Connection, credential, consent, test and audit policies |
 | ADR-0020 (credential/egress design) | Named egress client, SSRF guard, provider discovery of connections |
 
-**Authorised for M3.2.3:** concrete OpenAI provider package (OD-03 Accepted; Gemini/Ollama follow-on PRs).
+## Set accepted for M3 generation (2026-12-04)
 
-**2026-12-04 OpenAI E2E brief:** Prioritize OpenAI end-to-end validation and generation milestones; temporarily defer
-Gemini/Ollama/other providers. **PR A** (fixtures + OpenAI lifecycle validation) is authorised. **PR B/C/D**
-(jobs / generation / AI Studio workspace) remain blocked until OD-06 (jobs), OD-07 (job retention), OD-08 generation
-verbs, OD-10 and OD-13 (as applicable) are Accepted. See [DELIVERY-PLAN.md](DELIVERY-PLAN.md).
+| Accepted | Unlocks |
+| --- | --- |
+| OD-06 (jobs / proposals / apply / audit / usage; incremental) | M3.3+ package-owned job and proposal persistence |
+| OD-07 (full retention defaults) | Terminal jobs 30d; rejected/stale proposals 30d; applied values 180d→hashes; audit 12m; usage 13m; no raw prompts/responses |
+| OD-08 (generation / review / apply / revert / history) | Job create/cancel/list; proposal review/apply/revert policies |
+| OD-09 | Explicit mapping governance for write-capable generation |
+| OD-10 | Draft-only apply and per-property revert (M3.4–M3.6) |
+| OD-13 | Lease-based hosted worker; multi-node SQL Server; single-node SQLite |
 
-**Still not authorised:** licence gating (OD-02), transmission of authored content, jobs/proposals (OD-06/OD-13),
-content application (OD-10) and score claims (OD-11). Gate report: [M3-2-2-GATE.md](M3-2-2-GATE.md).
+**Authorised next:** M3.3 durable generation jobs (fake executors; no authored-content transmission in that PR), then
+M3.4 schema-driven generation, then M3.5/M3.6 review/apply. OpenAI remains the first reference provider;
+Gemini/Ollama deferred. See [DELIVERY-PLAN.md](DELIVERY-PLAN.md) and [OWNER-DECISIONS.md](OWNER-DECISIONS.md).
 
-## Explicit non-actions until acceptance
+**Still Proposed / not authorised by this approval:** OD-02 licence feature keys; OD-11 score claims; OD-12 Marketing
+product; automatic publish; mandatory external queue/cloud inference.
 
-- No M3.1 code, migrations, Management write APIs or Settings UI on this approval PR.
-- No marking ADR-0018 / ADR-0019 / OD-* as `Accepted` without owner text.
+## Explicit non-actions for *this* documentation approval PR
+
+- Documentation only — no M3.3 code, migrations, APIs or worker in this PR.
 - No NuGet publish, tag, deploy or merge to `develop` / `main` from this workstream without owner action.
-- No GitHub issues marked `Ready` for M3.1 until the minimum set above is Accepted and merged to
+- M3.3 implementation follows in a **separate** PR after this approval PR is merged to
   `feature/ai-content-automation`.

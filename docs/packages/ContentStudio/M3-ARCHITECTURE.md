@@ -1,11 +1,12 @@
-# ContentStudio M3 architecture: reviewed text proposals (proposed)
+# ContentStudio M3 architecture: reviewed text proposals
 
-> **Status: Proposed, owner-gated.** This is readiness documentation. [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md)
-> and [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) are still **Proposed**;
-> nothing in this document is approved, implemented or a commitment to ship. It adds no code, no migrations, no
-> provider adapters and no content mutation. Owner sign-off uses
-> [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) and [OWNER-DECISIONS.md](OWNER-DECISIONS.md). Merging #387 did
-> not accept any decision.
+> **Status: Architecture decisions partially Accepted.** This remains readiness / design documentation (it is not the
+> implementation). [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) and
+> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) are **Accepted** (2026-12-04,
+> OD-01). **2026-12-04 owner M3 generation architecture approval** Accepted OD-06, OD-07, OD-08, OD-09, OD-10 and
+> OD-13 at the scopes in [OWNER-DECISIONS.md](OWNER-DECISIONS.md). OD-02, OD-11 and OD-12 remain Proposed. Merging
+> readiness docs (#387) alone did not accept any decision; owner sign-off is recorded in
+> [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md).
 
 M3 is the milestone in [DELIVERY-PLAN.md](DELIVERY-PLAN.md) that turns the read-only M0–M2 package (schema
 discovery, inventory, provisional health scoring) into a package that can **propose** text and SEO changes using the
@@ -324,10 +325,12 @@ documents; Block Grid and element-level generation; image and media generation; 
 multi-document bulk runs (M7); provider-side fine-tuning or retrieval over site content; streaming output in the UI;
 and any server-side UMBFY inference service.
 
-## 16. What must be decided before implementation
+## 16. Decision status (2026-12-04)
 
-In priority order; all in [OWNER-DECISIONS.md](OWNER-DECISIONS.md): OD-01 ADR-0018 acceptance (and the amendments
-this design suggests), OD-06 persistence, OD-04 credential storage, OD-05 transmission consent, OD-08 permissions,
-OD-03 initial providers, OD-02 free/paid boundary, OD-09 semantic mapping, OD-10 content application, OD-07
-retention, OD-11 scoring policy, OD-12 Marketing boundary. [M3-BACKLOG.md](M3-BACKLOG.md) marks every
-architecture-dependent item `Needs decision`; none is `Ready`.
+**Accepted** (see [OWNER-DECISIONS.md](OWNER-DECISIONS.md) / [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md)):
+OD-01, OD-03 (OpenAI-first; Gemini/Ollama deferred), OD-04, OD-05, OD-06, OD-07, OD-08, OD-09, OD-10, OD-13, OD-14
+(distribution). Authorises M3.3 durable jobs (fake executors; no authored-content transmission in that PR) and the
+subsequent M3.4–M3.6 generation / proposal / apply path subject to incremental migrations and owner Ready issues.
+
+**Still Proposed:** OD-02 (free vs paid / licence keys), OD-11 (scoring policy), OD-12 (Marketing boundary).
+[M3-BACKLOG.md](M3-BACKLOG.md) tracks milestone readiness; agents must not invent `Ready` from this document.

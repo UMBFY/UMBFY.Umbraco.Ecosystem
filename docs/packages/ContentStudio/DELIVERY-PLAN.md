@@ -56,10 +56,10 @@ Azure OpenAI / DeepSeek remain deferred until this path is validated.
 
 | PR | Title | Gate |
 | --- | --- | --- |
-| **A** | `test(content-studio): validate OpenAI provider and real content fixtures` | Ready now (OD-03 + connection stack Accepted) |
-| **B** | `feat(content-studio): implement durable AI generation jobs (M3.3)` | Blocked until OD-06 (jobs), OD-07 (job retention), OD-13 Accepted |
-| **C** | `feat(content-studio): implement schema-driven AI content generation (M3.4)` | Blocked until B + OD-08 generation verbs (+ OD-09/OD-10 as required) |
-| **D** | `feat(content-studio): introduce AI Studio generation workspace` | Blocked until C + OD-08 UI permissions |
+| **A** | `test(content-studio): validate OpenAI provider and real content fixtures` | Shipped / merged (#395); OD-03 + connection stack Accepted |
+| **B** | `feat(content-studio): implement durable AI generation jobs (M3.3)` | **Authorised** — OD-06, OD-07, OD-08, OD-13 Accepted 2026-12-04 (after architecture approval PR merges) |
+| **C** | `feat(content-studio): implement schema-driven AI content generation (M3.4)` | After B; OD-08/09/10 Accepted 2026-12-04; OpenAI-first |
+| **D** | `feat(content-studio): introduce AI Studio generation workspace` | After C; OD-08 UI permissions Accepted |
 
 Proposal review, draft application and revert remain M3.5 / M3.6. Each dependent branch starts from the latest
 `feature/ai-content-automation`. Draft PRs only; no automatic merge/publish/deploy.

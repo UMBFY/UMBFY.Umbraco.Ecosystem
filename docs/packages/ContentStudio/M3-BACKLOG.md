@@ -1,16 +1,17 @@
 # ContentStudio M3 backlog (proposed issue descriptions)
 
-> **Status: Proposed. No GitHub issues have been created from this page.** Each entry below is written so it can be
-> pasted into `.github/ISSUE_TEMPLATE/content-studio-task.md` **after** its blocking decisions are accepted. **None is
-> `Ready`.** Architecture-dependent items are `Needs decision`. Agents must not pick any item up from this file; the
-> owner marks an issue `Ready` (see [ISSUE-BACKLOG.md](ISSUE-BACKLOG.md), "Work picking and handoff").
+> **Status: Proposed backlog entries (no GitHub issues created from this page).** Each entry below is written so it can
+> be pasted into `.github/ISSUE_TEMPLATE/content-studio-task.md` **after** its blocking decisions are accepted.
+> Architecture-dependent items remain `Needs decision` until the owner marks an issue `Ready` (see
+> [ISSUE-BACKLOG.md](ISSUE-BACKLOG.md), "Work picking and handoff"). Agents must not invent Ready status from this file.
 > [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) /
 > [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) are **Accepted** (2026-12-04,
 > OD-01 / M3.2.2B brief). [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) is Accepted
 > for distribution + credential/egress design; OD-03 Accepted with **OpenAI-first prioritization** (Gemini/Ollama
-> deferred until the OpenAI E2E workflow is validated). Use [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) and
-> [OWNER-DECISIONS.md](OWNER-DECISIONS.md) for remaining gates (OD-02, OD-06 jobs, OD-07 jobs, OD-08 generation verbs,
-> OD-09, OD-10, OD-13).
+> deferred until the OpenAI E2E workflow is validated).
+> **2026-12-04 owner M3 generation architecture approval:** OD-06, OD-07, OD-08, OD-09, OD-10 and OD-13 are
+> **Accepted**. Remaining decision gates: OD-02, OD-11, OD-12. See
+> [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) and [OWNER-DECISIONS.md](OWNER-DECISIONS.md).
 
 **Target branch for every item:** `feature/ai-content-automation` (owner decision 2026-11-30; see
 [DELIVERY-PLAN.md](DELIVERY-PLAN.md)). Draft PRs only, reviewer `harikrishna43`; no merge, tag, publish or deploy.
@@ -27,31 +28,32 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 
 | ID | Title | Relates to existing rows | Status | Blocking decisions |
 | --- | --- | --- | --- | --- |
-| M3.1 | Semantic mapping configuration | New (extracted from CS-040 "semantic mapping" and the M2 in-memory limitation) | **Needs decision** | OD-01, OD-06, OD-08, OD-09 |
+| M3.1 | Semantic mapping configuration | New (extracted from CS-040 "semantic mapping" and the M2 in-memory limitation) | **Decisions Accepted** — await owner Ready issue | OD-01, OD-06, OD-08, OD-09 (Accepted 2026-12-04) |
 | M3.2.1 | AI Abstractions + dynamic provider registry | CS-031 / ADR-0020 | **Needs decision** | OD-01, OD-14; Abstractions contract review |
 | M3.2.2 | Secure provider connection configuration (core) | CS-031 | **In review (backend)** — decisions Accepted 2026-12-04; Settings UI pending | — (OD-01, OD-04, OD-05, OD-08 M3.2.2 portion Accepted) |
 | M3.2.3 | OpenAI provider package | CS-031 | **Shipped** `0.1.0` (#394); PR A validates fixtures + lifecycle | OD-03 Accepted |
 | M3.2.4 | Gemini provider package | CS-031 | **Deferred** — after OpenAI E2E validated | OD-03 Accepted; owner prioritization deferral |
 | M3.2.5 | Ollama provider package | CS-031 | **Deferred** — after OpenAI E2E validated | OD-03 Accepted; owner prioritization deferral |
-| M3.2.6 | Dynamic configuration UI + task routing | CS-031 | **Partial** — Settings connection UI in 0.3.4; generation routing later | M3.2.1, M3.2.2; OD-08 generation verbs Proposed |
+| M3.2.6 | Dynamic configuration UI + task routing | CS-031 | **Partial** — Settings connection UI in 0.3.4; generation routing later | M3.2.1, M3.2.2; OD-08 generation verbs Accepted 2026-12-04 |
 | M3.2.7 | Independent packaging + installation QA matrix | New | **In progress (PR A)** — fixtures + fake-HTTP lifecycle; live host owner smoke | M3.2.3 |
-| M3.3 | Durable generation jobs | CS-030 (part) | **Needs decision** | OD-01, OD-06 (jobs), OD-07 (jobs), OD-13 |
-| M3.4 | Structured generation + output validation | CS-032 (part) | **Needs decision** | OD-01, OD-08 generate, OD-09, OD-10; OpenAI provider |
-| M3.5 | Proposal review UI | CS-032 (part) | **Needs decision** | OD-01, OD-08, OD-10, OD-11 |
-| M3.6 | Authorised draft application + revert | CS-032 (part), CS-030 (apply/revert/audit) | **Needs decision** | OD-01, OD-07, OD-08, OD-10 |
+| M3.3 | Durable generation jobs | CS-030 (part) | **Decisions Accepted** — authorised after approval PR merges | OD-01, OD-06, OD-07, OD-08, OD-13 (Accepted 2026-12-04) |
+| M3.4 | Structured generation + output validation | CS-032 (part) | **Decisions Accepted** — after M3.3 | OD-01, OD-08, OD-09, OD-10 Accepted; OpenAI provider |
+| M3.5 | Proposal review UI | CS-032 (part) | **Partial gate** — OD-11 still Proposed | OD-01, OD-08, OD-10 Accepted; OD-11 Proposed |
+| M3.6 | Authorised draft application + revert | CS-032 (part), CS-030 (apply/revert/audit) | **Decisions Accepted** — after M3.4/M3.5 | OD-01, OD-07, OD-08, OD-10 (Accepted 2026-12-04) |
 | M3.7 | AI Studio integrated validation | New (release evidence) | **Not Ready** | M3.1–M3.6 |
 | MA-001 | Marketing Automation foundation | New (separate product) | **Needs decision / not Ready** | OD-12 (and a separate Marketing ADR) |
 
-Suggested order (updated 2026-12-04): M3.2.3 OpenAI shipped → **PR A** validation/fixtures → owner accepts OD-06/07/13
-→ M3.3 jobs (**PR B**) → M3.4 generation (**PR C**) → AI Studio workspace (**PR D**) → M3.5/M3.6. **Defer M3.2.4 /
-M3.2.5** until OpenAI E2E is validated. **One provider adapter PR per package** — not a single large provider
-integration. MA-001 independent.
+Suggested order (updated 2026-12-04): M3.2.3 OpenAI shipped → **PR A** validation/fixtures → **OD-06/07/08/09/10/13
+Accepted** (owner M3 generation architecture approval) → M3.3 jobs (**PR B**) → M3.4 generation (**PR C**) → AI Studio
+workspace (**PR D**) → M3.5/M3.6. **Defer M3.2.4 / M3.2.5** until OpenAI E2E is validated. **One provider adapter PR
+per package** — not a single large provider integration. MA-001 independent (OD-12 still Proposed).
 
 ---
 
 ## M3.1 Semantic mapping configuration
 
-- **Status:** Needs decision
+- **Status:** Decisions Accepted (OD-06/08/09, 2026-12-04) — await owner Ready issue; mapping work may proceed
+  independently of M3.3 when Ready.
 - **Objective:** Site owners can persist, review and manage which property plays which semantic role per site,
   document/element type and culture, so health rules read explicit mappings and generation can rely on them.
 - **Scope**
@@ -89,8 +91,8 @@ integration. MA-001 independent.
 - **QA:** unit (resolver chain, fingerprint, status), both-provider persistence including second start and concurrent
   edit (409 on stale `Revision`), 17/18 API checks, UI states (loading/empty/error/permission denied/drift), keyboard and
   screen-reader checks, export/import round trip, regression of existing M2 health tests.
-- **Release blockers:** OD-09 accepted; migration reviewed for both providers; scoring-policy owner gate (OD-11)
-  acknowledged because coverage and scores change; docs updated.
+- **Release blockers:** OD-09 Accepted 2026-12-04; migration reviewed for both providers; scoring-policy owner gate
+  (OD-11 still Proposed) acknowledged because coverage and scores change; docs updated.
 - **Target branch:** `feature/ai-content-automation`.
 
 ## M3.2.1 AI abstractions and dynamic provider registry
@@ -186,7 +188,8 @@ integration. MA-001 independent.
 
 ## M3.3 Durable generation jobs
 
-- **Status:** Needs decision
+- **Status:** Decisions Accepted (2026-12-04) — implementation authorised after the architecture approval PR merges to
+  `feature/ai-content-automation`. Owner may mark the GitHub issue `Ready`; do not invent Ready from this backlog page.
 - **Objective:** Generation requests are persisted as jobs and run by a lease-based background worker that is correct on
   multi-node, cancellable, recoverable, bounded and auditable, with no provider-specific behaviour.
 - **Scope**
@@ -216,13 +219,13 @@ integration. MA-001 independent.
   scoped (no leakage of other users'/restricted subtrees); no secrets in logs.
 - **QA:** concurrency and fault-injection tests (crash mid-run, heartbeat failure, clock skew tolerance), both-provider
   migration and upgrade tests, load of many queued jobs, 17/18, shutdown behaviour.
-- **Release blockers:** migration design review before the first migration merges; OD-06/07/13 accepted; backup/upgrade
-  note in release docs.
+- **Release blockers:** migration design review before the first migration merges; OD-06/07/08/13 Accepted 2026-12-04;
+  backup/upgrade note in release docs. Fake executors only in M3.3 — no authored-content transmission.
 - **Target branch:** `feature/ai-content-automation`.
 
 ## M3.4 Structured generation + output validation
 
-- **Status:** Needs decision
+- **Status:** Decisions Accepted for OD-08/09/10 (2026-12-04) — starts after M3.3; OpenAI-first; await owner Ready issue.
 - **Objective:** The worker turns a mapped, permitted selection of text/SEO fields into a schema-constrained provider
   request and accepts only a **fully valid** result as a persisted proposal.
 - **Scope**
@@ -260,7 +263,8 @@ integration. MA-001 independent.
 
 ## M3.5 Proposal review UI
 
-- **Status:** Needs decision
+- **Status:** Partial gate — OD-08/OD-10 Accepted 2026-12-04; OD-11 scoring policy still Proposed (rule-level impact
+  only until OD-11 Accepted).
 - **Objective:** A permitted reviewer can inspect a proposal, see precisely what would change, and accept or reject items,
   with every control real and every blocking condition explained.
 - **Scope**
@@ -295,7 +299,7 @@ integration. MA-001 independent.
 
 ## M3.6 Authorised draft application + revert
 
-- **Status:** Needs decision
+- **Status:** Decisions Accepted (OD-07/08/10, 2026-12-04) — after M3.4/M3.5; await owner Ready issue.
 - **Objective:** Accepted items are saved as a **draft** exactly once, under fresh authorisation and concurrency checks,
   with a complete audit trail and a conflict-aware per-field revert.
 - **Scope**
@@ -328,7 +332,8 @@ integration. MA-001 independent.
   proposal revision); other packages' publish guards remain untouched and act on the native publish step.
 - **QA:** dual-channel integration tests on a real host (draft save, variant, start-node, culture permissions), fault
   injection around save, concurrent editors, revert conflict matrix, retention purge effect on revert availability.
-- **Release blockers:** OD-10 accepted after the content-editing-API spike on 17 and 18; OD-07 accepted; security review
+- **Release blockers:** OD-10 Accepted 2026-12-04 (still require content-editing-API spike evidence on 17 and 18);
+  OD-07 Accepted; security review
   sign-off; backup and rollback note.
 - **Target branch:** `feature/ai-content-automation`.
 
