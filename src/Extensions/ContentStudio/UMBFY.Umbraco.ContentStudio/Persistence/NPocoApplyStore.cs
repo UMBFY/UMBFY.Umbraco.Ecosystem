@@ -230,8 +230,8 @@ public sealed class NPocoApplyStore : IApplyStore
              UPDATE {Ops}
              SET outcome = @0, afterContentVersionId = @1, bookkeepingIncomplete = @2,
                  failureKind = @3, failureMessageScrubbed = @4, completedUtc = @5,
-                 valuesRetained = @6, revertAvailableUntilUtc = @7
-             WHERE id = @8
+                 valuesRetained = @6, revertAvailableUntilUtc = @7, linkedOperationId = @8
+             WHERE id = @9
              """,
             operation.Outcome,
             operation.AfterContentVersionId,
@@ -241,6 +241,7 @@ public sealed class NPocoApplyStore : IApplyStore
             (object?)operation.CompletedUtc ?? DBNull.Value,
             operation.ValuesRetained,
             (object?)operation.RevertAvailableUntilUtc ?? DBNull.Value,
+            operation.LinkedOperationId,
             operation.Id);
         scope.Complete();
         return Task.CompletedTask;

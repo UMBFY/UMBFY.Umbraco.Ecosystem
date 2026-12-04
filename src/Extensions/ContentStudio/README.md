@@ -6,10 +6,13 @@ Content Studio provides schema and property editor discovery, Block Grid / Block
 permission-scoped content inventory, a provisional health score with findings and remediation for each page, persistent
 semantic mappings, (from 0.3.4) secure configuration of AI provider connections, (from 0.3.5) durable AI generation
 jobs with a lease-based background worker, (from 0.3.6) schema-driven structured generation that persists
-**ReadyForReview** proposals, (from 0.3.7) an **AI Studio** document workspace with proposal review, and (from 0.3.8)
-authorised **draft-only apply** of accepted proposal items with conflict-aware per-field revert. Content Studio never
-publishes, schedules or unpublishes; publishing remains a native Umbraco action. Authored content is sent to a
-customer-configured provider only when transmission consent and egress policy allow it, and only for generation jobs.
+**ReadyForReview** proposals, (from 0.3.7) an **AI Studio** document workspace with proposal review, and (from 0.3.8 /
+0.3.9) authorised **draft-only apply** of accepted proposal items with conflict-aware per-field revert and hardened
+`BookkeepingIncomplete` recovery. Content Studio never publishes, schedules or unpublishes; publishing remains a native
+Umbraco action. Authored content is sent to a customer-configured provider only when transmission consent and egress
+policy allow it, and only for generation jobs. M3.7 integrated validation evidence:
+[VALIDATION-EVIDENCE-M3.7.md](../../../docs/packages/ContentStudio/VALIDATION-EVIDENCE-M3.7.md) (formal M3 release
+still **NOT READY** while OD-02/OD-11 remain Proposed).
 
 > Health scores are **provisional** (policy `content-health-v1-provisional`). They assess configured content and
 > editorial metadata, not rendered pages, and make no search-ranking or accessibility-compliance claims. See
@@ -168,7 +171,7 @@ Apply / revert API (Content section; draft only — never publish):
 - `POST …/ai/apply/{applyId}/revert/preflight`
 - `POST …/ai/apply/{applyId}/revert`
 
-Backoffice surfaces (0.3.8): document workspace **AI Studio**, proposal review with **Apply to draft** + conflict-aware
+Backoffice surfaces (0.3.9): document workspace **AI Studio**, proposal review with **Apply to draft** + conflict-aware
 **Revert**, confirmation modal, unsaved-workspace guard, dashboard **Proposals** and **AI history** tabs.
 
 Apply/revert saves drafts only through `IContentEditingService.UpdateAsync`. Jobs still never publish. Production

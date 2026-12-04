@@ -239,7 +239,80 @@ public sealed class ProposalApplyRevertTests
 
         Assert.Equal(ApplyOutcomes.BookkeepingIncomplete, outcome.Outcome);
         Assert.True(outcome.BookkeepingIncomplete);
+        Assert.True(outcome.RevertAvailable);
         Assert.Single(harness.DraftWriter.Calls);
+
+        // Package proposal bookkeeping did not complete — draft is authoritative; do not claim Applied.
+        ProposalDto? stored = await harness.Proposals.GetAsync(harness.Proposal.Id);
+        Assert.NotEqual(ProposalStates.Applied, stored!.State);
+
+        // Same-scope retry is idempotent (no second draft write).
+        ApplyOutcomeView replay = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        Assert.Equal(outcome.ApplyId, replay.ApplyId);
+        Assert.True(replay.IdempotentReplay);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_BookkeepingIncomplete_CanBeReverted()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        harness.Applies.FailNextBookkeeping = true;
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        Assert.Equal(ApplyOutcomes.BookkeepingIncomplete, applied.Outcome);
+
+        harness.ContentReader.Values["pageTitle"] = "New heading";
+        harness.ContentReader.ContentVersionId = "v2";
+        harness.DraftWriter.NextVersionId = "v3";
+
+        ApplyOutcomeView reverted = await harness.Revert.RevertAsync(applied.ApplyId, null, harness.Reviewer);
+        Assert.Equal(ApplyOutcomes.Successful, reverted.Outcome);
+        Assert.Equal(2, harness.DraftWriter.Calls.Count);
+        Assert.Equal("Old", harness.DraftWriter.Calls[1].Properties.First().Value);
+
+        RevertAvailabilityView availability = await harness.Revert.GetAvailabilityAsync(applied.ApplyId, harness.Reviewer);
+        Assert.False(availability.Available);
+        Assert.Equal("already-reverted", availability.UnavailableReason);
+    }
+
+    [Fact]
+    public async Task Revert_BookkeepingFailure_SurfacesBookkeepingIncomplete_AndBlocksSecondRevert()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        harness.ContentReader.Values["pageTitle"] = "New heading";
+        harness.ContentReader.ContentVersionId = "v2";
+        harness.DraftWriter.NextVersionId = "v3";
+
+        harness.Applies.FailNextBookkeeping = true;
+        ApplyOutcomeView reverted = await harness.Revert.RevertAsync(applied.ApplyId, null, harness.Reviewer);
+        Assert.Equal(ApplyOutcomes.BookkeepingIncomplete, reverted.Outcome);
+        Assert.True(reverted.BookkeepingIncomplete);
+        Assert.Equal(2, harness.DraftWriter.Calls.Count);
+
+        ApplyOperationDto? source = await harness.Applies.GetAsync(applied.ApplyId);
+        Assert.Equal(reverted.ApplyId, source!.LinkedOperationId);
+
+        RevertAvailabilityView availability = await harness.Revert.GetAvailabilityAsync(applied.ApplyId, harness.Reviewer);
+        Assert.False(availability.Available);
+        Assert.Equal("already-reverted", availability.UnavailableReason);
+
+        ApplyOutcomeView replay = await harness.Revert.RevertAsync(applied.ApplyId, null, harness.Reviewer);
+        Assert.Equal(reverted.ApplyId, replay.ApplyId);
+        Assert.True(replay.IdempotentReplay);
+        Assert.Equal(2, harness.DraftWriter.Calls.Count);
     }
 
     [Fact]

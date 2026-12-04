@@ -1,7 +1,7 @@
 {
   "id": "UMBFY.Umbraco.ContentStudio",
   "name": "Content Studio for Umbraco",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "allowTelemetry": true,
   "extensions": [
     {

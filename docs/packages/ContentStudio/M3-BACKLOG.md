@@ -40,7 +40,7 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 | M3.4 | Structured generation + output validation | CS-032 (part) | **Implemented** on `feature/content-studio-m3-4-content-generation-3f00` (0.3.6) — draft PR pending | OD-01, OD-08, OD-09, OD-10 Accepted; OpenAI provider; #397 |
 | M3.5 | Proposal review UI | CS-032 (part) | **Implemented** on `feature/content-studio-m3-5-ai-studio-3f00` (0.3.7) | OD-01, OD-08, OD-10 Accepted; OD-11 Proposed (rule-level); #398 |
 | M3.6 | Authorised draft application + revert | CS-032 (part), CS-030 (apply/revert/audit) | **Implemented** on `feature/content-studio-m3-6-apply-revert-3f00` (0.3.8) | OD-01, OD-07, OD-08, OD-10 Accepted; #399 |
-| M3.7 | AI Studio integrated validation | New (release evidence) | **Not Ready** | M3.1–M3.6 |
+| M3.7 | AI Studio integrated validation | New (release evidence) | **Technical QA in progress / evidence on branch** (0.3.9 recovery fix); formal release **NOT READY** (OD-02/OD-11 + live gaps) | M3.1–M3.6; #400 |
 | MA-001 | Marketing Automation foundation | New (separate product) | **Needs decision / not Ready** | OD-12 (and a separate Marketing ADR) |
 
 Suggested order (updated 2026-12-04): M3.2.3 OpenAI shipped → **PR A** validation/fixtures → **OD-06/07/08/09/10/13
@@ -341,7 +341,12 @@ per package** — not a single large provider integration. MA-001 independent (O
 
 ## M3.7 AI Studio integrated validation
 
-- **Status:** Not Ready (blocked by M3.1–M3.6 delivery). Not a build item; it produces **release evidence**.
+- **Status:** **Technical validation executed** on `feature/content-studio-m3-7-integrated-validation-3f00` (2026-12-04;
+  base #400 / `17a85937`). Automated Content Studio 18/17 + OpenAI + client + architecture + packs **PASS**. Narrow P1
+  BookkeepingIncomplete recovery fix shipped as **0.3.9**. Live host / SQL Server / Playwright / OpenAI BYOK /
+  multi-node remain **BLOCKED** or **NOT RUN** on the cloud agent (Docker sock denied;
+  `CONTENT_STUDIO_SQLSERVER_CONNECTION` unset). **Formal M3 release: NOT READY** while OD-02 and OD-11 stay
+  **Proposed** and live gaps remain. Distinguish technical QA from formal release readiness.
 - **Objective:** Prove, end to end and on disposable hosts, that the assembled M3 flow is safe and usable before the owner
   considers an M3 release, and record what did and did not run.
 - **Scope**
@@ -351,17 +356,27 @@ per package** — not a single large provider integration. MA-001 independent (O
     items), non-regression on a Starter Kit site and a site with no UMBFY packages, render-path unchanged test.
   - Owner-run manual pilot with a customer-owned key, **never** committed or logged, on a disposable site only.
   - A written validation report (commands, results, exclusions, residual risks, known CI billing blocks disclosed).
-  - **Out of scope:** any production site, `v18.umbfy.com` content mutation, any release, tag, publish or deploy.
-- **Dependencies:** M3.1–M3.6 merged to `feature/ai-content-automation`; owner decisions OD-01 to OD-11 accepted.
+  - **Out of scope:** any production site, `v18.umbfy.com` content mutation, any release, tag, publish or deploy;
+    Gemini/Ollama/Block Grid gen/media gen/Marketing feature work.
+- **Evidence (2026-12-04):** [VALIDATION-EVIDENCE-M3.7.md](VALIDATION-EVIDENCE-M3.7.md),
+  [M3-7-QA-MATRIX.md](M3-7-QA-MATRIX.md), [APPLY-REVERT-RECOVERY-M3.7.md](APPLY-REVERT-RECOVERY-M3.7.md),
+  [OPENAI-OWNER-SMOKE-M3.7.md](OPENAI-OWNER-SMOKE-M3.7.md), [CONTENT-QUALITY-M3.7.md](CONTENT-QUALITY-M3.7.md),
+  [DEFECT-REGISTER-M3.7.md](DEFECT-REGISTER-M3.7.md), [RELEASE-READINESS-M3.7.md](RELEASE-READINESS-M3.7.md),
+  [M3-7-LOCAL-VALIDATION.md](M3-7-LOCAL-VALIDATION.md), Playwright `tests/ci/ui/specs/content-studio.spec.ts`,
+  `scripts/Run-ContentStudio-M37-Validation.sh`.
+- **Dependencies:** M3.1–M3.6 merged to `feature/ai-content-automation`; formal release still needs OD-02 and OD-11
+  Accepted (OD-01…OD-10/OD-13 already Accepted for generation path).
 - **Architecture refs:** [QA-TEST-PLAN.md](QA-TEST-PLAN.md), [ENGINEERING-RUNBOOK.md](ENGINEERING-RUNBOOK.md),
   [M3-ARCHITECTURE.md](M3-ARCHITECTURE.md) section 14, `.claude/skills/content-studio-qa/SKILL.md`.
 - **Acceptance:** every safety invariant in [M3-JOBS-PROPOSALS.md](M3-JOBS-PROPOSALS.md) section 14 has a passing,
   referenced test; the report states residual risk and what was not exercised; owner review requested.
 - **Security:** test credentials come from the environment and are never printed; screenshots and logs scrubbed;
   disposable data only.
-- **QA:** as above; evidence stored under the agreed path with no secrets.
-- **Release blockers:** this item **is** the evidence gate for an M3 release proposal; any failing invariant blocks.
-- **Target branch:** `feature/ai-content-automation`.
+- **QA:** as above; evidence stored under the agreed path with no secrets. Health scoring remains provisional — no
+  numeric projected score improvements.
+- **Release blockers:** OD-02, OD-11, live SQL/host/OpenAI/browser/multi-node evidence; this item **is** the evidence
+  gate for an M3 release proposal; any failing invariant blocks.
+- **Target branch:** `feature/ai-content-automation` (work branch `feature/content-studio-m3-7-integrated-validation-3f00`).
 
 ## MA-001 Marketing Automation foundation
 

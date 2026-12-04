@@ -50,6 +50,16 @@ still does not transmit authored content or write CMS content.
 | [VALIDATION-EVIDENCE-M3.2.2B.md](VALIDATION-EVIDENCE-M3.2.2B.md) | M3.2.2B build/test evidence (SQLite PASS, SQL Server NOT RUN) |
 | [VALIDATION-EVIDENCE-M3.3.md](VALIDATION-EVIDENCE-M3.3.md) | M3.3 durable jobs evidence |
 | [VALIDATION-EVIDENCE-M3.4.md](VALIDATION-EVIDENCE-M3.4.md) | M3.4 schema-driven generation + proposals evidence |
+| [VALIDATION-EVIDENCE-M3.5.md](VALIDATION-EVIDENCE-M3.5.md) | M3.5 AI Studio + proposal review evidence |
+| [VALIDATION-EVIDENCE-M3.6.md](VALIDATION-EVIDENCE-M3.6.md) | M3.6 apply/revert evidence |
+| [VALIDATION-EVIDENCE-M3.7.md](VALIDATION-EVIDENCE-M3.7.md) | M3.7 integrated validation + release-hardening evidence (formal release NOT READY) |
+| [M3-7-QA-MATRIX.md](M3-7-QA-MATRIX.md) | Consolidated M3.7 QA matrix (PASS/FAIL/BLOCKED/NOT RUN) |
+| [M3-7-LOCAL-VALIDATION.md](M3-7-LOCAL-VALIDATION.md) | Owner-run PowerShell/bash for pack, host, Playwright, SQL, multi-node |
+| [APPLY-REVERT-RECOVERY-M3.7.md](APPLY-REVERT-RECOVERY-M3.7.md) | BookkeepingIncomplete recovery findings + 0.3.9 fix |
+| [OPENAI-OWNER-SMOKE-M3.7.md](OPENAI-OWNER-SMOKE-M3.7.md) | Owner BYOK smoke checklist (no keys in git) |
+| [CONTENT-QUALITY-M3.7.md](CONTENT-QUALITY-M3.7.md) | Synthetic quality framework; real OpenAI samples NOT RUN |
+| [DEFECT-REGISTER-M3.7.md](DEFECT-REGISTER-M3.7.md) | P0–P3 defect register for M3.7 |
+| [RELEASE-READINESS-M3.7.md](RELEASE-READINESS-M3.7.md) | Formal release checklist — NOT READY while OD-02/OD-11 Proposed |
 | [RICH-TEXT-SUBSET.md](RICH-TEXT-SUBSET.md) | Implemented rich-text output subset and sanitiser policy (M3.4) |
 | [PROMPT-THREAT-MODEL.md](PROMPT-THREAT-MODEL.md) | Implemented prompt/context threat model (M3.4) |
 
