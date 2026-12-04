@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "content-studio-semantic-mapping-v1",
+  "exportedUtc": "2026-12-04T00:00:00+00:00",
+  "mappings": [
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
+      "contentTypeAlias": "umbfySvcHome",
+      "culture": "",
+      "role": "pageHeading",
+      "disposition": "Property",
+      "propertyAlias": "pageTitle",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
+      "contentTypeAlias": "umbfySvcHome",
+      "culture": "",
+      "role": "supportingHeading",
+      "disposition": "Property",
+      "propertyAlias": "standfirst",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
+      "contentTypeAlias": "umbfySvcHome",
+      "culture": "",
+      "role": "mainContent",
+      "disposition": "Property",
+      "propertyAlias": "mainBody",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
+      "contentTypeAlias": "umbfySvcHome",
+      "culture": "",
+      "role": "seoTitle",
+      "disposition": "Property",
+      "propertyAlias": "seoTitle",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
+      "contentTypeAlias": "umbfySvcHome",
+      "culture": "",
+      "role": "seoDescription",
+      "disposition": "Property",
+      "propertyAlias": "metaDescription",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
+      "contentTypeAlias": "umbfySvcHome",
+      "culture": "",
+      "role": "socialTitle",
+      "disposition": "Property",
+      "propertyAlias": "ogTitle",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
+      "contentTypeAlias": "umbfySvcHome",
+      "culture": "",
+      "role": "socialDescription",
+      "disposition": "Property",
+      "propertyAlias": "ogDescription",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001",
+      "contentTypeAlias": "umbfySvcHome",
+      "culture": "",
+      "role": "canonicalUrl",
+      "disposition": "None",
+      "propertyAlias": null,
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0003",
+      "contentTypeAlias": "umbfySvcDetail",
+      "culture": "en",
+      "role": "pageHeading",
+      "disposition": "Property",
+      "propertyAlias": "pageTitle",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0003",
+      "contentTypeAlias": "umbfySvcDetail",
+      "culture": "en",
+      "role": "supportingHeading",
+      "disposition": "Property",
+      "propertyAlias": "supportingHeading",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0003",
+      "contentTypeAlias": "umbfySvcDetail",
+      "culture": "en",
+      "role": "mainContent",
+      "disposition": "Property",
+      "propertyAlias": "serviceBody",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0003",
+      "contentTypeAlias": "umbfySvcDetail",
+      "culture": "da",
+      "role": "pageHeading",
+      "disposition": "Property",
+      "propertyAlias": "pageTitle",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0003",
+      "contentTypeAlias": "umbfySvcDetail",
+      "culture": "da",
+      "role": "mainContent",
+      "disposition": "Property",
+      "propertyAlias": "serviceBody",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0004",
+      "contentTypeAlias": "umbfySvcArticle",
+      "culture": "",
+      "role": "pageHeading",
+      "disposition": "Property",
+      "propertyAlias": "headline",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0004",
+      "contentTypeAlias": "umbfySvcArticle",
+      "culture": "",
+      "role": "mainContent",
+      "disposition": "Property",
+      "propertyAlias": "articleText",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0004",
+      "contentTypeAlias": "umbfySvcArticle",
+      "culture": "",
+      "role": "seoTitle",
+      "disposition": "Property",
+      "propertyAlias": "seoTitle",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0004",
+      "contentTypeAlias": "umbfySvcArticle",
+      "culture": "",
+      "role": "seoDescription",
+      "disposition": "Property",
+      "propertyAlias": "metaDescription",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0004",
+      "contentTypeAlias": "umbfySvcArticle",
+      "culture": "",
+      "role": "socialTitle",
+      "disposition": "Property",
+      "propertyAlias": "socialTitle",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0004",
+      "contentTypeAlias": "umbfySvcArticle",
+      "culture": "",
+      "role": "socialDescription",
+      "disposition": "Property",
+      "propertyAlias": "socialDescription",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0005",
+      "contentTypeAlias": "umbfySvcContact",
+      "culture": "",
+      "role": "pageHeading",
+      "disposition": "Property",
+      "propertyAlias": "pageTitle",
+      "source": "Explicit"
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0005",
+      "contentTypeAlias": "umbfySvcContact",
+      "culture": "",
+      "role": "mainContent",
+      "disposition": "Property",
+      "propertyAlias": "contactIntro",
+      "source": "Explicit"
+    }
+  ],
+  "guidance": [
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0003",
+      "contentTypeAlias": "umbfySvcDetail",
+      "culture": "",
+      "role": "mainContent",
+      "guidanceText": "Describe the service outcome in plain language. Do not invent certifications or customer names.",
+      "maxLength": 4000
+    },
+    {
+      "siteRootKey": "11111111-1111-1111-1111-111111111111",
+      "scopeKind": "DocumentType",
+      "contentTypeKey": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0004",
+      "contentTypeAlias": "umbfySvcArticle",
+      "culture": "",
+      "role": "seoTitle",
+      "guidanceText": "Include the service topic once. Avoid clickbait.",
+      "maxLength": 60
+    }
+  ]
+}

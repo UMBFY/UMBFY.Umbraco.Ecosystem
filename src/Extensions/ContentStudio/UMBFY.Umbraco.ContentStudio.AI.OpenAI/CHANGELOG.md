@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Package boundary + authentication-mode smoke tests for OpenAI E2E PR A validation (no behaviour change).
+
 ## 0.1.0
 
 - Initial independently installable OpenAI provider (`umbfy.contentstudio.ai.openai`).

@@ -111,9 +111,13 @@ When the owner is ready for implementation Phase B **without** providers or gene
 
 **Authorised for M3.2.3:** concrete OpenAI provider package (OD-03 Accepted; Gemini/Ollama follow-on PRs).
 
-**Still not authorised:** licence gating (OD-02), any transmission
-of authored content, jobs/proposals (OD-06/OD-13), content application (OD-10) and score claims (OD-11). Gate report:
-[M3-2-2-GATE.md](M3-2-2-GATE.md).
+**2026-12-04 OpenAI E2E brief:** Prioritize OpenAI end-to-end validation and generation milestones; temporarily defer
+Gemini/Ollama/other providers. **PR A** (fixtures + OpenAI lifecycle validation) is authorised. **PR B/C/D**
+(jobs / generation / AI Studio workspace) remain blocked until OD-06 (jobs), OD-07 (job retention), OD-08 generation
+verbs, OD-10 and OD-13 (as applicable) are Accepted. See [DELIVERY-PLAN.md](DELIVERY-PLAN.md).
+
+**Still not authorised:** licence gating (OD-02), transmission of authored content, jobs/proposals (OD-06/OD-13),
+content application (OD-10) and score claims (OD-11). Gate report: [M3-2-2-GATE.md](M3-2-2-GATE.md).
 
 ## Explicit non-actions until acceptance
 

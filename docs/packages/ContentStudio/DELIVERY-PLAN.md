@@ -48,6 +48,22 @@ These are dependency stages, not scheduled release dates; M6 can proceed in para
 
 Plan small vertical slices (one concern per PR, regression tests included): M0-01 scaffold; M1-01 schema reader; M1-02 permission-filtered inventory; M2-01 score rules; M2-02 list/workspace UI; M3-01 proposal persistence; M3-02 BYOK adapter; M3-03 review/apply; M4-01 Block Grid introspection; M4-02 reviewable composer; and so on. Avoid building a broad “agent platform” before shipping a reliable audited page scan.
 
+### OpenAI end-to-end content automation (owner direction 2026-12-04)
+
+Prioritize completing the OpenAI workflow before other AI providers. Keep the generation engine provider-independent;
+OpenAI is the first reference implementation, not a hardcoded Content Studio dependency. Gemini / Ollama / Anthropic /
+Azure OpenAI / DeepSeek remain deferred until this path is validated.
+
+| PR | Title | Gate |
+| --- | --- | --- |
+| **A** | `test(content-studio): validate OpenAI provider and real content fixtures` | Ready now (OD-03 + connection stack Accepted) |
+| **B** | `feat(content-studio): implement durable AI generation jobs (M3.3)` | Blocked until OD-06 (jobs), OD-07 (job retention), OD-13 Accepted |
+| **C** | `feat(content-studio): implement schema-driven AI content generation (M3.4)` | Blocked until B + OD-08 generation verbs (+ OD-09/OD-10 as required) |
+| **D** | `feat(content-studio): introduce AI Studio generation workspace` | Blocked until C + OD-08 UI permissions |
+
+Proposal review, draft application and revert remain M3.5 / M3.6. Each dependent branch starts from the latest
+`feature/ai-content-automation`. Draft PRs only; no automatic merge/publish/deploy.
+
 ## Dependencies and release gates
 
 - **Shared interface:** only when a consuming package is introduced; additive in 1.x, obey Shared → Hub → dependent package release order. No speculative contract in M0.

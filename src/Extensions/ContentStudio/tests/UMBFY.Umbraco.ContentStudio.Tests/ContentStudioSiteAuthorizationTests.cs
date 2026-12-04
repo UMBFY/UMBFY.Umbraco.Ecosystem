@@ -91,7 +91,7 @@ public sealed class ContentStudioSiteAuthorizationTests
         Assert.IsType<NotFoundResult>(get);
         Assert.IsType<ForbidResult>(create);
         Assert.IsType<NotFoundResult>(test);
-        Assert.Equal(0, context.Provider.Calls);
+        Assert.Equal(0, context.FakeProvider!.Calls);
     }
 
     [Fact]

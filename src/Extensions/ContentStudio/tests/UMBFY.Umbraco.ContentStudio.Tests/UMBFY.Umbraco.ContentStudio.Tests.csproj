@@ -22,5 +22,10 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\UMBFY.Umbraco.ContentStudio\UMBFY.Umbraco.ContentStudio.csproj" />
+    <!-- Test-only: validates OpenAI through core connection lifecycle. Core product assembly must not reference OpenAI. -->
+    <ProjectReference Include="..\..\UMBFY.Umbraco.ContentStudio.AI.OpenAI\UMBFY.Umbraco.ContentStudio.AI.OpenAI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

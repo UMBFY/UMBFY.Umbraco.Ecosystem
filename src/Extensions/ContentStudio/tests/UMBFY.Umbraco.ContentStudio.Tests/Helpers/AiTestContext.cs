@@ -28,7 +28,7 @@ internal sealed class AiTestContext
     public AiTestContext(
         Action<ContentStudioAiOptions>? configure = null,
         IDataProtectionProvider? dataProtection = null,
-        FakeAiProvider? provider = null,
+        IContentStudioAiProvider? provider = null,
         bool providerInstalled = true)
     {
         var options = new ContentStudioAiOptions
@@ -41,6 +41,7 @@ internal sealed class AiTestContext
         Options = new StaticOptionsMonitor<ContentStudioAiOptions>(options);
 
         Provider = provider ?? new FakeAiProvider();
+        FakeProvider = Provider as FakeAiProvider;
         Store = new InMemoryAiConnectionStore();
         DataProtection = dataProtection ?? new EphemeralDataProtectionProvider();
         Registry = new ContentStudioAiProviderRegistry(
@@ -68,7 +69,10 @@ internal sealed class AiTestContext
 
     public StaticOptionsMonitor<ContentStudioAiOptions> Options { get; }
 
-    public FakeAiProvider Provider { get; }
+    public IContentStudioAiProvider Provider { get; }
+
+    /// <summary>Typed fake when the context was constructed with <see cref="FakeAiProvider"/> (default).</summary>
+    public FakeAiProvider? FakeProvider { get; }
 
     public InMemoryAiConnectionStore Store { get; }
 

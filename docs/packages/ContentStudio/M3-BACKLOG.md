@@ -5,10 +5,12 @@
 > `Ready`.** Architecture-dependent items are `Needs decision`. Agents must not pick any item up from this file; the
 > owner marks an issue `Ready` (see [ISSUE-BACKLOG.md](ISSUE-BACKLOG.md), "Work picking and handoff").
 > [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) /
-> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) remain **Proposed**.
-> [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) / OD-14 record the owner-confirmed
-> modular provider packaging model only. Use [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) for gates before
-> M3.1 / M3.2.*.
+> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) are **Accepted** (2026-12-04,
+> OD-01 / M3.2.2B brief). [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) is Accepted
+> for distribution + credential/egress design; OD-03 Accepted with **OpenAI-first prioritization** (Gemini/Ollama
+> deferred until the OpenAI E2E workflow is validated). Use [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) and
+> [OWNER-DECISIONS.md](OWNER-DECISIONS.md) for remaining gates (OD-02, OD-06 jobs, OD-07 jobs, OD-08 generation verbs,
+> OD-09, OD-10, OD-13).
 
 **Target branch for every item:** `feature/ai-content-automation` (owner decision 2026-11-30; see
 [DELIVERY-PLAN.md](DELIVERY-PLAN.md)). Draft PRs only, reviewer `harikrishna43`; no merge, tag, publish or deploy.
@@ -28,21 +30,22 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 | M3.1 | Semantic mapping configuration | New (extracted from CS-040 "semantic mapping" and the M2 in-memory limitation) | **Needs decision** | OD-01, OD-06, OD-08, OD-09 |
 | M3.2.1 | AI Abstractions + dynamic provider registry | CS-031 / ADR-0020 | **Needs decision** | OD-01, OD-14; Abstractions contract review |
 | M3.2.2 | Secure provider connection configuration (core) | CS-031 | **In review (backend)** — decisions Accepted 2026-12-04; Settings UI pending | — (OD-01, OD-04, OD-05, OD-08 M3.2.2 portion Accepted) |
-| M3.2.3 | OpenAI provider package | CS-031 | **In progress** — OD-03 Accepted; package `0.1.0` | OD-03 Accepted |
-| M3.2.4 | Gemini provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
-| M3.2.5 | Ollama provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
-| M3.2.6 | Dynamic configuration UI + task routing | CS-031 | **Needs decision** | M3.2.1, M3.2.2, OD-08 |
-| M3.2.7 | Independent packaging + installation QA matrix | New | **Needs decision** | M3.2.3–M3.2.6 |
-| M3.3 | Durable generation jobs | CS-030 (part) | **Needs decision** | OD-01, OD-06, OD-07, OD-13 |
-| M3.4 | Structured generation + output validation | CS-032 (part) | **Needs decision** | OD-01, OD-09, OD-10; M3.2.* for real providers |
+| M3.2.3 | OpenAI provider package | CS-031 | **Shipped** `0.1.0` (#394); PR A validates fixtures + lifecycle | OD-03 Accepted |
+| M3.2.4 | Gemini provider package | CS-031 | **Deferred** — after OpenAI E2E validated | OD-03 Accepted; owner prioritization deferral |
+| M3.2.5 | Ollama provider package | CS-031 | **Deferred** — after OpenAI E2E validated | OD-03 Accepted; owner prioritization deferral |
+| M3.2.6 | Dynamic configuration UI + task routing | CS-031 | **Partial** — Settings connection UI in 0.3.4; generation routing later | M3.2.1, M3.2.2; OD-08 generation verbs Proposed |
+| M3.2.7 | Independent packaging + installation QA matrix | New | **In progress (PR A)** — fixtures + fake-HTTP lifecycle; live host owner smoke | M3.2.3 |
+| M3.3 | Durable generation jobs | CS-030 (part) | **Needs decision** | OD-01, OD-06 (jobs), OD-07 (jobs), OD-13 |
+| M3.4 | Structured generation + output validation | CS-032 (part) | **Needs decision** | OD-01, OD-08 generate, OD-09, OD-10; OpenAI provider |
 | M3.5 | Proposal review UI | CS-032 (part) | **Needs decision** | OD-01, OD-08, OD-10, OD-11 |
 | M3.6 | Authorised draft application + revert | CS-032 (part), CS-030 (apply/revert/audit) | **Needs decision** | OD-01, OD-07, OD-08, OD-10 |
 | M3.7 | AI Studio integrated validation | New (release evidence) | **Not Ready** | M3.1–M3.6 |
 | MA-001 | Marketing Automation foundation | New (separate product) | **Needs decision / not Ready** | OD-12 (and a separate Marketing ADR) |
 
-Suggested order: M3.1 and M3.3 in parallel once decided (separate migrations). M3.2.1 → M3.2.2; provider packages
-M3.2.3–M3.2.5 in parallel after M3.2.1; then M3.2.6 → M3.2.7; then M3.4 → M3.5 → M3.6 → M3.7. **One provider
-foundation/adapter PR per package** — not a single large provider integration. MA-001 independent.
+Suggested order (updated 2026-12-04): M3.2.3 OpenAI shipped → **PR A** validation/fixtures → owner accepts OD-06/07/13
+→ M3.3 jobs (**PR B**) → M3.4 generation (**PR C**) → AI Studio workspace (**PR D**) → M3.5/M3.6. **Defer M3.2.4 /
+M3.2.5** until OpenAI E2E is validated. **One provider adapter PR per package** — not a single large provider
+integration. MA-001 independent.
 
 ---
 
@@ -147,14 +150,16 @@ foundation/adapter PR per package** — not a single large provider integration.
 
 ## M3.2.4 Gemini provider package
 
-- **Status:** Needs decision
+- **Status:** **Deferred** (2026-12-04 OpenAI E2E owner brief) — OD-03 still Accepted; do not scaffold until OpenAI
+  end-to-end generation is validated.
 - **Objective:** Independently installable `UMBFY.Umbraco.ContentStudio.AI.Gemini`.
 - **Scope / deps / security / QA / blockers:** Same shape as M3.2.3 for Gemini; separate PR.
 - **Target branch:** `feature/ai-content-automation`.
 
 ## M3.2.5 Ollama provider package
 
-- **Status:** Needs decision
+- **Status:** **Deferred** (2026-12-04 OpenAI E2E owner brief) — OD-03 still Accepted; do not scaffold until OpenAI
+  end-to-end generation is validated.
 - **Objective:** Independently installable `UMBFY.Umbraco.ContentStudio.AI.Ollama` with private-endpoint rules.
 - **Scope / deps / security / QA / blockers:** Same shape as M3.2.3 for Ollama; explicit private-host allow policy tests.
 - **Target branch:** `feature/ai-content-automation`. Separate PR.
