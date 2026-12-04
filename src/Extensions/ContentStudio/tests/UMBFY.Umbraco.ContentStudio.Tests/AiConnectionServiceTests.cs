@@ -323,7 +323,7 @@ public sealed class AiConnectionServiceTests
         Assert.Equal(AiConnectionStatus.UnavailableCredentialUnreadable, after.Status);
         Assert.Equal(AiCredentialState.Unreadable, after.CredentialState);
         Assert.Contains(context.Store.AuditTrail, a => a.Action == AiConnectionAuditAction.CredentialUnreadable);
-        Assert.Equal(0, context.Provider.Calls);
+        Assert.Equal(0, context.FakeProvider!.Calls);
     }
 
     [Fact]
@@ -331,7 +331,7 @@ public sealed class AiConnectionServiceTests
     {
         var context = new AiTestContext();
         AiConnectionView view = await context.CreateApiKeyConnectionAsync();
-        context.Provider.OnTest = c => new AiProviderHealthResult(
+        context.FakeProvider!.OnTest = c => new AiProviderHealthResult(
             false, $"401 for key {c.Credential} (Authorization: Bearer {c.Credential})", AiProviderErrorKind.Authentication);
 
         AiConnectionTestResult result = await context.Connections.TestAsync(view.Id, AiTestContext.Actor);

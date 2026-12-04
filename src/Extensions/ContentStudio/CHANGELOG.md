@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- OpenAI E2E PR A: representative kit-independent website fixtures and OpenAI connection-lifecycle validation tests
+  (fake HTTP). Delivery plan prioritizes OpenAI before other providers; generation jobs remain gated on OD-06/07/13.
+  See `docs/packages/ContentStudio/VALIDATION-EVIDENCE-OPENAI-E2E-PR-A.md`.
+
 ## 0.3.4
 
 Secure AI provider connection management (M3.2.2B). Not yet published to NuGet. OD-01, OD-04, OD-05 and the M3.2.2

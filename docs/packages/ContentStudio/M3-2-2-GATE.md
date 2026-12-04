@@ -18,7 +18,8 @@
 | **OD-07** Retention (connection audit only) | **Accepted** — 2026-12-04; 12 months |
 | ADR-0020 credential/egress design | **Accepted** — 2026-12-04 |
 | Official account-based / keyless auth where permitted | Product direction confirmed; **implementation still gated** (reserved modes only) |
-| OD-02, OD-03, OD-10…OD-13 | **Not accepted** |
+| OD-02, OD-10…OD-13 | **Not accepted** |
+| OD-03 | **Accepted** 2026-12-04 (M3.2.3); OpenAI `0.1.0` shipped (#394); Gemini/Ollama deferred for OpenAI E2E |
 
 ## Implemented in M3.2.2A
 
@@ -63,10 +64,10 @@ Validation: [VALIDATION-EVIDENCE-M3.2.2B.md](VALIDATION-EVIDENCE-M3.2.2B.md).
 
 ## Still BLOCKED (not implemented)
 
-1. Concrete OpenAI / Gemini / Ollama packages (OD-03 not accepted).
-3. Any transmission of authored website content (no generation path exists; `ContentTransmission` resolution is gated
-   by consent but has no caller).
-4. A typed egress gateway on AI.Abstractions (would need contract 1.2). Provider packages use the named
+1. Gemini / Ollama / other provider packages (deferred until OpenAI E2E; OpenAI shipped in #394).
+2. Any transmission of authored website content (no generation path exists; `ContentTransmission` resolution is gated
+   by consent but has no caller). Jobs/proposals require OD-06/07/08/13 acceptances — see [DELIVERY-PLAN.md](DELIVERY-PLAN.md).
+3. A typed egress gateway on AI.Abstractions (would need contract 1.2). Provider packages use the named
    `HttpClient` through `IHttpClientFactory` until then.
-5. Deployment-supplied secret references (OD-04 later mode).
-6. SQL Server migration run against a live server (see validation evidence).
+4. Deployment-supplied secret references (OD-04 later mode).
+5. Signed-in disposable host screenshots for OpenAI Settings UI (owner smoke; see [OPENAI-PROVIDER.md](OPENAI-PROVIDER.md)).

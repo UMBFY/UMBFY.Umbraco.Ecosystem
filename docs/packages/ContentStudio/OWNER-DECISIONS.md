@@ -14,6 +14,11 @@
 >   [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) is Accepted for the credential and
 >   egress design that matches OD-14 + OD-04/OD-05.
 > - **2026-12-04, owner M3.2.3 task brief:** **OD-03** Accepted (OpenAI first; Gemini/Ollama follow-on PRs).
+> - **2026-12-04, owner OpenAI E2E content-automation brief:** Prioritize completing the OpenAI end-to-end generation
+>   workflow before other provider packages. **Gemini, Ollama, Anthropic, Azure OpenAI, DeepSeek and other providers
+>   are temporarily deferred** (OD-03 first-wave names remain Accepted; empty scaffolds still forbidden). This brief
+>   does **not** accept OD-02, OD-09, OD-10, OD-13, job/proposal persistence (OD-06), job/proposal/usage retention
+>   (OD-07), or generation/review/apply/revert/history verbs (OD-08).
 > - **Still Proposed:** OD-02, OD-09 (mapping persistence shipped under the M3.1 task brief), OD-10, OD-11,
 >   OD-12, OD-13, the job/proposal portion of OD-06, the job/proposal/usage portion of OD-07, and the generation,
 >   review/apply, revert and history verbs of OD-08.
@@ -29,7 +34,7 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | --- | --- | --- | --- | --- |
 | OD-01 | ADR-0018 acceptance | Accept **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) (section OD-01) | Everything in M3 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
 | OD-02 | Free vs paid boundary | Inventory, health, manual remediation free; provider-backed generation paid | Licence keys; M3.2+ release | Proposed |
-| OD-03 | Initial provider packages | OpenAI, Gemini and Ollama as first NuGet packages; others reserved | M3.2.3–M3.2.5 | **Accepted** — 2026-12-04 (M3.2.3 owner brief; OpenAI first) |
+| OD-03 | Initial provider packages | OpenAI, Gemini and Ollama as first NuGet packages; others reserved | M3.2.3–M3.2.5 | **Accepted** — 2026-12-04 (M3.2.3); OpenAI E2E prioritized; Gemini/Ollama deferred until OpenAI workflow validated |
 | OD-04 | Credential storage | Data Protection-protected, **core**-owned table; deployment-supplied secret later | M3.2.2 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
 | OD-05 | Transmission consent | Per provider connection and site, explicit, versioned, revocable | M3.2, M3.3 | **Accepted** — 2026-12-04 (M3.2.2B brief); policy `content-studio-transmission-consent-v1` |
 | OD-06 | Job/proposal persistence | Package-owned tables, SQL Server + SQLite, additive forward-only migrations | M3.3 | **Accepted for AI connection tables only** — 2026-12-04; job/proposal tables Proposed |
@@ -115,6 +120,8 @@ servers; no production keys in CI.
 
 **Status: Accepted** — 2026-12-04 via owner M3.2.3 task brief (`harikrishna43`). First implementation PR is
 `AI.OpenAI` only; Gemini and Ollama remain approved first-wave packages but ship in separate PRs (no empty scaffolds).
+**Prioritization (2026-12-04 OpenAI E2E brief):** complete the OpenAI connection → generation → proposal workflow
+before implementing Gemini/Ollama or other reserved providers.
 
 ## OD-04 Credential storage
 
