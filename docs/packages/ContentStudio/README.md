@@ -11,8 +11,8 @@ providers, credentials, persistence, background jobs or content writes**.
 **M3 is partially accepted.** On 2026-12-04 the owner accepted ADR-0018 (with the ADR-0019 amendments), ADR-0020 and
 OD-01, OD-04, OD-05 plus the M3.2.2 portions of OD-06, OD-07 and OD-08 (see [M3-2-2-GATE.md](M3-2-2-GATE.md)). M3.2.2B
 (package `0.3.4`, backend only) adds secure AI connection records, write-only credentials, transmission consent and the
-egress policy. OD-02, OD-03 and OD-10…OD-13 remain Proposed: there is still no generation, no transmission of authored
-content and no content writes.
+egress policy. OD-03 is Accepted (OpenAI first provider package). OD-02 and OD-10…OD-13 remain Proposed: orchestration
+still does not transmit authored content or write CMS content.
 
 **Product:** `UMBFY.Umbraco.ContentStudio`, an independently installable Umbraco 17/18 backoffice package that helps teams understand, improve, create and review website content. It must work with any site's content types. Starter Kit integration improves guidance but is not required.
 

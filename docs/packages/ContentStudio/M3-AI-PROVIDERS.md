@@ -25,9 +25,9 @@ Backlog: [M3-BACKLOG.md](M3-BACKLOG.md) M3.2.1–M3.2.7.
 src/Extensions/ContentStudio/
   UMBFY.Umbraco.ContentStudio/                 # core (exists)
   UMBFY.Umbraco.ContentStudio.AI.Abstractions/   # when M3.2.1 authorised (illustrative path)
-  UMBFY.Umbraco.ContentStudio.AI.OpenAI/       # when M3.2.3 authorised
-  UMBFY.Umbraco.ContentStudio.AI.Gemini/       # when M3.2.4 authorised
-  UMBFY.Umbraco.ContentStudio.AI.Ollama/       # when M3.2.5 authorised
+  UMBFY.Umbraco.ContentStudio.AI.OpenAI/       # M3.2.3 (OD-03 Accepted; first wave)
+  UMBFY.Umbraco.ContentStudio.AI.Gemini/       # when M3.2.4 authorised (follow-on PR)
+  UMBFY.Umbraco.ContentStudio.AI.Ollama/       # when M3.2.5 authorised (follow-on PR)
   # Later (do not scaffold empty): Anthropic, AzureOpenAI, DeepSeek, OpenAICompatible
 ```
 

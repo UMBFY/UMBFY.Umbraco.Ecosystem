@@ -23,7 +23,8 @@ portions of OD-06, OD-07 and OD-08 were Accepted on 2026-12-04; see `docs/packag
   consent modal, key-ring health banner, empty/error/permission-denied states.
 - Semantic mapping hardening: writes, imports and site-filtered reads now also require Browse permission on any named
   site root; import apply writes all accepted rows in one transaction and reports duplicate/conflicting rows as issues.
-- No concrete provider packages and no transmission of authored content.
+- No transmission of authored content. Concrete providers ship as separate NuGets (see
+  `UMBFY.Umbraco.ContentStudio.AI.OpenAI` 0.1.0 / M3.2.3); this core package never references them.
 
 ## 0.3.3
 

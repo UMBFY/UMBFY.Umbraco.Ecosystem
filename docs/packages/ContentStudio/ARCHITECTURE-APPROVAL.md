@@ -28,7 +28,7 @@ generation jobs (OD-13).
 | Free | Content intelligence, semantic mapping, auditing / health |
 | Paid | Provider-backed generation, proposal review/apply/revert |
 | Providers (distribution) | **OD-14 Accepted:** independently installable `ContentStudio.AI.*` NuGets + BYOK |
-| Providers (first wave) | Proposed: OpenAI, Gemini, Ollama packages (OD-03 still Proposed) |
+| Providers (first wave) | **OD-03 Accepted:** OpenAI, Gemini, Ollama (OpenAI first PR) |
 | Credentials | Customer-owned; stored in **core**; Data Protection; fail-closed (**OD-04 Accepted 2026-12-04**) |
 | Persistence | Package-owned tables; SQL Server + SQLite |
 | Consent | Explicit site + provider connection transmission consent |
@@ -44,7 +44,7 @@ generation jobs (OD-13).
 | --- | --- | --- | --- | --- | --- |
 | OD-01 | Accept ADR-0018 **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) amendments | Accept with amendments | All M3 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; with all ADR-0019 amendments |
 | OD-02 | Free vs paid capability boundary | Free core; paid generation | Licence keys; M3.2+ | **Proposed** | |
-| OD-03 | Initial provider packages | OpenAI, Gemini, Ollama first | M3.2.3–M3.2.5 | **Proposed** | |
+| OD-03 | Initial provider packages | OpenAI, Gemini, Ollama first | M3.2.3–M3.2.5 | **Accepted** | 2026-12-04 — M3.2.3 owner brief; OpenAI ships first |
 | OD-04 | Credential storage | DP + **core** table; fail-closed | M3.2.2 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; see [DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md) |
 | OD-05 | Transmission consent | Per connection + site; versioned | M3.2.2, M3.3 | **Accepted** | 2026-12-04 — owner M3.2.2B task brief; wording [CONSENT-POLICY-v1.md](CONSENT-POLICY-v1.md) |
 | OD-06 | Job/proposal/mapping persistence | Package migrations; SQL Server + SQLite | M3.1 (mapping tables), M3.3 | **Accepted (AI connection tables only)** | 2026-12-04 — job/proposal tables still Proposed |
@@ -63,7 +63,7 @@ generation jobs (OD-13).
 | --- | --- |
 | ADR-0020 packaging + discovery + family dependency direction | **Accepted** (distribution, OD-14, 2026-12-03) |
 | Credential persistence / egress design matching OD-14 + OD-04/OD-05 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
-| First-wave concrete provider packages (OD-03) | **Not accepted**; none created |
+| First-wave concrete provider packages (OD-03) | **Accepted** — OpenAI first (M3.2.3); Gemini/Ollama follow-on PRs |
 
 ## ADR amendments covered by OD-01 / ADR-0019
 
@@ -109,7 +109,9 @@ When the owner is ready for implementation Phase B **without** providers or gene
 | OD-08 (M3.2.2 policies only) | Connection, credential, consent, test and audit policies |
 | ADR-0020 (credential/egress design) | Named egress client, SSRF guard, provider discovery of connections |
 
-**Still not authorised:** concrete OpenAI / Gemini / Ollama packages (OD-03), licence gating (OD-02), any transmission
+**Authorised for M3.2.3:** concrete OpenAI provider package (OD-03 Accepted; Gemini/Ollama follow-on PRs).
+
+**Still not authorised:** licence gating (OD-02), any transmission
 of authored content, jobs/proposals (OD-06/OD-13), content application (OD-10) and score claims (OD-11). Gate report:
 [M3-2-2-GATE.md](M3-2-2-GATE.md).
 
