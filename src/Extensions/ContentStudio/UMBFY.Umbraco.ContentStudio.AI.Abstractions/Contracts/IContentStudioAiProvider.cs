@@ -1,0 +1,41 @@
+namespace UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+
+/// <summary>
+/// Stable provider identity. Capability work is on the focused interfaces; unsupported operations are simply absent.
+/// </summary>
+public interface IContentStudioAiProvider
+{
+    /// <summary>Stable unique id, e.g. <c>umbfy.contentstudio.ai.openai</c>.</summary>
+    string ProviderId { get; }
+
+    /// <summary>Major.minor of the Abstractions contract this provider was built against.</summary>
+    string ContractVersion { get; }
+
+    AiProviderDescriptor GetDescriptor();
+}
+
+public interface IAiConnectionTester
+{
+    Task<AiProviderHealthResult> TestConnectionAsync(AiResolvedConnection connection, CancellationToken cancellationToken = default);
+}
+
+public interface IAiModelCatalog
+{
+    Task<IReadOnlyList<AiModelDescriptor>> ListModelsAsync(AiResolvedConnection connection, CancellationToken cancellationToken = default);
+}
+
+public interface IAiTextGenerator
+{
+    Task<AiTextGenerationResult> GenerateTextAsync(
+        AiResolvedConnection connection,
+        AiTextGenerationRequest request,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IAiStructuredGenerator
+{
+    Task<AiStructuredGenerationResult> GenerateStructuredAsync(
+        AiResolvedConnection connection,
+        AiStructuredGenerationRequest request,
+        CancellationToken cancellationToken = default);
+}

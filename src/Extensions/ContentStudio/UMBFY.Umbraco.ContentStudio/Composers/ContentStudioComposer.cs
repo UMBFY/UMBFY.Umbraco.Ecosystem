@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Health;
@@ -34,5 +35,8 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<SemanticPropertyResolver>();
         builder.Services.TryAddSingleton<ContentHealthRuleCatalog>();
         builder.Services.TryAddSingleton<IContentHealthAssessmentService, ContentHealthAssessmentService>();
+
+        // AI provider discovery (optional packages). No credentials or outbound calls here.
+        builder.Services.TryAddSingleton<IContentStudioAiProviderRegistry, ContentStudioAiProviderRegistry>();
     }
 }

@@ -24,7 +24,7 @@ Backlog: [M3-BACKLOG.md](M3-BACKLOG.md) M3.2.1–M3.2.7.
 ```text
 src/Extensions/ContentStudio/
   UMBFY.Umbraco.ContentStudio/                 # core (exists)
-  UMBFY.Umbraco.ContentStudio.AI.Abstrations/   # when M3.2.1 authorised (illustrative path)
+  UMBFY.Umbraco.ContentStudio.AI.Abstractions/   # when M3.2.1 authorised (illustrative path)
   UMBFY.Umbraco.ContentStudio.AI.OpenAI/       # when M3.2.3 authorised
   UMBFY.Umbraco.ContentStudio.AI.Gemini/       # when M3.2.4 authorised
   UMBFY.Umbraco.ContentStudio.AI.Ollama/       # when M3.2.5 authorised
@@ -34,7 +34,7 @@ src/Extensions/ContentStudio/
 | Package id | Ships with core? | Notes |
 | --- | --- | --- |
 | `UMBFY.Umbraco.ContentStudio` | — | Never depends on concrete `AI.*` packages |
-| `UMBFY.Umbraco.ContentStudio.AI.Abstrations` | Optional NuGet; core references it when AI features compile | Lightweight; no vendor SDKs |
+| `UMBFY.Umbraco.ContentStudio.AI.Abstractions` | Optional NuGet; core references it when AI features compile | Lightweight; no vendor SDKs |
 | `UMBFY.Umbraco.ContentStudio.AI.OpenAI` | Separate | First-wave target |
 | `UMBFY.Umbraco.ContentStudio.AI.Gemini` | Separate | First-wave target |
 | `UMBFY.Umbraco.ContentStudio.AI.Ollama` | Separate | First-wave / self-hosted target |
@@ -46,7 +46,7 @@ src/Extensions/ContentStudio/
 flowchart TB
   subgraph host [Customer Umbraco host]
     Core[ContentStudio core]
-    Abs[AI.Abstrations]
+    Abs[AI.Abstractions]
     OAI[AI.OpenAI]
     Gem[AI.Gemini]
     Oll[AI.Ollama]
@@ -64,7 +64,7 @@ flowchart TB
   Oll -.->|HTTP only| ExtOll[Local Ollama]
 ```
 
-Forbidden edges: Core → OAI/Gem/Oll; OAI ↔ Gem; any AI.* → Core / Hub / Starter Kit / Web / Shared (Abstrations preferably has **no** Shared reference).
+Forbidden edges: Core → OAI/Gem/Oll; OAI ↔ Gem; any AI.* → Core / Hub / Starter Kit / Web / Shared (Abstractions preferably has **no** Shared reference).
 
 ## 4. Abstraction contract (illustrative)
 
@@ -85,7 +85,7 @@ provider-supplied HTML/JS.
 
 Metadata **must not** include credentials. Secrets are supplied only through core's write-only connection APIs.
 
-**Compatibility:** Abstrations is additive within a major version. Providers declare `MinContractVersion` /
+**Compatibility:** Abstractions is additive within a major version. Providers declare `MinContractVersion` /
 `MaxContractVersion`. Registry rejects incompatible registrations without disabling core intelligence.
 
 ## 5. Registration and discovery
@@ -123,7 +123,7 @@ Native Lit / UUI / TypeScript in the **core** client:
 
 | Surface | Behaviour |
 | --- | --- |
-| Empty state | No Abstrations providers registered → explain install NuGet (`dotnet add package UMBFY.Umbraco.ContentStudio.AI.…`) |
+| Empty state | No Abstractions providers registered → explain install NuGet (`dotnet add package UMBFY.Umbraco.ContentStudio.AI.…`) |
 | Installed list | Only discovered + compatible providers |
 | Connections | Name, enable, endpoint fields from descriptor, key replace, test, capabilities, validation errors |
 | Defaults / routing | Default connection; per-task route (content generation, SEO metadata, translation, structured composition, image gen/analysis, future social copy) |
@@ -154,13 +154,13 @@ routing change and consent for that destination.
 Each shipped provider package:
 
 - Dedicated csproj, README, CHANGELOG, install/upgrade/remove docs
-- Depends on `AI.Abstrations` within a published range; Umbraco `[17.0.0,19.0.0)`
+- Depends on `AI.Abstractions` within a published range; Umbraco `[17.0.0,19.0.0)`
 - Own unit tests + fake HTTP server fixtures; **no production keys in CI**; **no paid API calls in automated tests**
 - Validated nupkg: no source maps with secrets; no core content; no sibling provider DLLs
 
 Core nupkg verification: **zero** `ContentStudio.AI.OpenAI` (etc.) assemblies or PackageReference.
 
-Upgrade: Abstrations minor bumps additive; provider majors align with Abstrations major. Incompatible provider left
+Upgrade: Abstractions minor bumps additive; provider majors align with Abstractions major. Incompatible provider left
 installed → Unavailable, core healthy.
 
 ## 10. QA installation matrix
@@ -195,7 +195,7 @@ Both Umbraco 17 and 18. Architecture tests for dependency direction. Determinist
 | Migrations | Mapping tables (M3.1) and connection/credential tables (M3.2.2) are separate plans; do not speculate job tables into either PR |
 | Authorization | Distinct policies: manage-mappings vs manage-providers; both deny-by-default |
 | UI | Settings: Mappings vs Providers as separate views; no fake AI tabs before M3.2.6 |
-| Abstrations | May ship before M3.1 completes; core AI UI remains empty until providers + OD-04/05 accepted |
+| Abstractions | May ship before M3.1 completes; core AI UI remains empty until providers + OD-04/05 accepted |
 
 ## 13. Acceptance criteria (architecture)
 

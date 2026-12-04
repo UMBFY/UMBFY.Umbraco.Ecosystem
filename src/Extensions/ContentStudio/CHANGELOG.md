@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1
+
+Modular AI provider discovery foundation (M3.2.1). Not yet published to NuGet.
+
+- Depends on `UMBFY.Umbraco.ContentStudio.AI.Abstractions` for portable provider contracts (no vendor SDKs).
+- DI registry discovers registered `IContentStudioAiProvider` implementations; defective/duplicate/incompatible
+  providers are isolated so inventory and health keep working.
+- Read-only Management API `GET …/ai/providers` and Settings dashboard listing installed providers (empty-state
+  install hint). No credentials, connection tests or outbound AI calls.
+- Correct package naming uses **Abstractions** (not the earlier misspelling Abstrations).
+
 ## 0.3.0
 
 Content health and editorial SEO (M2). Not yet published to NuGet. Scoring is **provisional** (policy

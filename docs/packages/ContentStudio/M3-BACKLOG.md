@@ -18,7 +18,7 @@ Only an owner-approved, release-ready integration PR may target `develop`.
 compiles against Umbraco 17 with range `[17.0.0,19.0.0)`; tested on Umbraco 18 (default) and 17
 (`-p:UmbracoChannel=17`); `scripts/verify.sh` run and summarised; docs and `CHANGELOG.md` updated; no secrets, customer
 data or AI model names in code, fixtures, logs, docs or commit/PR text; existing authored content untouched until
-explicit approval; core references Shared, Umbraco and (when authorised) `ContentStudio.AI.Abstrations` only — never
+explicit approval; core references Shared, Umbraco and (when authorised) `ContentStudio.AI.Abstractions` only — never
 concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md)).
 
 ## Overview
@@ -26,7 +26,7 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 | ID | Title | Relates to existing rows | Status | Blocking decisions |
 | --- | --- | --- | --- | --- |
 | M3.1 | Semantic mapping configuration | New (extracted from CS-040 "semantic mapping" and the M2 in-memory limitation) | **Needs decision** | OD-01, OD-06, OD-08, OD-09 |
-| M3.2.1 | AI Abstrations + dynamic provider registry | CS-031 / ADR-0020 | **Needs decision** | OD-01, OD-14; Abstrations contract review |
+| M3.2.1 | AI Abstractions + dynamic provider registry | CS-031 / ADR-0020 | **Needs decision** | OD-01, OD-14; Abstractions contract review |
 | M3.2.2 | Secure provider connection configuration (core) | CS-031 | **Needs decision** | OD-01, OD-04, OD-05, OD-08, OD-14 |
 | M3.2.3 | OpenAI provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
 | M3.2.4 | Gemini provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
@@ -93,18 +93,18 @@ foundation/adapter PR per package** — not a single large provider integration.
 ## M3.2.1 AI abstractions and dynamic provider registry
 
 - **Status:** Needs decision
-- **Objective:** Ship `UMBFY.Umbraco.ContentStudio.AI.Abstrations` and a core registry that discovers DI-registered
+- **Objective:** Ship `UMBFY.Umbraco.ContentStudio.AI.Abstractions` and a core registry that discovers DI-registered
   providers safely without referencing concrete provider packages.
 - **Scope:** Capability-specific contracts; provider metadata/descriptors; contract versioning; composer registration
   API; unique-id and compatibility validation; defective-provider isolation; architecture tests for family boundaries.
   **Out of scope:** credentials, HTTP adapters, Settings UI, empty future provider projects.
 - **Dependencies:** OD-01, OD-14; ADR-0020 review. Parallel-safe with M3.1 (no shared tables).
 - **Architecture refs:** [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md), ADR-0020, ADR-0002.
-- **Acceptance:** Core builds against Abstrations only; fake provider registers and appears in registry; duplicate id and
+- **Acceptance:** Core builds against Abstractions only; fake provider registers and appears in registry; duplicate id and
   incompatible version fail closed; throwing provider does not break status/inventory/health; no Shared AI types.
-- **Security:** No secrets on Abstrations types; registration is compile-time DI only.
+- **Security:** No secrets on Abstractions types; registration is compile-time DI only.
 - **QA:** Unit + architecture boundary tests; 17/18 compile.
-- **Release blockers:** ADR-0020 accepted for implementation; Abstrations public surface reviewed.
+- **Release blockers:** ADR-0020 accepted for implementation; Abstractions public surface reviewed.
 - **Target branch:** `feature/ai-content-automation`.
 
 ## M3.2.2 Secure provider connection configuration
@@ -126,12 +126,12 @@ foundation/adapter PR per package** — not a single large provider integration.
 ## M3.2.3 OpenAI provider package
 
 - **Status:** Needs decision
-- **Objective:** Independently installable `UMBFY.Umbraco.ContentStudio.AI.OpenAI` registering against Abstrations.
+- **Objective:** Independently installable `UMBFY.Umbraco.ContentStudio.AI.OpenAI` registering against Abstractions.
 - **Scope:** Package project, registration, descriptor fields, structured/text (+ declared caps), fake-server contract
   tests, README/CHANGELOG. **Out of scope:** other vendors; credential UI (core); real CI API calls.
 - **Dependencies:** OD-03, M3.2.1; preferably M3.2.2 for end-to-end host smoke (owner key).
 - **Acceptance:** Host with only this package discovers OpenAI; core nupkg has no OpenAI reference; contract tests pass.
-- **Security:** Scrubbed errors; no SDK types on Abstrations; secrets only via `ResolvedProviderConnection`.
+- **Security:** Scrubbed errors; no SDK types on Abstractions; secrets only via `ResolvedProviderConnection`.
 - **QA:** 17/18; fake HTTP; pack validation.
 - **Release blockers:** OD-03; M3.2.1 merged.
 - **Target branch:** `feature/ai-content-automation`. Separate PR from other providers.

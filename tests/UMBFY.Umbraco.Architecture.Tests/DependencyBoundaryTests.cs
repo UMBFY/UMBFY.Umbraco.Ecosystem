@@ -333,6 +333,7 @@ public sealed class DependencyBoundaryTests
     [Fact]
     public void ContentStudio_MayReferenceShared_Only()
     {
+        // Prefer ContentStudio_MayReferenceSharedAndAiAbstractions_Only for the AI family allow-list.
         AssertAllowedPackageReferences(
             typeof(ContentStudioConstants).Assembly,
             selfName: "UMBFY.Umbraco.ContentStudio");
@@ -406,11 +407,46 @@ public sealed class DependencyBoundaryTests
         throw new InvalidOperationException("Could not locate the repository root.");
     }
 
+    [Fact]
+    public void ContentStudio_MayReferenceSharedAndAiAbstractions_Only()
+    {
+        string[] referenced = typeof(ContentStudioConstants).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal)
+                           && name != "UMBFY.Umbraco.ContentStudio")
+            .ToArray();
+
+        Assert.Contains("UMBFY.Umbraco.Shared", referenced);
+        Assert.Contains("UMBFY.Umbraco.ContentStudio.AI.Abstractions", referenced);
+        Assert.DoesNotContain(referenced, name => name.StartsWith("UMBFY.Umbraco.ContentStudio.AI.", StringComparison.Ordinal)
+                                                   && name != "UMBFY.Umbraco.ContentStudio.AI.Abstractions");
+        Assert.DoesNotContain("UMBFY.Umbraco.Hub", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.StarterKit", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Web", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Core", referenced);
+    }
+
+    [Fact]
+    public void ContentStudioAiAbstractions_DoesNotReferenceContentStudioOrProviders()
+    {
+        string[] referenced = typeof(UMBFY.Umbraco.ContentStudio.AI.Abstractions.ContentStudioAiContractVersions)
+            .Assembly
+            .GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Empty(referenced);
+    }
+
     private static void AssertAllowedPackageReferences(System.Reflection.Assembly assembly, string selfName)
     {
         // Packages install Hub as a NuGet dependency but their code may use Shared contracts only, so a Hub
         // assembly reference (any Hub type used) fails here.
-        string[] allowed = ["UMBFY.Umbraco.Shared"];
+        // Content Studio may also reference ContentStudio.AI.Abstractions (ADR-0020 family contract).
+        string[] allowed = selfName == "UMBFY.Umbraco.ContentStudio"
+            ? ["UMBFY.Umbraco.Shared", "UMBFY.Umbraco.ContentStudio.AI.Abstractions"]
+            : ["UMBFY.Umbraco.Shared"];
         string[] referenced = assembly.GetReferencedAssemblies()
             .Select(name => name.Name!)
             .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal)

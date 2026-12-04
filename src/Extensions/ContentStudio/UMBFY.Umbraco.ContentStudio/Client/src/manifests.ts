@@ -1,10 +1,12 @@
 import { UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
 import {
   CONTENT_SECTION_ALIAS,
+  CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_LOCALIZATION_ALIAS,
+  SETTINGS_SECTION_ALIAS,
 } from "./constants.js";
 
 export const manifests: Array<UmbExtensionManifest> = [
@@ -50,6 +52,23 @@ export const manifests: Array<UmbExtensionManifest> = [
       {
         alias: UMB_WORKSPACE_CONDITION_ALIAS,
         match: CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
+      },
+    ],
+  },
+  {
+    type: "dashboard",
+    alias: CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
+    name: "Content Studio AI Providers",
+    element: () => import("./components/content-studio-ai-providers.element.js"),
+    weight: 20,
+    meta: {
+      label: "#contentStudio_aiProvidersDashboardLabel",
+      pathname: "content-studio-ai",
+    },
+    conditions: [
+      {
+        alias: "Umb.Condition.SectionAlias",
+        match: SETTINGS_SECTION_ALIAS,
       },
     ],
   },

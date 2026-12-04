@@ -133,6 +133,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.ContentStudio
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.ContentStudio.Umbraco17.Tests", "src\Extensions\ContentStudio\tests\UMBFY.Umbraco.ContentStudio.Umbraco17.Tests\UMBFY.Umbraco.ContentStudio.Umbraco17.Tests.csproj", "{58D23CDE-8099-41B8-92B4-89AF4F80309B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UMBFY.Umbraco.ContentStudio.AI.Abstractions", "src\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.Abstractions\UMBFY.Umbraco.ContentStudio.AI.Abstractions.csproj", "{3C65A488-FD58-420F-8DB8-9A17CB049205}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -647,6 +649,18 @@ Global
 		{58D23CDE-8099-41B8-92B4-89AF4F80309B}.Release|x64.Build.0 = Release|Any CPU
 		{58D23CDE-8099-41B8-92B4-89AF4F80309B}.Release|x86.ActiveCfg = Release|Any CPU
 		{58D23CDE-8099-41B8-92B4-89AF4F80309B}.Release|x86.Build.0 = Release|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Debug|x64.Build.0 = Debug|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Debug|x86.Build.0 = Debug|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Release|x64.ActiveCfg = Release|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Release|x64.Build.0 = Release|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Release|x86.ActiveCfg = Release|Any CPU
+		{3C65A488-FD58-420F-8DB8-9A17CB049205}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -711,5 +725,6 @@ Global
 		{39FF4F47-393A-431C-AF55-56E017FC2C81} = {506A42D4-3DFE-30ED-87A5-D30171BA13CB}
 		{3D1DD323-6769-4F27-8328-19844AB05CF7} = {506A42D4-3DFE-30ED-87A5-D30171BA13CB}
 		{58D23CDE-8099-41B8-92B4-89AF4F80309B} = {506A42D4-3DFE-30ED-87A5-D30171BA13CB}
+		{3C65A488-FD58-420F-8DB8-9A17CB049205} = {506A42D4-3DFE-30ED-87A5-D30171BA13CB}
 	EndGlobalSection
 EndGlobal
