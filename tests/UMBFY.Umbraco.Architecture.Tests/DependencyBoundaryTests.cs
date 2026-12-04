@@ -439,6 +439,33 @@ public sealed class DependencyBoundaryTests
         Assert.Empty(referenced);
     }
 
+    [Fact]
+    public void ContentStudioAiOpenAi_ReferencesOnlyAiAbstractions()
+    {
+        string[] referenced = typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAI.OpenAiProviderConstants)
+            .Assembly
+            .GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.Umbraco.", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(["UMBFY.Umbraco.ContentStudio.AI.Abstractions"], referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.ContentStudio", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Shared", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.Hub", referenced);
+        Assert.DoesNotContain("UMBFY.Umbraco.StarterKit", referenced);
+    }
+
+    [Fact]
+    public void ContentStudio_DoesNotReferenceOpenAiProvider()
+    {
+        string[] referenced = typeof(ContentStudioConstants).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .ToArray();
+
+        Assert.DoesNotContain("UMBFY.Umbraco.ContentStudio.AI.OpenAI", referenced);
+    }
+
     private static void AssertAllowedPackageReferences(System.Reflection.Assembly assembly, string selfName)
     {
         // Packages install Hub as a NuGet dependency but their code may use Shared contracts only, so a Hub

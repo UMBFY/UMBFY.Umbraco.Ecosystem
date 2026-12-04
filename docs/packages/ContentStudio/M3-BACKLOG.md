@@ -28,7 +28,7 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 | M3.1 | Semantic mapping configuration | New (extracted from CS-040 "semantic mapping" and the M2 in-memory limitation) | **Needs decision** | OD-01, OD-06, OD-08, OD-09 |
 | M3.2.1 | AI Abstractions + dynamic provider registry | CS-031 / ADR-0020 | **Needs decision** | OD-01, OD-14; Abstractions contract review |
 | M3.2.2 | Secure provider connection configuration (core) | CS-031 | **In review (backend)** — decisions Accepted 2026-12-04; Settings UI pending | — (OD-01, OD-04, OD-05, OD-08 M3.2.2 portion Accepted) |
-| M3.2.3 | OpenAI provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
+| M3.2.3 | OpenAI provider package | CS-031 | **In progress** — OD-03 Accepted; package `0.1.0` | OD-03 Accepted |
 | M3.2.4 | Gemini provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
 | M3.2.5 | Ollama provider package | CS-031 | **Needs decision** | OD-03, M3.2.1 |
 | M3.2.6 | Dynamic configuration UI + task routing | CS-031 | **Needs decision** | M3.2.1, M3.2.2, OD-08 |
@@ -133,15 +133,16 @@ foundation/adapter PR per package** — not a single large provider integration.
 
 ## M3.2.3 OpenAI provider package
 
-- **Status:** Needs decision
+- **Status:** In progress (implementation PR) — OD-03 Accepted 2026-12-04
 - **Objective:** Independently installable `UMBFY.Umbraco.ContentStudio.AI.OpenAI` registering against Abstractions.
 - **Scope:** Package project, registration, descriptor fields, structured/text (+ declared caps), fake-server contract
-  tests, README/CHANGELOG. **Out of scope:** other vendors; credential UI (core); real CI API calls.
-- **Dependencies:** OD-03, M3.2.1; preferably M3.2.2 for end-to-end host smoke (owner key).
+  tests, README/CHANGELOG. **Out of scope:** other vendors; credential UI (core); real CI API calls; OAuth/ChatGPT login.
+- **Dependencies:** OD-03 (Accepted), M3.2.1, M3.2.2B (AiEgress + connection manager).
 - **Acceptance:** Host with only this package discovers OpenAI; core nupkg has no OpenAI reference; contract tests pass.
-- **Security:** Scrubbed errors; no SDK types on Abstractions; secrets only via `ResolvedProviderConnection`.
-- **QA:** 17/18; fake HTTP; pack validation.
-- **Release blockers:** OD-03; M3.2.1 merged.
+- **Security:** Scrubbed errors; official `api.openai.com` only; secrets only via core-resolved `AiResolvedConnection`;
+  outbound via named client `UMBFY.ContentStudio.AiEgress`.
+- **QA:** 17/18 core + OpenAI fake HTTP; pack validation; owner smoke with customer key (manual).
+- **Release blockers:** Draft PR review; owner smoke; no publish from agents.
 - **Target branch:** `feature/ai-content-automation`. Separate PR from other providers.
 
 ## M3.2.4 Gemini provider package
