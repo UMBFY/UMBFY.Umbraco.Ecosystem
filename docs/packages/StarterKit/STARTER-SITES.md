@@ -91,6 +91,29 @@ animated sections (for example the SaaS home's pricing plans) as empty.
 The result lists `warnings` for anything that was skipped (e.g. a block type a site has removed). An
 import of the shipped kits on a clean install produces no warnings.
 
+**First boot (0.104), for automated provisioning:** a new installation can create its website on its first start,
+with no backoffice click. Set it in `appsettings.json` (or environment variables, `UMBFY__StarterKit__FirstBoot__Kit`):
+
+```json
+{
+  "UMBFY": {
+    "StarterKit": {
+      "FirstBoot": { "Kit": "agency", "Theme": "umbfy.theme.studio", "SiteName": "Acme", "Hostname": "www.acme.com" }
+    }
+  }
+}
+```
+
+- Runs after the schema upgrade, behind the same start-up gate (requests get 503 until it is done), on the scheduling or
+  single server only, as the Umbraco super user.
+- **Once per database:** the result is stored (`UMBFY.StarterKit.FirstBootSite`). It never runs again, also not after
+  the website is deleted, and never when a Home (Website) already exists, so leaving the setting in place is safe and
+  adding it to an existing installation creates nothing.
+- Same licence rules as the dashboard: a kit or look the plan does not include is not created. `Blank` is always
+  included; development hosts include everything.
+- `Theme`, `SiteName` and `Hostname` are optional (the kit's look and name; no domain).
+- An unknown kit, a missing licence or a failed import is logged as an error and retried on the next start.
+
 ## 3. Blueprint format
 
 Kits are JSON files embedded in the package (`StarterSites/Kits/*.json`), with SVG templates in

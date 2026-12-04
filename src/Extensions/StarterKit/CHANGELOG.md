@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.104.0
+
+**First-boot starter site: a new installation creates its website on its first start, from configuration.** For
+automated provisioning (a new client repository, a staging slot); no backoffice click. See
+`docs/packages/StarterKit/STARTER-SITES.md` (Creating a site › First boot).
+
+- **`UMBFY:StarterKit:FirstBoot`** (`Kit`, optional `Theme`, `SiteName`, `Hostname`): after the schema upgrade and
+  behind the same start-up gate, the kit is imported once as the super user on the scheduling or single server.
+- **Once per database** (`UMBFY.StarterKit.FirstBootSite` key-value entry), and never when a Home (Website) already
+  exists, so the setting is safe to leave in place and creates nothing on an existing installation.
+- **Licence rules shared with the dashboard** (`StarterSiteEntitlements`): a kit or look the plan does not include is
+  not created; failures are logged and retried on the next start.
+- No schema change.
+
 ## 0.103.0
 
 **Getting Started: a setup checklist for every website and a Help guide, in a Content dashboard you can reopen any

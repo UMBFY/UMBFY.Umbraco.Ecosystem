@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, CSS asset pipeline, component registry, and foundation / global components.
 
-**Status:** package `0.103.0` (see [CHANGELOG.md](./CHANGELOG.md) for what shipped when): site builder, starter sites, Theme Designer, header/footer builders, 40+ Block Grid components each production-ready (0.70–0.102), licensing plans, Instagram, HTML/Safe Embed, Map & Location, sitemaps and structured data, and a **Getting Started** checklist and Help guide (0.103). Not yet published to NuGet.org. Roadmap: [docs](../../../docs/packages/StarterKit/README.md#roadmap). MCP: [BACKOFFICE-MCP.md](../../../docs/packages/StarterKit/BACKOFFICE-MCP.md).
+**Status:** package `0.104.0` (see [CHANGELOG.md](./CHANGELOG.md) for what shipped when): site builder, starter sites, Theme Designer, header/footer builders, 40+ Block Grid components each production-ready (0.70–0.102), licensing plans, Instagram, HTML/Safe Embed, Map & Location, sitemaps and structured data, a **Getting Started** checklist and Help guide (0.103), and first-boot starter sites for automated provisioning (0.104). Not yet published to NuGet.org. Roadmap: [docs](../../../docs/packages/StarterKit/README.md#roadmap). MCP: [BACKOFFICE-MCP.md](../../../docs/packages/StarterKit/BACKOFFICE-MCP.md).
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
