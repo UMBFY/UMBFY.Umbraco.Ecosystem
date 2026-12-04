@@ -6,10 +6,10 @@ Content Studio provides schema and property editor discovery, Block Grid / Block
 permission-scoped content inventory, a provisional health score with findings and remediation for each page, persistent
 semantic mappings, (from 0.3.4) secure configuration of AI provider connections, (from 0.3.5) durable AI generation
 jobs with a lease-based background worker, (from 0.3.6) schema-driven structured generation that persists
-**ReadyForReview** proposals, and (from 0.3.7) an **AI Studio** document workspace with proposal review (accept/reject
-only — no draft apply yet). Content Studio does not change, publish or delete any content or media in this release.
-Authored content is sent to a customer-configured provider only when transmission consent and egress policy allow it,
-and only for generation jobs.
+**ReadyForReview** proposals, (from 0.3.7) an **AI Studio** document workspace with proposal review, and (from 0.3.8)
+authorised **draft-only apply** of accepted proposal items with conflict-aware per-field revert. Content Studio never
+publishes, schedules or unpublishes; publishing remains a native Umbraco action. Authored content is sent to a
+customer-configured provider only when transmission consent and egress policy allow it, and only for generation jobs.
 
 > Health scores are **provisional** (policy `content-health-v1-provisional`). They assess configured content and
 > editorial metadata, not rendered pages, and make no search-ranking or accessibility-compliance claims. See
@@ -158,13 +158,21 @@ AI Studio workspace API (Content section):
 - `GET …/ai/workspace/readiness`
 - `GET|POST …/ai/workspace/plan`
 
-Backoffice surfaces (0.3.7): document workspace **AI Studio**, proposal review modal (no Apply), dashboard
-**Proposals** and **AI history** tabs.
+Apply / revert API (Content section; draft only — never publish):
 
-No jobs or proposals endpoint writes Umbraco content or publishes. Production registers the schema-driven generation
-executor (0.3.6). A job is marked `Completed` only with a validated proposal id (atomically with ReadyForReview
-proposal persistence). Test-only fake executors are not registered in production DI. Core never references the OpenAI
-package.
+- `POST …/ai/apply/proposals/{id}/preflight`
+- `POST …/ai/apply/proposals/{id}`
+- `GET …/ai/apply/{applyId}`
+- `GET …/ai/apply/history`
+- `GET …/ai/apply/{applyId}/revert/availability`
+- `POST …/ai/apply/{applyId}/revert/preflight`
+- `POST …/ai/apply/{applyId}/revert`
+
+Backoffice surfaces (0.3.8): document workspace **AI Studio**, proposal review with **Apply to draft** + conflict-aware
+**Revert**, confirmation modal, unsaved-workspace guard, dashboard **Proposals** and **AI history** tabs.
+
+Apply/revert saves drafts only through `IContentEditingService.UpdateAsync`. Jobs still never publish. Production
+registers the schema-driven generation executor (0.3.6). Core never references the OpenAI package.
 
 **For provider package authors:** make outbound calls through the core egress client so every policy above applies:
 
@@ -188,10 +196,10 @@ Everything is checked on the server, not only hidden in the UI:
 
 ## What this release does not do
 
-No content apply/draft-save/revert/publish, Block Grid generation, image generation, campaign automation, social
-connectors or persistence of health results. Proposal accept/reject is review-only until M3.6. Concrete AI providers
-ship as separate NuGets. Health findings are advisory: nothing is fixed or published automatically. OD-11 score
-deltas are not shown (rule-level notes only).
+No publish/schedule/unpublish, Block Grid generation, image generation, campaign automation, social connectors or
+persistence of health results. Draft apply/revert is supported for accepted text/SEO proposal items only. Concrete AI
+providers ship as separate NuGets. Health findings are advisory: nothing is fixed or published automatically. OD-11
+score deltas are not shown (rule-level notes only).
 
 ## Support / Feedback
 

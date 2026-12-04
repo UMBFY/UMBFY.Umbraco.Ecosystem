@@ -7,7 +7,8 @@ namespace UMBFY.Umbraco.ContentStudio.Persistence;
 /// <summary>
 /// Package-owned tables. Steps are additive and forward-only: semantic mappings, guidance and audit (M3.1); AI
 /// connections, protected credentials, transmission consent, connection audit and the key-ring canary (M3.2.2);
-/// generation jobs, job audit and usage (M3.3); proposals, proposal items and job brief column (M3.4).
+/// generation jobs, job audit and usage (M3.3); proposals, proposal items and job brief column (M3.4);
+/// apply/revert operations and items (M3.6).
 /// </summary>
 public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
 {
@@ -15,6 +16,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string AiConnectionsStep = "content-studio-ai-connections-v1";
     public const string GenerationJobsStep = "content-studio-generation-jobs-v1";
     public const string ProposalsStep = "content-studio-proposals-v1";
+    public const string ApplyRevertStep = "content-studio-apply-revert-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -27,7 +29,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<CreateContentStudioSemanticMappingTables>(SemanticMappingStep)
             .To<CreateContentStudioAiConnectionTables>(AiConnectionsStep)
             .To<CreateContentStudioGenerationJobTables>(GenerationJobsStep)
-            .To<CreateContentStudioProposalTables>(ProposalsStep);
+            .To<CreateContentStudioProposalTables>(ProposalsStep)
+            .To<CreateContentStudioApplyRevertTables>(ApplyRevertStep);
     }
 }
 
@@ -123,6 +126,25 @@ public sealed class CreateContentStudioProposalTables : AsyncMigrationBase
 
         if (!TableExists(ContentStudioPersistenceConstants.ProposalItemTableName))
             Create.Table<ProposalItemDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateContentStudioApplyRevertTables : AsyncMigrationBase
+{
+    public CreateContentStudioApplyRevertTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(ContentStudioPersistenceConstants.ApplyTableName))
+            Create.Table<ApplyOperationDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.ApplyItemTableName))
+            Create.Table<ApplyItemDto>().Do();
 
         return Task.CompletedTask;
     }

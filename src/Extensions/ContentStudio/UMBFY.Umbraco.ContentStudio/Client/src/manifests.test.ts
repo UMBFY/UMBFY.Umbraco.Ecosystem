@@ -7,6 +7,7 @@ import {
   CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
   CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
   CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
+  CONTENT_STUDIO_AI_APPLY_PATH,
   CONTENT_STUDIO_AI_CONNECTIONS_PATH,
   CONTENT_STUDIO_AI_CONSENT_PATH,
   CONTENT_STUDIO_AI_JOBS_PATH,
@@ -14,6 +15,7 @@ import {
   CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_AI_WORKSPACE_PATH,
+  CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_HEALTH_PATH,
@@ -35,6 +37,7 @@ describe("Content Studio manifests", () => {
         CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
         CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
         CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
+        CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
         CONTENT_STUDIO_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
         CONTENT_STUDIO_LOCALIZATION_ALIAS,
@@ -111,7 +114,13 @@ describe("Content Studio manifests", () => {
     expect(source).toMatch(/export default \w+/);
     expect(source).toMatch(/export \{ \w+ as element \}/);
     expect(source).toContain("UMB_ENTITY_WORKSPACE_CONTEXT");
-    expect(source).not.toMatch(/\bApply\b/);
+  });
+
+  it("proposal review modal exposes a real Apply to draft control", () => {
+    const source = readFileSync(join(root, "src/modals/proposal-review.modal.element.ts"), "utf8");
+    expect(source).toContain("contentStudio_applyToDraft");
+    expect(source).toContain("applyProposal");
+    expect(source).not.toContain("proposalNoApply");
   });
 
   it("health routes are read-only GET paths under the Content Studio API", () => {
@@ -130,9 +139,10 @@ describe("Content Studio manifests", () => {
     expect(CONTENT_STUDIO_AI_CONSENT_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/ai/consent");
   });
 
-  it("jobs, proposals and workspace routes sit under the Content Studio AI API root", () => {
+  it("jobs, proposals, apply and workspace routes sit under the Content Studio AI API root", () => {
     expect(CONTENT_STUDIO_AI_JOBS_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/ai/jobs");
     expect(CONTENT_STUDIO_AI_PROPOSALS_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/ai/proposals");
+    expect(CONTENT_STUDIO_AI_APPLY_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/ai/apply");
     expect(CONTENT_STUDIO_AI_WORKSPACE_PATH).toBe("/umbraco/management/api/v1/umbfy/content-studio/ai/workspace");
   });
 
@@ -143,7 +153,7 @@ describe("Content Studio manifests", () => {
       extensions: Array<{ type: string; js: string }>;
     };
     expect(pkg.id).toBe("UMBFY.Umbraco.ContentStudio");
-    expect(pkg.version).toBe("0.3.7");
+    expect(pkg.version).toBe("0.3.8");
     expect(pkg.extensions).toEqual([
       expect.objectContaining({ type: "bundle", js: "/App_Plugins/UMBFY.ContentStudio/umbfy-content-studio.js" }),
     ]);

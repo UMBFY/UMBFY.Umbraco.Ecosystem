@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## 0.3.8
+
+Authorised draft application and conflict-aware revert (M3.6). Not yet published to NuGet. Owner M3.6 brief 2026-12-04;
+OD-10/OD-07/OD-08 Accepted. OD-11 remains **Proposed** (rule-level health refresh only). Never publish/schedule/
+unpublish. See `docs/packages/ContentStudio/CONTENT-EDITING-API-M3.6.md` and `VALIDATION-EVIDENCE-M3.6.md`.
+
+- Migration `content-studio-apply-revert-v1`: `umbfyContentStudioApply` + item rows; schema version `5`. Unique
+  idempotency and `(kind, scopeKey, scopeRevision)` with sentinels (SQL Server + SQLite).
+- Policies `ApplyProposals` / `RevertProposals` (Content section) layered with Browse/Update, culture/start-node and
+  optional `RequireFourEyes`.
+- `IProposalApplyService` / `IProposalRevertService` via `IContentEditingService.UpdateAsync` (draft only) behind
+  `IContentStudioDraftWriter`. Accepted items only from persisted proposals. Idempotent apply/revert; concurrent
+  claim via unique insert + conditional proposal state update. Fail-safe `BookkeepingIncomplete` when draft save
+  succeeds but package bookkeeping fails. Per-field revert by applied-value hash; 180-day value retention (OD-07)
+  with purge helper (hashes retained).
+- Management API `umbfy/content-studio/ai/apply` (preflight, apply, outcome, history, revert availability/preflight/
+  revert). Statuses 403/404/409/410.
+- AI Studio / proposal review: real **Apply to draft** confirmation modal, unsaved-workspace guard, workspace reload
+  after success, revert UI with retention/conflict messaging. Client 0.3.8; AI.Abstractions 0.2.0; AI.OpenAI 0.1.0.
+
 ## 0.3.7
 
 AI Studio workspace and proposal review (M3.5). Not yet published to NuGet. Owner M3.5 brief 2026-12-04; OD-11 remains

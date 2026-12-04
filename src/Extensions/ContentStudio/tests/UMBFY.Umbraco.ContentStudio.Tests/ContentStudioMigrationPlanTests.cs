@@ -11,7 +11,7 @@ namespace UMBFY.Umbraco.ContentStudio.Tests;
 public sealed class ContentStudioMigrationPlanTests
 {
     [Fact]
-    public void Plan_KeepsPriorSteps_AndAppendsProposalsStep()
+    public void Plan_KeepsPriorSteps_AndAppendsApplyRevertStep()
     {
         var plan = new ContentStudioPackageMigrationPlan();
 
@@ -24,14 +24,16 @@ public sealed class ContentStudioMigrationPlanTests
                 ContentStudioPackageMigrationPlan.AiConnectionsStep,
                 ContentStudioPackageMigrationPlan.GenerationJobsStep,
                 ContentStudioPackageMigrationPlan.ProposalsStep,
+                ContentStudioPackageMigrationPlan.ApplyRevertStep,
             ],
             states);
         Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
         Assert.Equal("content-studio-ai-connections-v1", ContentStudioPackageMigrationPlan.AiConnectionsStep);
         Assert.Equal("content-studio-generation-jobs-v1", ContentStudioPackageMigrationPlan.GenerationJobsStep);
         Assert.Equal("content-studio-proposals-v1", ContentStudioPackageMigrationPlan.ProposalsStep);
-        Assert.Equal(ContentStudioPackageMigrationPlan.ProposalsStep, plan.FinalState);
-        Assert.Equal("4", ContentStudioPersistenceConstants.SchemaVersion);
+        Assert.Equal("content-studio-apply-revert-v1", ContentStudioPackageMigrationPlan.ApplyRevertStep);
+        Assert.Equal(ContentStudioPackageMigrationPlan.ApplyRevertStep, plan.FinalState);
+        Assert.Equal("5", ContentStudioPersistenceConstants.SchemaVersion);
     }
 
     [Theory]
@@ -40,6 +42,8 @@ public sealed class ContentStudioMigrationPlanTests
     [InlineData(typeof(GenerationUsageDto), ContentStudioPersistenceConstants.UsageTableName)]
     [InlineData(typeof(ProposalDto), ContentStudioPersistenceConstants.ProposalTableName)]
     [InlineData(typeof(ProposalItemDto), ContentStudioPersistenceConstants.ProposalItemTableName)]
+    [InlineData(typeof(ApplyOperationDto), ContentStudioPersistenceConstants.ApplyTableName)]
+    [InlineData(typeof(ApplyItemDto), ContentStudioPersistenceConstants.ApplyItemTableName)]
     public void GenerationJobDtos_MapToPackageOwnedTables(Type dto, string table)
     {
         Assert.Equal(table, dto.GetCustomAttribute<TableNameAttribute>()!.Value);
@@ -54,6 +58,14 @@ public sealed class ContentStudioMigrationPlanTests
         Assert.Contains(Columns(typeof(GenerationJobDto)), c => c.Name == "revision");
         Assert.Contains(Columns(typeof(GenerationJobDto)), c => c.Name == "leaseOwner");
         Assert.Contains(Columns(typeof(GenerationJobDto)), c => c.Name == "leaseExpiresUtc");
+    }
+
+    [Fact]
+    public void ApplyUniqueKeys_UseSentinelsNotNullableColumns()
+    {
+        AssertUniqueIndex<ApplyOperationDto>("idempotencyKey");
+        AssertUniqueIndex<ApplyOperationDto>("kind", "scopeKey", "scopeRevision");
+        Assert.Equal(typeof(ApplyOperationDto), ForeignKeyTarget<ApplyItemDto>("applyId"));
     }
 
     [Theory]

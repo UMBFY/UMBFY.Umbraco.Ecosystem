@@ -1,9 +1,9 @@
 # ContentStudio M3: backoffice UX (proposed)
 
-> **Status: M3.5 Implemented (0.3.7)** for AI Studio workspace, preflight, job progress, proposal review (accept/reject
-> only) and history/proposal dashboard tabs. Apply/revert UI remains M3.6. OD-11 still **Proposed** (rule-level impact
-> only). This refines [BACKOFFICE-UX.md](BACKOFFICE-UX.md) (screens C and D) for the M3 scope and does not replace it.
-> Part of the [M3 architecture](M3-ARCHITECTURE.md).
+> **Status: M3.6 Implemented (0.3.8)** for AI Studio workspace, preflight, job progress, proposal review, **Apply to
+> draft** confirmation, unsaved-workspace guard, workspace reload after apply, and conflict-aware revert UI. OD-11
+> still **Proposed** (rule-level impact only). This refines [BACKOFFICE-UX.md](BACKOFFICE-UX.md) (screens C and D) for
+> the M3 scope and does not replace it. Part of the [M3 architecture](M3-ARCHITECTURE.md).
 
 ## 1. Principles
 
