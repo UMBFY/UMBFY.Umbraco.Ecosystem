@@ -7,7 +7,6 @@ import {
   assignBusinessProfileSite,
   createBusinessProfile,
   deleteCultureOverride,
-  deleteKnowledgeSource,
   emptyBrandDocument,
   emptyBusinessDocument,
   fetchBusinessProfile,
@@ -16,13 +15,10 @@ import {
   fetchCultureOverrides,
   fetchEffectiveBrand,
   fetchEffectiveBusiness,
-  fetchKnowledgeSources,
   profileCompleteness,
-  registerKnowledgeSource,
   unassignBusinessProfileSite,
   updateBrandDocument,
   updateBusinessProfile,
-  updateKnowledgeSource,
   upsertCultureOverride,
   type BrandDocument,
   type BusinessClaimItem,
@@ -30,7 +26,6 @@ import {
   type BusinessDocument,
   type BusinessProfileView,
   type BusinessSiteAssignmentView,
-  type KnowledgeSourceView,
   type NamedBusinessItem,
 } from "../api/content-studio-business-profiles.api.js";
 import {
@@ -51,26 +46,12 @@ import {
   type ContentStudioLanguage,
 } from "../api/content-studio-languages.js";
 import { CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL } from "../modals/business-profile-create.modal.token.js";
+import {
+  type BiKnowledgeNotifyDetail,
+} from "./content-studio-bi-knowledge.element.js";
+import "./content-studio-bi-knowledge.element.js";
 
 type TabId = "overview" | "business" | "brand" | "knowledge";
-
-type KnowledgeFormState = {
-  sourceKind: string;
-  contentKey: string;
-  siteRootKey: string;
-  culture: string;
-  displayLabel: string;
-  manualText: string;
-};
-
-const EMPTY_KNOWLEDGE_FORM: KnowledgeFormState = {
-  sourceKind: "Manual",
-  contentKey: "",
-  siteRootKey: "",
-  culture: "",
-  displayLabel: "",
-  manualText: "",
-};
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -107,8 +88,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   @state() private _businessBaseline = documentSnapshot(emptyBusinessDocument());
   @state() private _brandBaseline = documentSnapshot(emptyBrandDocument());
   @state() private _cultures: BusinessCultureOverrideView[] = [];
-  @state() private _knowledge: KnowledgeSourceView[] = [];
-  @state() private _knowledgeLoadFailed = false;
   /** Fail closed until /capabilities succeeds. */
   @state() private _canManage = false;
   @state() private _canManageBrand = false;
@@ -133,10 +112,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   @state() private _culturePreviewCode = "";
   @state() private _effectiveBusiness?: BusinessDocument;
   @state() private _effectiveBrand?: BrandDocument;
-  @state() private _knowledgeForm: KnowledgeFormState = { ...EMPTY_KNOWLEDGE_FORM };
-  @state() private _knowledgeFormOpen = false;
-  @state() private _editingKnowledgeId?: string;
-  @state() private _editingKnowledgeRevision?: number;
   @state() private _busy = false;
   @state() private _mediaPickerAvailable?: boolean;
   @state() private _documentPickerAvailable?: boolean;
@@ -272,12 +247,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
 
   #resetProfileScopedUi(): void {
     this._cultures = [];
-    this._knowledge = [];
-    this._knowledgeLoadFailed = false;
-    this._knowledgeForm = { ...EMPTY_KNOWLEDGE_FORM };
-    this._knowledgeFormOpen = false;
-    this._editingKnowledgeId = undefined;
-    this._editingKnowledgeRevision = undefined;
     this._assignSiteKey = "";
     this.#resetCultureForm();
     this._culturePreviewCode = "";
@@ -405,12 +374,8 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       const profile = await fetchBusinessProfile(id, () => this.#authConfig(), abort.signal);
       if (abort.signal.aborted) return;
       this.#applyProfile(profile);
-      const [cultures] = await Promise.all([
-        fetchCultureOverrides(id, () => this.#authConfig(), abort.signal),
-        this.#loadKnowledge(id, abort.signal),
-      ]);
+      this._cultures = await fetchCultureOverrides(id, () => this.#authConfig(), abort.signal);
       if (abort.signal.aborted) return;
-      this._cultures = cultures;
       const listIdx = this._profiles.findIndex((p) => p.id === id);
       if (listIdx >= 0) {
         const next = [...this._profiles];
@@ -426,23 +391,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     }
   }
 
-  async #loadKnowledge(profileId: string, signal?: AbortSignal): Promise<void> {
-    this._knowledgeLoadFailed = false;
-    try {
-      this._knowledge = await fetchKnowledgeSources(profileId, () => this.#authConfig(), signal);
-      if (!signal?.aborted) await this.#refreshEntityLabels(signal);
-    } catch (e) {
-      if (signal?.aborted) return;
-      if (e instanceof ContentStudioRequestError && e.status === 403) {
-        this._knowledge = [];
-        this._knowledgeLoadFailed = true;
-        return;
-      }
-      this._knowledge = [];
-      this._knowledgeLoadFailed = true;
-    }
-  }
-
   async #refreshEntityLabels(signal?: AbortSignal): Promise<void> {
     const documentIds = new Set<string>();
     const mediaIds = new Set<string>();
@@ -450,12 +398,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       if (assignment.siteRootKey) documentIds.add(assignment.siteRootKey);
     }
     if (this._assignSiteKey.trim()) documentIds.add(this._assignSiteKey.trim());
-    for (const source of this._knowledge) {
-      if (source.siteRootKey) documentIds.add(source.siteRootKey);
-      if (source.contentKey) documentIds.add(source.contentKey);
-    }
-    if (this._knowledgeForm.siteRootKey.trim()) documentIds.add(this._knowledgeForm.siteRootKey.trim());
-    if (this._knowledgeForm.contentKey.trim()) documentIds.add(this._knowledgeForm.contentKey.trim());
     for (const key of this._brandDraft.identity?.logoMediaKeys ?? []) {
       if (key) mediaIds.add(key);
     }
@@ -499,7 +441,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     return ok;
   }
 
-  #handleMutateError(e: unknown, _area: "business" | "brand" | "knowledge"): void {
+  #handleMutateError(e: unknown, _area: "business" | "brand"): void {
     this._validationMessage = undefined;
     if (e instanceof ContentStudioRequestError) {
       if (e.status === 403) {
@@ -1025,95 +967,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     this._brandDraft.identity!.logoMediaKeys = this._brandDraft.identity!.logoMediaKeys!.filter((k) => k !== key);
   }
 
-  #startKnowledgeRegister(kind: "Manual" | "ContentNode"): void {
-    this._editingKnowledgeId = undefined;
-    this._editingKnowledgeRevision = undefined;
-    this._knowledgeForm = { ...EMPTY_KNOWLEDGE_FORM, sourceKind: kind };
-    this._knowledgeFormOpen = true;
-  }
-
-  #startKnowledgeEdit(source: KnowledgeSourceView): void {
-    this._editingKnowledgeId = source.id;
-    this._editingKnowledgeRevision = source.revision;
-    this._knowledgeForm = {
-      sourceKind: source.sourceKind,
-      contentKey: source.contentKey ?? "",
-      siteRootKey: source.siteRootKey,
-      culture: source.culture,
-      displayLabel: source.displayLabel ?? "",
-      manualText: source.manualText ?? "",
-    };
-    this._knowledgeFormOpen = true;
-  }
-
-  async #saveKnowledge(): Promise<void> {
-    if (!this._profile || !this._canManageKnowledge || this._busy) return;
-    const form = this._knowledgeForm;
-    const payload = {
-      sourceKind: form.sourceKind,
-      contentKey: form.sourceKind === "ContentNode" ? form.contentKey.trim() || null : null,
-      siteRootKey: form.siteRootKey.trim(),
-      culture: form.culture.trim() || null,
-      displayLabel: form.displayLabel.trim() || null,
-      manualText: form.sourceKind === "Manual" ? form.manualText : null,
-      expectedRevision: this._editingKnowledgeRevision ?? null,
-    };
-    if (!payload.siteRootKey) return;
-
-    this._busy = true;
-    try {
-      if (this._editingKnowledgeId) {
-        await updateKnowledgeSource(this._editingKnowledgeId, payload, () => this.#authConfig());
-      } else {
-        await registerKnowledgeSource(this._profile.id, payload, () => this.#authConfig());
-      }
-      this._knowledgeForm = { ...EMPTY_KNOWLEDGE_FORM };
-      this._editingKnowledgeId = undefined;
-      this._knowledgeFormOpen = false;
-      this._message = this.localize.term("contentStudio_biSaved");
-      await this.#loadKnowledge(this._profile.id);
-    } catch (e) {
-      this.#handleMutateError(e, "knowledge");
-    } finally {
-      this._busy = false;
-    }
-  }
-
-  async #deleteKnowledge(source: KnowledgeSourceView): Promise<void> {
-    if (!this._canManageKnowledge || this._busy) return;
-    const ok = await this.#confirm(
-      this.localize.term("contentStudio_biKnowledgeEmpty"),
-      this.localize.term("contentStudio_biDiscard"),
-      this.localize.term("contentStudio_biOverride"),
-    );
-    if (!ok) return;
-    this._busy = true;
-    try {
-      await deleteKnowledgeSource(source.id, source.revision, () => this.#authConfig());
-      if (this._profile) await this.#loadKnowledge(this._profile.id);
-    } catch (e) {
-      this.#handleMutateError(e, "knowledge");
-    } finally {
-      this._busy = false;
-    }
-  }
-
-  async #registerContentNode(): Promise<void> {
-    const key = await this.#pickDocumentKey();
-    if (key) {
-      this._knowledgeForm = { ...this._knowledgeForm, contentKey: key, sourceKind: "ContentNode" };
-      void this.#refreshEntityLabels();
-    }
-  }
-
-  async #pickKnowledgeSiteRoot(): Promise<void> {
-    const key = await this.#pickDocumentKey();
-    if (key) {
-      this._knowledgeForm = { ...this._knowledgeForm, siteRootKey: key };
-      void this.#refreshEntityLabels();
-    }
-  }
-
   async #pickAssignSite(): Promise<void> {
     const key = await this.#pickDocumentKey();
     if (key) {
@@ -1125,7 +978,31 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   #selectTab(tab: TabId): void {
     if (this._tab === tab) return;
     this._tab = tab;
-    if (tab === "knowledge" && this._profile) void this.#loadKnowledge(this._profile.id);
+  }
+
+  #onKnowledgeNotify(e: Event): void {
+    const detail = (e as CustomEvent<BiKnowledgeNotifyDetail>).detail;
+    if (!detail) return;
+    this._validationMessage = undefined;
+    this._message = undefined;
+    switch (detail.kind) {
+      case "message":
+        this._message = detail.text;
+        break;
+      case "validation":
+        this._validationMessage = detail.text;
+        break;
+      case "forbidden":
+        void this.#loadCapabilities();
+        this._message = detail.text ?? this.localize.term("contentStudio_biForbidden");
+        break;
+      case "conflict":
+        this._conflict = true;
+        break;
+      case "failed":
+        this._message = detail.text ?? this.localize.term("contentStudio_biFailed");
+        break;
+    }
   }
 
   #businessChanged(patch: (doc: BusinessDocument) => void): void {
@@ -1284,8 +1161,22 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       case "brand":
         return this.#renderBrand();
       default:
-        return this.#renderKnowledge();
+        return this.#renderKnowledgeTab();
     }
+  }
+
+  #renderKnowledgeTab() {
+    if (!this._profile) return nothing;
+    return html`<umbfy-content-studio-bi-knowledge
+      .profileId=${this._profile.id}
+      .canManage=${this._canManageKnowledge}
+      .readonly=${this.#readonly}
+      .active=${this._tab === "knowledge"}
+      .documentPickerAvailable=${this._documentPickerAvailable === true}
+      .languages=${this._languages}
+      .assignments=${this._profile.assignments}
+      @umbfy-bi-knowledge-notify=${(e: Event) => this.#onKnowledgeNotify(e)}
+    ></umbfy-content-studio-bi-knowledge>`;
   }
 
   #renderOverview() {
@@ -1376,12 +1267,12 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
 
         <section>
           <h3>${this.localize.term("contentStudio_biTabKnowledge")}</h3>
-          <p class="meta">${this.localize.term("contentStudio_biNotAnalysed")}</p>
-          <p>
-            ${this._knowledgeLoadFailed && !this._knowledge.length
-              ? this.localize.term("contentStudio_biForbidden")
-              : String(this._knowledge.length)}
-          </p>
+          <p class="meta">${this.localize.term("contentStudio_biKnowledgeExtractionHelp")}</p>
+          <div class="actions">
+            <uui-button look="secondary" @click=${() => this.#selectTab("knowledge")}
+              >${this.localize.term("contentStudio_biTabKnowledge")}</uui-button
+            >
+          </div>
         </section>
 
         <section>
@@ -2019,193 +1910,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     `;
   }
 
-  #renderKnowledge() {
-    const ro = this.#readonly;
-    return html`
-      <uui-box headline=${this.localize.term("contentStudio_biTabKnowledge")}>
-        <p class="meta" role="status">${this.localize.term("contentStudio_biNotAnalysed")}</p>
-
-        ${this._canManageKnowledge && !ro
-          ? html`<div class="actions">
-              <uui-button look="secondary" @click=${() => this.#startKnowledgeRegister("Manual")}
-                >${this.localize.term("contentStudio_biRegisterManual")}</uui-button
-              >
-              <uui-button look="secondary" @click=${() => this.#startKnowledgeRegister("ContentNode")}
-                >${this.localize.term("contentStudio_biRegisterContent")}</uui-button
-              >
-            </div>`
-          : nothing}
-
-        ${this._knowledgeFormOpen ? html`${this.#renderKnowledgeForm()}` : nothing}
-
-        ${!this._knowledge.length
-          ? html`<p class="empty" role="status">${this.localize.term("contentStudio_biKnowledgeEmpty")}</p>`
-          : html`<table class="table">
-              <thead>
-                <tr>
-                  <th>${this.localize.term("contentStudio_biFieldKind")}</th>
-                  <th>${this.localize.term("contentStudio_biSiteRootKey")}</th>
-                  <th>${this.localize.term("contentStudio_biAddCulture")}</th>
-                  <th>${this.localize.term("contentStudio_biStatus")}</th>
-                  <th>${this.localize.term("contentStudio_biFieldLabel")}</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                ${this._knowledge.map(
-                  (s) => html`<tr>
-                    <td>${s.sourceKind}</td>
-                    <td>
-                      <strong>${this.#labelDocument(s.siteRootKey)}</strong>
-                      <div class="meta"><code>${s.siteRootKey}</code></div>
-                    </td>
-                    <td>${s.culture || "—"}</td>
-                    <td>${s.status}</td>
-                    <td>
-                      ${s.displayLabel ?? "—"}
-                      ${s.contentAccessible === false
-                        ? html`<div class="warn" role="status">
-                            ${this.localize.term("contentStudio_biContentInaccessible")}
-                          </div>`
-                        : nothing}
-                      ${s.contentKey
-                        ? html`<div class="meta">${this.#labelDocument(s.contentKey)}</div>`
-                        : nothing}
-                    </td>
-                    <td>
-                      ${this._canManageKnowledge && !ro
-                        ? html`${s.contentAccessible !== false
-                              ? html`<uui-button look="secondary" @click=${() => this.#startKnowledgeEdit(s)}
-                                  >${this.localize.term("contentStudio_biOverride")}</uui-button
-                                >`
-                              : nothing}
-                            <uui-button look="secondary" color="danger" .disabled=${this._busy} @click=${() => void this.#deleteKnowledge(s)}
-                              >${this.localize.term("contentStudio_biDiscard")}</uui-button
-                            >`
-                        : nothing}
-                    </td>
-                  </tr>`,
-                )}
-              </tbody>
-            </table>`}
-      </uui-box>
-    `;
-  }
-
-  #renderKnowledgeForm() {
-    const form = this._knowledgeForm;
-  const ro = this.#readonly;
-    return html`
-      <section class="knowledge-form">
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biFieldKind")}</uui-label>
-          <uui-input label=${this.localize.term("contentStudio_biFieldKind")} .value=${form.sourceKind} readonly></uui-input>
-        </uui-form-layout-item>
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biAssignments")}</uui-label>
-          <div class="row">
-            ${this._documentPickerAvailable && !ro
-              ? html`<uui-button look="secondary" @click=${() => void this.#pickKnowledgeSiteRoot()}
-                  >${this.localize.term("contentStudio_biPickWebsite")}</uui-button
-                >`
-              : html`<uui-input
-                  class="grow"
-                  label=${this.localize.term("contentStudio_biSiteRootKey")}
-                  .value=${form.siteRootKey}
-                  ?readonly=${ro}
-                  @input=${(e: Event) => {
-                    this._knowledgeForm = { ...form, siteRootKey: (e.target as HTMLInputElement).value };
-                  }}
-                ></uui-input>`}
-          </div>
-          ${form.siteRootKey
-            ? html`<span class="meta"
-                >${this.localize.term("contentStudio_biSelectedEntity")}: ${this.#labelDocument(form.siteRootKey)}</span
-              >`
-            : nothing}
-        </uui-form-layout-item>
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
-          ${this._languages.length
-            ? html`<select
-                .value=${form.culture}
-                ?disabled=${ro}
-                @change=${(e: Event) => {
-                  this._knowledgeForm = { ...form, culture: (e.target as HTMLSelectElement).value };
-                }}
-              >
-                <option value=""></option>
-                ${this._languages.map(
-                  (lang) => html`<option value=${lang.isoCode} ?selected=${lang.isoCode === form.culture}>
-                    ${lang.name} (${lang.isoCode})
-                  </option>`,
-                )}
-              </select>`
-            : html`<uui-input
-                label=${this.localize.term("contentStudio_biLanguage")}
-                .value=${form.culture}
-                ?readonly=${ro}
-                @input=${(e: Event) => {
-                  this._knowledgeForm = { ...form, culture: (e.target as HTMLInputElement).value };
-                }}
-              ></uui-input>`}
-        </uui-form-layout-item>
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biFieldLabel")}</uui-label>
-          <uui-input
-            label=${this.localize.term("contentStudio_biFieldLabel")}
-            .value=${form.displayLabel}
-            ?readonly=${ro}
-            @input=${(e: Event) => {
-              this._knowledgeForm = { ...form, displayLabel: (e.target as HTMLInputElement).value };
-            }}
-          ></uui-input>
-        </uui-form-layout-item>
-        ${form.sourceKind === "ContentNode"
-          ? html`<uui-form-layout-item>
-              <uui-label slot="label">${this.localize.term("contentStudio_biRegisterContent")}</uui-label>
-              <div class="row">
-                ${this._documentPickerAvailable && !ro
-                  ? html`<uui-button look="secondary" @click=${() => void this.#registerContentNode()}
-                      >${this.localize.term("contentStudio_biPickContent")}</uui-button
-                    >`
-                  : html`<uui-input
-                      class="grow"
-                      label=${this.localize.term("contentStudio_biRegisterContent")}
-                      .value=${form.contentKey}
-                      ?readonly=${ro}
-                      @input=${(e: Event) => {
-                        this._knowledgeForm = { ...form, contentKey: (e.target as HTMLInputElement).value };
-                      }}
-                    ></uui-input>`}
-              </div>
-              ${form.contentKey
-                ? html`<span class="meta"
-                    >${this.localize.term("contentStudio_biSelectedEntity")}:
-                    ${this.#labelDocument(form.contentKey)}</span
-                  >`
-                : nothing}
-            </uui-form-layout-item>`
-          : html`<uui-form-layout-item>
-              <uui-label slot="label">${this.localize.term("contentStudio_biRegisterManual")}</uui-label>
-              <uui-textarea
-                label=${this.localize.term("contentStudio_biRegisterManual")}
-                .value=${form.manualText}
-                ?readonly=${ro}
-                @input=${(e: Event) => {
-                  this._knowledgeForm = { ...form, manualText: (e.target as HTMLTextAreaElement).value };
-                }}
-              ></uui-textarea>
-            </uui-form-layout-item>`}
-        ${this._canManageKnowledge && !ro
-          ? html`<uui-button look="primary" .disabled=${this._busy} @click=${() => void this.#saveKnowledge()}
-              >${this.localize.term("contentStudio_biSaveKnowledge")}</uui-button
-            >`
-          : nothing}
-      </section>
-    `;
-  }
-
   #textField(id: string, term: string, value: string, onChange: (v: string) => void) {
     const ro = this.#readonly;
     return html`<uui-form-layout-item>
@@ -2492,12 +2196,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       margin-top: var(--uui-size-space-3);
       padding: var(--uui-size-space-3);
       background: var(--uui-color-surface-alt);
-      border-radius: var(--uui-border-radius);
-    }
-    .knowledge-form {
-      margin: var(--uui-size-space-4) 0;
-      padding: var(--uui-size-space-3);
-      border: 1px solid var(--uui-color-border);
       border-radius: var(--uui-border-radius);
     }
     .error,

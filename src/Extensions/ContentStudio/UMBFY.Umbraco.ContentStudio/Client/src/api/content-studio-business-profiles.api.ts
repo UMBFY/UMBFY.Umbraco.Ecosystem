@@ -143,6 +143,9 @@ export interface KnowledgeSourceView {
   manualText?: string | null;
   sourceRevision?: string | null;
   extractedUtc?: string | null;
+  contentFingerprint?: string | null;
+  lastError?: string | null;
+  itemCount?: number;
   status: string;
   revision: number;
   updatedUtc: string;
