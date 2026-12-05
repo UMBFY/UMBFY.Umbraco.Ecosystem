@@ -1,0 +1,195 @@
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.Persistence;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+
+namespace UMBFY.Umbraco.ContentStudio.Tests.Helpers;
+
+internal sealed class InMemoryBusinessDiscoveryProposalStore : IBusinessDiscoveryProposalStore
+{
+    private readonly Lock _gate = new();
+    private readonly Dictionary<Guid, BusinessDiscoveryProposalDto> _proposals = [];
+    private readonly List<BusinessDiscoveryItemDto> _items = [];
+    private readonly InMemoryGenerationJobStore _jobs;
+
+    public InMemoryBusinessDiscoveryProposalStore(InMemoryGenerationJobStore jobs)
+    {
+        _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
+    }
+
+    public Task<BusinessDiscoveryProposalDto?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+            return Task.FromResult(_proposals.TryGetValue(id, out BusinessDiscoveryProposalDto? p) ? Clone(p) : null);
+    }
+
+    public Task<BusinessDiscoveryProposalDto?> GetByJobIdAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            BusinessDiscoveryProposalDto? p = _proposals.Values.FirstOrDefault(x => x.JobId == jobId);
+            return Task.FromResult(p is null ? null : Clone(p));
+        }
+    }
+
+    public Task<IReadOnlyList<BusinessDiscoveryItemDto>> ListItemsAsync(Guid proposalId, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+            return Task.FromResult<IReadOnlyList<BusinessDiscoveryItemDto>>(
+                _items.Where(i => i.ProposalId == proposalId).OrderBy(i => i.SortOrder).Select(Clone).ToArray());
+    }
+
+    public Task<BusinessDiscoveryProposalListResult> ListByProfileAsync(
+        BusinessDiscoveryProposalListQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            IEnumerable<BusinessDiscoveryProposalDto> q = _proposals.Values.Where(p => p.ProfileId == query.ProfileId);
+            if (!string.IsNullOrWhiteSpace(query.State))
+                q = q.Where(p => p.State == query.State);
+            BusinessDiscoveryProposalDto[] page = q.OrderByDescending(p => p.CreatedUtc)
+                .Skip(Math.Max(0, query.Skip))
+                .Take(Math.Clamp(query.Take, 1, 100))
+                .Select(Clone)
+                .ToArray();
+            return Task.FromResult(new BusinessDiscoveryProposalListResult(page, page.Length));
+        }
+    }
+
+    public async Task<bool> TryCreateReadyForReviewAndCompleteJobAsync(
+        BusinessDiscoveryProposalDto proposal,
+        IReadOnlyList<BusinessDiscoveryItemDto> items,
+        GenerationJobDto job,
+        string leaseOwner,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        GenerationUsageDto? usage,
+        CancellationToken cancellationToken = default)
+    {
+        bool completed = await _jobs.TryCompleteAsync(job, leaseOwner, expectedRevision, audit, usage, cancellationToken)
+            .ConfigureAwait(false);
+        if (!completed)
+            return false;
+
+        lock (_gate)
+        {
+            _proposals[proposal.Id] = Clone(proposal);
+            foreach (BusinessDiscoveryItemDto item in items)
+                _items.Add(Clone(item));
+        }
+
+        return true;
+    }
+
+    public Task<bool> TryApplyDecisionsAsync(
+        Guid proposalId,
+        int expectedRevision,
+        string newState,
+        IReadOnlyList<BusinessDiscoveryItemDto> items,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            if (!_proposals.TryGetValue(proposalId, out BusinessDiscoveryProposalDto? existing))
+                return Task.FromResult(false);
+            if (existing.Revision != expectedRevision)
+                return Task.FromResult(false);
+            if (!BusinessDiscoveryProposalStates.IsReviewable(existing.State))
+                return Task.FromResult(false);
+
+            existing.State = newState;
+            existing.Revision++;
+            existing.UpdatedUtc = DateTime.UtcNow;
+            _proposals[proposalId] = Clone(existing);
+
+            foreach (BusinessDiscoveryItemDto item in items)
+            {
+                int index = _items.FindIndex(i => i.Id == item.Id && i.ProposalId == proposalId);
+                if (index >= 0)
+                    _items[index] = Clone(item);
+            }
+
+            _jobs.InsertAuditSync(audit);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> TryMarkStaleAsync(
+        Guid proposalId,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            if (!_proposals.TryGetValue(proposalId, out BusinessDiscoveryProposalDto? existing))
+                return Task.FromResult(false);
+            if (existing.Revision != expectedRevision)
+                return Task.FromResult(false);
+
+            existing.State = BusinessDiscoveryProposalStates.Stale;
+            existing.Revision++;
+            existing.UpdatedUtc = DateTime.UtcNow;
+            _proposals[proposalId] = Clone(existing);
+            _jobs.InsertAuditSync(audit);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> TryMarkAppliedAsync(
+        Guid proposalId,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default) =>
+        TryApplyDecisionsAsync(
+            proposalId,
+            expectedRevision,
+            BusinessDiscoveryProposalStates.Applied,
+            ListItemsAsync(proposalId, cancellationToken).GetAwaiter().GetResult(),
+            audit,
+            cancellationToken);
+
+    private static BusinessDiscoveryProposalDto Clone(BusinessDiscoveryProposalDto dto) =>
+        new()
+        {
+            Id = dto.Id,
+            JobId = dto.JobId,
+            ProfileId = dto.ProfileId,
+            State = dto.State,
+            Revision = dto.Revision,
+            SiteRootKey = dto.SiteRootKey,
+            Culture = dto.Culture,
+            ScopesJson = dto.ScopesJson,
+            PromptTemplateVersion = dto.PromptTemplateVersion,
+            ProviderId = dto.ProviderId,
+            ModelId = dto.ModelId,
+            CorrelationId = dto.CorrelationId,
+            CreatedUtc = dto.CreatedUtc,
+            ExpiresUtc = dto.ExpiresUtc,
+            UpdatedUtc = dto.UpdatedUtc,
+        };
+
+    private static BusinessDiscoveryItemDto Clone(BusinessDiscoveryItemDto dto) =>
+        new()
+        {
+            Id = dto.Id,
+            ProposalId = dto.ProposalId,
+            FieldPath = dto.FieldPath,
+            DocumentKind = dto.DocumentKind,
+            OperationType = dto.OperationType,
+            CurrentValue = dto.CurrentValue,
+            ProposedValue = dto.ProposedValue,
+            SourceIdsJson = dto.SourceIdsJson,
+            ItemIdsJson = dto.ItemIdsJson,
+            EvidenceClass = dto.EvidenceClass,
+            Reason = dto.Reason,
+            ValidationStatus = dto.ValidationStatus,
+            ReviewStatus = dto.ReviewStatus,
+            ItemState = dto.ItemState,
+            Decision = dto.Decision,
+            DecidedBy = dto.DecidedBy,
+            DecidedUtc = dto.DecidedUtc,
+            SortOrder = dto.SortOrder,
+        };
+}

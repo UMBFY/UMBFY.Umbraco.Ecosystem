@@ -25,6 +25,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string AiOAuthLifecycleStep = "content-studio-ai-oauth-lifecycle-v1";
     public const string BusinessIntelligenceStep = "content-studio-business-intelligence-v1";
     public const string KnowledgeExtractionStep = "content-studio-knowledge-extraction-v1";
+    public const string BusinessDiscoveryStep = "content-studio-business-discovery-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -43,7 +44,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<ApplyContentStudioAiOAuthSecurity>(AiOAuthSecurityStep)
             .To<ApplyContentStudioAiOAuthLifecycle>(AiOAuthLifecycleStep)
             .To<CreateContentStudioBusinessIntelligenceTables>(BusinessIntelligenceStep)
-            .To<CreateContentStudioKnowledgeExtractionTables>(KnowledgeExtractionStep);
+            .To<CreateContentStudioKnowledgeExtractionTables>(KnowledgeExtractionStep)
+            .To<CreateContentStudioBusinessDiscoveryTables>(BusinessDiscoveryStep);
     }
 }
 
@@ -342,4 +344,27 @@ public sealed class CreateContentStudioKnowledgeExtractionTables : AsyncMigratio
 
     private void AddNotNullColumnSqliteAware(string table, string column, string sqliteDefinition, Action sqlServerAdd)
         => ContentStudioOAuthColumnMigration.AddNotNull(Database, DatabaseType, table, column, sqliteDefinition, sqlServerAdd);
+}
+
+public sealed class CreateContentStudioBusinessDiscoveryTables : AsyncMigrationBase
+{
+    public CreateContentStudioBusinessDiscoveryTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string jobs = ContentStudioPersistenceConstants.JobTableName;
+        if (TableExists(jobs) && !ColumnExists(jobs, "jobContextJson"))
+            AddColumn<GenerationJobDto>(jobs, "jobContextJson");
+
+        if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryProposalTableName))
+            Create.Table<BusinessDiscoveryProposalDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryItemTableName))
+            Create.Table<BusinessDiscoveryItemDto>().Do();
+
+        return Task.CompletedTask;
+    }
 }

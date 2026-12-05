@@ -10,9 +10,10 @@ public static class ContentStudioPersistenceConstants
     /// connection <c>ownerUserKey</c> (M3.8B); <c>7</c> = OAuth refresh lease columns and OIDC transaction metadata;
     /// <c>8</c> = OAuth reauthorization fencing revisions on transactions; <c>9</c> = business profile, site
     /// assignment, culture override, business audit and knowledge-source tables (M3.9.1);
-    /// <c>10</c> = knowledge items, knowledge extraction jobs, and knowledge-source extraction columns (M3.9.3).
+    /// <c>10</c> = knowledge items, knowledge extraction jobs, and knowledge-source extraction columns (M3.9.3);
+    /// <c>11</c> = business discovery proposals/items and generation job context column (M3.9.4).
     /// </summary>
-    public const string SchemaVersion = "10";
+    public const string SchemaVersion = "11";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";
@@ -42,6 +43,20 @@ public static class ContentStudioPersistenceConstants
     public const string KnowledgeSourceTableName = "umbfyContentStudioKnowledgeSource";
     public const string KnowledgeItemTableName = "umbfyContentStudioKnowledgeItem";
     public const string KnowledgeExtractionJobTableName = "umbfyContentStudioKnowledgeExtractionJob";
+    public const string BizDiscoveryProposalTableName = "umbfyContentStudioBizDiscoveryProposal";
+    public const string BizDiscoveryItemTableName = "umbfyContentStudioBizDiscoveryItem";
+
+    /// <summary>Maximum discovery suggestion rows per proposal.</summary>
+    public const int MaxBusinessDiscoveryItems = 64;
+
+    /// <summary>Maximum knowledge source/item ids referenced on one suggestion.</summary>
+    public const int MaxDiscoveryEvidenceIds = 32;
+
+    /// <summary>Maximum reason text on a discovery suggestion.</summary>
+    public const int MaxDiscoveryReasonLength = 2000;
+
+    /// <summary>Maximum field path length on a discovery suggestion.</summary>
+    public const int MaxDiscoveryFieldPathLength = 128;
 
     /// <summary>Maximum plain-text length stored per knowledge item (code-enforced).</summary>
     public const int MaxKnowledgeExtractedTextLength = 20_000;

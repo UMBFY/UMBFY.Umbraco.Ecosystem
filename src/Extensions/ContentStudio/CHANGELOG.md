@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **M3.9.4:** AI-assisted business discovery backend — structured suggestions from authorized knowledge
+  sources into separate `BizDiscoveryProposal` / `BizDiscoveryItem` tables (not content proposals). Generation
+  jobs with `jobType=business-discovery`, bounded `jobContextJson`, `DispatchingGenerationJobExecutor`, consent
+  category `business-knowledge-text`, Management API under `…/business-profiles/{profileId}/discovery`, schema `11`
+  (`content-studio-business-discovery-v1`). Package `0.3.17`. No M3.9.5 context builder; no Umbraco.AI.
 - **M3.9.3:** Deterministic website knowledge extraction — permission-aware plain-text extraction from registered
   content knowledge sources into `KnowledgeItem` rows (ShortText / LongText / RichText / MultiUrlPicker / BlockGrid /
   BlockList). Lease-based `KnowledgeExtractionJob` worker (separate from AI generation jobs). Discover / preflight /

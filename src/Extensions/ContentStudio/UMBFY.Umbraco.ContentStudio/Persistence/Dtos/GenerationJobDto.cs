@@ -62,6 +62,14 @@ public sealed class GenerationJobDto
     [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
     public string BriefText { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Bounded structured request metadata (profile, sources, scopes, fingerprints). Never prompts or provider output.
+    /// Empty string when absent (sentinel; never NULL).
+    /// </summary>
+    [Column("jobContextJson")]
+    [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
+    public string JobContextJson { get; set; } = string.Empty;
+
     [Column("requestedByPrincipalKey")]
     [Index(IndexTypes.NonClustered, Name = "IX_umbfyCSJob_principal", ForColumns = "requestedByPrincipalKey,createdUtc")]
     public Guid RequestedByPrincipalKey { get; set; }

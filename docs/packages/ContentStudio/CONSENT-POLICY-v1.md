@@ -45,6 +45,7 @@ is sent in M3.2.2.
 | `brief-text` | Briefs and instructions entered by editors |
 | `semantic-guidance` | Content Studio semantic guidance text |
 | `media-alt-text-and-filenames` | Existing media alternative text and file names |
+| `business-knowledge-text` | Business profile knowledge and website-extracted text |
 
 ## Never sent
 
