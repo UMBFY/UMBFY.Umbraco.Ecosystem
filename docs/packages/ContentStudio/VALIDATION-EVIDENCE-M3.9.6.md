@@ -1,6 +1,6 @@
 # Content Studio — M3.9.6 validation evidence
 
-> Captured **2026-12-05 19:55 IST (Asia/Calcutta)** on `feature/content-studio-m3-9-6-real-ai-pilot-3f00` against a disposable
+> Captured **2026-12-05 20:00 IST (Asia/Calcutta)** on `feature/content-studio-m3-9-6-real-ai-pilot-3f00` against a disposable
 > Umbraco **18** pilot host with Starter Kit Scenario A/B content and **`PilotFakeAiProvider`**
 > (`CONTENT_STUDIO_PILOT_FAKE_AI=1`). **No** calls to `api.openai.com`. **No** secrets in git.
 > Package **0.3.20** / schema **13**.
@@ -28,12 +28,12 @@ Owner kit: [M3.9.6-REAL-AI-PILOT.md](M3.9.6-REAL-AI-PILOT.md) · Rubric: [EVALUA
 
 | Check | Result | Counts / artifact |
 | --- | --- | --- |
-| ContentStudio.Tests (18, Release, `SkipClientBuild=true`) | **PASS** | **662** passed → `/tmp/cs-m396-tests/cs18-m396.trx` |
-| ContentStudio.Tests (17 channel build) | **PASS** | **662** passed → `/tmp/cs-m396-tests/cs17-m396.trx` |
+| ContentStudio.Tests (18, Release, `SkipClientBuild=true`) | **PASS** | **667** passed → `/tmp/cs-m396-tests/cs18-m396.trx` |
+| ContentStudio.Tests (17 channel build) | **PASS** | **667** passed → `/tmp/cs-m396-tests/cs17-m396.trx` |
 | AI.OpenAI.Tests | **PASS** | **18** passed → `/tmp/cs-m396-tests/openai-m396.trx` |
 | NuGet pack ContentStudio 0.3.20 | **PASS** | `/tmp/cs-m396-nupkgs/UMBFY.Umbraco.ContentStudio.0.3.20.nupkg` |
-| DraftWriter culture normalize + complete-value merge unit tests | **PASS** | invariant/variant/segmented + unrelated SEO/nav/heading/rich-text/blocks/other-culture merge |
-| Block Grid culture/segment isolation unit tests | **PASS** | multilingual `values[]` + segment request filtering |
+| DraftWriter culture normalize + variance key normalize + merge unit tests | **PASS** | invariant docs with culture-coded patches; invariant props on culture-variant docs; dedupe; preservation |
+| Block Grid culture/segment isolation unit tests | **PASS** | `PropertyCapability.Variations`-aware; culture-variant props skip invariant entries; invariant props ignore culture-coded entries |
 | Real OpenAI BYOK smoke | **NOT RUN** | Owner remaining ([OPENAI-OWNER-SMOKE-M3.7.md](OPENAI-OWNER-SMOKE-M3.7.md)) |
 
 ## B. Unpaid SEO E2E (fake AI)
@@ -91,7 +91,8 @@ Screenshots under [media/m396/](media/m396/).
 | Block Grid Umbraco 15+ `values` array + rich-text `{markup}` unwrap | ContentStudio core | Real nested Block Grid knowledge items |
 | Partial revert re-asserts conflicted live values | ContentStudio core | Prevent PartialSuccess from clearing human edits |
 | Draft writer complete-value merge before ContentEditingService update | ContentStudio core | Properties list is authoritative; preserve unrelated fields |
-| Block Grid `values[]` culture/segment isolation + reader variance-aware reads | ContentStudio core | No cross-language/segment leakage |
+| Property variance key normalize + dedupe before merge/update | ContentStudio core | Culture-coded patches on invariant props/docs do not create duplicate authoritative rows |
+| Block Grid `values[]` culture/segment isolation via `PropertyCapability.Variations` | ContentStudio core | No dual invariant+culture extract; no cross-language/segment leakage |
 | BI E2E populate + mandatory `itemCount>0` / exact Successful revert / conflict PartialSuccess / preservation | Scripts | Honest evidence |
 | Windows orchestrator auto-wires `seed-summary.json` GUIDs; refuses non-disposable seed | Scripts | Combined `-SeedKits -SeedRestrictedEditor` without manual GUID copy |
 

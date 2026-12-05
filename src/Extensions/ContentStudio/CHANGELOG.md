@@ -20,9 +20,13 @@
 - **Draft writer complete-value merge:** `UmbracoContentStudioDraftWriter` merges live property values (and culture
   variant names) before `IContentEditingService.UpdateAsync`, because that API treats `Properties` as authoritative.
   Apply/revert patches therefore preserve unrelated SEO/nav/heading/rich-text/Block Grid/other-culture fields.
-- **Block Grid culture/segment isolation:** `BlockKnowledgePropertyExtractor` skips unrelated `values[]` culture and
-  segment entries. `UmbracoGenerationContentReader` reads invariant vs culture-variant properties according to
-  `PropertyType.Variations` (no cross-language fallback).
+- **Property variance key normalization:** Incoming culture/segment codes are cleared when the property (or document)
+  does not vary by that dimension, then merged/deduplicated so `ContentUpdateModel.Properties` never carries duplicate
+  alias/culture/segment rows (invariant docs with culture-coded patches; invariant props on culture-variant docs).
+- **Block Grid culture/segment isolation:** `BlockKnowledgePropertyExtractor` uses `PropertyCapability.Variations`
+  so culture-variant nested properties never emit both invariant and culture-coded values, and invariant nested
+  properties ignore culture-coded `values[]` entries. `UmbracoGenerationContentReader` reads by `PropertyType.Variations`
+  (no cross-language fallback).
 
 - **M3.9.5 business-aware generation (context intelligence):** Optional `includeBusinessContext` on generation jobs
   with Active site-assigned business profiles and `business-knowledge-text` consent. Deterministic knowledge selection,

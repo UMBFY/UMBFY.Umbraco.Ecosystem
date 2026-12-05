@@ -228,4 +228,180 @@ public sealed class UmbracoContentStudioDraftWriterTests
         Assert.Equal("Nav", merged.Properties!.Single(p => p.Alias == "navigationTitle").Value);
         Assert.Contains("contentData", merged.Properties!.Single(p => p.Alias == "blocks").Value?.ToString());
     }
+
+    [Fact]
+    public void MergePatch_InvariantDocument_CultureCodedPatch_CollapsesToInvariantKeys()
+    {
+        var patch = new ContentUpdateModel
+        {
+            Properties =
+            [
+                new PropertyValueModel { Alias = "metaTitle", Value = "Applied", Culture = "en-US" },
+                new PropertyValueModel { Alias = "metaDescription", Value = "Applied desc", Culture = "en-US", Segment = "amp" },
+            ],
+        };
+
+        var existing = new List<(string Alias, string? Culture, string? Segment, object? Value)>
+        {
+            ("metaTitle", null, null, "Original"),
+            ("metaDescription", null, null, "Original desc"),
+            ("navigationTitle", null, null, "Nav stays"),
+        };
+
+        var variances = new Dictionary<string, UmbracoContentStudioDraftWriter.PropertyVariance>(
+            StringComparer.OrdinalIgnoreCase)
+        {
+            ["metaTitle"] = new(VariesByCulture: false, VariesBySegment: false),
+            ["metaDescription"] = new(VariesByCulture: false, VariesBySegment: false),
+            ["navigationTitle"] = new(VariesByCulture: false, VariesBySegment: false),
+        };
+
+        ContentUpdateModel merged = UmbracoContentStudioDraftWriter.MergePatchWithExisting(
+            patch,
+            existing,
+            variesByCulture: false,
+            propertyVariances: variances);
+
+        Assert.Equal(3, merged.Properties!.Count());
+        Assert.All(merged.Properties!, p => Assert.Null(p.Culture));
+        Assert.All(merged.Properties!, p => Assert.Null(p.Segment));
+        Assert.Equal("Applied", merged.Properties!.Single(p => p.Alias == "metaTitle").Value);
+        Assert.Equal("Applied desc", merged.Properties!.Single(p => p.Alias == "metaDescription").Value);
+        Assert.Equal("Nav stays", merged.Properties!.Single(p => p.Alias == "navigationTitle").Value);
+        Assert.Equal(
+            merged.Properties!.Count(),
+            merged.Properties!
+                .Select(p => (p.Alias, p.Culture, p.Segment))
+                .Distinct(new AliasCultureSegmentComparer())
+                .Count());
+    }
+
+    [Fact]
+    public void MergePatch_CultureVariantDocument_InvariantProperty_ClearsCultureOnPatch()
+    {
+        var patch = new ContentUpdateModel
+        {
+            Properties =
+            [
+                new PropertyValueModel { Alias = "metaTitle", Value = "SEO applied", Culture = "en-US" },
+                new PropertyValueModel { Alias = "title", Value = "US title applied", Culture = "en-US" },
+            ],
+        };
+
+        var existing = new List<(string Alias, string? Culture, string? Segment, object? Value)>
+        {
+            ("metaTitle", null, null, "SEO original"),
+            ("title", "en-US", null, "US original"),
+            ("title", "en-GB", null, "GB stays"),
+            ("navigationTitle", null, null, "Nav stays"),
+        };
+
+        var variances = new Dictionary<string, UmbracoContentStudioDraftWriter.PropertyVariance>(
+            StringComparer.OrdinalIgnoreCase)
+        {
+            ["metaTitle"] = new(VariesByCulture: false, VariesBySegment: false),
+            ["title"] = new(VariesByCulture: true, VariesBySegment: false),
+            ["navigationTitle"] = new(VariesByCulture: false, VariesBySegment: false),
+        };
+
+        ContentUpdateModel merged = UmbracoContentStudioDraftWriter.MergePatchWithExisting(
+            patch,
+            existing,
+            liveVariants: [("en-US", "US"), ("en-GB", "GB")],
+            variesByCulture: true,
+            propertyVariances: variances);
+
+        Assert.Null(merged.Properties!.Single(p => p.Alias == "metaTitle").Culture);
+        Assert.Equal("SEO applied", merged.Properties!.Single(p => p.Alias == "metaTitle").Value);
+        Assert.Equal("US title applied", merged.Properties!.Single(p => p.Alias == "title" && p.Culture == "en-US").Value);
+        Assert.Equal("GB stays", merged.Properties!.Single(p => p.Alias == "title" && p.Culture == "en-GB").Value);
+        Assert.Equal("Nav stays", merged.Properties!.Single(p => p.Alias == "navigationTitle").Value);
+        Assert.DoesNotContain(
+            merged.Properties!,
+            p => p.Alias == "metaTitle" && p.Culture == "en-US");
+        Assert.Equal(
+            merged.Properties!.Count(),
+            merged.Properties!
+                .Select(p => (p.Alias, p.Culture, p.Segment))
+                .Distinct(new AliasCultureSegmentComparer())
+                .Count());
+    }
+
+    [Fact]
+    public void Normalize_InvariantDocument_DedupesCultureCodedDuplicates()
+    {
+        var model = new ContentUpdateModel
+        {
+            Properties =
+            [
+                new PropertyValueModel { Alias = "metaTitle", Value = "First", Culture = "en-US" },
+                new PropertyValueModel { Alias = "metaTitle", Value = "Second", Culture = null },
+                new PropertyValueModel { Alias = "metaTitle", Value = "Third", Culture = "en-GB" },
+            ],
+        };
+
+        ContentUpdateModel prepared = UmbracoContentStudioDraftWriter.NormalizeForContentType(
+            model,
+            variesByCulture: false,
+            documentName: "Doc",
+            resolveVariantName: _ => "Doc");
+
+        Assert.Single(prepared.Properties!);
+        Assert.Null(prepared.Properties!.Single().Culture);
+        Assert.Equal("Third", prepared.Properties!.Single().Value);
+    }
+
+    [Fact]
+    public void Normalize_CultureVariant_InvariantProperty_ClearsCulture()
+    {
+        var variances = new Dictionary<string, UmbracoContentStudioDraftWriter.PropertyVariance>(
+            StringComparer.OrdinalIgnoreCase)
+        {
+            ["metaTitle"] = new(VariesByCulture: false, VariesBySegment: false),
+            ["title"] = new(VariesByCulture: true, VariesBySegment: false),
+        };
+
+        var model = new ContentUpdateModel
+        {
+            Properties =
+            [
+                new PropertyValueModel { Alias = "metaTitle", Value = "SEO", Culture = "en-US" },
+                new PropertyValueModel { Alias = "title", Value = "Hello", Culture = "en-US" },
+            ],
+            Variants =
+            [
+                new VariantModel { Culture = "en-US", Name = "Keep" },
+            ],
+        };
+
+        ContentUpdateModel prepared = UmbracoContentStudioDraftWriter.NormalizeForContentType(
+            model,
+            variesByCulture: true,
+            documentName: "Home",
+            resolveVariantName: _ => "Home",
+            propertyVariances: variances);
+
+        Assert.Null(prepared.Properties!.Single(p => p.Alias == "metaTitle").Culture);
+        Assert.Equal("en-US", prepared.Properties!.Single(p => p.Alias == "title").Culture);
+        Assert.Same(model.Variants, prepared.Variants);
+    }
+
+    private sealed class AliasCultureSegmentComparer : IEqualityComparer<(string Alias, string? Culture, string? Segment)>
+    {
+        public bool Equals(
+            (string Alias, string? Culture, string? Segment) x,
+            (string Alias, string? Culture, string? Segment) y) =>
+            string.Equals(x.Alias, y.Alias, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.Culture, y.Culture, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.Segment, y.Segment, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((string Alias, string? Culture, string? Segment) obj)
+        {
+            var hash = new HashCode();
+            hash.Add(obj.Alias, StringComparer.OrdinalIgnoreCase);
+            hash.Add(obj.Culture, StringComparer.OrdinalIgnoreCase);
+            hash.Add(obj.Segment, StringComparer.OrdinalIgnoreCase);
+            return hash.ToHashCode();
+        }
+    }
 }

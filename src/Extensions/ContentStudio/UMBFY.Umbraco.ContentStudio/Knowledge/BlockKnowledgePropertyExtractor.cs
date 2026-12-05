@@ -364,10 +364,10 @@ public sealed class BlockKnowledgePropertyExtractor : IKnowledgePropertyExtracto
         };
 
     /// <summary>
-    /// Culture/segment isolation for Umbraco <c>values[]</c> entries.
-    /// Culture-specific entries must match the extraction culture; invariant entries are included
-    /// when the nested property does not vary by culture (or variance is unknown).
-    /// Non-default segments are skipped unless the extraction context requests that segment.
+    /// Culture/segment isolation for Umbraco <c>values[]</c> entries using
+    /// <see cref="PropertyCapability.Variations"/> when available.
+    /// Culture-variant properties never contribute both an invariant and a culture-specific value
+    /// for the same extraction. Non-default segments are skipped unless requested.
     /// </summary>
     internal static bool IncludeValuesEntry(
         string? entryCulture,
@@ -380,21 +380,82 @@ public sealed class BlockKnowledgePropertyExtractor : IKnowledgePropertyExtracto
         string? culture = string.IsNullOrWhiteSpace(entryCulture) ? null : entryCulture.Trim();
         string? segment = string.IsNullOrWhiteSpace(entrySegment) ? null : entrySegment.Trim();
 
-        if (!string.Equals(segment, requestSegment, StringComparison.OrdinalIgnoreCase))
-            return false;
+        bool? variesByCulture = CapabilityVariesByCulture(capability);
+        bool? variesBySegment = CapabilityVariesBySegment(capability);
 
-        if (culture is null)
+        if (variesBySegment is true)
         {
-            // Invariant-coded value is appropriate for any extraction culture (shared nested fields).
-            _ = capability; // variance metadata reserved for future editor-specific rules
-            return true;
+            if (!string.Equals(segment, requestSegment, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+        else if (variesBySegment is false)
+        {
+            // Invariant-for-segment properties only contribute the default (null) segment entry.
+            if (segment is not null)
+                return false;
+            if (requestSegment is not null)
+                return false;
+        }
+        else if (!string.Equals(segment, requestSegment, StringComparison.OrdinalIgnoreCase))
+        {
+            // Unknown variance: keep prior segment isolation (exact match including both-null).
+            return false;
         }
 
-        // Culture-specific entry: never leak into a different language (or invariant-only extraction).
+        if (variesByCulture is true)
+        {
+            // Culture-variant property: never take the invariant-coded entry for a culture request.
+            if (culture is null)
+                return false;
+            if (requestCulture is null)
+                return false;
+            return string.Equals(culture, requestCulture, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (variesByCulture is false)
+        {
+            // Invariant property: only the invariant-coded entry is valid.
+            return culture is null;
+        }
+
+        // Unknown variance: include invariant entries; culture-specific only when cultures match.
+        if (culture is null)
+            return true;
+
         if (requestCulture is null)
             return false;
 
         return string.Equals(culture, requestCulture, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool? CapabilityVariesByCulture(PropertyCapability? capability)
+    {
+        if (capability?.Variations is null)
+            return null;
+
+        string variations = capability.Variations.Trim();
+        if (variations.Length == 0)
+            return null;
+
+        if (string.Equals(variations, "Nothing", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return variations.Contains("Culture", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool? CapabilityVariesBySegment(PropertyCapability? capability)
+    {
+        if (capability?.Variations is null)
+            return null;
+
+        string variations = capability.Variations.Trim();
+        if (variations.Length == 0)
+            return null;
+
+        if (string.Equals(variations, "Nothing", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return variations.Contains("Segment", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? ReadOptionalString(JsonElement element, string name)

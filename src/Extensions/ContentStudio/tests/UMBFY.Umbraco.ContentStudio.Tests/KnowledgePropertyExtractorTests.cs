@@ -235,11 +235,49 @@ public sealed class KnowledgePropertyExtractorTests
             });
 
         IReadOnlyList<KnowledgeExtractedFragment> result = extractor.Extract(ctx);
-        Assert.Contains(result, f => f.Text == "Invariant title");
+        // Culture-variant properties must not contribute both invariant and culture-coded values.
+        Assert.DoesNotContain(result, f => f.Text == "Invariant title");
         Assert.Contains(result, f => f.Text == "English title");
         Assert.Contains(result, f => f.Text == "English body");
         Assert.DoesNotContain(result, f => f.Text.Contains("Dansk", StringComparison.Ordinal));
         Assert.DoesNotContain(result, f => f.Text.Contains("AMP", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BlockGrid_ValuesArray_InvariantProperty_IgnoresCultureCodedEntries()
+    {
+        var extractor = new BlockKnowledgePropertyExtractor();
+        Guid elementKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        Guid elementTypeKey = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        string json = $$"""
+            {
+              "contentData": [
+                {
+                  "contentTypeKey": "{{elementTypeKey:D}}",
+                  "key": "{{elementKey:D}}",
+                  "values": [
+                    { "alias": "eyebrow", "culture": null, "segment": null, "value": "Shared eyebrow" },
+                    { "alias": "eyebrow", "culture": "en-US", "segment": null, "value": "Should not extract" },
+                    { "alias": "eyebrow", "culture": "da-DK", "segment": null, "value": "Skal ikke" }
+                  ]
+                }
+              ]
+            }
+            """;
+
+        var ctx = Context(
+            PropertyEditorKind.BlockGrid,
+            json,
+            culture: "en-US",
+            resolve: (typeKey, alias) =>
+                typeKey == elementTypeKey && alias == "eyebrow"
+                    ? Cap("eyebrow", PropertyEditorKind.ShortText, variations: "Nothing")
+                    : null);
+
+        IReadOnlyList<KnowledgeExtractedFragment> result = extractor.Extract(ctx);
+        Assert.Contains(result, f => f.Text == "Shared eyebrow");
+        Assert.DoesNotContain(result, f => f.Text == "Should not extract");
+        Assert.DoesNotContain(result, f => f.Text == "Skal ikke");
     }
 
     [Fact]

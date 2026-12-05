@@ -66,6 +66,11 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
     }
 
     /// <summary>
+    /// Per-property culture/segment variance used to normalize patch keys before merge.
+    /// </summary>
+    internal readonly record struct PropertyVariance(bool VariesByCulture, bool VariesBySegment);
+
+    /// <summary>
     /// Merges a partial patch onto the live draft property set so ContentEditingService does not
     /// clear omitted aliases/cultures/segments.
     /// </summary>
@@ -76,9 +81,15 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
         if (content is null)
             return patch;
 
+        bool variesByCulture = content.ContentType.Variations.HasFlag(ContentVariation.Culture);
+        var propertyVariances = new Dictionary<string, PropertyVariance>(StringComparer.OrdinalIgnoreCase);
         var existing = new List<(string Alias, string? Culture, string? Segment, object? Value)>();
         foreach (IProperty property in content.Properties)
         {
+            propertyVariances[property.Alias] = new PropertyVariance(
+                property.PropertyType.Variations.HasFlag(ContentVariation.Culture),
+                property.PropertyType.Variations.HasFlag(ContentVariation.Segment));
+
             foreach (IPropertyValue value in property.Values)
             {
                 string? culture = NullIfEmpty(value.Culture);
@@ -88,21 +99,23 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
             }
         }
 
-        bool variesByCulture = content.ContentType.Variations.HasFlag(ContentVariation.Culture);
         IReadOnlyList<(string? Culture, string Name)> liveVariants = CaptureLiveVariants(content, variesByCulture);
 
-        return MergePatchWithExisting(patch, existing, liveVariants, variesByCulture);
+        return MergePatchWithExisting(patch, existing, liveVariants, variesByCulture, propertyVariances);
     }
 
     /// <summary>
     /// Pure merge used by <see cref="MergeWithLiveContent"/> and unit tests.
-    /// Patch entries win over existing values for the same alias/culture/segment key.
+    /// Patch entries win over existing values for the same alias/culture/segment key after variance
+    /// normalization. The resulting <see cref="ContentEditingModelBase.Properties"/> list has unique
+    /// alias/culture/segment combinations.
     /// </summary>
     internal static ContentUpdateModel MergePatchWithExisting(
         ContentUpdateModel patch,
         IEnumerable<(string Alias, string? Culture, string? Segment, object? Value)> existingValues,
         IReadOnlyList<(string? Culture, string Name)>? liveVariants = null,
-        bool variesByCulture = false)
+        bool variesByCulture = false,
+        IReadOnlyDictionary<string, PropertyVariance>? propertyVariances = null)
     {
         ArgumentNullException.ThrowIfNull(patch);
         ArgumentNullException.ThrowIfNull(existingValues);
@@ -115,8 +128,12 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
             if (string.IsNullOrWhiteSpace(alias))
                 continue;
 
-            string? cultureKey = NullIfEmpty(culture);
-            string? segmentKey = NullIfEmpty(segment);
+            (string? cultureKey, string? segmentKey) = NormalizePropertyKeys(
+                alias,
+                culture,
+                segment,
+                variesByCulture,
+                propertyVariances);
             merged[(alias, cultureKey, segmentKey)] = new PropertyValueModel
             {
                 Alias = alias,
@@ -131,8 +148,12 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
             if (string.IsNullOrWhiteSpace(property.Alias))
                 continue;
 
-            string? cultureKey = NullIfEmpty(property.Culture);
-            string? segmentKey = NullIfEmpty(property.Segment);
+            (string? cultureKey, string? segmentKey) = NormalizePropertyKeys(
+                property.Alias,
+                property.Culture,
+                property.Segment,
+                variesByCulture,
+                propertyVariances);
             merged[(property.Alias, cultureKey, segmentKey)] = new PropertyValueModel
             {
                 Alias = property.Alias,
@@ -150,6 +171,36 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
         }
 
         return patch;
+    }
+
+    /// <summary>
+    /// Clears culture/segment codes that the property (or document) does not vary by so patch keys
+    /// collide with live invariant values instead of creating duplicate authoritative entries.
+    /// </summary>
+    internal static (string? Culture, string? Segment) NormalizePropertyKeys(
+        string alias,
+        string? culture,
+        string? segment,
+        bool documentVariesByCulture,
+        IReadOnlyDictionary<string, PropertyVariance>? propertyVariances)
+    {
+        string? cultureKey = NullIfEmpty(culture);
+        string? segmentKey = NullIfEmpty(segment);
+
+        PropertyVariance? variance = null;
+        if (propertyVariances is not null
+            && propertyVariances.TryGetValue(alias, out PropertyVariance resolved))
+        {
+            variance = resolved;
+        }
+
+        if (!documentVariesByCulture || variance is { VariesByCulture: false })
+            cultureKey = null;
+
+        if (variance is { VariesBySegment: false })
+            segmentKey = null;
+
+        return (cultureKey, segmentKey);
     }
 
     private static IReadOnlyList<VariantModel> MergeVariants(
@@ -226,42 +277,69 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
         if (string.IsNullOrWhiteSpace(documentName))
             documentName = content.ContentType.Name ?? content.ContentType.Alias;
 
+        var propertyVariances = new Dictionary<string, PropertyVariance>(StringComparer.OrdinalIgnoreCase);
+        foreach (IProperty property in content.Properties)
+        {
+            propertyVariances[property.Alias] = new PropertyVariance(
+                property.PropertyType.Variations.HasFlag(ContentVariation.Culture),
+                property.PropertyType.Variations.HasFlag(ContentVariation.Segment));
+        }
+
         return NormalizeForContentType(
             updateModel,
             variesByCulture,
             documentName,
-            culture => culture is null ? documentName : content.GetCultureName(culture) ?? documentName);
+            culture => culture is null ? documentName : content.GetCultureName(culture) ?? documentName,
+            propertyVariances);
     }
 
     /// <summary>
     /// Pure culture/variant normalization used by <see cref="EnsureRequiredVariants"/>. Exposed for unit tests.
+    /// Normalizes property culture/segment keys by document and property variance, then deduplicates.
     /// </summary>
     internal static ContentUpdateModel NormalizeForContentType(
         ContentUpdateModel updateModel,
         bool variesByCulture,
         string documentName,
-        Func<string?, string> resolveVariantName)
+        Func<string?, string> resolveVariantName,
+        IReadOnlyDictionary<string, PropertyVariance>? propertyVariances = null)
     {
         ArgumentNullException.ThrowIfNull(updateModel);
         ArgumentNullException.ThrowIfNull(resolveVariantName);
 
-        if (!variesByCulture)
+        if (updateModel.Properties is not null)
         {
-            // Invariant documents: strip culture from properties and force a single invariant variant.
-            // Pre-set Variants with a culture code also cause ContentTypeCultureVarianceMismatch.
-            if (updateModel.Properties is not null)
+            var deduped = new Dictionary<(string Alias, string? Culture, string? Segment), PropertyValueModel>(
+                PropertyKeyComparer.Instance);
+
+            foreach (PropertyValueModel property in updateModel.Properties)
             {
-                updateModel.Properties = updateModel.Properties
-                    .Select(p => new PropertyValueModel
-                    {
-                        Alias = p.Alias,
-                        Value = p.Value,
-                        Culture = null,
-                        Segment = string.IsNullOrWhiteSpace(p.Segment) ? null : p.Segment,
-                    })
-                    .ToArray();
+                if (string.IsNullOrWhiteSpace(property.Alias))
+                    continue;
+
+                (string? cultureKey, string? segmentKey) = NormalizePropertyKeys(
+                    property.Alias,
+                    property.Culture,
+                    property.Segment,
+                    variesByCulture,
+                    propertyVariances);
+
+                deduped[(property.Alias, cultureKey, segmentKey)] = new PropertyValueModel
+                {
+                    Alias = property.Alias,
+                    Value = property.Value,
+                    Culture = cultureKey,
+                    Segment = segmentKey,
+                };
             }
 
+            updateModel.Properties = deduped.Values.ToArray();
+        }
+
+        if (!variesByCulture)
+        {
+            // Invariant documents: force a single invariant variant.
+            // Pre-set Variants with a culture code also cause ContentTypeCultureVarianceMismatch.
             string invariantName = resolveVariantName(null);
             if (string.IsNullOrWhiteSpace(invariantName))
                 invariantName = documentName;

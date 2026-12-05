@@ -11,28 +11,28 @@
     "connectionId": "09ef9e72-073f-49b5-ab85-f5d8c36c8e85",
     "consentId": "5987bc9c-6165-4e6d-9769-5d8b62157e94",
     "profileAId": "3eac7c18-df59-4506-8bf0-6504b4b16583",
-    "cultureOverrideRevision": 20,
+    "cultureOverrideRevision": 22,
     "profileBId": "20d4d7e3-9087-4406-a267-e69408b0a2ca",
     "manualKnowledgeBId": "d1ba7a5e-5099-4600-96a8-6f0482e26945",
     "knowledgeSourceAId": "2bc4e642-4510-4163-8990-3c466be6f8c1",
     "manualKnowledgeAId": "06818cd6-7081-4565-a8fd-f13c5f7e8904",
     "excludedDocKey": "9553d3cf-ce4d-4821-aecc-dbaa039d8941",
     "manualExcludedKnowledgeId": "bb636b98-6c58-4b7c-bc73-8285d9dbc705",
-    "extractionJobId": "f84856d8-70e2-4d02-848b-2f3ef897d8be",
-    "discoveryJobId": "89f4aabc-7070-47ac-9b75-66d20993af13",
-    "discoveryProposalId": "e1b5c8d8-d26d-4add-ac8b-83871cafc39b",
-    "proposalBId": "7a48e6e0-fa52-48b9-9a29-298f00463ff2",
-    "proposalCId": "8a23a516-ae42-431e-85ea-1b164c4a0722",
-    "applyCId": "52fbfc4f-08fe-4d0a-beff-355772e2a7ff",
-    "revertCId": "f41157d0-1129-42f3-801d-15473b1f225f",
-    "applyConflictId": "750219a2-4cc6-45de-bba1-4304e34f7d44"
+    "extractionJobId": "94fd24ea-2a20-4d0e-a404-592806003b9b",
+    "discoveryJobId": "6cd646d9-8c60-478e-97e3-2cc5b1ec395c",
+    "discoveryProposalId": "23666277-0983-40fa-9e16-ff71ac40ac56",
+    "proposalBId": "a05d183a-72cd-426d-a5b4-8c9af689d448",
+    "proposalCId": "cfa849c5-3e21-4bc0-88c2-7a067730d081",
+    "applyCId": "8e7daf51-d72d-4329-9117-11336b32fcad",
+    "revertCId": "cccd73c3-a78b-48cc-970c-59e906f38e89",
+    "applyConflictId": "b782c08a-0f38-4b45-9e6f-a6e3410ae322"
   },
   "metrics": {
     "aiRequestCount": 4,
-    "extractionDurationMs": 4539,
-    "discoveryDurationMs": 4069,
+    "extractionDurationMs": 4544,
+    "discoveryDurationMs": 4066,
     "contextPreflightMs": 86,
-    "generationCDurationMs": 4542
+    "generationCDurationMs": 3039
   },
   "assertions": [
     {
@@ -122,13 +122,13 @@
     {
       "name": "knowledge-extraction-completed",
       "status": "PASS",
-      "note": "state=Completed durationMs=4539",
+      "note": "state=Completed durationMs=4544",
       "mandatory": true
     },
     {
       "name": "knowledge-source-processed",
       "status": "PASS",
-      "note": "status=PartiallyExtracted itemCount=4 extractedUtc=2026-12-05T14:02:55.1748304",
+      "note": "status=PartiallyExtracted itemCount=4 extractedUtc=2026-12-05T14:25:26.6316811",
       "mandatory": true
     },
     {
@@ -164,7 +164,7 @@
     {
       "name": "discovery-job-completed",
       "status": "PASS",
-      "note": "state=Completed proposalId=e1b5c8d8-d26d-4add-ac8b-83871cafc39b durationMs=4069",
+      "note": "state=Completed proposalId=23666277-0983-40fa-9e16-ff71ac40ac56 durationMs=4066",
       "mandatory": true
     },
     {
@@ -206,7 +206,7 @@
     {
       "name": "discovery-apply-accepted",
       "status": "PASS",
-      "note": "status=200 {\"id\":\"e1b5c8d8-d26d-4add-ac8b-83871cafc39b\",\"jobId\":\"89f4aabc-7070-47ac-9b75-66d20993af13\",\"profileId\":\"3eac7c18-df59-4506-8bf0-6504b4b16583\",\"state\":\"Applied\",\"revision\":4,\"siteRootKey\":\"3c889696-ddab-44f8-a9e5-4e34facf665a\",\"culture\":\"en-US\",\"applyTarget\":\"culture\",\"applyTargetCulture\":\"en-US\",\"scopes\":[\"company\",\"brand-identity\",\"seo-context\",\"contact\"],\"suggestions\":[{\"id\":\"b90f6e27-1248-4a54",
+      "note": "status=200 {\"id\":\"23666277-0983-40fa-9e16-ff71ac40ac56\",\"jobId\":\"6cd646d9-8c60-478e-97e3-2cc5b1ec395c\",\"profileId\":\"3eac7c18-df59-4506-8bf0-6504b4b16583\",\"state\":\"Applied\",\"revision\":4,\"siteRootKey\":\"3c889696-ddab-44f8-a9e5-4e34facf665a\",\"culture\":\"en-US\",\"applyTarget\":\"culture\",\"applyTargetCulture\":\"en-US\",\"scopes\":[\"company\",\"brand-identity\",\"seo-context\",\"contact\"],\"suggestions\":[{\"id\":\"897a3ea7-5b76-4b51",
       "mandatory": true
     },
     {
@@ -332,7 +332,7 @@
     {
       "name": "apply-c-to-draft",
       "status": "PASS",
-      "note": "status=200 outcome=Successful failure=null: {\"applyId\":\"52fbfc4f-08fe-4d0a-beff-355772e2a7ff\",\"kind\":\"Apply\",\"outcome\":\"Successful\",\"proposalId\":\"8a23a516-ae42-431e-85ea-1b164c4a0722\",\"proposalRevision\":3,\"contentKey\":\"c035745c-ca60-4507-9c8a-8a7e7fcb6268\",\"culture\":\"\",\"beforeContentVersionId\":\"70\",\"afterContentVersionId\":\"70\",\"bookkeepingInc",
+      "note": "status=200 outcome=Successful failure=null: {\"applyId\":\"8e7daf51-d72d-4329-9117-11336b32fcad\",\"kind\":\"Apply\",\"outcome\":\"Successful\",\"proposalId\":\"cfa849c5-3e21-4bc0-88c2-7a067730d081\",\"proposalRevision\":3,\"contentKey\":\"c035745c-ca60-4507-9c8a-8a7e7fcb6268\",\"culture\":\"\",\"beforeContentVersionId\":\"70\",\"afterContentVersionId\":\"70\",\"bookkeepingInc",
       "mandatory": true
     },
     {
@@ -440,7 +440,7 @@
     {
       "name": "conflict-metaTitle-keeps-human-edit",
       "status": "PASS",
-      "note": "got=Human native edit after apply 1796479396702",
+      "note": "got=Human native edit after apply 1796480747772",
       "mandatory": true
     },
     {
@@ -740,7 +740,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "state=Completed durationMs=4539"
+      "note": "state=Completed durationMs=4544"
     },
     {
       "step": 28,
@@ -748,7 +748,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "status=PartiallyExtracted itemCount=4 extractedUtc=2026-12-05T14:02:55.1748304"
+      "note": "status=PartiallyExtracted itemCount=4 extractedUtc=2026-12-05T14:25:26.6316811"
     },
     {
       "step": 29,
@@ -756,7 +756,7 @@
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
-      "note": "state=Completed sourceStatus=PartiallyExtracted itemCount=4 durationMs=4539",
+      "note": "state=Completed sourceStatus=PartiallyExtracted itemCount=4 durationMs=4544",
       "screenshot": "28-m396-knowledge-extraction.png"
     },
     {
@@ -813,7 +813,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "state=Completed proposalId=e1b5c8d8-d26d-4add-ac8b-83871cafc39b durationMs=4069"
+      "note": "state=Completed proposalId=23666277-0983-40fa-9e16-ff71ac40ac56 durationMs=4066"
     },
     {
       "step": 37,
@@ -821,7 +821,7 @@
       "status": "PASS",
       "kind": "ui",
       "mandatory": true,
-      "note": "proposalId=e1b5c8d8-d26d-4add-ac8b-83871cafc39b",
+      "note": "proposalId=23666277-0983-40fa-9e16-ff71ac40ac56",
       "screenshot": "36-m396-discovery-job.png"
     },
     {
@@ -878,7 +878,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "status=200 {\"id\":\"e1b5c8d8-d26d-4add-ac8b-83871cafc39b\",\"jobId\":\"89f4aabc-7070-47ac-9b75-66d20993af13\",\"profileId\":\"3eac7c18-df59-4506-8bf0-6504b4b16583\",\"state\":\"Applied\",\"revision\":4,\"siteRootKey\":\"3c889696-ddab-44f8-a9e5-4e34facf665a\",\"culture\":\"en-US\",\"applyTarget\":\"culture\",\"applyTargetCulture\":\"en-US\",\"scopes\":[\"company\",\"brand-identity\",\"seo-context\",\"contact\"],\"suggestions\":[{\"id\":\"b90f6e27-1248-4a54"
+      "note": "status=200 {\"id\":\"23666277-0983-40fa-9e16-ff71ac40ac56\",\"jobId\":\"6cd646d9-8c60-478e-97e3-2cc5b1ec395c\",\"profileId\":\"3eac7c18-df59-4506-8bf0-6504b4b16583\",\"state\":\"Applied\",\"revision\":4,\"siteRootKey\":\"3c889696-ddab-44f8-a9e5-4e34facf665a\",\"culture\":\"en-US\",\"applyTarget\":\"culture\",\"applyTargetCulture\":\"en-US\",\"scopes\":[\"company\",\"brand-identity\",\"seo-context\",\"contact\"],\"suggestions\":[{\"id\":\"897a3ea7-5b76-4b51"
     },
     {
       "step": 45,
@@ -976,7 +976,7 @@
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
-      "note": "jobId=10ded77a-049f-461c-876f-9c850ebed9d7 state=Completed proposalId=7a48e6e0-fa52-48b9-9a29-298f00463ff2 failure="
+      "note": "jobId=93002b88-a97d-456d-9fa8-3643677aff7e state=Completed proposalId=a05d183a-72cd-426d-a5b4-8c9af689d448 failure="
     },
     {
       "step": 57,
@@ -984,7 +984,7 @@
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
-      "note": "jobId=eda140d9-d213-429e-a45a-9f1f7993722d state=Completed proposalId=8a23a516-ae42-431e-85ea-1b164c4a0722 failure="
+      "note": "jobId=e98543ce-91a5-427e-88ca-3e2f1f56d4c6 state=Completed proposalId=cfa849c5-3e21-4bc0-88c2-7a067730d081 failure="
     },
     {
       "step": 58,
@@ -1088,7 +1088,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "status=200 outcome=Successful failure=null: {\"applyId\":\"52fbfc4f-08fe-4d0a-beff-355772e2a7ff\",\"kind\":\"Apply\",\"outcome\":\"Successful\",\"proposalId\":\"8a23a516-ae42-431e-85ea-1b164c4a0722\",\"proposalRevision\":3,\"contentKey\":\"c035745c-ca60-4507-9c8a-8a7e7fcb6268\",\"culture\":\"\",\"beforeContentVersionId\":\"70\",\"afterContentVersionId\":\"70\",\"bookkeepingInc"
+      "note": "status=200 outcome=Successful failure=null: {\"applyId\":\"8e7daf51-d72d-4329-9117-11336b32fcad\",\"kind\":\"Apply\",\"outcome\":\"Successful\",\"proposalId\":\"cfa849c5-3e21-4bc0-88c2-7a067730d081\",\"proposalRevision\":3,\"contentKey\":\"c035745c-ca60-4507-9c8a-8a7e7fcb6268\",\"culture\":\"\",\"beforeContentVersionId\":\"70\",\"afterContentVersionId\":\"70\",\"bookkeepingInc"
     },
     {
       "step": 71,
@@ -1104,7 +1104,7 @@
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
-      "note": "applyId=52fbfc4f-08fe-4d0a-beff-355772e2a7ff",
+      "note": "applyId=8e7daf51-d72d-4329-9117-11336b32fcad",
       "screenshot": "71-m396-apply-c.png"
     },
     {
@@ -1202,7 +1202,7 @@
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
-      "note": "jobId=e7fda3c4-49b3-4f0d-a593-54d0b8d55870 state=Completed proposalId=615fccea-f59a-4017-b0ca-a7576162364f failure="
+      "note": "jobId=f7fbd5fa-c3f1-458b-8ad8-2e375024b067 state=Completed proposalId=40d523a1-5d8d-469d-b6c1-e0c577251316 failure="
     },
     {
       "step": 85,
@@ -1258,7 +1258,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "got=Human native edit after apply 1796479396702"
+      "note": "got=Human native edit after apply 1796480747772"
     },
     {
       "step": 92,
@@ -1425,6 +1425,6 @@
   "realOpenAi": "NOT RUN",
   "contentQualityClaim": "NONE — fake AI proves transmission/isolation only",
   "exitCode": 0,
-  "finishedUtc": "2026-12-05T14:03:20.470Z",
+  "finishedUtc": "2026-12-05T14:25:51.804Z",
   "note": "Fake AI completion proves transmission paths, not human content quality. Zero extracted knowledge or unexpected PartialSuccess revert must not be reported as a full pass."
 }
