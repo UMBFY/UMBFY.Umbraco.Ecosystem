@@ -6,9 +6,11 @@ public static class ContentStudioPersistenceConstants
     /// Package schema generation. <c>1</c> = semantic mapping tables (M3.1); <c>2</c> = AI connection, credential,
     /// consent, connection audit and key-ring canary tables (M3.2.2); <c>3</c> = generation job, job audit and usage
     /// tables (M3.3); <c>4</c> = proposal and proposal-item tables plus job brief column (M3.4);
-    /// <c>5</c> = apply/revert operation and item tables (M3.6).
+    /// <c>5</c> = apply/revert operation and item tables (M3.6); <c>6</c> = AI OAuth transaction table and
+    /// connection <c>ownerUserKey</c> (M3.8B); <c>7</c> = OAuth refresh lease columns and OIDC transaction metadata;
+    /// <c>8</c> = OAuth reauthorization fencing revisions on transactions.
     /// </summary>
-    public const string SchemaVersion = "5";
+    public const string SchemaVersion = "8";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";
@@ -19,6 +21,7 @@ public static class ContentStudioPersistenceConstants
     public const string AiConsentTableName = "umbfyContentStudioAiConsent";
     public const string AiConnectionAuditTableName = "umbfyContentStudioAiConnectionAudit";
     public const string AiKeyRingCanaryTableName = "umbfyContentStudioAiKeyRingCanary";
+    public const string AiOAuthTransactionTableName = "umbfyContentStudioAiOAuthTransaction";
 
     public const string JobTableName = "umbfyContentStudioJob";
     public const string JobAuditTableName = "umbfyContentStudioJobAudit";

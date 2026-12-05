@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Add `AiOAuthConnectionStatus` and `AiOAuthCredentialMaterial` for provider-independent OAuth PKCE credentials (redacted
+  `ToString`).
+- Extend `AiProviderCapabilities` with `OAuthAuthorizationCodePkce` and `UnattendedSubscriptionInference` (default false).
+- Add `AiImplementedAuthenticationModes.ForFoundationInfrastructure` and `IsSupportedByFoundation` (Settings still omits
+  OAuth until product advertises it).
+- Contract version `1.2`.
+
 ## 0.2.0
 
 - Expand `AiAuthenticationMode` for OAuth PKCE, device authorization, Managed Identity, WIF, service account and

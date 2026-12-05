@@ -11,6 +11,11 @@ public sealed class AiAuthenticationContractTests
         Assert.DoesNotContain("sk-secret", new AiApiKeyCredential("sk-secret").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("tokensecret", new AiBearerTokenCredential("tokensecret").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("127.0.0.1", new AiTrustedLocalEndpointCredential("http://127.0.0.1:11434").ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "secret-access",
+            new AiOAuthCredentialMaterial("secret-access", "secret-refresh", null, "acct", ["s"], AiOAuthConnectionStatus.Connected, true, 1)
+                .ToString(),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -38,6 +43,8 @@ public sealed class AiAuthenticationContractTests
         Assert.False(AiImplementedAuthenticationModes.IsImplementedForConnectionConfiguration(AiAuthenticationMode.OAuthAuthorizationCodePkce));
         Assert.False(AiImplementedAuthenticationModes.IsImplementedForConnectionConfiguration(AiAuthenticationMode.ManagedIdentity));
         Assert.False(AiImplementedAuthenticationModes.IsImplementedForConnectionConfiguration(AiAuthenticationMode.WorkloadIdentityFederation));
+        Assert.True(AiImplementedAuthenticationModes.IsSupportedByFoundation(AiAuthenticationMode.OAuthAuthorizationCodePkce));
+        Assert.Contains(AiAuthenticationMode.OAuthAuthorizationCodePkce, AiImplementedAuthenticationModes.ForFoundationInfrastructure);
     }
 
     [Fact]

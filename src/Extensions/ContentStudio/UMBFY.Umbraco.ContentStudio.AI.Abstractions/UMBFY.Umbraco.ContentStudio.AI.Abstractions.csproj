@@ -3,7 +3,7 @@
     <RootNamespace>UMBFY.Umbraco.ContentStudio.AI.Abstractions</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.ContentStudio.AI.Abstractions</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <PackageId>UMBFY.Umbraco.ContentStudio.AI.Abstractions</PackageId>
     <Title>Content Studio AI Abstractions for Umbraco</Title>
     <Description>Portable AI provider contracts for UMBFY Content Studio. Independently installable provider packages implement these interfaces; Content Studio core discovers them via DI. Contains no vendor SDKs, credentials or Umbraco content APIs.</Description>

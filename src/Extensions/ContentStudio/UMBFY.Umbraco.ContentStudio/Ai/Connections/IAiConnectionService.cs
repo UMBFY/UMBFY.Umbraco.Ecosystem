@@ -14,7 +14,7 @@ public interface IAiConnectionService
     /// <summary>Installation-wide connections plus site-scoped ones whose site root <paramref name="user"/> may browse.</summary>
     Task<IReadOnlyList<AiConnectionView>> ListAuthorizedAsync(IUser user, CancellationToken cancellationToken = default);
 
-    Task<AiConnectionView?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<AiConnectionView?> GetAsync(Guid id, Guid? actingUserKey = null, CancellationToken cancellationToken = default);
 
     Task<AiConnectionView> CreateAsync(AiConnectionWriteRequest request, Guid actorKey, CancellationToken cancellationToken = default);
 
@@ -60,6 +60,7 @@ public interface IAiConnectionService
         Guid id,
         AiOutboundPurpose purpose,
         Guid siteRootKey,
+        Guid? actingUserKey = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>Runs the provider's connection test. Sends no authored content.</summary>

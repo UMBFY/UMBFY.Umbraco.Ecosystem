@@ -123,6 +123,20 @@ public sealed class DataProtectionAiCredentialProtector : IAiCredentialProtector
 
         public Dictionary<string, string>? Claims { get; set; }
 
+        public string? RefreshToken { get; set; }
+
+        public DateTime? AccessTokenExpiresAt { get; set; }
+
+        public string? ProviderAccountId { get; set; }
+
+        public string[]? Scopes { get; set; }
+
+        public string? OAuthStatus { get; set; }
+
+        public bool PlanUsageAuthorized { get; set; }
+
+        public int TokenRevision { get; set; }
+
         public static CredentialEnvelope From(AiCredentialMaterial material) => material switch
         {
             AiApiKeyCredential key => new CredentialEnvelope { Kind = "apiKey", Value = RequireValue(key.Value) },
@@ -134,6 +148,18 @@ public sealed class DataProtectionAiCredentialProtector : IAiCredentialProtector
                 Mode = reserved.AuthenticationMode.ToString(),
                 Claims = reserved.Claims.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal),
             },
+            AiOAuthCredentialMaterial oauth => new CredentialEnvelope
+            {
+                Kind = "oauth",
+                Value = RequireValue(oauth.AccessToken),
+                RefreshToken = oauth.RefreshToken,
+                AccessTokenExpiresAt = oauth.AccessTokenExpiresAt?.UtcDateTime,
+                ProviderAccountId = oauth.ProviderAccountId,
+                Scopes = oauth.GrantedScopes.ToArray(),
+                OAuthStatus = oauth.Status.ToString(),
+                PlanUsageAuthorized = oauth.PlanUsageAuthorized,
+                TokenRevision = oauth.TokenRevision,
+            },
             _ => throw new AiCredentialProtectionException("Unsupported credential material."),
         };
 
@@ -144,6 +170,16 @@ public sealed class DataProtectionAiCredentialProtector : IAiCredentialProtector
             "trustedLocal" => new AiTrustedLocalEndpointCredential(Value ?? string.Empty),
             "reserved" when Enum.TryParse(Mode, out AiAuthenticationMode mode) =>
                 new AiReservedAuthenticationMaterial(mode, Claims ?? new Dictionary<string, string>(StringComparer.Ordinal)),
+            "oauth" when !string.IsNullOrEmpty(Value) && Enum.TryParse(OAuthStatus, out AiOAuthConnectionStatus status) =>
+                new AiOAuthCredentialMaterial(
+                    Value,
+                    RefreshToken,
+                    AccessTokenExpiresAt is DateTime exp ? new DateTimeOffset(DateTime.SpecifyKind(exp, DateTimeKind.Utc)) : null,
+                    ProviderAccountId ?? string.Empty,
+                    Scopes ?? [],
+                    status,
+                    PlanUsageAuthorized,
+                    TokenRevision),
             _ => null,
         };
 

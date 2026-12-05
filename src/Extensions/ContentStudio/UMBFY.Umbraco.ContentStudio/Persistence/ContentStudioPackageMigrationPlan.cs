@@ -17,6 +17,9 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string GenerationJobsStep = "content-studio-generation-jobs-v1";
     public const string ProposalsStep = "content-studio-proposals-v1";
     public const string ApplyRevertStep = "content-studio-apply-revert-v1";
+    public const string AiOAuthStep = "content-studio-ai-oauth-v1";
+    public const string AiOAuthSecurityStep = "content-studio-ai-oauth-security-v1";
+    public const string AiOAuthLifecycleStep = "content-studio-ai-oauth-lifecycle-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -30,7 +33,10 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<CreateContentStudioAiConnectionTables>(AiConnectionsStep)
             .To<CreateContentStudioGenerationJobTables>(GenerationJobsStep)
             .To<CreateContentStudioProposalTables>(ProposalsStep)
-            .To<CreateContentStudioApplyRevertTables>(ApplyRevertStep);
+            .To<CreateContentStudioApplyRevertTables>(ApplyRevertStep)
+            .To<CreateContentStudioAiOAuthTables>(AiOAuthStep)
+            .To<ApplyContentStudioAiOAuthSecurity>(AiOAuthSecurityStep)
+            .To<ApplyContentStudioAiOAuthLifecycle>(AiOAuthLifecycleStep);
     }
 }
 
@@ -145,6 +151,83 @@ public sealed class CreateContentStudioApplyRevertTables : AsyncMigrationBase
 
         if (!TableExists(ContentStudioPersistenceConstants.ApplyItemTableName))
             Create.Table<ApplyItemDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateContentStudioAiOAuthTables : AsyncMigrationBase
+{
+    public CreateContentStudioAiOAuthTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string connections = ContentStudioPersistenceConstants.AiConnectionTableName;
+        if (TableExists(connections) && !ColumnExists(connections, "ownerUserKey"))
+            AddColumn<AiConnectionDto>(connections, "ownerUserKey");
+
+        if (!TableExists(ContentStudioPersistenceConstants.AiOAuthTransactionTableName))
+            Create.Table<AiOAuthTransactionDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class ApplyContentStudioAiOAuthSecurity : AsyncMigrationBase
+{
+    public ApplyContentStudioAiOAuthSecurity(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string credentials = ContentStudioPersistenceConstants.AiCredentialTableName;
+        if (TableExists(credentials))
+        {
+            if (!ColumnExists(credentials, "oauthTokenRevision"))
+                AddColumn<AiCredentialDto>(credentials, "oauthTokenRevision");
+            if (!ColumnExists(credentials, "refreshLeaseExpiresUtc"))
+                AddColumn<AiCredentialDto>(credentials, "refreshLeaseExpiresUtc");
+            if (!ColumnExists(credentials, "refreshLeaseOwner"))
+                AddColumn<AiCredentialDto>(credentials, "refreshLeaseOwner");
+        }
+
+        string transactions = ContentStudioPersistenceConstants.AiOAuthTransactionTableName;
+        if (TableExists(transactions))
+        {
+            if (!ColumnExists(transactions, "requireIdToken"))
+                AddColumn<AiOAuthTransactionDto>(transactions, "requireIdToken");
+            if (!ColumnExists(transactions, "oidcMetadataAddress"))
+                AddColumn<AiOAuthTransactionDto>(transactions, "oidcMetadataAddress");
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class ApplyContentStudioAiOAuthLifecycle : AsyncMigrationBase
+{
+    public ApplyContentStudioAiOAuthLifecycle(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string transactions = ContentStudioPersistenceConstants.AiOAuthTransactionTableName;
+        if (!TableExists(transactions))
+            return Task.CompletedTask;
+
+        if (!ColumnExists(transactions, "expectedConnectionRevision"))
+            AddColumn<AiOAuthTransactionDto>(transactions, "expectedConnectionRevision");
+        if (!ColumnExists(transactions, "expectedCredentialRevision"))
+            AddColumn<AiOAuthTransactionDto>(transactions, "expectedCredentialRevision");
+        if (!ColumnExists(transactions, "expectedOAuthTokenRevision"))
+            AddColumn<AiOAuthTransactionDto>(transactions, "expectedOAuthTokenRevision");
 
         return Task.CompletedTask;
     }

@@ -182,7 +182,7 @@ public sealed class ContentStudioAiConnectionsController : ManagementApiControll
         if (user is null)
             return Unauthorized();
 
-        AiConnectionView? view = await _connections.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        AiConnectionView? view = await _connections.GetAsync(id, user.Key, cancellationToken).ConfigureAwait(false);
         if (view is null || !await CanAccessSiteAsync(user, view.SiteScopeKey, cancellationToken).ConfigureAwait(false))
             return NotFound();
 

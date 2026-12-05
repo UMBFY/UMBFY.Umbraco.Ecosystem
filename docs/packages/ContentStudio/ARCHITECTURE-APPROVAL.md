@@ -116,19 +116,20 @@ product; automatic publish; mandatory external queue/cloud inference; **OD-15** 
 
 | Item | Recommended | Owner status | Unlocks |
 | --- | --- | --- | --- |
-| Feasibility doc [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) | Accept as assessment (BYOAI clarified) | **Proposed** | Shared understanding of blockers |
-| BYOAI posture | UMBFY never funds/shares AI subscriptions; licensing ≠ AI consumption | **Acknowledged (clarification)** — not OD acceptance | Product boundary |
-| OD-15 SIWC distribution | Prefer direct install↔OpenAI; optional callback broker only if proven required; D until eligibility | **Proposed** | PR B/C architecture |
-| OD-16 SIWC tenancy + background | Personal-by-default; multi-install isolation; unattended deny | **Proposed** | PR C–E policy |
-| Draft ADR-0021 | Accept when OD-15 chosen | **Proposed** | Direct and/or optional-broker implementation |
+| Feasibility doc [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) | Accept as assessment (BYOAI clarified) | **Accepted (assessment)** | Shared understanding of blockers |
+| BYOAI posture | UMBFY never funds/shares AI subscriptions; licensing ≠ AI consumption | **Accepted with OD-15** | Product boundary |
+| OD-15 SIWC distribution | Prefer direct install↔OpenAI; optional callback broker only if proven required | **Accepted** — 2026-12-05 M3.8B brief | PR B foundation + later C |
+| OD-16 SIWC tenancy + background | Personal-by-default; multi-install isolation; unattended deny | **Accepted** — 2026-12-05 M3.8B brief | PR B–E policy |
+| ADR-0021 distribution principles | Accept with OD-15/OD-16 | **Accepted (principles)** — 2026-12-05 | Direct auth; broker needs separate ADR if required |
+| Provider-independent OAuth foundation | Authorised before OpenAI commercial eligibility | **Authorised** — M3.8B | Core OAuth PKCE / credentials |
 | OpenAI commercial client / plan-usage allowlist | Owner submits interest form; verify multi-install redirects | **Outstanding (provider)** | Operational Continue with ChatGPT |
-| Advertise ChatGPT login in Settings | Only after C+D complete | **Not authorised** | — |
+| Advertise ChatGPT login in Settings | Only after official integration approved | **Not authorised** | — |
 | Mandatory UMBFY auth/inference cloud | Reject unless OpenAI proves callback necessity (broker only; never funds inference) | **Not authorised as mandatory** | — |
 | OSS dynamic SIWC registration for NuGet hosts | Reject | **Rejected by assessment** | — |
 | Shared UMBFY ChatGPT / API key | Reject | **Rejected** | — |
 
-**Authorised next for M3.8:** documentation and owner decision only. Do **not** implement OAuth login UI or claim
-ChatGPT plan usage until OD-15/OD-16 Accepted and OpenAI commercial eligibility is confirmed.
+**Authorised next for M3.8:** OAuth foundation (PR B) under OD-15/OD-16. Do **not** advertise ChatGPT login UI or
+claim commercial SIWC until OpenAI eligibility is confirmed.
 
 ## Explicit non-actions for *this* documentation approval PR
 

@@ -29,6 +29,7 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         typeof(AiConsentDto),
         typeof(AiConnectionAuditDto),
         typeof(AiKeyRingCanaryDto),
+        typeof(AiOAuthTransactionDto),
         typeof(GenerationJobDto),
         typeof(GenerationJobAuditDto),
         typeof(GenerationUsageDto),
@@ -69,6 +70,7 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         Assert.Contains(ContentStudioPersistenceConstants.AiConsentTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.AiConnectionAuditTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.AiKeyRingCanaryTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.AiOAuthTransactionTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.JobTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.JobAuditTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.UsageTableName, tables);

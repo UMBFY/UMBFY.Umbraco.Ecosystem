@@ -43,4 +43,25 @@ public sealed class ContentStudioAiOptions
     public string ConsentPolicyVersion { get; set; } = ContentStudioAiConstants.ConsentPolicyVersion;
 
     public int ConnectionAuditRetentionDays { get; set; } = 365;
+
+    /// <summary>Enables provider-independent OAuth foundation services (not Settings advertising).</summary>
+    public bool OAuthFoundationEnabled { get; set; }
+
+    /// <summary>When false, Settings DTOs must not list OAuth modes (default).</summary>
+    public bool AdvertiseOAuthInSettings { get; set; }
+
+    /// <summary>Permits <c>http://127.0.0.1</c> redirect URIs for integration tests.</summary>
+    public bool AllowLoopbackOAuthRedirects { get; set; }
+
+    /// <summary>Lifetime of in-flight OAuth authorization transactions.</summary>
+    public TimeSpan OAuthTransactionLifetime { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Deployment-owned OAuth provider registrations (never accepted from browser begin requests).</summary>
+    public AiOAuthProviderRegistration[] OAuthProviders { get; set; } = [];
+
+    /// <summary>Clock skew applied when validating OIDC ID tokens.</summary>
+    public TimeSpan OidcClockSkew { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>OAuth refresh lease duration while a token refresh is in flight.</summary>
+    public TimeSpan OAuthRefreshLeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
 }

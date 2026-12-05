@@ -1,7 +1,7 @@
 # ADR-0021: Sign in with ChatGPT distribution for Content Studio (draft)
 
-- **Status:** Proposed — blocked on OpenAI commercial eligibility and owner OD-15/OD-16  
-- **Date:** 2026-12-05 (clarified BYOAI same day)  
+- **Status:** Accepted for distribution principles (OD-15/OD-16) — 2026-12-05; operational SIWC still blocked on OpenAI commercial eligibility  
+- **Date:** 2026-12-05 (clarified BYOAI; OD-15/OD-16 Accepted same day)  
 - **Scope:** Content Studio AI OpenAI authentication modes (customer API key + customer ChatGPT account)  
 - **Amends / complements:** [ADR-0018](0018-content-generation-schema-driven-byok.md),
   [ADR-0019](0019-content-studio-m3-architecture-amendments.md),
@@ -33,7 +33,7 @@ technically required — and that broker must never fund customer inference.
 
 Owner clarification (2026-12-05) is **not** OpenAI partner approval and **not** acceptance of a mandatory broker.
 
-## Decision (proposed — not accepted)
+## Decision (Accepted for distribution / tenancy — 2026-12-05)
 
 1. **BYOAI is the product direction.** No shared UMBFY ChatGPT subscription or OpenAI API key for customer workloads.  
 2. **Do not** implement or advertise operational ChatGPT login until OpenAI commercial eligibility and a registered
@@ -75,5 +75,6 @@ Owner clarification (2026-12-05) is **not** OpenAI partner approval and **not** 
 
 ## Status
 
-**Proposed.** Do not set Accepted until `harikrishna43` records OD-15/OD-16 and OpenAI eligibility is confirmed or
-SIWC UX is explicitly deferred (option D).
+**Accepted (distribution principles only) — 2026-12-05** with OD-15/OD-16. Authorises provider-independent OAuth
+foundation work. Operational Continue with ChatGPT / commercial client publication remain blocked until OpenAI
+eligibility is confirmed. Optional broker implementation still requires a separate ADR if OpenAI proves necessity.
