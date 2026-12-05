@@ -1,0 +1,60 @@
+{
+  "scenario": "B",
+  "displayName": "Harbour Hotel (pilot Scenario B)",
+  "notes": "Unrelated hospitality synthetic business for isolation testing. Not affiliated with UMBFY.",
+  "pages": ["Homepage", "About Us", "Rooms", "Dining", "Contact"],
+  "business": {
+    "schemaVersion": "content-studio-business-document-v1",
+    "company": {
+      "companyName": "Harbour Hotel",
+      "industry": "Hospitality",
+      "categories": ["Boutique hotel", "Coastal lodging"],
+      "description": "Synthetic hospitality pilot unrelated to UMBFY technology.",
+      "mission": "Offer calm coastal stays with attentive service.",
+      "contact": {
+        "websiteUrl": "https://harbour-hotel-pilot.test",
+        "email": "stay@harbour-hotel-pilot.test"
+      }
+    },
+    "offerings": {
+      "services": [
+        {
+          "name": "Sea-view rooms",
+          "description": "Quiet rooms facing the harbour."
+        },
+        {
+          "name": "Breakfast terrace",
+          "description": "Morning service overlooking the water."
+        }
+      ]
+    },
+    "claims": {
+      "verifiedFacts": [
+        {
+          "text": "Harbour Hotel is a synthetic hospitality fixture for Content Studio pilots.",
+          "notes": "Synthetic"
+        }
+      ],
+      "prohibitedClaims": [
+        {
+          "text": "Do not claim Michelin stars, real booking volume, or UMBFY affiliations.",
+          "notes": "Guardrail"
+        }
+      ]
+    }
+  },
+  "brand": {
+    "schemaVersion": "content-studio-brand-document-v1",
+    "identity": {
+      "brandName": "Harbour Hotel",
+      "tagline": "Quiet nights by the water"
+    },
+    "voice": {
+      "personality": ["warm", "unhurried"],
+      "toneOfVoice": "Warm, unhurried, sensory without exaggeration",
+      "writingStyle": "Describe place and feeling. Never invent awards or occupancy stats.",
+      "preferredTerminology": ["harbour", "terrace", "stay"],
+      "restrictedTerminology": ["Umbraco", "CMS", "AI automation", "guaranteed"]
+    }
+  }
+}
