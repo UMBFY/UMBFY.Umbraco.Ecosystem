@@ -52,6 +52,8 @@ export interface BusinessDiscoveryPreflightResult {
   requiresConsent: boolean;
   consentPolicyVersion?: string | null;
   consentCategoriesRequired: string[];
+  applyTarget: "global" | "culture";
+  applyTargetCulture?: string | null;
 }
 
 export interface BusinessDiscoveryStartRequest extends BusinessDiscoveryPreflightRequest {
@@ -96,6 +98,8 @@ export interface BusinessDiscoveryProposalView {
   revision: number;
   siteRootKey: string;
   culture: string;
+  applyTarget: "global" | "culture";
+  applyTargetCulture?: string | null;
   scopes: string[];
   suggestions: BusinessDiscoverySuggestionView[];
   createdUtc: string;

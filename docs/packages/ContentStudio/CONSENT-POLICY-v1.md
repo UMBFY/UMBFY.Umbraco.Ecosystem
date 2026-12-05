@@ -37,7 +37,8 @@ Each paragraph below is reproduced exactly as the API returns it.
 ## Data categories
 
 The administrator selects one or more. Only selected categories may be sent once generation exists (M3.3+); nothing
-is sent in M3.2.2.
+is sent in M3.2.2. Business discovery (M3.9.4) requires `business-knowledge-text` to be selected; consents recorded
+before that category existed must be re-granted (`HasValidConsent` checks category membership).
 
 | Id | Label |
 | --- | --- |

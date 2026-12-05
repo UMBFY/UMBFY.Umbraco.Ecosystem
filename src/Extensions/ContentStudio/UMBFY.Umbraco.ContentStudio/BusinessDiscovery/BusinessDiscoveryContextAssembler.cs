@@ -1,4 +1,3 @@
-using System.Text.Json;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 
@@ -8,6 +7,9 @@ public sealed class BusinessDiscoveryContextBundle
 {
     public required IReadOnlyList<BusinessDiscoveryEvidenceBlock> EvidenceBlocks { get; init; }
     public required int TotalChars { get; init; }
+    public required IReadOnlySet<Guid> TransmittedSourceIds { get; init; }
+    public required IReadOnlySet<Guid> TransmittedItemIds { get; init; }
+    public required IReadOnlyDictionary<Guid, Guid> ItemToSourceMap { get; init; }
 }
 
 public static class BusinessDiscoveryContextAssembler
@@ -31,6 +33,9 @@ public static class BusinessDiscoveryContextAssembler
         int remaining = MaxContextChars;
         var blocks = new List<BusinessDiscoveryEvidenceBlock>();
         var sourceById = sources.ToDictionary(s => s.Id);
+        var transmittedSourceIds = new HashSet<Guid>();
+        var transmittedItemIds = new HashSet<Guid>();
+        var itemToSource = new Dictionary<Guid, Guid>();
 
         foreach (KnowledgeItemDto item in items.OrderBy(i => i.ExtractedUtc))
         {
@@ -38,7 +43,8 @@ public static class BusinessDiscoveryContextAssembler
                 break;
             if (!sourceById.ContainsKey(item.SourceId))
                 continue;
-            if (string.Equals(item.ExtractionStatus, KnowledgeItemExtractionStatus.Failed, StringComparison.Ordinal))
+            if (string.Equals(item.ExtractionStatus, KnowledgeItemExtractionStatus.Failed, StringComparison.Ordinal)
+                || string.Equals(item.ExtractionStatus, KnowledgeItemExtractionStatus.Truncated, StringComparison.Ordinal))
                 continue;
 
             string text = item.ExtractedText ?? string.Empty;
@@ -53,6 +59,9 @@ public static class BusinessDiscoveryContextAssembler
                 Kind = "knowledge-item",
                 Text = text,
             });
+            transmittedSourceIds.Add(item.SourceId);
+            transmittedItemIds.Add(item.Id);
+            itemToSource[item.Id] = item.SourceId;
         }
 
         foreach (KeyValuePair<Guid, string> manual in manualNotesBySourceId)
@@ -72,6 +81,7 @@ public static class BusinessDiscoveryContextAssembler
                 Kind = "manual-note",
                 Text = text,
             });
+            transmittedSourceIds.Add(source.Id);
         }
 
         if (includeCurrentDocuments && remaining > 0)
@@ -94,6 +104,9 @@ public static class BusinessDiscoveryContextAssembler
         {
             EvidenceBlocks = blocks,
             TotalChars = MaxContextChars - Math.Max(0, remaining),
+            TransmittedSourceIds = transmittedSourceIds,
+            TransmittedItemIds = transmittedItemIds,
+            ItemToSourceMap = itemToSource,
         };
     }
 
@@ -103,18 +116,30 @@ public static class BusinessDiscoveryContextAssembler
         IReadOnlyList<string> scopes,
         int maxChars)
     {
+        if (business is null && brand is null)
+            return string.Empty;
+
         IReadOnlySet<string> paths = BusinessDiscoveryFieldCatalog.FieldPathsForScopes(scopes);
         if (paths.Count == 0)
             return string.Empty;
 
-        var payload = new Dictionary<string, object?>(StringComparer.Ordinal);
-        if (business is not null)
-            payload["business"] = business;
-        if (brand is not null)
-            payload["brand"] = brand;
+        business ??= new BusinessDocument();
+        brand ??= new BrandDocument();
+        var lines = new List<string>(paths.Count);
+        foreach (string path in paths.OrderBy(p => p, StringComparer.Ordinal))
+        {
+            if (!BusinessDiscoveryFieldPathApplier.TryGetCurrentValue(business, brand, path, out string? value))
+                continue;
+            if (string.IsNullOrWhiteSpace(value))
+                continue;
+            lines.Add($"{path}: {value}");
+        }
 
-        string json = JsonSerializer.Serialize(payload);
-        return Truncate(json, maxChars);
+        if (lines.Count == 0)
+            return string.Empty;
+
+        string text = string.Join('\n', lines);
+        return Truncate(text, maxChars);
     }
 
     private static string Truncate(string value, int max) =>

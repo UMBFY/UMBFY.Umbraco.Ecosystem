@@ -169,6 +169,10 @@ public sealed class BusinessDiscoveryJobExecutorTests
                 UpdatedUtc = now,
                 UpdatedBy = Guid.NewGuid(),
             };
+            var knowledgeValidator = new FakeKnowledgeContentValidator();
+            knowledgeValidator.Existing.Add(source.ContentKey);
+            knowledgeValidator.ContentToSiteRoot[source.ContentKey] = SiteRootKey;
+
             await profiles.InsertKnowledgeSourceAsync(
                 source,
                 new BusinessAuditDto
@@ -226,9 +230,7 @@ public sealed class BusinessDiscoveryJobExecutorTests
                 Culture = string.Empty,
                 JobType = BusinessDiscoveryJobTypes.BusinessDiscovery,
                 RequestedRolesJson = JsonSerializer.Serialize(context.Scopes),
-                JobContextJson = JsonSerializer.Serialize(
-                    context,
-                    new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                JobContextJson = BusinessDiscoveryJobContextJson.Serialize(context),
                 RequestedByPrincipalKey = Guid.NewGuid(),
                 ProviderConnectionId = Guid.NewGuid(),
                 ProviderId = FakeStructuredProvider.Id,
@@ -246,12 +248,27 @@ public sealed class BusinessDiscoveryJobExecutorTests
             };
             jobs.SeedRunning(job);
 
+            var connections = new InMemoryAiConnectionStore();
+            await BusinessDiscoveryGuardFactory.SeedConsentAsync(
+                connections,
+                job.ProviderConnectionId,
+                SiteRootKey,
+                CancellationToken.None);
+
+            var users = new FakeKnowledgeExtractionUserResolver { User = new FakeUser { Key = job.RequestedByPrincipalKey } };
+            BusinessDiscoveryAuthorizationGuard guard = BusinessDiscoveryGuardFactory.Create(
+                profiles,
+                connections: connections,
+                knowledgeContent: knowledgeValidator);
+
             var executor = new BusinessDiscoveryJobExecutor(
                 profiles,
                 knowledge,
                 registry,
                 new StubConnections(),
                 discovery,
+                users,
+                guard,
                 new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions()),
                 NullLogger<BusinessDiscoveryJobExecutor>.Instance);
 

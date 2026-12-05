@@ -84,6 +84,12 @@ export class ContentStudioBiDiscoveryReviewElement extends UmbLitElement {
                 ${this.localize.term("contentStudio_biStatus")}:
                 <strong>${discoveryProposalStateLabel((t) => this.localize.term(t), proposal.state)}</strong>
                 · ${this.localize.term("contentStudio_biDiscoverySuggestions")}: <strong>${proposal.suggestions.length}</strong>
+                · ${this.localize.term("contentStudio_biDiscoveryApplyTarget")}:
+                <strong
+                  >${proposal.applyTarget === "culture"
+                    ? `${this.localize.term("contentStudio_biDiscoveryApplyTargetCulture")}${proposal.applyTargetCulture ? ` (${proposal.applyTargetCulture})` : ""}`
+                    : this.localize.term("contentStudio_biDiscoveryApplyTargetGlobal")}</strong
+                >
               </p>
               ${this.canDecide && !this.readonly
                 ? html`<div class="actions">

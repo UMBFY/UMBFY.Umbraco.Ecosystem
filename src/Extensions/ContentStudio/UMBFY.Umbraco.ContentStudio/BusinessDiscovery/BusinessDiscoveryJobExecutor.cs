@@ -7,8 +7,10 @@ using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Knowledge;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using Umbraco.Cms.Core.Models.Membership;
 
 namespace UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 
@@ -16,13 +18,13 @@ public sealed class BusinessDiscoveryJobExecutor
 {
     public const int MaxValidationAttempts = 3;
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-
     private readonly IBusinessProfileStore _profiles;
     private readonly IKnowledgeExtractionStore _knowledge;
     private readonly IContentStudioAiProviderRegistry _providers;
     private readonly IAiConnectionService _connections;
     private readonly IBusinessDiscoveryProposalStore _proposals;
+    private readonly IKnowledgeExtractionUserResolver _users;
+    private readonly BusinessDiscoveryAuthorizationGuard _authorization;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
     private readonly ILogger<BusinessDiscoveryJobExecutor> _logger;
 
@@ -32,6 +34,8 @@ public sealed class BusinessDiscoveryJobExecutor
         IContentStudioAiProviderRegistry providers,
         IAiConnectionService connections,
         IBusinessDiscoveryProposalStore proposals,
+        IKnowledgeExtractionUserResolver users,
+        BusinessDiscoveryAuthorizationGuard authorization,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
         ILogger<BusinessDiscoveryJobExecutor> logger)
     {
@@ -40,6 +44,8 @@ public sealed class BusinessDiscoveryJobExecutor
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
+        _users = users ?? throw new ArgumentNullException(nameof(users));
+        _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
@@ -50,28 +56,25 @@ public sealed class BusinessDiscoveryJobExecutor
     {
         ArgumentNullException.ThrowIfNull(job);
         if (job.CancelRequestedUtc is not null)
-            return Fail(GenerationJobFailureKinds.Cancelled, "Cancel observed before execution.");
+            return Fail(GenerationJobFailureKinds.Cancelled, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.Cancelled));
         if (string.IsNullOrWhiteSpace(job.LeaseOwner))
-            return Fail(GenerationJobFailureKinds.ExecutorFailed, "Job has no lease owner.");
+            return Fail(GenerationJobFailureKinds.ExecutorFailed, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.AuthorizationUnavailable));
 
-        BusinessDiscoveryJobContext? context = ParseContext(job.JobContextJson);
+        BusinessDiscoveryJobContext? context = BusinessDiscoveryJobContextJson.Deserialize(job.JobContextJson);
         if (context is null)
-            return Fail(GenerationJobFailureKinds.ExecutorFailed, "Job context is missing or invalid.");
+            return Fail(GenerationJobFailureKinds.ExecutorFailed, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.JobContextInvalid));
 
-        BusinessProfileDto? profile = await _profiles.GetProfileAsync(context.ProfileId, cancellationToken).ConfigureAwait(false);
-        if (profile is null
-            || string.Equals(profile.Status, BusinessProfileStatus.Archived, StringComparison.Ordinal))
-        {
-            return Fail(GenerationJobFailureKinds.BlockedByPolicy, "Business profile is not available.");
-        }
+        IUser? requester = await _users.ResolveAsync(job.RequestedByPrincipalKey, cancellationToken).ConfigureAwait(false);
+        if (requester is null)
+            return Fail(GenerationJobFailureKinds.BlockedByPolicy, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.RequesterUnavailable));
 
-        BusinessSiteAssignmentDto? assignment =
-            await _profiles.GetAssignmentBySiteAsync(job.SiteRootKey, cancellationToken).ConfigureAwait(false);
-        if (assignment is null || assignment.ProfileId != context.ProfileId)
-            return Fail(GenerationJobFailureKinds.BlockedByPolicy, "Profile is not assigned to the site.");
+        string? authFailure = await _authorization.ValidateExecutionAsync(job, context, requester, cancellationToken)
+            .ConfigureAwait(false);
+        if (authFailure is not null)
+            return Fail(GenerationJobFailureKinds.BlockedByPolicy, BusinessDiscoveryFailureCodes.UserMessage(authFailure));
 
-        if (!await SourcesFreshAsync(context, cancellationToken).ConfigureAwait(false))
-            return Fail(GenerationJobFailureKinds.BlockedByPolicy, "Knowledge sources changed since the job was enqueued.");
+        if (!await BusinessDiscoveryFreshness.IsFreshAsync(context, _profiles, _knowledge, cancellationToken).ConfigureAwait(false))
+            return Fail(GenerationJobFailureKinds.BlockedByPolicy, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
 
         IContentStudioAiProvider? provider = _providers.FindProvider(job.ProviderId);
         if (provider is null)
@@ -79,25 +82,11 @@ public sealed class BusinessDiscoveryJobExecutor
         if (provider is not IAiStructuredGenerator structured)
             return Fail(GenerationJobFailureKinds.BlockedByPolicy, "Provider does not support structured generation.");
 
-        AiResolvedConnection connection;
-        try
-        {
-            connection = await _connections.ResolveForOutboundAsync(
-                    job.ProviderConnectionId,
-                    AiOutboundPurpose.ContentTransmission,
-                    job.SiteRootKey,
-                    job.RequestedByPrincipalKey == Guid.Empty ? null : job.RequestedByPrincipalKey,
-                    cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (AiConnectionPolicyException ex)
-        {
-            return Fail(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
-        }
-
         (IReadOnlyList<KnowledgeSourceDto> sources, IReadOnlyList<KnowledgeItemDto> items, IReadOnlyDictionary<Guid, string> manualNotes) =
             await LoadAuthorizedKnowledgeAsync(context, cancellationToken).ConfigureAwait(false);
 
+        BusinessProfileDto profile = await _profiles.GetProfileAsync(context.ProfileId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Profile missing after authorization.");
         BusinessDocument business = BusinessProfileDocumentSerializer.DeserializeBusiness(profile.BusinessDocumentJson);
         BrandDocument brand = BusinessProfileDocumentSerializer.DeserializeBrand(profile.BrandDocumentJson);
 
@@ -126,7 +115,28 @@ public sealed class BusinessDiscoveryJobExecutor
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (job.CancelRequestedUtc is not null)
-                return Fail(GenerationJobFailureKinds.Cancelled, "Cancel observed during execution.");
+                return Fail(GenerationJobFailureKinds.Cancelled, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.Cancelled));
+
+            authFailure = await _authorization.ValidateExecutionAsync(job, context, requester, cancellationToken)
+                .ConfigureAwait(false);
+            if (authFailure is not null)
+                return Fail(GenerationJobFailureKinds.BlockedByPolicy, BusinessDiscoveryFailureCodes.UserMessage(authFailure));
+
+            AiResolvedConnection connection;
+            try
+            {
+                connection = await _connections.ResolveForOutboundAsync(
+                        job.ProviderConnectionId,
+                        AiOutboundPurpose.ContentTransmission,
+                        job.SiteRootKey,
+                        job.RequestedByPrincipalKey == Guid.Empty ? null : job.RequestedByPrincipalKey,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (AiConnectionPolicyException ex)
+            {
+                return Fail(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
+            }
 
             AiStructuredGenerationResult providerResult;
             try
@@ -148,13 +158,14 @@ public sealed class BusinessDiscoveryJobExecutor
             {
                 throw;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 _logger.LogWarning(
-                    "Business discovery structured generation failed for job {JobId} attempt {Attempt}.",
+                    "Business discovery structured generation failed for job {JobId} attempt {Attempt} ({Code}).",
                     job.Id,
-                    attempt);
-                lastFailure = AiErrorSanitizer.Sanitize(ex.Message);
+                    attempt,
+                    BusinessDiscoveryFailureCodes.ProviderFailed);
+                lastFailure = BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.ProviderFailed);
                 if (attempt >= MaxValidationAttempts)
                     return Fail(GenerationJobFailureKinds.ExecutorFailed, lastFailure);
                 continue;
@@ -167,17 +178,23 @@ public sealed class BusinessDiscoveryJobExecutor
             BusinessDiscoveryValidationResult validation = BusinessDiscoveryOutputValidator.Validate(
                 providerResult.OutputJson,
                 allowedPaths,
-                context.AuthorizedSourceIds.ToHashSet(),
-                context.AuthorizedItemIds.ToHashSet(),
+                contextBundle.TransmittedSourceIds,
+                contextBundle.TransmittedItemIds,
+                contextBundle.ItemToSourceMap,
                 missingScope);
 
             if (!validation.Accepted || validation.Suggestions is null)
             {
-                lastFailure = AiErrorSanitizer.Sanitize(validation.FailureReason ?? "Validation failed.");
+                lastFailure = BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.ValidationFailed);
                 if (attempt >= MaxValidationAttempts)
                     return Fail(GenerationJobFailureKinds.ValidationFailed, lastFailure);
                 continue;
             }
+
+            authFailure = await _authorization.ValidateExecutionAsync(job, context, requester, cancellationToken)
+                .ConfigureAwait(false);
+            if (authFailure is not null)
+                return Fail(GenerationJobFailureKinds.BlockedByPolicy, BusinessDiscoveryFailureCodes.UserMessage(authFailure));
 
             DateTime now = DateTime.UtcNow;
             Guid proposalId = Guid.NewGuid();
@@ -294,27 +311,7 @@ public sealed class BusinessDiscoveryJobExecutor
             };
         }
 
-        return Fail(GenerationJobFailureKinds.ValidationFailed, lastFailure ?? "Validation failed.");
-    }
-
-    private async Task<bool> SourcesFreshAsync(BusinessDiscoveryJobContext context, CancellationToken cancellationToken)
-    {
-        foreach (Guid sourceId in context.SourceIds)
-        {
-            KnowledgeSourceDto? source = (await _profiles.ListKnowledgeSourcesAsync(context.ProfileId, cancellationToken)
-                    .ConfigureAwait(false))
-                .FirstOrDefault(s => s.Id == sourceId);
-            if (source is null)
-                return false;
-            string fingerprint = source.ContentFingerprint ?? string.Empty;
-            if (context.SourceFingerprints.TryGetValue(sourceId, out string? expected)
-                && !string.Equals(fingerprint, expected, StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return Fail(GenerationJobFailureKinds.ValidationFailed, lastFailure ?? BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.ValidationFailed));
     }
 
     private async Task<(IReadOnlyList<KnowledgeSourceDto>, IReadOnlyList<KnowledgeItemDto>, IReadOnlyDictionary<Guid, string>)>
@@ -340,20 +337,6 @@ public sealed class BusinessDiscoveryJobExecutor
         }
 
         return (selected, items, manual);
-    }
-
-    private static BusinessDiscoveryJobContext? ParseContext(string json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-        try
-        {
-            return JsonSerializer.Deserialize<BusinessDiscoveryJobContext>(json, JsonOptions);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 
     private static GenerationJobExecutionResult Fail(string kind, string message) =>

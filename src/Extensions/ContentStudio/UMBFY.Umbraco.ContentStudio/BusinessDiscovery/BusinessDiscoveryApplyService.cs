@@ -1,4 +1,3 @@
-using System.Text.Json;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Persistence;
@@ -22,24 +21,33 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
     private readonly IBusinessProfileStore _profiles;
     private readonly IBusinessDiscoveryProposalStore _discovery;
     private readonly IGenerationJobStore _jobs;
+    private readonly IKnowledgeExtractionStore _knowledge;
     private readonly IContentStudioAccessService _access;
     private readonly IBusinessWebsiteRootValidator _websiteRoots;
     private readonly IBusinessCultureCatalog _cultures;
+    private readonly IBusinessProfileService _profileService;
+    private readonly BusinessDiscoveryAuthorizationGuard _authorization;
 
     public BusinessDiscoveryApplyService(
         IBusinessProfileStore profiles,
         IBusinessDiscoveryProposalStore discovery,
         IGenerationJobStore jobs,
+        IKnowledgeExtractionStore knowledge,
         IContentStudioAccessService access,
         IBusinessWebsiteRootValidator websiteRoots,
-        IBusinessCultureCatalog cultures)
+        IBusinessCultureCatalog cultures,
+        IBusinessProfileService profileService,
+        BusinessDiscoveryAuthorizationGuard authorization)
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         _discovery = discovery ?? throw new ArgumentNullException(nameof(discovery));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
+        _knowledge = knowledge ?? throw new ArgumentNullException(nameof(knowledge));
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _websiteRoots = websiteRoots ?? throw new ArgumentNullException(nameof(websiteRoots));
         _cultures = cultures ?? throw new ArgumentNullException(nameof(cultures));
+        _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
+        _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
     }
 
     public async Task<BusinessDiscoveryProposalView> ApplyAcceptedAsync(
@@ -58,51 +66,80 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
         if (proposal.Revision != request.ExpectedRevision)
             throw new BusinessDiscoveryConcurrencyException("The proposal was updated. Reload and try again.");
 
+        if (string.Equals(proposal.State, BusinessDiscoveryProposalStates.Applied, StringComparison.Ordinal))
+        {
+            IReadOnlyList<BusinessDiscoveryItemDto> existingItems =
+                await _discovery.ListItemsAsync(proposalId, cancellationToken).ConfigureAwait(false);
+            bool hasRemaining = existingItems.Any(i =>
+                i.ItemState is BusinessDiscoveryItemStates.Accepted or BusinessDiscoveryItemStates.Edited);
+            if (!hasRemaining)
+                throw new BusinessDiscoveryValidationException("This discovery proposal has already been applied.");
+        }
+
         if (!BusinessDiscoveryProposalStates.IsReviewable(proposal.State)
-            && !string.Equals(proposal.State, BusinessDiscoveryProposalStates.PartiallyAccepted, StringComparison.Ordinal))
+            && !string.Equals(proposal.State, BusinessDiscoveryProposalStates.PartiallyAccepted, StringComparison.Ordinal)
+            && !string.Equals(proposal.State, BusinessDiscoveryProposalStates.PartiallyApplied, StringComparison.Ordinal))
         {
             throw new BusinessDiscoveryValidationException($"Proposal state '{proposal.State}' cannot be applied.");
         }
 
-        await _websiteRoots.EnsureWebsiteRootAsync(proposal.SiteRootKey, cancellationToken).ConfigureAwait(false);
-        if (!await _access.CanBrowseAsync(user, proposal.SiteRootKey, cancellationToken).ConfigureAwait(false))
-            throw new BusinessDiscoveryForbiddenException("Browse permission is required on the website root.");
-
-        BusinessSiteAssignmentDto? assignment =
-            await _profiles.GetAssignmentBySiteAsync(proposal.SiteRootKey, cancellationToken).ConfigureAwait(false);
-        if (assignment is null || assignment.ProfileId != profileId)
-            throw new BusinessDiscoveryValidationException("Profile is not assigned to the site.");
-
-        BusinessProfileDto profile = await _profiles.GetProfileAsync(profileId, cancellationToken).ConfigureAwait(false)
-            ?? throw new BusinessDiscoveryNotFoundException();
-        if (profile.Revision != request.ExpectedProfileRevision)
-            throw new BusinessDiscoveryConcurrencyException("The business profile was updated. Reload and try again.");
-        if (string.Equals(profile.Status, BusinessProfileStatus.Archived, StringComparison.Ordinal))
-            throw new BusinessDiscoveryValidationException("Archived profiles cannot be updated.");
-
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
-        BusinessDiscoveryJobContext? context = ParseContext(job?.JobContextJson);
-        if (context is not null && !await FingerprintsFreshAsync(context, cancellationToken).ConfigureAwait(false))
+        BusinessDiscoveryJobContext? context = BusinessDiscoveryJobContextJson.Deserialize(job?.JobContextJson);
+        if (context is null)
+            throw new BusinessDiscoveryValidationException("Discovery job context is missing or invalid.");
+
+        string? accessFailure = await _authorization.ValidateProposalAccessAsync(proposal, context, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (accessFailure is not null)
+            throw new BusinessDiscoveryForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(accessFailure));
+
+        if (!await BusinessDiscoveryFreshness.IsFreshAsync(context, _profiles, _knowledge, cancellationToken).ConfigureAwait(false))
             throw new BusinessDiscoveryStaleException("Knowledge sources changed since discovery. Re-run discovery.");
+
+        BusinessProfileDto profileRow = await _profiles.GetProfileAsync(profileId, cancellationToken).ConfigureAwait(false)
+            ?? throw new BusinessDiscoveryNotFoundException();
+        if (profileRow.Revision != request.ExpectedProfileRevision)
+            throw new BusinessDiscoveryConcurrencyException("The business profile was updated. Reload and try again.");
+        if (string.Equals(profileRow.Status, BusinessProfileStatus.Archived, StringComparison.Ordinal))
+            throw new BusinessDiscoveryValidationException("Archived profiles cannot be updated.");
 
         string culture = string.IsNullOrWhiteSpace(proposal.Culture)
             ? ContentStudioPersistenceConstants.AllCulturesSentinel
             : proposal.Culture;
         await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
 
-        BusinessDocument business = BusinessProfileDocumentSerializer.DeserializeBusiness(profile.BusinessDocumentJson);
-        BrandDocument brand = BusinessProfileDocumentSerializer.DeserializeBrand(profile.BrandDocumentJson);
+        bool cultureSpecific = !string.Equals(
+            culture,
+            ContentStudioPersistenceConstants.AllCulturesSentinel,
+            StringComparison.Ordinal);
+
+        BusinessDocument business = cultureSpecific
+            ? await _profileService.GetEffectiveBusinessAsync(profileId, culture, user, cancellationToken).ConfigureAwait(false)
+            : BusinessProfileDocumentSerializer.DeserializeBusiness(profileRow.BusinessDocumentJson);
+        BrandDocument brand = cultureSpecific
+            ? await _profileService.GetEffectiveBrandAsync(profileId, culture, user, cancellationToken).ConfigureAwait(false)
+            : BusinessProfileDocumentSerializer.DeserializeBrand(profileRow.BrandDocumentJson);
+
         IReadOnlyList<BusinessDiscoveryItemDto> items =
             await _discovery.ListItemsAsync(proposalId, cancellationToken).ConfigureAwait(false);
 
         int applied = 0;
+        int conflicts = 0;
+        bool businessChanged = false;
+        bool brandChanged = false;
+
         foreach (BusinessDiscoveryItemDto item in items)
         {
             if (item.ItemState is not (BusinessDiscoveryItemStates.Accepted or BusinessDiscoveryItemStates.Edited))
                 continue;
 
             if (!ValuesMatch(item.CurrentValue, item, business, brand))
+            {
+                item.ItemState = BusinessDiscoveryItemStates.Conflict;
+                item.ReviewStatus = BusinessDiscoveryItemStates.Conflict;
+                conflicts++;
                 continue;
+            }
 
             string value = item.ProposedValue ?? string.Empty;
             if (!BusinessDiscoveryFieldPathApplier.TryApply(
@@ -111,7 +148,7 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
                     item.FieldPath,
                     item.OperationType,
                     value,
-                    out string? failure))
+                    out _))
             {
                 item.ItemState = BusinessDiscoveryItemStates.Failed;
                 item.ReviewStatus = BusinessDiscoveryItemStates.Failed;
@@ -121,62 +158,153 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             item.ItemState = BusinessDiscoveryItemStates.Applied;
             item.ReviewStatus = BusinessDiscoveryItemStates.Applied;
             applied++;
+            if (item.DocumentKind == BusinessDiscoveryDocumentKinds.Business)
+                businessChanged = true;
+            else if (item.DocumentKind == BusinessDiscoveryDocumentKinds.Brand)
+                brandChanged = true;
         }
 
         if (applied == 0)
-            throw new BusinessDiscoveryValidationException("No accepted suggestions could be applied without conflicts.");
-
-        DateTime now = DateTime.UtcNow;
-        int expectedProfileRevision = request.ExpectedProfileRevision;
-        profile.BusinessDocumentJson = BusinessProfileDocumentSerializer.SerializeBusiness(business);
-        profile.BrandDocumentJson = BusinessProfileDocumentSerializer.SerializeBrand(brand);
-        profile.UpdatedUtc = now;
-        profile.UpdatedBy = user.Key;
-        bool updated = await _profiles.UpdateProfileAsync(
-                profile,
-                expectedProfileRevision,
-                new BusinessAuditDto
-                {
-                    Id = Guid.NewGuid(),
-                    OccurredUtc = now,
-                    ActorKey = user.Key,
-                    Action = BusinessAuditAction.ProfileUpdate,
-                    EntityKind = BusinessAuditEntityKind.Profile,
-                    EntityId = profile.Id,
-                    ProfileId = profile.Id,
-                    SiteRootKey = proposal.SiteRootKey,
-                    Detail = $"discovery-apply;proposal={proposalId:N};fields={applied}",
-                },
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (!updated)
-            throw new BusinessDiscoveryConcurrencyException("The business profile was updated by another editor. Reload and try again.");
-
-        var decisionAudit = new GenerationJobAuditDto
         {
-            Id = Guid.NewGuid(),
-            OccurredUtc = now,
-            ActorKey = user.Key,
-            Action = BusinessDiscoveryAuditActions.Applied,
-            JobId = proposal.JobId,
-            CorrelationId = proposal.CorrelationId,
-            Detail = $"applied={applied}",
-        };
-        await _discovery.TryApplyDecisionsAsync(
-                proposalId,
+            if (conflicts > 0)
+            {
+                await PersistPartialBookkeepingAsync(
+                        proposal,
+                        request.ExpectedRevision,
+                        items,
+                        BusinessDiscoveryProposalStates.PartiallyApplied,
+                        user,
+                        applied,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                throw new BusinessDiscoveryValidationException(
+                    "Accepted suggestions could not be applied because the profile changed since review.");
+            }
+
+            throw new BusinessDiscoveryValidationException("No accepted suggestions could be applied.");
+        }
+
+        int profileRevision = request.ExpectedProfileRevision;
+        try
+        {
+            if (cultureSpecific)
+            {
+                await _profileService.UpsertCultureOverrideAsync(
+                        profileId,
+                        new BusinessCultureOverrideWriteRequest
+                        {
+                            Culture = culture,
+                            Business = businessChanged ? business : null,
+                            Brand = brandChanged ? brand : null,
+                            ExpectedRevision = null,
+                        },
+                        user,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                if (businessChanged)
+                {
+                    BusinessProfileView updated = await _profileService.UpdateAsync(
+                            profileId,
+                            new BusinessProfileUpdateRequest
+                            {
+                                DisplayName = profileRow.DisplayName,
+                                Status = profileRow.Status,
+                                Business = business,
+                                ExpectedRevision = profileRevision,
+                            },
+                            user,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    profileRevision = updated.Revision;
+                }
+
+                if (brandChanged)
+                {
+                    BusinessProfileView updated = await _profileService.UpdateBrandAsync(
+                            profileId,
+                            new BrandDocumentUpdateRequest
+                            {
+                                Brand = brand,
+                                ExpectedRevision = profileRevision,
+                            },
+                            user,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    profileRevision = updated.Revision;
+                }
+            }
+        }
+        catch (BusinessProfileValidationException ex)
+        {
+            throw new BusinessDiscoveryValidationException(ex.Message);
+        }
+        catch (BusinessProfileConcurrencyException)
+        {
+            throw new BusinessDiscoveryConcurrencyException("The business profile was updated by another editor. Reload and try again.");
+        }
+
+        bool hasRemainingAccepted = items.Any(i =>
+            i.ItemState is BusinessDiscoveryItemStates.Accepted or BusinessDiscoveryItemStates.Edited);
+        string finalState = hasRemainingAccepted || conflicts > 0
+            ? BusinessDiscoveryProposalStates.PartiallyApplied
+            : BusinessDiscoveryProposalStates.Applied;
+
+        bool bookkeepingOk = await PersistPartialBookkeepingAsync(
+                proposal,
                 request.ExpectedRevision,
-                BusinessDiscoveryProposalStates.Applied,
                 items,
-                decisionAudit,
+                finalState,
+                user,
+                applied,
                 cancellationToken)
             .ConfigureAwait(false);
+
+        if (!bookkeepingOk)
+        {
+            // Profile mutation succeeded; proposal rows may be inconsistent until reconciled.
+            throw new BusinessDiscoveryBookkeepingException(
+                "Profile changes were saved but discovery proposal state could not be updated. Reload and reconcile before retrying apply.");
+        }
 
         BusinessDiscoveryProposalDto? refreshed = await _discovery.GetAsync(proposalId, cancellationToken).ConfigureAwait(false);
         if (refreshed is null)
             throw new BusinessDiscoveryNotFoundException();
         IReadOnlyList<BusinessDiscoveryItemDto> refreshedItems =
             await _discovery.ListItemsAsync(proposalId, cancellationToken).ConfigureAwait(false);
-        return BusinessDiscoveryViewMapper.ToProposalView(refreshed, refreshedItems, canDecide: true);
+        return BusinessDiscoveryViewMapper.ToProposalView(refreshed, refreshedItems, canDecide: true, culture);
+    }
+
+    private async Task<bool> PersistPartialBookkeepingAsync(
+        BusinessDiscoveryProposalDto proposal,
+        int expectedRevision,
+        IReadOnlyList<BusinessDiscoveryItemDto> items,
+        string newState,
+        IUser user,
+        int appliedCount,
+        CancellationToken cancellationToken)
+    {
+        var audit = new GenerationJobAuditDto
+        {
+            Id = Guid.NewGuid(),
+            OccurredUtc = DateTime.UtcNow,
+            ActorKey = user.Key,
+            Action = BusinessDiscoveryAuditActions.Applied,
+            JobId = proposal.JobId,
+            CorrelationId = proposal.CorrelationId,
+            Detail = $"applied={appliedCount};state={newState}",
+        };
+
+        return await _discovery.TryApplyDecisionsAsync(
+                proposal.Id,
+                expectedRevision,
+                newState,
+                items,
+                audit,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static bool ValuesMatch(
@@ -192,37 +320,4 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
 
     private static string? Normalize(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private async Task<bool> FingerprintsFreshAsync(BusinessDiscoveryJobContext context, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<KnowledgeSourceDto> sources =
-            await _profiles.ListKnowledgeSourcesAsync(context.ProfileId, cancellationToken).ConfigureAwait(false);
-        foreach (Guid sourceId in context.SourceIds)
-        {
-            KnowledgeSourceDto? source = sources.FirstOrDefault(s => s.Id == sourceId);
-            if (source is null)
-                return false;
-            if (context.SourceFingerprints.TryGetValue(sourceId, out string? expected)
-                && !string.Equals(source.ContentFingerprint ?? string.Empty, expected, StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static BusinessDiscoveryJobContext? ParseContext(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-        try
-        {
-            return JsonSerializer.Deserialize<BusinessDiscoveryJobContext>(json);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
 }

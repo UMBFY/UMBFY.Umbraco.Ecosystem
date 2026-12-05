@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **M3.9.4 security/reliability hardening:** CamelCase `jobContextJson` round-trip; execution-time authorization
+  guard (requester, browse, culture, knowledge source revalidation, `business-knowledge-text` consent category);
+  output validation against transmitted evidence bundle only; scoped profile snippets (no full document JSON);
+  freshness fences (fingerprints, manual revisions, source revisions); apply via `IBusinessProfileService` with
+  culture overrides and `PartiallyApplied` bookkeeping; controlled failure codes (no raw provider output persisted).
+  Existing transmission consents that omit `business-knowledge-text` must be re-granted before discovery jobs run.
 - **M3.9.4:** AI-assisted business discovery — structured suggestions from authorized knowledge sources into
   separate `BizDiscoveryProposal` / `BizDiscoveryItem` tables (not content proposals). Generation jobs with
   `jobType=business-discovery`, bounded `jobContextJson`, `DispatchingGenerationJobExecutor`, consent category

@@ -35,6 +35,7 @@ public sealed class BusinessDiscoveryOutputValidatorTests
             paths,
             new HashSet<Guid> { SourceId },
             new HashSet<Guid> { ItemId },
+            new Dictionary<Guid, Guid> { [ItemId] = SourceId },
             missingInformationScopeRequested: false);
 
         Assert.True(result.Accepted);
@@ -75,6 +76,7 @@ public sealed class BusinessDiscoveryOutputValidatorTests
             paths,
             new HashSet<Guid>(),
             new HashSet<Guid>(),
+            new Dictionary<Guid, Guid>(),
             missingInformationScopeRequested: true);
 
         Assert.False(result.Accepted);
@@ -106,6 +108,7 @@ public sealed class BusinessDiscoveryOutputValidatorTests
             paths,
             new HashSet<Guid>(),
             new HashSet<Guid>(),
+            new Dictionary<Guid, Guid>(),
             missingInformationScopeRequested: true);
 
         Assert.False(result.Accepted);
@@ -137,6 +140,7 @@ public sealed class BusinessDiscoveryOutputValidatorTests
             paths,
             new HashSet<Guid>(),
             new HashSet<Guid>(),
+            new Dictionary<Guid, Guid>(),
             missingInformationScopeRequested: true);
 
         Assert.True(result.Accepted);
@@ -169,10 +173,11 @@ public sealed class BusinessDiscoveryOutputValidatorTests
             paths,
             new HashSet<Guid> { SourceId },
             new HashSet<Guid> { ItemId },
+            new Dictionary<Guid, Guid> { [ItemId] = SourceId },
             missingInformationScopeRequested: false);
 
         Assert.False(result.Accepted);
-        Assert.Contains("unauthorized", result.FailureReason!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("transmitted", result.FailureReason!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -201,6 +206,7 @@ public sealed class BusinessDiscoveryOutputValidatorTests
             paths,
             new HashSet<Guid>(),
             new HashSet<Guid>(),
+            new Dictionary<Guid, Guid>(),
             missingInformationScopeRequested: false);
 
         Assert.False(result.Accepted);
@@ -232,6 +238,7 @@ public sealed class BusinessDiscoveryOutputValidatorTests
             paths,
             new HashSet<Guid>(),
             new HashSet<Guid>(),
+            new Dictionary<Guid, Guid>(),
             missingInformationScopeRequested: false);
 
         Assert.False(result.Accepted);

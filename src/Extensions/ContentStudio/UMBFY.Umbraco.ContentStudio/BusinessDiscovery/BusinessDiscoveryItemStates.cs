@@ -9,4 +9,5 @@ public static class BusinessDiscoveryItemStates
     public const string Applied = "Applied";
     public const string Stale = "Stale";
     public const string Failed = "Failed";
+    public const string Conflict = "Conflict";
 }

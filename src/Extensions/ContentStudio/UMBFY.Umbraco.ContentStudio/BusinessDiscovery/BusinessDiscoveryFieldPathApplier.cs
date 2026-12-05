@@ -71,8 +71,14 @@ public static class BusinessDiscoveryFieldPathApplier
             "business.company.description" => doc.Company.Description,
             "business.company.mission" => doc.Company.Mission,
             "business.company.vision" => doc.Company.Vision,
+            "business.offerings.products" => doc.Offerings.Products,
+            "business.offerings.services" => doc.Offerings.Services,
             "business.offerings.expertise" => doc.Offerings.Expertise,
+            "business.audiences.targetAudiences" => doc.Audiences.TargetAudiences,
             "business.audiences.industriesServed" => doc.Audiences.IndustriesServed,
+            "business.claims.verifiedFacts" => doc.Claims.VerifiedFacts,
+            "business.claims.approvedClaims" => doc.Claims.ApprovedClaims,
+            "business.claims.prohibitedClaims" => doc.Claims.ProhibitedClaims,
             "business.markets.countries" => doc.Markets.Countries,
             "business.markets.regions" => doc.Markets.Regions,
             "business.positioning.differentiators" => doc.Positioning.Differentiators,
@@ -133,10 +139,22 @@ public static class BusinessDiscoveryFieldPathApplier
             case "business.company.vision":
                 doc.Company.Vision = SetScalar(doc.Company.Vision, operationType, proposedValue);
                 return true;
+            case "business.offerings.products":
+                return AppendNamedItems(doc.Offerings.Products, operationType, proposedValue);
+            case "business.offerings.services":
+                return AppendNamedItems(doc.Offerings.Services, operationType, proposedValue);
             case "business.offerings.expertise":
                 return AppendList(doc.Offerings.Expertise, operationType, proposedValue);
+            case "business.audiences.targetAudiences":
+                return AppendNamedItems(doc.Audiences.TargetAudiences, operationType, proposedValue);
             case "business.audiences.industriesServed":
                 return AppendList(doc.Audiences.IndustriesServed, operationType, proposedValue);
+            case "business.claims.verifiedFacts":
+                return AppendClaimItems(doc.Claims.VerifiedFacts, operationType, proposedValue);
+            case "business.claims.approvedClaims":
+                return AppendClaimItems(doc.Claims.ApprovedClaims, operationType, proposedValue);
+            case "business.claims.prohibitedClaims":
+                return AppendClaimItems(doc.Claims.ProhibitedClaims, operationType, proposedValue);
             case "business.markets.countries":
                 return AppendList(doc.Markets.Countries, operationType, proposedValue);
             case "business.markets.regions":
@@ -216,6 +234,74 @@ public static class BusinessDiscoveryFieldPathApplier
                     : $"{current}\n{proposedValue}",
             _ => current,
         };
+
+    private static bool AppendNamedItems(List<NamedBusinessItem> list, string operationType, string proposedValue)
+    {
+        if (operationType == BusinessDiscoveryOperationTypes.ClearMissing)
+        {
+            list.Clear();
+            return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(proposedValue))
+            return operationType != BusinessDiscoveryOperationTypes.Set;
+
+        foreach (string part in proposedValue.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            NamedBusinessItem? item = TryParseNamedItem(part);
+            if (item is null || string.IsNullOrWhiteSpace(item.Name))
+                continue;
+            if (!list.Any(i => string.Equals(i.Name, item.Name, StringComparison.Ordinal)))
+                list.Add(item);
+        }
+
+        return true;
+    }
+
+    private static bool AppendClaimItems(List<BusinessClaimItem> list, string operationType, string proposedValue)
+    {
+        if (operationType == BusinessDiscoveryOperationTypes.ClearMissing)
+        {
+            list.Clear();
+            return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(proposedValue))
+            return operationType != BusinessDiscoveryOperationTypes.Set;
+
+        foreach (string part in proposedValue.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string text = part;
+            try
+            {
+                BusinessClaimItem? parsed = JsonSerializer.Deserialize<BusinessClaimItem>(part);
+                if (!string.IsNullOrWhiteSpace(parsed?.Text))
+                    text = parsed.Text!;
+            }
+            catch (JsonException)
+            {
+                // plain line
+            }
+
+            if (list.Any(i => string.Equals(i.Text, text, StringComparison.Ordinal)))
+                continue;
+            list.Add(new BusinessClaimItem { Text = text });
+        }
+
+        return true;
+    }
+
+    private static NamedBusinessItem? TryParseNamedItem(string part)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<NamedBusinessItem>(part);
+        }
+        catch (JsonException)
+        {
+            return new NamedBusinessItem { Name = part };
+        }
+    }
 
     private static bool AppendList(List<string> list, string operationType, string proposedValue)
     {

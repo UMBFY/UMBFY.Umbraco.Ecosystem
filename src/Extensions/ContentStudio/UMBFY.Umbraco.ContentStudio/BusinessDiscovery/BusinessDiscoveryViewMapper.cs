@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 
 namespace UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
@@ -8,7 +9,8 @@ internal static class BusinessDiscoveryViewMapper
     public static BusinessDiscoveryProposalView ToProposalView(
         BusinessDiscoveryProposalDto proposal,
         IReadOnlyList<BusinessDiscoveryItemDto> items,
-        bool canDecide) =>
+        bool canDecide,
+        string? cultureForApplyTarget = null) =>
         new()
         {
             Id = proposal.Id,
@@ -18,6 +20,8 @@ internal static class BusinessDiscoveryViewMapper
             Revision = proposal.Revision,
             SiteRootKey = proposal.SiteRootKey,
             Culture = proposal.Culture,
+            ApplyTarget = ResolveApplyTarget(cultureForApplyTarget ?? proposal.Culture),
+            ApplyTargetCulture = ResolveApplyTargetCulture(cultureForApplyTarget ?? proposal.Culture),
             Scopes = ParseScopes(proposal.ScopesJson),
             CreatedUtc = proposal.CreatedUtc,
             ExpiresUtc = proposal.ExpiresUtc,
@@ -39,6 +43,15 @@ internal static class BusinessDiscoveryViewMapper
                 Revision = proposal.Revision,
             }).ToArray(),
         };
+
+    private static string ResolveApplyTarget(string? culture) =>
+        string.IsNullOrWhiteSpace(culture)
+        || string.Equals(culture, ContentStudioPersistenceConstants.AllCulturesSentinel, StringComparison.Ordinal)
+            ? "global"
+            : "culture";
+
+    private static string? ResolveApplyTargetCulture(string? culture) =>
+        ResolveApplyTarget(culture) == "culture" ? culture : null;
 
     private static IReadOnlyList<string> ParseScopes(string json)
     {

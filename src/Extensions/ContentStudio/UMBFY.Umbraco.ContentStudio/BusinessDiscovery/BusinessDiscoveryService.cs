@@ -14,7 +14,7 @@ namespace UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 
 public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
+    private static readonly JsonSerializerOptions ScopesJsonOptions = new() { WriteIndented = false };
 
     private readonly IBusinessProfileStore _profiles;
     private readonly IKnowledgeExtractionStore _knowledge;
@@ -28,6 +28,7 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
     private readonly IBusinessWebsiteRootValidator _websiteRoots;
     private readonly IBusinessCultureCatalog _cultures;
     private readonly IBusinessProfileService _profileService;
+    private readonly BusinessDiscoveryAuthorizationGuard _authorization;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
 
     public BusinessDiscoveryService(
@@ -43,6 +44,7 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
         IBusinessWebsiteRootValidator websiteRoots,
         IBusinessCultureCatalog cultures,
         IBusinessProfileService profileService,
+        BusinessDiscoveryAuthorizationGuard authorization,
         IOptionsMonitor<ContentStudioAiJobsOptions> options)
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
@@ -57,6 +59,7 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
         _websiteRoots = websiteRoots ?? throw new ArgumentNullException(nameof(websiteRoots));
         _cultures = cultures ?? throw new ArgumentNullException(nameof(cultures));
         _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
+        _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
@@ -125,6 +128,8 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             IncludeCurrentDocuments = request.IncludeCurrentDocuments,
             SourceFingerprints = knowledge.SourceFingerprints,
             ItemFingerprints = knowledge.ItemFingerprints,
+            ManualSourceRevisions = knowledge.ManualSourceRevisions,
+            ContentVersionIds = knowledge.ContentVersionIds,
             AuthorizedSourceIds = knowledge.AuthorizedSourceIds.ToArray(),
             AuthorizedItemIds = knowledge.AuthorizedItemIds.ToArray(),
         };
@@ -156,8 +161,8 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             Segment = string.Empty,
             ScopeKind = "Discover",
             JobType = BusinessDiscoveryJobTypes.BusinessDiscovery,
-            RequestedRolesJson = JsonSerializer.Serialize(scopes, JsonOptions),
-            JobContextJson = JsonSerializer.Serialize(context, JsonOptions),
+            RequestedRolesJson = JsonSerializer.Serialize(scopes, ScopesJsonOptions),
+            JobContextJson = BusinessDiscoveryJobContextJson.Serialize(context),
             BriefText = string.Empty,
             RequestedByPrincipalKey = user.Key,
             PermissionSnapshotHash = string.Empty,
@@ -212,7 +217,7 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
         if (view is null || !string.Equals(view.JobType, BusinessDiscoveryJobTypes.BusinessDiscovery, StringComparison.Ordinal))
             return null;
 
-        BusinessDiscoveryJobContext? context = ParseContext(
+        BusinessDiscoveryJobContext? context = BusinessDiscoveryJobContextJson.Deserialize(
             (await _jobs.GetAsync(jobId, cancellationToken).ConfigureAwait(false))?.JobContextJson);
         if (context?.ProfileId != profileId)
             return null;
@@ -307,6 +312,36 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             return null;
         if (!await CanReviewAsync(profileId, user, cancellationToken).ConfigureAwait(false))
             return null;
+
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        BusinessDiscoveryJobContext? context = BusinessDiscoveryJobContextJson.Deserialize(job?.JobContextJson);
+        string? accessFailure = await _authorization.ValidateProposalAccessAsync(proposal, context, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (accessFailure is not null)
+            return null;
+
+        if (context is not null
+            && !await BusinessDiscoveryFreshness.IsFreshAsync(context, _profiles, _knowledge, cancellationToken)
+                .ConfigureAwait(false)
+            && !string.Equals(proposal.State, BusinessDiscoveryProposalStates.Stale, StringComparison.Ordinal))
+        {
+            var staleAudit = new GenerationJobAuditDto
+            {
+                Id = Guid.NewGuid(),
+                OccurredUtc = DateTime.UtcNow,
+                ActorKey = user.Key,
+                Action = BusinessDiscoveryAuditActions.Decisions,
+                JobId = proposal.JobId,
+                CorrelationId = proposal.CorrelationId,
+                Detail = "marked-stale",
+            };
+            await _discovery.TryMarkStaleAsync(proposalId, proposal.Revision, staleAudit, cancellationToken)
+                .ConfigureAwait(false);
+            proposal = await _discovery.GetAsync(proposalId, cancellationToken).ConfigureAwait(false);
+            if (proposal is null)
+                return null;
+        }
+
         return await ToProposalViewAsync(proposal, user, cancellationToken).ConfigureAwait(false);
     }
 
@@ -384,6 +419,15 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             .ConfigureAwait(false);
         if (!updated)
             throw new BusinessDiscoveryConcurrencyException("The proposal was updated by another reviewer. Reload and try again.");
+
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        BusinessDiscoveryJobContext? context = BusinessDiscoveryJobContextJson.Deserialize(job?.JobContextJson);
+        if (context is not null
+            && !await BusinessDiscoveryFreshness.IsFreshAsync(context, _profiles, _knowledge, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw new BusinessDiscoveryStaleException("Knowledge sources changed since discovery. Re-run discovery.");
+        }
 
         BusinessDiscoveryProposalDto? refreshed = await _discovery.GetAsync(proposalId, cancellationToken).ConfigureAwait(false);
         return await ToProposalViewAsync(refreshed!, user, cancellationToken).ConfigureAwait(false);
@@ -497,6 +541,13 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             request.IncludeCurrentDocuments);
 
         int estimatedTokens = Math.Clamp(bundle.TotalChars / 4, 256, 32_000);
+        string normalizedCulture = await NormalizeCultureAsync(request.Culture, cancellationToken).ConfigureAwait(false);
+        string applyTarget = string.Equals(
+            normalizedCulture,
+            ContentStudioPersistenceConstants.AllCulturesSentinel,
+            StringComparison.Ordinal)
+            ? "global"
+            : "culture";
 
         return new BusinessDiscoveryPreflightResult
         {
@@ -512,6 +563,8 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             RequiresConsent = requiresConsent,
             ConsentPolicyVersion = policyVersion,
             ConsentCategoriesRequired = consentRequired,
+            ApplyTarget = applyTarget,
+            ApplyTargetCulture = applyTarget == "culture" ? normalizedCulture : null,
         };
     }
 
@@ -536,6 +589,8 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
         var manualNotes = new Dictionary<Guid, string>();
         var sourceFingerprints = new Dictionary<Guid, string>();
         var itemFingerprints = new Dictionary<Guid, string>();
+        var manualSourceRevisions = new Dictionary<Guid, int>();
+        var contentVersionIds = new Dictionary<Guid, string>();
         var authorizedSourceIds = new HashSet<Guid>();
         var authorizedItemIds = new HashSet<Guid>();
 
@@ -555,6 +610,9 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
                     if (!string.IsNullOrWhiteSpace(source.ManualText))
                         manualNotes[source.Id] = source.ManualText!;
                     sourceFingerprints[source.Id] = source.ContentFingerprint ?? string.Empty;
+                    manualSourceRevisions[source.Id] = source.Revision;
+                    if (!string.IsNullOrWhiteSpace(source.SourceRevision))
+                        contentVersionIds[source.Id] = source.SourceRevision!;
                 }
 
                 continue;
@@ -569,6 +627,8 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             sources.Add(source);
             authorizedSourceIds.Add(source.Id);
             sourceFingerprints[source.Id] = source.ContentFingerprint ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(source.SourceRevision))
+                contentVersionIds[source.Id] = source.SourceRevision!;
 
             IReadOnlyList<KnowledgeItemDto> sourceItems =
                 await _knowledge.ListItemsBySourceAsync(source.Id, cancellationToken).ConfigureAwait(false);
@@ -596,6 +656,8 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             warnings,
             sourceFingerprints,
             itemFingerprints,
+            manualSourceRevisions,
+            contentVersionIds,
             authorizedSourceIds,
             authorizedItemIds);
     }
@@ -628,6 +690,14 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             throw new BusinessDiscoveryValidationException($"Proposal state '{proposal.State}' does not allow decisions.");
         if (proposal.Revision != expectedRevision)
             throw new BusinessDiscoveryConcurrencyException("The proposal was updated by another reviewer. Reload and try again.");
+
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        BusinessDiscoveryJobContext? context = BusinessDiscoveryJobContextJson.Deserialize(job?.JobContextJson);
+        string? accessFailure = await _authorization.ValidateProposalAccessAsync(proposal, context, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (accessFailure is not null)
+            throw new BusinessDiscoveryForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(accessFailure));
+
         return proposal;
     }
 
@@ -733,20 +803,6 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
         return Convert.ToHexString(hash)[..64].ToLowerInvariant();
     }
 
-    private static BusinessDiscoveryJobContext? ParseContext(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-        try
-        {
-            return JsonSerializer.Deserialize<BusinessDiscoveryJobContext>(json);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
     private static IReadOnlyList<string> ParseScopes(string json)
     {
         try
@@ -827,6 +883,8 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
         IReadOnlyList<string> Warnings,
         Dictionary<Guid, string> SourceFingerprints,
         Dictionary<Guid, string> ItemFingerprints,
+        Dictionary<Guid, int> ManualSourceRevisions,
+        Dictionary<Guid, string> ContentVersionIds,
         HashSet<Guid> AuthorizedSourceIds,
         HashSet<Guid> AuthorizedItemIds)
     {
@@ -834,6 +892,8 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             [],
             [],
             new Dictionary<Guid, string>(),
+            [],
+            [],
             [],
             [],
             [],

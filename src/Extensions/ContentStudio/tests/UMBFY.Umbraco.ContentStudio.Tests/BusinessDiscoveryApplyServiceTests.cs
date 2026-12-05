@@ -1,4 +1,3 @@
-using System.Text.Json;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
@@ -16,8 +15,7 @@ public sealed class BusinessDiscoveryApplyServiceTests
         var profiles = new InMemoryBusinessProfileStore();
         var jobs = new InMemoryGenerationJobStore();
         var discovery = new InMemoryBusinessDiscoveryProposalStore(jobs);
-        var access = new FakeAccessService { SettingsSection = false };
-        access.DeniedSites.Remove(Guid.Empty);
+        var access = new FakeAccessService { SettingsSection = true };
 
         Guid profileId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001");
         Guid siteRoot = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb0001");
@@ -58,25 +56,6 @@ public sealed class BusinessDiscoveryApplyServiceTests
         Guid jobId = Guid.NewGuid();
         Guid proposalId = Guid.NewGuid();
         Guid itemId = Guid.NewGuid();
-        jobs.SeedRunning(new GenerationJobDto
-        {
-            Id = jobId,
-            State = GenerationJobStates.Completed,
-            Revision = 1,
-            SiteRootKey = siteRoot,
-            JobContextJson = JsonSerializer.Serialize(new BusinessDiscoveryJobContext
-            {
-                ProfileId = profileId,
-                ProfileRevision = 1,
-                SourceIds = [],
-            }),
-            CreatedUtc = now,
-            UpdatedUtc = now,
-            ExpiresUtc = now.AddDays(30),
-            CorrelationId = Guid.NewGuid(),
-            IdempotencyKey = Guid.NewGuid().ToString("N"),
-            ProposalId = proposalId,
-        });
 
         await SeedProposalAsync(
             discovery,
@@ -88,13 +67,24 @@ public sealed class BusinessDiscoveryApplyServiceTests
             itemId,
             now);
 
+        var knowledge = new InMemoryKnowledgeExtractionStore(profiles);
+        var profileService = new BusinessProfileService(
+            profiles,
+            access,
+            new FakeWebsiteRootValidator { ValidRoots = { siteRoot } },
+            new FakeCultureCatalog { AllowAllCulturesSentinel = true },
+            new FakeBrandMediaValidator(),
+            new FakeKnowledgeContentValidator());
         var apply = new BusinessDiscoveryApplyService(
             profiles,
             discovery,
             jobs,
+            knowledge,
             access,
             new FakeWebsiteRootValidator { ValidRoots = { siteRoot } },
-            new FakeCultureCatalog { AllowAllCulturesSentinel = true });
+            new FakeCultureCatalog { AllowAllCulturesSentinel = true },
+            profileService,
+            BusinessDiscoveryGuardFactory.Create(profiles, access));
 
         var user = new FakeUser { Key = Guid.NewGuid() };
 
@@ -133,7 +123,12 @@ public sealed class BusinessDiscoveryApplyServiceTests
             ExpiresUtc = now.AddDays(30),
             CorrelationId = Guid.NewGuid(),
             IdempotencyKey = Guid.NewGuid().ToString("N"),
-            JobContextJson = "{}",
+            JobContextJson = BusinessDiscoveryJobContextJson.Serialize(new BusinessDiscoveryJobContext
+            {
+                ProfileId = profileId,
+                ProfileRevision = 1,
+                SourceIds = [],
+            }),
         };
         jobs.SeedRunning(runningJob);
         runningJob.ProposalId = proposalId;

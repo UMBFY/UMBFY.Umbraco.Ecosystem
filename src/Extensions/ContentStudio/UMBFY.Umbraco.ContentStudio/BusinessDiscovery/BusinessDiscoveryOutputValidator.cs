@@ -43,8 +43,9 @@ public static class BusinessDiscoveryOutputValidator
     public static BusinessDiscoveryValidationResult Validate(
         string? outputJson,
         IReadOnlySet<string> allowedFieldPaths,
-        IReadOnlySet<Guid> authorizedSourceIds,
-        IReadOnlySet<Guid> authorizedItemIds,
+        IReadOnlySet<Guid> transmittedSourceIds,
+        IReadOnlySet<Guid> transmittedItemIds,
+        IReadOnlyDictionary<Guid, Guid> itemToSourceMap,
         bool missingInformationScopeRequested)
     {
         if (string.IsNullOrWhiteSpace(outputJson))
@@ -119,14 +120,18 @@ public static class BusinessDiscoveryOutputValidator
 
                 foreach (Guid id in sourceIds)
                 {
-                    if (!authorizedSourceIds.Contains(id))
-                        return Fail("Suggestion references an unauthorized knowledge source.");
+                    if (!transmittedSourceIds.Contains(id))
+                        return Fail("Suggestion references knowledge that was not included in the transmitted context.");
                 }
 
                 foreach (Guid id in itemIds)
                 {
-                    if (!authorizedItemIds.Contains(id))
-                        return Fail("Suggestion references an unauthorized knowledge item.");
+                    if (!transmittedItemIds.Contains(id))
+                        return Fail("Suggestion references knowledge that was not included in the transmitted context.");
+                    if (!itemToSourceMap.TryGetValue(id, out Guid mappedSource))
+                        return Fail("Suggestion references a knowledge item without a transmitted source mapping.");
+                    if (sourceIds.Count > 0 && !sourceIds.Contains(mappedSource))
+                        return Fail("Suggestion cites a knowledge item whose source was not cited.");
                 }
 
                 if (string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.MissingInformation, StringComparison.Ordinal))

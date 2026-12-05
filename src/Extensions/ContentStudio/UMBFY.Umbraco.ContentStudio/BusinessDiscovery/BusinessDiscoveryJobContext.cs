@@ -19,6 +19,10 @@ public sealed class BusinessDiscoveryJobContext
 
     public Dictionary<Guid, string> ItemFingerprints { get; set; } = [];
 
+    public Dictionary<Guid, int> ManualSourceRevisions { get; set; } = [];
+
+    public Dictionary<Guid, string> ContentVersionIds { get; set; } = [];
+
     public Guid[] AuthorizedSourceIds { get; set; } = [];
 
     public Guid[] AuthorizedItemIds { get; set; } = [];

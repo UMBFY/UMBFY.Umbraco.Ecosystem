@@ -51,6 +51,16 @@ export class ContentStudioBiDiscoveryPreflightElement extends UmbLitElement {
                   <span class="meta">${this.localize.term("contentStudio_biDiscoveryEstimatedTokens")}</span>
                   <p><strong>${pf.estimatedTokens}</strong></p>
                 </div>
+                <div>
+                  <span class="meta">${this.localize.term("contentStudio_biDiscoveryApplyTarget")}</span>
+                  <p>
+                    <strong
+                      >${pf.applyTarget === "culture"
+                        ? `${this.localize.term("contentStudio_biDiscoveryApplyTargetCulture")}${pf.applyTargetCulture ? ` (${pf.applyTargetCulture})` : ""}`
+                        : this.localize.term("contentStudio_biDiscoveryApplyTargetGlobal")}</strong
+                    >
+                  </p>
+                </div>
               </div>
               ${pf.destinationHost
                 ? html`<p class="meta">

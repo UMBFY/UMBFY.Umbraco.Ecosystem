@@ -106,13 +106,17 @@ public sealed class BusinessDiscoveryServiceTests
             access,
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions { Enabled = true }));
 
+        BusinessDiscoveryAuthorizationGuard guard = BusinessDiscoveryGuardFactory.Create(profiles, access);
         var apply = new BusinessDiscoveryApplyService(
             profiles,
             discovery,
             jobs,
+            knowledge,
             access,
             websiteRoots,
-            cultures);
+            cultures,
+            profileService,
+            guard);
 
         return new BusinessDiscoveryService(
             profiles,
@@ -127,6 +131,7 @@ public sealed class BusinessDiscoveryServiceTests
             websiteRoots,
             cultures,
             profileService,
+            guard,
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions { Enabled = true }));
     }
 }

@@ -32,6 +32,8 @@ public sealed class BusinessDiscoveryPreflightResult
     public required bool RequiresConsent { get; init; }
     public string? ConsentPolicyVersion { get; init; }
     public required IReadOnlyList<string> ConsentCategoriesRequired { get; init; }
+    public required string ApplyTarget { get; init; }
+    public string? ApplyTargetCulture { get; init; }
 }
 
 public sealed class BusinessDiscoveryStartRequest : BusinessDiscoveryPreflightRequest
@@ -80,6 +82,8 @@ public sealed class BusinessDiscoveryProposalView
     public required int Revision { get; init; }
     public required Guid SiteRootKey { get; init; }
     public required string Culture { get; init; }
+    public required string ApplyTarget { get; init; }
+    public string? ApplyTargetCulture { get; init; }
     public required IReadOnlyList<string> Scopes { get; init; }
     public required IReadOnlyList<BusinessDiscoverySuggestionView> Suggestions { get; init; }
     public required DateTime CreatedUtc { get; init; }
