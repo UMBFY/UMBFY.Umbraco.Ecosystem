@@ -4,6 +4,11 @@
 
 ### 0.3.20
 
+- **Draft apply culture coerce:** `UmbracoContentStudioDraftWriter` clears property cultures and supplies the
+  invariant `VariantModel` when the target document type does not vary by culture. Prevents
+  `ContentTypeCultureVarianceMismatch` when generation jobs carry a website default culture (e.g. `en-US`)
+  against invariant Starter Kit pages.
+
 - **M3.9.5 business-aware generation (context intelligence):** Optional `includeBusinessContext` on generation jobs
   with Active site-assigned business profiles and `business-knowledge-text` consent. Deterministic knowledge selection,
   bounded untrusted segments (`business-facts`, `brand-guidelines`, `knowledge:…`), manifest in `jobContextJson`,

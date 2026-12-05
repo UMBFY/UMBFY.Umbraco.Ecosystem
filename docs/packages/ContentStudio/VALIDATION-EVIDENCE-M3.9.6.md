@@ -1,6 +1,6 @@
 # Content Studio — M3.9.6 validation evidence
 
-> Captured **2026-12-05** on `feature/content-studio-m3-9-6-real-ai-pilot-3f00` against a disposable
+> Captured **2026-12-05** (Asia/Calcutta) on `feature/content-studio-m3-9-6-real-ai-pilot-3f00` against a disposable
 > Umbraco **18** pilot host with Starter Kit Scenario A/B content and **`PilotFakeAiProvider`**
 > (`CONTENT_STUDIO_PILOT_FAKE_AI=1`). **No** calls to `api.openai.com`. **No** secrets in git.
 > Package **0.3.20** / schema **13**.
@@ -19,7 +19,9 @@ Owner kit: [M3.9.6-REAL-AI-PILOT.md](M3.9.6-REAL-AI-PILOT.md) · Rubric: [EVALUA
 | Fake AI | `umbfy.contentstudio.ai.pilot-fake` / `TrustedLocalEndpoint` |
 | Scenario A root | UMBFY Pilot `3c889696-ddab-44f8-a9e5-4e34facf665a` (agency kit) |
 | Scenario B root | Harbour Hotel Pilot `e4ba29b9-8a0e-49e5-8911-f149168da0e9` (consultant kit) |
-| Target doc | Development `c035745c-ca60-4507-9c8a-8a7e7fcb6268` (`umbfyPage`, culture `en-US`) |
+| Target doc | Development `c035745c-ca60-4507-9c8a-8a7e7fcb6268` (`umbfyPage`, **invariant** content culture) |
+| BI culture | `en-US` (profile / discovery / culture override) |
+| Restricted editor | `editor@local.test` / group `m396RestrictedEditors` (Content + site B start node; `en-US` only) |
 | Orchestrators | `Run-ContentStudio-E2E.mjs`, `Run-ContentStudio-M396-BI-E2E.mjs`, `Run-ContentStudio-M396-Pilot.ps1` |
 
 ## A. Automated suites
@@ -47,54 +49,59 @@ Owner kit: [M3.9.6-REAL-AI-PILOT.md](M3.9.6-REAL-AI-PILOT.md) · Rubric: [EVALUA
 
 Machine log: `/opt/cursor/artifacts/content-studio-e2e/e2e-result.json`. Screenshots under [media/e2e/](media/e2e/).
 
-## C. Unpaid BI / discovery / context E2E (fake AI)
+## C. Unpaid BI full workflow E2E (fake AI) — exit **0**
+
+Machine-readable assertions: [media/m396/m396-bi-e2e-result.json](media/m396/m396-bi-e2e-result.json) (`exitCode=0`, **52** assertions, **0** mandatory FAIL).
 
 | Step | Result | Notes |
 | --- | --- | --- |
-| Discover Scenario A/B sites | **PASS** | Dual Starter Kit imports |
-| Light theme screenshot | **PASS** | |
-| Dark theme screenshot | **NOT RUN** | Theme toggle not found in backoffice chrome |
-| BI consent (`business-knowledge-text`) | **PASS** | Revoke + re-grant with expectedRevision |
-| Scenario A profile + site assignment | **PASS** | |
-| Culture override `en-US` | **PASS** | |
-| Scenario B profile + assignment + manual knowledge | **PASS** | Hospitality isolation fixture |
-| Knowledge register + extraction | **PASS** | ~3.2s |
-| Knowledge inventory | **PASS** | |
-| Discovery preflight + start + proposal review | **PASS** | 2 Inferred suggestions; ~4.1s |
-| Context preflight generic / business-aware | **PASS** | ~116ms combined |
-| Generation B (no BI) | **PASS** | |
-| Generation C (business-aware) | **PASS** | |
+| 1. Knowledge extraction | **PASS** | Job Completed; content source `PartiallyExtracted` `itemCount=0` (empty Block Grid OK); Manual A registered (not a false pass on profile id alone) |
+| 2. AI-assisted Business Discovery | **PASS** | Job Completed ~4.0s |
+| 3. Retrieve discovery proposals | **PASS** | 2 Inferred suggestions (description + tagline) |
+| 4. Review and edit selected suggestions | **PASS** | Description edited with `[[M396:A:APPLIED-DESC]]` |
+| 5. Accept and reject individual suggestions | **PASS** | Description Edited; tagline Rejected |
+| 6. Apply accepted suggestions | **PASS** | Proposal state `Applied` (culture `en-US`) |
+| 7. Verify persisted Business / Brand | **PASS** | Applied description marker present; rejected tagline not applied; no Harbour Hotel leak |
+| 8. Generate business-aware content | **PASS** | Scenario A tag `M396A` + marker; Scenario B excluded |
+| 9. Review and accept generated proposal | **PASS** | seoTitle + seoDescription Accepted |
+| 10. Apply to Umbraco draft (no publish) | **PASS** | `outcome=Successful`, `kind=Apply`, draft-only |
+| 11. Verify persisted property values | **PASS** | Draft `metaTitle` / `metaDescription` match proposal |
+| 12. Revert and verify restoration | **PASS** | Title restored; description no business marker |
+| Context preflight generic vs business | **PASS** | Manual A excluded-by-request; Manual B absent from transmitted; generic has no business categories |
+| Fake-provider markers A vs B | **PASS** | Generic: no `M396A`/`M396B`; business-aware: `M396A` only |
 | Cross-site profile isolation | **PASS** | by-site returns Scenario A only |
-| Restricted editor runtime | **NOT RUN** | Owner kit |
+| Restricted editor runtime | **PASS** | Signed-in denials: site A profile/doc, profile create, knowledge on A, plan/job on A, culture `en-GB` → 403 |
 | SQL Server runtime | **BLOCKED** | Docker permission denied on agent VM |
 | Multi-node runtime | **NOT RUN** | Owner harness |
 | Real OpenAI execution | **NOT RUN** | No `OPENAI_API_KEY` / owner consent |
 
-Metrics (fake AI, ids only): `aiRequestCount=3`, `extractionDurationMs=3189`, `discoveryDurationMs=4082`, `contextPreflightMs=116`.
+Metrics (fake AI, ids only): `aiRequestCount=3`, `extractionDurationMs=4532`, `discoveryDurationMs=4036`, `contextPreflightMs=60`, `generationCDurationMs=4541`.
 
-Machine log: `/opt/cursor/artifacts/content-studio-m396/m396-bi-e2e-result.json`. Screenshots under [media/m396/](media/m396/).
+Screenshots under [media/m396/](media/m396/) (API-driven steps vs UI login/theme shots separated in result `kind`).
+
+**Do not treat fake-AI completion as independent proof of factual accuracy or brand quality.**
 
 ## D. Product fixes found during M3.9.6 validation
 
 | Change | Package impact | Why |
 | --- | --- | --- |
-| `PilotFakeAiProvider` returns array-typed schema properties (empty `evidenceItemIds`, discovery `suggestions`) | Web host only (not NuGet) | Business-aware generation and discovery failed validation when arrays were emitted as strings |
-| Discovery suggestions use `Inferred` (not `SourceSupported`) | Web host only | SourceSupported requires real transmitted knowledge UUIDs unavailable to the deterministic stub |
-| E2E auto-discovers site roots / promotes Suggested SEO mappings / culture on knowledge APIs | Scripts | Fresh pilot DBs no longer share legacy hard-coded keys |
+| `PilotFakeAiProvider` returns array-typed schema properties + `Inferred` discovery + context markers | Web host only (not NuGet) | Deterministic unpaid pilot path for discovery / business-aware SEO |
+| Draft apply culture coerce for invariant document types | ContentStudio core (`UmbracoContentStudioDraftWriter`) | Jobs with website culture `en-US` against invariant Starter Kit pages caused `ContentTypeCultureVarianceMismatch` |
+| BI E2E resolves invariant **content** culture separately from BI `en-US` | Scripts | Matches live document variants; avoids false culture writes |
+| Pilot host daily job caps raised (100/200) for reused DB E2E | Scripts | Product defaults remain 50/200; prior pilot `10` exhausted during validation re-runs |
+| Seed scripts refuse non-loopback / production-looking hosts | Scripts | Safety for Windows owner kit |
 
-Package version remains **0.3.20** (no NuGet product change required for pilot-host-only fixes).
+Package version remains **0.3.20** (draft-writer coerce is a validation defect fix within the same package line).
 
 ## E. Content evaluation (A / B / C)
 
 | Version | Status | Notes |
 | --- | --- | --- |
 | A Existing website | **PASS** (captured) | Starter Kit Development page baseline |
-| B Generic AI (fake) | **PASS** (job completed) | Deterministic SEO strings — not human-quality proof |
-| C Business-aware AI (fake) | **PASS** (job completed) | Same deterministic stub; proves context path, not copy quality |
+| B Generic AI (fake) | **PASS** | Deterministic SEO without business markers — transmission isolation proof only |
+| C Business-aware AI (fake) | **PASS** | `M396A` / `[[M396:A:UMBFY-TECH]]` prove approved context transmission; not copy quality |
 | Human rubric scoring | **NOT RUN** | Requires owner/human evaluator ([EVALUATION-RUBRIC-M3.9.6.md](EVALUATION-RUBRIC-M3.9.6.md)) |
 | Real OpenAI A/B/C | **NOT RUN** | Owner BYOK remaining |
-
-**Do not treat fake-AI completion as independent proof of factual accuracy or brand quality.**
 
 ## F. Security matrix (summary)
 
@@ -102,7 +109,7 @@ Package version remains **0.3.20** (no NuGet product change required for pilot-h
 | --- | --- |
 | Unit: missing generation job / lease recovery / freshness / knowledge browse deny | **PASS** (suite) |
 | Cross-site BI assignment isolation (runtime) | **PASS** |
-| Restricted editor / permission revocation (runtime) | **NOT RUN** |
+| Restricted editor / unauthorized culture (runtime) | **PASS** (`editor@local.test` signed-in) |
 | Consent revocation (runtime path exercised in BI E2E re-grant) | **PASS** (revoke+regrant) |
 | Prompt injection / stale context / concurrent apply (dedicated runtime) | **NOT RUN** (covered in unit suite where applicable) |
 
@@ -121,19 +128,29 @@ Package version remains **0.3.20** (no NuGet product change required for pilot-h
 | Item | Status |
 | --- | --- |
 | Unpaid fake-AI SEO path | Ready for owner smoke |
-| Unpaid BI → knowledge → discovery → business-aware path | Ready for owner smoke |
-| Real OpenAI BYOK with budget | **Owner decision pending** |
+| Unpaid BI → knowledge → discovery → edit/accept/reject → apply → business-aware generate → draft apply → revert | **PASS** (this run) |
+| Real OpenAI BYOK with budget | **Owner decision pending** (`CONTENT_STUDIO_OPENAI_BUDGET_USD` = script gate, not live provider hard-cap) |
 | Human A/B/C evaluation | **Owner decision pending** |
-| Restricted editor matrix on Windows | **Owner decision pending** |
+| Restricted editor matrix | **PASS** on pilot host; Windows owner re-run optional |
 | SQL Server + multi-node | **Owner decision pending** / infra |
 | Publish / NuGet bump | **Not requested** (remain 0.3.20) |
+| Auto-merge | **Not performed** |
 
-## I. Reproduce
+## I. Reproduce (Windows)
 
 ```powershell
+# Fresh host
 ./scripts/content-studio-validation/Start-ContentStudioPilotHost.ps1 -FakeAi
-# Import kits (after host healthy):
-# node tools/starterkit-qa/import.mjs agency "UMBFY Pilot" umbfy-pilot.test agency-a.json
-# node tools/starterkit-qa/import.mjs consultant "Harbour Hotel Pilot" harbour-hotel-pilot.test agency-b.json
+# Reuse DB
+./scripts/content-studio-validation/Start-ContentStudioPilotHost.ps1 -FakeAi -ReuseDatabase
+
+# Seed Scenario A/B + restricted editor (loopback only; SecureString password prompt if env unset)
+./scripts/content-studio-validation/Run-ContentStudio-M396-Pilot.ps1 `
+  -FakeAi -SkipRealOpenAi -SeedKits -SeedRestrictedEditor
+
+# Unpaid tests only (reuse seeded host)
 ./scripts/content-studio-validation/Run-ContentStudio-M396-Pilot.ps1 -FakeAi -SkipRealOpenAi
+
+# Evidence: docs/packages/ContentStudio/media/m396 + this file
+# Real OpenAI: owner-only after OPENAI_API_KEY + CONTENT_STUDIO_OPENAI_BUDGET_USD (script gate)
 ```

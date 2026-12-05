@@ -1,0 +1,986 @@
+{
+  "milestone": "M3.9.6",
+  "baseUrl": "https://127.0.0.1:44372",
+  "providerId": "umbfy.contentstudio.ai.pilot-fake",
+  "packageHint": "0.3.20 / schema 13",
+  "ids": {
+    "siteRootKey": "3c889696-ddab-44f8-a9e5-4e34facf665a",
+    "siteRootBKey": "e4ba29b9-8a0e-49e5-8911-f149168da0e9",
+    "docKey": "c035745c-ca60-4507-9c8a-8a7e7fcb6268",
+    "contentCulture": "(invariant)",
+    "connectionId": "09ef9e72-073f-49b5-ab85-f5d8c36c8e85",
+    "consentId": "5987bc9c-6165-4e6d-9769-5d8b62157e94",
+    "profileAId": "3eac7c18-df59-4506-8bf0-6504b4b16583",
+    "cultureOverrideRevision": 13,
+    "profileBId": "20d4d7e3-9087-4406-a267-e69408b0a2ca",
+    "manualKnowledgeBId": "d1ba7a5e-5099-4600-96a8-6f0482e26945",
+    "knowledgeSourceAId": "2bc4e642-4510-4163-8990-3c466be6f8c1",
+    "manualKnowledgeAId": "06818cd6-7081-4565-a8fd-f13c5f7e8904",
+    "extractionJobId": "1691be49-2b48-4e7b-a2ba-bf8503573ab9",
+    "discoveryJobId": "81fd9122-5b87-4db7-ae9d-c0eff0760718",
+    "discoveryProposalId": "f5ff65da-8e98-4bf3-b33c-177b263c53d2",
+    "proposalBId": "7e6babb2-4211-4f4d-9bd6-1996fcd95c11",
+    "proposalCId": "4d0065c6-63fa-4efd-89d3-aa2b7265f6f7",
+    "applyCId": "1820b2fe-2484-4ff6-9eae-9738f4dfd7ad",
+    "revertCId": "87c5fd4c-c1a0-42df-a1d1-404a653a1267"
+  },
+  "metrics": {
+    "aiRequestCount": 3,
+    "extractionDurationMs": 4532,
+    "discoveryDurationMs": 4036,
+    "contextPreflightMs": 60,
+    "generationCDurationMs": 4541
+  },
+  "assertions": [
+    {
+      "name": "pilot-sites-discovered",
+      "status": "PASS",
+      "note": "A=3c889696-ddab-44f8-a9e5-4e34facf665a B=e4ba29b9-8a0e-49e5-8911-f149168da0e9 doc=c035745c-ca60-4507-9c8a-8a7e7fcb6268",
+      "mandatory": true
+    },
+    {
+      "name": "content-culture-resolved",
+      "status": "PASS",
+      "note": "contentCulture=(invariant)",
+      "mandatory": true
+    },
+    {
+      "name": "profile-a-site-and-marker",
+      "status": "PASS",
+      "note": "profile=3eac7c18-df59-4506-8bf0-6504b4b16583",
+      "mandatory": true
+    },
+    {
+      "name": "culture-override-en-us",
+      "status": "PASS",
+      "note": "status=200",
+      "mandatory": true
+    },
+    {
+      "name": "culture-override-culture",
+      "status": "PASS",
+      "note": "got=en-US",
+      "mandatory": true
+    },
+    {
+      "name": "register-manual-knowledge-b",
+      "status": "PASS",
+      "note": "reuse id=d1ba7a5e-5099-4600-96a8-6f0482e26945",
+      "mandatory": true
+    },
+    {
+      "name": "manual-knowledge-b-not-on-site-a",
+      "status": "PASS",
+      "note": "site=e4ba29b9-8a0e-49e5-8911-f149168da0e9",
+      "mandatory": true
+    },
+    {
+      "name": "knowledge-extraction-start",
+      "status": "PASS",
+      "note": "status=201",
+      "mandatory": true
+    },
+    {
+      "name": "knowledge-extraction-completed",
+      "status": "PASS",
+      "note": "state=Completed durationMs=4532",
+      "mandatory": true
+    },
+    {
+      "name": "knowledge-source-processed",
+      "status": "PASS",
+      "note": "status=PartiallyExtracted itemCount=0 extractedUtc=2026-12-05T12:56:30.7281388",
+      "mandatory": true
+    },
+    {
+      "name": "knowledge-sources-registered",
+      "status": "PASS",
+      "note": "inventoryTotal=0 sourceCount=2 (content extraction may yield 0 Block Grid items on empty pages; manual A source still registered)",
+      "mandatory": true
+    },
+    {
+      "name": "discovery-preflight-can-start",
+      "status": "PASS",
+      "note": "status=200 canStart=true blockers=[]",
+      "mandatory": true
+    },
+    {
+      "name": "discovery-start-accepted",
+      "status": "PASS",
+      "note": "status=201",
+      "mandatory": true
+    },
+    {
+      "name": "discovery-job-completed",
+      "status": "PASS",
+      "note": "state=Completed proposalId=f5ff65da-8e98-4bf3-b33c-177b263c53d2 durationMs=4036",
+      "mandatory": true
+    },
+    {
+      "name": "discovery-proposal-has-suggestions",
+      "status": "PASS",
+      "note": "count=2",
+      "mandatory": true
+    },
+    {
+      "name": "discovery-has-description-suggestion",
+      "status": "PASS",
+      "note": "",
+      "mandatory": true
+    },
+    {
+      "name": "discovery-has-tagline-suggestion",
+      "status": "PASS",
+      "note": "",
+      "mandatory": true
+    },
+    {
+      "name": "discovery-decisions-saved",
+      "status": "PASS",
+      "note": "status=200",
+      "mandatory": true
+    },
+    {
+      "name": "discovery-description-edited",
+      "status": "PASS",
+      "note": "status=Edited valueHasMarker=true",
+      "mandatory": true
+    },
+    {
+      "name": "discovery-tagline-rejected",
+      "status": "PASS",
+      "note": "status=Rejected",
+      "mandatory": true
+    },
+    {
+      "name": "discovery-apply-accepted",
+      "status": "PASS",
+      "note": "status=200 {\"id\":\"f5ff65da-8e98-4bf3-b33c-177b263c53d2\",\"jobId\":\"81fd9122-5b87-4db7-ae9d-c0eff0760718\",\"profileId\":\"3eac7c18-df59-4506-8bf0-6504b4b16583\",\"state\":\"Applied\",\"revision\":4,\"siteRootKey\":\"3c889696-ddab-44f8-a9e5-4e34facf665a\",\"culture\":\"en-US\",\"applyTarget\":\"culture\",\"applyTargetCulture\":\"en-US\",\"scopes\":[\"company\",\"brand-identity\",\"seo-context\",\"contact\"],\"suggestions\":[{\"id\":\"e30aac8e-afac-4020",
+      "mandatory": true
+    },
+    {
+      "name": "persisted-description-has-applied-marker",
+      "status": "PASS",
+      "note": "descHasApplied=true",
+      "mandatory": true
+    },
+    {
+      "name": "persisted-tagline-not-proposed-after-reject",
+      "status": "PASS",
+      "note": "tagline=Umbraco packages for teams that ship",
+      "mandatory": true
+    },
+    {
+      "name": "persisted-no-hospitality-leak",
+      "status": "PASS",
+      "note": "",
+      "mandatory": true
+    },
+    {
+      "name": "context-preflight-generic-ok",
+      "status": "PASS",
+      "note": "status=200",
+      "mandatory": true
+    },
+    {
+      "name": "context-preflight-business-ok",
+      "status": "PASS",
+      "note": "status=200 blockers=[]",
+      "mandatory": true
+    },
+    {
+      "name": "excluded-manual-a-in-preflight",
+      "status": "PASS",
+      "note": "excluded=[{\"id\":\"06818cd6-7081-4565-a8fd-f13c5f7e8904\",\"reason\":\"excluded-by-request\"}]",
+      "mandatory": true
+    },
+    {
+      "name": "preflight-excludes-scenario-b-knowledge",
+      "status": "PASS",
+      "note": "transmittedIds=[]",
+      "mandatory": true
+    },
+    {
+      "name": "generic-preflight-no-business-categories",
+      "status": "PASS",
+      "note": "categories=[] requested=false",
+      "mandatory": true
+    },
+    {
+      "name": "business-preflight-requests-business-context",
+      "status": "PASS",
+      "note": "requested=true categories=[\"mapped-text-fields\",\"business-knowledge-text\"]",
+      "mandatory": true
+    },
+    {
+      "name": "generic-generation-no-business-marker",
+      "status": "PASS",
+      "note": "title=Umbraco Development | UMBFY Agency",
+      "mandatory": true
+    },
+    {
+      "name": "business-aware-has-scenario-a-tag",
+      "status": "PASS",
+      "note": "title=Umbraco Development | UMBFY M396A",
+      "mandatory": true
+    },
+    {
+      "name": "business-aware-excludes-scenario-b",
+      "status": "PASS",
+      "note": "title=Umbraco Development | UMBFY M396A",
+      "mandatory": true
+    },
+    {
+      "name": "accept-c-seoTitle",
+      "status": "PASS",
+      "note": "status=200",
+      "mandatory": true
+    },
+    {
+      "name": "accept-c-seoDescription",
+      "status": "PASS",
+      "note": "status=200",
+      "mandatory": true
+    },
+    {
+      "name": "apply-c-preflight-can-apply",
+      "status": "PASS",
+      "note": "status=200 canApply=true blocking=null conflicts=[]",
+      "mandatory": true
+    },
+    {
+      "name": "apply-c-to-draft",
+      "status": "PASS",
+      "note": "status=200 outcome=Successful failure=null: {\"applyId\":\"1820b2fe-2484-4ff6-9eae-9738f4dfd7ad\",\"kind\":\"Apply\",\"outcome\":\"Successful\",\"proposalId\":\"4d0065c6-63fa-4efd-89d3-aa2b7265f6f7\",\"proposalRevision\":3,\"contentKey\":\"c035745c-ca60-4507-9c8a-8a7e7fcb6268\",\"culture\":\"\",\"beforeContentVersionId\":\"70\",\"afterContentVersionId\":\"70\",\"bookkeepingInc",
+      "mandatory": true
+    },
+    {
+      "name": "apply-c-draft-only",
+      "status": "PASS",
+      "note": "kind=Apply",
+      "mandatory": true
+    },
+    {
+      "name": "draft-metaTitle-matches-business-aware",
+      "status": "PASS",
+      "note": "got=Umbraco Development | UMBFY M396A",
+      "mandatory": true
+    },
+    {
+      "name": "draft-metaDescription-matches-business-aware",
+      "status": "PASS",
+      "note": "got=UMBFY digital services SEO (M396A). Clear scope; no invented rankings. [[M396:A:",
+      "mandatory": true
+    },
+    {
+      "name": "revert-c",
+      "status": "PASS",
+      "note": "status=200",
+      "mandatory": true
+    },
+    {
+      "name": "reverted-metaTitle-restored",
+      "status": "PASS",
+      "note": "got=null before=null outcome=PartialSuccess",
+      "mandatory": true
+    },
+    {
+      "name": "reverted-metaDescription-no-business-marker",
+      "status": "PASS",
+      "note": "got=Fast, secure Umbraco websites your editors will love.",
+      "mandatory": true
+    },
+    {
+      "name": "cross-site-profile-isolation",
+      "status": "PASS",
+      "note": "",
+      "mandatory": true
+    },
+    {
+      "name": "editor-denied-site-a-profile",
+      "status": "PASS",
+      "note": "status=403",
+      "mandatory": true
+    },
+    {
+      "name": "editor-denied-site-a-document",
+      "status": "PASS",
+      "note": "status=403",
+      "mandatory": true
+    },
+    {
+      "name": "editor-cannot-manage-profiles",
+      "status": "PASS",
+      "note": "caps={\"canManageBusinessProfiles\":false,\"canManageBrandGuidelines\":false,\"canManageKnowledgeSources\":false,\"canRunBusinessDiscovery\":false,\"canReviewBusinessSuggestions\":true}",
+      "mandatory": true
+    },
+    {
+      "name": "editor-denied-profile-create",
+      "status": "PASS",
+      "note": "status=403",
+      "mandatory": true
+    },
+    {
+      "name": "editor-denied-knowledge-on-a",
+      "status": "PASS",
+      "note": "status=403",
+      "mandatory": true
+    },
+    {
+      "name": "editor-denied-plan-on-a",
+      "status": "PASS",
+      "note": "status=400",
+      "mandatory": true
+    },
+    {
+      "name": "editor-denied-unauthorized-culture",
+      "status": "PASS",
+      "note": "status=403 body=",
+      "mandatory": true
+    },
+    {
+      "name": "editor-denied-business-aware-job-on-a",
+      "status": "PASS",
+      "note": "status=400",
+      "mandatory": true
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "name": "login-admin",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "screenshot": "01-m396-login-admin.png"
+    },
+    {
+      "step": 2,
+      "name": "assert:pilot-sites-discovered",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "A=3c889696-ddab-44f8-a9e5-4e34facf665a B=e4ba29b9-8a0e-49e5-8911-f149168da0e9 doc=c035745c-ca60-4507-9c8a-8a7e7fcb6268"
+    },
+    {
+      "step": 3,
+      "name": "assert:content-culture-resolved",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "contentCulture=(invariant)"
+    },
+    {
+      "step": 4,
+      "name": "screenshot-light-theme",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": false,
+      "screenshot": "03-m396-light-content.png"
+    },
+    {
+      "step": 5,
+      "name": "screenshot-dark-theme",
+      "status": "NOT RUN",
+      "kind": "ui",
+      "mandatory": false,
+      "note": "theme toggle not found"
+    },
+    {
+      "step": 6,
+      "name": "ensure-pilot-fake-connection",
+      "status": "PASS",
+      "kind": "api",
+      "mandatory": true,
+      "note": "id=09ef9e72-073f-49b5-ab85-f5d8c36c8e85"
+    },
+    {
+      "step": 7,
+      "name": "grant-bi-consent",
+      "status": "PASS",
+      "kind": "api",
+      "mandatory": true,
+      "note": "reuse consentId=5987bc9c-6165-4e6d-9769-5d8b62157e94"
+    },
+    {
+      "step": 8,
+      "name": "assert:profile-a-site-and-marker",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "profile=3eac7c18-df59-4506-8bf0-6504b4b16583"
+    },
+    {
+      "step": 9,
+      "name": "create-scenario-a-profile",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "note": "profileId=3eac7c18-df59-4506-8bf0-6504b4b16583",
+      "screenshot": "08-m396-bi-scenario-a.png"
+    },
+    {
+      "step": 10,
+      "name": "assert:culture-override-en-us",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200"
+    },
+    {
+      "step": 11,
+      "name": "assert:culture-override-culture",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "got=en-US"
+    },
+    {
+      "step": 12,
+      "name": "assign-scenario-b-site",
+      "status": "PASS",
+      "kind": "api",
+      "mandatory": true,
+      "note": "already assigned site=e4ba29b9-8a0e-49e5-8911-f149168da0e9"
+    },
+    {
+      "step": 13,
+      "name": "assert:register-manual-knowledge-b",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "reuse id=d1ba7a5e-5099-4600-96a8-6f0482e26945"
+    },
+    {
+      "step": 14,
+      "name": "assert:manual-knowledge-b-not-on-site-a",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "site=e4ba29b9-8a0e-49e5-8911-f149168da0e9"
+    },
+    {
+      "step": 15,
+      "name": "create-scenario-b-profile",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "note": "profileId=20d4d7e3-9087-4406-a267-e69408b0a2ca manualKnowledgeId=d1ba7a5e-5099-4600-96a8-6f0482e26945",
+      "screenshot": "14-m396-bi-scenario-b.png"
+    },
+    {
+      "step": 16,
+      "name": "register-knowledge-source-a",
+      "status": "PASS",
+      "kind": "api",
+      "mandatory": true,
+      "note": "reuse sourceId=2bc4e642-4510-4163-8990-3c466be6f8c1"
+    },
+    {
+      "step": 17,
+      "name": "register-manual-knowledge-a",
+      "status": "PASS",
+      "kind": "api",
+      "mandatory": true,
+      "note": "reuse id=06818cd6-7081-4565-a8fd-f13c5f7e8904"
+    },
+    {
+      "step": 18,
+      "name": "assert:knowledge-extraction-start",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=201"
+    },
+    {
+      "step": 19,
+      "name": "assert:knowledge-extraction-completed",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "state=Completed durationMs=4532"
+    },
+    {
+      "step": 20,
+      "name": "assert:knowledge-source-processed",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=PartiallyExtracted itemCount=0 extractedUtc=2026-12-05T12:56:30.7281388"
+    },
+    {
+      "step": 21,
+      "name": "knowledge-extraction",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "note": "state=Completed sourceStatus=PartiallyExtracted itemCount=0 durationMs=4532",
+      "screenshot": "20-m396-knowledge-extraction.png"
+    },
+    {
+      "step": 22,
+      "name": "assert:knowledge-sources-registered",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "inventoryTotal=0 sourceCount=2 (content extraction may yield 0 Block Grid items on empty pages; manual A source still registered)"
+    },
+    {
+      "step": 23,
+      "name": "assert:discovery-preflight-can-start",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200 canStart=true blockers=[]"
+    },
+    {
+      "step": 24,
+      "name": "discovery-preflight",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "screenshot": "23-m396-discovery-preflight.png"
+    },
+    {
+      "step": 25,
+      "name": "assert:discovery-start-accepted",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=201"
+    },
+    {
+      "step": 26,
+      "name": "assert:discovery-job-completed",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "state=Completed proposalId=f5ff65da-8e98-4bf3-b33c-177b263c53d2 durationMs=4036"
+    },
+    {
+      "step": 27,
+      "name": "discovery-start",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "note": "proposalId=f5ff65da-8e98-4bf3-b33c-177b263c53d2",
+      "screenshot": "26-m396-discovery-job.png"
+    },
+    {
+      "step": 28,
+      "name": "assert:discovery-proposal-has-suggestions",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "count=2"
+    },
+    {
+      "step": 29,
+      "name": "assert:discovery-has-description-suggestion",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": ""
+    },
+    {
+      "step": 30,
+      "name": "assert:discovery-has-tagline-suggestion",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": ""
+    },
+    {
+      "step": 31,
+      "name": "assert:discovery-decisions-saved",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200"
+    },
+    {
+      "step": 32,
+      "name": "assert:discovery-description-edited",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=Edited valueHasMarker=true"
+    },
+    {
+      "step": 33,
+      "name": "assert:discovery-tagline-rejected",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=Rejected"
+    },
+    {
+      "step": 34,
+      "name": "assert:discovery-apply-accepted",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200 {\"id\":\"f5ff65da-8e98-4bf3-b33c-177b263c53d2\",\"jobId\":\"81fd9122-5b87-4db7-ae9d-c0eff0760718\",\"profileId\":\"3eac7c18-df59-4506-8bf0-6504b4b16583\",\"state\":\"Applied\",\"revision\":4,\"siteRootKey\":\"3c889696-ddab-44f8-a9e5-4e34facf665a\",\"culture\":\"en-US\",\"applyTarget\":\"culture\",\"applyTargetCulture\":\"en-US\",\"scopes\":[\"company\",\"brand-identity\",\"seo-context\",\"contact\"],\"suggestions\":[{\"id\":\"e30aac8e-afac-4020"
+    },
+    {
+      "step": 35,
+      "name": "discovery-apply",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "note": "state=Applied",
+      "screenshot": "34-m396-discovery-applied.png"
+    },
+    {
+      "step": 36,
+      "name": "assert:persisted-description-has-applied-marker",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "descHasApplied=true"
+    },
+    {
+      "step": 37,
+      "name": "assert:persisted-tagline-not-proposed-after-reject",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "tagline=Umbraco packages for teams that ship"
+    },
+    {
+      "step": 38,
+      "name": "assert:persisted-no-hospitality-leak",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": ""
+    },
+    {
+      "step": 39,
+      "name": "assert:context-preflight-generic-ok",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200"
+    },
+    {
+      "step": 40,
+      "name": "assert:context-preflight-business-ok",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200 blockers=[]"
+    },
+    {
+      "step": 41,
+      "name": "assert:excluded-manual-a-in-preflight",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "excluded=[{\"id\":\"06818cd6-7081-4565-a8fd-f13c5f7e8904\",\"reason\":\"excluded-by-request\"}]"
+    },
+    {
+      "step": 42,
+      "name": "assert:preflight-excludes-scenario-b-knowledge",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "transmittedIds=[]"
+    },
+    {
+      "step": 43,
+      "name": "assert:generic-preflight-no-business-categories",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "categories=[] requested=false"
+    },
+    {
+      "step": 44,
+      "name": "assert:business-preflight-requests-business-context",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "requested=true categories=[\"mapped-text-fields\",\"business-knowledge-text\"]"
+    },
+    {
+      "step": 45,
+      "name": "context-preflight",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "note": "durationMs=60",
+      "screenshot": "44-m396-context-preflight.png"
+    },
+    {
+      "step": 46,
+      "name": "generation-b-generic",
+      "status": "PASS",
+      "kind": "api",
+      "mandatory": true,
+      "note": "jobId=fa27c89e-ea37-4849-9526-7a34f531387b state=Completed proposalId=7e6babb2-4211-4f4d-9bd6-1996fcd95c11 failure="
+    },
+    {
+      "step": 47,
+      "name": "generation-c-business-aware",
+      "status": "PASS",
+      "kind": "api",
+      "mandatory": true,
+      "note": "jobId=b74902eb-a10b-49dc-96d2-486898b4bb8f state=Completed proposalId=4d0065c6-63fa-4efd-89d3-aa2b7265f6f7 failure="
+    },
+    {
+      "step": 48,
+      "name": "assert:generic-generation-no-business-marker",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "title=Umbraco Development | UMBFY Agency"
+    },
+    {
+      "step": 49,
+      "name": "assert:business-aware-has-scenario-a-tag",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "title=Umbraco Development | UMBFY M396A"
+    },
+    {
+      "step": 50,
+      "name": "assert:business-aware-excludes-scenario-b",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "title=Umbraco Development | UMBFY M396A"
+    },
+    {
+      "step": 51,
+      "name": "assert:accept-c-seoTitle",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200"
+    },
+    {
+      "step": 52,
+      "name": "assert:accept-c-seoDescription",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200"
+    },
+    {
+      "step": 53,
+      "name": "accept-business-aware-proposal",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "screenshot": "52-m396-proposal-c-accepted.png"
+    },
+    {
+      "step": 54,
+      "name": "assert:apply-c-preflight-can-apply",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200 canApply=true blocking=null conflicts=[]"
+    },
+    {
+      "step": 55,
+      "name": "assert:apply-c-to-draft",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200 outcome=Successful failure=null: {\"applyId\":\"1820b2fe-2484-4ff6-9eae-9738f4dfd7ad\",\"kind\":\"Apply\",\"outcome\":\"Successful\",\"proposalId\":\"4d0065c6-63fa-4efd-89d3-aa2b7265f6f7\",\"proposalRevision\":3,\"contentKey\":\"c035745c-ca60-4507-9c8a-8a7e7fcb6268\",\"culture\":\"\",\"beforeContentVersionId\":\"70\",\"afterContentVersionId\":\"70\",\"bookkeepingInc"
+    },
+    {
+      "step": 56,
+      "name": "assert:apply-c-draft-only",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "kind=Apply"
+    },
+    {
+      "step": 57,
+      "name": "apply-c-to-draft",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "note": "applyId=1820b2fe-2484-4ff6-9eae-9738f4dfd7ad",
+      "screenshot": "56-m396-apply-c.png"
+    },
+    {
+      "step": 58,
+      "name": "assert:draft-metaTitle-matches-business-aware",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "got=Umbraco Development | UMBFY M396A"
+    },
+    {
+      "step": 59,
+      "name": "assert:draft-metaDescription-matches-business-aware",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "got=UMBFY digital services SEO (M396A). Clear scope; no invented rankings. [[M396:A:"
+    },
+    {
+      "step": 60,
+      "name": "assert:revert-c",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=200"
+    },
+    {
+      "step": 61,
+      "name": "assert:reverted-metaTitle-restored",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "got=null before=null outcome=PartialSuccess"
+    },
+    {
+      "step": 62,
+      "name": "assert:reverted-metaDescription-no-business-marker",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "got=Fast, secure Umbraco websites your editors will love."
+    },
+    {
+      "step": 63,
+      "name": "revert-c",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "note": "outcome=PartialSuccess title=null",
+      "screenshot": "62-m396-revert-c.png"
+    },
+    {
+      "step": 64,
+      "name": "assert:cross-site-profile-isolation",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": ""
+    },
+    {
+      "step": 65,
+      "name": "seed-secondary-language-en-gb",
+      "status": "PASS",
+      "kind": "api",
+      "mandatory": true,
+      "note": "already present"
+    },
+    {
+      "step": 66,
+      "name": "restricted-editor-login",
+      "status": "PASS",
+      "kind": "ui",
+      "mandatory": true,
+      "screenshot": "65-m396-editor-login.png"
+    },
+    {
+      "step": 67,
+      "name": "assert:editor-denied-site-a-profile",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=403"
+    },
+    {
+      "step": 68,
+      "name": "assert:editor-denied-site-a-document",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=403"
+    },
+    {
+      "step": 69,
+      "name": "assert:editor-cannot-manage-profiles",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "caps={\"canManageBusinessProfiles\":false,\"canManageBrandGuidelines\":false,\"canManageKnowledgeSources\":false,\"canRunBusinessDiscovery\":false,\"canReviewBusinessSuggestions\":true}"
+    },
+    {
+      "step": 70,
+      "name": "assert:editor-denied-profile-create",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=403"
+    },
+    {
+      "step": 71,
+      "name": "assert:editor-denied-knowledge-on-a",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=403"
+    },
+    {
+      "step": 72,
+      "name": "assert:editor-denied-plan-on-a",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=400"
+    },
+    {
+      "step": 73,
+      "name": "assert:editor-denied-unauthorized-culture",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=403 body="
+    },
+    {
+      "step": 74,
+      "name": "assert:editor-denied-business-aware-job-on-a",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "status=400"
+    },
+    {
+      "step": 75,
+      "name": "restricted-editor-runtime",
+      "status": "PASS",
+      "kind": "api",
+      "mandatory": true,
+      "note": "denials exercised"
+    },
+    {
+      "step": 76,
+      "name": "sql-server-runtime",
+      "status": "BLOCKED",
+      "kind": "api",
+      "mandatory": false,
+      "note": "Docker SQL permission denied on this agent VM"
+    },
+    {
+      "step": 77,
+      "name": "multi-node-runtime",
+      "status": "NOT RUN",
+      "kind": "api",
+      "mandatory": false,
+      "note": "Requires shared SQL + DP keys on owner machine"
+    },
+    {
+      "step": 78,
+      "name": "real-openai-execution",
+      "status": "NOT RUN",
+      "kind": "api",
+      "mandatory": false,
+      "note": "No OPENAI_API_KEY / owner consent"
+    }
+  ],
+  "realOpenAi": "NOT RUN",
+  "exitCode": 0,
+  "finishedUtc": "2026-12-05T12:56:51.169Z",
+  "note": "Fake AI completion proves transmission paths, not human content quality."
+}

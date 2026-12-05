@@ -62,23 +62,41 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
     /// Umbraco 17.6+/18 ContentEditingService requires an explicit "invariant variant"
     /// (<c>Culture=null</c>, <c>Segment=null</c>) for invariant documents (and matching culture
     /// variants when culture-varying). Omitting <see cref="ContentEditingModelBase.Variants"/>
-    /// yields <c>ContentTypeCultureVarianceMismatch</c>.
+    /// yields <c>ContentTypeCultureVarianceMismatch</c>. Property cultures that do not match the
+    /// content type's variance (e.g. job culture <c>en-US</c> on an invariant Starter Kit page)
+    /// are coerced before update.
     /// </summary>
     internal ContentUpdateModel EnsureRequiredVariants(Guid contentKey, ContentUpdateModel updateModel)
     {
-        if (updateModel.Variants is not null && updateModel.Variants.Any())
-            return updateModel;
-
         Attempt<int> id = _idKeys.GetIdForKey(contentKey, UmbracoObjectTypes.Document);
         IContent? content = id.Success ? _content.GetById(id.Result) : null;
         if (content is null)
             return updateModel;
 
-        IReadOnlyList<string?> cultures = (updateModel.Properties ?? [])
-            .Select(p => string.IsNullOrWhiteSpace(p.Culture) ? null : p.Culture.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .DefaultIfEmpty(null)
-            .ToArray();
+        bool variesByCulture = content.ContentType.Variations.HasFlag(ContentVariation.Culture);
+        if (!variesByCulture && updateModel.Properties is not null)
+        {
+            updateModel.Properties = updateModel.Properties
+                .Select(p => new PropertyValueModel
+                {
+                    Alias = p.Alias,
+                    Value = p.Value,
+                    Culture = null,
+                    Segment = string.IsNullOrWhiteSpace(p.Segment) ? null : p.Segment,
+                })
+                .ToArray();
+        }
+
+        if (updateModel.Variants is not null && updateModel.Variants.Any())
+            return updateModel;
+
+        IReadOnlyList<string?> cultures = variesByCulture
+            ? (updateModel.Properties ?? [])
+                .Select(p => string.IsNullOrWhiteSpace(p.Culture) ? null : p.Culture.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .DefaultIfEmpty(null)
+                .ToArray()
+            : [null];
 
         var variants = new List<VariantModel>(cultures.Count);
         foreach (string? culture in cultures)

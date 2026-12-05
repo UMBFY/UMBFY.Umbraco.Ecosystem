@@ -11,6 +11,10 @@ namespace UMBFY.Umbraco.Web.ContentStudioPilot;
 /// Never ships as a NuGet product feature. Registered only when <c>CONTENT_STUDIO_PILOT_FAKE_AI=1</c>.
 /// Does not call external hosts and never requires secrets (<see cref="AiAuthenticationMode.TrustedLocalEndpoint"/>).
 /// </summary>
+/// <remarks>
+/// Context markers (never logged): when untrusted segments contain Scenario A/B synthetic markers, SEO output embeds
+/// a short deterministic tag so E2E can assert business context was (or was not) transmitted — without proving content quality.
+/// </remarks>
 public sealed class PilotFakeAiProvider :
     IContentStudioAiProvider,
     IAiConnectionTester,
@@ -22,12 +26,32 @@ public sealed class PilotFakeAiProvider :
     public const string SentinelEndpoint = "http://127.0.0.1:9";
     public const string DefaultModelId = "pilot-fake-seo-v1";
 
+    /// <summary>Synthetic Scenario A marker embedded in approved business text (not a real customer fact).</summary>
+    public const string ScenarioAMarker = "[[M396:A:UMBFY-TECH]]";
+
+    /// <summary>Synthetic Scenario B marker embedded in hospitality business text.</summary>
+    public const string ScenarioBMarker = "[[M396:B:HARBOUR-HOTEL]]";
+
+    /// <summary>Emitted in SEO title when Scenario A business context was present in untrusted segments.</summary>
+    public const string ScenarioAOutputTag = "M396A";
+
+    /// <summary>Emitted in SEO title when Scenario B business context was present.</summary>
+    public const string ScenarioBOutputTag = "M396B";
+
     /// <summary>Safe deterministic SEO title (&lt;= 70 chars). No invented stats or rankings.</summary>
     public const string DeterministicSeoTitle = "Umbraco Development | UMBFY Agency";
 
     /// <summary>Safe deterministic SEO description (&lt;= 160 chars preferred; schema allows up to 320).</summary>
     public const string DeterministicSeoDescription =
         "UMBFY helps teams plan and deliver Umbraco development with clear scope, editorial-ready content, and practical SEO fields.";
+
+    /// <summary>Discovery description proposal (includes Scenario A marker for apply verification).</summary>
+    public const string DiscoveryDescriptionProposed =
+        "UMBFY helps teams plan and deliver Umbraco development with clear scope and editorial-ready content. Synthetic pilot description only. [[M396:A:UMBFY-TECH]]";
+
+    /// <summary>Edited discovery description applied during M3.9.6 E2E.</summary>
+    public const string DiscoveryDescriptionEdited =
+        "UMBFY digital services pilot description (edited for apply). [[M396:A:APPLIED-DESC]] [[M396:A:UMBFY-TECH]]";
 
     public string ProviderId => ProviderIdValue;
 
@@ -87,8 +111,11 @@ public sealed class PilotFakeAiProvider :
             throw new InvalidOperationException("A JSON schema is required for structured output.");
         }
 
+        // Scan for synthetic markers only — never log Instructions or UntrustedSegments text.
+        ContextMarkerKind marker = DetectContextMarker(request.UntrustedSegments);
+
         var stopwatch = Stopwatch.StartNew();
-        string outputJson = BuildDeterministicOutput(request.JsonSchema);
+        string outputJson = BuildDeterministicOutput(request.JsonSchema, marker);
         stopwatch.Stop();
 
         string model = string.IsNullOrWhiteSpace(request.ModelId)
@@ -104,13 +131,50 @@ public sealed class PilotFakeAiProvider :
             stopwatch.Elapsed));
     }
 
+    internal enum ContextMarkerKind
+    {
+        None,
+        ScenarioA,
+        ScenarioB,
+        Both,
+    }
+
+    /// <summary>
+    /// Detects synthetic markers in untrusted segment text. Does not return or log segment bodies.
+    /// </summary>
+    internal static ContextMarkerKind DetectContextMarker(IReadOnlyList<AiUntrustedSegment>? segments)
+    {
+        if (segments is null || segments.Count == 0)
+            return ContextMarkerKind.None;
+
+        bool a = false;
+        bool b = false;
+        foreach (AiUntrustedSegment segment in segments)
+        {
+            string text = segment.Text ?? string.Empty;
+            if (text.Contains(ScenarioAMarker, StringComparison.Ordinal)
+                || text.Contains("[[M396:A:APPLIED-DESC]]", StringComparison.Ordinal))
+            {
+                a = true;
+            }
+
+            if (text.Contains(ScenarioBMarker, StringComparison.Ordinal))
+                b = true;
+        }
+
+        if (a && b)
+            return ContextMarkerKind.Both;
+        if (a)
+            return ContextMarkerKind.ScenarioA;
+        if (b)
+            return ContextMarkerKind.ScenarioB;
+        return ContextMarkerKind.None;
+    }
+
     /// <summary>
     /// Fills every property declared in the schema with safe deterministic values.
-    /// Schema keys are semantic roles (e.g. seoTitle) or property aliases when present.
-    /// Business Discovery schemas that require a <c>suggestions</c> array receive a minimal
-    /// SourceSupported suggestion (no invented stats).
     /// </summary>
-    internal static string BuildDeterministicOutput(string jsonSchema)
+    internal static string BuildDeterministicOutput(string jsonSchema, ContextMarkerKind marker = ContextMarkerKind.None)
     {
         using JsonDocument schema = JsonDocument.Parse(jsonSchema);
         if (!schema.RootElement.TryGetProperty("properties", out JsonElement properties)
@@ -129,9 +193,6 @@ public sealed class PilotFakeAiProvider :
 
             if (schemaType == "array")
             {
-                // Business Discovery: populate a minimal suggestions array.
-                // Business-aware generation: evidenceItemIds must be an array (empty is valid when
-                // no knowledge item UUIDs are cited by the pilot fake provider).
                 output[property.Name] = property.Name.Equals("suggestions", StringComparison.Ordinal)
                     ? BuildDiscoverySuggestions()
                     : new JsonArray();
@@ -146,7 +207,7 @@ public sealed class PilotFakeAiProvider :
                 maxLength = parsedMax;
             }
 
-            string value = ResolveValue(property.Name, maxLength);
+            string value = ResolveValue(property.Name, maxLength, marker);
             output[property.Name] = value;
         }
 
@@ -154,11 +215,7 @@ public sealed class PilotFakeAiProvider :
     }
 
     /// <summary>
-    /// Minimal discovery payload for unpaid pilot E2E. Uses catalog field paths only.
-    /// </summary>
-    /// <summary>
     /// Uses <c>Inferred</c> (not SourceSupported) so unpaid pilots do not invent evidence UUIDs.
-    /// SourceSupported would require real transmitted knowledge ids unavailable to this deterministic stub.
     /// </summary>
     internal static JsonArray BuildDiscoverySuggestions() =>
     [
@@ -166,8 +223,7 @@ public sealed class PilotFakeAiProvider :
         {
             ["fieldPath"] = "business.company.description",
             ["operationType"] = "set",
-            ["proposedValue"] =
-                "UMBFY helps teams plan and deliver Umbraco development with clear scope and editorial-ready content. Synthetic pilot description only.",
+            ["proposedValue"] = DiscoveryDescriptionProposed,
             ["evidenceClass"] = "Inferred",
             ["reason"] = "Pilot fake AI proposes a synthetic description for human review. No invented customers or rankings.",
             ["knowledgeSourceIds"] = new JsonArray(),
@@ -177,7 +233,7 @@ public sealed class PilotFakeAiProvider :
         {
             ["fieldPath"] = "brand.identity.tagline",
             ["operationType"] = "set",
-            ["proposedValue"] = "Umbraco packages for teams that ship",
+            ["proposedValue"] = "Umbraco packages for teams that ship [[M396:A:TAGLINE]]",
             ["evidenceClass"] = "Inferred",
             ["reason"] = "Pilot fake AI proposes an approved synthetic brand tagline for human review.",
             ["knowledgeSourceIds"] = new JsonArray(),
@@ -185,15 +241,36 @@ public sealed class PilotFakeAiProvider :
         },
     ];
 
-    private static string ResolveValue(string propertyName, int maxLength)
+    private static string ResolveValue(string propertyName, int maxLength, ContextMarkerKind marker)
     {
+        string title = marker switch
+        {
+            ContextMarkerKind.ScenarioA => $"Umbraco Development | UMBFY {ScenarioAOutputTag}",
+            ContextMarkerKind.ScenarioB => $"Harbour Stay | {ScenarioBOutputTag}",
+            ContextMarkerKind.Both => $"Mixed context | {ScenarioAOutputTag}+{ScenarioBOutputTag}",
+            _ => DeterministicSeoTitle,
+        };
+
+        string description = marker switch
+        {
+            ContextMarkerKind.ScenarioA =>
+                $"UMBFY digital services SEO ({ScenarioAOutputTag}). Clear scope; no invented rankings. {ScenarioAMarker}",
+            ContextMarkerKind.ScenarioB =>
+                $"Harbour Hotel coastal stay SEO ({ScenarioBOutputTag}). Synthetic hospitality only. {ScenarioBMarker}",
+            ContextMarkerKind.Both =>
+                $"Unexpected dual markers {ScenarioAOutputTag}/{ScenarioBOutputTag}. Isolation failure signal.",
+            _ => DeterministicSeoDescription,
+        };
+
         string raw = propertyName switch
         {
-            "seoTitle" or "metaTitle" or "browserTitle" => DeterministicSeoTitle,
-            "seoDescription" or "metaDescription" => DeterministicSeoDescription,
-            "pageHeading" or "navigationTitle" => "Umbraco Development",
-            "socialTitle" => DeterministicSeoTitle,
-            "socialDescription" => DeterministicSeoDescription,
+            "seoTitle" or "metaTitle" or "browserTitle" => title,
+            "seoDescription" or "metaDescription" => description,
+            "pageHeading" or "navigationTitle" => marker == ContextMarkerKind.None
+                ? "Umbraco Development"
+                : title,
+            "socialTitle" => title,
+            "socialDescription" => description,
             _ => $"UMBFY Content Studio pilot value for {propertyName}",
         };
 
