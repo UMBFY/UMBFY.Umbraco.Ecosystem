@@ -144,20 +144,45 @@ public sealed class NPocoBusinessDiscoveryApplyStore : IBusinessDiscoveryApplySt
 
     private static bool FinalizeAbandonedApply(IScope scope, BusinessDiscoveryApplyDto apply)
     {
-        bool anySucceeded = string.Equals(apply.BusinessOutcome, BusinessDiscoveryApplyDocumentOutcomes.Succeeded, StringComparison.Ordinal)
-            || string.Equals(apply.BrandOutcome, BusinessDiscoveryApplyDocumentOutcomes.Succeeded, StringComparison.Ordinal)
-            || string.Equals(apply.CultureOverrideOutcome, BusinessDiscoveryApplyDocumentOutcomes.Succeeded, StringComparison.Ordinal);
-        apply.State = anySucceeded
-            ? BusinessDiscoveryApplyStates.NeedsReconciliation
-            : BusinessDiscoveryApplyStates.Failed;
+        List<BusinessDiscoveryApplyItemDto> applyItems = scope.Database.Fetch<BusinessDiscoveryApplyItemDto>(
+            $"SELECT * FROM {Items} WHERE applyId = @0",
+            apply.Id);
+        apply.State = DeriveAbandonedApplyState(apply, applyItems);
+        apply.LeaseOwner = ContentStudioPersistenceConstants.InstallationWideSentinel;
+        apply.LeaseExpiresUtc = ContentStudioPersistenceConstants.NoLeaseExpiresUtc;
         apply.UpdatedUtc = DateTime.UtcNow;
         apply.Detail = string.IsNullOrWhiteSpace(apply.Detail) ? "lease-expired" : apply.Detail;
         scope.Database.Update(apply);
         return true;
     }
 
+    private static string DeriveAbandonedApplyState(
+        BusinessDiscoveryApplyDto apply,
+        IReadOnlyList<BusinessDiscoveryApplyItemDto> applyItems)
+    {
+        bool anyStagedOrPending = applyItems.Any(i =>
+            i.Outcome is BusinessDiscoveryApplyItemOutcomes.Staged or BusinessDiscoveryApplyItemOutcomes.Pending);
+        bool anyDocSucceeded = string.Equals(apply.BusinessOutcome, BusinessDiscoveryApplyDocumentOutcomes.Succeeded, StringComparison.Ordinal)
+            || string.Equals(apply.BrandOutcome, BusinessDiscoveryApplyDocumentOutcomes.Succeeded, StringComparison.Ordinal)
+            || string.Equals(apply.CultureOverrideOutcome, BusinessDiscoveryApplyDocumentOutcomes.Succeeded, StringComparison.Ordinal);
+        if (anyStagedOrPending || anyDocSucceeded)
+            return BusinessDiscoveryApplyStates.NeedsReconciliation;
+        return BusinessDiscoveryApplyStates.Failed;
+    }
+
     private static string DeriveReleasedProposalState(IScope scope, Guid proposalId)
     {
+        BusinessDiscoveryApplyDto? openReconcile = scope.Database.FirstOrDefault<BusinessDiscoveryApplyDto>(
+            $"""
+             SELECT * FROM {Applies}
+             WHERE proposalId = @0 AND state = @1
+             ORDER BY createdUtc DESC
+             """,
+            proposalId,
+            BusinessDiscoveryApplyStates.NeedsReconciliation);
+        if (openReconcile is not null)
+            return BusinessDiscoveryProposalStates.NeedsReconciliation;
+
         List<BusinessDiscoveryItemDto> items = scope.Database.Fetch<BusinessDiscoveryItemDto>(
             $"SELECT * FROM {ProposalItems} WHERE proposalId = @0",
             proposalId);
@@ -222,6 +247,129 @@ public sealed class NPocoBusinessDiscoveryApplyStore : IBusinessDiscoveryApplySt
         ArgumentNullException.ThrowIfNull(items);
         cancellationToken.ThrowIfCancellationRequested();
         using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        UpdateItemOutcomesCore(scope, items);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> TryRenewLeaseAsync(
+        Guid applyId,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        TimeSpan duration,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        DateTime newExpiry = nowUtc.Add(duration);
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        int affected = scope.Database.Execute(
+            $"""
+             UPDATE {Applies}
+             SET leaseExpiresUtc = @0, updatedUtc = @1
+             WHERE id = @2 AND leaseOwner = @3
+               AND state IN (@4, @5)
+               AND leaseExpiresUtc >= @6
+             """,
+            newExpiry,
+            nowUtc,
+            applyId,
+            leaseOwner,
+            BusinessDiscoveryApplyStates.Pending,
+            BusinessDiscoveryApplyStates.InProgress,
+            nowUtc);
+        return Task.FromResult(affected == 1);
+    }
+
+    public Task<bool> TryUpdateOperationWhileOwnedAsync(
+        BusinessDiscoveryApplyDto operation,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        cancellationToken.ThrowIfCancellationRequested();
+        operation.UpdatedUtc = nowUtc;
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        int affected = scope.Database.Execute(
+            $"""
+             UPDATE {Applies}
+             SET state = @0, businessOutcome = @1, brandOutcome = @2, cultureOverrideOutcome = @3,
+                 resultProfileRevision = @4, resultOverrideRevision = @5, detail = @6, updatedUtc = @7,
+                 leaseExpiresUtc = @8
+             WHERE id = @9 AND leaseOwner = @10
+               AND (
+                 state IN (@11, @12, @13, @14)
+                 OR (state IN (@15, @16) AND leaseExpiresUtc >= @17)
+                 OR (state IN (@15, @16) AND @0 IN (@11, @12, @13, @14))
+               )
+             """,
+            operation.State,
+            operation.BusinessOutcome,
+            operation.BrandOutcome,
+            operation.CultureOverrideOutcome,
+            operation.ResultProfileRevision,
+            operation.ResultOverrideRevision,
+            operation.Detail ?? string.Empty,
+            operation.UpdatedUtc,
+            operation.LeaseExpiresUtc,
+            operation.Id,
+            leaseOwner,
+            BusinessDiscoveryApplyStates.NeedsReconciliation,
+            BusinessDiscoveryApplyStates.Failed,
+            BusinessDiscoveryApplyStates.Succeeded,
+            BusinessDiscoveryApplyStates.PartiallySucceeded,
+            BusinessDiscoveryApplyStates.Pending,
+            BusinessDiscoveryApplyStates.InProgress,
+            nowUtc);
+        return Task.FromResult(affected == 1);
+    }
+
+    public Task<bool> TryUpdateItemOutcomesWhileOwnedAsync(
+        Guid applyId,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        IReadOnlyList<BusinessDiscoveryApplyItemDto> items,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        bool owned = scope.Database.ExecuteScalar<int>(
+            $"""
+             SELECT COUNT(1) FROM {Applies}
+             WHERE id = @0 AND leaseOwner = @1
+               AND (
+                 state IN (@2, @3, @4, @5)
+                 OR (state IN (@6, @7) AND leaseExpiresUtc >= @8)
+               )
+             """,
+            applyId,
+            leaseOwner,
+            BusinessDiscoveryApplyStates.NeedsReconciliation,
+            BusinessDiscoveryApplyStates.Failed,
+            BusinessDiscoveryApplyStates.Succeeded,
+            BusinessDiscoveryApplyStates.PartiallySucceeded,
+            BusinessDiscoveryApplyStates.Pending,
+            BusinessDiscoveryApplyStates.InProgress,
+            nowUtc) == 1;
+
+        if (!owned)
+        {
+            scope.Complete();
+            return Task.FromResult(false);
+        }
+
+        UpdateItemOutcomesCore(scope, items);
+        scope.Database.Execute(
+            $"UPDATE {Applies} SET updatedUtc = @0 WHERE id = @1 AND leaseOwner = @2",
+            nowUtc,
+            applyId,
+            leaseOwner);
+        scope.Complete();
+        return Task.FromResult(true);
+    }
+
+    private static void UpdateItemOutcomesCore(IScope scope, IReadOnlyList<BusinessDiscoveryApplyItemDto> items)
+    {
         foreach (BusinessDiscoveryApplyItemDto item in items)
         {
             scope.Database.Execute(
@@ -236,8 +384,6 @@ public sealed class NPocoBusinessDiscoveryApplyStore : IBusinessDiscoveryApplySt
                 item.Id,
                 item.ApplyId);
         }
-
-        return Task.CompletedTask;
     }
 
     public Task<bool> TryCompleteReconciliationAsync(

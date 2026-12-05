@@ -233,7 +233,6 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
             return Task.FromResult(false);
 
         operation.PrincipalKey = applyOwnerKey;
-        operation.LeaseOwner = applyOwnerKey;
         try
         {
             scope.Database.Insert(operation);

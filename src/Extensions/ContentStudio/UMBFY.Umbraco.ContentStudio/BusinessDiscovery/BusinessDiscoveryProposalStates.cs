@@ -22,4 +22,10 @@ public static class BusinessDiscoveryProposalStates
         string.Equals(state, ReadyForReview, StringComparison.Ordinal)
         || string.Equals(state, PartiallyAccepted, StringComparison.Ordinal)
         || string.Equals(state, PartiallyApplied, StringComparison.Ordinal);
+
+    public static bool CanCompleteApplyBookkeeping(string? state) =>
+        string.Equals(state, Applying, StringComparison.Ordinal)
+        || string.Equals(state, NeedsReconciliation, StringComparison.Ordinal)
+        || string.Equals(state, PartiallyApplied, StringComparison.Ordinal)
+        || string.Equals(state, PartiallyAccepted, StringComparison.Ordinal);
 }

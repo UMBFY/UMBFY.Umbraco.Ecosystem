@@ -265,14 +265,75 @@ public sealed class BusinessDiscoveryApplyLifecycleTests
         Assert.Equal(BusinessDiscoveryApplyStates.Failed, recovered!.State);
         BusinessDiscoveryProposalDto? released = await harness.Discovery.GetAsync(harness.ProposalId);
         Assert.Equal(BusinessDiscoveryProposalStates.PartiallyAccepted, released!.State);
+    }
 
-        await harness.Apply.ApplyAcceptedAsync(
+    [Fact]
+    public async Task ExpiredLease_WithStagedItems_RecoveredToNeedsReconciliation()
+    {
+        ApplyHarness harness = await ApplyHarness.CreateGlobalAsync(
+            businessItem: ("business.company.companyName", "AfterCo"));
+        BusinessDiscoveryItemDto item = (await harness.Discovery.ListItemsAsync(harness.ProposalId)).Single();
+        Guid applyId = Guid.NewGuid();
+        await harness.Discovery.TryBeginApplyAsync(
+            harness.ProposalId,
+            2,
+            harness.User.Key,
+            new BusinessDiscoveryApplyDto
+            {
+                Id = applyId,
+                ProposalId = harness.ProposalId,
+                ProposalRevision = 3,
+                ProfileId = harness.ProfileId,
+                SiteRootKey = harness.SiteRoot,
+                Culture = string.Empty,
+                PrincipalKey = harness.User.Key,
+                LeaseOwner = Guid.NewGuid(),
+                LeaseExpiresUtc = DateTime.UtcNow.AddMinutes(-1),
+                State = BusinessDiscoveryApplyStates.InProgress,
+                BusinessOutcome = BusinessDiscoveryApplyDocumentOutcomes.NotAttempted,
+                IdempotencyKey = $"expired-staged:{applyId:N}",
+                CreatedUtc = DateTime.UtcNow,
+                UpdatedUtc = DateTime.UtcNow,
+            },
+            [
+                new BusinessDiscoveryApplyItemDto
+                {
+                    Id = Guid.NewGuid(),
+                    ApplyId = applyId,
+                    ProposalItemId = item.Id,
+                    FieldPath = item.FieldPath,
+                    DocumentKind = item.DocumentKind,
+                    Outcome = BusinessDiscoveryApplyItemOutcomes.Staged,
+                    ExpectedValue = "AfterCo",
+                },
+            ],
+            CancellationToken.None);
+
+        await harness.Apply.RecoverAbandonedAppliesAsync(DateTime.UtcNow, CancellationToken.None);
+
+        BusinessDiscoveryApplyDto? recovered = await harness.Applies.GetAsync(applyId);
+        Assert.Equal(BusinessDiscoveryApplyStates.NeedsReconciliation, recovered!.State);
+        BusinessDiscoveryProposalDto? released = await harness.Discovery.GetAsync(harness.ProposalId);
+        Assert.Equal(BusinessDiscoveryProposalStates.NeedsReconciliation, released!.State);
+
+        await harness.ProfileService.UpdateAsync(
+            harness.ProfileId,
+            new BusinessProfileUpdateRequest
+            {
+                DisplayName = "Co",
+                Status = BusinessProfileStatus.Active,
+                Business = new BusinessDocument { Company = { CompanyName = "AfterCo" } },
+                ExpectedRevision = 1,
+            },
+            harness.User);
+        harness.ProfileService.ResetCounters();
+        BusinessDiscoveryProposalView reconciled = await harness.Apply.ReconcileApplyAsync(
             harness.ProfileId,
             harness.ProposalId,
-            harness.ApplyRequest(revision: released.Revision),
+            released.Revision,
             harness.User);
-        released = await harness.Discovery.GetAsync(harness.ProposalId);
-        Assert.Equal(BusinessDiscoveryProposalStates.Applied, released!.State);
+        Assert.Equal(BusinessDiscoveryProposalStates.Applied, reconciled.State);
+        Assert.Equal(0, harness.ProfileService.UpdateAsyncCalls);
     }
 
     [Fact]

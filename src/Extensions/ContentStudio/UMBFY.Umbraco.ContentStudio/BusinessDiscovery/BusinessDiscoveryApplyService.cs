@@ -85,6 +85,25 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
         if (proposal is null || proposal.ProfileId != profileId)
             throw new BusinessDiscoveryNotFoundException();
 
+        if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            BusinessDiscoveryApplyDto? keyedApply = await _applies
+                .GetByIdempotencyKeyAsync(request.IdempotencyKey.Trim(), cancellationToken)
+                .ConfigureAwait(false);
+            if (keyedApply is not null)
+            {
+                EnsureIdempotencyScope(keyedApply, proposalId, profileId, user.Key);
+                return await ResolveIdempotentApplyAsync(
+                        profileId,
+                        proposalId,
+                        request.ExpectedRevision,
+                        keyedApply,
+                        user,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
         if (string.Equals(proposal.State, BusinessDiscoveryProposalStates.Applying, StringComparison.Ordinal))
         {
             await _applies.RecoverAbandonedAppliesAsync(DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
@@ -115,6 +134,7 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
         }
 
         DateTime now = DateTime.UtcNow;
+        Guid executionOwner = Guid.NewGuid();
         Guid applyId = Guid.NewGuid();
         string idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
             ? $"biz-discovery-apply:{proposalId:N}:{request.ExpectedRevision}:{user.Key:N}"
@@ -217,7 +237,7 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             SiteRootKey = proposal.SiteRootKey,
             Culture = culture,
             PrincipalKey = user.Key,
-            LeaseOwner = user.Key,
+            LeaseOwner = executionOwner,
             LeaseExpiresUtc = now.Add(BusinessDiscoveryApplyConstants.DefaultLeaseDuration),
             State = BusinessDiscoveryApplyStates.InProgress,
             ExpectedProfileRevision = request.ExpectedProfileRevision,
@@ -244,23 +264,18 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
                 throw new BusinessDiscoveryConcurrencyException("Another editor is applying this proposal or the revision changed.");
 
             EnsureIdempotencyScope(existing, proposalId, profileId, user.Key);
-            applyOperation = existing;
-            applyItems = (await _applies.ListItemsAsync(existing.Id, cancellationToken).ConfigureAwait(false)).ToList();
-            stagedItems = items.Where(i =>
-                    applyItems.Any(a =>
-                        a.ProposalItemId == i.Id && a.Outcome == BusinessDiscoveryApplyItemOutcomes.Staged))
-                .ToList();
-            businessChanged = stagedItems.Any(i => i.DocumentKind == BusinessDiscoveryDocumentKinds.Business);
-            brandChanged = stagedItems.Any(i => i.DocumentKind == BusinessDiscoveryDocumentKinds.Brand);
-            fencedRevision = applyOperation.ProposalRevision;
-            proposal = await _discovery.GetAsync(proposalId, cancellationToken).ConfigureAwait(false)
-                ?? throw new BusinessDiscoveryNotFoundException();
+            return await ResolveIdempotentApplyAsync(
+                    profileId,
+                    proposalId,
+                    request.ExpectedRevision,
+                    existing,
+                    user,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
-        else
-        {
-            proposal = await _discovery.GetAsync(proposalId, cancellationToken).ConfigureAwait(false)
-                ?? throw new BusinessDiscoveryNotFoundException();
-        }
+
+        proposal = await _discovery.GetAsync(proposalId, cancellationToken).ConfigureAwait(false)
+            ?? throw new BusinessDiscoveryNotFoundException();
 
         int profileRevision = request.ExpectedProfileRevision;
         int resultOverrideRevision = cultureOverrideRevision ?? 0;
@@ -271,6 +286,7 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             {
                 if (businessChanged || brandChanged)
                 {
+                    await EnsureLeaseAsync(applyOperation.Id, executionOwner, cancellationToken).ConfigureAwait(false);
                     if (businessChanged)
                         applyOperation.BusinessOutcome = BusinessDiscoveryApplyDocumentOutcomes.Succeeded;
                     else
@@ -314,6 +330,8 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
                 {
                     try
                     {
+                        await EnsureLeaseAsync(applyOperation.Id, executionOwner, cancellationToken)
+                            .ConfigureAwait(false);
                         BusinessProfileView updated = await _profileService.UpdateAsync(
                                 profileId,
                                 new BusinessProfileUpdateRequest
@@ -347,6 +365,8 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
                 {
                     try
                     {
+                        await EnsureLeaseAsync(applyOperation.Id, executionOwner, cancellationToken)
+                            .ConfigureAwait(false);
                         BusinessProfileView updated = await _profileService.UpdateBrandAsync(
                                 profileId,
                                 new BrandDocumentUpdateRequest
@@ -388,7 +408,8 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             applyOperation.State = AnyDocumentSucceeded(applyOperation)
                 ? BusinessDiscoveryApplyStates.NeedsReconciliation
                 : BusinessDiscoveryApplyStates.Failed;
-            await PersistApplyOutcomeAsync(applyOperation, applyItems, cancellationToken).ConfigureAwait(false);
+            await PersistApplyOutcomeAsync(applyOperation, applyItems, executionOwner, cancellationToken)
+                .ConfigureAwait(false);
             throw new BusinessDiscoveryValidationException(
                 BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.DocumentValidationFailed));
         }
@@ -397,7 +418,8 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             applyOperation.State = AnyDocumentSucceeded(applyOperation)
                 ? BusinessDiscoveryApplyStates.NeedsReconciliation
                 : BusinessDiscoveryApplyStates.Failed;
-            await PersistApplyOutcomeAsync(applyOperation, applyItems, cancellationToken).ConfigureAwait(false);
+            await PersistApplyOutcomeAsync(applyOperation, applyItems, executionOwner, cancellationToken)
+                .ConfigureAwait(false);
             throw new BusinessDiscoveryForbiddenException(
                 BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.AuthorizationFailed));
         }
@@ -406,7 +428,8 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             applyOperation.State = AnyDocumentSucceeded(applyOperation)
                 ? BusinessDiscoveryApplyStates.NeedsReconciliation
                 : BusinessDiscoveryApplyStates.Failed;
-            await PersistApplyOutcomeAsync(applyOperation, applyItems, cancellationToken).ConfigureAwait(false);
+            await PersistApplyOutcomeAsync(applyOperation, applyItems, executionOwner, cancellationToken)
+                .ConfigureAwait(false);
             throw new BusinessDiscoveryConcurrencyException("The business profile was updated by another editor. Reload and try again.");
         }
         catch (OperationCanceledException)
@@ -415,7 +438,8 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
                 ? BusinessDiscoveryApplyStates.NeedsReconciliation
                 : BusinessDiscoveryApplyStates.Failed;
             applyOperation.Detail = TruncateDetail("cancelled");
-            await PersistApplyOutcomeAsync(applyOperation, applyItems, cancellationToken).ConfigureAwait(false);
+            await PersistApplyOutcomeAsync(applyOperation, applyItems, executionOwner, CancellationToken.None)
+                .ConfigureAwait(false);
             throw;
         }
         catch (Exception)
@@ -427,7 +451,8 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             else
                 applyOperation.State = BusinessDiscoveryApplyStates.Failed;
             applyOperation.Detail = TruncateDetail("document-mutation-failed");
-            await PersistApplyOutcomeAsync(applyOperation, applyItems, cancellationToken).ConfigureAwait(false);
+            await PersistApplyOutcomeAsync(applyOperation, applyItems, executionOwner, cancellationToken)
+                .ConfigureAwait(false);
             throw new BusinessDiscoveryValidationException(
                 BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.DocumentValidationFailed));
         }
@@ -437,7 +462,8 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
         applyOperation.ResultProfileRevision = profileRevision;
         applyOperation.ResultOverrideRevision = resultOverrideRevision;
         applyOperation.Detail = TruncateDetail($"applied={appliedCount};conflicts={conflicts}");
-        await PersistApplyOutcomeAsync(applyOperation, applyItems, cancellationToken).ConfigureAwait(false);
+        await PersistApplyOutcomeAsync(applyOperation, applyItems, executionOwner, cancellationToken)
+            .ConfigureAwait(false);
 
         string proposalState = DeriveFinalProposalState(items);
         bool bookkeepingOk = await TryBookkeepingAsync(
@@ -510,6 +536,8 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
 
         string culture = NormalizeCulture(proposal.Culture);
         bool cultureSpecific = !string.Equals(culture, ContentStudioPersistenceConstants.AllCulturesSentinel, StringComparison.Ordinal);
+        BusinessProfileDto profileRow = await _profiles.GetProfileAsync(profileId, cancellationToken).ConfigureAwait(false)
+            ?? throw new BusinessDiscoveryNotFoundException();
         BusinessDocument business;
         BrandDocument brand;
         if (cultureSpecific)
@@ -521,8 +549,6 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
         }
         else
         {
-            BusinessProfileDto profileRow = await _profiles.GetProfileAsync(profileId, cancellationToken).ConfigureAwait(false)
-                ?? throw new BusinessDiscoveryNotFoundException();
             business = BusinessProfileDocumentSerializer.DeserializeBusiness(profileRow.BusinessDocumentJson);
             brand = BusinessProfileDocumentSerializer.DeserializeBrand(profileRow.BrandDocumentJson);
         }
@@ -531,8 +557,22 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             await _discovery.ListItemsAsync(proposalId, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<BusinessDiscoveryApplyItemDto> applyItems =
             await _applies.ListItemsAsync(operation.Id, cancellationToken).ConfigureAwait(false);
+        int? persistedOverrideRevision = null;
+        if (cultureSpecific)
+        {
+            BusinessCultureOverrideDto? cultureOverride =
+                await _profiles.GetCultureOverrideAsync(profileId, culture, cancellationToken).ConfigureAwait(false);
+            persistedOverrideRevision = cultureOverride?.Revision;
+        }
 
-        VerifyAndAlignReconcileItems(operation, applyItems, items, business, brand);
+        VerifyAndAlignReconcileItems(
+            operation,
+            applyItems,
+            items,
+            business,
+            brand,
+            profileRow.Revision,
+            persistedOverrideRevision);
 
         string proposalState = DeriveFinalProposalState(items);
         var audit = new GenerationJobAuditDto
@@ -572,7 +612,9 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
         IReadOnlyList<BusinessDiscoveryApplyItemDto> applyItems,
         IReadOnlyList<BusinessDiscoveryItemDto> proposalItems,
         BusinessDocument business,
-        BrandDocument brand)
+        BrandDocument brand,
+        int persistedProfileRevision,
+        int? persistedOverrideRevision)
     {
         foreach (BusinessDiscoveryApplyItemDto applyItem in applyItems)
         {
@@ -595,7 +637,13 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
                     out string? current)
                 && string.Equals(Normalize(expected), Normalize(current), StringComparison.Ordinal);
 
-            string documentKindSucceeded = applyItem.DocumentKind switch
+            bool revisionAdvanced = RevisionAdvanced(
+                operation,
+                applyItem.DocumentKind,
+                persistedProfileRevision,
+                persistedOverrideRevision);
+
+            string documentKindOutcome = applyItem.DocumentKind switch
             {
                 BusinessDiscoveryDocumentKinds.Business => operation.BusinessOutcome,
                 BusinessDiscoveryDocumentKinds.Brand => operation.BrandOutcome,
@@ -616,14 +664,12 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             }
             else if (applyItem.Outcome == BusinessDiscoveryApplyItemOutcomes.Staged)
             {
-                if (string.Equals(documentKindSucceeded, BusinessDiscoveryApplyDocumentOutcomes.Succeeded, StringComparison.Ordinal)
-                    && valueMatches)
+                if (valueMatches || revisionAdvanced)
                 {
                     applyItem.Outcome = BusinessDiscoveryApplyItemOutcomes.Applied;
                     proposalItem.ItemState = BusinessDiscoveryItemStates.Applied;
                 }
-                else if (string.Equals(documentKindSucceeded, BusinessDiscoveryApplyDocumentOutcomes.Failed, StringComparison.Ordinal)
-                    || string.Equals(documentKindSucceeded, BusinessDiscoveryApplyDocumentOutcomes.NotAttempted, StringComparison.Ordinal))
+                else if (string.Equals(documentKindOutcome, BusinessDiscoveryApplyDocumentOutcomes.Failed, StringComparison.Ordinal))
                 {
                     applyItem.Outcome = BusinessDiscoveryApplyItemOutcomes.Failed;
                     proposalItem.ItemState = BusinessDiscoveryItemStates.Failed;
@@ -636,6 +682,77 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             }
 
             proposalItem.ReviewStatus = proposalItem.ItemState;
+        }
+    }
+
+    internal static bool RevisionAdvanced(
+        BusinessDiscoveryApplyDto operation,
+        string documentKind,
+        int persistedProfileRevision,
+        int? persistedOverrideRevision)
+    {
+        if (documentKind is BusinessDiscoveryDocumentKinds.Business or BusinessDiscoveryDocumentKinds.Brand)
+        {
+            return Math.Max(operation.ResultProfileRevision, persistedProfileRevision) > operation.ExpectedProfileRevision;
+        }
+
+        return persistedOverrideRevision.HasValue
+            && Math.Max(operation.ResultOverrideRevision, persistedOverrideRevision.Value) > operation.ExpectedOverrideRevision;
+    }
+
+    private async Task<BusinessDiscoveryProposalView> ResolveIdempotentApplyAsync(
+        Guid profileId,
+        Guid proposalId,
+        int expectedProposalRevision,
+        BusinessDiscoveryApplyDto existing,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        DateTime now = DateTime.UtcNow;
+        if (string.Equals(existing.State, BusinessDiscoveryApplyStates.NeedsReconciliation, StringComparison.Ordinal))
+        {
+            return await ReconcileFromOperationAsync(
+                    profileId,
+                    proposalId,
+                    expectedProposalRevision,
+                    existing,
+                    user,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (existing.State is BusinessDiscoveryApplyStates.Succeeded or BusinessDiscoveryApplyStates.PartiallySucceeded)
+        {
+            BusinessDiscoveryProposalDto? proposal = await _discovery.GetAsync(proposalId, cancellationToken).ConfigureAwait(false)
+                ?? throw new BusinessDiscoveryNotFoundException();
+            return await ReloadViewAsync(proposalId, NormalizeCulture(proposal.Culture), user, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (string.Equals(existing.State, BusinessDiscoveryApplyStates.InProgress, StringComparison.Ordinal)
+            && existing.LeaseExpiresUtc >= now)
+        {
+            throw new BusinessDiscoveryConcurrencyException(
+                "Another apply execution is in progress for this idempotency key.");
+        }
+
+        throw new BusinessDiscoveryConcurrencyException(
+            "A prior apply attempt must be reconciled or recovered before retrying.");
+    }
+
+    private async Task EnsureLeaseAsync(Guid applyId, Guid leaseOwner, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!await _applies.TryRenewLeaseAsync(
+                applyId,
+                leaseOwner,
+                DateTime.UtcNow,
+                BusinessDiscoveryApplyConstants.DefaultLeaseDuration,
+                cancellationToken)
+            .ConfigureAwait(false))
+        {
+            throw new BusinessDiscoveryConcurrencyException(
+                "Apply lease expired or another execution owns this operation.");
         }
     }
 
@@ -739,11 +856,21 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
     private async Task PersistApplyOutcomeAsync(
         BusinessDiscoveryApplyDto operation,
         IReadOnlyList<BusinessDiscoveryApplyItemDto> items,
+        Guid leaseOwner,
         CancellationToken cancellationToken)
     {
-        operation.UpdatedUtc = DateTime.UtcNow;
-        await _applies.UpdateOperationAsync(operation, cancellationToken).ConfigureAwait(false);
-        await _applies.UpdateItemOutcomesAsync(items, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        DateTime now = DateTime.UtcNow;
+        await EnsureLeaseAsync(operation.Id, leaseOwner, cancellationToken).ConfigureAwait(false);
+        operation.UpdatedUtc = now;
+        if (!await _applies.TryUpdateOperationWhileOwnedAsync(operation, leaseOwner, now, cancellationToken)
+                .ConfigureAwait(false)
+            || !await _applies.TryUpdateItemOutcomesWhileOwnedAsync(operation.Id, leaseOwner, now, items, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw new BusinessDiscoveryConcurrencyException(
+                "Apply lease expired or another execution owns this operation.");
+        }
     }
 
     private async Task<BusinessDiscoveryProposalView> ReloadViewAsync(

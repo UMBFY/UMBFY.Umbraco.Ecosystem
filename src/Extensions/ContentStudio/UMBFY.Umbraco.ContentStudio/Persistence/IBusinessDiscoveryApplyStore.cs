@@ -29,6 +29,26 @@ public interface IBusinessDiscoveryApplyStore
 
     Task UpdateItemOutcomesAsync(IReadOnlyList<BusinessDiscoveryApplyItemDto> items, CancellationToken cancellationToken = default);
 
+    Task<bool> TryRenewLeaseAsync(
+        Guid applyId,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        TimeSpan duration,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> TryUpdateOperationWhileOwnedAsync(
+        BusinessDiscoveryApplyDto operation,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> TryUpdateItemOutcomesWhileOwnedAsync(
+        Guid applyId,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        IReadOnlyList<BusinessDiscoveryApplyItemDto> items,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Completes proposal bookkeeping from an existing apply operation without changing profile documents.
     /// </summary>

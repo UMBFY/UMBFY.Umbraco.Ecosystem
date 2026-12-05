@@ -194,7 +194,6 @@ internal sealed class InMemoryBusinessDiscoveryProposalStore : IBusinessDiscover
             _proposals[proposalId] = Clone(existing);
 
             operation.PrincipalKey = applyOwnerKey;
-            operation.LeaseOwner = applyOwnerKey;
             if (BeginApplyInsertHandler is null || !BeginApplyInsertHandler(operation, items))
             {
                 existing.State = priorState;
@@ -225,7 +224,7 @@ internal sealed class InMemoryBusinessDiscoveryProposalStore : IBusinessDiscover
                 return Task.FromResult(false);
             if (existing.Revision != expectedRevision)
                 return Task.FromResult(false);
-            if (!string.Equals(existing.State, BusinessDiscoveryProposalStates.Applying, StringComparison.Ordinal))
+            if (!BusinessDiscoveryProposalStates.CanCompleteApplyBookkeeping(existing.State))
                 return Task.FromResult(false);
 
             existing.State = newState;
