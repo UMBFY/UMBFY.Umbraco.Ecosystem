@@ -32,6 +32,7 @@ import {
   documentAiStudioHref,
   documentEditorHref,
   documentHealthHref,
+  resolveCultureSelectionState,
   resolveDocumentWorkspaceVariant,
   studioScopeKey,
 } from "./studio-destination.shared.js";
@@ -470,17 +471,21 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
     const noScore = this.localize.term("contentStudio_healthNoScore");
     const availableCultures = this.#assessmentCultures(item);
     const selectedCulture = this._snapshot?.selectedCulture;
+    const cultureSelection = resolveCultureSelectionState(
+      this._snapshot ?? { culturesFailed: true, cultures: [] },
+    );
     const variant = resolveDocumentWorkspaceVariant({
       contentKey: item.contentKey,
       availableCultures,
       selectedCulture,
+      cultureSelection,
     });
     const editorHref = documentEditorHref(
       item.contentKey,
       variant.kind === "unauthorized" ? undefined : variant,
     );
-    const healthHref = documentHealthHref(item.contentKey, availableCultures, selectedCulture);
-    const aiHref = documentAiStudioHref(item.contentKey, availableCultures, selectedCulture);
+    const healthHref = documentHealthHref(item.contentKey, availableCultures, selectedCulture, cultureSelection);
+    const aiHref = documentAiStudioHref(item.contentKey, availableCultures, selectedCulture, cultureSelection);
 
     return html`<tr>
         <td>${item.contentName}</td>

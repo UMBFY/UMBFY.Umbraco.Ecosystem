@@ -50,6 +50,8 @@ export default {
       "Knowledge sources are scoped to the business profile assigned to the current website. Open Business & Brand to create or assign a profile, then return here.",
     knowledgeOpenBusiness: "Open Business & Brand",
     knowledgeWebsiteFailed: "Websites could not be loaded, so knowledge cannot be scoped safely.",
+    knowledgeCultureFailed:
+      "Languages could not be loaded, so knowledge cannot be scoped safely. Results are not broadened to all cultures.",
     knowledgeNeedsWebsite: "Select a website in the Studio toolbar to view knowledge for that site.",
     knowledgeScopeProfileShared: "Shared across websites",
     knowledgeScopeWebsiteShared: "Shared across languages",

@@ -36,8 +36,11 @@ import {
 import type { ContentStudioLanguage } from "../api/content-studio-languages.js";
 import {
   DestinationRequestGate,
-  filterKnowledgeInventoryForStudioScope,
+  commitKnowledgeLoadResults,
   filterKnowledgeSourcesForStudioScope,
+  isSharedProfileKnowledgeSource,
+  isWebsiteSharedKnowledgeSource,
+  type StudioCultureFilter,
 } from "./studio/studio-destination.shared.js";
 import {
   EMPTY_KNOWLEDGE_FORM,
@@ -71,8 +74,14 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   @property({ type: Boolean }) lockScope = false;
   @property({ attribute: false }) preferredSiteRootKey = "";
   @property({ attribute: false }) preferredCulture = "";
+  /** Fail-closed culture filter from Studio; defaults from preferredCulture when lockScope. */
+  @property({ attribute: false }) cultureFilter: StudioCultureFilter | undefined;
 
   @state() private _sources: KnowledgeSourceView[] = [];
+  /** True when editing a website-shared (empty-culture) source — do not force a culture. */
+  @state() private _editingCultureSharedSource = false;
+  /** Original site for an in-progress edit — do not rebind to another website. */
+  #editingOriginalSiteRootKey = "";
   @state() private _sourcesLoadFailed = false;
   @state() private _loading = false;
   @state() private _busy = false;
@@ -110,7 +119,15 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   #scopeKey(): string {
     if (!this.profileId) return "";
     if (!this.lockScope) return this.profileId;
-    return `${this.profileId}|${this.preferredSiteRootKey.trim()}|${this.preferredCulture.trim()}`;
+    const filter = this.#cultureFilter();
+    return `${this.profileId}|${this.preferredSiteRootKey.trim()}|${filter.kind}:${filter.kind === "culture" ? filter.culture : ""}`;
+  }
+
+  #cultureFilter(): StudioCultureFilter {
+    if (!this.lockScope) return { kind: "unscoped" };
+    if (this.cultureFilter) return this.cultureFilter;
+    const culture = this.preferredCulture.trim();
+    return culture ? { kind: "culture", culture } : { kind: "invariant" };
   }
 
   #scopedAssignments(): BusinessSiteAssignmentView[] {
@@ -120,12 +137,13 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     return this.assignments.filter((a) => (a.siteRootKey ?? "").trim() === site);
   }
 
-  #visibleSources(): KnowledgeSourceView[] {
-    if (!this.lockScope) return this._sources;
+  #visibleSources(sources: KnowledgeSourceView[] = this._sources): KnowledgeSourceView[] {
+    if (!this.lockScope) return sources;
     return filterKnowledgeSourcesForStudioScope(
-      this._sources,
+      sources,
       this.preferredSiteRootKey,
-      this.preferredCulture,
+      undefined,
+      this.#cultureFilter(),
     );
   }
 
@@ -133,13 +151,18 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     if (!this.lockScope) return;
     const site = this.preferredSiteRootKey.trim();
     if (site) this._extractSiteRootKey = site;
-    this._extractCulture = this.preferredCulture.trim();
+    const filter = this.#cultureFilter();
+    this._extractCulture = filter.kind === "culture" ? filter.culture : "";
   }
 
   #clearScopeDependentUi(): void {
+    this.#pollAbort?.abort();
+    this._job = undefined;
+    this._jobPolling = false;
     this._discover = undefined;
     this._preflight = undefined;
     this._selectedCandidateKeys = new Set();
+    this._extractContentKeys = [];
     this._detail = undefined;
     this._inventory = undefined;
     this._inventoryQuery = "";
@@ -147,6 +170,8 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     this._knowledgeFormOpen = false;
     this._editingKnowledgeId = undefined;
     this._editingKnowledgeRevision = undefined;
+    this._editingCultureSharedSource = false;
+    this.#editingOriginalSiteRootKey = "";
     this._knowledgeForm = { ...EMPTY_KNOWLEDGE_FORM };
   }
 
@@ -161,7 +186,8 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
       changed.has("active") ||
       changed.has("lockScope") ||
       changed.has("preferredSiteRootKey") ||
-      changed.has("preferredCulture");
+      changed.has("preferredCulture") ||
+      changed.has("cultureFilter");
 
     if (scopeChanged && this.active && this.profileId) {
       const key = this.#scopeKey();
@@ -238,7 +264,8 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
 
   async #reloadAll(): Promise<void> {
     if (!this.profileId) return;
-    if (this.lockScope && !this.preferredSiteRootKey.trim()) {
+    const cultureFilter = this.#cultureFilter();
+    if (this.lockScope && (!this.preferredSiteRootKey.trim() || cultureFilter.kind === "unresolved")) {
       this.#clearScopeDependentUi();
       this._sources = [];
       this._inventory = { items: [], total: 0, skip: 0, take: 50 };
@@ -252,32 +279,97 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     this.#loadAbort = abort;
     const req = this.#gate.begin(abort.signal);
     this._loading = true;
+    this._inventoryLoading = true;
     this._sourcesLoadFailed = false;
     this._discover = undefined;
     this._preflight = undefined;
     this._detail = undefined;
     try {
-      await Promise.all([this.#loadSources(req.signal), this.#loadInventory(req.signal)]);
-      if (req.isCurrent()) this.#loadedKey = this.#scopeKey();
+      // Fetch in parallel; commit uses the same completed source collection for any client filters.
+      const [sourcesResult, inventoryResult] = await Promise.all([
+        this.#fetchSources(req.signal),
+        this.#fetchInventory(req.signal),
+      ]);
+      if (!req.isCurrent()) return;
+
+      const sources = sourcesResult.sources;
+      const inventory = inventoryResult;
+      commitKnowledgeLoadResults({
+        isCurrent: () => req.isCurrent(),
+        sources,
+        inventory,
+        apply: (nextSources, nextInventory) => {
+          this._sources = nextSources;
+          this._inventory = nextInventory;
+          if (sourcesResult.failed) this._sourcesLoadFailed = true;
+        },
+      });
+      if (!req.isCurrent()) return;
+      this.#loadedKey = this.#scopeKey();
+      await this.#refreshEntityLabels(req.signal);
     } finally {
-      if (req.isCurrent()) this._loading = false;
+      if (req.isCurrent()) {
+        this._loading = false;
+        this._inventoryLoading = false;
+      }
     }
   }
 
-  async #loadSources(signal?: AbortSignal): Promise<void> {
-    if (!this.profileId) return;
+  async #fetchSources(signal?: AbortSignal): Promise<{ sources: KnowledgeSourceView[]; failed: boolean }> {
+    if (!this.profileId) return { sources: [], failed: false };
     try {
       const sources = await fetchKnowledgeSources(this.profileId, () => this.#authConfig(), signal);
-      if (signal?.aborted) return;
-      this._sources = sources;
-      await this.#refreshEntityLabels(signal);
+      return { sources, failed: false };
     } catch (e) {
-      if (signal?.aborted) return;
-      this._sources = [];
-      this._sourcesLoadFailed = true;
+      if (signal?.aborted) return { sources: [], failed: false };
       if (e instanceof ContentStudioRequestError && e.status === 403) {
         this.#notify({ kind: "forbidden", text: this.localize.term("contentStudio_biForbidden") });
       }
+      return { sources: [], failed: true };
+    }
+  }
+
+  #inventoryScopeQuery(): {
+    siteRootKey?: string | null;
+    culture?: string | null;
+    cultureScoped?: boolean | null;
+  } {
+    if (!this.lockScope) return {};
+    const site = this.preferredSiteRootKey.trim();
+    const filter = this.#cultureFilter();
+    if (!site || filter.kind === "unresolved") {
+      return { siteRootKey: site || null, cultureScoped: true, culture: null };
+    }
+    if (filter.kind === "invariant") {
+      return { siteRootKey: site, cultureScoped: true, culture: null };
+    }
+    if (filter.kind === "culture") {
+      return { siteRootKey: site, cultureScoped: true, culture: filter.culture };
+    }
+    return { siteRootKey: site };
+  }
+
+  async #fetchInventory(signal?: AbortSignal): Promise<KnowledgeInventoryPage> {
+    if (!this.profileId) return { items: [], total: 0, skip: 0, take: 50 };
+    try {
+      return await fetchKnowledgeInventory(
+        this.profileId,
+        {
+          skip: 0,
+          take: 50,
+          q: this._inventoryQuery.trim() || null,
+          sourceId: this._inventorySourceId.trim() || null,
+          ...this.#inventoryScopeQuery(),
+        },
+        () => this.#authConfig(),
+        signal,
+      );
+    } catch (e) {
+      if (signal?.aborted) return { items: [], total: 0, skip: 0, take: 50 };
+      if (e instanceof ContentStudioRequestError && e.status === 403) {
+        this._sourcesLoadFailed = true;
+      }
+      return { items: [], total: 0, skip: 0, take: 50 };
     }
   }
 
@@ -285,39 +377,20 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     if (!this.profileId) return;
     this._inventoryLoading = true;
     try {
-      const page = await fetchKnowledgeInventory(
-        this.profileId,
-        {
-          skip: 0,
-          take: 50,
-          q: this._inventoryQuery.trim() || null,
-          sourceId: this._inventorySourceId.trim() || null,
-        },
-        () => this.#authConfig(),
-        signal,
-      );
+      const page = await this.#fetchInventory(signal);
       if (signal?.aborted) return;
-      if (this.lockScope) {
-        const allowed = new Set(this.#visibleSources().map((s) => s.id));
-        const items = filterKnowledgeInventoryForStudioScope(
-          page.items,
-          this.preferredSiteRootKey,
-          this.preferredCulture,
-          allowed,
-        );
-        this._inventory = { ...page, items, total: items.length };
-      } else {
-        this._inventory = page;
-      }
-    } catch (e) {
-      if (signal?.aborted) return;
-      this._inventory = { items: [], total: 0, skip: 0, take: 50 };
-      if (e instanceof ContentStudioRequestError && e.status === 403) {
-        this._sourcesLoadFailed = true;
-      }
+      this._inventory = page;
     } finally {
       if (!signal?.aborted) this._inventoryLoading = false;
     }
+  }
+
+  async #loadSources(signal?: AbortSignal): Promise<void> {
+    const result = await this.#fetchSources(signal);
+    if (signal?.aborted) return;
+    this._sources = result.sources;
+    this._sourcesLoadFailed = result.failed;
+    await this.#refreshEntityLabels(signal);
   }
 
   async #refreshEntityLabels(signal?: AbortSignal): Promise<void> {
@@ -647,12 +720,19 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   #startKnowledgeRegister(kind: "Manual" | "ContentNode"): void {
     this._editingKnowledgeId = undefined;
     this._editingKnowledgeRevision = undefined;
+    this._editingCultureSharedSource = false;
+    this.#editingOriginalSiteRootKey = "";
     const site =
       (this.lockScope ? this.preferredSiteRootKey.trim() : "") ||
       this._extractSiteRootKey ||
       this.assignments[0]?.siteRootKey ||
       "";
-    const culture = this.lockScope ? this.preferredCulture.trim() : this._extractCulture;
+    const filter = this.#cultureFilter();
+    const culture = this.lockScope
+      ? filter.kind === "culture"
+        ? filter.culture
+        : ""
+      : this._extractCulture;
     this._knowledgeForm = {
       ...EMPTY_KNOWLEDGE_FORM,
       sourceKind: kind,
@@ -666,6 +746,8 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     if (source.contentAccessible === false) return;
     this._editingKnowledgeId = source.id;
     this._editingKnowledgeRevision = source.revision;
+    this._editingCultureSharedSource = isWebsiteSharedKnowledgeSource(source) || isSharedProfileKnowledgeSource(source);
+    this.#editingOriginalSiteRootKey = (source.siteRootKey ?? "").trim();
     this._knowledgeForm = {
       sourceKind: source.sourceKind,
       contentKey: source.contentKey ?? "",
@@ -680,11 +762,16 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   async #saveKnowledge(): Promise<void> {
     if (!this.profileId || !this.canManage || this._busy || this.readonly) return;
     const form = this._knowledgeForm;
+    // Edits keep the original website binding; website-shared culture stays empty (not converted).
+    const siteRootKey = this._editingKnowledgeId
+      ? this.#editingOriginalSiteRootKey || form.siteRootKey.trim()
+      : form.siteRootKey.trim();
+    const culture = this._editingCultureSharedSource ? null : form.culture.trim() || null;
     const payload = {
       sourceKind: form.sourceKind,
       contentKey: form.sourceKind === "ContentNode" ? form.contentKey.trim() || null : null,
-      siteRootKey: form.siteRootKey.trim(),
-      culture: form.culture.trim() || null,
+      siteRootKey,
+      culture,
       displayLabel: form.displayLabel.trim() || null,
       manualText: form.sourceKind === "Manual" ? form.manualText : null,
       expectedRevision: this._editingKnowledgeRevision ?? null,
@@ -755,6 +842,10 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   }
 
   async #pickFormSiteRoot(): Promise<void> {
+    if (this._editingKnowledgeId && this.#editingOriginalSiteRootKey) {
+      this._knowledgeForm = { ...this._knowledgeForm, siteRootKey: this.#editingOriginalSiteRootKey };
+      return;
+    }
     if (this.lockScope) {
       const site = this.preferredSiteRootKey.trim();
       if (site) this._knowledgeForm = { ...this._knowledgeForm, siteRootKey: site };
@@ -842,10 +933,14 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
         break;
       case "umbfy-bi-knowledge-form-change": {
         const patch = { ...(detail?.patch as Partial<KnowledgeFormState>) };
-        if (this.lockScope) {
+        if (this._editingKnowledgeId) {
+          if (this.#editingOriginalSiteRootKey) patch.siteRootKey = this.#editingOriginalSiteRootKey;
+          if (this._editingCultureSharedSource) patch.culture = "";
+        } else if (this.lockScope) {
           const site = this.preferredSiteRootKey.trim();
           if (site) patch.siteRootKey = site;
-          patch.culture = this.preferredCulture.trim();
+          const filter = this.#cultureFilter();
+          if (filter.kind === "culture") patch.culture = filter.culture;
         }
         this._knowledgeForm = { ...this._knowledgeForm, ...patch };
         break;

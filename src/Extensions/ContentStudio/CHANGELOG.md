@@ -16,6 +16,11 @@
   hrefs resolve invariant vs authorized culture variants (no hard-coded invariant). Knowledge filters by selected
   website + culture (shared profile vs website-specific; no cross-site leakage). Health sideload matches the current
   inventory page with an honest unavailable state. Frontend Vitest expanded beyond the prior **115** baseline.
+- **M3.10.2 knowledge scope/pagination corrections:** Knowledge sources+inventory load race-safe (commit only when
+  current; both completion orders covered). Optional `siteRootKey`/`culture`/`cultureScoped` on knowledge inventory
+  apply scope before pagination with accurate totals (legacy profile-wide when omitted). Unresolved culture selection
+  fails closed (no silent all-culture broaden) for knowledge and document workspace routing. Scope changes clear
+  jobs/details/forms; website-shared edits keep empty culture and original site binding.
 - Package **0.3.22**.
 
 ### 0.3.21

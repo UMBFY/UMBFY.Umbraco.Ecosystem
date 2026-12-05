@@ -396,6 +396,8 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
 
         ContentStudioKnowledgeExtractionOptions options = _options.CurrentValue;
         int take = Math.Clamp(query.Take <= 0 ? 25 : query.Take, 1, options.EffectiveMaxListPageSize);
+        bool cultureScoped = query.CultureScoped == true
+            || (query.CultureScoped is null && query.Culture is not null);
         KnowledgeItemListResult page = await _store.ListItemsAsync(
                 new KnowledgeItemListQuery
                 {
@@ -405,6 +407,9 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
                     Status = query.Status,
                     SemanticRole = query.SemanticRole,
                     Search = query.Search,
+                    SiteRootKey = query.SiteRootKey,
+                    Culture = query.Culture,
+                    CultureScoped = cultureScoped,
                     Skip = Math.Max(0, query.Skip),
                     Take = take,
                 },

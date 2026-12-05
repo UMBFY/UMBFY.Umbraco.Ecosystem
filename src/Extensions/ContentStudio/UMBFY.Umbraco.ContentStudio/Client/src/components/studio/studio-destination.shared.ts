@@ -19,12 +19,27 @@ export type DocumentWorkspaceLinkInput = {
   selectedCulture?: string | null;
 };
 
+/** How Studio resolved culture selection for scoping / document routing. */
+export type CultureSelectionState = "resolved" | "invariant" | "unresolved";
+
+export function resolveCultureSelectionState(input: {
+  culturesFailed?: boolean;
+  cultures?: readonly unknown[] | null;
+  selectedCulture?: string | null;
+}): CultureSelectionState {
+  if (input.culturesFailed) return "unresolved";
+  if ((input.cultures?.length ?? 0) === 0) return "invariant";
+  if (input.selectedCulture?.trim()) return "resolved";
+  return "unresolved";
+}
+
 /**
  * Resolve the Umbraco workspace variant segment for a document link.
  * Invariant documents use `invariant`; culture-variant documents use an authorized culture.
+ * Unresolved culture selection fails closed (no silent first-culture fallback).
  */
 export function resolveDocumentWorkspaceVariant(
-  input: DocumentWorkspaceLinkInput,
+  input: DocumentWorkspaceLinkInput & { cultureSelection?: CultureSelectionState },
 ): DocumentWorkspaceVariant {
   const available = (input.availableCultures ?? [])
     .map((c) => c.trim())
@@ -34,9 +49,18 @@ export function resolveDocumentWorkspaceVariant(
     return { kind: "invariant" };
   }
 
+  if (input.cultureSelection === "unresolved") {
+    return {
+      kind: "unauthorized",
+      requested: input.selectedCulture?.trim() || "",
+      available: [...available],
+    };
+  }
+
   const requested = input.selectedCulture?.trim();
   if (!requested) {
-    return { kind: "culture", culture: available[0]! };
+    // Explicit invariant workspace with a culture-variant document — do not invent a culture.
+    return { kind: "unauthorized", requested: "", available: [...available] };
   }
 
   const match = available.find((c) => c.toLowerCase() === requested.toLowerCase());
@@ -66,8 +90,14 @@ export function documentHealthHref(
   contentKey: string,
   availableCultures?: readonly string[] | null,
   selectedCulture?: string | null,
+  cultureSelection?: CultureSelectionState,
 ): string | undefined {
-  const variant = resolveDocumentWorkspaceVariant({ contentKey, availableCultures, selectedCulture });
+  const variant = resolveDocumentWorkspaceVariant({
+    contentKey,
+    availableCultures,
+    selectedCulture,
+    cultureSelection,
+  });
   if (variant.kind === "unauthorized") return undefined;
   return documentWorkspaceViewHref(contentKey, "content-studio-health", variant);
 }
@@ -76,8 +106,14 @@ export function documentAiStudioHref(
   contentKey: string,
   availableCultures?: readonly string[] | null,
   selectedCulture?: string | null,
+  cultureSelection?: CultureSelectionState,
 ): string | undefined {
-  const variant = resolveDocumentWorkspaceVariant({ contentKey, availableCultures, selectedCulture });
+  const variant = resolveDocumentWorkspaceVariant({
+    contentKey,
+    availableCultures,
+    selectedCulture,
+    cultureSelection,
+  });
   if (variant.kind === "unauthorized") return undefined;
   return documentWorkspaceViewHref(contentKey, "content-studio-ai-studio", variant);
 }
@@ -130,12 +166,41 @@ export class DestinationRequestGate {
   }
 }
 
-function cultureMatchesStudioScope(sourceCulture: string | null | undefined, wantedCulture: string | undefined): boolean {
-  if (!wantedCulture) return true;
+/**
+ * Studio culture filter for knowledge.
+ * - unscoped: legacy BI (no culture gate)
+ * - unresolved: fail closed (empty)
+ * - invariant: empty-culture rows only
+ * - culture: that culture plus empty-culture shared rows
+ */
+export type StudioCultureFilter =
+  | { kind: "unscoped" }
+  | { kind: "unresolved" }
+  | { kind: "invariant" }
+  | { kind: "culture"; culture: string };
+
+export function studioCultureFilterFromSelection(
+  state: CultureSelectionState,
+  selectedCulture?: string | null,
+): StudioCultureFilter {
+  if (state === "unresolved") return { kind: "unresolved" };
+  if (state === "invariant") return { kind: "invariant" };
+  const culture = selectedCulture?.trim();
+  if (!culture) return { kind: "unresolved" };
+  return { kind: "culture", culture };
+}
+
+function cultureMatchesStudioFilter(
+  sourceCulture: string | null | undefined,
+  filter: StudioCultureFilter,
+): boolean {
+  if (filter.kind === "unscoped") return true;
+  if (filter.kind === "unresolved") return false;
   const normalized = (sourceCulture ?? "").trim();
+  if (filter.kind === "invariant") return !normalized;
   // Empty culture ⇒ shared across cultures within the source's website/profile scope.
   if (!normalized) return true;
-  return normalized.toLowerCase() === wantedCulture.toLowerCase();
+  return normalized.toLowerCase() === filter.culture.toLowerCase();
 }
 
 /**
@@ -147,19 +212,27 @@ export function filterKnowledgeSourcesForStudioScope(
   sources: readonly KnowledgeSourceView[],
   siteRootKey: string,
   culture?: string | null,
+  cultureFilter?: StudioCultureFilter,
 ): KnowledgeSourceView[] {
   const site = siteRootKey.trim();
   if (!site) return [];
-  const wantedCulture = culture?.trim() || undefined;
+  const filter =
+    cultureFilter ??
+    (culture == null || culture === undefined
+      ? ({ kind: "unscoped" } as const)
+      : culture.trim()
+        ? ({ kind: "culture", culture: culture.trim() } as const)
+        : ({ kind: "invariant" } as const));
+  if (filter.kind === "unresolved") return [];
 
   return sources.filter((source) => {
     const sourceSite = (source.siteRootKey ?? "").trim();
     if (!sourceSite) {
       // Profile-shared knowledge (no website) — visible under any assigned site, still culture-gated.
-      return cultureMatchesStudioScope(source.culture, wantedCulture);
+      return cultureMatchesStudioFilter(source.culture, filter);
     }
     if (sourceSite !== site) return false;
-    return cultureMatchesStudioScope(source.culture, wantedCulture);
+    return cultureMatchesStudioFilter(source.culture, filter);
   });
 }
 
@@ -173,7 +246,7 @@ export function isSharedProfileKnowledgeSource(source: KnowledgeSourceView): boo
   return !(source.siteRootKey ?? "").trim();
 }
 
-/** Inventory items visible for the selected Studio website/culture. */
+/** Inventory items visible for the selected Studio website/culture (client-side helper / tests). */
 export function filterKnowledgeInventoryForStudioScope<
   T extends { siteRootKey?: string | null; culture?: string | null; sourceId?: string | null },
 >(
@@ -181,10 +254,18 @@ export function filterKnowledgeInventoryForStudioScope<
   siteRootKey: string,
   culture: string | null | undefined,
   allowedSourceIds?: ReadonlySet<string>,
+  cultureFilter?: StudioCultureFilter,
 ): T[] {
   const site = siteRootKey.trim();
   if (!site) return [];
-  const wantedCulture = culture?.trim() || undefined;
+  const filter =
+    cultureFilter ??
+    (culture == null || culture === undefined
+      ? ({ kind: "unscoped" } as const)
+      : culture.trim()
+        ? ({ kind: "culture", culture: culture.trim() } as const)
+        : ({ kind: "invariant" } as const));
+  if (filter.kind === "unresolved") return [];
 
   return items.filter((item) => {
     if (allowedSourceIds && item.sourceId) {
@@ -192,8 +273,23 @@ export function filterKnowledgeInventoryForStudioScope<
     }
     const itemSite = (item.siteRootKey ?? "").trim();
     if (itemSite && itemSite !== site) return false;
-    return cultureMatchesStudioScope(item.culture, wantedCulture);
+    return cultureMatchesStudioFilter(item.culture, filter);
   });
+}
+
+/**
+ * Apply knowledge load results only when the request is still current.
+ * Accepts sources completed before or after inventory (race-safe).
+ */
+export function commitKnowledgeLoadResults<TSources, TInventory>(input: {
+  isCurrent: () => boolean;
+  sources: TSources;
+  inventory: TInventory;
+  apply: (sources: TSources, inventory: TInventory) => void;
+}): boolean {
+  if (!input.isCurrent()) return false;
+  input.apply(input.sources, input.inventory);
+  return input.isCurrent();
 }
 
 export async function studioAuthConfig(

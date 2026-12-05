@@ -7,6 +7,10 @@ import {
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import type { BiKnowledgeNotifyDetail } from "../content-studio-bi-knowledge.element.js";
+import {
+  resolveCultureSelectionState,
+  studioCultureFilterFromSelection,
+} from "./studio-destination.shared.js";
 import "../content-studio-bi-knowledge.element.js";
 
 /**
@@ -40,14 +44,15 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
   #syncKnowledgeBinding(snapshot: StudioSnapshot): void {
     const profileId = snapshot.assignedProfile?.id ?? "";
     const site = snapshot.selectedSiteRootKey ?? "";
-    const culture = snapshot.selectedCulture ?? "";
-    const key = `${snapshot.generation}|${profileId}|${site}|${culture}`;
+    const cultureState = resolveCultureSelectionState(snapshot);
+    const key = `${snapshot.generation}|${profileId}|${site}|${cultureState}|${snapshot.selectedCulture ?? ""}`;
     if (key === this.#bindKey) return;
     this.#bindKey = key;
     this._knowledgeActive = false;
     this._statusMessage = undefined;
     if (!profileId || snapshot.loading || snapshot.profilesFailed) return;
     if (snapshot.websitesFailed || !site) return;
+    if (cultureState === "unresolved") return;
     queueMicrotask(() => {
       if (this.#bindKey !== key) return;
       this._knowledgeActive = true;
@@ -83,9 +88,11 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
               ? this.#renderWebsiteUnavailable()
               : !snap.selectedSiteRootKey
                 ? this.#renderNeedsWebsite()
-                : !snap.assignedProfile
-                  ? this.#renderNeedsProfile()
-                  : this.#renderAssigned(snap)}
+                : resolveCultureSelectionState(snap) === "unresolved"
+                  ? this.#renderCultureUnavailable()
+                  : !snap.assignedProfile
+                    ? this.#renderNeedsProfile()
+                    : this.#renderAssigned(snap)}
       </div>
     `;
   }
@@ -102,6 +109,14 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
     return html`
       <uui-box>
         <p data-testid="cs-knowledge-website-failed">${this.localize.term("contentStudio_knowledgeWebsiteFailed")}</p>
+      </uui-box>
+    `;
+  }
+
+  #renderCultureUnavailable() {
+    return html`
+      <uui-box>
+        <p data-testid="cs-knowledge-culture-failed">${this.localize.term("contentStudio_knowledgeCultureFailed")}</p>
       </uui-box>
     `;
   }
@@ -126,12 +141,17 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
   #renderAssigned(snap: StudioSnapshot) {
     const profile = snap.assignedProfile!;
     const siteName = snap.selectedWebsite?.name ?? this.localize.term("contentStudio_studioWebsiteEmpty");
-    const culture = snap.selectedCulture || this.localize.term("contentStudio_studioCultureEmpty");
+    const cultureState = resolveCultureSelectionState(snap);
+    const cultureFilter = studioCultureFilterFromSelection(cultureState, snap.selectedCulture);
+    const cultureLabel =
+      cultureState === "invariant"
+        ? this.localize.term("contentStudio_studioCultureEmpty")
+        : snap.selectedCulture || this.localize.term("contentStudio_studioCultureEmpty");
     return html`
       <section class="profile-meta" aria-label=${this.localize.term("contentStudio_studioBusinessProfile")}>
         <strong>${profile.displayName}</strong>
         <span data-testid="cs-knowledge-scope-site">${siteName}</span>
-        <span data-testid="cs-knowledge-scope-culture">${culture}</span>
+        <span data-testid="cs-knowledge-scope-culture">${cultureLabel}</span>
       </section>
 
       ${this._statusMessage
@@ -148,6 +168,7 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
         .lockScope=${true}
         .preferredSiteRootKey=${snap.selectedSiteRootKey ?? ""}
         .preferredCulture=${snap.selectedCulture ?? ""}
+        .cultureFilter=${cultureFilter}
         @umbfy-bi-knowledge-notify=${(e: Event) => this.#onKnowledgeNotify(e)}
       ></umbfy-content-studio-bi-knowledge>
     `;

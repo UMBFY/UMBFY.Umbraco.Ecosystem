@@ -598,6 +598,27 @@ WHERE id = @9 AND revision = @10",
             Filter($" AND sourceId = @{args.Count}", sourceId);
         }
 
+        if (query.SiteRootKey is Guid siteRootKey)
+            Filter($" AND siteRootKey = @{args.Count}", siteRootKey);
+
+        if (query.CultureScoped)
+        {
+            string culture = (query.Culture ?? string.Empty).Trim();
+            if (culture.Length == 0)
+            {
+                // Explicit invariant / shared-across-cultures: empty culture only (fail closed for specific cultures).
+                sql.Append(" AND (culture IS NULL OR culture = '')");
+                countSql.Append(" AND (culture IS NULL OR culture = '')");
+            }
+            else
+            {
+                int i = args.Count;
+                sql.Append($" AND (culture = @{i} OR culture IS NULL OR culture = '')");
+                countSql.Append($" AND (culture = @{i} OR culture IS NULL OR culture = '')");
+                args.Add(culture);
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Status))
             Filter($" AND extractionStatus = @{args.Count}", query.Status.Trim());
         if (!string.IsNullOrWhiteSpace(query.SemanticRole))

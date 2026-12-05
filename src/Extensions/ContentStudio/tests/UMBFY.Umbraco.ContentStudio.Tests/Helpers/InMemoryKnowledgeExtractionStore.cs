@@ -401,6 +401,25 @@ internal sealed class InMemoryKnowledgeExtractionStore : IKnowledgeExtractionSto
                 return Task.FromResult(new KnowledgeItemListResult([], 0));
             q = q.Where(i => i.SourceId == sourceId);
         }
+
+        if (query.SiteRootKey is Guid siteRootKey)
+            q = q.Where(i => i.SiteRootKey == siteRootKey);
+
+        if (query.CultureScoped)
+        {
+            string culture = (query.Culture ?? string.Empty).Trim();
+            if (culture.Length == 0)
+            {
+                q = q.Where(i => string.IsNullOrEmpty(i.Culture));
+            }
+            else
+            {
+                q = q.Where(i =>
+                    string.IsNullOrEmpty(i.Culture)
+                    || string.Equals(i.Culture, culture, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Status))
             q = q.Where(i => i.ExtractionStatus == query.Status);
         if (!string.IsNullOrWhiteSpace(query.SemanticRole))

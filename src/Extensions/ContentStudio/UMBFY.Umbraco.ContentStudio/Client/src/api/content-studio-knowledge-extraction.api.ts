@@ -120,6 +120,12 @@ export interface KnowledgeInventoryQuery {
   sourceId?: string | null;
   status?: string | null;
   q?: string | null;
+  /** Optional Studio website scope (applied before pagination). */
+  siteRootKey?: string | null;
+  /** Optional Studio culture scope; empty string + cultureScoped = invariant-only. */
+  culture?: string | null;
+  /** When true, apply culture filter (including empty = invariant/shared-only). */
+  cultureScoped?: boolean | null;
 }
 
 export interface KnowledgeItemView {
@@ -287,6 +293,10 @@ export function buildKnowledgeInventoryQuery(query: KnowledgeInventoryQuery = {}
     sourceId: query.sourceId,
     status: query.status,
     q: query.q,
+    siteRootKey: query.siteRootKey,
+    // Empty culture is omitted; cultureScoped=true alone means explicit invariant/shared-only.
+    culture: query.culture?.trim() || null,
+    cultureScoped: query.cultureScoped == null ? null : query.cultureScoped ? "true" : "false",
   });
 }
 

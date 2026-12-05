@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { KnowledgeSourceView } from "../../api/content-studio-business-profiles.api.js";
 import {
   DestinationRequestGate,
+  commitKnowledgeLoadResults,
   documentAiStudioHref,
   documentHealthHref,
   documentWorkspaceViewHref,
@@ -9,7 +10,9 @@ import {
   filterKnowledgeSourcesForStudioScope,
   isSharedProfileKnowledgeSource,
   isWebsiteSharedKnowledgeSource,
+  resolveCultureSelectionState,
   resolveDocumentWorkspaceVariant,
+  studioCultureFilterFromSelection,
 } from "./studio-destination.shared.js";
 
 function delay<T>(ms: number, value: T, signal?: AbortSignal): Promise<T> {
@@ -88,6 +91,42 @@ describe("resolveDocumentWorkspaceVariant", () => {
       }),
     ).toEqual({ kind: "unauthorized", requested: "ar-SA", available: ["en-US"] });
   });
+
+  it("fails closed when culture selection is unresolved (no silent first-culture fallback)", () => {
+    expect(
+      resolveDocumentWorkspaceVariant({
+        contentKey: "a",
+        availableCultures: ["en-US", "ar-SA"],
+        selectedCulture: undefined,
+        cultureSelection: "unresolved",
+      }),
+    ).toEqual({ kind: "unauthorized", requested: "", available: ["en-US", "ar-SA"] });
+    expect(
+      resolveDocumentWorkspaceVariant({
+        contentKey: "a",
+        availableCultures: ["en-US", "ar-SA"],
+        selectedCulture: undefined,
+        cultureSelection: "invariant",
+      }),
+    ).toEqual({ kind: "unauthorized", requested: "", available: ["en-US", "ar-SA"] });
+  });
+});
+
+describe("resolveCultureSelectionState", () => {
+  it("distinguishes failed discovery from explicit invariant", () => {
+    expect(resolveCultureSelectionState({ culturesFailed: true, cultures: [], selectedCulture: "en-US" })).toBe(
+      "unresolved",
+    );
+    expect(resolveCultureSelectionState({ culturesFailed: false, cultures: [], selectedCulture: undefined })).toBe(
+      "invariant",
+    );
+    expect(
+      resolveCultureSelectionState({ culturesFailed: false, cultures: [{ isoCode: "en-US" }], selectedCulture: "en-US" }),
+    ).toBe("resolved");
+    expect(
+      resolveCultureSelectionState({ culturesFailed: false, cultures: [{ isoCode: "en-US" }], selectedCulture: "" }),
+    ).toBe("unresolved");
+  });
 });
 
 describe("document workspace hrefs", () => {
@@ -110,6 +149,7 @@ describe("document workspace hrefs", () => {
   it("returns undefined for unauthorized culture links", () => {
     expect(documentHealthHref("doc-1", ["en-US"], "ar-SA")).toBeUndefined();
     expect(documentAiStudioHref("doc-1", ["en-US"], "da-DK")).toBeUndefined();
+    expect(documentHealthHref("doc-1", ["en-US", "ar-SA"], undefined, "unresolved")).toBeUndefined();
   });
 
   it("keeps trailing view aliases intact", () => {
@@ -241,6 +281,62 @@ describe("filterKnowledgeSourcesForStudioScope", () => {
     expect(filterKnowledgeInventoryForStudioScope([{ id: "i1", siteRootKey: "site-a", culture: "en-US" }], "", "en-US")).toEqual(
       [],
     );
+  });
+
+  it("fails closed when culture selection is unresolved (does not broaden to all cultures)", () => {
+    expect(
+      filterKnowledgeSourcesForStudioScope(rows, "site-a", undefined, { kind: "unresolved" }).map((s) => s.id),
+    ).toEqual([]);
+    expect(
+      filterKnowledgeSourcesForStudioScope(rows, "site-a", undefined, { kind: "invariant" }).map((s) => s.id),
+    ).toEqual(["s3", "s5"]);
+    expect(studioCultureFilterFromSelection("unresolved")).toEqual({ kind: "unresolved" });
+    expect(studioCultureFilterFromSelection("invariant")).toEqual({ kind: "invariant" });
+  });
+});
+
+describe("commitKnowledgeLoadResults", () => {
+  it("commits only when the request remains current for both completion orders", async () => {
+    const gate = new DestinationRequestGate();
+    const applied: Array<{ sources: string; inventory: string }> = [];
+
+    const sourcesFirst = gate.begin();
+    const sourcesSlow = delay(40, ["stale-sources"], sourcesFirst.signal);
+    const inventoryFast = delay(5, { items: ["stale-inv"] }, sourcesFirst.signal);
+
+    // Newer request starts before either resolves.
+    const fresh = gate.begin();
+    const freshSources = delay(10, ["fresh-sources"], fresh.signal);
+    const freshInventory = delay(20, { items: ["fresh-inv"] }, fresh.signal);
+
+    await expect(sourcesSlow).rejects.toThrow();
+    await expect(inventoryFast).rejects.toThrow();
+
+    const [sources, inventory] = await Promise.all([freshSources, freshInventory]);
+    const committed = commitKnowledgeLoadResults({
+      isCurrent: () => fresh.isCurrent(),
+      sources,
+      inventory,
+      apply: (s, i) => applied.push({ sources: s.join(","), inventory: i.items.join(",") }),
+    });
+    expect(committed).toBe(true);
+    expect(applied).toEqual([{ sources: "fresh-sources", inventory: "fresh-inv" }]);
+
+    // Inventory-first completion order under a later gate.
+    const next = gate.begin();
+    const invThenSources = Promise.all([
+      delay(5, { items: ["page"] }, next.signal),
+      delay(15, ["src"], next.signal),
+    ]).then(([inv, src]) =>
+      commitKnowledgeLoadResults({
+        isCurrent: () => next.isCurrent(),
+        sources: src,
+        inventory: inv,
+        apply: (s, i) => applied.push({ sources: s.join(","), inventory: i.items.join(",") }),
+      }),
+    );
+    await expect(invThenSources).resolves.toBe(true);
+    expect(applied.at(-1)).toEqual({ sources: "src", inventory: "page" });
   });
 });
 

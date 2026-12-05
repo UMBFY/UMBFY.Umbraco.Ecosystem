@@ -103,6 +103,9 @@ public sealed class ContentStudioKnowledgeExtractionController : ManagementApiCo
         [FromQuery] Guid? sourceId = null,
         [FromQuery] string? status = null,
         [FromQuery] string? q = null,
+        [FromQuery] Guid? siteRootKey = null,
+        [FromQuery] string? culture = null,
+        [FromQuery] bool? cultureScoped = null,
         CancellationToken cancellationToken = default) =>
         Execute(async user =>
             Ok(await _extraction.ListInventoryAsync(
@@ -114,6 +117,9 @@ public sealed class ContentStudioKnowledgeExtractionController : ManagementApiCo
                         SourceId = sourceId,
                         Status = status,
                         Search = q,
+                        SiteRootKey = siteRootKey,
+                        Culture = culture,
+                        CultureScoped = cultureScoped,
                     },
                     user,
                     cancellationToken)
