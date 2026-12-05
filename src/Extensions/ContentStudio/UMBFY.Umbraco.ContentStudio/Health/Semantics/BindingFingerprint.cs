@@ -45,6 +45,13 @@ public static class BindingFingerprint
         return SemanticMappingStatus.Valid;
     }
 
+    /// <summary>
+    /// Mapping-set fence independent of the document-type schema fingerprint.
+    /// Changes when the mapping revision (or content type) changes even if schema fingerprint is unchanged.
+    /// </summary>
+    public static string ForMappingFence(Guid contentTypeKey, int mappingRevision) =>
+        Hash($"mapping-fence|{contentTypeKey:N}|{mappingRevision}");
+
     private static string Hash(string input)
     {
         byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));

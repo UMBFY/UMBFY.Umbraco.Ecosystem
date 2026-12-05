@@ -15,7 +15,8 @@ internal static class ContextIntelligenceAssemblerFactory
         IContentStudioAccessService? access = null,
         FakeWebsiteRootValidator? websiteRoots = null,
         InMemoryAiConnectionStore? connections = null,
-        IAiTransmissionConsentService? consent = null)
+        IAiTransmissionConsentService? consent = null,
+        IGenerationContentReader? contentReader = null)
     {
         access ??= (IContentStudioAccessService)new FakeAccessService { SettingsSection = true };
         websiteRoots ??= new FakeWebsiteRootValidator();
@@ -29,6 +30,7 @@ internal static class ContextIntelligenceAssemblerFactory
             new FakeKnowledgeContentValidator());
         connections ??= new InMemoryAiConnectionStore();
         consent ??= new PermissiveConsent();
+        contentReader ??= new StubGenerationContentReaderForJobs(null);
         return new ContextIntelligenceAssembler(
             profiles,
             knowledge,
@@ -37,7 +39,8 @@ internal static class ContextIntelligenceAssemblerFactory
             websiteRoots,
             access,
             consent,
-            connections);
+            connections,
+            contentReader);
     }
 }
 
@@ -94,6 +97,7 @@ internal sealed class FixedContextIntelligenceAssembler : IContextIntelligenceAs
                 KnowledgeItemFingerprints = new Dictionary<Guid, string>(),
                 SourceFingerprints = new Dictionary<Guid, string>(),
                 ManualSourceRevisions = new Dictionary<Guid, int>(),
+                ContentVersionIds = new Dictionary<Guid, string>(),
             },
             Selection = new ContextIntelligenceSelection(),
             TotalChars = 4,
@@ -177,6 +181,7 @@ internal sealed class NullContextIntelligenceAssembler : IContextIntelligenceAss
                 KnowledgeItemFingerprints = new Dictionary<Guid, string>(),
                 SourceFingerprints = new Dictionary<Guid, string>(),
                 ManualSourceRevisions = new Dictionary<Guid, int>(),
+                ContentVersionIds = new Dictionary<Guid, string>(),
             },
             Selection = new ContextIntelligenceSelection(),
             TotalChars = 0,

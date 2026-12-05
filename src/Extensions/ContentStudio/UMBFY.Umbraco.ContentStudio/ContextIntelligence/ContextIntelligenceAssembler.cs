@@ -4,6 +4,7 @@ using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
+using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core.Models.Membership;
@@ -20,6 +21,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
     private readonly IContentStudioAccessService _access;
     private readonly IAiTransmissionConsentService _consent;
     private readonly IAiConnectionStore _connections;
+    private readonly IGenerationContentReader _contentReader;
 
     public ContextIntelligenceAssembler(
         IBusinessProfileStore profiles,
@@ -29,7 +31,8 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         IBusinessWebsiteRootValidator websiteRoots,
         IContentStudioAccessService access,
         IAiTransmissionConsentService consent,
-        IAiConnectionStore connections)
+        IAiConnectionStore connections,
+        IGenerationContentReader contentReader)
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         _knowledge = knowledge ?? throw new ArgumentNullException(nameof(knowledge));
@@ -39,6 +42,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _consent = consent ?? throw new ArgumentNullException(nameof(consent));
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
+        _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
     }
 
     public Task<ContextIntelligenceBundle> AssembleAsync(
@@ -124,14 +128,17 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         if (!consentIncludesBi)
             blockers.Add("Consent must include business knowledge text before using business context.");
 
+        Guid contentTypeKey = plan?.ContentTypeKey ?? Guid.Empty;
+        int mappingRevision = plan?.MappingRevision ?? 0;
         ContextIntelligenceBundle bundle = await BuildBundleAsync(
                 new ContextIntelligenceRequest
                 {
                     SiteRootKey = request.SiteRootKey,
-                    ContentTypeKey = plan?.ContentTypeKey ?? Guid.Empty,
+                    ContentTypeKey = contentTypeKey,
                     Culture = culture,
                     SchemaFingerprint = plan?.SchemaFingerprint ?? string.Empty,
-                    MappingRevision = plan?.MappingRevision ?? 0,
+                    SemanticMappingFingerprint = BindingFingerprint.ForMappingFence(contentTypeKey, mappingRevision),
+                    MappingRevision = mappingRevision,
                     RequestedRoles = request.RequestedRoles ?? plan?.Items.Select(i => i.Role).ToArray() ?? [],
                     GenerationObjective = objective,
                     AudienceHint = request.AudienceHint,
@@ -234,8 +241,15 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             return null;
         }
 
+        string expectedMappingFence = BindingFingerprint.ForMappingFence(plan.ContentTypeKey, plan.MappingRevision);
+        if (!string.IsNullOrWhiteSpace(frozen.SchemaFingerprint)
+            && !string.Equals(frozen.SchemaFingerprint, plan.SchemaFingerprint, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
         if (string.IsNullOrWhiteSpace(frozen.SemanticMappingFingerprint)
-            || !string.Equals(frozen.SemanticMappingFingerprint, plan.SchemaFingerprint, StringComparison.Ordinal)
+            || !string.Equals(frozen.SemanticMappingFingerprint, expectedMappingFence, StringComparison.Ordinal)
             || frozen.MappingRevision != plan.MappingRevision)
         {
             return null;
@@ -259,7 +273,8 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         if (!await _access.CanBrowseAsync(user, frozen.SiteRootKey, cancellationToken).ConfigureAwait(false))
             return null;
 
-        string culture = plan.Culture;
+        // Prefer explicit frozen generation culture; never infer from knowledge sources.
+        string culture = !string.IsNullOrWhiteSpace(frozen.Culture) ? frozen.Culture.Trim() : plan.Culture;
         try
         {
             if (!string.IsNullOrWhiteSpace(culture))
@@ -322,6 +337,17 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
                 && source.Revision != expectedManual)
             {
                 return null;
+            }
+
+            if (frozen.ContentVersionIds.TryGetValue(sourceId, out string? expectedVersion)
+                && !string.IsNullOrEmpty(expectedVersion)
+                && source.ContentKey != Guid.Empty)
+            {
+                GenerationContentSnapshot? live = await _contentReader
+                    .GetAsync(source.ContentKey, string.IsNullOrEmpty(source.Culture) ? null : source.Culture, cancellationToken)
+                    .ConfigureAwait(false);
+                if (!string.Equals(live?.ContentVersionId ?? string.Empty, expectedVersion, StringComparison.Ordinal))
+                    return null;
             }
         }
 
@@ -391,11 +417,14 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             CultureOverrideId = frozen.CultureOverrideId,
             CultureOverrideRevision = frozen.CultureOverrideRevision,
             SiteRootKey = frozen.SiteRootKey,
+            Culture = culture,
             KnowledgeSourceIds = frozen.KnowledgeSourceIds,
             ManualKnowledgeSourceIds = frozen.ManualKnowledgeSourceIds,
             KnowledgeItemFingerprints = frozen.ItemFingerprints,
             SourceFingerprints = frozen.SourceFingerprints,
             ManualSourceRevisions = frozen.ManualSourceRevisions,
+            ContentVersionIds = frozen.ContentVersionIds,
+            SchemaFingerprint = frozen.SchemaFingerprint,
             SemanticMappingFingerprint = frozen.SemanticMappingFingerprint,
             ContentTypeKey = frozen.ContentTypeKey,
             ContextAssemblyPolicyVersion = frozen.ContextAssemblyPolicyVersion,
@@ -637,6 +666,14 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             id => id,
             id => knowledge.Sources.First(s => s.Id == id).Revision);
         var itemFingerprints = knowledge.SelectedItems.ToDictionary(i => i.ItemId, i => i.ContentFingerprint);
+        Dictionary<Guid, string> contentVersionIds = await CaptureLiveContentVersionsAsync(
+                knowledge.Sources,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        string mappingFingerprint = string.IsNullOrWhiteSpace(request.SemanticMappingFingerprint)
+            ? BindingFingerprint.ForMappingFence(request.ContentTypeKey, request.MappingRevision)
+            : request.SemanticMappingFingerprint;
 
         var manifest = new ContextIntelligenceManifest
         {
@@ -645,12 +682,15 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             CultureOverrideId = cultureOverride?.Id ?? Guid.Empty,
             CultureOverrideRevision = cultureOverride?.Revision ?? 0,
             SiteRootKey = request.SiteRootKey,
+            Culture = culture,
             KnowledgeSourceIds = knowledge.ContentSourceIds,
             ManualKnowledgeSourceIds = knowledge.ManualSourceIds,
             KnowledgeItemFingerprints = itemFingerprints,
             SourceFingerprints = sourceFingerprints,
             ManualSourceRevisions = manualRevisions,
-            SemanticMappingFingerprint = request.SchemaFingerprint,
+            ContentVersionIds = contentVersionIds,
+            SchemaFingerprint = request.SchemaFingerprint,
+            SemanticMappingFingerprint = mappingFingerprint,
             ContentTypeKey = request.ContentTypeKey,
             GenerationObjective = GenerationObjectives.Normalize(request.GenerationObjective),
             AudienceHint = request.AudienceHint,
@@ -715,6 +755,26 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         return true;
     }
 
+    private async Task<Dictionary<Guid, string>> CaptureLiveContentVersionsAsync(
+        IReadOnlyList<KnowledgeSourceDto> sources,
+        CancellationToken cancellationToken)
+    {
+        var versions = new Dictionary<Guid, string>();
+        foreach (KnowledgeSourceDto source in sources)
+        {
+            if (source.ContentKey == Guid.Empty)
+                continue;
+
+            GenerationContentSnapshot? snapshot = await _contentReader
+                .GetAsync(source.ContentKey, string.IsNullOrEmpty(source.Culture) ? null : source.Culture, cancellationToken)
+                .ConfigureAwait(false);
+            if (snapshot is not null && !string.IsNullOrEmpty(snapshot.ContentVersionId))
+                versions[source.Id] = snapshot.ContentVersionId;
+        }
+
+        return versions;
+    }
+
     private static ContextIntelligenceBundle EmptyBundle() =>
         new()
         {
@@ -725,6 +785,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
                 KnowledgeItemFingerprints = new Dictionary<Guid, string>(),
                 SourceFingerprints = new Dictionary<Guid, string>(),
                 ManualSourceRevisions = new Dictionary<Guid, int>(),
+                ContentVersionIds = new Dictionary<Guid, string>(),
             },
             Selection = new ContextIntelligenceSelection(),
             TotalChars = 0,

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Generation;
@@ -533,6 +534,15 @@ public sealed class ProposalApplyService : IProposalApplyService
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
         if (job is not null)
         {
+            string? biAuthFailure = await _businessAwareAuth
+                .ValidateProposalReadAsync(job, user, cancellationToken)
+                .ConfigureAwait(false);
+            if (biAuthFailure is not null)
+            {
+                canApply = false;
+                blocking ??= BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure);
+            }
+
             string? biStale = await _businessAwareAuth
                 .EvaluateBusinessContextStaleReasonAsync(job, cancellationToken)
                 .ConfigureAwait(false);

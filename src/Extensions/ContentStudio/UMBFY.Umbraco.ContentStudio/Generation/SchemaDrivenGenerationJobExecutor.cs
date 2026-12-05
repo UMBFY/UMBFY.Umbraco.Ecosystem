@@ -7,6 +7,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
+using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
 using UMBFY.Umbraco.ContentStudio.Persistence;
@@ -178,7 +179,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
             }
 
             if (!await ContextIntelligenceFreshness
-                    .IsFreshAsync(intelligenceContext, _profiles, _knowledge, cancellationToken)
+                    .IsFreshAsync(intelligenceContext, _profiles, _knowledge, _contentReader, cancellationToken)
                     .ConfigureAwait(false))
             {
                 return Fail(
@@ -186,15 +187,21 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                     BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
             }
 
-            if (!string.Equals(
+            if (!string.IsNullOrWhiteSpace(intelligenceContext.SchemaFingerprint)
+                && !string.Equals(
                     plan.SchemaFingerprint,
-                    intelligenceContext.SemanticMappingFingerprint,
+                    intelligenceContext.SchemaFingerprint,
                     StringComparison.Ordinal))
             {
                 return Fail(GenerationJobFailureKinds.SchemaChanged, "Schema fingerprint changed since job submit.");
             }
 
-            if (plan.MappingRevision != intelligenceContext.MappingRevision)
+            string expectedMappingFence = BindingFingerprint.ForMappingFence(plan.ContentTypeKey, plan.MappingRevision);
+            if (!string.Equals(
+                    expectedMappingFence,
+                    intelligenceContext.SemanticMappingFingerprint,
+                    StringComparison.Ordinal)
+                || plan.MappingRevision != intelligenceContext.MappingRevision)
             {
                 return Fail(GenerationJobFailureKinds.SchemaChanged, "Semantic mappings changed since job submit.");
             }
@@ -262,7 +269,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                 }
 
                 if (!await ContextIntelligenceFreshness
-                        .IsFreshAsync(intelligenceContext, _profiles, _knowledge, cancellationToken)
+                        .IsFreshAsync(intelligenceContext, _profiles, _knowledge, _contentReader, cancellationToken)
                         .ConfigureAwait(false))
                 {
                     return Fail(
@@ -334,7 +341,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                 }
 
                 if (!await ContextIntelligenceFreshness
-                        .IsFreshAsync(intelligenceContext, _profiles, _knowledge, cancellationToken)
+                        .IsFreshAsync(intelligenceContext, _profiles, _knowledge, _contentReader, cancellationToken)
                         .ConfigureAwait(false))
                 {
                     return Fail(

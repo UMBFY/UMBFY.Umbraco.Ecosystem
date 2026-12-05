@@ -6,6 +6,8 @@ public sealed class ContextIntelligenceRequest
     public required Guid ContentTypeKey { get; init; }
     public required string Culture { get; init; }
     public required string SchemaFingerprint { get; init; }
+    /// <summary>Mapping-set fence; must not reuse <see cref="SchemaFingerprint"/>.</summary>
+    public required string SemanticMappingFingerprint { get; init; }
     public required int MappingRevision { get; init; }
     public required IReadOnlyList<string> RequestedRoles { get; init; }
     public string GenerationObjective { get; init; } = GenerationObjectives.ImproveExisting;
@@ -36,6 +38,8 @@ public sealed class ContextIntelligenceManifest
     public Guid CultureOverrideId { get; init; }
     public int CultureOverrideRevision { get; init; }
     public Guid SiteRootKey { get; init; }
+    /// <summary>Explicit generation culture frozen at assemble time (not inferred from knowledge sources).</summary>
+    public string Culture { get; init; } = string.Empty;
     public IReadOnlyList<Guid> KnowledgeSourceIds { get; init; } = [];
     public IReadOnlyList<Guid> ManualKnowledgeSourceIds { get; init; } = [];
     public IReadOnlyDictionary<Guid, string> KnowledgeItemFingerprints { get; init; }
@@ -44,6 +48,10 @@ public sealed class ContextIntelligenceManifest
         = new Dictionary<Guid, string>();
     public IReadOnlyDictionary<Guid, int> ManualSourceRevisions { get; init; }
         = new Dictionary<Guid, int>();
+    /// <summary>Live Umbraco content version ids for content-backed knowledge sources at freeze time.</summary>
+    public IReadOnlyDictionary<Guid, string> ContentVersionIds { get; init; }
+        = new Dictionary<Guid, string>();
+    public string SchemaFingerprint { get; init; } = string.Empty;
     public string SemanticMappingFingerprint { get; init; } = string.Empty;
     public Guid ContentTypeKey { get; init; }
     public string ContextAssemblyPolicyVersion { get; init; } = ContextIntelligenceConstants.AssemblyPolicyVersion;

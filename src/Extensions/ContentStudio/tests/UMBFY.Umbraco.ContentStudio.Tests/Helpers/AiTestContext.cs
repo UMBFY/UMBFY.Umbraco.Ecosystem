@@ -137,15 +137,29 @@ internal sealed class FakeAccessService : IContentStudioAccessService
     public HashSet<Guid> DeniedSites { get; } = [];
     public HashSet<Guid> DeniedUpdate { get; } = [];
     public HashSet<Guid> DeniedMedia { get; } = [];
+    /// <summary>Per-user browse denials keyed by principal key → content/site keys.</summary>
+    public Dictionary<Guid, HashSet<Guid>> UserDeniedSites { get; } = new();
     public bool SettingsSection { get; set; } = true;
 
     public ContentAccessScope GetScope(IUser user) => ContentAccessScope.All;
 
-    public Task<bool> CanBrowseAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default) =>
-        Task.FromResult(!DeniedSites.Contains(contentKey));
+    public Task<bool> CanBrowseAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default)
+    {
+        if (DeniedSites.Contains(contentKey))
+            return Task.FromResult(false);
+        if (UserDeniedSites.TryGetValue(user.Key, out HashSet<Guid>? denied) && denied.Contains(contentKey))
+            return Task.FromResult(false);
+        return Task.FromResult(true);
+    }
 
-    public Task<bool> CanUpdateAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default) =>
-        Task.FromResult(!DeniedSites.Contains(contentKey) && !DeniedUpdate.Contains(contentKey));
+    public Task<bool> CanUpdateAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default)
+    {
+        if (DeniedSites.Contains(contentKey))
+            return Task.FromResult(false);
+        if (UserDeniedSites.TryGetValue(user.Key, out HashSet<Guid>? denied) && denied.Contains(contentKey))
+            return Task.FromResult(false);
+        return Task.FromResult(!DeniedUpdate.Contains(contentKey));
+    }
 
     public Task<bool> CanBrowseMediaAsync(IUser user, Guid mediaKey, CancellationToken cancellationToken = default) =>
         Task.FromResult(mediaKey != Guid.Empty && !DeniedMedia.Contains(mediaKey));

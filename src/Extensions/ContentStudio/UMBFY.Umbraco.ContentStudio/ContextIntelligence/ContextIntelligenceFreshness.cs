@@ -8,17 +8,33 @@ namespace UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 
 public static class ContextIntelligenceFreshness
 {
-    public static async Task<bool> IsFreshAsync(
+    public static Task<bool> IsFreshAsync(
         ContextIntelligenceJobContext context,
         IBusinessProfileStore profiles,
         IKnowledgeExtractionStore? knowledge,
         CancellationToken cancellationToken = default) =>
-        await GetStaleReasonAsync(context, profiles, knowledge, cancellationToken).ConfigureAwait(false) is null;
+        IsFreshAsync(context, profiles, knowledge, contentReader: null, cancellationToken);
+
+    public static async Task<bool> IsFreshAsync(
+        ContextIntelligenceJobContext context,
+        IBusinessProfileStore profiles,
+        IKnowledgeExtractionStore? knowledge,
+        IGenerationContentReader? contentReader,
+        CancellationToken cancellationToken = default) =>
+        await GetStaleReasonAsync(context, profiles, knowledge, contentReader, cancellationToken).ConfigureAwait(false) is null;
+
+    public static Task<string?> GetStaleReasonAsync(
+        ContextIntelligenceJobContext context,
+        IBusinessProfileStore profiles,
+        IKnowledgeExtractionStore? knowledge,
+        CancellationToken cancellationToken = default) =>
+        GetStaleReasonAsync(context, profiles, knowledge, contentReader: null, cancellationToken);
 
     public static async Task<string?> GetStaleReasonAsync(
         ContextIntelligenceJobContext context,
         IBusinessProfileStore profiles,
         IKnowledgeExtractionStore? knowledge,
+        IGenerationContentReader? contentReader,
         CancellationToken cancellationToken = default)
     {
         if (!context.IncludeBusinessContext)
@@ -50,6 +66,8 @@ public static class ContextIntelligenceFreshness
         if (assignment is null || assignment.ProfileId != context.ProfileId)
             return BusinessDiscoveryFailureCodes.WebsiteUnassigned;
 
+        string generationCulture = context.Culture?.Trim() ?? string.Empty;
+
         if (context.CultureOverrideId != Guid.Empty)
         {
             IReadOnlyList<BusinessCultureOverrideDto> overrides =
@@ -58,18 +76,20 @@ public static class ContextIntelligenceFreshness
                 overrides.FirstOrDefault(o => o.Id == context.CultureOverrideId);
             if (cultureOverride is null || cultureOverride.Revision != context.CultureOverrideRevision)
                 return BusinessDiscoveryFailureCodes.KnowledgeStale;
-        }
-        else if (!string.IsNullOrWhiteSpace(context.GenerationObjective))
-        {
-            // Culture override created after enqueue when freeze had none.
-            string culture = await ResolveCultureHintAsync(context, profiles, cancellationToken).ConfigureAwait(false);
-            if (!string.IsNullOrWhiteSpace(culture))
+
+            if (!string.IsNullOrWhiteSpace(generationCulture)
+                && !string.Equals(cultureOverride.Culture, generationCulture, StringComparison.OrdinalIgnoreCase))
             {
-                BusinessCultureOverrideDto? created =
-                    await profiles.GetCultureOverrideAsync(context.ProfileId, culture, cancellationToken).ConfigureAwait(false);
-                if (created is not null)
-                    return BusinessDiscoveryFailureCodes.KnowledgeStale;
+                return BusinessDiscoveryFailureCodes.KnowledgeStale;
             }
+        }
+        else if (!string.IsNullOrWhiteSpace(generationCulture))
+        {
+            // Culture override created after enqueue when freeze had none for the explicit generation culture.
+            BusinessCultureOverrideDto? created =
+                await profiles.GetCultureOverrideAsync(context.ProfileId, generationCulture, cancellationToken).ConfigureAwait(false);
+            if (created is not null)
+                return BusinessDiscoveryFailureCodes.KnowledgeStale;
         }
 
         IReadOnlyList<KnowledgeSourceDto> sources =
@@ -98,6 +118,21 @@ public static class ContextIntelligenceFreshness
             {
                 return BusinessDiscoveryFailureCodes.KnowledgeStale;
             }
+
+            if (context.ContentVersionIds.TryGetValue(sourceId, out string? expectedVersion)
+                && !string.IsNullOrEmpty(expectedVersion)
+                && source.ContentKey != Guid.Empty)
+            {
+                if (contentReader is null)
+                    return BusinessDiscoveryFailureCodes.KnowledgeStale;
+
+                GenerationContentSnapshot? live = await contentReader
+                    .GetAsync(source.ContentKey, string.IsNullOrEmpty(source.Culture) ? null : source.Culture, cancellationToken)
+                    .ConfigureAwait(false);
+                string current = live?.ContentVersionId ?? string.Empty;
+                if (!string.Equals(current, expectedVersion, StringComparison.Ordinal))
+                    return BusinessDiscoveryFailureCodes.KnowledgeStale;
+            }
         }
 
         if (knowledge is not null)
@@ -121,15 +156,5 @@ public static class ContextIntelligenceFreshness
         }
 
         return null;
-    }
-
-    private static async Task<string> ResolveCultureHintAsync(
-        ContextIntelligenceJobContext context,
-        IBusinessProfileStore profiles,
-        CancellationToken cancellationToken)
-    {
-        IReadOnlyList<KnowledgeSourceDto> sources =
-            await profiles.ListKnowledgeSourcesAsync(context.ProfileId, cancellationToken).ConfigureAwait(false);
-        return sources.FirstOrDefault(s => s.SiteRootKey == context.SiteRootKey)?.Culture ?? string.Empty;
     }
 }

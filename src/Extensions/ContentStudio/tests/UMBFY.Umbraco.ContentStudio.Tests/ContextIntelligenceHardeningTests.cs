@@ -14,6 +14,7 @@ using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Health;
+using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using UMBFY.Umbraco.ContentStudio.Proposals;
@@ -27,6 +28,8 @@ namespace UMBFY.Umbraco.ContentStudio.Tests;
 
 public sealed class ContextIntelligenceHardeningTests
 {
+    internal static readonly Guid TestContentTypeKey = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001");
+
     [Fact]
     public void JobContextJson_RoundTrips_FrozenTransmissionFields()
     {
@@ -390,6 +393,8 @@ public sealed class ContextIntelligenceHardeningTests
         ContextIntelligenceAssembler assembler = ContextIntelligenceAssemblerFactory.Create(profiles, knowledge, websiteRoots: roots);
         Assert.Null(await assembler.AssembleFromJobContextAsync(context, MinimalPlan("other-fp", 1), new FakeUser()));
         Assert.Null(await assembler.AssembleFromJobContextAsync(context, MinimalPlan("fp", 99), new FakeUser()));
+        // Mapping fence changes with revision even when schema fingerprint is unchanged.
+        Assert.Null(await assembler.AssembleFromJobContextAsync(context, MinimalPlan("fp", 2), new FakeUser()));
     }
 
     [Fact]
@@ -444,16 +449,18 @@ public sealed class ContextIntelligenceHardeningTests
         await profiles.UpdateProfileAsync(profile, 1, Audit(context.ProfileId, BusinessAuditAction.ProfileUpdate));
         var connections = new InMemoryAiConnectionStore();
         await BusinessDiscoveryGuardFactory.SeedConsentAsync(connections, job.ProviderConnectionId, context.SiteRootKey);
+        var contentReader = new StubContentReaderForProposal(job.ContentKey);
         var biAuth = new BusinessAwareProposalAuthorization(
             BusinessDiscoveryGuardFactory.Create(profiles, new FakeAccessService { SettingsSection = true }, connections),
             profiles,
             knowledge,
+            contentReader,
             new FakeKnowledgeExtractionUserResolver { User = new FakeUser { Key = job.RequestedByPrincipalKey } });
         var service = new ProposalService(
             proposals,
             jobs,
             new FakeAccessService { SettingsSection = true },
-            new StubContentReaderForProposal(job.ContentKey),
+            contentReader,
             new StubSchemaForProposal("fp"),
             new StubMappingsForProposal(1),
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions()),
@@ -691,7 +698,7 @@ public sealed class ContextIntelligenceHardeningTests
         new()
         {
             ContentKey = Guid.NewGuid(),
-            ContentTypeKey = Guid.NewGuid(),
+            ContentTypeKey = TestContentTypeKey,
             ContentTypeAlias = "page",
             Culture = "en-US",
             ContentVersionId = "v1",
@@ -859,10 +866,14 @@ public sealed class ContextIntelligenceHardeningTests
             ProfileId = profileId,
             ProfileRevision = 1,
             SiteRootKey = siteRootKey,
+            Culture = "en-US",
             KnowledgeSourceIds = [sourceId],
             AuthorizedKnowledgeSourceIds = [sourceId],
             SourceFingerprints = new Dictionary<Guid, string> { [sourceId] = "src-fp" },
-            SemanticMappingFingerprint = "fp",
+            ContentVersionIds = new Dictionary<Guid, string>(),
+            SchemaFingerprint = "fp",
+            ContentTypeKey = TestContentTypeKey,
+            SemanticMappingFingerprint = BindingFingerprint.ForMappingFence(TestContentTypeKey, 1),
             MappingRevision = 1,
             PromptTemplateVersion = GenerationPromptTemplates.BusinessAwareVersion,
             ContextAssemblyPolicyVersion = ContextIntelligenceConstants.AssemblyPolicyVersion,

@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
+using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core.Models.Membership;
@@ -101,14 +102,18 @@ public sealed class GenerationJobService : IGenerationJobService
                 ?? throw new GenerationJobValidationException("Save the document before requesting business context.");
 
             string objective = GenerationObjectives.Normalize(request.GenerationObjective);
+            string culture = request.Culture?.Trim() ?? string.Empty;
+            string schemaFingerprint = request.SchemaFingerprint?.Trim() ?? string.Empty;
+            string mappingFingerprint = BindingFingerprint.ForMappingFence(content.ContentTypeKey, request.MappingRevision);
             ContextIntelligenceBundle bundle = await _contextIntelligence
                 .AssembleAsync(
                     new ContextIntelligenceRequest
                     {
                         SiteRootKey = request.SiteRootKey,
                         ContentTypeKey = content.ContentTypeKey,
-                        Culture = request.Culture?.Trim() ?? string.Empty,
-                        SchemaFingerprint = request.SchemaFingerprint?.Trim() ?? string.Empty,
+                        Culture = culture,
+                        SchemaFingerprint = schemaFingerprint,
+                        SemanticMappingFingerprint = mappingFingerprint,
                         MappingRevision = request.MappingRevision,
                         RequestedRoles = roles,
                         GenerationObjective = objective,

@@ -26,6 +26,10 @@ public sealed class ContextIntelligenceJobContext
     [JsonPropertyName("siteRootKey")]
     public Guid SiteRootKey { get; set; }
 
+    /// <summary>Explicit generation culture frozen at assemble/submit time.</summary>
+    [JsonPropertyName("culture")]
+    public string Culture { get; set; } = string.Empty;
+
     [JsonPropertyName("knowledgeSourceIds")]
     public Guid[] KnowledgeSourceIds { get; set; } = [];
 
@@ -40,6 +44,13 @@ public sealed class ContextIntelligenceJobContext
 
     [JsonPropertyName("manualSourceRevisions")]
     public Dictionary<Guid, int> ManualSourceRevisions { get; set; } = new();
+
+    /// <summary>Live Umbraco content version ids captured at freeze for content-backed sources.</summary>
+    [JsonPropertyName("contentVersionIds")]
+    public Dictionary<Guid, string> ContentVersionIds { get; set; } = new();
+
+    [JsonPropertyName("schemaFingerprint")]
+    public string SchemaFingerprint { get; set; } = string.Empty;
 
     [JsonPropertyName("semanticMappingFingerprint")]
     public string SemanticMappingFingerprint { get; set; } = string.Empty;
@@ -113,11 +124,14 @@ public sealed class ContextIntelligenceJobContext
             CultureOverrideId = manifest.CultureOverrideId,
             CultureOverrideRevision = manifest.CultureOverrideRevision,
             SiteRootKey = manifest.SiteRootKey,
+            Culture = manifest.Culture ?? string.Empty,
             KnowledgeSourceIds = manifest.KnowledgeSourceIds.ToArray(),
             ManualKnowledgeSourceIds = manifest.ManualKnowledgeSourceIds.ToArray(),
             SourceFingerprints = manifest.SourceFingerprints.ToDictionary(kv => kv.Key, kv => kv.Value),
             ItemFingerprints = manifest.KnowledgeItemFingerprints.ToDictionary(kv => kv.Key, kv => kv.Value),
             ManualSourceRevisions = manifest.ManualSourceRevisions.ToDictionary(kv => kv.Key, kv => kv.Value),
+            ContentVersionIds = manifest.ContentVersionIds.ToDictionary(kv => kv.Key, kv => kv.Value),
+            SchemaFingerprint = manifest.SchemaFingerprint,
             SemanticMappingFingerprint = manifest.SemanticMappingFingerprint,
             ContentTypeKey = manifest.ContentTypeKey,
             ContextAssemblyPolicyVersion = manifest.ContextAssemblyPolicyVersion,
