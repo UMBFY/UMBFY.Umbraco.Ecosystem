@@ -17,6 +17,12 @@
   and unwraps rich-text `{ markup }` objects; `RichTextKnowledgePropertyExtractor` accepts the same markup JSON.
 - **Partial revert preserves conflicted live values:** `ProposalRevertService` re-asserts conflicted property live
   values on the draft update so Umbraco partial writes do not clear human edits during `PartialSuccess` revert.
+- **Draft writer complete-value merge:** `UmbracoContentStudioDraftWriter` merges live property values (and culture
+  variant names) before `IContentEditingService.UpdateAsync`, because that API treats `Properties` as authoritative.
+  Apply/revert patches therefore preserve unrelated SEO/nav/heading/rich-text/Block Grid/other-culture fields.
+- **Block Grid culture/segment isolation:** `BlockKnowledgePropertyExtractor` skips unrelated `values[]` culture and
+  segment entries. `UmbracoGenerationContentReader` reads invariant vs culture-variant properties according to
+  `PropertyType.Variations` (no cross-language fallback).
 
 - **M3.9.5 business-aware generation (context intelligence):** Optional `includeBusinessContext` on generation jobs
   with Active site-assigned business profiles and `business-knowledge-text` consent. Deterministic knowledge selection,

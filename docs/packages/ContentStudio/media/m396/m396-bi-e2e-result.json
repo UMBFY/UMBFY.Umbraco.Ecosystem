@@ -11,27 +11,27 @@
     "connectionId": "09ef9e72-073f-49b5-ab85-f5d8c36c8e85",
     "consentId": "5987bc9c-6165-4e6d-9769-5d8b62157e94",
     "profileAId": "3eac7c18-df59-4506-8bf0-6504b4b16583",
-    "cultureOverrideRevision": 18,
+    "cultureOverrideRevision": 20,
     "profileBId": "20d4d7e3-9087-4406-a267-e69408b0a2ca",
     "manualKnowledgeBId": "d1ba7a5e-5099-4600-96a8-6f0482e26945",
     "knowledgeSourceAId": "2bc4e642-4510-4163-8990-3c466be6f8c1",
     "manualKnowledgeAId": "06818cd6-7081-4565-a8fd-f13c5f7e8904",
     "excludedDocKey": "9553d3cf-ce4d-4821-aecc-dbaa039d8941",
     "manualExcludedKnowledgeId": "bb636b98-6c58-4b7c-bc73-8285d9dbc705",
-    "extractionJobId": "2af06adf-4f74-4e70-9f8e-9bdbac9f6837",
-    "discoveryJobId": "386584ca-7bb2-4de6-a01b-c1115939a022",
-    "discoveryProposalId": "7031ca89-7bee-4279-ada7-acac302236ab",
-    "proposalBId": "d8940a06-7b99-4c7c-b368-583772135f7e",
-    "proposalCId": "a877b1c0-096d-4e21-af9c-ae9968f1500e",
-    "applyCId": "185f49c3-7a3c-4f8e-a573-ef81b049b56d",
-    "revertCId": "f7e2dbc8-1e0b-4a87-950e-4bfc8863ff2c",
-    "applyConflictId": "0268fa01-cb73-417f-bca6-302b89b502bd"
+    "extractionJobId": "f84856d8-70e2-4d02-848b-2f3ef897d8be",
+    "discoveryJobId": "89f4aabc-7070-47ac-9b75-66d20993af13",
+    "discoveryProposalId": "e1b5c8d8-d26d-4add-ac8b-83871cafc39b",
+    "proposalBId": "7a48e6e0-fa52-48b9-9a29-298f00463ff2",
+    "proposalCId": "8a23a516-ae42-431e-85ea-1b164c4a0722",
+    "applyCId": "52fbfc4f-08fe-4d0a-beff-355772e2a7ff",
+    "revertCId": "f41157d0-1129-42f3-801d-15473b1f225f",
+    "applyConflictId": "750219a2-4cc6-45de-bba1-4304e34f7d44"
   },
   "metrics": {
     "aiRequestCount": 4,
-    "extractionDurationMs": 6050,
-    "discoveryDurationMs": 4065,
-    "contextPreflightMs": 109,
+    "extractionDurationMs": 4539,
+    "discoveryDurationMs": 4069,
+    "contextPreflightMs": 86,
     "generationCDurationMs": 4542
   },
   "assertions": [
@@ -122,31 +122,31 @@
     {
       "name": "knowledge-extraction-completed",
       "status": "PASS",
-      "note": "state=Completed durationMs=6050",
+      "note": "state=Completed durationMs=4539",
       "mandatory": true
     },
     {
       "name": "knowledge-source-processed",
       "status": "PASS",
-      "note": "status=PartiallyExtracted itemCount=3 extractedUtc=2026-12-05T13:50:43.3133841",
+      "note": "status=PartiallyExtracted itemCount=4 extractedUtc=2026-12-05T14:02:55.1748304",
       "mandatory": true
     },
     {
       "name": "knowledge-inventory-has-items",
       "status": "PASS",
-      "note": "inventoryTotal=35 sourceCount=3",
+      "note": "inventoryTotal=36 sourceCount=3",
       "mandatory": true
     },
     {
       "name": "knowledge-provenance-seo-and-blocks",
       "status": "PASS",
-      "note": "meta=true desc=true blockBody=true aliases=blocks/body,metaTitle,metaDescription,blocks/description,blocks/body,blocks/body,blocks/body,blocks/displayText,blocks/label,blocks/label,blocks/label,blocks/suffix,blocks/label,blocks/altText,blocks/caption,blocks/description,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/title,blocks/title,blocks/title,blocks/title,blocks/link,metaTitle,metaDescription",
+      "note": "meta=true desc=true blockBody=true aliases=blocks/body,metaTitle,navigationTitle,metaDescription,blocks/description,blocks/body,blocks/body,blocks/body,blocks/displayText,blocks/label,blocks/label,blocks/label,blocks/suffix,blocks/label,blocks/altText,blocks/caption,blocks/description,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/title,blocks/title,blocks/title,blocks/title,blocks/link,metaTitle,metaDescription",
       "mandatory": true
     },
     {
       "name": "knowledge-items-bound-to-content-source",
       "status": "PASS",
-      "note": "developmentItems=3 of inventoryTotal=35",
+      "note": "developmentItems=4 of inventoryTotal=36",
       "mandatory": true
     },
     {
@@ -164,7 +164,7 @@
     {
       "name": "discovery-job-completed",
       "status": "PASS",
-      "note": "state=Completed proposalId=7031ca89-7bee-4279-ada7-acac302236ab durationMs=4065",
+      "note": "state=Completed proposalId=e1b5c8d8-d26d-4add-ac8b-83871cafc39b durationMs=4069",
       "mandatory": true
     },
     {
@@ -206,7 +206,7 @@
     {
       "name": "discovery-apply-accepted",
       "status": "PASS",
-      "note": "status=200 {\"id\":\"7031ca89-7bee-4279-ada7-acac302236ab\",\"jobId\":\"386584ca-7bb2-4de6-a01b-c1115939a022\",\"profileId\":\"3eac7c18-df59-4506-8bf0-6504b4b16583\",\"state\":\"Applied\",\"revision\":4,\"siteRootKey\":\"3c889696-ddab-44f8-a9e5-4e34facf665a\",\"culture\":\"en-US\",\"applyTarget\":\"culture\",\"applyTargetCulture\":\"en-US\",\"scopes\":[\"company\",\"brand-identity\",\"seo-context\",\"contact\"],\"suggestions\":[{\"id\":\"107a367c-f0c1-413d",
+      "note": "status=200 {\"id\":\"e1b5c8d8-d26d-4add-ac8b-83871cafc39b\",\"jobId\":\"89f4aabc-7070-47ac-9b75-66d20993af13\",\"profileId\":\"3eac7c18-df59-4506-8bf0-6504b4b16583\",\"state\":\"Applied\",\"revision\":4,\"siteRootKey\":\"3c889696-ddab-44f8-a9e5-4e34facf665a\",\"culture\":\"en-US\",\"applyTarget\":\"culture\",\"applyTargetCulture\":\"en-US\",\"scopes\":[\"company\",\"brand-identity\",\"seo-context\",\"contact\"],\"suggestions\":[{\"id\":\"b90f6e27-1248-4a54",
       "mandatory": true
     },
     {
@@ -248,7 +248,7 @@
     {
       "name": "preflight-excludes-scenario-b-knowledge",
       "status": "PASS",
-      "note": "transmittedIds=[\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\"]",
+      "note": "transmittedIds=[\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\"]",
       "mandatory": true
     },
     {
@@ -312,6 +312,18 @@
       "mandatory": true
     },
     {
+      "name": "preservation-baseline-has-blocks",
+      "status": "PASS",
+      "note": "Block Grid must be present so unrelated-property preservation is observable",
+      "mandatory": true
+    },
+    {
+      "name": "preservation-baseline-has-navigation-title",
+      "status": "PASS",
+      "note": "navigationTitle=[{\"culture\":null,\"segment\":null,\"value\":\"Nav title preserve [[M396:K:EXTRACTED]]\"}]",
+      "mandatory": true
+    },
+    {
       "name": "apply-c-preflight-can-apply",
       "status": "PASS",
       "note": "status=200 canApply=true blocking=null conflicts=[]",
@@ -320,7 +332,7 @@
     {
       "name": "apply-c-to-draft",
       "status": "PASS",
-      "note": "status=200 outcome=Successful failure=null: {\"applyId\":\"185f49c3-7a3c-4f8e-a573-ef81b049b56d\",\"kind\":\"Apply\",\"outcome\":\"Successful\",\"proposalId\":\"a877b1c0-096d-4e21-af9c-ae9968f1500e\",\"proposalRevision\":3,\"contentKey\":\"c035745c-ca60-4507-9c8a-8a7e7fcb6268\",\"culture\":\"\",\"beforeContentVersionId\":\"70\",\"afterContentVersionId\":\"70\",\"bookkeepingInc",
+      "note": "status=200 outcome=Successful failure=null: {\"applyId\":\"52fbfc4f-08fe-4d0a-beff-355772e2a7ff\",\"kind\":\"Apply\",\"outcome\":\"Successful\",\"proposalId\":\"8a23a516-ae42-431e-85ea-1b164c4a0722\",\"proposalRevision\":3,\"contentKey\":\"c035745c-ca60-4507-9c8a-8a7e7fcb6268\",\"culture\":\"\",\"beforeContentVersionId\":\"70\",\"afterContentVersionId\":\"70\",\"bookkeepingInc",
       "mandatory": true
     },
     {
@@ -345,6 +357,12 @@
       "name": "published-unchanged-after-draft-apply",
       "status": "PASS",
       "note": "before=[{\"culture\":null,\"state\":\"PublishedPendingChanges\",\"name\":\"Development\",\"publishDate\":\"2026-12-05T12:19:54.7922973+00:00\"}] after=[{\"culture\":null,\"state\":\"PublishedPendingChanges\",\"name\":\"Development\",\"publishDate\":\"2026-12-05T12:19:54.7922973+00:00\"}]",
+      "mandatory": true
+    },
+    {
+      "name": "unrelated-properties-preserved-after-apply",
+      "status": "PASS",
+      "note": "navigationTitle/blocks/layout/header/footer/theme/variants must survive SEO draft apply",
       "mandatory": true
     },
     {
@@ -375,6 +393,12 @@
       "name": "published-unchanged-after-revert",
       "status": "PASS",
       "note": "before=[{\"culture\":null,\"state\":\"PublishedPendingChanges\",\"name\":\"Development\",\"publishDate\":\"2026-12-05T12:19:54.7922973+00:00\"}] after=[{\"culture\":null,\"state\":\"PublishedPendingChanges\",\"name\":\"Development\",\"publishDate\":\"2026-12-05T12:19:54.7922973+00:00\"}]",
+      "mandatory": true
+    },
+    {
+      "name": "unrelated-properties-preserved-after-successful-revert",
+      "status": "PASS",
+      "note": "navigationTitle/blocks/layout and other cultures must survive Successful revert",
       "mandatory": true
     },
     {
@@ -416,7 +440,7 @@
     {
       "name": "conflict-metaTitle-keeps-human-edit",
       "status": "PASS",
-      "note": "got=Human native edit after apply 1796478664909",
+      "note": "got=Human native edit after apply 1796479396702",
       "mandatory": true
     },
     {
@@ -429,6 +453,12 @@
       "name": "published-unchanged-after-conflict-revert",
       "status": "PASS",
       "note": "",
+      "mandatory": true
+    },
+    {
+      "name": "unrelated-properties-preserved-after-partial-revert",
+      "status": "PASS",
+      "note": "navigationTitle/blocks/layout and other cultures must survive PartialSuccess revert",
       "mandatory": true
     },
     {
@@ -487,8 +517,8 @@
     }
   ],
   "assertionSummary": {
-    "total": 75,
-    "passed": 75,
+    "total": 80,
+    "passed": 80,
     "failed": 0,
     "failedNames": []
   },
@@ -710,7 +740,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "state=Completed durationMs=6050"
+      "note": "state=Completed durationMs=4539"
     },
     {
       "step": 28,
@@ -718,7 +748,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "status=PartiallyExtracted itemCount=3 extractedUtc=2026-12-05T13:50:43.3133841"
+      "note": "status=PartiallyExtracted itemCount=4 extractedUtc=2026-12-05T14:02:55.1748304"
     },
     {
       "step": 29,
@@ -726,7 +756,7 @@
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
-      "note": "state=Completed sourceStatus=PartiallyExtracted itemCount=3 durationMs=6050",
+      "note": "state=Completed sourceStatus=PartiallyExtracted itemCount=4 durationMs=4539",
       "screenshot": "28-m396-knowledge-extraction.png"
     },
     {
@@ -735,7 +765,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "inventoryTotal=35 sourceCount=3"
+      "note": "inventoryTotal=36 sourceCount=3"
     },
     {
       "step": 31,
@@ -743,7 +773,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "meta=true desc=true blockBody=true aliases=blocks/body,metaTitle,metaDescription,blocks/description,blocks/body,blocks/body,blocks/body,blocks/displayText,blocks/label,blocks/label,blocks/label,blocks/suffix,blocks/label,blocks/altText,blocks/caption,blocks/description,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/title,blocks/title,blocks/title,blocks/title,blocks/link,metaTitle,metaDescription"
+      "note": "meta=true desc=true blockBody=true aliases=blocks/body,metaTitle,navigationTitle,metaDescription,blocks/description,blocks/body,blocks/body,blocks/body,blocks/displayText,blocks/label,blocks/label,blocks/label,blocks/suffix,blocks/label,blocks/altText,blocks/caption,blocks/description,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/name,blocks/role,blocks/bio,blocks/photoAlt,blocks/title,blocks/title,blocks/title,blocks/title,blocks/link,metaTitle,metaDescription"
     },
     {
       "step": 32,
@@ -751,7 +781,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "developmentItems=3 of inventoryTotal=35"
+      "note": "developmentItems=4 of inventoryTotal=36"
     },
     {
       "step": 33,
@@ -783,7 +813,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "state=Completed proposalId=7031ca89-7bee-4279-ada7-acac302236ab durationMs=4065"
+      "note": "state=Completed proposalId=e1b5c8d8-d26d-4add-ac8b-83871cafc39b durationMs=4069"
     },
     {
       "step": 37,
@@ -791,7 +821,7 @@
       "status": "PASS",
       "kind": "ui",
       "mandatory": true,
-      "note": "proposalId=7031ca89-7bee-4279-ada7-acac302236ab",
+      "note": "proposalId=e1b5c8d8-d26d-4add-ac8b-83871cafc39b",
       "screenshot": "36-m396-discovery-job.png"
     },
     {
@@ -848,7 +878,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "status=200 {\"id\":\"7031ca89-7bee-4279-ada7-acac302236ab\",\"jobId\":\"386584ca-7bb2-4de6-a01b-c1115939a022\",\"profileId\":\"3eac7c18-df59-4506-8bf0-6504b4b16583\",\"state\":\"Applied\",\"revision\":4,\"siteRootKey\":\"3c889696-ddab-44f8-a9e5-4e34facf665a\",\"culture\":\"en-US\",\"applyTarget\":\"culture\",\"applyTargetCulture\":\"en-US\",\"scopes\":[\"company\",\"brand-identity\",\"seo-context\",\"contact\"],\"suggestions\":[{\"id\":\"107a367c-f0c1-413d"
+      "note": "status=200 {\"id\":\"e1b5c8d8-d26d-4add-ac8b-83871cafc39b\",\"jobId\":\"89f4aabc-7070-47ac-9b75-66d20993af13\",\"profileId\":\"3eac7c18-df59-4506-8bf0-6504b4b16583\",\"state\":\"Applied\",\"revision\":4,\"siteRootKey\":\"3c889696-ddab-44f8-a9e5-4e34facf665a\",\"culture\":\"en-US\",\"applyTarget\":\"culture\",\"applyTargetCulture\":\"en-US\",\"scopes\":[\"company\",\"brand-identity\",\"seo-context\",\"contact\"],\"suggestions\":[{\"id\":\"b90f6e27-1248-4a54"
     },
     {
       "step": 45,
@@ -913,7 +943,7 @@
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "transmittedIds=[\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\"]"
+      "note": "transmittedIds=[\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\",\"2bc4e642-4510-4163-8990-3c466be6f8c1\"]"
     },
     {
       "step": 53,
@@ -937,7 +967,7 @@
       "status": "PASS",
       "kind": "ui",
       "mandatory": true,
-      "note": "durationMs=109",
+      "note": "durationMs=86",
       "screenshot": "54-m396-context-preflight.png"
     },
     {
@@ -946,7 +976,7 @@
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
-      "note": "jobId=38384712-58a0-4a41-9c89-93ef5c56f1da state=Completed proposalId=d8940a06-7b99-4c7c-b368-583772135f7e failure="
+      "note": "jobId=10ded77a-049f-461c-876f-9c850ebed9d7 state=Completed proposalId=7a48e6e0-fa52-48b9-9a29-298f00463ff2 failure="
     },
     {
       "step": 57,
@@ -954,7 +984,7 @@
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
-      "note": "jobId=afc99bfd-cbdf-4aa5-a5bb-2e2d0a7f09e2 state=Completed proposalId=a877b1c0-096d-4e21-af9c-ae9968f1500e failure="
+      "note": "jobId=eda140d9-d213-429e-a45a-9f1f7993722d state=Completed proposalId=8a23a516-ae42-431e-85ea-1b164c4a0722 failure="
     },
     {
       "step": 58,
@@ -1030,6 +1060,22 @@
     },
     {
       "step": 67,
+      "name": "assert:preservation-baseline-has-blocks",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "Block Grid must be present so unrelated-property preservation is observable"
+    },
+    {
+      "step": 68,
+      "name": "assert:preservation-baseline-has-navigation-title",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "navigationTitle=[{\"culture\":null,\"segment\":null,\"value\":\"Nav title preserve [[M396:K:EXTRACTED]]\"}]"
+    },
+    {
+      "step": 69,
       "name": "assert:apply-c-preflight-can-apply",
       "status": "PASS",
       "kind": "assertion",
@@ -1037,15 +1083,15 @@
       "note": "status=200 canApply=true blocking=null conflicts=[]"
     },
     {
-      "step": 68,
+      "step": 70,
       "name": "assert:apply-c-to-draft",
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "status=200 outcome=Successful failure=null: {\"applyId\":\"185f49c3-7a3c-4f8e-a573-ef81b049b56d\",\"kind\":\"Apply\",\"outcome\":\"Successful\",\"proposalId\":\"a877b1c0-096d-4e21-af9c-ae9968f1500e\",\"proposalRevision\":3,\"contentKey\":\"c035745c-ca60-4507-9c8a-8a7e7fcb6268\",\"culture\":\"\",\"beforeContentVersionId\":\"70\",\"afterContentVersionId\":\"70\",\"bookkeepingInc"
+      "note": "status=200 outcome=Successful failure=null: {\"applyId\":\"52fbfc4f-08fe-4d0a-beff-355772e2a7ff\",\"kind\":\"Apply\",\"outcome\":\"Successful\",\"proposalId\":\"8a23a516-ae42-431e-85ea-1b164c4a0722\",\"proposalRevision\":3,\"contentKey\":\"c035745c-ca60-4507-9c8a-8a7e7fcb6268\",\"culture\":\"\",\"beforeContentVersionId\":\"70\",\"afterContentVersionId\":\"70\",\"bookkeepingInc"
     },
     {
-      "step": 69,
+      "step": 71,
       "name": "assert:apply-c-draft-only",
       "status": "PASS",
       "kind": "assertion",
@@ -1053,16 +1099,16 @@
       "note": "kind=Apply"
     },
     {
-      "step": 70,
+      "step": 72,
       "name": "apply-c-to-draft",
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
-      "note": "applyId=185f49c3-7a3c-4f8e-a573-ef81b049b56d",
-      "screenshot": "69-m396-apply-c.png"
+      "note": "applyId=52fbfc4f-08fe-4d0a-beff-355772e2a7ff",
+      "screenshot": "71-m396-apply-c.png"
     },
     {
-      "step": 71,
+      "step": 73,
       "name": "assert:draft-metaTitle-matches-business-aware",
       "status": "PASS",
       "kind": "assertion",
@@ -1070,7 +1116,7 @@
       "note": "got=Umbraco Development | UMBFY M396A M396K"
     },
     {
-      "step": 72,
+      "step": 74,
       "name": "assert:draft-metaDescription-matches-business-aware",
       "status": "PASS",
       "kind": "assertion",
@@ -1078,7 +1124,7 @@
       "note": "got=UMBFY digital services SEO (M396A+M396K). [[M396:A:UMBFY-TECH]] [[M396:K:EXTRACT"
     },
     {
-      "step": 73,
+      "step": 75,
       "name": "assert:published-unchanged-after-draft-apply",
       "status": "PASS",
       "kind": "assertion",
@@ -1086,7 +1132,15 @@
       "note": "before=[{\"culture\":null,\"state\":\"PublishedPendingChanges\",\"name\":\"Development\",\"publishDate\":\"2026-12-05T12:19:54.7922973+00:00\"}] after=[{\"culture\":null,\"state\":\"PublishedPendingChanges\",\"name\":\"Development\",\"publishDate\":\"2026-12-05T12:19:54.7922973+00:00\"}]"
     },
     {
-      "step": 74,
+      "step": 76,
+      "name": "assert:unrelated-properties-preserved-after-apply",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "navigationTitle/blocks/layout/header/footer/theme/variants must survive SEO draft apply"
+    },
+    {
+      "step": 77,
       "name": "assert:revert-c",
       "status": "PASS",
       "kind": "assertion",
@@ -1094,7 +1148,7 @@
       "note": "status=200"
     },
     {
-      "step": 75,
+      "step": 78,
       "name": "assert:revert-c-successful-outcome",
       "status": "PASS",
       "kind": "assertion",
@@ -1102,7 +1156,7 @@
       "note": "outcome=Successful — unexpected PartialSuccess is not a full pass"
     },
     {
-      "step": 76,
+      "step": 79,
       "name": "assert:reverted-metaTitle-exact",
       "status": "PASS",
       "kind": "assertion",
@@ -1110,7 +1164,7 @@
       "note": "got=SEO title [[M396:K:EXTRACTED]] before=SEO title [[M396:K:EXTRACTED]]"
     },
     {
-      "step": 77,
+      "step": 80,
       "name": "assert:reverted-metaDescription-exact",
       "status": "PASS",
       "kind": "assertion",
@@ -1118,7 +1172,7 @@
       "note": "got=SEO description [[M396:K:EXTRACTED]] before=SEO description [[M396:K:EXTRACTED]]"
     },
     {
-      "step": 78,
+      "step": 81,
       "name": "assert:published-unchanged-after-revert",
       "status": "PASS",
       "kind": "assertion",
@@ -1126,24 +1180,32 @@
       "note": "before=[{\"culture\":null,\"state\":\"PublishedPendingChanges\",\"name\":\"Development\",\"publishDate\":\"2026-12-05T12:19:54.7922973+00:00\"}] after=[{\"culture\":null,\"state\":\"PublishedPendingChanges\",\"name\":\"Development\",\"publishDate\":\"2026-12-05T12:19:54.7922973+00:00\"}]"
     },
     {
-      "step": 79,
+      "step": 82,
+      "name": "assert:unrelated-properties-preserved-after-successful-revert",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "navigationTitle/blocks/layout and other cultures must survive Successful revert"
+    },
+    {
+      "step": 83,
       "name": "revert-c-exact-successful",
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
       "note": "outcome=Successful title restored exactly",
-      "screenshot": "78-m396-revert-c.png"
+      "screenshot": "82-m396-revert-c.png"
     },
     {
-      "step": 80,
+      "step": 84,
       "name": "generation-conflict-business-aware",
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
-      "note": "jobId=7dbce2a5-3796-430c-a00c-1fc4348e91aa state=Completed proposalId=25953835-50b7-4403-b177-b9122903129c failure="
+      "note": "jobId=e7fda3c4-49b3-4f0d-a593-54d0b8d55870 state=Completed proposalId=615fccea-f59a-4017-b0ca-a7576162364f failure="
     },
     {
-      "step": 81,
+      "step": 85,
       "name": "assert:accept-conflict-seoTitle",
       "status": "PASS",
       "kind": "assertion",
@@ -1151,7 +1213,7 @@
       "note": "status=200"
     },
     {
-      "step": 82,
+      "step": 86,
       "name": "assert:accept-conflict-seoDescription",
       "status": "PASS",
       "kind": "assertion",
@@ -1159,7 +1221,7 @@
       "note": "status=200"
     },
     {
-      "step": 83,
+      "step": 87,
       "name": "assert:apply-conflict-baseline",
       "status": "PASS",
       "kind": "assertion",
@@ -1167,7 +1229,7 @@
       "note": "status=200 outcome=Successful"
     },
     {
-      "step": 84,
+      "step": 88,
       "name": "assert:conflict-human-edit-metaTitle",
       "status": "PASS",
       "kind": "assertion",
@@ -1175,7 +1237,7 @@
       "note": "status=200"
     },
     {
-      "step": 85,
+      "step": 89,
       "name": "assert:conflict-revert-http",
       "status": "PASS",
       "kind": "assertion",
@@ -1183,7 +1245,7 @@
       "note": "status=200"
     },
     {
-      "step": 86,
+      "step": 90,
       "name": "assert:conflict-revert-partial-success",
       "status": "PASS",
       "kind": "assertion",
@@ -1191,15 +1253,15 @@
       "note": "outcome=PartialSuccess — intentional native conflict must report PartialSuccess"
     },
     {
-      "step": 87,
+      "step": 91,
       "name": "assert:conflict-metaTitle-keeps-human-edit",
       "status": "PASS",
       "kind": "assertion",
       "mandatory": true,
-      "note": "got=Human native edit after apply 1796478664909"
+      "note": "got=Human native edit after apply 1796479396702"
     },
     {
-      "step": 88,
+      "step": 92,
       "name": "assert:conflict-metaDescription-restored",
       "status": "PASS",
       "kind": "assertion",
@@ -1207,7 +1269,7 @@
       "note": "got=SEO description [[M396:K:EXTRACTED]]"
     },
     {
-      "step": 89,
+      "step": 93,
       "name": "assert:published-unchanged-after-conflict-revert",
       "status": "PASS",
       "kind": "assertion",
@@ -1215,16 +1277,24 @@
       "note": ""
     },
     {
-      "step": 90,
+      "step": 94,
+      "name": "assert:unrelated-properties-preserved-after-partial-revert",
+      "status": "PASS",
+      "kind": "assertion",
+      "mandatory": true,
+      "note": "navigationTitle/blocks/layout and other cultures must survive PartialSuccess revert"
+    },
+    {
+      "step": 95,
       "name": "conflict-revert-partial-success",
       "status": "PASS",
       "kind": "api",
       "mandatory": true,
       "note": "outcome=PartialSuccess human title retained",
-      "screenshot": "89-m396-revert-conflict.png"
+      "screenshot": "94-m396-revert-conflict.png"
     },
     {
-      "step": 91,
+      "step": 96,
       "name": "assert:cross-site-profile-isolation",
       "status": "PASS",
       "kind": "assertion",
@@ -1232,7 +1302,7 @@
       "note": ""
     },
     {
-      "step": 92,
+      "step": 97,
       "name": "seed-secondary-language-en-gb",
       "status": "PASS",
       "kind": "api",
@@ -1240,15 +1310,15 @@
       "note": "already present"
     },
     {
-      "step": 93,
+      "step": 98,
       "name": "restricted-editor-login",
       "status": "PASS",
       "kind": "ui",
       "mandatory": true,
-      "screenshot": "92-m396-editor-login.png"
+      "screenshot": "97-m396-editor-login.png"
     },
     {
-      "step": 94,
+      "step": 99,
       "name": "assert:editor-denied-site-a-profile",
       "status": "PASS",
       "kind": "assertion",
@@ -1256,7 +1326,7 @@
       "note": "status=403"
     },
     {
-      "step": 95,
+      "step": 100,
       "name": "assert:editor-denied-site-a-document",
       "status": "PASS",
       "kind": "assertion",
@@ -1264,7 +1334,7 @@
       "note": "status=403"
     },
     {
-      "step": 96,
+      "step": 101,
       "name": "assert:editor-cannot-manage-profiles",
       "status": "PASS",
       "kind": "assertion",
@@ -1272,7 +1342,7 @@
       "note": "caps={\"canManageBusinessProfiles\":false,\"canManageBrandGuidelines\":false,\"canManageKnowledgeSources\":false,\"canRunBusinessDiscovery\":false,\"canReviewBusinessSuggestions\":true}"
     },
     {
-      "step": 97,
+      "step": 102,
       "name": "assert:editor-denied-profile-create",
       "status": "PASS",
       "kind": "assertion",
@@ -1280,7 +1350,7 @@
       "note": "status=403"
     },
     {
-      "step": 98,
+      "step": 103,
       "name": "assert:editor-denied-knowledge-on-a",
       "status": "PASS",
       "kind": "assertion",
@@ -1288,7 +1358,7 @@
       "note": "status=403"
     },
     {
-      "step": 99,
+      "step": 104,
       "name": "assert:editor-denied-plan-on-a",
       "status": "PASS",
       "kind": "assertion",
@@ -1296,7 +1366,7 @@
       "note": "status=400"
     },
     {
-      "step": 100,
+      "step": 105,
       "name": "assert:editor-denied-unauthorized-culture",
       "status": "PASS",
       "kind": "assertion",
@@ -1304,7 +1374,7 @@
       "note": "status=403 body="
     },
     {
-      "step": 101,
+      "step": 106,
       "name": "assert:editor-denied-business-aware-job-on-a",
       "status": "PASS",
       "kind": "assertion",
@@ -1312,7 +1382,7 @@
       "note": "status=400"
     },
     {
-      "step": 102,
+      "step": 107,
       "name": "restricted-editor-runtime",
       "status": "PASS",
       "kind": "api",
@@ -1320,7 +1390,7 @@
       "note": "denials exercised"
     },
     {
-      "step": 103,
+      "step": 108,
       "name": "sql-server-runtime",
       "status": "BLOCKED",
       "kind": "api",
@@ -1328,7 +1398,7 @@
       "note": "Docker SQL permission denied on this agent VM"
     },
     {
-      "step": 104,
+      "step": 109,
       "name": "multi-node-runtime",
       "status": "NOT RUN",
       "kind": "api",
@@ -1336,7 +1406,7 @@
       "note": "Requires shared SQL + DP keys on owner machine"
     },
     {
-      "step": 105,
+      "step": 110,
       "name": "real-openai-execution",
       "status": "NOT RUN",
       "kind": "api",
@@ -1345,7 +1415,7 @@
     }
   ],
   "stepKinds": {
-    "api": 94,
+    "api": 99,
     "ui": 11
   },
   "validationMode": {
@@ -1355,6 +1425,6 @@
   "realOpenAi": "NOT RUN",
   "contentQualityClaim": "NONE — fake AI proves transmission/isolation only",
   "exitCode": 0,
-  "finishedUtc": "2026-12-05T13:51:08.803Z",
+  "finishedUtc": "2026-12-05T14:03:20.470Z",
   "note": "Fake AI completion proves transmission paths, not human content quality. Zero extracted knowledge or unexpected PartialSuccess revert must not be reported as a full pass."
 }

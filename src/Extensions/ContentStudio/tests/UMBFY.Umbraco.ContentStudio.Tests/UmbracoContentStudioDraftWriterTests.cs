@@ -159,4 +159,73 @@ public sealed class UmbracoContentStudioDraftWriterTests
         Assert.Equal("en-US", prepared.Variants!.Single().Culture);
         Assert.DoesNotContain(prepared.Variants!, v => v.Name == "SHOULD_NOT_APPEAR");
     }
+
+    [Fact]
+    public void MergePatch_PreservesUnrelatedSeoNavHeadingRichTextAndBlocks()
+    {
+        var patch = new ContentUpdateModel
+        {
+            Properties =
+            [
+                new PropertyValueModel { Alias = "metaTitle", Value = "Applied SEO title" },
+                new PropertyValueModel { Alias = "metaDescription", Value = "Applied SEO description" },
+            ],
+        };
+
+        var existing = new List<(string Alias, string? Culture, string? Segment, object? Value)>
+        {
+            ("metaTitle", null, null, "Original SEO title"),
+            ("metaDescription", null, null, "Original SEO description"),
+            ("navigationTitle", null, null, "Nav title must stay"),
+            ("pageHeading", null, null, "Page heading must stay"),
+            ("bodyText", null, null, "<p>Rich text must stay</p>"),
+            ("blocks", null, null, """{"layout":{},"contentData":[{"key":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}]}"""),
+            ("title", "en-GB", null, "Other culture must stay"),
+            ("title", "en-US", null, "US culture title"),
+        };
+
+        ContentUpdateModel merged = UmbracoContentStudioDraftWriter.MergePatchWithExisting(
+            patch,
+            existing,
+            liveVariants: [(null, "Development"), ("en-US", "US"), ("en-GB", "GB")],
+            variesByCulture: true);
+
+        Assert.Equal("Applied SEO title", merged.Properties!.Single(p => p.Alias == "metaTitle" && p.Culture is null).Value);
+        Assert.Equal("Applied SEO description", merged.Properties!.Single(p => p.Alias == "metaDescription" && p.Culture is null).Value);
+        Assert.Equal("Nav title must stay", merged.Properties!.Single(p => p.Alias == "navigationTitle").Value);
+        Assert.Equal("Page heading must stay", merged.Properties!.Single(p => p.Alias == "pageHeading").Value);
+        Assert.Equal("<p>Rich text must stay</p>", merged.Properties!.Single(p => p.Alias == "bodyText").Value);
+        Assert.Contains("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", merged.Properties!.Single(p => p.Alias == "blocks").Value?.ToString());
+        Assert.Equal("Other culture must stay", merged.Properties!.Single(p => p.Alias == "title" && p.Culture == "en-GB").Value);
+        Assert.Equal("US culture title", merged.Properties!.Single(p => p.Alias == "title" && p.Culture == "en-US").Value);
+        Assert.Contains(merged.Variants!, v => v.Culture == "en-GB" && v.Name == "GB");
+        Assert.Contains(merged.Variants!, v => v.Culture == "en-US" && v.Name == "US");
+    }
+
+    [Fact]
+    public void MergePatch_PartialSuccessConflict_KeepsHumanEditAndUnrelatedFields()
+    {
+        var patch = new ContentUpdateModel
+        {
+            Properties =
+            [
+                new PropertyValueModel { Alias = "metaDescription", Value = "Restored description" },
+                new PropertyValueModel { Alias = "metaTitle", Value = "Human native edit" },
+            ],
+        };
+
+        var existing = new List<(string Alias, string? Culture, string? Segment, object? Value)>
+        {
+            ("metaTitle", null, null, "Human native edit"),
+            ("metaDescription", null, null, "Applied description"),
+            ("navigationTitle", null, null, "Nav"),
+            ("blocks", null, null, """{"contentData":[]}"""),
+        };
+
+        ContentUpdateModel merged = UmbracoContentStudioDraftWriter.MergePatchWithExisting(patch, existing);
+        Assert.Equal("Human native edit", merged.Properties!.Single(p => p.Alias == "metaTitle").Value);
+        Assert.Equal("Restored description", merged.Properties!.Single(p => p.Alias == "metaDescription").Value);
+        Assert.Equal("Nav", merged.Properties!.Single(p => p.Alias == "navigationTitle").Value);
+        Assert.Contains("contentData", merged.Properties!.Single(p => p.Alias == "blocks").Value?.ToString());
+    }
 }

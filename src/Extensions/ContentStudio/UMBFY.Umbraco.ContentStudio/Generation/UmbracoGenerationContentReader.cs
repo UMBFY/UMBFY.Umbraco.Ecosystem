@@ -72,11 +72,7 @@ public sealed class UmbracoGenerationContentReader : IGenerationContentReader
         var values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (IProperty property in content.Properties)
         {
-            // Culture-variant reads return null for invariant properties (Starter Kit pages). Fall back
-            // to the invariant draft value so knowledge extraction / generation still see body text.
-            object? raw = cultureOrNull is null
-                ? property.GetValue()
-                : property.GetValue(cultureOrNull) ?? property.GetValue();
+            object? raw = ReadPropertyRaw(property, cultureOrNull);
             values[property.Alias] = FormatPropertyValue(property, cultureOrNull, raw);
         }
 
@@ -91,6 +87,23 @@ public sealed class UmbracoGenerationContentReader : IGenerationContentReader
             IsPublished = published,
             PropertyValues = values,
         });
+    }
+
+    /// <summary>
+    /// Reads a property according to its own variance. Invariant properties always use the invariant
+    /// draft value (even when the caller passes a culture). Culture-variant properties never fall back
+    /// across languages — missing culture yields null.
+    /// </summary>
+    internal static object? ReadPropertyRaw(IProperty property, string? culture)
+    {
+        bool variesByCulture = property.PropertyType.Variations.HasFlag(ContentVariation.Culture);
+        if (!variesByCulture)
+            return property.GetValue();
+
+        if (string.IsNullOrWhiteSpace(culture))
+            return null;
+
+        return property.GetValue(culture.Trim());
     }
 
     /// <summary>
@@ -124,11 +137,21 @@ public sealed class UmbracoGenerationContentReader : IGenerationContentReader
 
     private static string? TryGetStoredEditedValue(IProperty property, string? culture)
     {
-        string? cultureOrNull = string.IsNullOrWhiteSpace(culture) ? null : culture;
+        bool variesByCulture = property.PropertyType.Variations.HasFlag(ContentVariation.Culture);
+        string? cultureOrNull = string.IsNullOrWhiteSpace(culture) ? null : culture.Trim();
+
+        if (!variesByCulture)
+        {
+            IPropertyValue? invariant = property.Values.FirstOrDefault(v =>
+                string.IsNullOrEmpty(v.Culture) && string.IsNullOrEmpty(v.Segment));
+            return invariant?.EditedValue as string ?? invariant?.EditedValue?.ToString();
+        }
+
+        if (cultureOrNull is null)
+            return null;
+
         IPropertyValue? match = property.Values.FirstOrDefault(v =>
             CulturesEqual(v.Culture, cultureOrNull) && string.IsNullOrEmpty(v.Segment));
-        match ??= property.Values.FirstOrDefault(v =>
-            string.IsNullOrEmpty(v.Culture) && string.IsNullOrEmpty(v.Segment));
         return match?.EditedValue as string ?? match?.EditedValue?.ToString();
     }
 

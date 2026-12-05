@@ -62,6 +62,7 @@ const TEXT_CONTENT_TYPE = "a1000001-0005-4000-8000-000000000001";
 const TEXT_SETTINGS_TYPE = "a1000001-0005-4000-8000-000000000002";
 const SEED_META_TITLE = `SEO title ${MARKER_K_EXTRACTED}`;
 const SEED_META_DESCRIPTION = `SEO description ${MARKER_K_EXTRACTED}`;
+const SEED_NAV_TITLE = `Nav title preserve ${MARKER_K_EXTRACTED}`;
 
 const DOC_EVIDENCE = path.join(REPO, "docs/packages/ContentStudio/media/m396");
 const ARTIFACT_EVIDENCE =
@@ -320,6 +321,39 @@ function publishedFingerprint(doc) {
 }
 
 function samePublished(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Snapshot properties that must remain untouched by SEO apply/revert (unrelated fields). */
+function preservationSnapshot(doc) {
+  const values = doc?.values || [];
+  const pick = (alias) => {
+    const hits = values.filter((v) => v.alias === alias);
+    return hits.map((v) => ({
+      culture: v.culture ?? null,
+      segment: v.segment ?? null,
+      value: typeof v.value === "string" ? v.value : JSON.stringify(v.value ?? null),
+    }));
+  };
+  return {
+    navigationTitle: pick("navigationTitle"),
+    // page heading may live only inside blocks; capture blocks as the rich/Block Grid surface
+    blocks: pick("blocks"),
+    umbracoNaviHide: pick("umbracoNaviHide"),
+    pageLayout: pick("pageLayout"),
+    pageHeader: pick("pageHeader"),
+    pageFooter: pick("pageFooter"),
+    pageTheme: pick("pageTheme"),
+    // culture variants present on the document (name/state per culture)
+    variants: (doc?.variants || []).map((v) => ({
+      culture: v.culture ?? null,
+      segment: v.segment ?? null,
+      name: v.name ?? null,
+    })),
+  };
+}
+
+function samePreservation(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
@@ -800,6 +834,7 @@ async function main() {
       let value = v.value;
       if (v.alias === "metaTitle") value = SEED_META_TITLE;
       else if (v.alias === "metaDescription") value = SEED_META_DESCRIPTION;
+      else if (v.alias === "navigationTitle") value = SEED_NAV_TITLE;
       else if (v.alias === "blocks") value = buildSeedBlocksValue();
       return {
         alias: v.alias,
@@ -812,6 +847,7 @@ async function main() {
     for (const required of [
       { alias: "metaTitle", value: SEED_META_TITLE },
       { alias: "metaDescription", value: SEED_META_DESCRIPTION },
+      { alias: "navigationTitle", value: SEED_NAV_TITLE },
       { alias: "blocks", value: buildSeedBlocksValue() },
     ]) {
       if (!seededValues.some((v) => v.alias === required.alias)) {
@@ -1520,6 +1556,7 @@ async function main() {
   const beforeTitle = valueOf(beforeDoc.json, "metaTitle");
   const beforeDesc = valueOf(beforeDoc.json, "metaDescription");
   const beforePublished = publishedFingerprint(beforeDoc.json);
+  const beforePreserved = preservationSnapshot(beforeDoc.json);
   if (
     !assert(
       "exact-revert-baseline-nonempty",
@@ -1529,6 +1566,17 @@ async function main() {
   ) {
     await finish(1);
   }
+  assert(
+    "preservation-baseline-has-blocks",
+    (beforePreserved.blocks || []).length > 0 &&
+      String(beforePreserved.blocks[0]?.value || "").includes("contentData"),
+    "Block Grid must be present so unrelated-property preservation is observable",
+  );
+  assert(
+    "preservation-baseline-has-navigation-title",
+    (beforePreserved.navigationTitle || []).some((v) => String(v.value || "").includes(MARKER_K_EXTRACTED)),
+    `navigationTitle=${JSON.stringify(beforePreserved.navigationTitle)}`,
+  );
   const applyPre = await api(
     "POST",
     `/umbraco/management/api/v1/umbfy/content-studio/ai/apply/proposals/${ids.proposalCId}/preflight`,
@@ -1578,6 +1626,11 @@ async function main() {
     samePublished(beforePublished, afterPublished),
     `before=${JSON.stringify(beforePublished)} after=${JSON.stringify(afterPublished)}`,
   );
+  assert(
+    "unrelated-properties-preserved-after-apply",
+    samePreservation(beforePreserved, preservationSnapshot(afterDoc.json)),
+    "navigationTitle/blocks/layout/header/footer/theme/variants must survive SEO draft apply",
+  );
 
   // Exact Successful revert — restore every original property value
   const revert = await api("POST", `/umbraco/management/api/v1/umbfy/content-studio/ai/apply/${ids.applyCId}/revert`, {
@@ -1613,6 +1666,11 @@ async function main() {
     "published-unchanged-after-revert",
     samePublished(beforePublished, revertedPublished),
     `before=${JSON.stringify(beforePublished)} after=${JSON.stringify(revertedPublished)}`,
+  );
+  assert(
+    "unrelated-properties-preserved-after-successful-revert",
+    samePreservation(beforePreserved, preservationSnapshot(revertedDoc.json)),
+    "navigationTitle/blocks/layout and other cultures must survive Successful revert",
   );
   record("revert-c-exact-successful", "PASS", {
     note: `outcome=${revert.json.outcome} title restored exactly`,
@@ -1686,6 +1744,11 @@ async function main() {
       "published-unchanged-after-conflict-revert",
       samePublished(beforePublished, publishedFingerprint(afterConflict.json)),
       "",
+    );
+    assert(
+      "unrelated-properties-preserved-after-partial-revert",
+      samePreservation(beforePreserved, preservationSnapshot(afterConflict.json)),
+      "navigationTitle/blocks/layout and other cultures must survive PartialSuccess revert",
     );
     // Restore exact baseline for later restricted-editor checks
     await putDocumentValue(api, afterConflict.json, "metaTitle", beforeTitle);

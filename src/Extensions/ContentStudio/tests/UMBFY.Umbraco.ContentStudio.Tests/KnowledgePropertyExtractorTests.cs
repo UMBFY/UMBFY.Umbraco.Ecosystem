@@ -194,6 +194,90 @@ public sealed class KnowledgePropertyExtractorTests
     }
 
     [Fact]
+    public void BlockGrid_ValuesArray_SkipsUnrelatedCultureAndSegment()
+    {
+        var extractor = new BlockKnowledgePropertyExtractor();
+        Guid elementKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        Guid elementTypeKey = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        string json = $$"""
+            {
+              "contentData": [
+                {
+                  "contentTypeKey": "{{elementTypeKey:D}}",
+                  "key": "{{elementKey:D}}",
+                  "values": [
+                    { "alias": "title", "culture": null, "segment": null, "value": "Invariant title" },
+                    { "alias": "title", "culture": "en-US", "segment": null, "value": "English title" },
+                    { "alias": "title", "culture": "da-DK", "segment": null, "value": "Dansk titel" },
+                    { "alias": "title", "culture": "en-US", "segment": "amp", "value": "AMP title" },
+                    { "alias": "body", "culture": "en-US", "segment": null, "value": "<p>English body</p>" },
+                    { "alias": "body", "culture": "da-DK", "segment": null, "value": "<p>Dansk body</p>" }
+                  ]
+                }
+              ]
+            }
+            """;
+
+        var ctx = Context(
+            PropertyEditorKind.BlockGrid,
+            json,
+            culture: "en-US",
+            resolve: (typeKey, alias) =>
+            {
+                if (typeKey != elementTypeKey)
+                    return null;
+                return alias switch
+                {
+                    "title" => Cap("title", PropertyEditorKind.ShortText, variations: "Culture"),
+                    "body" => Cap("body", PropertyEditorKind.RichText, variations: "Culture"),
+                    _ => null,
+                };
+            });
+
+        IReadOnlyList<KnowledgeExtractedFragment> result = extractor.Extract(ctx);
+        Assert.Contains(result, f => f.Text == "Invariant title");
+        Assert.Contains(result, f => f.Text == "English title");
+        Assert.Contains(result, f => f.Text == "English body");
+        Assert.DoesNotContain(result, f => f.Text.Contains("Dansk", StringComparison.Ordinal));
+        Assert.DoesNotContain(result, f => f.Text.Contains("AMP", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BlockGrid_ValuesArray_SegmentRequest_IncludesOnlyMatchingSegment()
+    {
+        var extractor = new BlockKnowledgePropertyExtractor();
+        Guid elementTypeKey = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        string json = $$"""
+            {
+              "contentData": [
+                {
+                  "contentTypeKey": "{{elementTypeKey:D}}",
+                  "key": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                  "values": [
+                    { "alias": "title", "culture": "en-US", "segment": null, "value": "Default segment" },
+                    { "alias": "title", "culture": "en-US", "segment": "amp", "value": "AMP segment" }
+                  ]
+                }
+              ]
+            }
+            """;
+
+        var ctx = Context(
+            PropertyEditorKind.BlockGrid,
+            json,
+            culture: "en-US",
+            segment: "amp",
+            resolve: (typeKey, alias) =>
+                typeKey == elementTypeKey && alias == "title"
+                    ? Cap("title", PropertyEditorKind.ShortText, variations: "Culture,Segment")
+                    : null);
+
+        IReadOnlyList<KnowledgeExtractedFragment> result = extractor.Extract(ctx);
+        Assert.Contains(result, f => f.Text == "AMP segment");
+        Assert.DoesNotContain(result, f => f.Text == "Default segment");
+    }
+
+    [Fact]
     public void BlockGrid_NestedBlocks_RespectDepthAndMalformedJson()
     {
         var extractor = new BlockKnowledgePropertyExtractor();
@@ -299,7 +383,9 @@ public sealed class KnowledgePropertyExtractorTests
         string? raw,
         string? role = null,
         int maxLength = 20_000,
-        Func<Guid, string, PropertyCapability?>? resolve = null) =>
+        Func<Guid, string, PropertyCapability?>? resolve = null,
+        string culture = "en-US",
+        string? segment = null) =>
         new()
         {
             ContentKey = Guid.Parse("99999999-9999-9999-9999-999999999999"),
@@ -307,7 +393,8 @@ public sealed class KnowledgePropertyExtractorTests
             PropertyAlias = "prop",
             EditorKind = kind,
             RawValue = raw,
-            Culture = "en-US",
+            Culture = culture,
+            Segment = segment,
             SourceRevision = "1",
             SemanticRole = role,
             MaxTextLength = maxLength,
@@ -316,7 +403,7 @@ public sealed class KnowledgePropertyExtractorTests
             ResolveElementProperty = resolve ?? ((_, _) => null),
         };
 
-    private static PropertyCapability Cap(string alias, string kind) =>
+    private static PropertyCapability Cap(string alias, string kind, string? variations = null) =>
         new()
         {
             Alias = alias,
@@ -325,5 +412,6 @@ public sealed class KnowledgePropertyExtractorTests
             PropertyEditorAlias = "Umbraco.TextBox",
             Kind = kind,
             Supported = true,
+            Variations = variations,
         };
 }

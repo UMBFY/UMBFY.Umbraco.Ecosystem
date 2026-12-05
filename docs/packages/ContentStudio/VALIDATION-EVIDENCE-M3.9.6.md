@@ -1,6 +1,6 @@
 # Content Studio — M3.9.6 validation evidence
 
-> Captured **2026-12-05 19:20 IST (Asia/Calcutta)** on `feature/content-studio-m3-9-6-real-ai-pilot-3f00` against a disposable
+> Captured **2026-12-05 19:55 IST (Asia/Calcutta)** on `feature/content-studio-m3-9-6-real-ai-pilot-3f00` against a disposable
 > Umbraco **18** pilot host with Starter Kit Scenario A/B content and **`PilotFakeAiProvider`**
 > (`CONTENT_STUDIO_PILOT_FAKE_AI=1`). **No** calls to `api.openai.com`. **No** secrets in git.
 > Package **0.3.20** / schema **13**.
@@ -28,11 +28,12 @@ Owner kit: [M3.9.6-REAL-AI-PILOT.md](M3.9.6-REAL-AI-PILOT.md) · Rubric: [EVALUA
 
 | Check | Result | Counts / artifact |
 | --- | --- | --- |
-| ContentStudio.Tests (18, Release, `SkipClientBuild=true`) | **PASS** | **658** passed → `/tmp/cs-m396-tests/cs18-m396.trx` |
-| ContentStudio.Tests (17 channel build) | **PASS** | **658** passed → `/tmp/cs-m396-tests/cs17-m396.trx` |
+| ContentStudio.Tests (18, Release, `SkipClientBuild=true`) | **PASS** | **662** passed → `/tmp/cs-m396-tests/cs18-m396.trx` |
+| ContentStudio.Tests (17 channel build) | **PASS** | **662** passed → `/tmp/cs-m396-tests/cs17-m396.trx` |
 | AI.OpenAI.Tests | **PASS** | **18** passed → `/tmp/cs-m396-tests/openai-m396.trx` |
 | NuGet pack ContentStudio 0.3.20 | **PASS** | `/tmp/cs-m396-nupkgs/UMBFY.Umbraco.ContentStudio.0.3.20.nupkg` |
-| DraftWriter culture normalization unit tests | **PASS** | invariant / variant / invariant-on-variant / existing variants / segmented / revert-shaped |
+| DraftWriter culture normalize + complete-value merge unit tests | **PASS** | invariant/variant/segmented + unrelated SEO/nav/heading/rich-text/blocks/other-culture merge |
+| Block Grid culture/segment isolation unit tests | **PASS** | multilingual `values[]` + segment request filtering |
 | Real OpenAI BYOK smoke | **NOT RUN** | Owner remaining ([OPENAI-OWNER-SMOKE-M3.7.md](OPENAI-OWNER-SMOKE-M3.7.md)) |
 
 ## B. Unpaid SEO E2E (fake AI)
@@ -53,7 +54,7 @@ Machine log: `/opt/cursor/artifacts/content-studio-e2e/e2e-result.json`. Screens
 ## C. Unpaid BI full workflow E2E (fake AI) — exit **0**
 
 Machine-readable assertions: [media/m396/m396-bi-e2e-result.json](media/m396/m396-bi-e2e-result.json)
-(`exitCode=0`, **75** assertions, **0** FAIL).
+(`exitCode=0`, **80** assertions, **0** FAIL).
 
 **Validation mode:** workflow steps are **Management API–driven** (kind `api` / `assertion`). Native UI interaction is limited to login + optional theme screenshots (`kind: ui`). Do not treat this run as full native UI interaction coverage.
 
@@ -65,8 +66,9 @@ Machine-readable assertions: [media/m396/m396-bi-e2e-result.json](media/m396/m39
 | 2–7. Discovery review/edit/accept/reject/apply | **PASS** | Inferred suggestions; applied description marker; no Harbour leak |
 | 8. Business-aware generation | **PASS** | `M396A` + `M396K` / `[[M396:K:EXTRACTED]]` prove website knowledge + Scenario A transmission; Scenario B + EXCLUDED absent |
 | 9–11. Accept + draft apply + verify | **PASS** | `outcome=Successful`, draft-only; published fingerprint unchanged |
-| 12a. Exact Successful revert | **PASS** | `outcome=Successful`; metaTitle + metaDescription restored **exactly** to pre-apply seed values; published unchanged |
-| 12b. Intentional conflict PartialSuccess | **PASS** | Human edit retained on conflicted title; description restored; `outcome=PartialSuccess` expected |
+| 12a. Exact Successful revert | **PASS** | `outcome=Successful`; metaTitle + metaDescription restored **exactly**; unrelated nav/blocks/layout preserved; published unchanged |
+| 12b. Intentional conflict PartialSuccess | **PASS** | Human edit retained; description restored; unrelated nav/blocks preserved; `outcome=PartialSuccess` expected |
+| Unrelated property preservation | **PASS** | After apply, Successful revert, and PartialSuccess revert — navigationTitle + Block Grid (+ layout/header/footer/theme) unchanged |
 | Restricted editor runtime | **PASS** | Signed-in denials on site A / culture / knowledge / business-aware job |
 | SQL Server runtime | **BLOCKED** | Docker permission denied on agent VM |
 | Multi-node runtime | **NOT RUN** | Owner harness |
@@ -88,7 +90,9 @@ Screenshots under [media/m396/](media/m396/).
 | Invariant `GetValue` fallback + Block Grid JSON formatting | ContentStudio core | Empty extraction on invariant pages / complex editors |
 | Block Grid Umbraco 15+ `values` array + rich-text `{markup}` unwrap | ContentStudio core | Real nested Block Grid knowledge items |
 | Partial revert re-asserts conflicted live values | ContentStudio core | Prevent PartialSuccess from clearing human edits |
-| BI E2E populate + mandatory `itemCount>0` / exact Successful revert / conflict PartialSuccess | Scripts | Honest evidence |
+| Draft writer complete-value merge before ContentEditingService update | ContentStudio core | Properties list is authoritative; preserve unrelated fields |
+| Block Grid `values[]` culture/segment isolation + reader variance-aware reads | ContentStudio core | No cross-language/segment leakage |
+| BI E2E populate + mandatory `itemCount>0` / exact Successful revert / conflict PartialSuccess / preservation | Scripts | Honest evidence |
 | Windows orchestrator auto-wires `seed-summary.json` GUIDs; refuses non-disposable seed | Scripts | Combined `-SeedKits -SeedRestrictedEditor` without manual GUID copy |
 
 Package version remains **0.3.20** (validation defect fixes within the same package line).

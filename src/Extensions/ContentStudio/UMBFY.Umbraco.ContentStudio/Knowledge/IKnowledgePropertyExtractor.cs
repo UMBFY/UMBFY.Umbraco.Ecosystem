@@ -21,6 +21,12 @@ public sealed class KnowledgePropertyExtractionContext
     public required string EditorKind { get; init; }
     public required string? RawValue { get; init; }
     public required string Culture { get; init; }
+
+    /// <summary>
+    /// Optional segment for extraction isolation. Null/empty means the default (unsegmented) value only.
+    /// </summary>
+    public string? Segment { get; init; }
+
     public required string SourceRevision { get; init; }
     public required string? SemanticRole { get; init; }
     public required int MaxTextLength { get; init; }

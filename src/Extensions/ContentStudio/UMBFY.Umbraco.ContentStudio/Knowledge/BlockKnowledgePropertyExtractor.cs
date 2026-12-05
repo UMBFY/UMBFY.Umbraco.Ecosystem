@@ -128,7 +128,7 @@ public sealed class BlockKnowledgePropertyExtractor : IKnowledgePropertyExtracto
         Guid contentTypeKey = ReadGuid(block, "contentTypeKey") ?? Guid.Empty;
 
         // Umbraco 15+/17/18 Block Grid contentData entries use a `values` array
-        // ({ alias, value, editorAlias }) instead of flat property bags.
+        // ({ alias, value, editorAlias, culture, segment }) instead of flat property bags.
         if (block.TryGetProperty("values", out JsonElement valuesElement)
             && valuesElement.ValueKind == JsonValueKind.Array)
         {
@@ -144,6 +144,15 @@ public sealed class BlockKnowledgePropertyExtractor : IKnowledgePropertyExtracto
 
                 string propertyAlias = aliasElement.GetString() ?? string.Empty;
                 if (string.IsNullOrWhiteSpace(propertyAlias))
+                    continue;
+
+                PropertyCapability? capability = contentTypeKey == Guid.Empty
+                    ? null
+                    : context.ResolveElementProperty(contentTypeKey, propertyAlias);
+
+                string? entryCulture = ReadOptionalString(entry, "culture");
+                string? entrySegment = ReadOptionalString(entry, "segment");
+                if (!IncludeValuesEntry(entryCulture, entrySegment, context, capability))
                     continue;
 
                 JsonElement valueElement = entry.TryGetProperty("value", out JsonElement ve)
@@ -229,6 +238,7 @@ public sealed class BlockKnowledgePropertyExtractor : IKnowledgePropertyExtracto
             EditorKind = capability.Kind,
             RawValue = rawValue,
             Culture = context.Culture,
+            Segment = context.Segment,
             SourceRevision = context.SourceRevision,
             SemanticRole = null, // nested block properties are unclassified unless top-level mapped
             MaxTextLength = context.MaxTextLength,
@@ -352,6 +362,48 @@ public sealed class BlockKnowledgePropertyExtractor : IKnowledgePropertyExtracto
             Status = KnowledgeItemExtractionStatus.SkippedUnsupported,
             SkipReason = reason,
         };
+
+    /// <summary>
+    /// Culture/segment isolation for Umbraco <c>values[]</c> entries.
+    /// Culture-specific entries must match the extraction culture; invariant entries are included
+    /// when the nested property does not vary by culture (or variance is unknown).
+    /// Non-default segments are skipped unless the extraction context requests that segment.
+    /// </summary>
+    internal static bool IncludeValuesEntry(
+        string? entryCulture,
+        string? entrySegment,
+        KnowledgePropertyExtractionContext context,
+        PropertyCapability? capability)
+    {
+        string? requestCulture = string.IsNullOrWhiteSpace(context.Culture) ? null : context.Culture.Trim();
+        string? requestSegment = string.IsNullOrWhiteSpace(context.Segment) ? null : context.Segment.Trim();
+        string? culture = string.IsNullOrWhiteSpace(entryCulture) ? null : entryCulture.Trim();
+        string? segment = string.IsNullOrWhiteSpace(entrySegment) ? null : entrySegment.Trim();
+
+        if (!string.Equals(segment, requestSegment, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (culture is null)
+        {
+            // Invariant-coded value is appropriate for any extraction culture (shared nested fields).
+            _ = capability; // variance metadata reserved for future editor-specific rules
+            return true;
+        }
+
+        // Culture-specific entry: never leak into a different language (or invariant-only extraction).
+        if (requestCulture is null)
+            return false;
+
+        return string.Equals(culture, requestCulture, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? ReadOptionalString(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+            return null;
+        string? text = value.GetString();
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
 
     private static bool IsReservedBlockProperty(string name) =>
         name is "udi" or "key" or "contentTypeKey" or "contentTypeAlias"
