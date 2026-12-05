@@ -7,6 +7,7 @@ import {
   CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
+  CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
@@ -111,6 +112,23 @@ export const manifests: Array<UmbExtensionManifest> = [
       {
         alias: "Umb.Condition.SectionAlias",
         match: SETTINGS_SECTION_ALIAS,
+      },
+    ],
+  },
+  {
+    type: "dashboard",
+    alias: CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
+    name: "Content Studio Business Intelligence",
+    element: () => import("./components/content-studio-business-intelligence.element.js"),
+    weight: 15,
+    meta: {
+      label: "#contentStudio_biDashboardLabel",
+      pathname: "content-studio-business-intelligence",
+    },
+    conditions: [
+      {
+        alias: "Umb.Condition.SectionAlias",
+        match: CONTENT_SECTION_ALIAS,
       },
     ],
   },

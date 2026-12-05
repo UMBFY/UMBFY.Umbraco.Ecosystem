@@ -89,8 +89,8 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   @state() private _displayName = "";
   @state() private _businessDraft: BusinessDocument = emptyBusinessDocument();
   @state() private _brandDraft: BrandDocument = emptyBrandDocument();
-  @state() private _businessBaseline = "";
-  @state() private _brandBaseline = "";
+  @state() private _businessBaseline = documentSnapshot(emptyBusinessDocument());
+  @state() private _brandBaseline = documentSnapshot(emptyBrandDocument());
   @state() private _cultures: BusinessCultureOverrideView[] = [];
   @state() private _knowledge: KnowledgeSourceView[] = [];
   @state() private _knowledgeLoadFailed = false;
@@ -250,6 +250,14 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     } catch (e) {
       if (abort.signal.aborted) return;
       this._error = requestErrorKind(e);
+      this._profile = undefined;
+      this._selectedId = "";
+      this._profiles = [];
+      this._businessDraft = emptyBusinessDocument();
+      this._brandDraft = emptyBrandDocument();
+      this.#syncDraftBaselines();
+      this._cultures = [];
+      this._knowledge = [];
     } finally {
       if (!abort.signal.aborted) this._loading = false;
     }
@@ -929,7 +937,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
                 ? html`<ul>
                     ${completeness.filled.map((item) => html`<li>${item}</li>`)}
                   </ul>`
-                : html`<p class="meta">${this.localize.term("contentStudio_biMissing")}</p>`}
+                : html`<p class="meta">${this.localize.term("contentStudio_biNoneConfigured")}</p>`}
             </div>
             <div>
               <h4>${this.localize.term("contentStudio_biMissing")}</h4>
@@ -937,7 +945,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
                 ? html`<ul>
                     ${completeness.missing.map((item) => html`<li>${item}</li>`)}
                   </ul>`
-                : html`<p class="ok">${this.localize.term("contentStudio_biConfigured")}</p>`}
+                : html`<p class="ok">${this.localize.term("contentStudio_biAllConfigured")}</p>`}
             </div>
           </div>
         </section>

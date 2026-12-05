@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **M3.9.2:** Native Business Intelligence workspace UI (Content section dashboard) — Overview / Business / Brand /
+  Knowledge tabs over the existing M3.9.1 Management API. Profile create/activate/archive, structured business and
+  brand editors (no raw JSON), website assignment with revision fencing, culture overrides with inheritance indicators,
+  knowledge-source registration (no extraction). Package `0.3.15` (schema remains `9`). Also SQLite-safe defaults when
+  upgrading existing AI connection / OAuth tables through M3.8 column expansions (NOT NULL ADD COLUMN). ChatGPT
+  advertising remains disabled.
 - **M3.9.1:** Business & brand intelligence foundations — structured `BusinessDocument` / `BrandDocument` profiles,
   website-root assignment (one active profile per site), culture overrides with inheritance, knowledge-source
   registration stub (no extraction), optimistic revisions + audit, named OD-18 permissions, management API under

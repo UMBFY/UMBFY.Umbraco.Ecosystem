@@ -16,6 +16,8 @@ import {
   CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_AI_WORKSPACE_PATH,
   CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
+  CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
+  CONTENT_STUDIO_BUSINESS_PROFILES_PATH,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_HEALTH_PATH,
@@ -38,6 +40,7 @@ describe("Content Studio manifests", () => {
         CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
         CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
         CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
+        CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DASHBOARD_ALIAS,
         CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
         CONTENT_STUDIO_LOCALIZATION_ALIAS,
@@ -153,9 +156,34 @@ describe("Content Studio manifests", () => {
       extensions: Array<{ type: string; js: string }>;
     };
     expect(pkg.id).toBe("UMBFY.Umbraco.ContentStudio");
-    expect(pkg.version).toBe("0.3.14");
+    expect(pkg.version).toBe("0.3.15");
     expect(pkg.extensions).toEqual([
       expect.objectContaining({ type: "bundle", js: "/App_Plugins/UMBFY.ContentStudio/umbfy-content-studio.js" }),
     ]);
+  });
+
+  it("shows Business Intelligence in the Content section", () => {
+    const dashboard = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS);
+    expect(dashboard?.type).toBe("dashboard");
+    expect(dashboard?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }]);
+    expect(dashboard?.meta).toMatchObject({
+      pathname: "content-studio-business-intelligence",
+      label: "#contentStudio_biDashboardLabel",
+    });
+  });
+
+  it("business intelligence element declares default and element exports for the extension loader", () => {
+    const source = readFileSync(
+      join(root, "src/components/content-studio-business-intelligence.element.ts"),
+      "utf8",
+    );
+    expect(source).toMatch(/export default \w+/);
+    expect(source).toMatch(/export \{ \w+ as element \}/);
+  });
+
+  it("business profiles routes sit under the Content Studio API root", () => {
+    expect(CONTENT_STUDIO_BUSINESS_PROFILES_PATH).toBe(
+      "/umbraco/management/api/v1/umbfy/content-studio/business-profiles",
+    );
   });
 });
