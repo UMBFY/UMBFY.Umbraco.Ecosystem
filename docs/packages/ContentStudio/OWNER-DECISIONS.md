@@ -20,7 +20,13 @@
 > - **2026-12-04, owner M3 generation architecture approval:** **OD-06**, **OD-07**, **OD-08**, **OD-09**, **OD-10**
 >   and **OD-13** are **Accepted** (full scopes below). Authorises M3.3 durable jobs and subsequent M3.4–M3.6
 >   generation / proposal / apply work subject to incremental migrations. Does **not** accept OD-02, OD-11 or OD-12.
-> - **Still Proposed:** OD-02 (free vs paid / licence keys), OD-11 (scoring policy), OD-12 (Marketing boundary).
+> - **Still Proposed:** OD-02 (free vs paid / licence keys), OD-11 (scoring policy), OD-12 (Marketing boundary),
+>   **OD-15** (Sign in with ChatGPT distribution), **OD-16** (SIWC connection tenancy / background rules).
+> - **2026-12-05, owner M3.8 SIWC brief:** Product requirement to support official ChatGPT account auth **in addition
+>   to** API keys is acknowledged. This is **not** acceptance of OD-15/OD-16, not OpenAI commercial eligibility, and
+>   not permission to ship ChatGPT login UI or use OSS SIWC registration for commercial NuGet installs. See
+>   [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) and draft
+>   [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md).
 
 How to use: record outcomes on the [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) checklist, then change a
 decision's **Status** here (`Proposed` → `Accepted` / `Rejected` / `Deferred`), adding the date. Where the decision
@@ -45,6 +51,8 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-12 | Marketing boundary | Separate product, file-based brief handoff, no Shared contract yet | MA-001 | Proposed |
 | OD-13 | Background execution | Lease-based hosted worker on any enabled node | M3.3 | **Accepted** — 2026-12-04 (owner M3 generation architecture approval) |
 | OD-14 | Modular AI provider packaging | Independently installable `ContentStudio.AI.*` NuGets + BYOK; Abstractions family contract (not Shared) | M3.2.* | **Accepted (distribution model only)** — 2026-12-03 owner confirmation |
+| OD-15 | Sign in with ChatGPT distribution | Defer operational SIWC until OpenAI commercial eligibility; prefer optional UMBFY auth broker (A) over OSS dynamic registration; keep API-key default | M3.8 PRs B–E | **Proposed** — 2026-12-05 feasibility PR A |
+| OD-16 | SIWC connection tenancy & background | Personal-by-default binding; no cross-user plan sharing; unattended jobs denied for ChatGPT-plan connections until provider+owner permit | M3.8 PRs C–E | **Proposed** — 2026-12-05 feasibility PR A |
 
 ---
 
@@ -407,9 +415,64 @@ consent text (OD-05), first-wave package set (OD-03), or authorise production ad
 
 **Status: Accepted (distribution model only)** — 2026-12-03.
 
+## OD-15 Sign in with ChatGPT distribution architecture
+
+**Question.** How may Content Studio offer official Sign in with ChatGPT / ChatGPT plan usage on independently hosted
+customer Umbraco sites without embedding OAuth client secrets or misusing OpenAI’s open-source registration flow?
+
+**Recommended.**
+
+1. Treat operational SIWC as **blocked** until OpenAI commercial partner eligibility and a registered `oaiapp_` client
+   exist for UMBFY Content Studio.
+2. **Do not** use OSS dynamic client registration for commercial NuGet installs.
+3. Keep **API-key BYOK** fully supported and default.
+4. When commercial eligibility lands, prefer **optional UMBFY authorization broker** (option A in
+   [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md)) owning registered redirects and confidential material, with a
+   follow-up ADR for broker hosting/tenancy/privacy — **or** another OpenAI-written-approved redirect strategy
+   (options B/C). Never make the broker mandatory for API-key customers.
+5. Accept draft [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md) when choosing a path.
+
+**Alternatives.** (a) Per-customer OAuth apps (B). (b) Single public client with many redirects if OpenAI allows (C).
+(c) Defer indefinitely / API key only (D — safe default). (d) Abuse OSS SIWC for commercial sites (**rejected**).
+
+**Consequences.** PRs C–E cannot advertise ChatGPT login until this is Accepted and OpenAI client is published.
+PR B (OAuth foundation) may proceed only if the owner explicitly allows unadvertised contracts after accepting the
+security model.
+
+**Risks.** Broker path adds UMBFY-operated auth surface (not inference). Deferral delays the product ask but avoids
+compliance and secret-distribution failure.
+
+**Status: Proposed** — 2026-12-05 (M3.8 PR A). Product requirement acknowledged; distribution path not Accepted.
+
+## OD-16 SIWC connection tenancy and background execution
+
+**Question.** Who may use a ChatGPT-plan connection, and may OD-13 workers run unattended jobs against it?
+
+**Recommended.**
+
+1. ChatGPT account connections are **personal by default**: bound to the authorizing Umbraco user key + installation.
+2. Other editors must not list, resolve, refresh or consume another user’s ChatGPT-plan credential.
+3. Organization-scoped sharing only when OpenAI permits it **and** explicit workspace/admin authorization exists
+   (Business admin “Use ChatGPT plan” style controls are provider-side; Content Studio still needs its own grant).
+4. Unattended / scheduled / bulk generation for ChatGPT-plan connections stays **disabled** until OpenAI documents
+   permission **and** the owner accepts an amendment. Interactive, user-triggered generation is the default.
+5. Refresh-token presence is **not** authorization for autonomous work.
+6. Never silently fall back between ChatGPT plan usage and API-key billing modes.
+
+**Alternatives.** (a) Site-admin shared ChatGPT connection (rejected without provider+owner approval). (b) Full OD-13
+parity with API keys immediately (rejected until provider confirms).
+
+**Consequences.** Schema/API changes for owner principal on connections; worker policy checks; UI status for
+reauthorization and usage limits.
+
+**Risks.** Stricter than today’s API-key site connections — intentional for subscription abuse prevention.
+
+**Status: Proposed** — 2026-12-05 (M3.8 PR A).
+
 ---
 
 ## Decisions this record deliberately does not make
 
-Release timing; pricing; any merge, tag, publication or deployment; which customer pilots M3; acceptance of production
-risk beyond the OD-14 distribution facts above. Those remain owner actions outside documentation PRs.
+Release timing; pricing; any merge, tag, publication or deployment; which customer pilots M3; OpenAI partner approval;
+acceptance of production risk beyond the OD-14 distribution facts above. Those remain owner actions outside
+documentation PRs.

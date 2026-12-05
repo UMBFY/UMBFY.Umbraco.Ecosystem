@@ -109,7 +109,23 @@ M3.4 schema-driven generation, then M3.5/M3.6 review/apply. OpenAI remains the f
 Gemini/Ollama deferred. See [DELIVERY-PLAN.md](DELIVERY-PLAN.md) and [OWNER-DECISIONS.md](OWNER-DECISIONS.md).
 
 **Still Proposed / not authorised by this approval:** OD-02 licence feature keys; OD-11 score claims; OD-12 Marketing
-product; automatic publish; mandatory external queue/cloud inference.
+product; automatic publish; mandatory external queue/cloud inference; **OD-15** Sign in with ChatGPT distribution;
+**OD-16** SIWC personal binding / background rules; draft **ADR-0021**.
+
+## M3.8 Sign in with ChatGPT (2026-12-05 PR A)
+
+| Item | Recommended | Owner status | Unlocks |
+| --- | --- | --- | --- |
+| Feasibility doc [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) | Accept as assessment | **Proposed** | Shared understanding of blockers |
+| OD-15 SIWC distribution (A/B/C/D) | D now; design A after OpenAI eligibility | **Proposed** | PR B/C architecture |
+| OD-16 SIWC tenancy + background | Personal-by-default; unattended deny | **Proposed** | PR C–E policy |
+| Draft ADR-0021 | Accept when OD-15 chosen | **Proposed** | Broker / non-broker implementation |
+| OpenAI commercial client / plan-usage allowlist | Owner submits interest form | **Outstanding (provider)** | Operational Continue with ChatGPT |
+| Advertise ChatGPT login in Settings | Only after C+D complete | **Not authorised** | — |
+| OSS dynamic SIWC registration for NuGet hosts | Reject | **Rejected by assessment** | — |
+
+**Authorised next for M3.8:** documentation and owner decision only. Do **not** implement OAuth login UI or claim
+ChatGPT plan usage until OD-15/OD-16 Accepted and OpenAI commercial eligibility is confirmed.
 
 ## Explicit non-actions for *this* documentation approval PR
 
