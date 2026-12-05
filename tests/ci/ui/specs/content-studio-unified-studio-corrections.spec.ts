@@ -117,14 +117,15 @@ async function loginAs(
   return !/login/.test(page.url());
 }
 
-async function grantStudioSectionToGroup(
+async function setStudioSectionOnGroup(
   page: import("@playwright/test").Page,
   groupAlias: string,
+  grant: boolean,
 ): Promise<boolean> {
   const bearer = await captureBearer(page);
   if (!bearer) return false;
   return page.evaluate(
-    async ({ token, groupAlias }) => {
+    async ({ token, groupAlias, grant }) => {
       const list = await fetch("/umbraco/management/api/v1/user-group?skip=0&take=100", {
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
       });
@@ -137,20 +138,12 @@ async function grantStudioSectionToGroup(
       });
       if (!detail.ok) return false;
       const body = (await detail.json()) as {
-        alias?: string;
-        name?: string;
         sections?: string[];
-        languages?: string[];
-        hasAccessToAllLanguages?: boolean;
-        documentStartNode?: unknown;
-        mediaStartNode?: unknown;
-        documentRootAccess?: boolean;
-        mediaRootAccess?: boolean;
-        fallbackPermissions?: string[];
-        permissions?: unknown[];
+        [key: string]: unknown;
       };
-      const sections = new Set(body.sections ?? []);
-      sections.add("Umbfy.ContentStudio.Section");
+      const sections = new Set((body.sections ?? []).filter(Boolean));
+      if (grant) sections.add("Umbfy.ContentStudio.Section");
+      else sections.delete("Umbfy.ContentStudio.Section");
       const put = await fetch(`/umbraco/management/api/v1/user-group/${group.id}`, {
         method: "PUT",
         headers: {
@@ -165,34 +158,62 @@ async function grantStudioSectionToGroup(
       });
       return put.ok;
     },
-    { token: bearer, groupAlias },
+    { token: bearer, groupAlias, grant },
   );
+}
+
+async function grantStudioSectionToGroup(
+  page: import("@playwright/test").Page,
+  groupAlias: string,
+): Promise<boolean> {
+  return setStudioSectionOnGroup(page, groupAlias, true);
+}
+
+async function revokeStudioSectionFromGroup(
+  page: import("@playwright/test").Page,
+  groupAlias: string,
+): Promise<boolean> {
+  return setStudioSectionOnGroup(page, groupAlias, false);
 }
 
 test.describe("Content Studio M3.10.1 restricted editor permissions", () => {
   test("editor without Studio section keeps legacy dashboard (no Studio redirect)", async ({
     page,
+    browser,
   }) => {
     test.setTimeout(180_000);
     const email = process.env.CS_M396_EDITOR_USER || "editor@local.test";
     const password = process.env.CS_M396_EDITOR_PASSWORD || "Editor_Val!dation_P@ss1";
-    if (!(await loginAs(page, email, password))) {
+    const groupAlias = process.env.CS_M396_EDITOR_GROUP || "m396RestrictedEditors";
+
+    // Ensure prior grant runs do not leave Studio section on this group.
+    await login(page);
+    const revoked = await revokeStudioSectionFromGroup(page, groupAlias);
+    if (!revoked) {
+      test.skip(true, "could not revoke Studio section from restricted editor group");
+    }
+
+    const editorCtx = await browser.newContext({ ignoreHTTPSErrors: true });
+    const editorPage = await editorCtx.newPage();
+    if (!(await loginAs(editorPage, email, password))) {
+      await editorCtx.close();
       test.skip(true, "restricted editor login unavailable");
     }
 
-    await page.goto(`${STUDIO_SECTION_PATH}/view/overview`);
-    await page.waitForTimeout(3000);
-    expect(await page.locator("umbfy-content-studio-section").count()).toBe(0);
-    await shot(page, "26-editor-unauthorized-studio-route");
+    await editorPage.goto(`${STUDIO_SECTION_PATH}/view/overview`);
+    await editorPage.waitForTimeout(3000);
+    expect(await editorPage.locator("umbfy-content-studio-section").count()).toBe(0);
+    await shot(editorPage, "26-editor-unauthorized-studio-route");
 
-    await page.goto("/umbraco/section/content/dashboard/content-studio");
-    await page.waitForTimeout(4000);
-    expect(/\/section\/content-studio\//.test(page.url())).toBe(false);
+    await editorPage.goto("/umbraco/section/content/dashboard/content-studio");
+    await editorPage.waitForTimeout(4000);
+    expect(/\/section\/content-studio\//.test(editorPage.url())).toBe(false);
     const compat =
-      (await page.locator('[data-testid="cs-legacy-compat"]').count()) > 0 ||
-      (await page.locator("umbfy-content-studio-dashboard").count()) > 0;
+      (await editorPage.locator('[data-testid="cs-legacy-compat"]').count()) > 0 ||
+      (await editorPage.locator("umbfy-content-studio-dashboard").count()) > 0;
     expect(compat).toBe(true);
-    await shot(page, "27-editor-legacy-compat-dashboard");
+    await shot(editorPage, "27-editor-legacy-compat-dashboard");
+    await editorCtx.close();
   });
 
   test("editor explicitly granted Studio section can open Studio", async ({ page, browser }) => {
