@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **M3.9.1:** Business & brand intelligence foundations — structured `BusinessDocument` / `BrandDocument` profiles,
+  website-root assignment (one active profile per site), culture overrides with inheritance, knowledge-source
+  registration stub (no extraction), optimistic revisions + audit, named OD-18 permissions, management API under
+  `…/business-profiles`, schema version `9`, package `0.3.14`. OD-17/OD-18 and ADR-0022. Security/lifecycle hardenings:
+  View vs Manage endpoint policies; unassigned profiles Settings-only; cross-site assignment filtering; website-root
+  validation; assignment revision fencing; Draft/Active/Archived (archive clears assignments, no silent reactivate);
+  culture normalization against configured languages; logo media existence + Browse checks; knowledge-source Browse on
+  original and destination scopes with content membership validation; user-group language permissions on culture and
+  knowledge operations; assignment id preserved with atomic revision bump; archive clears all assignments and assign
+  refuses archived profiles in-store. No BI workspace UI, website extraction, AI discovery or generation-context wiring
+  yet. ChatGPT advertising remains disabled.
 - **M3.8 PR B (security):** OAuth foundation hardening — cryptographic OIDC ID token validation (JWKS/discovery via guarded
   egress), server-side `OAuthProviders` registration (no browser-supplied endpoints/issuer/client), default
   `PlanUsageAuthorized: false` after token exchange, personal-connection ownership on consume/CRUD/resolve, refresh

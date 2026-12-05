@@ -8,6 +8,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Ai.OAuth;
 using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Health;
 using UMBFY.Umbraco.ContentStudio.Health.Rules;
@@ -90,5 +91,14 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IGenerationWorkspaceService, GenerationWorkspaceService>();
         builder.Services.TryAddSingleton<IGenerationJobExecutor, SchemaDrivenGenerationJobExecutor>();
         builder.Services.AddHostedService<GenerationJobWorker>();
+
+        // Business & brand intelligence (M3.9.1): structured profiles, site assignment, culture overrides,
+        // knowledge-source registration. No extraction, AI discovery or generation-context wiring yet.
+        builder.Services.TryAddSingleton<IBusinessProfileStore, NPocoBusinessProfileStore>();
+        builder.Services.TryAddSingleton<IBusinessWebsiteRootValidator, UmbracoBusinessWebsiteRootValidator>();
+        builder.Services.TryAddSingleton<IBusinessCultureCatalog, UmbracoBusinessCultureCatalog>();
+        builder.Services.TryAddSingleton<IBusinessBrandMediaValidator, UmbracoBusinessBrandMediaValidator>();
+        builder.Services.TryAddSingleton<IBusinessKnowledgeContentValidator, UmbracoBusinessKnowledgeContentValidator>();
+        builder.Services.TryAddSingleton<IBusinessProfileService, BusinessProfileService>();
     }
 }

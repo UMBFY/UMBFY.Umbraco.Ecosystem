@@ -10,4 +10,10 @@ public interface IContentStudioAccessService
 
     /// <summary>Native Umbraco Update permission on the document (layered with Content Studio generate policies).</summary>
     Task<bool> CanUpdateAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default);
+
+    /// <summary>Native Umbraco media Browse / access permission.</summary>
+    Task<bool> CanBrowseMediaAsync(IUser user, Guid mediaKey, CancellationToken cancellationToken = default);
+
+    /// <summary>True when the user may open the Settings section (current Manage* policy binding).</summary>
+    bool HasSettingsSection(IUser user);
 }

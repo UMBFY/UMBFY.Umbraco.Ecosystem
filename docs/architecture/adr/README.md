@@ -28,6 +28,8 @@ where it came from and what enforces it.
 | [0018](0018-content-generation-schema-driven-byok.md) | Content generation: schema-driven, customer-held credentials, proposal-based (**Accepted** 2026-12-04 with 0019) | Repo, Shared, Starter Kit |
 | [0019](0019-content-studio-m3-architecture-amendments.md) | Amendments to ADR-0018 for Content Studio M3 (Shared sequencing, persistence, authz, retention, BYOK fail-closed, transmission, draft-only) — **Accepted** 2026-12-04 | Repo, Content Studio |
 | [0020](0020-content-studio-modular-ai-providers.md) | Content Studio AI providers as independently installable NuGet packages + family Abstractions contract — **Accepted** (distribution 2026-12-03; credential/egress design 2026-12-04; OD-03 provider set not accepted) | Content Studio AI family |
+| [0021](0021-content-studio-siwc-distribution.md) | Sign in with ChatGPT / BYOAI distribution principles — **Accepted (principles)** 2026-12-05; operational ChatGPT login still blocked on OpenAI eligibility | Content Studio AI |
+| [0022](0022-content-studio-business-brand-intelligence.md) | Business and brand intelligence: structured profiles, site assignment, culture overrides, knowledge provenance — **Accepted** for M3.9.1 foundations 2026-12-05 (OD-17/OD-18) | Content Studio |
 
 ## Writing a new ADR
 

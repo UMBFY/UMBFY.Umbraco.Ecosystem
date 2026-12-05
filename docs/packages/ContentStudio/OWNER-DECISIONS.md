@@ -27,6 +27,12 @@
 >   Still **not** OpenAI commercial approval and **not** permission to advertise operational ChatGPT login UI.
 >   See [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) and
 >   [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md).
+> - **2026-12-05, owner M3.9 Business & Brand Intelligence brief:** **OD-17** and **OD-18** are **Accepted** for
+>   deterministic foundations (structured profiles, site assignment, culture overrides, named BI permissions, schema 9).
+>   Authorises M3.9.1 persistence/API work. Does **not** accept licence gating (OD-02), AI discovery transmission
+>   beyond OD-05, operational ChatGPT login, vector/crawler infrastructure, or Shared promotion of the profile contract.
+>   See [M3.9-BUSINESS-INTELLIGENCE.md](M3.9-BUSINESS-INTELLIGENCE.md) and
+>   [ADR-0022](../../architecture/adr/0022-content-studio-business-brand-intelligence.md).
 
 How to use: record outcomes on the [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) checklist, then change a
 decision's **Status** here (`Proposed` → `Accepted` / `Rejected` / `Deferred`), adding the date. Where the decision
@@ -53,6 +59,8 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-14 | Modular AI provider packaging | Independently installable `ContentStudio.AI.*` NuGets + BYOK; Abstractions family contract (not Shared) | M3.2.* | **Accepted (distribution model only)** — 2026-12-03 owner confirmation |
 | OD-15 | SIWC / BYOAI distribution | BYOAI; prefer direct install↔OpenAI; optional callback broker only if proven required; never shared UMBFY AI subscription; keep customer API-key | M3.8 PRs B–E | **Accepted** — 2026-12-05 (owner M3.8B brief) |
 | OD-16 | SIWC connection tenancy & background | Personal-by-default; multi-account / multi-install isolation; no cross-user plan sharing; unattended jobs denied until provider+owner permit | M3.8 PRs C–E | **Accepted** — 2026-12-05 (owner M3.8B brief) |
+| OD-17 | Business / brand profile domain | Package-owned structured documents; multi-profile; one assignment per site root; culture inheritance; optimistic revisions + audit | M3.9.1+ | **Accepted** — 2026-12-05 (owner M3.9 brief) |
+| OD-18 | Business intelligence permissions | Named view/manage/discovery/review policies (OD-08 layering); Settings for manage; Content for view/review | M3.9.1+ | **Accepted** — 2026-12-05 (owner M3.9 brief) |
 
 ---
 
@@ -485,10 +493,59 @@ connections isolated by installation and authorized user; user-initiated generat
 unattended/scheduled subscription-backed inference remains disabled until separately permitted. **Does not** grant
 OpenAI commercial approval.
 
+## OD-17 Business and brand profile domain
+
+**Question.** How should Content Studio persist company facts, brand voice and website knowledge so generation can
+become business-aware without a free-text prompt dump, a UMBFY-hosted knowledge cloud, or Starter Kit coupling?
+
+**Recommended.**
+
+1. Package-owned **structured** `BusinessDocument` and `BrandDocument` JSON with explicit schema versions.
+2. **Multiple profiles** per installation; **at most one active assignment** per website root.
+3. **Culture overrides** as partial documents that inherit missing fields from the profile baseline.
+4. Optimistic **revision** concurrency and append-only **audit** on every mutation.
+5. Knowledge-source rows track provenance (id, culture, source revision, extraction time); extraction and AI discovery
+   land in later M3.9 PRs. No silent auto-update of approved profiles from AI suggestions.
+6. Accept [ADR-0022](../../architecture/adr/0022-content-studio-business-brand-intelligence.md).
+
+**Alternatives.** (a) Single free-text company brief (**rejected**). (b) Hardcode Starter Kit aliases (**rejected**).
+(c) Mandatory vector/cloud knowledge service (**rejected** for M3.9). (d) Promote Shared contract immediately
+(**deferred** until a second consumer exists).
+
+**Consequences.** Schema generation 9; M3.9.1 CRUD/assignment APIs; later PRs consume the same tables.
+
+**Status: Accepted — 2026-12-05** via the owner M3.9 Business & Brand Intelligence brief (`harikrishna43`).
+
+## OD-18 Business intelligence permissions
+
+**Question.** Which granular permissions gate business-profile, brand, knowledge, discovery and suggestion-review
+actions?
+
+**Recommended.** Follow OD-08: named Content Studio policy constants for
+
+1. View business profiles  
+2. Manage business profiles (including site assignment and culture overrides)  
+3. Manage brand guidelines  
+4. Manage knowledge sources  
+5. Run business discovery  
+6. Review and approve suggestions  
+
+Initial bindings: view/review → Content section; manage/discovery → Settings section; always layered with native
+Browse (and Update where later discovery/generation requires it) on named site roots. Distinct constant names so a
+later release can bind granular Umbraco permissions without touching controllers.
+
+**Alternatives.** (a) Reuse only `Read` / `ManageMappings` (**rejected** — wrong product surface). (b) Invent a new
+Umbraco section (**deferred**).
+
+**Consequences.** `ContentStudioAuthorizationPolicies` grows; security tests assert every BI controller declares a
+named policy from `All`.
+
+**Status: Accepted — 2026-12-05** via the owner M3.9 Business & Brand Intelligence brief (`harikrishna43`).
+
 ---
 
 ## Decisions this record deliberately does not make
 
 Release timing; pricing; any merge, tag, publication or deployment; which customer pilots M3; OpenAI partner approval;
-acceptance of production risk beyond the OD-14 distribution facts above. Those remain owner actions outside
-documentation PRs.
+acceptance of production risk beyond the OD-14 distribution facts above; OD-02 licence feature keys for BI; Shared
+promotion of the business-profile contract. Those remain owner actions outside documentation PRs.

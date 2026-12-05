@@ -74,6 +74,24 @@ public static class ContentStudioAuthorizationPolicies
     /// </summary>
     public const string RevertProposals = AuthorizationPolicies.SectionAccessContent;
 
+    /// <summary>List/read authorised business profiles (OD-18). Content section; site Browse layered in the service.</summary>
+    public const string ViewBusinessProfiles = AuthorizationPolicies.SectionAccessContent;
+
+    /// <summary>Create/update/archive profiles, site assignment and culture overrides (OD-18).</summary>
+    public const string ManageBusinessProfiles = AuthorizationPolicies.SectionAccessSettings;
+
+    /// <summary>Update brand identity and writing guidelines (OD-18).</summary>
+    public const string ManageBrandGuidelines = AuthorizationPolicies.SectionAccessSettings;
+
+    /// <summary>Register/update knowledge sources (OD-18). Extraction arrives in later M3.9 PRs.</summary>
+    public const string ManageKnowledgeSources = AuthorizationPolicies.SectionAccessSettings;
+
+    /// <summary>Run deterministic or AI-assisted business discovery (OD-18). Reserved for M3.9.3/3.9.4.</summary>
+    public const string RunBusinessDiscovery = AuthorizationPolicies.SectionAccessSettings;
+
+    /// <summary>Review and approve discovery suggestions (OD-18). Reserved for M3.9.4.</summary>
+    public const string ReviewBusinessSuggestions = AuthorizationPolicies.SectionAccessContent;
+
     /// <summary>All policies a Content Studio controller may declare.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
@@ -93,5 +111,11 @@ public static class ContentStudioAuthorizationPolicies
         ReviewProposals,
         ApplyProposals,
         RevertProposals,
+        ViewBusinessProfiles,
+        ManageBusinessProfiles,
+        ManageBrandGuidelines,
+        ManageKnowledgeSources,
+        RunBusinessDiscovery,
+        ReviewBusinessSuggestions,
     ];
 }

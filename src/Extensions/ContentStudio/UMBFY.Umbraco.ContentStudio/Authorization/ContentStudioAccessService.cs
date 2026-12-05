@@ -13,17 +13,20 @@ namespace UMBFY.Umbraco.ContentStudio.Authorization;
 public sealed class ContentStudioAccessService : IContentStudioAccessService
 {
     private readonly IContentPermissionService _contentPermissions;
+    private readonly IMediaPermissionService _mediaPermissions;
     private readonly IEntityService _entityService;
     private readonly AppCaches _appCaches;
     private readonly ILogger<ContentStudioAccessService> _logger;
 
     public ContentStudioAccessService(
         IContentPermissionService contentPermissions,
+        IMediaPermissionService mediaPermissions,
         IEntityService entityService,
         AppCaches appCaches,
         ILogger<ContentStudioAccessService> logger)
     {
         _contentPermissions = contentPermissions ?? throw new ArgumentNullException(nameof(contentPermissions));
+        _mediaPermissions = mediaPermissions ?? throw new ArgumentNullException(nameof(mediaPermissions));
         _entityService = entityService ?? throw new ArgumentNullException(nameof(entityService));
         _appCaches = appCaches ?? throw new ArgumentNullException(nameof(appCaches));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -62,6 +65,33 @@ public sealed class ContentStudioAccessService : IContentStudioAccessService
 
     public Task<bool> CanUpdateAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default) =>
         AuthorizeAsync(user, contentKey, ActionUpdate.ActionLetter, "update", cancellationToken);
+
+    public async Task<bool> CanBrowseMediaAsync(IUser user, Guid mediaKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (mediaKey == Guid.Empty)
+            return false;
+
+        try
+        {
+            MediaAuthorizationStatus status = await _mediaPermissions
+                .AuthorizeAccessAsync(user, mediaKey)
+                .ConfigureAwait(false);
+            return status == MediaAuthorizationStatus.Success;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Content Studio media authorization failed for media {MediaKey}", mediaKey);
+            return false;
+        }
+    }
+
+    public bool HasSettingsSection(IUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.AllowedSections.Contains(Constants.Applications.Settings, StringComparer.OrdinalIgnoreCase);
+    }
 
     private async Task<bool> AuthorizeAsync(
         IUser user,

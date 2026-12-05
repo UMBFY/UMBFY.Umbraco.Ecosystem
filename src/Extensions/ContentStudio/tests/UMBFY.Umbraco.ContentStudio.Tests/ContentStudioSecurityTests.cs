@@ -48,12 +48,18 @@ public sealed class ContentStudioSecurityTests
         typeof(ContentStudioApplyController),
     ];
 
+    private static readonly HashSet<Type> BusinessIntelligenceControllers =
+    [
+        typeof(ContentStudioBusinessProfilesController),
+    ];
+
     private static readonly Type[] ReadOnlyControllers = Controllers
         .Where(c => !MappingControllers.Contains(c)
             && !ConnectionControllers.Contains(c)
             && !GenerationJobControllers.Contains(c)
             && !ProposalControllers.Contains(c)
-            && !ApplyControllers.Contains(c))
+            && !ApplyControllers.Contains(c)
+            && !BusinessIntelligenceControllers.Contains(c))
         .ToArray();
 
     private static readonly string[] SettingsPolicies =
@@ -65,6 +71,10 @@ public sealed class ContentStudioSecurityTests
         ContentStudioAuthorizationPolicies.ManageConsent,
         ContentStudioAuthorizationPolicies.TestConnections,
         ContentStudioAuthorizationPolicies.ViewConnectionAudit,
+        ContentStudioAuthorizationPolicies.ManageBusinessProfiles,
+        ContentStudioAuthorizationPolicies.ManageBrandGuidelines,
+        ContentStudioAuthorizationPolicies.ManageKnowledgeSources,
+        ContentStudioAuthorizationPolicies.RunBusinessDiscovery,
     ];
 
     private static readonly string[] GenerationPolicies =
@@ -95,13 +105,56 @@ public sealed class ContentStudioSecurityTests
     public void GenerationPolicies_AreUmbracosContentSectionPolicy()
     {
         Assert.All(GenerationPolicies, p => Assert.Equal(AuthorizationPolicies.SectionAccessContent, p));
+        Assert.Equal(AuthorizationPolicies.SectionAccessContent, ContentStudioAuthorizationPolicies.ViewBusinessProfiles);
+        Assert.Equal(AuthorizationPolicies.SectionAccessContent, ContentStudioAuthorizationPolicies.ReviewBusinessSuggestions);
         Assert.Equal(
             [
                 ContentStudioAuthorizationPolicies.Read,
-                .. SettingsPolicies,
+                ContentStudioAuthorizationPolicies.ManageMappings,
+                ContentStudioAuthorizationPolicies.ManageProviders,
+                ContentStudioAuthorizationPolicies.ManageConnections,
+                ContentStudioAuthorizationPolicies.ManageCredentials,
+                ContentStudioAuthorizationPolicies.ManageConsent,
+                ContentStudioAuthorizationPolicies.TestConnections,
+                ContentStudioAuthorizationPolicies.ViewConnectionAudit,
                 .. GenerationPolicies,
+                ContentStudioAuthorizationPolicies.ViewBusinessProfiles,
+                ContentStudioAuthorizationPolicies.ManageBusinessProfiles,
+                ContentStudioAuthorizationPolicies.ManageBrandGuidelines,
+                ContentStudioAuthorizationPolicies.ManageKnowledgeSources,
+                ContentStudioAuthorizationPolicies.RunBusinessDiscovery,
+                ContentStudioAuthorizationPolicies.ReviewBusinessSuggestions,
             ],
             ContentStudioAuthorizationPolicies.All);
+    }
+
+    [Fact]
+    public void BusinessProfilesController_UsesViewAtClassLevel_AndManageOnMutations()
+    {
+        Type controller = typeof(ContentStudioBusinessProfilesController);
+        Assert.Equal([ContentStudioAuthorizationPolicies.ViewBusinessProfiles], Policies(controller));
+
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "Create")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "Update")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "Archive")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "AssignSite")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "UnassignSite")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "UpsertCulture")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "DeleteCulture")));
+
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBrandGuidelines, Policies(Action(controller, "UpdateBrand")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageKnowledgeSources, Policies(Action(controller, "ListKnowledgeSources")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageKnowledgeSources, Policies(Action(controller, "RegisterKnowledgeSource")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageKnowledgeSources, Policies(Action(controller, "UpdateKnowledgeSource")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageKnowledgeSources, Policies(Action(controller, "DeleteKnowledgeSource")));
+
+        // Read endpoints stay on the class-level View policy only.
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "List")));
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "Get")));
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "GetBySite")));
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "ListCultures")));
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "EffectiveBusiness")));
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "EffectiveBrand")));
     }
 
     [Fact]
