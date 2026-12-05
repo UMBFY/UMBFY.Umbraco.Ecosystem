@@ -11,6 +11,8 @@ export type AiPreflightModalData = {
   dataCategories: string[];
   estimatedUsage: number;
   requiresConfirmation: boolean;
+  businessProfileName?: string;
+  generationObjective?: string;
 };
 
 export type AiPreflightModalValue = {

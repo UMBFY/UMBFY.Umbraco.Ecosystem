@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 0.3.20
+
+- **M3.9.5 business-aware generation (context intelligence):** Optional `includeBusinessContext` on generation jobs
+  with Active site-assigned business profiles and `business-knowledge-text` consent. Deterministic knowledge selection,
+  bounded untrusted segments (`business-facts`, `brand-guidelines`, `knowledge:…`), manifest in `jobContextJson`,
+  `content-studio-generation-v2` prompts, execution-time auth/freshness fences, and `POST …/ai/workspace/context-preflight`.
+  AI Studio exposes generation objectives and business-context summary. Schema remains **13**; ADR-0023 preserved (no Umbraco.AI).
+
 - **M3.9.4 security/reliability hardening:** CamelCase `jobContextJson` round-trip; execution-time authorization
   guard (requester, browse, culture, knowledge source revalidation, `business-knowledge-text` consent category);
   output validation against transmitted evidence bundle only; scoped profile snippets (no full document JSON);

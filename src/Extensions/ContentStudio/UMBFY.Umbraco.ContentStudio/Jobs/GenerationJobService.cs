@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
@@ -16,15 +17,21 @@ public sealed class GenerationJobService : IGenerationJobService
 
     private readonly IGenerationJobStore _store;
     private readonly IContentStudioAccessService _access;
+    private readonly IGenerationContentReader _contentReader;
+    private readonly IContextIntelligenceAssembler _contextIntelligence;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
 
     public GenerationJobService(
         IGenerationJobStore store,
         IContentStudioAccessService access,
+        IGenerationContentReader contentReader,
+        IContextIntelligenceAssembler contextIntelligence,
         IOptionsMonitor<ContentStudioAiJobsOptions> options)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _access = access ?? throw new ArgumentNullException(nameof(access));
+        _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
+        _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
@@ -80,6 +87,47 @@ public sealed class GenerationJobService : IGenerationJobService
             throw new GenerationJobValidationException("Idempotency key must be 128 characters or fewer.");
 
         IReadOnlyList<string> roles = NormalizeRoles(request.RequestedRoles);
+        string promptVersion = GenerationPromptTemplates.Version;
+        string jobContextJson = string.Empty;
+        if (request.IncludeBusinessContext)
+        {
+            GenerationContentSnapshot? content = await _contentReader
+                .GetAsync(request.ContentKey, NullIfEmpty(request.Culture), cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new GenerationJobValidationException("Save the document before requesting business context.");
+
+            string objective = GenerationObjectives.Normalize(request.GenerationObjective);
+            ContextIntelligenceBundle bundle = await _contextIntelligence
+                .AssembleAsync(
+                    new ContextIntelligenceRequest
+                    {
+                        SiteRootKey = request.SiteRootKey,
+                        ContentTypeKey = content.ContentTypeKey,
+                        Culture = request.Culture?.Trim() ?? string.Empty,
+                        SchemaFingerprint = request.SchemaFingerprint?.Trim() ?? string.Empty,
+                        MappingRevision = request.MappingRevision,
+                        RequestedRoles = roles,
+                        GenerationObjective = objective,
+                        AudienceHint = request.AudienceHint,
+                        ExcludedKnowledgeSourceIds = request.ExcludedKnowledgeSourceIds,
+                        ProviderConnectionId = request.ProviderConnectionId,
+                    },
+                    includeBusinessContext: true,
+                    user,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (!bundle.Included)
+            {
+                throw new GenerationJobValidationException(
+                    "Business context was requested but no Active assigned profile with consent is available.");
+            }
+
+            ContextIntelligenceJobContext context = ContextIntelligenceJobContext.FromManifest(bundle.Manifest);
+            context.MappingRevision = request.MappingRevision;
+            jobContextJson = ContextIntelligenceJobContextJson.Serialize(context);
+            promptVersion = GenerationPromptTemplates.BusinessAwareVersion;
+        }
+
         var job = new GenerationJobDto
         {
             Id = Guid.NewGuid(),
@@ -97,7 +145,8 @@ public sealed class GenerationJobService : IGenerationJobService
             ProviderConnectionId = request.ProviderConnectionId,
             ProviderId = request.ProviderId?.Trim() ?? string.Empty,
             ModelId = request.ModelId?.Trim() ?? string.Empty,
-            PromptTemplateVersion = GenerationPromptTemplates.Version,
+            PromptTemplateVersion = promptVersion,
+            JobContextJson = jobContextJson,
             BriefText = NormalizeBrief(request.Brief),
             ContentVersionId = request.ContentVersionId?.Trim() ?? string.Empty,
             ContentUpdateUtc = request.ContentUpdateUtc,
@@ -352,8 +401,13 @@ public sealed class GenerationJobService : IGenerationJobService
         }
     }
 
-    private static int EstimateUsage(GenerationJobSubmitRequest request) =>
-        100 + (NormalizeRoles(request.RequestedRoles).Count * 40);
+    private static int EstimateUsage(GenerationJobSubmitRequest request)
+    {
+        int baseUsage = 100 + (NormalizeRoles(request.RequestedRoles).Count * 40);
+        if (request.IncludeBusinessContext)
+            baseUsage += Math.Clamp(request.EstimatedUsage ?? 2_000, 512, 16_000);
+        return baseUsage;
+    }
 
     private static string DeriveIdempotencyKey(Guid principalKey, GenerationJobSubmitRequest request)
     {
@@ -364,7 +418,9 @@ public sealed class GenerationJobService : IGenerationJobService
             request.ScopeKind,
             string.Join(',', NormalizeRoles(request.RequestedRoles)),
             request.ContentVersionId ?? string.Empty,
-            request.ProviderConnectionId.ToString("N"));
+            request.ProviderConnectionId.ToString("N"),
+            request.IncludeBusinessContext.ToString(),
+            request.GenerationObjective ?? string.Empty);
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
@@ -377,10 +433,14 @@ public sealed class GenerationJobService : IGenerationJobService
             request.SiteRootKey.ToString("N"),
             estimatedTokens.ToString(),
             string.Join(',', NormalizeRoles(request.RequestedRoles)),
-            request.ProviderConnectionId.ToString("N"));
+            request.ProviderConnectionId.ToString("N"),
+            request.IncludeBusinessContext.ToString());
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
+
+    private static string? NullIfEmpty(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string ComputePermissionSnapshot(Guid principalKey, Guid contentKey) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{principalKey:N}:{contentKey:N}"))).ToLowerInvariant()[..32];

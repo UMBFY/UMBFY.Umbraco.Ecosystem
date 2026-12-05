@@ -5,10 +5,14 @@ using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Knowledge;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using UMBFY.Umbraco.ContentStudio.Proposals;
+using Umbraco.Cms.Core.Models.Membership;
 
 namespace UMBFY.Umbraco.ContentStudio.Generation;
 
@@ -25,6 +29,11 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
     private readonly IGenerationContentReader _contentReader;
     private readonly IGenerationPlanBuilder _planBuilder;
     private readonly IGenerationContextAssembler _contextAssembler;
+    private readonly IContextIntelligenceAssembler _contextIntelligence;
+    private readonly BusinessDiscoveryAuthorizationGuard _authorization;
+    private readonly IBusinessProfileStore _profiles;
+    private readonly IKnowledgeExtractionStore _knowledge;
+    private readonly IKnowledgeExtractionUserResolver _users;
     private readonly IContentStudioAiProviderRegistry _providers;
     private readonly IAiConnectionService _connections;
     private readonly IProposalStore _proposals;
@@ -35,6 +44,11 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
         IGenerationContentReader contentReader,
         IGenerationPlanBuilder planBuilder,
         IGenerationContextAssembler contextAssembler,
+        IContextIntelligenceAssembler contextIntelligence,
+        BusinessDiscoveryAuthorizationGuard authorization,
+        IBusinessProfileStore profiles,
+        IKnowledgeExtractionStore knowledge,
+        IKnowledgeExtractionUserResolver users,
         IContentStudioAiProviderRegistry providers,
         IAiConnectionService connections,
         IProposalStore proposals,
@@ -44,6 +58,11 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
         _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
         _planBuilder = planBuilder ?? throw new ArgumentNullException(nameof(planBuilder));
         _contextAssembler = contextAssembler ?? throw new ArgumentNullException(nameof(contextAssembler));
+        _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
+        _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
+        _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
+        _knowledge = knowledge ?? throw new ArgumentNullException(nameof(knowledge));
+        _users = users ?? throw new ArgumentNullException(nameof(users));
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
@@ -123,11 +142,78 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
             return Fail(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
         }
 
+        ContextIntelligenceJobContext? intelligenceContext =
+            ContextIntelligenceJobContextJson.Deserialize(job.JobContextJson);
+        IUser? requester = intelligenceContext is not null
+            ? await _users.ResolveAsync(job.RequestedByPrincipalKey, cancellationToken).ConfigureAwait(false)
+            : null;
+        if (intelligenceContext is not null)
+        {
+            if (requester is null)
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.RequesterUnavailable));
+            }
+
+            string? authFailure = await _authorization
+                .ValidateContextIntelligenceExecutionAsync(job, intelligenceContext, requester, cancellationToken)
+                .ConfigureAwait(false);
+            if (authFailure is not null)
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(authFailure));
+            }
+
+            if (!await ContextIntelligenceFreshness
+                    .IsFreshAsync(intelligenceContext, _profiles, _knowledge, cancellationToken)
+                    .ConfigureAwait(false))
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+            }
+
+            if (!string.Equals(
+                    plan.SchemaFingerprint,
+                    intelligenceContext.SemanticMappingFingerprint,
+                    StringComparison.Ordinal))
+            {
+                return Fail(GenerationJobFailureKinds.SchemaChanged, "Schema fingerprint changed since job submit.");
+            }
+
+            if (plan.MappingRevision != intelligenceContext.MappingRevision)
+            {
+                return Fail(GenerationJobFailureKinds.SchemaChanged, "Semantic mappings changed since job submit.");
+            }
+        }
+
         GenerationContextBundle context = await _contextAssembler
             .AssembleAsync(plan, content, job.BriefText, job.SiteRootKey, cancellationToken)
             .ConfigureAwait(false);
 
-        string instructions = GenerationPromptTemplates.BuildInstructions(plan);
+        if (intelligenceContext is not null && requester is not null)
+        {
+            ContextIntelligenceBundle? businessBundle = await _contextIntelligence
+                .AssembleFromJobContextAsync(intelligenceContext, plan, requester, cancellationToken)
+                .ConfigureAwait(false);
+            if (businessBundle is null || !businessBundle.Included)
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+            }
+
+            context = context.WithBusinessContext(businessBundle.Segments, intelligenceContext.GenerationObjective);
+        }
+
+        bool businessAware = context.UsesBusinessContext;
+        string promptVersion = GenerationPromptTemplates.ResolveTemplateVersion(businessAware);
+        string instructions = GenerationPromptTemplates.BuildInstructions(
+            plan,
+            businessAware,
+            context.GenerationObjective);
         IReadOnlyList<AiUntrustedSegment> segments = GenerationPromptTemplates.BuildUntrustedSegments(plan, context);
         string jsonSchema = GenerationJsonSchemaBuilder.Build(plan);
 
@@ -147,6 +233,28 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                     FailureKind = GenerationJobFailureKinds.Cancelled,
                     FailureMessageScrubbed = "Cancel observed during execution.",
                 };
+            }
+
+            if (intelligenceContext is not null && requester is not null)
+            {
+                string? authFailure = await _authorization
+                    .ValidateContextIntelligenceExecutionAsync(job, intelligenceContext, requester, cancellationToken)
+                    .ConfigureAwait(false);
+                if (authFailure is not null)
+                {
+                    return Fail(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(authFailure));
+                }
+
+                if (!await ContextIntelligenceFreshness
+                        .IsFreshAsync(intelligenceContext, _profiles, _knowledge, cancellationToken)
+                        .ConfigureAwait(false))
+                {
+                    return Fail(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+                }
             }
 
             AiStructuredGenerationResult providerResult;
@@ -213,7 +321,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                 ContentUpdateUtc = job.ContentUpdateUtc ?? plan.ContentUpdateUtc,
                 SchemaFingerprint = plan.SchemaFingerprint,
                 MappingRevision = plan.MappingRevision,
-                PromptTemplateVersion = GenerationPromptTemplates.Version,
+                PromptTemplateVersion = promptVersion,
                 ProviderId = job.ProviderId,
                 ModelId = string.IsNullOrWhiteSpace(providerResult.ModelUsed) ? job.ModelId : providerResult.ModelUsed!,
                 SupersedesProposalId = Guid.Empty,
@@ -283,7 +391,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
             job.ActualTokens = inputTokens + outputTokens;
             job.UsageEstimated = usageEstimated;
             job.CompletedUtc = now;
-            job.PromptTemplateVersion = GenerationPromptTemplates.Version;
+            job.PromptTemplateVersion = promptVersion;
 
             var usage = new GenerationUsageDto
             {

@@ -186,7 +186,12 @@ public sealed class GenerationJobStoreTests
             MaxAttempts = 3,
             RetentionDaysTerminalJobs = 30,
         });
-        var service = new GenerationJobService(store, access, options);
+        var service = new GenerationJobService(
+            store,
+            access,
+            new StubGenerationContentReaderForJobs(null),
+            new NullContextIntelligenceAssembler(),
+            options);
         IUser user = new FakeUser { Key = Actor };
 
         GenerationJobView created = await service.SubmitAsync(new GenerationJobSubmitRequest
@@ -283,6 +288,8 @@ public sealed class GenerationJobStoreTests
         var service = new GenerationJobService(
             store,
             access,
+            new StubGenerationContentReaderForJobs(null),
+            new NullContextIntelligenceAssembler(),
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions()));
 
         await Assert.ThrowsAsync<GenerationJobValidationException>(() => service.SubmitAsync(

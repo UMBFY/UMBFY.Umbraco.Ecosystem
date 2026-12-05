@@ -9,6 +9,17 @@ public static class GenerationWorkspaceOperations
     public const string Social = "social";
     public const string HealthRemediate = "health-remediate";
 
+    public const string GenerateNewText = "generate-new-text";
+    public const string ImproveExisting = "improve-existing";
+    public const string RewriteBrandVoice = "rewrite-brand-voice";
+    public const string ImproveSeoTitle = "improve-seo-title";
+    public const string ImproveSeoDescription = "improve-seo-description";
+    public const string ImproveHeadings = "improve-headings";
+    public const string GenerateCta = "generate-cta";
+    public const string Simplify = "simplify";
+    public const string ImproveReadability = "improve-readability";
+    public const string AdaptAudience = "adapt-audience";
+
     public static IReadOnlyList<string> All { get; } =
     [
         Generate,
@@ -16,19 +27,57 @@ public static class GenerationWorkspaceOperations
         Seo,
         Social,
         HealthRemediate,
+        GenerateNewText,
+        ImproveExisting,
+        RewriteBrandVoice,
+        ImproveSeoTitle,
+        ImproveSeoDescription,
+        ImproveHeadings,
+        GenerateCta,
+        Simplify,
+        ImproveReadability,
+        AdaptAudience,
     ];
 
     public static bool IsSupported(string? operation) =>
         !string.IsNullOrWhiteSpace(operation)
         && All.Contains(operation.Trim(), StringComparer.OrdinalIgnoreCase);
 
-    public static string ToScopeKind(string operation) =>
-        string.Equals(operation, Generate, StringComparison.OrdinalIgnoreCase) ? "Create" : "Improve";
+    public static string ToScopeKind(string operation)
+    {
+        string normalized = operation.Trim().ToLowerInvariant();
+        return normalized is Generate or GenerateNewText ? "Create" : "Improve";
+    }
+
+    public static string ToGenerationObjective(string operation) =>
+        operation.Trim().ToLowerInvariant() switch
+        {
+            Generate => ContextIntelligence.GenerationObjectives.GenerateNewText,
+            Improve => ContextIntelligence.GenerationObjectives.ImproveExisting,
+            Seo => ContextIntelligence.GenerationObjectives.ImproveExisting,
+            Social => ContextIntelligence.GenerationObjectives.ImproveExisting,
+            HealthRemediate => ContextIntelligence.GenerationObjectives.ImproveExisting,
+            GenerateNewText => ContextIntelligence.GenerationObjectives.GenerateNewText,
+            ImproveExisting => ContextIntelligence.GenerationObjectives.ImproveExisting,
+            RewriteBrandVoice => ContextIntelligence.GenerationObjectives.RewriteBrandVoice,
+            ImproveSeoTitle => ContextIntelligence.GenerationObjectives.ImproveSeoTitle,
+            ImproveSeoDescription => ContextIntelligence.GenerationObjectives.ImproveSeoDescription,
+            ImproveHeadings => ContextIntelligence.GenerationObjectives.ImproveHeadings,
+            GenerateCta => ContextIntelligence.GenerationObjectives.GenerateCta,
+            Simplify => ContextIntelligence.GenerationObjectives.Simplify,
+            ImproveReadability => ContextIntelligence.GenerationObjectives.ImproveReadability,
+            AdaptAudience => ContextIntelligence.GenerationObjectives.AdaptAudience,
+            _ => ContextIntelligence.GenerationObjectives.ImproveExisting,
+        };
 
     public static IReadOnlyList<string> RolesFor(string operation) =>
         operation.Trim().ToLowerInvariant() switch
         {
             Seo => [Health.Models.SemanticRole.SeoTitle, Health.Models.SemanticRole.SeoDescription],
+            ImproveSeoTitle => [Health.Models.SemanticRole.SeoTitle],
+            ImproveSeoDescription => [Health.Models.SemanticRole.SeoDescription],
+            ImproveHeadings => [Health.Models.SemanticRole.PageHeading, Health.Models.SemanticRole.SupportingHeading],
+            GenerateCta => [Health.Models.SemanticRole.MainContent, Health.Models.SemanticRole.PageHeading],
             Social => [Health.Models.SemanticRole.SocialTitle, Health.Models.SemanticRole.SocialDescription],
             HealthRemediate =>
             [

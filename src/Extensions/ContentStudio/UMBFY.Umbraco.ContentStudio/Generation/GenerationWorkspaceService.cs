@@ -4,6 +4,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Semantics;
@@ -22,6 +23,7 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
     private readonly IAiConnectionService _connections;
     private readonly IAiTransmissionConsentService _consent;
     private readonly IAiKeyRingHealthService _keyRing;
+    private readonly IContextIntelligenceAssembler _contextIntelligence;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _jobOptions;
 
     public GenerationWorkspaceService(
@@ -34,6 +36,7 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
         IAiConnectionService connections,
         IAiTransmissionConsentService consent,
         IAiKeyRingHealthService keyRing,
+        IContextIntelligenceAssembler contextIntelligence,
         IOptionsMonitor<ContentStudioAiJobsOptions> jobOptions)
     {
         _access = access ?? throw new ArgumentNullException(nameof(access));
@@ -45,6 +48,7 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _consent = consent ?? throw new ArgumentNullException(nameof(consent));
         _keyRing = keyRing ?? throw new ArgumentNullException(nameof(keyRing));
+        _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
         _jobOptions = jobOptions ?? throw new ArgumentNullException(nameof(jobOptions));
     }
 
@@ -232,6 +236,51 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
             }).ToArray(),
             Unsupported = plan.Unsupported,
         };
+    }
+
+    public async Task<ContextIntelligencePreflightView> ContextPreflightAsync(
+        ContextIntelligencePreflightRequest request,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(user);
+
+        if (request.ContentKey == Guid.Empty)
+            throw new GenerationJobValidationException("contentKey is required.");
+        if (request.SiteRootKey == Guid.Empty)
+            throw new GenerationJobValidationException("siteRootKey is required.");
+
+        GenerationPlan? plan = null;
+        if (await _access.CanBrowseAsync(user, request.ContentKey, cancellationToken).ConfigureAwait(false))
+        {
+            GenerationContentSnapshot? content = await _contentReader
+                .GetAsync(request.ContentKey, NullIfEmpty(request.Culture), cancellationToken)
+                .ConfigureAwait(false);
+            if (content is not null)
+            {
+                Discovery.Models.SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
+                SemanticEffectiveMappingsResponse effective = await _mappings
+                    .GetEffectiveAsync(content.ContentTypeKey, request.SiteRootKey, NullIfEmpty(request.Culture), cancellationToken)
+                    .ConfigureAwait(false);
+                int mappingRevision = effective.Mappings.Count == 0 ? 0 : effective.Mappings.Max(m => m.Revision);
+                IReadOnlyList<string> roles = request.RequestedRoles is { Count: > 0 }
+                    ? request.RequestedRoles
+                    : GenerationSupportedRoles.TextRoles;
+                plan = await _planBuilder
+                    .BuildAsync(
+                        content,
+                        request.SiteRootKey,
+                        NullIfEmpty(request.Culture),
+                        roles,
+                        snapshot.Fingerprint,
+                        mappingRevision,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        return await _contextIntelligence.PreflightAsync(request, plan, user, cancellationToken).ConfigureAwait(false);
     }
 
     private static GenerationReadinessIssue Issue(string code, string message, string? remedy) =>

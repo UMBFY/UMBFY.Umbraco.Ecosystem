@@ -1,4 +1,5 @@
 import {
+  CONTENT_STUDIO_AI_WORKSPACE_CONTEXT_PREFLIGHT_PATH,
   CONTENT_STUDIO_AI_WORKSPACE_PLAN_PATH,
   CONTENT_STUDIO_AI_WORKSPACE_READINESS_PATH,
 } from "../constants.js";
@@ -137,6 +138,60 @@ export async function fetchGenerationPlanPreview(
     signal,
     fetchImpl,
   );
+}
+
+export interface ContextIntelligencePreflightRequest {
+  siteRootKey: string;
+  contentKey: string;
+  culture?: string;
+  providerConnectionId: string;
+  generationObjective?: string;
+  audienceHint?: string;
+  includeBusinessContext?: boolean;
+  excludedKnowledgeSourceIds?: string[];
+  requestedRoles?: string[];
+}
+
+export interface ContextIntelligencePreflightView {
+  businessContextAvailable: boolean;
+  businessContextRequested: boolean;
+  businessProfileId?: string | null;
+  businessProfileDisplayName?: string | null;
+  businessProfileStatus?: string | null;
+  siteRootKey: string;
+  culture: string;
+  brandGuidelinesIncluded: boolean;
+  selectedKnowledge: { sourceId: string; itemId: string; semanticRole: string; contentFingerprint: string }[];
+  excludedSources: { id: string; reason: string }[];
+  generationObjective: string;
+  providerId?: string | null;
+  modelId?: string | null;
+  dataTransmissionCategories: string[];
+  consentRecorded: boolean;
+  consentIncludesBusinessKnowledge: boolean;
+  requiresConsentAcknowledgement: boolean;
+  estimatedContextChars: number;
+  estimatedTokens: number;
+  warnings?: string[];
+  blockers?: string[];
+}
+
+export async function postContextPreflight(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  body: ContextIntelligencePreflightRequest,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ContextIntelligencePreflightView> {
+  const result = await contentStudioSendJson<ContextIntelligencePreflightView>(
+    CONTENT_STUDIO_AI_WORKSPACE_CONTEXT_PREFLIGHT_PATH,
+    "POST",
+    getConfig,
+    body,
+    signal,
+    fetchImpl,
+  );
+  if (!result) throw new Error("Empty context preflight response");
+  return result;
 }
 
 export async function postGenerationPlanPreview(

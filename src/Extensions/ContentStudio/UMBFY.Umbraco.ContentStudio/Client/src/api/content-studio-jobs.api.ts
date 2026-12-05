@@ -58,6 +58,10 @@ export interface GenerationJobSubmitRequest {
   estimatedUsage?: number;
   brief?: string;
   confirmationBound?: string;
+  includeBusinessContext?: boolean;
+  generationObjective?: string;
+  excludedKnowledgeSourceIds?: string[];
+  audienceHint?: string;
 }
 
 export interface GenerationJobEstimate {

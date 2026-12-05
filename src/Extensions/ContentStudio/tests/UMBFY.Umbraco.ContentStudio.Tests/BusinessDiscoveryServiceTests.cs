@@ -105,6 +105,8 @@ public sealed class BusinessDiscoveryServiceTests
         var jobService = new GenerationJobService(
             jobs,
             access,
+            new StubGenerationContentReaderForJobs(null),
+            new NullContextIntelligenceAssembler(),
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions { Enabled = true }));
 
         BusinessDiscoveryAuthorizationGuard guard = BusinessDiscoveryGuardFactory.Create(profiles, access);

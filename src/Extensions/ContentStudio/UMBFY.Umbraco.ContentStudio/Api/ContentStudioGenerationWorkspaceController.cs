@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using Umbraco.Cms.Api.Management.Controllers;
@@ -82,6 +83,31 @@ public sealed class ContentStudioGenerationWorkspaceController : ManagementApiCo
         [FromBody] GenerationPlanPreviewRequest request,
         CancellationToken cancellationToken = default) =>
         await Preview(request, cancellationToken).ConfigureAwait(false);
+
+    [HttpPost("context-preflight")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.GenerateContent)]
+    [ProducesResponseType(typeof(ContextIntelligencePreflightView), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ContextPreflight(
+        [FromBody] ContextIntelligencePreflightRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        IUser? user = CurrentUser();
+        if (user is null)
+            return Unauthorized();
+
+        try
+        {
+            ContextIntelligencePreflightView view = await _workspace
+                .ContextPreflightAsync(request, user, cancellationToken)
+                .ConfigureAwait(false);
+            return Ok(view);
+        }
+        catch (GenerationJobValidationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
 
     private async Task<IActionResult> Preview(GenerationPlanPreviewRequest request, CancellationToken cancellationToken)
     {

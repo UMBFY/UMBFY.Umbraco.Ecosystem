@@ -17,6 +17,7 @@ using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
 using UMBFY.Umbraco.ContentStudio.HubRegistration;
 using UMBFY.Umbraco.ContentStudio.Inventory;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
@@ -90,14 +91,14 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IGenerationContentReader, UmbracoGenerationContentReader>();
         builder.Services.TryAddSingleton<IGenerationPlanBuilder, GenerationPlanBuilder>();
         builder.Services.TryAddSingleton<IGenerationContextAssembler, GenerationContextAssembler>();
+        builder.Services.TryAddSingleton<IContextIntelligenceAssembler, ContextIntelligenceAssembler>();
         builder.Services.TryAddSingleton<IGenerationWorkspaceService, GenerationWorkspaceService>();
         builder.Services.TryAddSingleton<SchemaDrivenGenerationJobExecutor>();
         builder.Services.TryAddSingleton<BusinessDiscoveryJobExecutor>();
         builder.Services.TryAddSingleton<IGenerationJobExecutor, DispatchingGenerationJobExecutor>();
         builder.Services.AddHostedService<GenerationJobWorker>();
 
-        // Business & brand intelligence (M3.9.1): structured profiles, site assignment, culture overrides,
-        // knowledge-source registration. No AI discovery or generation-context wiring yet.
+        // Business & brand intelligence (M3.9.1+): profiles, knowledge sources, discovery, generation context (M3.9.5).
         builder.Services.TryAddSingleton<IBusinessProfileStore, NPocoBusinessProfileStore>();
         builder.Services.TryAddSingleton<IBusinessWebsiteRootValidator, UmbracoBusinessWebsiteRootValidator>();
         builder.Services.TryAddSingleton<IBusinessCultureCatalog, UmbracoBusinessCultureCatalog>();
