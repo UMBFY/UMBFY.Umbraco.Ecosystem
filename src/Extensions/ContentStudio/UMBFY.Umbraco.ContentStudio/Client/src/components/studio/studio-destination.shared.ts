@@ -130,7 +130,19 @@ export class DestinationRequestGate {
   }
 }
 
-/** Knowledge sources visible for the selected Studio website/culture. */
+function cultureMatchesStudioScope(sourceCulture: string | null | undefined, wantedCulture: string | undefined): boolean {
+  if (!wantedCulture) return true;
+  const normalized = (sourceCulture ?? "").trim();
+  // Empty culture ⇒ shared across cultures within the source's website/profile scope.
+  if (!normalized) return true;
+  return normalized.toLowerCase() === wantedCulture.toLowerCase();
+}
+
+/**
+ * Knowledge sources visible for the selected Studio website/culture.
+ * Includes website-specific rows for the selected site and profile-shared rows (no siteRootKey).
+ * Never leaks another website's sources when one business profile is assigned to multiple sites.
+ */
 export function filterKnowledgeSourcesForStudioScope(
   sources: readonly KnowledgeSourceView[],
   siteRootKey: string,
@@ -141,17 +153,47 @@ export function filterKnowledgeSourcesForStudioScope(
   const wantedCulture = culture?.trim() || undefined;
 
   return sources.filter((source) => {
-    if ((source.siteRootKey ?? "").trim() !== site) return false;
-    if (!wantedCulture) return true;
-    const sourceCulture = (source.culture ?? "").trim();
-    // Empty culture ⇒ website-shared across cultures for that site (not cross-site).
-    if (!sourceCulture) return true;
-    return sourceCulture.toLowerCase() === wantedCulture.toLowerCase();
+    const sourceSite = (source.siteRootKey ?? "").trim();
+    if (!sourceSite) {
+      // Profile-shared knowledge (no website) — visible under any assigned site, still culture-gated.
+      return cultureMatchesStudioScope(source.culture, wantedCulture);
+    }
+    if (sourceSite !== site) return false;
+    return cultureMatchesStudioScope(source.culture, wantedCulture);
   });
 }
 
+/** True when the source is bound to a website but not a specific culture. */
 export function isWebsiteSharedKnowledgeSource(source: KnowledgeSourceView): boolean {
-  return !(source.culture ?? "").trim();
+  return !!(source.siteRootKey ?? "").trim() && !(source.culture ?? "").trim();
+}
+
+/** True when the source is profile-level (not bound to a website). */
+export function isSharedProfileKnowledgeSource(source: KnowledgeSourceView): boolean {
+  return !(source.siteRootKey ?? "").trim();
+}
+
+/** Inventory items visible for the selected Studio website/culture. */
+export function filterKnowledgeInventoryForStudioScope<
+  T extends { siteRootKey?: string | null; culture?: string | null; sourceId?: string | null },
+>(
+  items: readonly T[],
+  siteRootKey: string,
+  culture: string | null | undefined,
+  allowedSourceIds?: ReadonlySet<string>,
+): T[] {
+  const site = siteRootKey.trim();
+  if (!site) return [];
+  const wantedCulture = culture?.trim() || undefined;
+
+  return items.filter((item) => {
+    if (allowedSourceIds && item.sourceId) {
+      if (!allowedSourceIds.has(item.sourceId)) return false;
+    }
+    const itemSite = (item.siteRootKey ?? "").trim();
+    if (itemSite && itemSite !== site) return false;
+    return cultureMatchesStudioScope(item.culture, wantedCulture);
+  });
 }
 
 export async function studioAuthConfig(

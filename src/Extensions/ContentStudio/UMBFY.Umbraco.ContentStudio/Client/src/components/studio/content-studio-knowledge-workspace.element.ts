@@ -10,7 +10,8 @@ import type { BiKnowledgeNotifyDetail } from "../content-studio-bi-knowledge.ele
 import "../content-studio-bi-knowledge.element.js";
 
 /**
- * Studio Knowledge destination: assigned-profile knowledge sources only (no cross-site browsing).
+ * Studio Knowledge destination: website + culture scoped knowledge for the assigned profile.
+ * A shared business profile assigned to multiple websites must not leak cross-site sources.
  */
 @customElement("umbfy-content-studio-knowledge-workspace")
 export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
@@ -38,12 +39,15 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
 
   #syncKnowledgeBinding(snapshot: StudioSnapshot): void {
     const profileId = snapshot.assignedProfile?.id ?? "";
-    const key = `${snapshot.generation}|${profileId}`;
+    const site = snapshot.selectedSiteRootKey ?? "";
+    const culture = snapshot.selectedCulture ?? "";
+    const key = `${snapshot.generation}|${profileId}|${site}|${culture}`;
     if (key === this.#bindKey) return;
     this.#bindKey = key;
     this._knowledgeActive = false;
     this._statusMessage = undefined;
     if (!profileId || snapshot.loading || snapshot.profilesFailed) return;
+    if (snapshot.websitesFailed || !site) return;
     queueMicrotask(() => {
       if (this.#bindKey !== key) return;
       this._knowledgeActive = true;
@@ -75,9 +79,13 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
           ? html`<uui-loader></uui-loader>`
           : snap.profilesFailed
             ? this.#renderUnavailable()
-            : !snap.assignedProfile
-              ? this.#renderNeedsProfile()
-              : this.#renderAssigned(snap)}
+            : snap.websitesFailed
+              ? this.#renderWebsiteUnavailable()
+              : !snap.selectedSiteRootKey
+                ? this.#renderNeedsWebsite()
+                : !snap.assignedProfile
+                  ? this.#renderNeedsProfile()
+                  : this.#renderAssigned(snap)}
       </div>
     `;
   }
@@ -86,6 +94,22 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
     return html`
       <uui-box>
         <p>${this.localize.term("contentStudio_studioProfileUnavailable")}</p>
+      </uui-box>
+    `;
+  }
+
+  #renderWebsiteUnavailable() {
+    return html`
+      <uui-box>
+        <p data-testid="cs-knowledge-website-failed">${this.localize.term("contentStudio_knowledgeWebsiteFailed")}</p>
+      </uui-box>
+    `;
+  }
+
+  #renderNeedsWebsite() {
+    return html`
+      <uui-box>
+        <p data-testid="cs-knowledge-needs-website">${this.localize.term("contentStudio_knowledgeNeedsWebsite")}</p>
       </uui-box>
     `;
   }
@@ -102,10 +126,12 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
   #renderAssigned(snap: StudioSnapshot) {
     const profile = snap.assignedProfile!;
     const siteName = snap.selectedWebsite?.name ?? this.localize.term("contentStudio_studioWebsiteEmpty");
+    const culture = snap.selectedCulture || this.localize.term("contentStudio_studioCultureEmpty");
     return html`
       <section class="profile-meta" aria-label=${this.localize.term("contentStudio_studioBusinessProfile")}>
         <strong>${profile.displayName}</strong>
-        <span>${siteName}</span>
+        <span data-testid="cs-knowledge-scope-site">${siteName}</span>
+        <span data-testid="cs-knowledge-scope-culture">${culture}</span>
       </section>
 
       ${this._statusMessage
@@ -119,6 +145,9 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
         .active=${this._knowledgeActive}
         .languages=${snap.cultures}
         .assignments=${profile.assignments ?? []}
+        .lockScope=${true}
+        .preferredSiteRootKey=${snap.selectedSiteRootKey ?? ""}
+        .preferredCulture=${snap.selectedCulture ?? ""}
         @umbfy-bi-knowledge-notify=${(e: Event) => this.#onKnowledgeNotify(e)}
       ></umbfy-content-studio-bi-knowledge>
     `;

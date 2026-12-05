@@ -93,7 +93,30 @@ test.describe("Content Studio M3.10.2 dedicated destinations", () => {
     });
     await shot(page, "10-explorer-after-context-switch");
 
+    // Knowledge destination must show selected website/culture scope (no silent unscoped profile dump).
+    await page.goto(`${STUDIO_SECTION_PATH}/view/knowledge`);
+    await expect(page.locator('[data-testid="cs-knowledge-workspace"]').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    const knowledgeScope = page.locator('[data-testid="cs-knowledge-scope-site"]').first();
+    if (await knowledgeScope.isVisible().catch(() => false)) {
+      await expect(knowledgeScope).not.toHaveText(/^[0-9a-f-]{8,36}$/i);
+      await expect(page.locator('[data-testid="cs-knowledge-scope-culture"]').first()).toBeVisible();
+      await shot(page, "15-knowledge-scoped");
+      if (optionCount > 1) {
+        const firstLabel = ((await website.locator("option").nth(0).textContent()) ?? "").trim();
+        await selectStudioWebsite(page, firstLabel);
+        await expect(page.locator('[data-testid="cs-knowledge-workspace"]').first()).toBeVisible({
+          timeout: 60_000,
+        });
+        await shot(page, "16-knowledge-after-website-switch");
+      }
+      await selectStudioCulture(page, "en-US").catch(() => undefined);
+      await shot(page, "17-knowledge-after-culture-switch");
+    }
+
     // Light / dark
+    await openStudioSection(page, "content-explorer");
     await page.emulateMedia({ colorScheme: "dark" });
     await shot(page, "11-explorer-dark");
     await page.emulateMedia({ colorScheme: "light" });
@@ -106,7 +129,7 @@ test.describe("Content Studio M3.10.2 dedicated destinations", () => {
     });
     await shot(page, "12-health-deep-link-refresh");
 
-    // Native document workspace views remain.
+    // Native document workspace views remain (legacy compatibility).
     const documentKey =
       process.env.UMBFY_CI_DOCUMENT_KEY || "c035745c-ca60-4507-9c8a-8a7e7fcb6268";
     await openAiStudio(page, documentKey);

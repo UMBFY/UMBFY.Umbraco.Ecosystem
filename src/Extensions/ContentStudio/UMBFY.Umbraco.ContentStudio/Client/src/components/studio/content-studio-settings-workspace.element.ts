@@ -16,6 +16,7 @@ import {
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
 } from "../../api/content-studio-http.js";
+import { DestinationRequestGate, studioScopeKey } from "./studio-destination.shared.js";
 import "../content-studio-ai-providers.element.js";
 import "../content-studio-mappings-settings.element.js";
 
@@ -43,7 +44,7 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
 
   #studio?: ContentStudioStudioContext;
   #loadKey = "";
-  #generation = -1;
+  #gate = new DestinationRequestGate();
 
   constructor() {
     super();
@@ -53,18 +54,21 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
       this.observe(ctx.snapshot, (snapshot) => {
         this._snapshot = snapshot;
         if (snapshot.loading) return;
-        const key = `${snapshot.generation}|${snapshot.selectedSiteRootKey ?? ""}|${snapshot.selectedCulture ?? ""}`;
+        const key = studioScopeKey(snapshot);
         if (key === this.#loadKey) return;
         this.#loadKey = key;
-        this.#generation = snapshot.generation;
+        this._overview = undefined;
+        this._diagnosticsError = undefined;
         if (this._tab === "diagnostics") {
           void this.#loadDiagnostics();
-        } else {
-          this._overview = undefined;
-          this._diagnosticsError = undefined;
         }
       });
     });
+  }
+
+  override disconnectedCallback(): void {
+    this.#gate.abort();
+    super.disconnectedCallback();
   }
 
   async #authConfig(): Promise<ContentStudioAuthConfig> {
@@ -79,8 +83,7 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
 
   async #loadDiagnostics(): Promise<void> {
     const studio = this.#studio;
-    const signal = studio?.createScopeSignal();
-    const generation = this.#generation;
+    const req = this.#gate.begin(studio?.createScopeSignal());
     this._diagnosticsLoading = true;
     this._diagnosticsError = undefined;
     this._overview = undefined;
@@ -88,15 +91,15 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
     try {
       const overview = await fetchContentStudioOverview(
         () => this.#authConfig(),
-        signal,
+        req.signal,
         undefined,
         this._snapshot?.selectedSiteRootKey,
       );
-      if (signal?.aborted || studio?.getGeneration() !== generation) return;
+      if (!req.isCurrent()) return;
       this._overview = overview;
       this._diagnosticsLoading = false;
     } catch (error) {
-      if (signal?.aborted || studio?.getGeneration() !== generation) return;
+      if (!req.isCurrent()) return;
       this._diagnosticsError = requestErrorKind(error);
       this._diagnosticsLoading = false;
     }

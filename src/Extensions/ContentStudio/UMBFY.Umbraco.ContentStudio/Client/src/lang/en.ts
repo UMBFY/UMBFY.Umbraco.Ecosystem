@@ -44,11 +44,16 @@ export default {
     studioSetupComplete: "Core Studio setup looks complete for the current selection.",
     knowledgeWorkspaceTitle: "Knowledge",
     knowledgeWorkspaceTagline:
-      "Register and extract knowledge sources for the business profile assigned to the selected website.",
+      "Register and extract knowledge for the selected website and language. Shared profile knowledge stays visible; other websites never leak into this view.",
     knowledgeNeedsProfileTitle: "Assign a business profile first",
     knowledgeNeedsProfileBody:
       "Knowledge sources are scoped to the business profile assigned to the current website. Open Business & Brand to create or assign a profile, then return here.",
     knowledgeOpenBusiness: "Open Business & Brand",
+    knowledgeWebsiteFailed: "Websites could not be loaded, so knowledge cannot be scoped safely.",
+    knowledgeNeedsWebsite: "Select a website in the Studio toolbar to view knowledge for that site.",
+    knowledgeScopeProfileShared: "Shared across websites",
+    knowledgeScopeWebsiteShared: "Shared across languages",
+    knowledgeScopeWebsiteSpecific: "This website",
     businessBrandTagline:
       "Manage business profile, brand identity and AI discovery for the selected website.",
     biSectionOverview: "Business Overview",

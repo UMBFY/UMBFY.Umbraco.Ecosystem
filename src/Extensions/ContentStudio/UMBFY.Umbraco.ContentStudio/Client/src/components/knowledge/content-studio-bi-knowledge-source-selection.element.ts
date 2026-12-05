@@ -3,6 +3,10 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { KnowledgeSourceView } from "../../api/content-studio-business-profiles.api.js";
 import type { ContentStudioEntityLabel } from "../../api/content-studio-entity-labels.js";
 import type { ContentStudioLanguage } from "../../api/content-studio-languages.js";
+import {
+  isSharedProfileKnowledgeSource,
+  isWebsiteSharedKnowledgeSource,
+} from "../studio/studio-destination.shared.js";
 import { knowledgeStatusLabel, labelDocument, sourceDisplayLabel } from "./knowledge-display.helpers.js";
 import { knowledgeSharedStyles } from "./knowledge-shared.styles.js";
 import type { KnowledgeFormState } from "./knowledge-types.js";
@@ -19,6 +23,8 @@ export class ContentStudioBiKnowledgeSourceSelectionElement extends UmbLitElemen
   @property({ type: Boolean }) documentPickerAvailable = false;
   @property({ attribute: false }) languages: ContentStudioLanguage[] = [];
   @property({ attribute: false }) documentLabels: Record<string, ContentStudioEntityLabel> = {};
+  /** When true (Studio Knowledge destination), label profile-shared vs website-specific rows. */
+  @property({ type: Boolean }) distinguishSharedScope = false;
 
   #fire(type: string, detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
@@ -74,12 +80,30 @@ export class ContentStudioBiKnowledgeSourceSelectionElement extends UmbLitElemen
     `;
   }
 
+  #scopeHint(s: KnowledgeSourceView) {
+    if (!this.distinguishSharedScope) return nothing;
+    if (isSharedProfileKnowledgeSource(s)) {
+      return html`<div class="meta" data-testid="cs-knowledge-scope-profile-shared">
+        ${this.localize.term("contentStudio_knowledgeScopeProfileShared")}
+      </div>`;
+    }
+    if (isWebsiteSharedKnowledgeSource(s)) {
+      return html`<div class="meta" data-testid="cs-knowledge-scope-website-shared">
+        ${this.localize.term("contentStudio_knowledgeScopeWebsiteShared")}
+      </div>`;
+    }
+    return html`<div class="meta" data-testid="cs-knowledge-scope-website-specific">
+      ${this.localize.term("contentStudio_knowledgeScopeWebsiteSpecific")}
+    </div>`;
+  }
+
   #renderSourceRow(s: KnowledgeSourceView, ro: boolean) {
     const inaccessible = s.contentAccessible === false;
     return html`<tr>
       <td>${s.sourceKind}</td>
       <td>
         <strong>${this.#sourceLabel(s)}</strong>
+        ${this.#scopeHint(s)}
         ${inaccessible
           ? html`<div class="warn" role="status">${this.localize.term("contentStudio_biContentInaccessible")}</div>`
           : nothing}

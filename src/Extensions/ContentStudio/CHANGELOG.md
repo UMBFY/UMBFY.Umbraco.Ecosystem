@@ -10,6 +10,12 @@
   AI Workspace / Proposals / Activity remain interim hosts until M3.10.5. Shared Studio website/culture context
   scopes API calls; permission-aware legacy dashboards and document workspace views are preserved. Schema remains
   **13**.
+- **M3.10.2 destination scope/lifecycle corrections:** Destinations clear previous site/culture results immediately,
+  fail closed when website discovery is missing (no silent unscoped inventory), and own request sequence via
+  `DestinationRequestGate` so only the latest search/filter/pagination/retry updates UI. Document Health/AI Studio
+  hrefs resolve invariant vs authorized culture variants (no hard-coded invariant). Knowledge filters by selected
+  website + culture (shared profile vs website-specific; no cross-site leakage). Health sideload matches the current
+  inventory page with an honest unavailable state. Frontend Vitest expanded beyond the prior **115** baseline.
 - Package **0.3.22**.
 
 ### 0.3.21

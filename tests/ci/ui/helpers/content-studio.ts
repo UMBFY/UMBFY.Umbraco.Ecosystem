@@ -20,12 +20,37 @@ export async function openMappings(page: Page): Promise<void> {
   await expect(page.getByText(/mapping|Content Studio/i).first()).toBeVisible({ timeout: 30_000 });
 }
 
-export async function openAiStudio(page: Page, documentKey: string): Promise<void> {
-  // Umbraco 18 invariant documents use /invariant/view/…; culture variants keep /view/….
-  await page.goto(
-    `/umbraco/section/content/workspace/document/edit/${documentKey}/invariant/view/content-studio-ai-studio`,
-  );
-  await expect(page.locator("umbfy-content-studio-ai-studio").first()).toBeVisible({ timeout: 60_000 });
+export async function openAiStudio(page: Page, documentKey: string, culture?: string | null): Promise<void> {
+  // Prefer an authorized culture segment when provided; otherwise use invariant for culture-less docs.
+  const variant = culture?.trim() ? encodeURIComponent(culture.trim()) : "invariant";
+  const candidates = [
+    `/umbraco/section/content/workspace/document/edit/${documentKey}/${variant}/view/content-studio-ai-studio`,
+  ];
+  if (variant !== "invariant") {
+    candidates.push(
+      `/umbraco/section/content/workspace/document/edit/${documentKey}/invariant/view/content-studio-ai-studio`,
+    );
+  } else {
+    candidates.push(
+      `/umbraco/section/content/workspace/document/edit/${documentKey}/en-US/view/content-studio-ai-studio`,
+    );
+  }
+
+  let opened = false;
+  for (const href of candidates) {
+    await page.goto(href);
+    const studio = page.locator("umbfy-content-studio-ai-studio").first();
+    try {
+      await expect(studio).toBeVisible({ timeout: 20_000 });
+      opened = true;
+      break;
+    } catch {
+      // Try the next supported Umbraco workspace variant.
+    }
+  }
+  if (!opened) {
+    await expect(page.locator("umbfy-content-studio-ai-studio").first()).toBeVisible({ timeout: 60_000 });
+  }
   await expect(page.getByText(/AI Studio|generate|readiness|proposal|Missing prerequisites/i).first()).toBeVisible({
     timeout: 60_000,
   });

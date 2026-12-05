@@ -35,6 +35,11 @@ import {
 } from "../api/content-studio-http.js";
 import type { ContentStudioLanguage } from "../api/content-studio-languages.js";
 import {
+  DestinationRequestGate,
+  filterKnowledgeInventoryForStudioScope,
+  filterKnowledgeSourcesForStudioScope,
+} from "./studio/studio-destination.shared.js";
+import {
   EMPTY_KNOWLEDGE_FORM,
   type BiKnowledgeNotifyDetail,
   type KnowledgeFormState,
@@ -50,6 +55,8 @@ export type { BiKnowledgeNotifyDetail };
 /**
  * Knowledge sources + deterministic extraction UX for Business Intelligence.
  * Owns its load lifecycle for sources/inventory/jobs; shell keeps Business/Brand dirty tracking.
+ * When lockScope is set (Studio Knowledge destination), results are filtered to the selected
+ * website/culture so a shared business profile cannot leak cross-site knowledge.
  */
 @customElement("umbfy-content-studio-bi-knowledge")
 export class ContentStudioBiKnowledgeElement extends UmbLitElement {
@@ -60,6 +67,10 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   @property({ type: Boolean }) documentPickerAvailable = false;
   @property({ attribute: false }) languages: ContentStudioLanguage[] = [];
   @property({ attribute: false }) assignments: BusinessSiteAssignmentView[] = [];
+  /** When true, prefer preferredSiteRootKey/culture and filter displayed knowledge to that scope. */
+  @property({ type: Boolean }) lockScope = false;
+  @property({ attribute: false }) preferredSiteRootKey = "";
+  @property({ attribute: false }) preferredCulture = "";
 
   @state() private _sources: KnowledgeSourceView[] = [];
   @state() private _sourcesLoadFailed = false;
@@ -93,21 +104,82 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
 
   #loadAbort?: AbortController;
   #pollAbort?: AbortController;
-  #loadedProfileId = "";
+  #gate = new DestinationRequestGate();
+  #loadedKey = "";
+
+  #scopeKey(): string {
+    if (!this.profileId) return "";
+    if (!this.lockScope) return this.profileId;
+    return `${this.profileId}|${this.preferredSiteRootKey.trim()}|${this.preferredCulture.trim()}`;
+  }
+
+  #scopedAssignments(): BusinessSiteAssignmentView[] {
+    if (!this.lockScope) return this.assignments;
+    const site = this.preferredSiteRootKey.trim();
+    if (!site) return [];
+    return this.assignments.filter((a) => (a.siteRootKey ?? "").trim() === site);
+  }
+
+  #visibleSources(): KnowledgeSourceView[] {
+    if (!this.lockScope) return this._sources;
+    return filterKnowledgeSourcesForStudioScope(
+      this._sources,
+      this.preferredSiteRootKey,
+      this.preferredCulture,
+    );
+  }
+
+  #applyPreferredExtractScope(): void {
+    if (!this.lockScope) return;
+    const site = this.preferredSiteRootKey.trim();
+    if (site) this._extractSiteRootKey = site;
+    this._extractCulture = this.preferredCulture.trim();
+  }
+
+  #clearScopeDependentUi(): void {
+    this._discover = undefined;
+    this._preflight = undefined;
+    this._selectedCandidateKeys = new Set();
+    this._detail = undefined;
+    this._inventory = undefined;
+    this._inventoryQuery = "";
+    this._inventorySourceId = "";
+    this._knowledgeFormOpen = false;
+    this._editingKnowledgeId = undefined;
+    this._editingKnowledgeRevision = undefined;
+    this._knowledgeForm = { ...EMPTY_KNOWLEDGE_FORM };
+  }
 
   override updated(changed: Map<string, unknown>): void {
-    if (
-      (changed.has("profileId") || changed.has("active")) &&
-      this.active &&
-      this.profileId &&
-      this.profileId !== this.#loadedProfileId
-    ) {
-      void this.#reloadAll();
-    }
     if (changed.has("profileId") && !this.profileId) {
       this.#reset();
+      return;
     }
-    if (changed.has("assignments") && !this._extractSiteRootKey && this.assignments[0]?.siteRootKey) {
+
+    const scopeChanged =
+      changed.has("profileId") ||
+      changed.has("active") ||
+      changed.has("lockScope") ||
+      changed.has("preferredSiteRootKey") ||
+      changed.has("preferredCulture");
+
+    if (scopeChanged && this.active && this.profileId) {
+      const key = this.#scopeKey();
+      if (key !== this.#loadedKey) {
+        this.#clearScopeDependentUi();
+        this.#applyPreferredExtractScope();
+        void this.#reloadAll();
+      } else {
+        this.#applyPreferredExtractScope();
+      }
+    }
+
+    if (
+      !this.lockScope &&
+      changed.has("assignments") &&
+      !this._extractSiteRootKey &&
+      this.assignments[0]?.siteRootKey
+    ) {
       this._extractSiteRootKey = this.assignments[0].siteRootKey;
     }
   }
@@ -115,6 +187,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   override disconnectedCallback(): void {
     this.#loadAbort?.abort();
     this.#pollAbort?.abort();
+    this.#gate.abort();
     super.disconnectedCallback();
   }
 
@@ -137,15 +210,18 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   #reset(): void {
     this.#loadAbort?.abort();
     this.#pollAbort?.abort();
-    this.#loadedProfileId = "";
+    this.#gate.abort();
+    this.#loadedKey = "";
     this._sources = [];
     this._sourcesLoadFailed = false;
     this._knowledgeForm = { ...EMPTY_KNOWLEDGE_FORM };
     this._knowledgeFormOpen = false;
     this._editingKnowledgeId = undefined;
     this._editingKnowledgeRevision = undefined;
-    this._extractSiteRootKey = this.assignments[0]?.siteRootKey ?? "";
-    this._extractCulture = "";
+    this._extractSiteRootKey = this.lockScope
+      ? this.preferredSiteRootKey.trim()
+      : (this.assignments[0]?.siteRootKey ?? "");
+    this._extractCulture = this.lockScope ? this.preferredCulture.trim() : "";
     this._extractContentKeys = [];
     this._includeDescendants = true;
     this._discover = undefined;
@@ -162,27 +238,39 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
 
   async #reloadAll(): Promise<void> {
     if (!this.profileId) return;
+    if (this.lockScope && !this.preferredSiteRootKey.trim()) {
+      this.#clearScopeDependentUi();
+      this._sources = [];
+      this._inventory = { items: [], total: 0, skip: 0, take: 50 };
+      this.#loadedKey = this.#scopeKey();
+      this._loading = false;
+      return;
+    }
+
     this.#loadAbort?.abort();
     const abort = new AbortController();
     this.#loadAbort = abort;
+    const req = this.#gate.begin(abort.signal);
     this._loading = true;
     this._sourcesLoadFailed = false;
     this._discover = undefined;
     this._preflight = undefined;
     this._detail = undefined;
     try {
-      await Promise.all([this.#loadSources(abort.signal), this.#loadInventory(abort.signal)]);
-      if (!abort.signal.aborted) this.#loadedProfileId = this.profileId;
+      await Promise.all([this.#loadSources(req.signal), this.#loadInventory(req.signal)]);
+      if (req.isCurrent()) this.#loadedKey = this.#scopeKey();
     } finally {
-      if (!abort.signal.aborted) this._loading = false;
+      if (req.isCurrent()) this._loading = false;
     }
   }
 
   async #loadSources(signal?: AbortSignal): Promise<void> {
     if (!this.profileId) return;
     try {
-      this._sources = await fetchKnowledgeSources(this.profileId, () => this.#authConfig(), signal);
-      if (!signal?.aborted) await this.#refreshEntityLabels(signal);
+      const sources = await fetchKnowledgeSources(this.profileId, () => this.#authConfig(), signal);
+      if (signal?.aborted) return;
+      this._sources = sources;
+      await this.#refreshEntityLabels(signal);
     } catch (e) {
       if (signal?.aborted) return;
       this._sources = [];
@@ -197,7 +285,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     if (!this.profileId) return;
     this._inventoryLoading = true;
     try {
-      this._inventory = await fetchKnowledgeInventory(
+      const page = await fetchKnowledgeInventory(
         this.profileId,
         {
           skip: 0,
@@ -208,6 +296,19 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
         () => this.#authConfig(),
         signal,
       );
+      if (signal?.aborted) return;
+      if (this.lockScope) {
+        const allowed = new Set(this.#visibleSources().map((s) => s.id));
+        const items = filterKnowledgeInventoryForStudioScope(
+          page.items,
+          this.preferredSiteRootKey,
+          this.preferredCulture,
+          allowed,
+        );
+        this._inventory = { ...page, items, total: items.length };
+      } else {
+        this._inventory = page;
+      }
     } catch (e) {
       if (signal?.aborted) return;
       this._inventory = { items: [], total: 0, skip: 0, take: 50 };
@@ -485,17 +586,24 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   }
 
   async #openSourceDetail(source: KnowledgeSourceView): Promise<void> {
+    if (this.lockScope && !this.#visibleSources().some((s) => s.id === source.id)) {
+      return;
+    }
     this._detailLoading = true;
     this._detail = undefined;
     this._inventorySourceId = source.id;
+    const req = this.#gate.begin();
     try {
-      this._detail = await fetchKnowledgeSourceDetail(source.id, () => this.#authConfig());
-      await this.#loadInventory();
-      await this.#refreshEntityLabels();
+      this._detail = await fetchKnowledgeSourceDetail(source.id, () => this.#authConfig(), req.signal);
+      if (!req.isCurrent()) return;
+      await this.#loadInventory(req.signal);
+      if (!req.isCurrent()) return;
+      await this.#refreshEntityLabels(req.signal);
     } catch (e) {
+      if (req.signal.aborted) return;
       this.#handleMutateError(e);
     } finally {
-      this._detailLoading = false;
+      if (req.isCurrent()) this._detailLoading = false;
     }
   }
 
@@ -539,11 +647,17 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   #startKnowledgeRegister(kind: "Manual" | "ContentNode"): void {
     this._editingKnowledgeId = undefined;
     this._editingKnowledgeRevision = undefined;
+    const site =
+      (this.lockScope ? this.preferredSiteRootKey.trim() : "") ||
+      this._extractSiteRootKey ||
+      this.assignments[0]?.siteRootKey ||
+      "";
+    const culture = this.lockScope ? this.preferredCulture.trim() : this._extractCulture;
     this._knowledgeForm = {
       ...EMPTY_KNOWLEDGE_FORM,
       sourceKind: kind,
-      siteRootKey: this._extractSiteRootKey || this.assignments[0]?.siteRootKey || "",
-      culture: this._extractCulture,
+      siteRootKey: site,
+      culture,
     };
     this._knowledgeFormOpen = true;
   }
@@ -621,6 +735,10 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   }
 
   async #pickExtractSiteRoot(): Promise<void> {
+    if (this.lockScope) {
+      this.#applyPreferredExtractScope();
+      return;
+    }
     const keys = await this.#pickDocumentKey(false);
     const key = keys?.[0];
     if (!key) return;
@@ -637,6 +755,11 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   }
 
   async #pickFormSiteRoot(): Promise<void> {
+    if (this.lockScope) {
+      const site = this.preferredSiteRootKey.trim();
+      if (site) this._knowledgeForm = { ...this._knowledgeForm, siteRootKey: site };
+      return;
+    }
     const keys = await this.#pickDocumentKey(false);
     const key = keys?.[0];
     if (!key) return;
@@ -658,10 +781,18 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
 
     switch (type) {
       case "umbfy-bi-knowledge-extract-site-change":
+        if (this.lockScope) {
+          this.#applyPreferredExtractScope();
+          break;
+        }
         this._extractSiteRootKey = String(detail?.siteRootKey ?? "");
         void this.#refreshEntityLabels();
         break;
       case "umbfy-bi-knowledge-extract-culture-change":
+        if (this.lockScope) {
+          this._extractCulture = this.preferredCulture.trim();
+          break;
+        }
         this._extractCulture = String(detail?.culture ?? "");
         break;
       case "umbfy-bi-knowledge-include-descendants-change":
@@ -709,9 +840,16 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
       case "umbfy-bi-knowledge-delete-source":
         void this.#deleteKnowledge(detail?.source as KnowledgeSourceView);
         break;
-      case "umbfy-bi-knowledge-form-change":
-        this._knowledgeForm = { ...this._knowledgeForm, ...(detail?.patch as Partial<KnowledgeFormState>) };
+      case "umbfy-bi-knowledge-form-change": {
+        const patch = { ...(detail?.patch as Partial<KnowledgeFormState>) };
+        if (this.lockScope) {
+          const site = this.preferredSiteRootKey.trim();
+          if (site) patch.siteRootKey = site;
+          patch.culture = this.preferredCulture.trim();
+        }
+        this._knowledgeForm = { ...this._knowledgeForm, ...patch };
         break;
+      }
       case "umbfy-bi-knowledge-save":
         void this.#saveKnowledge();
         break;
@@ -727,14 +865,18 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
       case "umbfy-bi-knowledge-inventory-query-change":
         this._inventoryQuery = String(detail?.query ?? "");
         break;
-      case "umbfy-bi-knowledge-inventory-reload":
-        void this.#loadInventory();
+      case "umbfy-bi-knowledge-inventory-reload": {
+        const req = this.#gate.begin();
+        void this.#loadInventory(req.signal);
         break;
-      case "umbfy-bi-knowledge-inventory-clear-filter":
+      }
+      case "umbfy-bi-knowledge-inventory-clear-filter": {
         this._inventorySourceId = "";
         this._detail = undefined;
-        void this.#loadInventory();
+        const req = this.#gate.begin();
+        void this.#loadInventory(req.signal);
         break;
+      }
       default:
         break;
     }
@@ -756,6 +898,8 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
 
     const jobActive = this._job ? isActiveKnowledgeJobState(this._job.state) || this._jobPolling : false;
     const childEvents = this.#onChildEvent.bind(this);
+    const visibleSources = this.#visibleSources();
+    const scopedAssignments = this.#scopedAssignments();
 
     return html`
       <div @umbfy-bi-knowledge-extract-site-change=${childEvents} @umbfy-bi-knowledge-extract-culture-change=${childEvents}
@@ -779,7 +923,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
           .jobActive=${jobActive}
           .jobPolling=${this._jobPolling}
           .documentPickerAvailable=${this.documentPickerAvailable}
-          .assignments=${this.assignments}
+          .assignments=${scopedAssignments}
           .languages=${this.languages}
           .extractSiteRootKey=${this._extractSiteRootKey}
           .extractCulture=${this._extractCulture}
@@ -790,11 +934,11 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
           .job=${this._job}
           .selectedCandidateKeys=${[...this._selectedCandidateKeys]}
           .documentLabels=${this._documentLabels}
-          .coverageSources=${this._sources}
+          .coverageSources=${visibleSources}
         ></umbfy-content-studio-bi-knowledge-extraction-panel>
 
         <umbfy-content-studio-bi-knowledge-source-selection
-          .sources=${this._sources}
+          .sources=${visibleSources}
           .canManage=${this.canManage}
           .readonly=${this.readonly}
           .busy=${this._busy}
@@ -804,6 +948,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
           .documentPickerAvailable=${this.documentPickerAvailable}
           .languages=${this.languages}
           .documentLabels=${this._documentLabels}
+          .distinguishSharedScope=${this.lockScope}
         ></umbfy-content-studio-bi-knowledge-source-selection>
 
         <umbfy-content-studio-bi-knowledge-inventory

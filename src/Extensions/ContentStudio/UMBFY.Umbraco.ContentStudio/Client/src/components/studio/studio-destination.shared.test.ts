@@ -5,7 +5,9 @@ import {
   documentAiStudioHref,
   documentHealthHref,
   documentWorkspaceViewHref,
+  filterKnowledgeInventoryForStudioScope,
   filterKnowledgeSourcesForStudioScope,
+  isSharedProfileKnowledgeSource,
   isWebsiteSharedKnowledgeSource,
   resolveDocumentWorkspaceVariant,
 } from "./studio-destination.shared.js";
@@ -141,6 +143,32 @@ describe("DestinationRequestGate", () => {
     expect(first.isCurrent()).toBe(false);
   });
 
+  it("protects search, filter, pagination and retry from out-of-order completions", async () => {
+    const gate = new DestinationRequestGate();
+    const applied: Array<{ kind: string; page: number }> = [];
+
+    const search = gate.begin();
+    const searchPending = delay(50, { kind: "search", page: 0 }, search.signal).then((value) => {
+      if (search.isCurrent()) applied.push(value);
+    });
+
+    const page2 = gate.begin();
+    const pagePending = delay(30, { kind: "pagination", page: 2 }, page2.signal).then((value) => {
+      if (page2.isCurrent()) applied.push(value);
+    });
+
+    const retry = gate.begin();
+    const retryPending = delay(5, { kind: "retry", page: 2 }, retry.signal).then((value) => {
+      if (retry.isCurrent()) applied.push(value);
+    });
+
+    await Promise.allSettled([searchPending, pagePending, retryPending]);
+    expect(applied).toEqual([{ kind: "retry", page: 2 }]);
+    expect(retry.isCurrent()).toBe(true);
+    expect(search.isCurrent()).toBe(false);
+    expect(page2.isCurrent()).toBe(false);
+  });
+
   it("aborts when the shared Studio scope signal aborts", async () => {
     const scope = new AbortController();
     const gate = new DestinationRequestGate();
@@ -156,30 +184,78 @@ describe("filterKnowledgeSourcesForStudioScope", () => {
   const rows = [
     source({ id: "s1", siteRootKey: "site-a", culture: "en-US", displayLabel: "A EN" }),
     source({ id: "s2", siteRootKey: "site-a", culture: "ar-SA", displayLabel: "A AR" }),
-    source({ id: "s3", siteRootKey: "site-a", culture: "", displayLabel: "A shared" }),
+    source({ id: "s3", siteRootKey: "site-a", culture: "", displayLabel: "A website-shared" }),
     source({ id: "s4", siteRootKey: "site-b", culture: "en-US", displayLabel: "B EN" }),
+    source({ id: "s5", siteRootKey: "", culture: "", displayLabel: "Profile shared" }),
+    source({ id: "s6", siteRootKey: "", culture: "en-US", displayLabel: "Profile EN" }),
   ];
 
-  it("keeps only the selected website and culture (plus website-shared)", () => {
+  it("keeps selected website + culture, website-shared, and profile-shared rows", () => {
     expect(filterKnowledgeSourcesForStudioScope(rows, "site-a", "en-US").map((s) => s.id)).toEqual([
       "s1",
       "s3",
+      "s5",
+      "s6",
     ]);
     expect(filterKnowledgeSourcesForStudioScope(rows, "site-a", "ar-SA").map((s) => s.id)).toEqual([
       "s2",
       "s3",
+      "s5",
     ]);
   });
 
   it("never leaks another website for a shared business profile", () => {
-    expect(filterKnowledgeSourcesForStudioScope(rows, "site-b", "en-US").map((s) => s.id)).toEqual(["s4"]);
+    expect(filterKnowledgeSourcesForStudioScope(rows, "site-b", "en-US").map((s) => s.id)).toEqual([
+      "s4",
+      "s5",
+      "s6",
+    ]);
     expect(filterKnowledgeSourcesForStudioScope(rows, "site-b", "en-US").some((s) => s.siteRootKey === "site-a")).toBe(
       false,
     );
   });
 
-  it("marks empty-culture sources as website-shared", () => {
+  it("distinguishes profile-shared from website-shared knowledge", () => {
     expect(isWebsiteSharedKnowledgeSource(rows[2]!)).toBe(true);
+    expect(isSharedProfileKnowledgeSource(rows[2]!)).toBe(false);
+    expect(isWebsiteSharedKnowledgeSource(rows[4]!)).toBe(false);
+    expect(isSharedProfileKnowledgeSource(rows[4]!)).toBe(true);
     expect(isWebsiteSharedKnowledgeSource(rows[0]!)).toBe(false);
+  });
+
+  it("filters inventory items to the selected site/culture and allowed sources", () => {
+    const items = [
+      { id: "i1", sourceId: "s1", siteRootKey: "site-a", culture: "en-US" },
+      { id: "i2", sourceId: "s4", siteRootKey: "site-b", culture: "en-US" },
+      { id: "i3", sourceId: "s5", siteRootKey: "", culture: "" },
+      { id: "i4", sourceId: "s2", siteRootKey: "site-a", culture: "ar-SA" },
+    ];
+    const allowed = new Set(["s1", "s3", "s5", "s6"]);
+    expect(
+      filterKnowledgeInventoryForStudioScope(items, "site-a", "en-US", allowed).map((i) => i.id),
+    ).toEqual(["i1", "i3"]);
+  });
+
+  it("fails closed when website discovery is missing (no silent unscoped inventory)", () => {
+    expect(filterKnowledgeSourcesForStudioScope(rows, "", "en-US")).toEqual([]);
+    expect(filterKnowledgeInventoryForStudioScope([{ id: "i1", siteRootKey: "site-a", culture: "en-US" }], "", "en-US")).toEqual(
+      [],
+    );
+  });
+});
+
+describe("website and culture switching scope keys", () => {
+  it("changes when website or culture changes so destinations abandon stale UI", async () => {
+    const { studioScopeKey } = await import("./studio-destination.shared.js");
+    const base = {
+      generation: 1,
+      selectedSiteRootKey: "site-a",
+      selectedCulture: "en-US",
+    };
+    expect(studioScopeKey(base as never)).toBe("1|site-a|en-US");
+    expect(studioScopeKey({ ...base, selectedSiteRootKey: "site-b" } as never)).toBe("1|site-b|en-US");
+    expect(studioScopeKey({ ...base, selectedCulture: "ar-SA" } as never)).toBe("1|site-a|ar-SA");
+    expect(studioScopeKey({ ...base, generation: 2 } as never)).toBe("2|site-a|en-US");
+    expect(studioScopeKey(undefined)).toBe("");
   });
 });
