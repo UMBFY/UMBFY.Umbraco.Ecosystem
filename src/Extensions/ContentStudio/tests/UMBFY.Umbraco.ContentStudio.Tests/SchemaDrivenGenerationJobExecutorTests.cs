@@ -198,14 +198,15 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
             };
             Jobs.SeedRunning(Job);
 
+            var profiles = new InMemoryBusinessProfileStore();
             Executor = new SchemaDrivenGenerationJobExecutor(
                 new StubContentReader(content),
                 new StubPlanBuilder(content, excluded),
                 new GenerationContextAssembler(new StubMappings()),
                 new NullContextIntelligenceAssembler(),
-                BusinessDiscoveryGuardFactory.Create(new InMemoryBusinessProfileStore(), new FakeAccessService()),
-                new InMemoryBusinessProfileStore(),
-                new InMemoryKnowledgeExtractionStore(),
+                BusinessDiscoveryGuardFactory.Create(profiles, new FakeAccessService()),
+                profiles,
+                new InMemoryKnowledgeExtractionStore(profiles),
                 new FakeKnowledgeExtractionUserResolver(),
                 registry,
                 new StubConnections(),

@@ -1,6 +1,6 @@
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
-using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
+using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
@@ -48,6 +48,8 @@ public sealed class ContextIntelligenceTests
     {
         var profiles = new InMemoryBusinessProfileStore();
         Guid profileId = Guid.NewGuid();
+        Guid siteRootKey = Guid.NewGuid();
+        DateTime now = DateTime.UtcNow;
         await profiles.InsertProfileAsync(new BusinessProfileDto
         {
             Id = profileId,
@@ -56,14 +58,14 @@ public sealed class ContextIntelligenceTests
             BusinessDocumentJson = "{}",
             BrandDocumentJson = "{}",
             Revision = 1,
-            CreatedUtc = DateTime.UtcNow,
+            CreatedUtc = now,
             CreatedBy = Guid.Empty,
-            UpdatedUtc = DateTime.UtcNow,
+            UpdatedUtc = now,
             UpdatedBy = Guid.Empty,
         }, new BusinessAuditDto
         {
             Id = Guid.NewGuid(),
-            OccurredUtc = DateTime.UtcNow,
+            OccurredUtc = now,
             ActorKey = Guid.Empty,
             Action = BusinessAuditAction.ProfileCreate,
             EntityKind = BusinessAuditEntityKind.Profile,
@@ -71,12 +73,37 @@ public sealed class ContextIntelligenceTests
             ProfileId = profileId,
             Detail = "test",
         });
+        await profiles.UpsertAssignmentAsync(
+            new BusinessSiteAssignmentDto
+            {
+                Id = Guid.NewGuid(),
+                ProfileId = profileId,
+                SiteRootKey = siteRootKey,
+                Revision = 1,
+                CreatedUtc = now,
+                CreatedBy = Guid.Empty,
+                UpdatedUtc = now,
+                UpdatedBy = Guid.Empty,
+            },
+            null,
+            null,
+            new BusinessAuditDto
+            {
+                Id = Guid.NewGuid(),
+                OccurredUtc = now,
+                ActorKey = Guid.Empty,
+                Action = BusinessAuditAction.AssignmentSet,
+                EntityKind = BusinessAuditEntityKind.Assignment,
+                EntityId = profileId,
+                ProfileId = profileId,
+                Detail = "assign",
+            });
 
         var context = new ContextIntelligenceJobContext
         {
             ProfileId = profileId,
             ProfileRevision = 1,
-            SiteRootKey = Guid.NewGuid(),
+            SiteRootKey = siteRootKey,
         };
 
         Assert.True(await ContextIntelligenceFreshness.IsFreshAsync(context, profiles, null));
@@ -123,7 +150,9 @@ public sealed class ContextIntelligenceTests
                     PropertyAlias = "heading",
                     PropertyTypeKey = Guid.NewGuid(),
                     EditorKind = PropertyEditorKind.ShortText,
+                    PropertyEditorAlias = "Umbraco.TextBox",
                     BindingFingerprint = "bf",
+                    Mandatory = true,
                     CurrentValue = "Old",
                 },
             ],
