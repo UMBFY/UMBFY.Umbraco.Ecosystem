@@ -43,6 +43,10 @@ describe("Content Studio English localization", () => {
         .flatMap((name) => termsUsedIn(`components/discovery/${name}`)),
       ...termsUsedIn("components/health-terms.ts"),
       ...termsUsedIn("manifests.ts"),
+      ...termsUsedIn("ui/content-studio-studio-toolbar.element.ts"),
+      ...termsUsedIn("ui/umbfy-content-studio-section-main-views.element.ts"),
+      ...termsUsedIn("components/studio/content-studio-studio-overview.element.ts"),
+      ...termsUsedIn("components/studio/content-studio-legacy-redirect.element.ts"),
     ];
     expect(used.length).toBeGreaterThan(0);
     for (const key of used) {

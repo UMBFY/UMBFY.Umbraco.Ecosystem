@@ -1,6 +1,6 @@
 # Content Studio — M3.10.1 validation evidence
 
-> Captured **2026-12-05 20:16 IST (Asia/Calcutta)** on `feature/content-studio-m3-10-1-unified-studio-3f00`
+> Captured **2026-12-05 20:26 IST (Asia/Calcutta)** on `feature/content-studio-m3-10-1-unified-studio-3f00`
 > against disposable Umbraco **18** pilot host (`CONTENT_STUDIO_PILOT_FAKE_AI=1`). **No** calls to `api.openai.com`.
 > Package **0.3.21** / schema **13**. Baseline merge `0007cfb219dc8ffe314aac8a9d6f5c9297e49f7b`.
 
@@ -20,51 +20,47 @@ Statuses: **PASS**, **FAIL**, **BLOCKED**, **NOT RUN**.
 | Check | Result | Detail |
 | --- | --- | --- |
 | Client build (`@umbfy/umbraco-content-studio`) | **PASS** | tsc + vite |
-| Vitest | **PASS** | **94** passed |
-| ContentStudio.Tests (Umbraco 18) | **PASS** | **669** passed → `/tmp/cs-m310-tests/cs18-m310.trx` |
-| ContentStudio.Tests (`UmbracoChannel=17`) | **PASS** | **669** passed → `/tmp/cs-m310-tests/cs17-m310-channel.trx` |
-| ContentStudio.Umbraco17.Tests | **PASS** | **3** passed |
-| Architecture tests | **PASS** | **71** passed → `/tmp/cs-m310-tests/arch-m310.trx` |
-| NuGet pack ContentStudio 0.3.21 | **PASS** | `artifacts/packages/ContentStudio/…0.3.21.nupkg` |
-| `Validate-Package.ps1 -Name ContentStudio -Version 0.3.21` | **PASS** | after Hub/Shared range rewrite |
-| AI.OpenAI.Tests | **NOT RUN** | unchanged provider surface this PR |
-| SQL Server runtime | **BLOCKED** | Docker permission denied on agent VM |
-| Multi-node runtime | **NOT RUN** | owner harness |
-| Real OpenAI | **NOT RUN** | out of scope / no key |
+| Vitest | **PASS** | **108** passed (see §E for 97→94→108 explanation) |
+| ContentStudio.Tests (Umbraco 18) | **PASS** | **669** → `/tmp/cs-m310-fix-tests/cs18-m310-fix.trx` |
+| ContentStudio.Tests (`UmbracoChannel=17`) | **PASS** | **669** → `/tmp/cs-m310-fix-tests/cs17-m310-fix.trx` |
+| Architecture tests | **PASS** | **71** → `/tmp/cs-m310-fix-tests/arch-m310-fix.trx` |
+| NuGet pack + `Validate-Package.ps1` 0.3.21 | **PASS** | Hub/Shared ranges rewritten |
+| SQL Server / multi-node / real OpenAI | **BLOCKED** / **NOT RUN** | unchanged |
 
-## B. Signed-in Playwright (admin)
+## B. Signed-in Playwright (admin + restricted editor)
 
-Spec: `tests/ci/ui/specs/content-studio-unified-studio.spec.ts` — **3 passed**.
+Specs: `content-studio-unified-studio.spec.ts` + `content-studio-unified-studio-corrections.spec.ts` — **7 passed**.
 
 | Scenario | Result | Evidence |
 | --- | --- | --- |
-| Section visibility + grouped nav | **PASS** | `01-studio-overview-light.png` |
-| Overview foundation (real APIs) | **PASS** | `02-studio-website-selected.png` |
-| Website selection (human-readable names) | **PASS** | `02` / `03` (UMBFY Pilot / Harbour Hotel Pilot — not GUID stubs) |
-| Culture selection | **PASS** | `03-studio-culture-selected.png` |
-| Deep links | **PASS** | `04` AI Workspace, `07` Settings, `08` Business |
-| Browser back / forward / refresh | **PASS** | `05` → back → forward → `06` |
-| Light / dark theme | **PASS** | `01` light, `09` dark |
-| Legacy Content dashboard → Studio redirect | **PASS** | `10-legacy-dashboard-redirect.png` |
-| Document AI Studio workspace view | **PASS** | `11-document-ai-studio.png` |
-| Document Health & SEO workspace view | **PASS** | `12-document-health-seo.png` |
+| Section + grouped nav + overview | **PASS** | `01`–`09` |
+| Multi-website human-readable labels | **PASS** | `20-multi-website-toolbar.png` |
+| Unassigned / non-profile website when present | **PASS** | `21-unassigned-website-overview.png` (when matching root exists) |
+| Rapid website/culture changes settle | **PASS** | `22-rapid-site-culture-settle.png` |
+| Admin legacy dashboard → Studio redirect | **PASS** | `10`, `23` |
+| Document AI Studio + Health after Studio nav | **PASS** | `11`–`12`, `24`–`25` |
+| Editor **without** Studio section: direct route denied | **PASS** | `26-editor-unauthorized-studio-route.png` |
+| Editor **without** Studio section: legacy dashboard compat | **PASS** | `27-editor-legacy-compat-dashboard.png` |
+| Editor **granted** Studio section: Studio opens, scoped site | **PASS** | `28-editor-granted-studio-overview.png` |
+| Fresh install without business profiles | **PASS** (unit + API) | Vitest merge/fresh-install cases; runtime DB is populated — empty-profile roots still selectable |
 
-## C. Restricted editor
+## C. Frontend test count explanation (97 → 94 → 108)
 
-| Scenario | Result | Evidence |
-| --- | --- | --- |
-| `editor@local.test` cannot open Studio section | **PASS** | Section absent (`sectionElement=0`); `13-restricted-editor-studio.png` |
-| Capability elevation solely via section | **PASS** | Administrators auto-grant only; restricted group unchanged |
+On the first M3.10.1 commit, `manifests.test.ts` consolidated several baseline assertions into fewer `it()` blocks (section/workspace/dashboard export and section-condition cases). That reduced Vitest from the prior **~97** assertions/tests shape to **94**.
 
-## D. Implemented vs deferred
+This correction PR:
+
+- Restored discrete coverage for legacy dashboard section conditions, element default/`element` exports (dashboard, mappings, workspace, AI Studio, BI), and proposal Apply-to-draft control.
+- Added website discovery, Studio merge/selection, and scope-registry lifecycle tests.
+
+Current Vitest: **108** passed across **21** files. No API contract or workspace permission test files were removed.
+
+## D. Correction checklist
 
 | Item | Status |
 | --- | --- |
-| Dedicated Content Studio section + shell | **Implemented** |
-| Grouped Workspace / Intelligence / Management nav | **Implemented** |
-| Shared Studio context | **Implemented** |
-| Overview foundation | **Implemented** |
-| Legacy dashboard migration bridge | **Implemented** |
-| Document contextual views retained | **Implemented** |
-| Purpose-built destination screens | **Deferred** (view hosts reuse existing components) |
-| Operational ChatGPT login / extra providers / M4 | **Excluded** |
+| Website discovery independent of BI | **Implemented** (`tree/document/root` + profile enrichment) |
+| Permission-aware legacy bridge | **Implemented** |
+| Refresh vs scope cancellation | **Implemented** (`StudioScopeRegistry`) |
+| Failed vs empty website/culture states | **Implemented** |
+| Package version / schema | **0.3.21** / **13** unchanged |

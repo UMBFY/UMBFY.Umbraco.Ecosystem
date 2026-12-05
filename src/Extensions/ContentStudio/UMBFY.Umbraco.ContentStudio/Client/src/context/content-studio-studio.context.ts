@@ -17,11 +17,11 @@ import {
   type BusinessProfileCapabilitiesView,
   type BusinessProfileView,
 } from "../api/content-studio-business-profiles.api.js";
-import { resolveDocumentLabels } from "../api/content-studio-entity-labels.js";
 import {
-  fetchContentStudioLanguages,
+  fetchContentStudioLanguagesResult,
   type ContentStudioLanguage,
 } from "../api/content-studio-languages.js";
+import { fetchAuthorizedWebsiteRoots } from "../api/content-studio-websites.api.js";
 import {
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
@@ -39,6 +39,10 @@ export type StudioWebsiteOption = {
 export type StudioSnapshot = {
   loading: boolean;
   errorKind?: ContentStudioRequestErrorKind;
+  /** True when website-root discovery failed (distinct from an empty install). */
+  websitesFailed: boolean;
+  /** True when language listing failed (distinct from no languages configured). */
+  culturesFailed: boolean;
   websites: StudioWebsiteOption[];
   cultures: ContentStudioLanguage[];
   selectedSiteRootKey?: string;
@@ -48,6 +52,7 @@ export type StudioSnapshot = {
   capabilities: BusinessProfileCapabilitiesView;
   aiConnections: AiConnectionView[];
   aiReady: boolean;
+  /** Bumped on website/culture change so scoped consumers abandon stale work. */
   generation: number;
 };
 
@@ -81,13 +86,20 @@ function writeStored(key: string, value: string | undefined): void {
 }
 
 /**
- * Shared Studio shell context. Client state is never a substitute for backend authorization;
- * website/culture changes bump <c>generation</c> so outstanding requests can be abandoned.
+ * Shared Studio shell context. Client state is never a substitute for backend authorization.
+ *
+ * Refresh cancellation and scope cancellation are separate:
+ * - refresh() aborts only its own in-flight bootstrap work
+ * - createScopeSignal() aborts only when website/culture generation changes
+ * Components sharing a generation must not cancel each other.
  */
 export class ContentStudioStudioContext extends UmbContextBase {
-  #abort?: AbortController;
+  #refreshAbort?: AbortController;
+  #scopes = new StudioScopeRegistry();
   #state = new UmbObjectState<StudioSnapshot>({
     loading: true,
+    websitesFailed: false,
+    culturesFailed: false,
     websites: [],
     cultures: [],
     capabilities: emptyCapabilities(),
@@ -107,15 +119,21 @@ export class ContentStudioStudioContext extends UmbContextBase {
   }
 
   async refresh(): Promise<void> {
-    this.#abort?.abort();
+    this.#refreshAbort?.abort();
     const abort = new AbortController();
-    this.#abort = abort;
+    this.#refreshAbort = abort;
+    const generationAtStart = this.#state.getValue().generation;
 
     this.#state.update({ loading: true, errorKind: undefined });
 
     try {
       const auth = await this.getContext(UMB_AUTH_CONTEXT);
-      if (!auth || abort.signal.aborted) return;
+      if (!auth || abort.signal.aborted) {
+        if (!abort.signal.aborted && this.#state.getValue().generation === generationAtStart) {
+          this.#state.update({ loading: false, errorKind: "failed" });
+        }
+        return;
+      }
 
       const getConfig = async (): Promise<ContentStudioAuthConfig> => {
         const config = auth.getOpenApiConfiguration();
@@ -126,32 +144,33 @@ export class ContentStudioStudioContext extends UmbContextBase {
         };
       };
 
-      const [profiles, capabilities, connections, languages] = await Promise.all([
-        fetchBusinessProfiles(getConfig, abort.signal).catch(() => [] as BusinessProfileView[]),
-        fetchBusinessProfileCapabilities(getConfig, abort.signal).catch(() => emptyCapabilities()),
-        fetchAiConnections(getConfig, abort.signal).catch(() => [] as AiConnectionView[]),
-        fetchContentStudioLanguages(getConfig, abort.signal).catch(() => [] as ContentStudioLanguage[]),
-      ]);
+      const [rootsResult, profilesResult, capabilities, connections, languagesResult] =
+        await Promise.all([
+          fetchAuthorizedWebsiteRoots(getConfig, abort.signal),
+          fetchBusinessProfiles(getConfig, abort.signal)
+            .then((rows) => ({ failed: false as const, rows }))
+            .catch(() => ({ failed: true as const, rows: [] as BusinessProfileView[] })),
+          fetchBusinessProfileCapabilities(getConfig, abort.signal).catch(() => emptyCapabilities()),
+          fetchAiConnections(getConfig, abort.signal).catch(() => [] as AiConnectionView[]),
+          fetchContentStudioLanguagesResult(getConfig, abort.signal),
+        ]);
 
-      if (abort.signal.aborted) return;
+      if (abort.signal.aborted || this.#state.getValue().generation !== generationAtStart) return;
 
-      const websites = await this.#buildWebsites(profiles, getConfig, abort.signal);
-      if (abort.signal.aborted) return;
+      const profiles = profilesResult.rows;
+      const websites = this.#mergeWebsitesWithProfiles(rootsResult.websites, profiles);
+      const languages = languagesResult.languages;
 
       const preferredSite = readStored(CONTENT_STUDIO_STORAGE_SITE_KEY);
       const preferredCulture = readStored(CONTENT_STUDIO_STORAGE_CULTURE_KEY);
-      const selectedSiteRootKey =
-        (preferredSite && websites.some((w) => w.key === preferredSite) ? preferredSite : undefined) ??
-        websites[0]?.key;
-      const cultureCodes = languages.map((l) => l.isoCode);
-      const selectedCulture =
-        (preferredCulture && cultureCodes.includes(preferredCulture) ? preferredCulture : undefined) ??
-        languages.find((l) => l.isDefault)?.isoCode ??
-        languages[0]?.isoCode;
+      const selectedSiteRootKey = pickAuthorizedKey(websites, preferredSite);
+      const selectedCulture = pickAuthorizedCulture(languages, preferredCulture);
 
       const selectedWebsite = websites.find((w) => w.key === selectedSiteRootKey);
-      const assignedProfile = profiles.find((p) =>
-        p.assignments?.some((a) => a.siteRootKey === selectedSiteRootKey),
+      const assignedProfile = profiles.find(
+        (p) =>
+          p.status !== "Archived" &&
+          p.assignments?.some((a) => a.siteRootKey === selectedSiteRootKey),
       );
       const enabledConnections = connections.filter((c) => c.enabled && c.providerInstalled);
       const aiReady = enabledConnections.length > 0;
@@ -162,6 +181,8 @@ export class ContentStudioStudioContext extends UmbContextBase {
       this.#state.update({
         loading: false,
         errorKind: undefined,
+        websitesFailed: rootsResult.failed,
+        culturesFailed: languagesResult.failed, // empty languages + failed=false means genuinely none
         websites,
         cultures: languages,
         selectedSiteRootKey,
@@ -173,95 +194,159 @@ export class ContentStudioStudioContext extends UmbContextBase {
         aiReady,
       });
     } catch (error) {
-      if (abort.signal.aborted) return;
+      if (abort.signal.aborted || this.#state.getValue().generation !== generationAtStart) return;
       this.#state.update({
         loading: false,
         errorKind: requestErrorKind(error),
+        websitesFailed: true,
       });
     }
   }
 
   async selectWebsite(siteRootKey: string | undefined): Promise<void> {
     const current = this.#state.getValue();
-    if ((current.selectedSiteRootKey ?? "") === (siteRootKey ?? "")) return;
+    const normalized = siteRootKey?.trim() || undefined;
+    if ((current.selectedSiteRootKey ?? "") === (normalized ?? "")) return;
 
-    writeStored(CONTENT_STUDIO_STORAGE_SITE_KEY, siteRootKey);
-    const selectedWebsite = current.websites.find((w) => w.key === siteRootKey);
-    this.#state.update({
-      selectedSiteRootKey: siteRootKey,
-      selectedWebsite,
+    if (normalized && !current.websites.some((w) => w.key === normalized)) {
+      // Never select an unauthorized / unknown website from client input.
+      return;
+    }
+
+    writeStored(CONTENT_STUDIO_STORAGE_SITE_KEY, normalized);
+    this.#invalidateScope({
+      selectedSiteRootKey: normalized,
+      selectedWebsite: current.websites.find((w) => w.key === normalized),
       assignedProfile: undefined,
-      generation: current.generation + 1,
     });
-    this.#abort?.abort();
     await this.refresh();
   }
 
   async selectCulture(culture: string | undefined): Promise<void> {
     const current = this.#state.getValue();
-    if ((current.selectedCulture ?? "") === (culture ?? "")) return;
+    const normalized = culture?.trim() || undefined;
+    if ((current.selectedCulture ?? "") === (normalized ?? "")) return;
 
-    writeStored(CONTENT_STUDIO_STORAGE_CULTURE_KEY, culture);
-    this.#state.update({
-      selectedCulture: culture,
-      generation: current.generation + 1,
+    if (normalized && !current.cultures.some((c) => c.isoCode === normalized)) {
+      return;
+    }
+
+    writeStored(CONTENT_STUDIO_STORAGE_CULTURE_KEY, normalized);
+    this.#invalidateScope({
+      selectedCulture: normalized,
     });
-    this.#abort?.abort();
   }
 
-  /** Create an AbortSignal tied to the current generation; aborts when site/culture changes. */
+  /**
+   * Create an AbortSignal for work scoped to the current website/culture generation.
+   * Does not cancel sibling scoped work or an in-flight refresh.
+   * Aborts when website/culture generation changes.
+   */
   createScopeSignal(): AbortSignal {
-    this.#abort?.abort();
-    const abort = new AbortController();
-    this.#abort = abort;
-    return abort.signal;
+    return this.#scopes.create();
+  }
+
+  /** Current generation — consumers compare before applying async results. */
+  getGeneration(): number {
+    return this.#state.getValue().generation;
   }
 
   override destroy(): void {
-    this.#abort?.abort();
+    this.#refreshAbort?.abort();
+    this.#scopes.abortAll();
     super.destroy();
   }
 
-  async #buildWebsites(
-    profiles: BusinessProfileView[],
-    getConfig: () => Promise<ContentStudioAuthConfig>,
-    signal: AbortSignal,
-  ): Promise<StudioWebsiteOption[]> {
-    const byKey = new Map<string, StudioWebsiteOption>();
-    for (const profile of profiles) {
-      if (profile.status === "Archived") continue;
-      for (const assignment of profile.assignments ?? []) {
-        const key = assignment.siteRootKey?.trim();
-        if (!key || byKey.has(key)) continue;
-        byKey.set(key, {
-          key,
-          // Prefer profile display name over raw GUID until document labels resolve.
-          name: profile.displayName?.trim() || key.slice(0, 8),
-          profileId: profile.id,
-          profileName: profile.displayName,
-        });
-      }
-    }
-
-    const keys = [...byKey.keys()];
-    if (keys.length === 0) return [];
-
-    const labels = await resolveDocumentLabels(keys, getConfig, signal).catch(
-      () => ({}) as Record<string, { name: string; path?: string }>,
-    );
-    return keys.map((key) => {
-      const base = byKey.get(key)!;
-      const label = labels[key];
-      const resolvedName = label?.name?.trim();
-      const looksLikeGuidStub = !resolvedName || /^[0-9a-f]{8}$/i.test(resolvedName);
-      return {
-        ...base,
-        name: looksLikeGuidStub
-          ? base.profileName?.trim() || base.name
-          : resolvedName,
-        path: label?.path,
-      };
+  #invalidateScope(partial: Partial<StudioSnapshot>): void {
+    this.#scopes.abortAll();
+    const current = this.#state.getValue();
+    this.#state.update({
+      ...partial,
+      generation: current.generation + 1,
     });
+  }
+
+  #mergeWebsitesWithProfiles(
+    roots: Array<{ key: string; name: string; path?: string }>,
+    profiles: BusinessProfileView[],
+  ): StudioWebsiteOption[] {
+    return mergeAuthorizedWebsitesWithProfiles(roots, profiles);
+  }
+}
+
+/** Pure helper — authorized roots only; profiles enrich, never invent websites. */
+export function mergeAuthorizedWebsitesWithProfiles(
+  roots: Array<{ key: string; name: string; path?: string }>,
+  profiles: BusinessProfileView[],
+): StudioWebsiteOption[] {
+  const assignmentBySite = new Map<string, { profileId: string; profileName: string }>();
+  for (const profile of profiles) {
+    if (profile.status === "Archived") continue;
+    for (const assignment of profile.assignments ?? []) {
+      const key = assignment.siteRootKey?.trim();
+      if (!key || assignmentBySite.has(key)) continue;
+      assignmentBySite.set(key, {
+        profileId: profile.id,
+        profileName: profile.displayName,
+      });
+    }
+  }
+
+  return roots.map((root) => {
+    const assignment = assignmentBySite.get(root.key);
+    return {
+      key: root.key,
+      name: root.name,
+      path: root.path,
+      profileId: assignment?.profileId,
+      profileName: assignment?.profileName,
+    };
+  });
+}
+
+/** Prefer stored selection when still authorized; otherwise first authorized option. */
+export function pickAuthorizedKey(
+  options: Array<{ key: string }>,
+  preferred?: string,
+): string | undefined {
+  if (preferred && options.some((o) => o.key === preferred)) return preferred;
+  return options[0]?.key;
+}
+
+export function pickAuthorizedCulture(
+  cultures: Array<{ isoCode: string; isDefault?: boolean }>,
+  preferred?: string,
+): string | undefined {
+  if (preferred && cultures.some((c) => c.isoCode === preferred)) return preferred;
+  return cultures.find((c) => c.isDefault)?.isoCode ?? cultures[0]?.isoCode;
+}
+
+/** Scope abort registry used by the Studio context (refresh stays independent). */
+export class StudioScopeRegistry {
+  #controllers = new Set<AbortController>();
+
+  create(): AbortSignal {
+    const abort = new AbortController();
+    this.#controllers.add(abort);
+    abort.signal.addEventListener(
+      "abort",
+      () => {
+        this.#controllers.delete(abort);
+      },
+      { once: true },
+    );
+    return abort.signal;
+  }
+
+  abortAll(): void {
+    for (const controller of this.#controllers) {
+      controller.abort();
+    }
+    this.#controllers.clear();
+  }
+
+  get size(): number {
+    return this.#controllers.size;
   }
 }
 

@@ -14,6 +14,7 @@ import {
 } from "../../constants.js";
 import {
   CONTENT_STUDIO_STUDIO_CONTEXT,
+  type ContentStudioStudioContext,
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import {
@@ -57,12 +58,14 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
   private _error?: ContentStudioRequestErrorKind;
 
   #loadKey = "";
-  #abort?: AbortController;
+  #studio?: ContentStudioStudioContext;
+  #generation = -1;
 
   constructor() {
     super();
     this.consumeContext(CONTENT_STUDIO_STUDIO_CONTEXT, (ctx) => {
       if (!ctx) return;
+      this.#studio = ctx;
       this.observe(ctx.snapshot, (snapshot) => {
         this._snapshot = snapshot;
         // Reload when site/culture/generation settle (not while the shell is still loading).
@@ -70,14 +73,10 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
         const key = `${snapshot.generation}|${snapshot.selectedSiteRootKey ?? ""}|${snapshot.selectedCulture ?? ""}`;
         if (key === this.#loadKey) return;
         this.#loadKey = key;
+        this.#generation = snapshot.generation;
         void this.#load();
       });
     });
-  }
-
-  override disconnectedCallback(): void {
-    this.#abort?.abort();
-    super.disconnectedCallback();
   }
 
   async #authConfig(): Promise<ContentStudioAuthConfig> {
@@ -92,22 +91,25 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
   }
 
   async #load(): Promise<void> {
-    this.#abort?.abort();
-    const abort = new AbortController();
-    this.#abort = abort;
+    const studio = this.#studio;
+    const signal = studio?.createScopeSignal();
+    const generation = this.#generation;
     this._loading = true;
     this._error = undefined;
+    this._overview = undefined;
+    this._knowledgeCount = undefined;
+    this._recentJobs = undefined;
 
     try {
       const getConfig = () => this.#authConfig();
       const snap = this._snapshot;
       const overview = await fetchContentStudioOverview(
         getConfig,
-        abort.signal,
+        signal,
         undefined,
         snap?.selectedSiteRootKey,
       );
-      if (abort.signal.aborted) return;
+      if (signal?.aborted || studio?.getGeneration() !== generation) return;
       this._overview = overview;
 
       // Prefer overview.health when present; otherwise attempt summary (may be unavailable).
@@ -119,9 +121,9 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
               siteRootKey: snap?.selectedSiteRootKey,
               culture: snap?.selectedCulture,
             },
-            abort.signal,
+            signal,
           );
-          if (!abort.signal.aborted) {
+          if (!signal?.aborted && studio?.getGeneration() === generation) {
             this._overview = { ...overview, health };
           }
         } catch {
@@ -131,10 +133,14 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
 
       if (snap?.assignedProfile?.id) {
         try {
-          const sources = await fetchKnowledgeSources(snap.assignedProfile.id, getConfig, abort.signal);
-          if (!abort.signal.aborted) this._knowledgeCount = sources.length;
+          const sources = await fetchKnowledgeSources(snap.assignedProfile.id, getConfig, signal);
+          if (!signal?.aborted && studio?.getGeneration() === generation) {
+            this._knowledgeCount = sources.length;
+          }
         } catch {
-          this._knowledgeCount = undefined;
+          if (!signal?.aborted && studio?.getGeneration() === generation) {
+            this._knowledgeCount = undefined;
+          }
         }
       } else {
         this._knowledgeCount = undefined;
@@ -144,16 +150,21 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
         const jobs = await fetchGenerationJobs(
           getConfig,
           { take: 5, skip: 0, siteRootKey: snap?.selectedSiteRootKey },
-          abort.signal,
+          signal,
         );
-        if (!abort.signal.aborted) this._recentJobs = jobs.items?.length ?? 0;
+        if (!signal?.aborted && studio?.getGeneration() === generation) {
+          this._recentJobs = jobs.items?.length ?? 0;
+        }
       } catch {
-        this._recentJobs = undefined;
+        if (!signal?.aborted && studio?.getGeneration() === generation) {
+          this._recentJobs = undefined;
+        }
       }
 
+      if (signal?.aborted || studio?.getGeneration() !== generation) return;
       this._loading = false;
     } catch (error) {
-      if (abort.signal.aborted) return;
+      if (signal?.aborted || studio?.getGeneration() !== generation) return;
       this._error = requestErrorKind(error);
       this._loading = false;
     }

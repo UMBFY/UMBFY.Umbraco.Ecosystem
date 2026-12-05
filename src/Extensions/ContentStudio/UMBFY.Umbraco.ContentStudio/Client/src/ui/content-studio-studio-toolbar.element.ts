@@ -44,7 +44,11 @@ export class ContentStudioStudioToolbarElement extends UmbLitElement {
             data-testid="cs-studio-website"
           >
             ${snap.websites.length === 0
-              ? html`<option value="">${this.localize.term("contentStudio_studioWebsiteEmpty")}</option>`
+              ? html`<option value="">
+                  ${snap.websitesFailed
+                    ? this.localize.term("contentStudio_studioWebsiteFailed")
+                    : this.localize.term("contentStudio_studioWebsiteEmpty")}
+                </option>`
               : snap.websites.map(
                   (site) => html`
                     <option value=${site.key} ?selected=${site.key === snap.selectedSiteRootKey}>
@@ -64,7 +68,11 @@ export class ContentStudioStudioToolbarElement extends UmbLitElement {
             data-testid="cs-studio-culture"
           >
             ${snap.cultures.length === 0
-              ? html`<option value="">${this.localize.term("contentStudio_studioCultureEmpty")}</option>`
+              ? html`<option value="">
+                  ${snap.culturesFailed
+                    ? this.localize.term("contentStudio_studioCultureFailed")
+                    : this.localize.term("contentStudio_studioCultureEmpty")}
+                </option>`
               : snap.cultures.map(
                   (culture) => html`
                     <option value=${culture.isoCode} ?selected=${culture.isoCode === snap.selectedCulture}>

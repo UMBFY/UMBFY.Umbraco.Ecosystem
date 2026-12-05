@@ -9,6 +9,10 @@
   AI readiness, business profile assignment, capabilities), consolidated Overview using real API responses, and a
   migration bridge that redirects legacy Content/Settings dashboards into Studio routes. Document workspace Health &
   SEO / AI Studio views remain. No new backend engines, schema migrations, Umbraco.AI, or M4 features.
+- **M3.10.1 corrections:** Website discovery uses native Management document tree roots (independent of business
+  profiles); profiles only enrich. Legacy dashboards redirect only when the user has the Content Studio section,
+  otherwise keep existing screens. Studio context separates refresh vs scope cancellation; failed API loads are
+  distinct from empty installs. Frontend regression coverage restored/expanded (Vitest **108**).
 - Package **0.3.21**; schema remains **13**.
 
 ### 0.3.20

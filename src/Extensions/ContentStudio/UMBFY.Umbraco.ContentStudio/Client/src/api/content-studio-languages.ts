@@ -7,6 +7,11 @@ export type ContentStudioLanguage = {
   isMandatory?: boolean;
 };
 
+export type ContentStudioLanguagesResult = {
+  failed: boolean;
+  languages: ContentStudioLanguage[];
+};
+
 type GetConfig = () => Promise<ContentStudioAuthConfig>;
 
 type LanguagePayload =
@@ -20,15 +25,36 @@ type LanguagePayload =
       }>;
     };
 
+function mapRows(payload: LanguagePayload): ContentStudioLanguage[] {
+  const rows = Array.isArray(payload) ? payload : Array.isArray(payload.items) ? payload.items : [];
+  return rows
+    .map((row) => ({
+      isoCode: (row.isoCode ?? "").trim(),
+      name: (row.name ?? row.isoCode ?? "").trim(),
+      isDefault: row.isDefault,
+      isMandatory: row.isMandatory,
+    }))
+    .filter((row) => row.isoCode.length > 0);
+}
+
 /**
  * Lists installed languages from the Management API.
- * Fail soft to an empty list when the request is unavailable.
+ * Prefer {@link fetchContentStudioLanguagesResult} when callers must distinguish failure from empty.
  */
 export async function fetchContentStudioLanguages(
   getConfig: GetConfig,
   signal?: AbortSignal,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ContentStudioLanguage[]> {
+  const result = await fetchContentStudioLanguagesResult(getConfig, signal, fetchImpl);
+  return result.languages;
+}
+
+export async function fetchContentStudioLanguagesResult(
+  getConfig: GetConfig,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ContentStudioLanguagesResult> {
   try {
     const config = await getConfig();
     const headers: Record<string, string> = { Accept: "application/json" };
@@ -41,19 +67,12 @@ export async function fetchContentStudioLanguages(
       headers,
       signal,
     });
-    if (!response.ok) return [];
+    if (!response.ok) return { failed: true, languages: [] };
 
     const payload = (await response.json()) as LanguagePayload;
-    const rows = Array.isArray(payload) ? payload : Array.isArray(payload.items) ? payload.items : [];
-    return rows
-      .map((row) => ({
-        isoCode: (row.isoCode ?? "").trim(),
-        name: (row.name ?? row.isoCode ?? "").trim(),
-        isDefault: row.isDefault,
-        isMandatory: row.isMandatory,
-      }))
-      .filter((row) => row.isoCode.length > 0);
-  } catch {
-    return [];
+    return { failed: false, languages: mapRows(payload) };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { failed: true, languages: [] };
   }
 }

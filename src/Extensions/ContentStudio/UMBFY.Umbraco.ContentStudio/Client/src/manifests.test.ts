@@ -95,11 +95,32 @@ describe("Content Studio manifests", () => {
     }
   });
 
-  it("keeps legacy Content/Settings dashboards as migration redirects only", () => {
+  it("keeps legacy Content/Settings dashboards as permission-aware migration bridges", () => {
     const dashboard = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_DASHBOARD_ALIAS);
     expect(dashboard?.type).toBe("dashboard");
     expect(dashboard?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }]);
     expect(String(dashboard?.element)).toContain("legacy-redirect");
+
+    const mappings = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS);
+    expect(mappings?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Settings" }]);
+    expect(String(mappings?.element)).toContain("legacy-redirect");
+
+    const providers = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS);
+    expect(providers?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Settings" }]);
+
+    const bi = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS);
+    expect(bi?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }]);
+  });
+
+  it("legacy bridge checks Studio section access before redirecting", () => {
+    const source = readFileSync(
+      join(root, "src/components/studio/content-studio-legacy-redirect.element.ts"),
+      "utf8",
+    );
+    expect(source).toContain("UMB_CURRENT_USER_CONTEXT");
+    expect(source).toContain("allowedSections");
+    expect(source).toContain("CONTENT_STUDIO_SECTION_ALIAS");
+    expect(source).toContain("cs-legacy-compat");
   });
 
   it("binds the Health & SEO workspace view to the document workspace only", () => {
@@ -114,18 +135,30 @@ describe("Content Studio manifests", () => {
     expect(view?.conditions).toEqual([{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Document" }]);
   });
 
-  it("section and overview elements declare default and element exports", () => {
+  it("section, overview, dashboard, workspace and BI elements declare default and element exports", () => {
     for (const relative of [
       "src/ui/umbfy-content-studio-section.element.ts",
       "src/ui/umbfy-content-studio-section-main-views.element.ts",
       "src/components/studio/content-studio-studio-overview.element.ts",
       "src/components/studio/content-studio-view-host.element.ts",
       "src/components/studio/content-studio-legacy-redirect.element.ts",
+      "src/components/content-studio-dashboard.element.ts",
+      "src/components/content-studio-mappings-settings.element.ts",
+      "src/components/content-studio-workspace.element.ts",
+      "src/components/content-studio-ai-studio.element.ts",
+      "src/components/content-studio-business-intelligence.element.ts",
     ]) {
       const source = readFileSync(join(root, relative), "utf8");
       expect(source).toMatch(/export default \w+/);
       expect(source).toMatch(/export \{ \w+ as element \}/);
     }
+  });
+
+  it("proposal review modal exposes a real Apply to draft control", () => {
+    const source = readFileSync(join(root, "src/modals/proposal-review.modal.element.ts"), "utf8");
+    expect(source).toContain("contentStudio_applyToDraft");
+    expect(source).toContain("applyProposal");
+    expect(source).not.toContain("proposalNoApply");
   });
 
   it("health routes are read-only GET paths under the Content Studio API", () => {
