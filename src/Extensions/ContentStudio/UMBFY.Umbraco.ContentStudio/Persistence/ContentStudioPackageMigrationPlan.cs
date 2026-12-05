@@ -10,7 +10,8 @@ namespace UMBFY.Umbraco.ContentStudio.Persistence;
 /// Package-owned tables. Steps are additive and forward-only: semantic mappings, guidance and audit (M3.1); AI
 /// connections, protected credentials, transmission consent, connection audit and the key-ring canary (M3.2.2);
 /// generation jobs, job audit and usage (M3.3); proposals, proposal items and job brief column (M3.4);
-/// apply/revert operations and items (M3.6); OAuth foundation (M3.8B); business/brand intelligence tables (M3.9.1).
+/// apply/revert operations and items (M3.6); OAuth foundation (M3.8B); business/brand intelligence tables (M3.9.1);
+/// knowledge extraction tables and knowledge-source extraction columns (M3.9.3).
 /// </summary>
 public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
 {
@@ -23,6 +24,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string AiOAuthSecurityStep = "content-studio-ai-oauth-security-v1";
     public const string AiOAuthLifecycleStep = "content-studio-ai-oauth-lifecycle-v1";
     public const string BusinessIntelligenceStep = "content-studio-business-intelligence-v1";
+    public const string KnowledgeExtractionStep = "content-studio-knowledge-extraction-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -40,7 +42,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<CreateContentStudioAiOAuthTables>(AiOAuthStep)
             .To<ApplyContentStudioAiOAuthSecurity>(AiOAuthSecurityStep)
             .To<ApplyContentStudioAiOAuthLifecycle>(AiOAuthLifecycleStep)
-            .To<CreateContentStudioBusinessIntelligenceTables>(BusinessIntelligenceStep);
+            .To<CreateContentStudioBusinessIntelligenceTables>(BusinessIntelligenceStep)
+            .To<CreateContentStudioKnowledgeExtractionTables>(KnowledgeExtractionStep);
     }
 }
 
@@ -298,4 +301,45 @@ public sealed class CreateContentStudioBusinessIntelligenceTables : AsyncMigrati
 
         return Task.CompletedTask;
     }
+}
+
+public sealed class CreateContentStudioKnowledgeExtractionTables : AsyncMigrationBase
+{
+    public CreateContentStudioKnowledgeExtractionTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string sources = ContentStudioPersistenceConstants.KnowledgeSourceTableName;
+        if (TableExists(sources))
+        {
+            if (!ColumnExists(sources, "contentFingerprint"))
+                AddColumn<KnowledgeSourceDto>(sources, "contentFingerprint");
+
+            if (!ColumnExists(sources, "lastError"))
+                AddColumn<KnowledgeSourceDto>(sources, "lastError");
+
+            if (!ColumnExists(sources, "itemCount"))
+            {
+                AddNotNullColumnSqliteAware(
+                    sources,
+                    "itemCount",
+                    "INTEGER NOT NULL DEFAULT 0",
+                    () => AddColumn<KnowledgeSourceDto>(sources, "itemCount"));
+            }
+        }
+
+        if (!TableExists(ContentStudioPersistenceConstants.KnowledgeItemTableName))
+            Create.Table<KnowledgeItemDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.KnowledgeExtractionJobTableName))
+            Create.Table<KnowledgeExtractionJobDto>().Do();
+
+        return Task.CompletedTask;
+    }
+
+    private void AddNotNullColumnSqliteAware(string table, string column, string sqliteDefinition, Action sqlServerAdd)
+        => ContentStudioOAuthColumnMigration.AddNotNull(Database, DatabaseType, table, column, sqliteDefinition, sqlServerAdd);
 }

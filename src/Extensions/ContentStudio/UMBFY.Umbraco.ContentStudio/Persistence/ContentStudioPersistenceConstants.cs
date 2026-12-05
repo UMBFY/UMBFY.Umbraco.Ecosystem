@@ -9,9 +9,10 @@ public static class ContentStudioPersistenceConstants
     /// <c>5</c> = apply/revert operation and item tables (M3.6); <c>6</c> = AI OAuth transaction table and
     /// connection <c>ownerUserKey</c> (M3.8B); <c>7</c> = OAuth refresh lease columns and OIDC transaction metadata;
     /// <c>8</c> = OAuth reauthorization fencing revisions on transactions; <c>9</c> = business profile, site
-    /// assignment, culture override, business audit and knowledge-source tables (M3.9.1).
+    /// assignment, culture override, business audit and knowledge-source tables (M3.9.1);
+    /// <c>10</c> = knowledge items, knowledge extraction jobs, and knowledge-source extraction columns (M3.9.3).
     /// </summary>
-    public const string SchemaVersion = "9";
+    public const string SchemaVersion = "10";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";
@@ -39,6 +40,29 @@ public static class ContentStudioPersistenceConstants
     public const string BusinessCultureOverrideTableName = "umbfyContentStudioBusinessCultureOverride";
     public const string BusinessAuditTableName = "umbfyContentStudioBusinessAudit";
     public const string KnowledgeSourceTableName = "umbfyContentStudioKnowledgeSource";
+    public const string KnowledgeItemTableName = "umbfyContentStudioKnowledgeItem";
+    public const string KnowledgeExtractionJobTableName = "umbfyContentStudioKnowledgeExtractionJob";
+
+    /// <summary>Maximum plain-text length stored per knowledge item (code-enforced).</summary>
+    public const int MaxKnowledgeExtractedTextLength = 20_000;
+
+    /// <summary>Maximum extracted knowledge items retained per knowledge source.</summary>
+    public const int MaxKnowledgeItemsPerSource = 500;
+
+    /// <summary>Maximum content descendants scanned during a single extraction scope.</summary>
+    public const int MaxExtractionDescendants = 200;
+
+    /// <summary>Maximum Block Grid / Block List nesting depth during extraction.</summary>
+    public const int MaxBlockNestingDepth = 6;
+
+    /// <summary>Maximum block items processed per block property.</summary>
+    public const int MaxBlockItemsPerProperty = 100;
+
+    /// <summary>
+    /// Proposed OD-19 default: days to retain terminal extracted knowledge items before purge eligibility.
+    /// Active extraction jobs are never swept by retention.
+    /// </summary>
+    public const int DefaultKnowledgeItemRetentionDays = 90;
 
     /// <summary>Maximum proposed value length stored on a proposal item (code-enforced; column is NVARCHARMAX).</summary>
     public const int MaxProposedValueLength = 100_000;

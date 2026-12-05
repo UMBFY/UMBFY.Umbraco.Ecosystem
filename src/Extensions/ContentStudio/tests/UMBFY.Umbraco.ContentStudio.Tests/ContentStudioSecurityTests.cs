@@ -51,6 +51,7 @@ public sealed class ContentStudioSecurityTests
     private static readonly HashSet<Type> BusinessIntelligenceControllers =
     [
         typeof(ContentStudioBusinessProfilesController),
+        typeof(ContentStudioKnowledgeExtractionController),
     ];
 
     private static readonly Type[] ReadOnlyControllers = Controllers
@@ -155,6 +156,19 @@ public sealed class ContentStudioSecurityTests
         Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "ListCultures")));
         Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "EffectiveBusiness")));
         Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "EffectiveBrand")));
+    }
+
+    [Fact]
+    public void KnowledgeExtractionController_RequiresManageKnowledgeSources()
+    {
+        Type controller = typeof(ContentStudioKnowledgeExtractionController);
+        Assert.Equal([ContentStudioAuthorizationPolicies.ManageKnowledgeSources], Policies(controller));
+        // Class-level Settings policy covers discover/inventory/jobs (managers only, matching knowledge list).
+        Assert.Contains(Action(controller, "Discover"), Actions(controller));
+        Assert.Contains(Action(controller, "ListInventory"), Actions(controller));
+        Assert.Contains(Action(controller, "StartJob"), Actions(controller));
+        Assert.Contains(Action(controller, "CancelJob"), Actions(controller));
+        Assert.Contains(Action(controller, "DeleteItems"), Actions(controller));
     }
 
     [Fact]

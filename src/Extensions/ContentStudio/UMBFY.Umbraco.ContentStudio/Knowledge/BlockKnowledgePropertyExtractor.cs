@@ -1,0 +1,316 @@
+using System.Text.Json;
+using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+
+namespace UMBFY.Umbraco.ContentStudio.Knowledge;
+
+/// <summary>
+/// Recursively extracts plain text from Umbraco Block Grid / Block List JSON (<c>contentData</c>).
+/// Preserves block element key provenance; skips unknown nested editors; respects depth/item limits.
+/// </summary>
+public sealed class BlockKnowledgePropertyExtractor : IKnowledgePropertyExtractor
+{
+    private static readonly HashSet<string> TextKinds = new(StringComparer.Ordinal)
+    {
+        PropertyEditorKind.ShortText,
+        PropertyEditorKind.LongText,
+        PropertyEditorKind.RichText,
+        PropertyEditorKind.MultiUrlPicker,
+    };
+
+    public IReadOnlySet<string> SupportedKinds { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        PropertyEditorKind.BlockGrid,
+        PropertyEditorKind.BlockList,
+    };
+
+    public IReadOnlyList<KnowledgeExtractedFragment> Extract(KnowledgePropertyExtractionContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (string.IsNullOrWhiteSpace(context.RawValue))
+            return [];
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(context.RawValue);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return
+                [
+                    new KnowledgeExtractedFragment
+                    {
+                        PropertyAlias = context.PropertyAlias,
+                        SemanticRole = context.SemanticRole,
+                        Text = string.Empty,
+                        Status = KnowledgeItemExtractionStatus.SkippedUnsupported,
+                        SkipReason = "Block editor value is not a JSON object.",
+                    },
+                ];
+            }
+
+            if (!doc.RootElement.TryGetProperty("contentData", out JsonElement contentData)
+                || contentData.ValueKind != JsonValueKind.Array)
+            {
+                return
+                [
+                    new KnowledgeExtractedFragment
+                    {
+                        PropertyAlias = context.PropertyAlias,
+                        SemanticRole = context.SemanticRole,
+                        Text = string.Empty,
+                        Status = KnowledgeItemExtractionStatus.SkippedUnsupported,
+                        SkipReason = "Block editor value has no contentData array.",
+                    },
+                ];
+            }
+
+            var fragments = new List<KnowledgeExtractedFragment>();
+            int itemsSeen = 0;
+            foreach (JsonElement block in contentData.EnumerateArray())
+            {
+                if (itemsSeen >= context.MaxBlockItemsPerProperty)
+                {
+                    fragments.Add(new KnowledgeExtractedFragment
+                    {
+                        PropertyAlias = context.PropertyAlias,
+                        SemanticRole = context.SemanticRole,
+                        Text = string.Empty,
+                        Status = KnowledgeItemExtractionStatus.Truncated,
+                        SkipReason = "Block item limit reached.",
+                    });
+                    break;
+                }
+
+                itemsSeen++;
+                ExtractBlock(block, context, depth: 1, fragments);
+            }
+
+            return fragments;
+        }
+        catch (JsonException)
+        {
+            return
+            [
+                new KnowledgeExtractedFragment
+                {
+                    PropertyAlias = context.PropertyAlias,
+                    SemanticRole = context.SemanticRole,
+                    Text = string.Empty,
+                    Status = KnowledgeItemExtractionStatus.Failed,
+                    SkipReason = "Block editor JSON could not be parsed.",
+                },
+            ];
+        }
+    }
+
+    private static void ExtractBlock(
+        JsonElement block,
+        KnowledgePropertyExtractionContext context,
+        int depth,
+        List<KnowledgeExtractedFragment> fragments)
+    {
+        if (block.ValueKind != JsonValueKind.Object)
+            return;
+
+        if (depth > context.MaxBlockNestingDepth)
+        {
+            fragments.Add(new KnowledgeExtractedFragment
+            {
+                PropertyAlias = context.PropertyAlias,
+                SemanticRole = context.SemanticRole,
+                Text = string.Empty,
+                Status = KnowledgeItemExtractionStatus.Truncated,
+                SkipReason = "Block nesting depth limit reached.",
+            });
+            return;
+        }
+
+        Guid elementKey = ReadElementKey(block);
+        Guid contentTypeKey = ReadGuid(block, "contentTypeKey") ?? ReadGuid(block, "contentTypeKey") ?? Guid.Empty;
+
+        foreach (JsonProperty property in block.EnumerateObject())
+        {
+            if (IsReservedBlockProperty(property.Name))
+                continue;
+
+            string propertyAlias = property.Name;
+            PropertyCapability? capability = contentTypeKey == Guid.Empty
+                ? null
+                : context.ResolveElementProperty(contentTypeKey, propertyAlias);
+
+            if (capability is null || !capability.Supported || !TextKinds.Contains(capability.Kind))
+            {
+                if (capability is not null
+                    && capability.Kind is PropertyEditorKind.BlockGrid or PropertyEditorKind.BlockList)
+                {
+                    // Nested block editors: try parse as nested block value.
+                    if (property.Value.ValueKind == JsonValueKind.String
+                        || property.Value.ValueKind == JsonValueKind.Object)
+                    {
+                        string raw = property.Value.ValueKind == JsonValueKind.String
+                            ? property.Value.GetString() ?? string.Empty
+                            : property.Value.GetRawText();
+                        ExtractNestedBlocks(raw, context, depth + 1, fragments, propertyAlias);
+                    }
+                    else
+                    {
+                        fragments.Add(Skip(context, propertyAlias, elementKey,
+                            $"Nested editor '{capability.Kind}' skipped."));
+                    }
+                }
+                else if (capability is not null)
+                {
+                    fragments.Add(Skip(context, propertyAlias, elementKey,
+                        capability.UnsupportedReason
+                        ?? $"Editor kind '{capability.Kind}' is not supported inside blocks."));
+                }
+
+                continue;
+            }
+
+            string? rawValue = property.Value.ValueKind switch
+            {
+                JsonValueKind.String => property.Value.GetString(),
+                JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => property.Value.ToString(),
+                JsonValueKind.Array or JsonValueKind.Object => property.Value.GetRawText(),
+                _ => null,
+            };
+
+            var nestedContext = new KnowledgePropertyExtractionContext
+            {
+                ContentKey = context.ContentKey,
+                ContentTypeKey = contentTypeKey == Guid.Empty ? context.ContentTypeKey : contentTypeKey,
+                PropertyAlias = propertyAlias,
+                EditorKind = capability.Kind,
+                RawValue = rawValue,
+                Culture = context.Culture,
+                SourceRevision = context.SourceRevision,
+                SemanticRole = null, // nested block properties are unclassified unless top-level mapped
+                MaxTextLength = context.MaxTextLength,
+                MaxBlockNestingDepth = context.MaxBlockNestingDepth,
+                MaxBlockItemsPerProperty = context.MaxBlockItemsPerProperty,
+                ResolveElementProperty = context.ResolveElementProperty,
+            };
+
+            IReadOnlyList<KnowledgeExtractedFragment> extracted = capability.Kind switch
+            {
+                PropertyEditorKind.RichText => new RichTextKnowledgePropertyExtractor().Extract(nestedContext),
+                PropertyEditorKind.MultiUrlPicker => new MultiUrlPickerKnowledgePropertyExtractor().Extract(nestedContext),
+                PropertyEditorKind.LongText => new LongTextKnowledgePropertyExtractor().Extract(nestedContext),
+                _ => new ShortTextKnowledgePropertyExtractor().Extract(nestedContext),
+            };
+
+            foreach (KnowledgeExtractedFragment fragment in extracted)
+            {
+                fragments.Add(new KnowledgeExtractedFragment
+                {
+                    PropertyAlias = $"{context.PropertyAlias}/{propertyAlias}",
+                    BlockElementKey = elementKey,
+                    SemanticRole = fragment.SemanticRole,
+                    Text = fragment.Text,
+                    Status = fragment.Status,
+                    SkipReason = fragment.SkipReason,
+                });
+            }
+        }
+    }
+
+    private static void ExtractNestedBlocks(
+        string raw,
+        KnowledgePropertyExtractionContext context,
+        int depth,
+        List<KnowledgeExtractedFragment> fragments,
+        string propertyAlias)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return;
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(raw);
+            if (!doc.RootElement.TryGetProperty("contentData", out JsonElement contentData)
+                || contentData.ValueKind != JsonValueKind.Array)
+            {
+                fragments.Add(Skip(context, propertyAlias, Guid.Empty, "Nested block value has no contentData."));
+                return;
+            }
+
+            int items = 0;
+            foreach (JsonElement block in contentData.EnumerateArray())
+            {
+                if (items >= context.MaxBlockItemsPerProperty)
+                {
+                    fragments.Add(new KnowledgeExtractedFragment
+                    {
+                        PropertyAlias = propertyAlias,
+                        Text = string.Empty,
+                        Status = KnowledgeItemExtractionStatus.Truncated,
+                        SkipReason = "Nested block item limit reached.",
+                    });
+                    break;
+                }
+
+                items++;
+                ExtractBlock(block, context, depth, fragments);
+            }
+        }
+        catch (JsonException)
+        {
+            fragments.Add(new KnowledgeExtractedFragment
+            {
+                PropertyAlias = propertyAlias,
+                Text = string.Empty,
+                Status = KnowledgeItemExtractionStatus.Failed,
+                SkipReason = "Nested block JSON could not be parsed.",
+            });
+        }
+    }
+
+    private static KnowledgeExtractedFragment Skip(
+        KnowledgePropertyExtractionContext context,
+        string propertyAlias,
+        Guid blockElementKey,
+        string reason) =>
+        new()
+        {
+            PropertyAlias = $"{context.PropertyAlias}/{propertyAlias}",
+            BlockElementKey = blockElementKey,
+            Text = string.Empty,
+            Status = KnowledgeItemExtractionStatus.SkippedUnsupported,
+            SkipReason = reason,
+        };
+
+    private static bool IsReservedBlockProperty(string name) =>
+        name is "udi" or "key" or "contentTypeKey" or "contentTypeAlias"
+            or "settingsData" or "layout" or "$type" or "contentUdi" or "settingsUdi";
+
+    private static Guid ReadElementKey(JsonElement block)
+    {
+        Guid? fromKey = ReadGuid(block, "key");
+        if (fromKey is Guid key && key != Guid.Empty)
+            return key;
+
+        string? udi = null;
+        if (block.TryGetProperty("udi", out JsonElement udiEl) && udiEl.ValueKind == JsonValueKind.String)
+            udi = udiEl.GetString();
+        else if (block.TryGetProperty("contentUdi", out JsonElement contentUdi) && contentUdi.ValueKind == JsonValueKind.String)
+            udi = contentUdi.GetString();
+
+        if (string.IsNullOrWhiteSpace(udi))
+            return Guid.Empty;
+
+        // umb://element/{guid} or umb://document/{guid}
+        int slash = udi.LastIndexOf('/');
+        if (slash < 0 || slash == udi.Length - 1)
+            return Guid.Empty;
+        return Guid.TryParse(udi[(slash + 1)..], out Guid parsed) ? parsed : Guid.Empty;
+    }
+
+    private static Guid? ReadGuid(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out JsonElement value))
+            return null;
+        if (value.ValueKind == JsonValueKind.String && Guid.TryParse(value.GetString(), out Guid parsed))
+            return parsed;
+        return null;
+    }
+}

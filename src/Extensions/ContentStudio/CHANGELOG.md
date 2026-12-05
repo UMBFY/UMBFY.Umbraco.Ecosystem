@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **M3.9.3:** Deterministic website knowledge extraction (backend) — permission-aware plain-text extraction from
+  registered content knowledge sources into `KnowledgeItem` rows (ShortText / LongText / RichText / MultiUrlPicker /
+  BlockGrid / BlockList). Lease-based `KnowledgeExtractionJob` worker (separate from AI generation jobs). Discover /
+  preflight / start / cancel / inventory / source-detail / reextract / delete-items Management APIs under
+  `…/business-profiles`. Schema version `10` (`content-studio-knowledge-extraction-v1`); package `0.3.16`. Proposed
+  OD-19 retention defaults (90 days). No AI discovery, crawl, vector DB, or content writes. Extracted text is never
+  logged. Inaccessible knowledge sources always show the generic display label `(content inaccessible)`.
 - **M3.9.2:** Native Business Intelligence workspace UI (Content section dashboard) — Overview / Business / Brand /
   Knowledge tabs over the existing M3.9.1 Management API. Profile create uses a native Umbraco modal (no `window.prompt`);
   website/logo/knowledge content use document/media pickers with human-readable labels; culture overrides use authorized

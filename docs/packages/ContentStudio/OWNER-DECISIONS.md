@@ -61,6 +61,7 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-16 | SIWC connection tenancy & background | Personal-by-default; multi-account / multi-install isolation; no cross-user plan sharing; unattended jobs denied until provider+owner permit | M3.8 PRs C–E | **Accepted** — 2026-12-05 (owner M3.8B brief) |
 | OD-17 | Business / brand profile domain | Package-owned structured documents; multi-profile; one assignment per site root; culture inheritance; optimistic revisions + audit | M3.9.1+ | **Accepted** — 2026-12-05 (owner M3.9 brief) |
 | OD-18 | Business intelligence permissions | Named view/manage/discovery/review policies (OD-08 layering); Settings for manage; Content for view/review | M3.9.1+ | **Accepted** — 2026-12-05 (owner M3.9 brief) |
+| OD-19 | Extracted knowledge retention | 90-day terminal item/job retention; purge items with source delete; max items/source + text length bounds | M3.9.3+ | **Proposed** |
 
 ---
 
@@ -541,6 +542,32 @@ Umbraco section (**deferred**).
 named policy from `All`.
 
 **Status: Accepted — 2026-12-05** via the owner M3.9 Business & Brand Intelligence brief (`harikrishna43`).
+
+## OD-19 Extracted knowledge retention
+
+**Question.** How long should Content Studio retain deterministically extracted website knowledge items and extraction
+jobs, and what bounds prevent unbounded growth?
+
+**Recommended.**
+
+1. **Terminal retention:** purge completed/failed/cancelled extraction jobs and eligible extracted knowledge items after
+   **90 days** by default (`UMBFY:ContentStudio:KnowledgeExtraction:RetentionDays`,
+   `ContentStudioPersistenceConstants.DefaultKnowledgeItemRetentionDays`).
+2. **Source delete:** deleting a knowledge source (or its items via the delete-items API) **immediately** removes that
+   source's extracted items — retention does not delay operator-initiated purge.
+3. **Hard bounds:** enforce `MaxKnowledgeItemsPerSource` (500), `MaxKnowledgeExtractedTextLength` (20_000),
+   `MaxExtractionDescendants` (200), block nesting/item caps. Truncate rather than fail the whole source when caps bind.
+4. Active (Queued/Running) jobs are **never** swept by retention.
+5. Extracted text is **never logged**; scrubbed failure messages remain length-capped.
+
+**Alternatives.** (a) Indefinite retention (**rejected** — unbounded growth). (b) Immediate delete after generation
+context use (**deferred** until M3.9.5). (c) Per-site retention overrides (**deferred**).
+
+**Consequences.** Schema generation 10; worker retention sweep; operators must re-extract after purge if knowledge is
+still needed.
+
+**Status: Proposed** — recommended defaults ship in M3.9.3; owner acceptance still required before treating the 90-day
+window as policy.
 
 ---
 

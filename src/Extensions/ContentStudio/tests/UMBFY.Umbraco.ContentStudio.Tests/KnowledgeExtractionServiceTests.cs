@@ -1,0 +1,476 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
+using UMBFY.Umbraco.ContentStudio.Discovery;
+using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.Generation;
+using UMBFY.Umbraco.ContentStudio.Health.Models;
+using UMBFY.Umbraco.ContentStudio.Inventory;
+using UMBFY.Umbraco.ContentStudio.Inventory.Models;
+using UMBFY.Umbraco.ContentStudio.Knowledge;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Semantics;
+using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
+using Umbraco.Cms.Core.Models.Membership;
+using Xunit;
+
+namespace UMBFY.Umbraco.ContentStudio.Tests;
+
+public sealed class KnowledgeExtractionServiceTests
+{
+    private static readonly Guid SiteA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    private static readonly Guid ContentA = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+    private static readonly Guid TypeA = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+    private static readonly Guid Actor = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    [Fact]
+    public async Task SourceDetail_RedactsInaccessibleWithGenericLabel()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Knowledge.Existing.Remove(ContentA);
+
+        KnowledgeSourceDetailView detail = await fx.Service.GetSourceDetailAsync(fx.SourceId, Manager());
+
+        Assert.False(detail.Source.ContentAccessible);
+        Assert.Equal("(content inaccessible)", detail.Source.DisplayLabel);
+        Assert.Null(detail.Source.ContentKey);
+        Assert.Empty(detail.SampleItems);
+    }
+
+    [Fact]
+    public async Task ExecuteJob_ExtractsContentNode_PlainText()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = new GenerationContentSnapshot
+        {
+            ContentKey = ContentA,
+            ContentTypeKey = TypeA,
+            ContentTypeAlias = "home",
+            ContentVersionId = "42",
+            IsExcluded = false,
+            PropertyValues = new Dictionary<string, string?>
+            {
+                ["pageTitle"] = "Welcome",
+                ["mainBody"] = "<p>Hello <strong>body</strong></p>",
+                ["heroImage"] = "umb://media/x",
+            },
+        };
+
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync(
+            "test-worker",
+            DateTime.UtcNow.AddMinutes(5),
+            DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "test-worker");
+
+        KnowledgeExtractionJobDto? completed = await fx.Store.GetJobAsync(claimed.Id);
+        Assert.Equal(KnowledgeExtractionJobStates.Completed, completed!.State);
+
+        IReadOnlyList<KnowledgeItemDto> items = await fx.Store.ListItemsBySourceAsync(fx.SourceId);
+        Assert.Contains(items, i => i.PropertyAlias == "pageTitle" && i.ExtractedText == "Welcome");
+        Assert.Contains(items, i => i.PropertyAlias == "mainBody" && i.ExtractedText == "Hello body");
+
+        KnowledgeSourceDetailView detail = await fx.Service.GetSourceDetailAsync(fx.SourceId, Manager());
+        Assert.Equal(KnowledgeSourceStatus.PartiallyExtracted, detail.Source.Status);
+        Assert.Equal("42", detail.Source.SourceRevision);
+        Assert.False(string.IsNullOrWhiteSpace(detail.Source.ContentFingerprint));
+    }
+
+    [Fact]
+    public async Task ExecuteJob_SkipsUnsupportedEditors()
+    {
+        Fixture fx = await CreateFixtureAsync(includeUnsupportedOnly: true);
+        fx.Reader.Snapshots[ContentA] = new GenerationContentSnapshot
+        {
+            ContentKey = ContentA,
+            ContentTypeKey = TypeA,
+            ContentTypeAlias = "home",
+            ContentVersionId = "7",
+            IsExcluded = false,
+            PropertyValues = new Dictionary<string, string?> { ["heroImage"] = "umb://media/x" },
+        };
+
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        IReadOnlyList<KnowledgeItemDto> items = await fx.Store.ListItemsBySourceAsync(fx.SourceId);
+        Assert.Empty(items);
+    }
+
+    [Fact]
+    public async Task SourceDetail_DetectsStaleRevision()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = Snapshot("10", "Title v1");
+
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        fx.Reader.Snapshots[ContentA] = Snapshot("11", "Title v2");
+        KnowledgeSourceDetailView detail = await fx.Service.GetSourceDetailAsync(fx.SourceId, Manager());
+        Assert.True(detail.IsStale);
+        Assert.Equal("11", detail.CurrentContentRevision);
+        Assert.Equal("10", detail.Source.SourceRevision);
+    }
+
+    [Fact]
+    public async Task CancelJob_MarksQueuedJobCancelled()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        KnowledgeExtractionJobView started = await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+
+        KnowledgeExtractionJobView cancelled = await fx.Service.CancelJobAsync(fx.ProfileId, started.Id, Manager());
+        Assert.Equal(KnowledgeExtractionJobStates.Cancelled, cancelled.State);
+    }
+
+    private static GenerationContentSnapshot Snapshot(string revision, string title) =>
+        new()
+        {
+            ContentKey = ContentA,
+            ContentTypeKey = TypeA,
+            ContentTypeAlias = "home",
+            ContentVersionId = revision,
+            IsExcluded = false,
+            PropertyValues = new Dictionary<string, string?> { ["pageTitle"] = title },
+        };
+
+    private sealed record Fixture(
+        KnowledgeExtractionService Service,
+        InMemoryKnowledgeExtractionStore Store,
+        FakeKnowledgeContentValidator Knowledge,
+        FakeContentReader Reader,
+        InMemoryBusinessProfileStore Profiles,
+        Guid ProfileId,
+        Guid SourceId);
+
+    private static async Task<Fixture> CreateFixtureAsync(bool includeUnsupportedOnly = false)
+    {
+        var profiles = new InMemoryBusinessProfileStore();
+        var access = new FakeAccessService { SettingsSection = true };
+        var roots = new FakeWebsiteRootValidator();
+        roots.ValidRoots.Add(SiteA);
+        var cultures = new FakeCultureCatalog();
+        var knowledge = new FakeKnowledgeContentValidator();
+        knowledge.Existing.Add(ContentA);
+        knowledge.ContentToSiteRoot[ContentA] = SiteA;
+        var media = new FakeBrandMediaValidator();
+        var profileService = new BusinessProfileService(profiles, access, roots, cultures, media, knowledge);
+
+        IUser manager = Manager();
+        BusinessProfileView profile = await profileService.CreateAsync(
+            new BusinessProfileCreateRequest { DisplayName = "KX Co", Status = BusinessProfileStatus.Active },
+            manager);
+        await profileService.AssignSiteAsync(
+            profile.Id,
+            new BusinessSiteAssignmentRequest { SiteRootKey = SiteA },
+            manager);
+        KnowledgeSourceView source = await profileService.RegisterKnowledgeSourceAsync(
+            profile.Id,
+            new KnowledgeSourceWriteRequest
+            {
+                SourceKind = KnowledgeSourceKind.ContentNode,
+                SiteRootKey = SiteA,
+                ContentKey = ContentA,
+                Culture = "en-US",
+                DisplayLabel = "Home",
+            },
+            manager);
+
+        var kxStore = new InMemoryKnowledgeExtractionStore(profiles);
+        var reader = new FakeContentReader();
+        var inventory = new FakeInventory();
+        inventory.Items[ContentA] = new ContentInventoryItem
+        {
+            Key = ContentA,
+            Name = "Home",
+            DocumentTypeAlias = "home",
+            SiteRootKey = SiteA,
+            Culture = "en-US",
+            PublicationStatus = PublicationStatuses.Published,
+            UpdateDate = DateTimeOffset.UtcNow,
+        };
+
+        var service = new KnowledgeExtractionService(
+            profiles,
+            kxStore,
+            access,
+            roots,
+            cultures,
+            knowledge,
+            inventory,
+            reader,
+            new FakeSchema(includeUnsupportedOnly),
+            new FakeMappings(),
+            new KnowledgePropertyExtractionRouter(
+            [
+                new ShortTextKnowledgePropertyExtractor(),
+                new LongTextKnowledgePropertyExtractor(),
+                new RichTextKnowledgePropertyExtractor(),
+                new MultiUrlPickerKnowledgePropertyExtractor(),
+                new BlockKnowledgePropertyExtractor(),
+            ]),
+            new OptionsMonitorStub(new ContentStudioKnowledgeExtractionOptions()),
+            NullLogger<KnowledgeExtractionService>.Instance);
+
+        return new Fixture(service, kxStore, knowledge, reader, profiles, profile.Id, source.Id);
+    }
+
+    private static IUser Manager() => new FakeUser
+    {
+        Key = Actor,
+        AllowedSections = ["content", "settings"],
+    };
+
+    private sealed class FakeContentReader : IGenerationContentReader
+    {
+        public Dictionary<Guid, GenerationContentSnapshot> Snapshots { get; } = [];
+
+        public Task<GenerationContentSnapshot?> GetAsync(
+            Guid contentKey,
+            string? culture,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Snapshots.TryGetValue(contentKey, out GenerationContentSnapshot? s) ? s : null);
+    }
+
+    private sealed class FakeInventory : IContentInventoryService
+    {
+        public Dictionary<Guid, ContentInventoryItem> Items { get; } = [];
+
+        public Task<ContentInventoryPage> GetPageAsync(
+            IUser user,
+            ContentInventoryQuery query,
+            CancellationToken cancellationToken = default)
+        {
+            ContentInventoryItem[] items = Items.Values
+                .Where(i => query.SiteRootKey is null || i.SiteRootKey == query.SiteRootKey)
+                .ToArray();
+            return Task.FromResult(new ContentInventoryPage
+            {
+                Items = items,
+                Total = items.Length,
+                Skip = 0,
+                Take = items.Length,
+                Truncated = false,
+                Scanned = items.Length,
+            });
+        }
+
+        public Task<ContentInventoryItem?> GetItemAsync(
+            IUser user,
+            Guid contentKey,
+            string? culture,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Items.TryGetValue(contentKey, out ContentInventoryItem? item) ? item : null);
+    }
+
+    private sealed class FakeSchema(bool unsupportedOnly) : ISchemaDiscoveryService
+    {
+        public Task<SchemaSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default)
+        {
+            List<PropertyCapability> properties = unsupportedOnly
+                ?
+                [
+                    new PropertyCapability
+                    {
+                        Alias = "heroImage",
+                        Name = "Hero",
+                        DataTypeKey = Guid.NewGuid(),
+                        PropertyEditorAlias = "Umbraco.MediaPicker3",
+                        Kind = PropertyEditorKind.MediaPicker,
+                        Supported = true,
+                    },
+                ]
+                :
+                [
+                    new PropertyCapability
+                    {
+                        Alias = "pageTitle",
+                        Name = "Title",
+                        DataTypeKey = Guid.NewGuid(),
+                        PropertyEditorAlias = "Umbraco.TextBox",
+                        Kind = PropertyEditorKind.ShortText,
+                        Supported = true,
+                    },
+                    new PropertyCapability
+                    {
+                        Alias = "mainBody",
+                        Name = "Body",
+                        DataTypeKey = Guid.NewGuid(),
+                        PropertyEditorAlias = "Umbraco.RichText",
+                        Kind = PropertyEditorKind.RichText,
+                        Supported = true,
+                    },
+                    new PropertyCapability
+                    {
+                        Alias = "heroImage",
+                        Name = "Hero",
+                        DataTypeKey = Guid.NewGuid(),
+                        PropertyEditorAlias = "Umbraco.MediaPicker3",
+                        Kind = PropertyEditorKind.MediaPicker,
+                        Supported = true,
+                    },
+                ];
+
+            return Task.FromResult(new SchemaSnapshot
+            {
+                Fingerprint = "test",
+                GeneratedUtc = DateTimeOffset.UtcNow,
+                DocumentTypes =
+                [
+                    new ContentTypeProfile
+                    {
+                        Key = TypeA,
+                        Alias = "home",
+                        Name = "Home",
+                        IsElement = false,
+                        Properties = properties,
+                    },
+                ],
+                Coverage = new CapabilityCoverage
+                {
+                    PropertyCount = properties.Count,
+                    SupportedCount = properties.Count,
+                    UnsupportedCount = 0,
+                    UnknownCount = 0,
+                },
+            });
+        }
+    }
+
+    private sealed class FakeMappings : ISemanticMappingService
+    {
+        public Task<SemanticEffectiveMappingsResponse> GetEffectiveAsync(
+            Guid contentTypeKey,
+            Guid siteRootKey,
+            string? culture,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new SemanticEffectiveMappingsResponse
+            {
+                SiteRootKey = siteRootKey,
+                ContentTypeKey = contentTypeKey,
+                ContentTypeAlias = "home",
+                Culture = culture,
+                DriftCount = 0,
+                Mappings =
+                [
+                    new SemanticMappingView
+                    {
+                        Id = Guid.NewGuid(),
+                        SiteRootKey = siteRootKey,
+                        ScopeKind = "ContentType",
+                        ContentTypeKey = contentTypeKey,
+                        ContentTypeAlias = "home",
+                        Culture = culture ?? string.Empty,
+                        Role = SemanticRole.PageHeading,
+                        Disposition = SemanticMappingDisposition.Property,
+                        PropertyAlias = "pageTitle",
+                        Source = "test",
+                        BindingFingerprint = "fp",
+                        Status = SemanticMappingStatus.Valid,
+                        Revision = 1,
+                        Confidence = "high",
+                        IsWriteEligible = true,
+                    },
+                    new SemanticMappingView
+                    {
+                        Id = Guid.NewGuid(),
+                        SiteRootKey = siteRootKey,
+                        ScopeKind = "ContentType",
+                        ContentTypeKey = contentTypeKey,
+                        ContentTypeAlias = "home",
+                        Culture = culture ?? string.Empty,
+                        Role = SemanticRole.MainContent,
+                        Disposition = SemanticMappingDisposition.Property,
+                        PropertyAlias = "mainBody",
+                        Source = "test",
+                        BindingFingerprint = "fp2",
+                        Status = SemanticMappingStatus.Valid,
+                        Revision = 1,
+                        Confidence = "high",
+                        IsWriteEligible = true,
+                    },
+                ],
+            });
+
+        public Task<IReadOnlyList<SemanticSuggestionView>> GetSuggestionsAsync(Guid contentTypeKey, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SemanticSuggestionView>>([]);
+        public Task<SemanticMappingView> CreateAsync(SemanticMappingWriteRequest request, Guid actorKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<SemanticMappingView> UpdateAsync(Guid id, SemanticMappingWriteRequest request, Guid actorKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task DeleteAsync(Guid id, int expectedRevision, Guid actorKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<SemanticMappingView> PromoteSuggestionAsync(SemanticMappingWriteRequest request, Guid actorKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<SemanticMappingView> ReconfirmAsync(Guid id, int expectedRevision, Guid actorKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyList<SemanticGuidanceView>> ListGuidanceAsync(Guid? siteRootKey, Guid? contentTypeKey, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<SemanticGuidanceView>>([]);
+        public Task<SemanticGuidanceView> CreateGuidanceAsync(SemanticGuidanceWriteRequest request, Guid actorKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<SemanticGuidanceView> UpdateGuidanceAsync(Guid id, SemanticGuidanceWriteRequest request, Guid actorKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task DeleteGuidanceAsync(Guid id, int expectedRevision, Guid actorKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<SemanticMappingExportDocument> ExportAsync(Guid? siteRootKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<SemanticImportPreviewResult> PreviewImportAsync(SemanticMappingExportDocument document, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<SemanticImportApplyResult> ApplyImportAsync(SemanticMappingExportDocument document, Guid actorKey, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<Guid?> GetMappingSiteRootKeyAsync(Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Guid?>(null);
+        public Task<Guid?> GetGuidanceSiteRootKeyAsync(Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Guid?>(null);
+        public ContentTypeProfile? FindType(SchemaSnapshot schema, Guid contentTypeKey) =>
+            schema.DocumentTypes.FirstOrDefault(t => t.Key == contentTypeKey)
+            ?? schema.ElementTypes.FirstOrDefault(t => t.Key == contentTypeKey);
+    }
+
+    private sealed class OptionsMonitorStub : IOptionsMonitor<ContentStudioKnowledgeExtractionOptions>
+    {
+        private readonly ContentStudioKnowledgeExtractionOptions _value;
+
+        public OptionsMonitorStub(ContentStudioKnowledgeExtractionOptions value) => _value = value;
+
+        public ContentStudioKnowledgeExtractionOptions CurrentValue => _value;
+        public ContentStudioKnowledgeExtractionOptions Get(string? name) => _value;
+        public IDisposable? OnChange(Action<ContentStudioKnowledgeExtractionOptions, string?> listener) => null;
+    }
+}
