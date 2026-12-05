@@ -1,19 +1,157 @@
 import type { ContentStudioAuthConfig } from "../../api/content-studio-http.js";
+import type { KnowledgeSourceView } from "../../api/content-studio-business-profiles.api.js";
 import type { ContentStudioStudioContext, StudioSnapshot } from "../../context/content-studio-studio.context.js";
 
 export const STUDIO_PAGE_SIZE = 25;
-export const STUDIO_HEALTH_SIDELOAD_TAKE = 100;
 
-export function documentEditorHref(contentKey: string): string {
-  return `/umbraco/section/content/workspace/document/edit/${encodeURIComponent(contentKey)}`;
+export type DocumentWorkspaceViewAlias = "content-studio-health" | "content-studio-ai-studio";
+
+export type DocumentWorkspaceVariant =
+  | { kind: "invariant" }
+  | { kind: "culture"; culture: string }
+  | { kind: "unauthorized"; requested: string; available: string[] };
+
+export type DocumentWorkspaceLinkInput = {
+  contentKey: string;
+  /** Cultures present on the document. Empty ⇒ invariant document. */
+  availableCultures?: readonly string[] | null;
+  /** Studio-selected culture the editor is authorized to use. */
+  selectedCulture?: string | null;
+};
+
+/**
+ * Resolve the Umbraco workspace variant segment for a document link.
+ * Invariant documents use `invariant`; culture-variant documents use an authorized culture.
+ */
+export function resolveDocumentWorkspaceVariant(
+  input: DocumentWorkspaceLinkInput,
+): DocumentWorkspaceVariant {
+  const available = (input.availableCultures ?? [])
+    .map((c) => c.trim())
+    .filter((c) => c.length > 0 && c.toLowerCase() !== "invariant");
+
+  if (available.length === 0) {
+    return { kind: "invariant" };
+  }
+
+  const requested = input.selectedCulture?.trim();
+  if (!requested) {
+    return { kind: "culture", culture: available[0]! };
+  }
+
+  const match = available.find((c) => c.toLowerCase() === requested.toLowerCase());
+  if (match) {
+    return { kind: "culture", culture: match };
+  }
+
+  return { kind: "unauthorized", requested, available: [...available] };
 }
 
-export function documentHealthHref(contentKey: string): string {
-  return `${documentEditorHref(contentKey)}/invariant/view/content-studio-health`;
+export function documentEditorHref(contentKey: string, variant?: DocumentWorkspaceVariant): string {
+  const base = `/umbraco/section/content/workspace/document/edit/${encodeURIComponent(contentKey)}`;
+  if (!variant || variant.kind === "unauthorized") return base;
+  const segment = variant.kind === "invariant" ? "invariant" : encodeURIComponent(variant.culture);
+  return `${base}/${segment}`;
 }
 
-export function documentAiStudioHref(contentKey: string): string {
-  return `${documentEditorHref(contentKey)}/invariant/view/content-studio-ai-studio`;
+export function documentWorkspaceViewHref(
+  contentKey: string,
+  viewAlias: DocumentWorkspaceViewAlias,
+  variant: Exclude<DocumentWorkspaceVariant, { kind: "unauthorized" }>,
+): string {
+  return `${documentEditorHref(contentKey, variant)}/view/${viewAlias}`;
+}
+
+export function documentHealthHref(
+  contentKey: string,
+  availableCultures?: readonly string[] | null,
+  selectedCulture?: string | null,
+): string | undefined {
+  const variant = resolveDocumentWorkspaceVariant({ contentKey, availableCultures, selectedCulture });
+  if (variant.kind === "unauthorized") return undefined;
+  return documentWorkspaceViewHref(contentKey, "content-studio-health", variant);
+}
+
+export function documentAiStudioHref(
+  contentKey: string,
+  availableCultures?: readonly string[] | null,
+  selectedCulture?: string | null,
+): string | undefined {
+  const variant = resolveDocumentWorkspaceVariant({ contentKey, availableCultures, selectedCulture });
+  if (variant.kind === "unauthorized") return undefined;
+  return documentWorkspaceViewHref(contentKey, "content-studio-ai-studio", variant);
+}
+
+/**
+ * Own a destination's in-flight requests: abort prior work and ignore out-of-order completions.
+ * Combines with the shared Studio generation AbortSignal when provided.
+ */
+export class DestinationRequestGate {
+  #seq = 0;
+  #abort?: AbortController;
+
+  begin(scopeSignal?: AbortSignal): {
+    seq: number;
+    signal: AbortSignal;
+    isCurrent: () => boolean;
+  } {
+    this.#abort?.abort();
+    const abort = new AbortController();
+    this.#abort = abort;
+    const seq = ++this.#seq;
+
+    if (scopeSignal) {
+      if (scopeSignal.aborted) {
+        abort.abort();
+      } else {
+        const onAbort = () => abort.abort();
+        scopeSignal.addEventListener("abort", onAbort, { once: true });
+        abort.signal.addEventListener(
+          "abort",
+          () => scopeSignal.removeEventListener("abort", onAbort),
+          { once: true },
+        );
+      }
+    }
+
+    return {
+      seq,
+      signal: abort.signal,
+      isCurrent: () => this.#seq === seq && !abort.signal.aborted,
+    };
+  }
+
+  get currentSeq(): number {
+    return this.#seq;
+  }
+
+  abort(): void {
+    this.#abort?.abort();
+  }
+}
+
+/** Knowledge sources visible for the selected Studio website/culture. */
+export function filterKnowledgeSourcesForStudioScope(
+  sources: readonly KnowledgeSourceView[],
+  siteRootKey: string,
+  culture?: string | null,
+): KnowledgeSourceView[] {
+  const site = siteRootKey.trim();
+  if (!site) return [];
+  const wantedCulture = culture?.trim() || undefined;
+
+  return sources.filter((source) => {
+    if ((source.siteRootKey ?? "").trim() !== site) return false;
+    if (!wantedCulture) return true;
+    const sourceCulture = (source.culture ?? "").trim();
+    // Empty culture ⇒ website-shared across cultures for that site (not cross-site).
+    if (!sourceCulture) return true;
+    return sourceCulture.toLowerCase() === wantedCulture.toLowerCase();
+  });
+}
+
+export function isWebsiteSharedKnowledgeSource(source: KnowledgeSourceView): boolean {
+  return !(source.culture ?? "").trim();
 }
 
 export async function studioAuthConfig(
@@ -21,7 +159,13 @@ export async function studioAuthConfig(
   authToken: unknown,
 ): Promise<ContentStudioAuthConfig> {
   const auth = (await getContext(authToken)) as
-    | { getOpenApiConfiguration?: () => { base?: string; credentials?: RequestCredentials; token: () => Promise<string | undefined> } }
+    | {
+        getOpenApiConfiguration?: () => {
+          base?: string;
+          credentials?: RequestCredentials;
+          token: () => Promise<string | undefined>;
+        };
+      }
     | undefined;
   const openApi = auth?.getOpenApiConfiguration?.();
   return {

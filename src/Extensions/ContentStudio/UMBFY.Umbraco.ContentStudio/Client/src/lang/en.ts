@@ -139,6 +139,11 @@ export default {
     inventoryClose: "Close",
     explorerTitle: "Content Explorer",
     explorerTagline: "Browse inventory for the selected website and language, with provisional health scores when available.",
+    explorerNeedsWebsite: "Select a website in the Studio toolbar to browse content inventory.",
+    explorerWebsiteFailed:
+      "Could not load websites. Content Explorer needs an authorized website before it can query inventory.",
+    explorerCultureUnauthorized: "This document is not available in the selected language.",
+    explorerHealthUnavailable: "Health unavailable",
     explorerOpenEditor: "Open editor",
     explorerOpenHealth: "Open Health & SEO",
     explorerOpenAi: "Open AI Studio",
@@ -209,6 +214,9 @@ export default {
     healthWorkspaceTitle: "Health & SEO",
     healthWorkspaceTagline:
       "Provisional content and SEO readiness for the selected website and language. Scores assess configured content, not search rankings.",
+    healthNeedsWebsite: "Select a website in the Studio toolbar to assess content health.",
+    healthWebsiteFailed:
+      "Could not load websites. Health assessment needs an authorized website before it can query scores.",
     healthSeoScore: "SEO score",
     healthUnavailableScope: "Health assessment is not available for this website and language scope.",
     healthWorkspaceNotice:

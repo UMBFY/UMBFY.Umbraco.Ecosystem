@@ -26,11 +26,12 @@ import {
 } from "../../context/content-studio-studio.context.js";
 import { PRIORITY_TERMS, priorityColor } from "../health-terms.js";
 import {
-  STUDIO_HEALTH_SIDELOAD_TAKE,
+  DestinationRequestGate,
   STUDIO_PAGE_SIZE,
   documentAiStudioHref,
   documentEditorHref,
   documentHealthHref,
+  resolveDocumentWorkspaceVariant,
   studioScopeKey,
 } from "./studio-destination.shared.js";
 
@@ -68,7 +69,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
 
   #loadKey = "";
   #studio?: ContentStudioStudioContext;
-  #generation = -1;
+  #gate = new DestinationRequestGate();
 
   constructor() {
     super();
@@ -81,11 +82,24 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
         const key = studioScopeKey(snapshot);
         if (key === this.#loadKey) return;
         this.#loadKey = key;
-        this.#generation = snapshot.generation;
         this._skip = 0;
+        // Never show the previous site/culture under a new selection.
+        this.#clearScopeResults();
+        this._loading = true;
         void this.#load();
       });
     });
+  }
+
+  override disconnectedCallback(): void {
+    this.#gate.abort();
+    super.disconnectedCallback();
+  }
+
+  #clearScopeResults(): void {
+    this._inventory = undefined;
+    this._healthByKey = {};
+    this._error = undefined;
   }
 
   async #authConfig(): Promise<ContentStudioAuthConfig> {
@@ -106,20 +120,27 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
 
   async #load(): Promise<void> {
     const studio = this.#studio;
-    const signal = studio?.createScopeSignal();
-    const generation = this.#generation;
+    const snap = this._snapshot;
+    const req = this.#gate.begin(studio?.createScopeSignal());
+
+    if (snap?.websitesFailed || !snap?.selectedSiteRootKey) {
+      this.#clearScopeResults();
+      this._loading = false;
+      return;
+    }
+
     this._loading = true;
     this._error = undefined;
 
+    const siteRootKey = snap.selectedSiteRootKey;
+    const culture = snap.selectedCulture || undefined;
+
     try {
       const getConfig = () => this.#authConfig();
-      const snap = this._snapshot;
-      const culture = snap?.selectedCulture || undefined;
-      const siteRootKey = snap?.selectedSiteRootKey || undefined;
 
       if (!this._schema) {
-        const schema = await fetchContentStudioSchema(getConfig, signal);
-        if (signal?.aborted || studio?.getGeneration() !== generation) return;
+        const schema = await fetchContentStudioSchema(getConfig, req.signal);
+        if (!req.isCurrent()) return;
         this._schema = schema;
       }
 
@@ -135,24 +156,25 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
             culture,
             siteRootKey,
           },
-          signal,
+          req.signal,
         ),
+        // Sideload must match the current inventory page (same skip/take/filters/scope).
         fetchContentHealthPage(
           getConfig,
           {
-            skip: 0,
-            take: STUDIO_HEALTH_SIDELOAD_TAKE,
+            skip: this._skip,
+            take: STUDIO_PAGE_SIZE,
             assessmentScope: "draft",
             search: this._search.trim() || undefined,
             documentTypeAlias: this._documentTypeAlias || undefined,
             culture,
             siteRootKey,
           },
-          signal,
+          req.signal,
         ).catch(() => undefined),
       ]);
 
-      if (signal?.aborted || studio?.getGeneration() !== generation) return;
+      if (!req.isCurrent()) return;
 
       this._inventory = inventory;
       const byKey: Record<string, ContentHealthAssessment> = {};
@@ -162,8 +184,10 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
       this._healthByKey = byKey;
       this._loading = false;
     } catch (error) {
-      if (signal?.aborted || studio?.getGeneration() !== generation) return;
+      if (!req.isCurrent()) return;
       this._error = requestErrorKind(error);
+      this._inventory = undefined;
+      this._healthByKey = {};
       this._loading = false;
     }
   }
@@ -179,19 +203,54 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
     return item.path || item.publishedUrl || "—";
   }
 
+  #healthUnavailableLabel(): string {
+    return this.localize.term("contentStudio_explorerHealthUnavailable");
+  }
+
   #overallScore(health: ContentHealthAssessment | undefined): string {
-    if (!health) return "—";
+    if (!health) return this.#healthUnavailableLabel();
     return formatScore(health.overallScore) ?? this.localize.term("contentStudio_healthInsufficient");
   }
 
   #seoScore(health: ContentHealthAssessment | undefined): string {
-    if (!health) return "—";
-    return formatScore(health.seoReadinessScore) ?? "—";
+    if (!health) return this.#healthUnavailableLabel();
+    return formatScore(health.seoReadinessScore) ?? this.localize.term("contentStudio_studioUnavailable");
+  }
+
+  #renderActionLink(href: string | undefined, label: string) {
+    if (!href) {
+      return html`<span
+        class="action-disabled"
+        title=${this.localize.term("contentStudio_explorerCultureUnauthorized")}
+        >${label}</span
+      >`;
+    }
+    return html`<a href=${href}>${label}</a>`;
   }
 
   override render() {
     if (this._snapshot?.loading || (this._loading && !this._inventory && !this._error)) {
       return html`<div class="page"><uui-loader></uui-loader></div>`;
+    }
+
+    if (this._snapshot?.websitesFailed) {
+      return html`
+        <div class="page" data-testid="cs-content-explorer">
+          <uui-box>
+            <p>${this.localize.term("contentStudio_explorerWebsiteFailed")}</p>
+          </uui-box>
+        </div>
+      `;
+    }
+
+    if (!this._snapshot?.selectedSiteRootKey) {
+      return html`
+        <div class="page" data-testid="cs-content-explorer">
+          <uui-box>
+            <p>${this.localize.term("contentStudio_explorerNeedsWebsite")}</p>
+          </uui-box>
+        </div>
+      `;
     }
 
     if (this._error) {
@@ -317,25 +376,40 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
 
   #renderRow(item: ContentInventoryItem) {
     const health = this._healthByKey[item.key];
+    const snap = this._snapshot;
+    const selectedCulture = snap?.selectedCulture;
+    const variant = resolveDocumentWorkspaceVariant({
+      contentKey: item.key,
+      availableCultures: item.availableCultures,
+      selectedCulture,
+    });
+    const editorHref = documentEditorHref(
+      item.key,
+      variant.kind === "unauthorized" ? undefined : variant,
+    );
+    const healthHref = documentHealthHref(item.key, item.availableCultures, selectedCulture);
+    const aiHref = documentAiStudioHref(item.key, item.availableCultures, selectedCulture);
+    const unavailable = this.#healthUnavailableLabel();
+
     return html`<tr>
       <td>${item.name}</td>
       <td>${this.#typeLabel(item)}</td>
       <td>${item.publicationStatus}</td>
       <td>${this.#overallScore(health)}</td>
       <td>${this.#seoScore(health)}</td>
-      <td>${health ? health.findingCount : "—"}</td>
+      <td>${health ? health.findingCount : unavailable}</td>
       <td>
         ${health
           ? html`<uui-tag look="primary" color=${priorityColor(health.priority)}
               >${this.localize.term(PRIORITY_TERMS[health.priority] ?? "contentStudio_priorityLow")}</uui-tag
             >`
-          : "—"}
+          : unavailable}
       </td>
       <td>${this.#pathLabel(item)}</td>
       <td class="actions">
-        <a href=${documentEditorHref(item.key)}>${this.localize.term("contentStudio_explorerOpenEditor")}</a>
-        <a href=${documentHealthHref(item.key)}>${this.localize.term("contentStudio_explorerOpenHealth")}</a>
-        <a href=${documentAiStudioHref(item.key)}>${this.localize.term("contentStudio_explorerOpenAi")}</a>
+        <a href=${editorHref}>${this.localize.term("contentStudio_explorerOpenEditor")}</a>
+        ${this.#renderActionLink(healthHref, this.localize.term("contentStudio_explorerOpenHealth"))}
+        ${this.#renderActionLink(aiHref, this.localize.term("contentStudio_explorerOpenAi"))}
       </td>
     </tr>`;
   }
@@ -438,6 +512,12 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
       .actions a {
         color: var(--uui-color-interactive);
         white-space: nowrap;
+      }
+
+      .action-disabled {
+        color: var(--uui-color-text-alt);
+        white-space: nowrap;
+        cursor: not-allowed;
       }
 
       .pager {
