@@ -100,4 +100,16 @@ public sealed class AiOAuthTransactionDto
     [Column("oidcMetadataAddress")]
     [Length(2048)]
     public string OidcMetadataAddress { get; set; } = string.Empty;
+
+    /// <summary>Expected connection revision when reauthorizing; <c>0</c> for new connections.</summary>
+    [Column("expectedConnectionRevision")]
+    public int ExpectedConnectionRevision { get; set; }
+
+    /// <summary>Expected credential revision when reauthorizing; <c>0</c> for new connections.</summary>
+    [Column("expectedCredentialRevision")]
+    public int ExpectedCredentialRevision { get; set; }
+
+    /// <summary>Expected OAuth token revision when reauthorizing; <c>0</c> for new connections.</summary>
+    [Column("expectedOAuthTokenRevision")]
+    public int ExpectedOAuthTokenRevision { get; set; }
 }

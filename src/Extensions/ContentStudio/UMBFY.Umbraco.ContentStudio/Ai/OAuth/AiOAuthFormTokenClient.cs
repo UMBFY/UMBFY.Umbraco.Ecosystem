@@ -92,6 +92,7 @@ public sealed class AiOAuthFormTokenClient : IAiOAuthTokenClient
         }
         catch (AiOutboundRequestException ex)
         {
+            // Never log provider response bodies — they may contain tokens or codes.
             _logger.LogWarning("OAuth token request failed ({Kind}).", ex.Kind);
             throw new AiOAuthAuthorizationException("The provider token endpoint rejected the request.");
         }
@@ -120,7 +121,7 @@ public sealed class AiOAuthFormTokenClient : IAiOAuthTokenClient
         }
         catch (AiOutboundRequestException ex)
         {
-            _logger.LogDebug(ex, "OAuth revoke request failed ({Kind}).", ex.Kind);
+            _logger.LogDebug("OAuth revoke request failed ({Kind}).", ex.Kind);
         }
     }
 

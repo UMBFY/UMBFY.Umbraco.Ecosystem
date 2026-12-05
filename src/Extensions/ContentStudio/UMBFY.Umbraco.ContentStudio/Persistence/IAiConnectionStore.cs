@@ -149,6 +149,39 @@ public interface IAiConnectionStore
         DateTime leaseUntilUtc,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Clears the OAuth refresh lease after a successful or failed refresh attempt.</summary>
-    Task ClearOAuthRefreshLeaseAsync(Guid connectionId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Clears the OAuth refresh lease only when <paramref name="leaseOwner"/> still owns it.
+    /// </summary>
+    Task<bool> ClearOAuthRefreshLeaseAsync(
+        Guid connectionId,
+        Guid leaseOwner,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Persists a refreshed OAuth credential only while <paramref name="leaseOwner"/> holds a valid lease and the
+    /// expected credential / prior token revisions still match.
+    /// </summary>
+    Task<bool> TryCommitOAuthCredentialUnderLeaseAsync(
+        AiConnectionDto connection,
+        int expectedConnectionRevision,
+        AiCredentialDto credential,
+        Guid leaseOwner,
+        int expectedCredentialRevision,
+        int expectedPriorOAuthTokenRevision,
+        DateTime nowUtc,
+        AiConnectionAuditDto audit,
+        string invalidateConsentReason,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes the credential while <paramref name="leaseOwner"/> holds a valid lease (disconnect / revoke path).
+    /// </summary>
+    Task<bool> TryDeleteOAuthCredentialUnderLeaseAsync(
+        AiConnectionDto connection,
+        int expectedConnectionRevision,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        AiConnectionAuditDto audit,
+        string invalidateConsentReason,
+        CancellationToken cancellationToken = default);
 }

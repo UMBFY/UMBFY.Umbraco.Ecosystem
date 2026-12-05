@@ -79,8 +79,15 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         Guid transactionId = Guid.NewGuid();
         string protectedVerifier = ProtectVerifier(transactionId, verifier);
 
+        int expectedConnectionRevision = 0;
+        int expectedCredentialRevision = 0;
+        int expectedOAuthTokenRevision = 0;
         if (request.ConnectionId is Guid existingId)
-            await EnsureActorOwnsConnectionAsync(existingId, actorKey, cancellationToken).ConfigureAwait(false);
+        {
+            (expectedConnectionRevision, expectedCredentialRevision, expectedOAuthTokenRevision) =
+                await ValidateReauthorizationBeginAsync(existingId, request, actorKey, cancellationToken)
+                    .ConfigureAwait(false);
+        }
 
         var transaction = new AiOAuthTransactionDto
         {
@@ -107,6 +114,9 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
             ModelId = request.ModelId?.Trim() ?? string.Empty,
             RequireIdToken = resolved.RequireIdToken,
             OidcMetadataAddress = resolved.MetadataAddress,
+            ExpectedConnectionRevision = expectedConnectionRevision,
+            ExpectedCredentialRevision = expectedCredentialRevision,
+            ExpectedOAuthTokenRevision = expectedOAuthTokenRevision,
         };
 
         await _store.InsertOAuthTransactionAsync(transaction, cancellationToken).ConfigureAwait(false);
@@ -163,7 +173,10 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Content Studio OAuth code exchange failed for provider {ProviderId}.", transaction.ProviderId);
+            _logger.LogWarning(
+                "Content Studio OAuth code exchange failed for provider {ProviderId} ({ExceptionType}).",
+                transaction.ProviderId,
+                ex.GetType().Name);
             throw new AiOAuthAuthorizationException("The provider could not complete authorization.");
         }
 
@@ -185,8 +198,26 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         if (tokenResponse.Status == AiOAuthConnectionStatus.AuthorizationDeclined)
             throw new AiOAuthAuthorizationException("The provider declined authorization.");
 
+        // Reject completions that still target a revoked / changed server registration.
+        AiOAuthProviderRegistration registration = _registrations.FindRegistration(transaction.ProviderId);
+        EnsureTrustedRegistrationMatchesTransaction(registration, transaction);
+
         AiProviderDescriptor descriptor = RequireOAuthCapableProvider(transaction.ProviderId);
-        bool planAuthorized = InferPlanUsageAuthorized(_registrations.FindRegistration(transaction.ProviderId), tokenResponse);
+        bool planAuthorized = InferPlanUsageAuthorized(registration, tokenResponse);
+
+        if (transaction.ConnectionId is Guid connectionId)
+        {
+            return await CompleteReauthorizationAsync(
+                    transaction,
+                    connectionId,
+                    tokenResponse,
+                    planAuthorized,
+                    actorKey,
+                    now,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var material = new AiOAuthCredentialMaterial(
             tokenResponse.AccessToken,
             tokenResponse.RefreshToken,
@@ -196,13 +227,6 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
             tokenResponse.Status,
             planAuthorized,
             TokenRevision: 1);
-
-        if (transaction.ConnectionId is Guid connectionId)
-        {
-            AiConnectionDto existing = await RequireConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
-            await EnsureActorOwnsConnectionAsync(existing, actorKey, cancellationToken).ConfigureAwait(false);
-            return await ReplaceOAuthCredentialAsync(existing, material, actorKey, now, cancellationToken).ConfigureAwait(false);
-        }
 
         return await CreateOAuthConnectionAsync(transaction, descriptor, material, actorKey, now, cancellationToken)
             .ConfigureAwait(false);
@@ -227,6 +251,9 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
             throw new AiOAuthAuthorizationException("No refresh token is available.");
 
         RequireOAuthCapableProvider(connection.ProviderId);
+        AiOAuthProviderRegistration registration = _registrations.FindRegistration(connection.ProviderId);
+        (string clientIdValue, string tokenEndpoint) = ResolveTrustedTokenEndpoints(registration, connection);
+
         AiCredentialDto credentialRow = await _store.GetCredentialForConnectionAsync(connection.Id, cancellationToken)
                 .ConfigureAwait(false)
             ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
@@ -246,71 +273,68 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         if (!leased)
             throw new AiConnectionConcurrencyException("The OAuth credential is being refreshed by another process.");
 
-        // Re-read connection + credential under the lease fence before contacting the provider.
-        connection = await RequireConnectionAsync(request.ConnectionId, cancellationToken).ConfigureAwait(false);
-        credentialRow = await _store.GetCredentialForConnectionAsync(connection.Id, cancellationToken)
-                .ConfigureAwait(false)
-            ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
-        AiOAuthCredentialMaterial leasedMaterial = await UnprotectMaterialFromRowAsync(credentialRow, cancellationToken)
-            .ConfigureAwait(false);
-        if (leasedMaterial.TokenRevision != current.TokenRevision
-            || string.IsNullOrEmpty(leasedMaterial.RefreshToken))
-        {
-            await _store.ClearOAuthRefreshLeaseAsync(connection.Id, cancellationToken).ConfigureAwait(false);
-            throw new AiConnectionConcurrencyException("The OAuth credential was refreshed by another process.");
-        }
-
-        Dictionary<string, string> settings = ParseSettings(connection.SettingsJson);
-        if (!settings.TryGetValue(OAuthSettingKeys.ClientId, out string? clientIdValue) || string.IsNullOrEmpty(clientIdValue))
-            throw new AiOAuthAuthorizationException("OAuth client configuration is missing.");
-
-        AiOAuthTokenResponse refreshed;
         try
         {
-            string tokenEndpoint = settings.TryGetValue(OAuthSettingKeys.TokenEndpoint, out string? tokenEp) && !string.IsNullOrWhiteSpace(tokenEp)
-                ? tokenEp
-                : throw new AiOAuthAuthorizationException("OAuth token endpoint is not configured.");
-            AiEndpointValidationResult tokenEndpointValidation = _endpoints.ValidateEndpoint(tokenEndpoint);
-            if (!tokenEndpointValidation.IsValid)
-                throw new AiOAuthAuthorizationException(tokenEndpointValidation.Error ?? "Token endpoint is blocked.");
-
-            refreshed = await _tokenClient.RefreshAsync(
-                    new AiOAuthTokenRefreshRequest(tokenEndpoint, clientIdValue, leasedMaterial.RefreshToken),
-                    cancellationToken)
+            // Re-read connection + credential under the lease fence before contacting the provider.
+            connection = await RequireConnectionAsync(request.ConnectionId, cancellationToken).ConfigureAwait(false);
+            EnsureOAuthMode(connection);
+            credentialRow = await _store.GetCredentialForConnectionAsync(connection.Id, cancellationToken)
+                    .ConfigureAwait(false)
+                ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
+            AiOAuthCredentialMaterial leasedMaterial = await UnprotectMaterialFromRowAsync(credentialRow, cancellationToken)
                 .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await _store.ClearOAuthRefreshLeaseAsync(connection.Id, cancellationToken).ConfigureAwait(false);
-            _logger.LogWarning(ex, "Content Studio OAuth refresh failed for connection {ConnectionId}.", connection.Id);
-            throw new AiOAuthAuthorizationException("The provider could not refresh the token.");
-        }
+            if (leasedMaterial.TokenRevision != current.TokenRevision
+                || string.IsNullOrEmpty(leasedMaterial.RefreshToken)
+                || credentialRow.RefreshLeaseOwner != leaseOwner)
+            {
+                throw new AiConnectionConcurrencyException("The OAuth credential was refreshed by another process.");
+            }
 
-        if (refreshed.Status == AiOAuthConnectionStatus.UsageLimitReached)
-        {
-            await _store.ClearOAuthRefreshLeaseAsync(connection.Id, cancellationToken).ConfigureAwait(false);
-            throw new AiOAuthAuthorizationException("The provider usage limit was reached.");
-        }
+            AiOAuthTokenResponse refreshed;
+            try
+            {
+                refreshed = await _tokenClient.RefreshAsync(
+                        new AiOAuthTokenRefreshRequest(tokenEndpoint, clientIdValue, leasedMaterial.RefreshToken),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not AiOAuthAuthorizationException)
+            {
+                _logger.LogWarning(
+                    "Content Studio OAuth refresh failed for connection {ConnectionId} ({ExceptionType}).",
+                    connection.Id,
+                    ex.GetType().Name);
+                throw new AiOAuthAuthorizationException("The provider could not refresh the token.");
+            }
 
-        bool planAuthorized = InferPlanUsageAuthorized(_registrations.FindRegistration(connection.ProviderId), refreshed);
-        var rotated = new AiOAuthCredentialMaterial(
-            refreshed.AccessToken,
-            refreshed.RefreshToken ?? leasedMaterial.RefreshToken,
-            refreshed.AccessTokenExpiresAt ?? leasedMaterial.AccessTokenExpiresAt,
-            refreshed.ProviderAccountId,
-            refreshed.GrantedScopes.Count > 0 ? refreshed.GrantedScopes : leasedMaterial.GrantedScopes,
-            refreshed.Status,
-            planAuthorized,
-            leasedMaterial.TokenRevision + 1);
+            if (refreshed.Status == AiOAuthConnectionStatus.UsageLimitReached)
+                throw new AiOAuthAuthorizationException("The provider usage limit was reached.");
 
-        try
-        {
-            return await ReplaceOAuthCredentialAsync(connection, rotated, actorKey, now, cancellationToken, credentialRow.Revision)
+            bool planAuthorized = InferPlanUsageAuthorized(registration, refreshed);
+            var rotated = new AiOAuthCredentialMaterial(
+                refreshed.AccessToken,
+                refreshed.RefreshToken ?? leasedMaterial.RefreshToken,
+                refreshed.AccessTokenExpiresAt ?? leasedMaterial.AccessTokenExpiresAt,
+                refreshed.ProviderAccountId,
+                refreshed.GrantedScopes.Count > 0 ? refreshed.GrantedScopes : leasedMaterial.GrantedScopes,
+                refreshed.Status,
+                planAuthorized,
+                leasedMaterial.TokenRevision + 1);
+
+            return await CommitOAuthCredentialUnderLeaseAsync(
+                    connection,
+                    rotated,
+                    actorKey,
+                    now,
+                    leaseOwner,
+                    credentialRow.Revision,
+                    leasedMaterial.TokenRevision,
+                    cancellationToken)
                 .ConfigureAwait(false);
         }
         finally
         {
-            await _store.ClearOAuthRefreshLeaseAsync(connection.Id, cancellationToken).ConfigureAwait(false);
+            await _store.ClearOAuthRefreshLeaseAsync(connection.Id, leaseOwner, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -321,41 +345,81 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         await EnsureActorOwnsConnectionAsync(connection, actorKey, cancellationToken).ConfigureAwait(false);
         EnsureOAuthMode(connection);
 
-        AiOAuthCredentialMaterial material = await UnprotectOAuthAsync(connection, cancellationToken).ConfigureAwait(false);
-        Dictionary<string, string> settings = ParseSettings(connection.SettingsJson);
-        settings.TryGetValue(OAuthSettingKeys.ClientId, out string? clientId);
-        settings.TryGetValue(OAuthSettingKeys.RevocationEndpoint, out string? revocationEndpoint);
-        string? refresh = material.RefreshToken ?? material.AccessToken;
+        AiCredentialDto credentialRow = await _store.GetCredentialForConnectionAsync(connection.Id, cancellationToken)
+                .ConfigureAwait(false)
+            ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
+        AiOAuthCredentialMaterial material = await UnprotectMaterialFromRowAsync(credentialRow, cancellationToken)
+            .ConfigureAwait(false);
 
-        if (!string.IsNullOrEmpty(clientId) && !string.IsNullOrEmpty(refresh))
-        {
-            try
-            {
-                await _tokenClient.RevokeAsync(
-                        new AiOAuthTokenRevokeRequest(
-                            string.IsNullOrWhiteSpace(revocationEndpoint) ? null : revocationEndpoint,
-                            clientId,
-                            refresh),
-                        cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.LogDebug(ex, "Content Studio OAuth revoke was best-effort for connection {ConnectionId}.", connectionId);
-            }
-        }
-
-        int revision = connection.Revision;
         DateTime now = DateTime.UtcNow;
-        bool deleted = await _store.DeleteCredentialAsync(
-                connection,
-                revision,
-                Audit(AiConnectionAuditAction.OAuthDisconnect, connection, actorKey, now, "oauth disconnect"),
-                AiConsentInvalidationReason.CredentialRemoved,
+        Guid leaseOwner = Guid.NewGuid();
+        DateTime leaseUntil = now.Add(GetRefreshLeaseDuration());
+        bool leased = await _store.TryClaimOAuthRefreshLeaseAsync(
+                connection.Id,
+                credentialRow.Revision,
+                material.TokenRevision,
+                leaseOwner,
+                now,
+                leaseUntil,
                 cancellationToken)
             .ConfigureAwait(false);
-        if (!deleted)
-            throw new AiConnectionConcurrencyException("The connection was changed by another user.");
+        if (!leased)
+            throw new AiConnectionConcurrencyException("The OAuth credential is being refreshed by another process.");
+
+        try
+        {
+            connection = await RequireConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
+            EnsureOAuthMode(connection);
+            credentialRow = await _store.GetCredentialForConnectionAsync(connection.Id, cancellationToken)
+                    .ConfigureAwait(false)
+                ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
+            material = await UnprotectMaterialFromRowAsync(credentialRow, cancellationToken).ConfigureAwait(false);
+
+            Dictionary<string, string> settings = ParseSettings(connection.SettingsJson);
+            settings.TryGetValue(OAuthSettingKeys.ClientId, out string? clientId);
+            settings.TryGetValue(OAuthSettingKeys.RevocationEndpoint, out string? revocationEndpoint);
+            string? refresh = material.RefreshToken ?? material.AccessToken;
+
+            if (!string.IsNullOrEmpty(clientId) && !string.IsNullOrEmpty(refresh))
+            {
+                try
+                {
+                    await _tokenClient.RevokeAsync(
+                            new AiOAuthTokenRevokeRequest(
+                                string.IsNullOrWhiteSpace(revocationEndpoint) ? null : revocationEndpoint,
+                                clientId,
+                                refresh),
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogDebug(
+                        "Content Studio OAuth revoke was best-effort for connection {ConnectionId} ({ExceptionType}).",
+                        connectionId,
+                        ex.GetType().Name);
+                }
+            }
+
+            connection.UpdatedUtc = now;
+            connection.UpdatedBy = actorKey;
+            connection.Status = AiConnectionStatus.UnavailableCredentialMissing;
+            bool deleted = await _store.TryDeleteOAuthCredentialUnderLeaseAsync(
+                    connection,
+                    connection.Revision,
+                    leaseOwner,
+                    now,
+                    Audit(AiConnectionAuditAction.OAuthDisconnect, connection, actorKey, now, "oauth disconnect"),
+                    AiConsentInvalidationReason.CredentialRemoved,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (!deleted)
+                throw new AiConnectionConcurrencyException("The connection was changed by another user.");
+        }
+        finally
+        {
+            await _store.ClearOAuthRefreshLeaseAsync(connectionId, leaseOwner, cancellationToken).ConfigureAwait(false);
+        }
 
         return (await _connections.GetAsync(connectionId, actorKey, cancellationToken).ConfigureAwait(false))!;
     }
@@ -427,18 +491,94 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         return (await _connections.GetAsync(connection.Id, actorKey, cancellationToken).ConfigureAwait(false))!;
     }
 
-    private async Task<AiConnectionView> ReplaceOAuthCredentialAsync(
+    private async Task<AiConnectionView> CompleteReauthorizationAsync(
+        AiOAuthTransactionDto transaction,
+        Guid connectionId,
+        AiOAuthTokenResponse tokenResponse,
+        bool planAuthorized,
+        Guid actorKey,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        AiConnectionDto existing = await RequireConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
+        await ValidateReauthorizationCompleteAsync(existing, transaction, actorKey, cancellationToken).ConfigureAwait(false);
+
+        AiCredentialDto credentialRow = await _store.GetCredentialForConnectionAsync(existing.Id, cancellationToken)
+                .ConfigureAwait(false)
+            ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
+        if (credentialRow.Revision != transaction.ExpectedCredentialRevision
+            || credentialRow.OAuthTokenRevision != transaction.ExpectedOAuthTokenRevision
+            || existing.Revision != transaction.ExpectedConnectionRevision)
+        {
+            throw new AiConnectionConcurrencyException("The connection was changed by another user.");
+        }
+
+        Guid leaseOwner = Guid.NewGuid();
+        DateTime leaseUntil = now.Add(GetRefreshLeaseDuration());
+        bool leased = await _store.TryClaimOAuthRefreshLeaseAsync(
+                existing.Id,
+                transaction.ExpectedCredentialRevision,
+                transaction.ExpectedOAuthTokenRevision,
+                leaseOwner,
+                now,
+                leaseUntil,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!leased)
+            throw new AiConnectionConcurrencyException("The OAuth credential is being refreshed by another process.");
+
+        try
+        {
+            existing = await RequireConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
+            await ValidateReauthorizationCompleteAsync(existing, transaction, actorKey, cancellationToken).ConfigureAwait(false);
+            credentialRow = await _store.GetCredentialForConnectionAsync(existing.Id, cancellationToken)
+                    .ConfigureAwait(false)
+                ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
+
+            AiOAuthCredentialMaterial prior = await UnprotectMaterialFromRowAsync(credentialRow, cancellationToken)
+                .ConfigureAwait(false);
+            if (prior.TokenRevision != transaction.ExpectedOAuthTokenRevision)
+                throw new AiConnectionConcurrencyException("The OAuth credential was refreshed by another process.");
+
+            var material = new AiOAuthCredentialMaterial(
+                tokenResponse.AccessToken,
+                tokenResponse.RefreshToken,
+                tokenResponse.AccessTokenExpiresAt,
+                tokenResponse.ProviderAccountId,
+                tokenResponse.GrantedScopes,
+                tokenResponse.Status,
+                planAuthorized,
+                TokenRevision: prior.TokenRevision + 1);
+
+            return await CommitOAuthCredentialUnderLeaseAsync(
+                    existing,
+                    material,
+                    actorKey,
+                    now,
+                    leaseOwner,
+                    credentialRow.Revision,
+                    prior.TokenRevision,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            await _store.ClearOAuthRefreshLeaseAsync(connectionId, leaseOwner, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<AiConnectionView> CommitOAuthCredentialUnderLeaseAsync(
         AiConnectionDto connection,
         AiOAuthCredentialMaterial material,
         Guid actorKey,
         DateTime now,
-        CancellationToken cancellationToken,
-        int? expectedCredentialRevision = null)
+        Guid leaseOwner,
+        int expectedCredentialRevision,
+        int expectedPriorOAuthTokenRevision,
+        CancellationToken cancellationToken)
     {
         AiCredentialDto? existingCredential = await _store.GetCredentialForConnectionAsync(connection.Id, cancellationToken)
             .ConfigureAwait(false);
-        int credentialRevision = expectedCredentialRevision ?? existingCredential?.Revision ?? 1;
-
         Guid credentialId = existingCredential?.Id ?? Guid.NewGuid();
         AiCredentialDto credential = await ProtectOAuthMaterialAsync(
                 connection.Id,
@@ -448,20 +588,29 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
                 now,
                 cancellationToken)
             .ConfigureAwait(false);
-        credential.Revision = credentialRevision + 1;
+        credential.Revision = expectedCredentialRevision + 1;
         credential.OAuthTokenRevision = material.TokenRevision;
         credential.RefreshLeaseExpiresUtc = ContentStudioPersistenceConstants.NoLeaseExpiresUtc;
         credential.RefreshLeaseOwner = Guid.Empty;
 
+        // Keep OAuth settings aligned with the currently trusted server registration.
+        AiOAuthProviderRegistration registration = _registrations.FindRegistration(connection.ProviderId);
+        connection.SettingsJson = JsonSerializer.Serialize(
+            BuildTrustedOAuthSettings(registration, ParseSettings(connection.SettingsJson)),
+            JsonOptions);
         connection.Status = PersistedOAuthStatus(material);
         connection.UpdatedUtc = now;
         connection.UpdatedBy = actorKey;
         int expectedConnectionRevision = connection.Revision;
 
-        bool replaced = await _store.ReplaceCredentialAsync(
+        bool replaced = await _store.TryCommitOAuthCredentialUnderLeaseAsync(
                 connection,
                 expectedConnectionRevision,
                 credential,
+                leaseOwner,
+                expectedCredentialRevision,
+                expectedPriorOAuthTokenRevision,
+                now,
                 Audit(AiConnectionAuditAction.OAuthRefresh, connection, actorKey, now, $"status={material.Status};rev={material.TokenRevision}"),
                 AiConsentInvalidationReason.CredentialReplaced,
                 cancellationToken)
@@ -470,6 +619,149 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
             throw new AiConnectionConcurrencyException("The connection was changed by another user.");
 
         return (await _connections.GetAsync(connection.Id, actorKey, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    private async Task<(int ConnectionRevision, int CredentialRevision, int TokenRevision)> ValidateReauthorizationBeginAsync(
+        Guid connectionId,
+        AiOAuthBeginRequest request,
+        Guid actorKey,
+        CancellationToken cancellationToken)
+    {
+        if (request.ExpectedConnectionRevision is null
+            || request.ExpectedCredentialRevision is null
+            || request.ExpectedTokenRevision is null)
+        {
+            throw new AiOAuthAuthorizationException(
+                "ExpectedConnectionRevision, ExpectedCredentialRevision and ExpectedTokenRevision are required to reauthorize.");
+        }
+
+        AiConnectionDto existing = await RequireConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
+        EnsureOAuthMode(existing);
+        await EnsureActorOwnsConnectionAsync(existing, actorKey, cancellationToken).ConfigureAwait(false);
+
+        if (!string.Equals(existing.ProviderId, request.ProviderId.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new AiOAuthAuthorizationException("Reauthorization cannot change the provider of an existing connection.");
+
+        if (existing.SiteScopeKey != request.SiteScopeKey)
+            throw new AiOAuthAuthorizationException("Reauthorization cannot change the site scope of an existing connection.");
+
+        if (existing.Revision != request.ExpectedConnectionRevision.Value)
+            throw new AiConnectionConcurrencyException("The connection was changed by another user.");
+
+        // Ensure the provider still has a trusted registration.
+        _ = _registrations.FindRegistration(existing.ProviderId);
+
+        AiCredentialDto credential = await _store.GetCredentialForConnectionAsync(existing.Id, cancellationToken)
+                .ConfigureAwait(false)
+            ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
+
+        AiOAuthCredentialMaterial material = await UnprotectMaterialFromRowAsync(credential, cancellationToken)
+            .ConfigureAwait(false);
+        if (credential.Revision != request.ExpectedCredentialRevision.Value
+            || material.TokenRevision != request.ExpectedTokenRevision.Value
+            || credential.OAuthTokenRevision != request.ExpectedTokenRevision.Value)
+        {
+            throw new AiConnectionConcurrencyException("The OAuth credential was refreshed by another process.");
+        }
+
+        return (existing.Revision, credential.Revision, material.TokenRevision);
+    }
+
+    private async Task ValidateReauthorizationCompleteAsync(
+        AiConnectionDto existing,
+        AiOAuthTransactionDto transaction,
+        Guid actorKey,
+        CancellationToken cancellationToken)
+    {
+        EnsureOAuthMode(existing);
+        await EnsureActorOwnsConnectionAsync(existing, actorKey, cancellationToken).ConfigureAwait(false);
+
+        if (!string.Equals(existing.ProviderId, transaction.ProviderId, StringComparison.OrdinalIgnoreCase))
+            throw new AiOAuthAuthorizationException("Reauthorization cannot change the provider of an existing connection.");
+
+        if (existing.SiteScopeKey != transaction.SiteScopeKey)
+            throw new AiOAuthAuthorizationException("Reauthorization cannot change the site scope of an existing connection.");
+
+        if (existing.OwnerUserKey != transaction.OwnerUserKey || existing.OwnerUserKey != actorKey)
+            throw new AiOAuthAccessDeniedException("This connection belongs to another user.");
+
+        // Stale transactions that predate a credential/connection race are rejected here.
+        if (existing.Revision != transaction.ExpectedConnectionRevision)
+            throw new AiConnectionConcurrencyException("The connection was changed by another user.");
+
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    private static void EnsureTrustedRegistrationMatchesTransaction(
+        AiOAuthProviderRegistration registration,
+        AiOAuthTransactionDto transaction)
+    {
+        if (!string.Equals(registration.ClientId.Trim(), transaction.ClientId, StringComparison.Ordinal))
+            throw new AiOAuthAuthorizationException("The OAuth client registration has changed since authorization began.");
+
+        if (!string.IsNullOrWhiteSpace(registration.TokenEndpoint)
+            && !string.Equals(registration.TokenEndpoint.Trim(), transaction.TokenEndpoint, StringComparison.Ordinal))
+        {
+            throw new AiOAuthAuthorizationException("The OAuth token endpoint registration has changed since authorization began.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(registration.ExpectedIssuer)
+            && !string.Equals(registration.ExpectedIssuer.Trim(), transaction.ExpectedIss, StringComparison.Ordinal))
+        {
+            throw new AiOAuthAuthorizationException("The OAuth issuer registration has changed since authorization began.");
+        }
+    }
+
+    private (string ClientId, string TokenEndpoint) ResolveTrustedTokenEndpoints(
+        AiOAuthProviderRegistration registration,
+        AiConnectionDto connection)
+    {
+        Dictionary<string, string> settings = ParseSettings(connection.SettingsJson);
+        string clientId = registration.ClientId.Trim();
+        if (string.IsNullOrWhiteSpace(clientId))
+            throw new AiOAuthAuthorizationException("OAuth client configuration is missing.");
+
+        string tokenEndpoint = !string.IsNullOrWhiteSpace(registration.TokenEndpoint)
+            ? registration.TokenEndpoint.Trim()
+            : settings.TryGetValue(OAuthSettingKeys.TokenEndpoint, out string? stored) && !string.IsNullOrWhiteSpace(stored)
+                ? stored
+                : throw new AiOAuthAuthorizationException("OAuth token endpoint is not configured.");
+
+        if (settings.TryGetValue(OAuthSettingKeys.ClientId, out string? storedClient)
+            && !string.IsNullOrWhiteSpace(storedClient)
+            && !string.Equals(storedClient, clientId, StringComparison.Ordinal))
+        {
+            throw new AiOAuthAuthorizationException("The OAuth client registration no longer matches this connection.");
+        }
+
+        if (settings.TryGetValue(OAuthSettingKeys.TokenEndpoint, out string? storedToken)
+            && !string.IsNullOrWhiteSpace(storedToken)
+            && !string.IsNullOrWhiteSpace(registration.TokenEndpoint)
+            && !string.Equals(storedToken, registration.TokenEndpoint.Trim(), StringComparison.Ordinal))
+        {
+            throw new AiOAuthAuthorizationException("The OAuth token endpoint registration no longer matches this connection.");
+        }
+
+        AiEndpointValidationResult tokenEndpointValidation = _endpoints.ValidateEndpoint(tokenEndpoint);
+        if (!tokenEndpointValidation.IsValid)
+            throw new AiOAuthAuthorizationException(tokenEndpointValidation.Error ?? "Token endpoint is blocked.");
+
+        return (clientId, tokenEndpoint);
+    }
+
+    private static Dictionary<string, string> BuildTrustedOAuthSettings(
+        AiOAuthProviderRegistration registration,
+        Dictionary<string, string> existing)
+    {
+        var settings = new Dictionary<string, string>(existing, StringComparer.Ordinal)
+        {
+            [OAuthSettingKeys.ClientId] = registration.ClientId.Trim(),
+        };
+        if (!string.IsNullOrWhiteSpace(registration.TokenEndpoint))
+            settings[OAuthSettingKeys.TokenEndpoint] = registration.TokenEndpoint.Trim();
+        if (!string.IsNullOrWhiteSpace(registration.RevocationEndpoint))
+            settings[OAuthSettingKeys.RevocationEndpoint] = registration.RevocationEndpoint.Trim();
+        return settings;
     }
 
     private async Task<AiCredentialDto> ProtectOAuthMaterialAsync(

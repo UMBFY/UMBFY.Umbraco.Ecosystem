@@ -5,8 +5,10 @@
 - **M3.8 PR B (security):** OAuth foundation hardening — cryptographic OIDC ID token validation (JWKS/discovery via guarded
   egress), server-side `OAuthProviders` registration (no browser-supplied endpoints/issuer/client), default
   `PlanUsageAuthorized: false` after token exchange, personal-connection ownership on consume/CRUD/resolve, refresh
-  leasing before provider refresh (re-read credentials under lease fence), generic connection updates cannot substitute
-  OAuth client/token endpoints, and schema version `7` (refresh lease + transaction metadata columns).
+  leasing before provider refresh (re-read credentials under lease fence; lease clear/commit fenced by owner),
+  monotonic OAuth token revision on reauthorization, reauth binding (mode/provider/site/owner/revisions/registration),
+  generic connection updates cannot substitute OAuth client/token endpoints, and schema version `8`
+  (reauthorization fencing columns on OAuth transactions).
 - **M3.8 PR B:** Provider-independent OAuth foundation — PKCE transactions, OAuth credential material (Data Protection),
   `IAiOAuthAuthorizationService`, management endpoints gated by `OAuthFoundationEnabled` (Settings OAuth advertising
   remains disabled). Depends on `UMBFY.Umbraco.ContentStudio.AI.Abstractions` **0.3.0**.

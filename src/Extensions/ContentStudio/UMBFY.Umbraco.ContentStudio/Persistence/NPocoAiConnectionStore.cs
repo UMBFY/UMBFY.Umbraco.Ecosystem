@@ -460,19 +460,103 @@ AND (refreshLeaseExpiresUtc <= @5 OR refreshLeaseExpiresUtc = @6)",
         return Task.FromResult(updated == 1);
     }
 
-    public Task ClearOAuthRefreshLeaseAsync(Guid connectionId, CancellationToken cancellationToken = default)
+    public Task<bool> ClearOAuthRefreshLeaseAsync(
+        Guid connectionId,
+        Guid leaseOwner,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using IScope scope = _scopeProvider.CreateScope();
-        scope.Database.Execute(
+        int updated = scope.Database.Execute(
             $@"UPDATE {Credentials}
 SET refreshLeaseExpiresUtc = @0, refreshLeaseOwner = @1
-WHERE connectionId = @2",
+WHERE connectionId = @2 AND refreshLeaseOwner = @3",
             ContentStudioPersistenceConstants.NoLeaseExpiresUtc,
             Guid.Empty,
-            connectionId);
+            connectionId,
+            leaseOwner);
         scope.Complete();
-        return Task.CompletedTask;
+        return Task.FromResult(updated == 1);
+    }
+
+    public Task<bool> TryCommitOAuthCredentialUnderLeaseAsync(
+        AiConnectionDto connection,
+        int expectedConnectionRevision,
+        AiCredentialDto credential,
+        Guid leaseOwner,
+        int expectedCredentialRevision,
+        int expectedPriorOAuthTokenRevision,
+        DateTime nowUtc,
+        AiConnectionAuditDto audit,
+        string invalidateConsentReason,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(credential);
+        ArgumentNullException.ThrowIfNull(audit);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using IScope scope = _scopeProvider.CreateScope();
+        int leased = scope.Database.Execute(
+            $@"UPDATE {Credentials}
+SET revision = revision
+WHERE connectionId = @0 AND revision = @1 AND oauthTokenRevision = @2
+AND refreshLeaseOwner = @3 AND refreshLeaseExpiresUtc > @4",
+            connection.Id,
+            expectedCredentialRevision,
+            expectedPriorOAuthTokenRevision,
+            leaseOwner,
+            nowUtc);
+        if (leased != 1)
+            return Task.FromResult(false);
+
+        scope.Database.Execute($"DELETE FROM {Credentials} WHERE connectionId = @0", connection.Id);
+        credential.RefreshLeaseExpiresUtc = ContentStudioPersistenceConstants.NoLeaseExpiresUtc;
+        credential.RefreshLeaseOwner = Guid.Empty;
+        scope.Database.Insert(credential);
+        connection.CredentialId = credential.Id;
+        if (!UpdateConnectionRow(scope.Database, connection, expectedConnectionRevision))
+            return Task.FromResult(false);
+
+        InvalidateActiveConsents(scope.Database, connection.Id, null, invalidateConsentReason, connection.UpdatedBy, connection.UpdatedUtc);
+        scope.Database.Insert(audit);
+        scope.Complete();
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> TryDeleteOAuthCredentialUnderLeaseAsync(
+        AiConnectionDto connection,
+        int expectedConnectionRevision,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        AiConnectionAuditDto audit,
+        string invalidateConsentReason,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(audit);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using IScope scope = _scopeProvider.CreateScope();
+        int leased = scope.Database.Execute(
+            $@"UPDATE {Credentials}
+SET revision = revision
+WHERE connectionId = @0 AND refreshLeaseOwner = @1 AND refreshLeaseExpiresUtc > @2",
+            connection.Id,
+            leaseOwner,
+            nowUtc);
+        if (leased != 1)
+            return Task.FromResult(false);
+
+        connection.CredentialId = null;
+        if (!UpdateConnectionRow(scope.Database, connection, expectedConnectionRevision))
+            return Task.FromResult(false);
+
+        scope.Database.Execute($"DELETE FROM {Credentials} WHERE connectionId = @0", connection.Id);
+        InvalidateActiveConsents(scope.Database, connection.Id, null, invalidateConsentReason, connection.UpdatedBy, connection.UpdatedUtc);
+        scope.Database.Insert(audit);
+        scope.Complete();
+        return Task.FromResult(true);
     }
 
     public Task<int> DeleteExpiredOAuthTransactionsAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)

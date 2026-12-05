@@ -578,4 +578,267 @@ public sealed class AiOAuthFoundationTests
         Api.ContentStudioAiProviderDto dto = Api.ContentStudioAiProviderDto.From(descriptor);
         Assert.DoesNotContain(nameof(AiAuthenticationMode.OAuthAuthorizationCodePkce), dto.AuthenticationModes);
     }
+
+    [Fact]
+    public async Task ClearRefreshLease_RequiresOriginalLeaseOwner()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiConnectionView created = await CreateConnectedAsync(ctx, token, "LeaseOwner");
+
+        Guid activeOwner = Guid.NewGuid();
+        ctx.Store.ForceOAuthRefreshLease(created.Id, activeOwner, DateTime.UtcNow.AddMinutes(2));
+
+        bool clearedByExpiredWorker = await ctx.Store.ClearOAuthRefreshLeaseAsync(created.Id, Guid.NewGuid());
+        Assert.False(clearedByExpiredWorker);
+
+        (Guid Owner, DateTime ExpiresUtc)? peek = ctx.Store.PeekOAuthRefreshLease(created.Id);
+        Assert.NotNull(peek);
+        Assert.Equal(activeOwner, peek!.Value.Owner);
+
+        bool clearedByOwner = await ctx.Store.ClearOAuthRefreshLeaseAsync(created.Id, activeOwner);
+        Assert.True(clearedByOwner);
+        peek = ctx.Store.PeekOAuthRefreshLease(created.Id);
+        Assert.Equal(Guid.Empty, peek!.Value.Owner);
+    }
+
+    [Fact]
+    public async Task CommitUnderLease_RejectsForeignLeaseOwner()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiConnectionView created = await CreateConnectedAsync(ctx, token, "ForeignLease");
+        AiCredentialDto credential = (await ctx.Store.GetCredentialForConnectionAsync(created.Id))!;
+
+        Guid activeOwner = Guid.NewGuid();
+        ctx.Store.ForceOAuthRefreshLease(created.Id, activeOwner, DateTime.UtcNow.AddMinutes(2));
+
+        AiConnectionDto connection = (await ctx.Store.GetConnectionAsync(created.Id))!;
+        var forged = new AiCredentialDto
+        {
+            Id = credential.Id,
+            ConnectionId = created.Id,
+            ProtectedPayload = credential.ProtectedPayload,
+            ProtectionPurpose = credential.ProtectionPurpose,
+            KeyRingFingerprint = credential.KeyRingFingerprint,
+            MaterialKind = credential.MaterialKind,
+            CreatedUtc = credential.CreatedUtc,
+            CreatedBy = credential.CreatedBy,
+            RotatedUtc = DateTime.UtcNow,
+            RotatedBy = AiTestContext.Actor,
+            Revision = credential.Revision + 1,
+            OAuthTokenRevision = credential.OAuthTokenRevision + 1,
+        };
+
+        bool committed = await ctx.Store.TryCommitOAuthCredentialUnderLeaseAsync(
+            connection,
+            connection.Revision,
+            forged,
+            Guid.NewGuid(),
+            credential.Revision,
+            credential.OAuthTokenRevision,
+            DateTime.UtcNow,
+            new AiConnectionAuditDto
+            {
+                Id = Guid.NewGuid(),
+                OccurredUtc = DateTime.UtcNow,
+                ActorKey = AiTestContext.Actor,
+                Action = "test",
+                ConnectionId = created.Id,
+                ProviderId = created.ProviderId,
+                SiteRootKey = created.SiteScopeKey,
+            },
+            "test");
+        Assert.False(committed);
+
+        AiCredentialDto still = (await ctx.Store.GetCredentialForConnectionAsync(created.Id))!;
+        Assert.Equal(credential.Revision, still.Revision);
+        Assert.Equal(credential.OAuthTokenRevision, still.OAuthTokenRevision);
+        Assert.Equal(activeOwner, still.RefreshLeaseOwner);
+    }
+
+    [Fact]
+    public async Task Reauthorize_IncrementsTokenRevision_Monotonically()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiConnectionView created = await CreateConnectedAsync(ctx, token, "ReauthMono");
+        Assert.Equal(1, (await ctx.Store.GetCredentialForConnectionAsync(created.Id))!.OAuthTokenRevision);
+
+        AiConnectionView refreshed = await ctx.OAuth.RefreshAsync(
+            new AiOAuthRefreshRequest { ConnectionId = created.Id, ExpectedTokenRevision = 1 },
+            AiTestContext.Actor);
+        Assert.Equal(2, (await ctx.Store.GetCredentialForConnectionAsync(refreshed.Id))!.OAuthTokenRevision);
+
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(
+            await ReauthBeginRequestAsync(ctx, refreshed, "ReauthMono"),
+            AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+        AiConnectionView reauthed = await ctx.OAuth.CompleteCallbackAsync(
+            new AiOAuthCompleteRequest("code", begin.State),
+            AiTestContext.Actor);
+
+        Assert.Equal(3, (await ctx.Store.GetCredentialForConnectionAsync(reauthed.Id))!.OAuthTokenRevision);
+    }
+
+    [Fact]
+    public async Task Reauthorize_StaleExpectedRevision_Rejected()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiConnectionView created = await CreateConnectedAsync(ctx, token, "StaleReauth");
+
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(
+            await ReauthBeginRequestAsync(ctx, created, "StaleReauth"),
+            AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+
+        await ctx.OAuth.RefreshAsync(
+            new AiOAuthRefreshRequest { ConnectionId = created.Id, ExpectedTokenRevision = 1 },
+            AiTestContext.Actor);
+
+        await Assert.ThrowsAsync<AiConnectionConcurrencyException>(() =>
+            ctx.OAuth.CompleteCallbackAsync(new AiOAuthCompleteRequest("code", begin.State), AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Reauthorize_CannotTargetApiKeyConnection()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiConnectionView apiKey = await ctx.Core.CreateApiKeyConnectionAsync("ApiKeyTarget");
+
+        var request = new AiOAuthBeginRequest
+        {
+            ProviderId = FakeAiProvider.Id,
+            RedirectUri = OAuthAiTestContext.RedirectUri,
+            ConnectionId = apiKey.Id,
+            SiteScopeKey = apiKey.SiteScopeKey,
+            DisplayName = apiKey.DisplayName,
+            ExpectedConnectionRevision = apiKey.Revision,
+            ExpectedCredentialRevision = 1,
+            ExpectedTokenRevision = 1,
+        };
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.BeginAsync(request, AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Reauthorize_MismatchedSiteScope_Rejected()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiConnectionView created = await CreateConnectedAsync(ctx, token, "SiteBound", AiTestContext.SiteA);
+        AiCredentialDto credential = (await ctx.Store.GetCredentialForConnectionAsync(created.Id))!;
+
+        var request = new AiOAuthBeginRequest
+        {
+            ProviderId = FakeAiProvider.Id,
+            RedirectUri = OAuthAiTestContext.RedirectUri,
+            ConnectionId = created.Id,
+            SiteScopeKey = AiTestContext.SiteB,
+            DisplayName = created.DisplayName,
+            ExpectedConnectionRevision = created.Revision,
+            ExpectedCredentialRevision = credential.Revision,
+            ExpectedTokenRevision = credential.OAuthTokenRevision,
+        };
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.BeginAsync(request, AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Complete_RejectsWhenServerRegistrationChanges()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("StaleReg"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+
+        ctx.Core.Options.CurrentValue.OAuthProviders[0].ClientId = "rotated-client";
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.CompleteCallbackAsync(new AiOAuthCompleteRequest("code", begin.State), AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Refresh_RejectsWhenPersistedClientNoLongerMatchesRegistration()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiConnectionView created = await CreateConnectedAsync(ctx, token, "StaleClient");
+
+        ctx.Core.Options.CurrentValue.OAuthProviders[0].ClientId = "new-client";
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.RefreshAsync(
+                new AiOAuthRefreshRequest { ConnectionId = created.Id, ExpectedTokenRevision = 1 },
+                AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Disconnect_WhileRefreshLeaseHeld_Fails()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiConnectionView created = await CreateConnectedAsync(ctx, token, "RefreshVsDisconnect");
+
+        ctx.Store.ForceOAuthRefreshLease(created.Id, Guid.NewGuid(), DateTime.UtcNow.AddMinutes(2));
+
+        await Assert.ThrowsAsync<AiConnectionConcurrencyException>(() =>
+            ctx.OAuth.DisconnectAsync(created.Id, AiTestContext.Actor));
+
+        Assert.NotNull(await ctx.Store.GetCredentialForConnectionAsync(created.Id));
+    }
+
+    [Fact]
+    public async Task Refresh_AfterDisconnect_Fails()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiConnectionView created = await CreateConnectedAsync(ctx, token, "DisconnectFirst");
+
+        await ctx.OAuth.DisconnectAsync(created.Id, AiTestContext.Actor);
+
+        await Assert.ThrowsAsync<AiConnectionPolicyException>(() =>
+            ctx.OAuth.RefreshAsync(
+                new AiOAuthRefreshRequest { ConnectionId = created.Id, ExpectedTokenRevision = 1 },
+                AiTestContext.Actor));
+    }
+
+    private static async Task<AiConnectionView> CreateConnectedAsync(
+        OAuthAiTestContext ctx,
+        FakeAiOAuthTokenClient token,
+        string name,
+        Guid? site = null)
+    {
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest(name, site), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+        return await ctx.OAuth.CompleteCallbackAsync(
+            new AiOAuthCompleteRequest("code", begin.State),
+            AiTestContext.Actor);
+    }
+
+    private static async Task<AiOAuthBeginRequest> ReauthBeginRequestAsync(
+        OAuthAiTestContext ctx,
+        AiConnectionView connection,
+        string displayName)
+    {
+        AiCredentialDto credential = await ctx.Store.GetCredentialForConnectionAsync(connection.Id)
+            ?? throw new InvalidOperationException("Missing credential.");
+        return new AiOAuthBeginRequest
+        {
+            ProviderId = FakeAiProvider.Id,
+            RedirectUri = OAuthAiTestContext.RedirectUri,
+            ConnectionId = connection.Id,
+            SiteScopeKey = connection.SiteScopeKey,
+            DisplayName = displayName,
+            EndpointBaseUrl = connection.EndpointBaseUrl,
+            ModelId = connection.ModelId,
+            ExpectedConnectionRevision = connection.Revision,
+            ExpectedCredentialRevision = credential.Revision,
+            ExpectedTokenRevision = credential.OAuthTokenRevision,
+        };
+    }
 }

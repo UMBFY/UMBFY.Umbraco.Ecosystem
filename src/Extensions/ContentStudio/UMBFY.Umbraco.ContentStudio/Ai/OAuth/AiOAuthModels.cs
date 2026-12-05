@@ -16,6 +16,15 @@ public sealed class AiOAuthBeginRequest
 
     /// <summary>Optional API base override; must pass egress allowlisting (defaults from registration).</summary>
     public string? EndpointBaseUrl { get; init; }
+
+    /// <summary>Required when <see cref="ConnectionId"/> is set — optimistic concurrency for reauthorization.</summary>
+    public int? ExpectedConnectionRevision { get; init; }
+
+    /// <summary>Required when <see cref="ConnectionId"/> is set — credential row revision at begin.</summary>
+    public int? ExpectedCredentialRevision { get; init; }
+
+    /// <summary>Required when <see cref="ConnectionId"/> is set — OAuth token revision at begin.</summary>
+    public int? ExpectedTokenRevision { get; init; }
 }
 
 public sealed record AiOAuthBeginResult(
