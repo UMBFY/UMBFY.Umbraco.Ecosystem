@@ -57,6 +57,10 @@ public sealed class KnowledgeExtractionStartRequest
     public int? MaxDescendants { get; init; }
     public IReadOnlyList<Guid>? SourceIds { get; init; }
     public string? IdempotencyKey { get; init; }
+    /// <summary>
+    /// When false (default), only published content is extracted. Draft values require explicit authorization.
+    /// </summary>
+    public bool IncludeUnpublishedDraft { get; init; }
 }
 
 public sealed class KnowledgeExtractionScope
@@ -67,6 +71,7 @@ public sealed class KnowledgeExtractionScope
     public bool IncludeDescendants { get; set; }
     public int MaxDescendants { get; set; }
     public List<Guid> SourceIds { get; set; } = [];
+    public bool IncludeUnpublishedDraft { get; set; }
 }
 
 public sealed class KnowledgeExtractionProgress

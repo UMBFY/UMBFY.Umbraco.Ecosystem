@@ -8,6 +8,7 @@ using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Inventory;
 using UMBFY.Umbraco.ContentStudio.Inventory.Models;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
+using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using UMBFY.Umbraco.ContentStudio.Semantics;
 using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
@@ -48,6 +49,7 @@ public sealed class KnowledgeExtractionServiceTests
             ContentTypeAlias = "home",
             ContentVersionId = "42",
             IsExcluded = false,
+            IsPublished = true,
             PropertyValues = new Dictionary<string, string?>
             {
                 ["pageTitle"] = "Welcome",
@@ -96,6 +98,7 @@ public sealed class KnowledgeExtractionServiceTests
             ContentTypeAlias = "home",
             ContentVersionId = "7",
             IsExcluded = false,
+            IsPublished = true,
             PropertyValues = new Dictionary<string, string?> { ["heroImage"] = "umb://media/x" },
         };
 
@@ -159,7 +162,280 @@ public sealed class KnowledgeExtractionServiceTests
         Assert.Equal(KnowledgeExtractionJobStates.Cancelled, cancelled.State);
     }
 
-    private static GenerationContentSnapshot Snapshot(string revision, string title) =>
+    [Fact]
+    public async Task ExecuteJob_FailsClosed_WhenPermissionsRevokedAfterEnqueue()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = Snapshot("1", "Title");
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+
+        fx.Access.DeniedSites.Add(SiteA);
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        KnowledgeExtractionJobDto? failed = await fx.Store.GetJobAsync(claimed.Id);
+        Assert.Equal(KnowledgeExtractionJobStates.Failed, failed!.State);
+        Assert.Contains("Browse", failed.FailureMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(await fx.Store.ListItemsBySourceAsync(fx.SourceId));
+    }
+
+    [Fact]
+    public async Task ExecuteJob_FailsClosed_WhenRequesterUnavailable()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = Snapshot("1", "Title");
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+
+        fx.Users.Users.Clear();
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        KnowledgeExtractionJobDto? failed = await fx.Store.GetJobAsync(claimed.Id);
+        Assert.Equal(KnowledgeExtractionJobStates.Failed, failed!.State);
+        Assert.Contains("requesting user", failed.FailureMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ExecuteJob_SkipsOtherCultureSources()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = Snapshot("1", "Title");
+
+        // Re-register the same content under a different culture source row.
+        DateTime now = DateTime.UtcNow;
+        var daSource = new KnowledgeSourceDto
+        {
+            Id = Guid.NewGuid(),
+            ProfileId = fx.ProfileId,
+            SourceKind = KnowledgeSourceKind.ContentNode,
+            ContentKey = ContentA,
+            SiteRootKey = SiteA,
+            Culture = "da-DK",
+            DisplayLabel = "Home DA",
+            Status = KnowledgeSourceStatus.Registered,
+            Revision = 1,
+            CreatedUtc = now,
+            CreatedBy = Actor,
+            UpdatedUtc = now,
+            UpdatedBy = Actor,
+        };
+        await fx.Profiles.InsertKnowledgeSourceAsync(
+            daSource,
+            new BusinessAuditDto
+            {
+                Id = Guid.NewGuid(),
+                OccurredUtc = now,
+                ActorKey = Actor,
+                Action = BusinessAuditAction.KnowledgeRegister,
+                EntityKind = BusinessAuditEntityKind.KnowledgeSource,
+                EntityId = daSource.Id,
+                ProfileId = fx.ProfileId,
+                Detail = "culture-isolation",
+            });
+
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId, daSource.Id],
+            },
+            Manager());
+
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        Assert.NotEmpty(await fx.Store.ListItemsBySourceAsync(fx.SourceId));
+        Assert.Empty(await fx.Store.ListItemsBySourceAsync(daSource.Id));
+    }
+
+    [Fact]
+    public async Task ExecuteJob_DoesNotExtractUnpublishedDraft_WithoutExplicitAuthorization()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = Snapshot("1", "Draft title", published: false);
+
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        Assert.Empty(await fx.Store.ListItemsBySourceAsync(fx.SourceId));
+        KnowledgeSourceDetailView detail = await fx.Service.GetSourceDetailAsync(fx.SourceId, Manager());
+        Assert.Equal(KnowledgeSourceStatus.Inaccessible, detail.Source.Status);
+    }
+
+    [Fact]
+    public async Task ListInventory_ExcludesInaccessibleFromTotalsAndSearch()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = Snapshot("1", "Secret title");
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        fx.Knowledge.DeniedBrowse.Add(ContentA);
+        KnowledgeInventoryPage page = await fx.Service.ListInventoryAsync(
+            fx.ProfileId,
+            new KnowledgeInventoryQuery { Search = "Secret", Take = 25 },
+            Manager());
+
+        Assert.Equal(0, page.Total);
+        Assert.Empty(page.Items);
+    }
+
+    [Fact]
+    public async Task ExecuteJob_FailsClosed_WhenProfileArchived()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = Snapshot("1", "Title");
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+
+        BusinessProfileDto profile = (await fx.Profiles.GetProfileAsync(fx.ProfileId))!;
+        profile.Status = BusinessProfileStatus.Archived;
+        await fx.Profiles.UpdateProfileAsync(
+            profile,
+            profile.Revision,
+            new BusinessAuditDto
+            {
+                Id = Guid.NewGuid(),
+                OccurredUtc = DateTime.UtcNow,
+                ActorKey = Actor,
+                Action = BusinessAuditAction.ProfileArchive,
+                EntityKind = BusinessAuditEntityKind.Profile,
+                EntityId = fx.ProfileId,
+                ProfileId = fx.ProfileId,
+                Detail = "test",
+            });
+
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        KnowledgeExtractionJobDto? failed = await fx.Store.GetJobAsync(claimed.Id);
+        Assert.Equal(KnowledgeExtractionJobStates.Failed, failed!.State);
+        Assert.Contains("archived", failed.FailureMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ExecuteJob_FailsClosed_WhenWebsiteReassignedAway()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = Snapshot("1", "Title");
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+
+        IReadOnlyList<BusinessSiteAssignmentDto> assignments = await fx.Profiles.ListAssignmentsAsync(fx.ProfileId);
+        foreach (BusinessSiteAssignmentDto assignment in assignments)
+        {
+            await fx.Profiles.DeleteAssignmentAsync(
+                assignment.Id,
+                assignment.Revision,
+                new BusinessAuditDto
+                {
+                    Id = Guid.NewGuid(),
+                    OccurredUtc = DateTime.UtcNow,
+                    ActorKey = Actor,
+                    Action = BusinessAuditAction.AssignmentClear,
+                    EntityKind = BusinessAuditEntityKind.Assignment,
+                    EntityId = assignment.Id,
+                    ProfileId = fx.ProfileId,
+                    Detail = "test",
+                });
+        }
+
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        KnowledgeExtractionJobDto? failed = await fx.Store.GetJobAsync(claimed.Id);
+        Assert.Equal(KnowledgeExtractionJobStates.Failed, failed!.State);
+        Assert.Contains("assigned", failed.FailureMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task TryReplaceSourceItems_RejectsExpiredLease()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = Snapshot("1", "Title");
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+
+        KnowledgeSourceDto source = (await fx.Profiles.GetKnowledgeSourceAsync(fx.SourceId))!;
+        var fence = new KnowledgeExtractionWriteFence(
+            claimed.Id,
+            "w",
+            claimed.Revision,
+            DateTime.UtcNow.AddHours(1));
+
+        // Expire the lease before writing.
+        claimed.LeaseExpiresUtc = DateTime.UtcNow.AddSeconds(-1);
+        await fx.Store.TryHeartbeatAsync(claimed.Id, "w", claimed.Revision, claimed.LeaseExpiresUtc, DateTime.UtcNow);
+
+        bool wrote = await fx.Store.TryReplaceSourceItemsAsync(
+            source,
+            source.Revision,
+            [],
+            fence with { NowUtc = DateTime.UtcNow },
+            CancellationToken.None);
+        Assert.False(wrote);
+    }
+
+    private static GenerationContentSnapshot Snapshot(string revision, string title, bool published = true) =>
         new()
         {
             ContentKey = ContentA,
@@ -167,6 +443,7 @@ public sealed class KnowledgeExtractionServiceTests
             ContentTypeAlias = "home",
             ContentVersionId = revision,
             IsExcluded = false,
+            IsPublished = published,
             PropertyValues = new Dictionary<string, string?> { ["pageTitle"] = title },
         };
 
@@ -176,6 +453,8 @@ public sealed class KnowledgeExtractionServiceTests
         FakeKnowledgeContentValidator Knowledge,
         FakeContentReader Reader,
         InMemoryBusinessProfileStore Profiles,
+        FakeAccessService Access,
+        FakeUserResolver Users,
         Guid ProfileId,
         Guid SourceId);
 
@@ -193,6 +472,9 @@ public sealed class KnowledgeExtractionServiceTests
         var profileService = new BusinessProfileService(profiles, access, roots, cultures, media, knowledge);
 
         IUser manager = Manager();
+        var users = new FakeUserResolver();
+        users.Users[manager.Key] = manager;
+
         BusinessProfileView profile = await profileService.CreateAsync(
             new BusinessProfileCreateRequest { DisplayName = "KX Co", Status = BusinessProfileStatus.Active },
             manager);
@@ -245,10 +527,19 @@ public sealed class KnowledgeExtractionServiceTests
                 new MultiUrlPickerKnowledgePropertyExtractor(),
                 new BlockKnowledgePropertyExtractor(),
             ]),
+            users,
             new OptionsMonitorStub(new ContentStudioKnowledgeExtractionOptions()),
             NullLogger<KnowledgeExtractionService>.Instance);
 
-        return new Fixture(service, kxStore, knowledge, reader, profiles, profile.Id, source.Id);
+        return new Fixture(service, kxStore, knowledge, reader, profiles, access, users, profile.Id, source.Id);
+    }
+
+    private sealed class FakeUserResolver : IKnowledgeExtractionUserResolver
+    {
+        public Dictionary<Guid, IUser> Users { get; } = new();
+
+        public Task<IUser?> ResolveAsync(Guid userKey, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Users.TryGetValue(userKey, out IUser? user) ? user : null);
     }
 
     private static IUser Manager() => new FakeUser

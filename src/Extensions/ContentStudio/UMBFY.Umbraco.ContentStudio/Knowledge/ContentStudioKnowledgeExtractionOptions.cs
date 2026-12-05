@@ -24,8 +24,17 @@ public sealed class ContentStudioKnowledgeExtractionOptions
 
     public int MaxAttempts { get; set; } = 3;
 
-    /// <summary>Proposed OD-19: retention for terminal extraction jobs and extracted items eligibility.</summary>
+    /// <summary>
+    /// Proposed OD-19 legacy alias: when Job/Item retention knobs are unset at bind time, both default here.
+    /// Do not treat as Accepted product policy until OD-19 is Accepted.
+    /// </summary>
     public int RetentionDays { get; set; } = ContentStudioPersistenceConstants.DefaultKnowledgeItemRetentionDays;
+
+    /// <summary>Proposed OD-19: terminal job retention (Completed/Failed/Cancelled).</summary>
+    public int JobRetentionDays { get; set; } = ContentStudioPersistenceConstants.DefaultKnowledgeItemRetentionDays;
+
+    /// <summary>Proposed OD-19: current knowledge item retention (latest items for a source).</summary>
+    public int ItemRetentionDays { get; set; } = ContentStudioPersistenceConstants.DefaultKnowledgeItemRetentionDays;
 
     public int RetentionSweepBatchSize { get; set; } = 100;
 
@@ -50,6 +59,10 @@ public sealed class ContentStudioKnowledgeExtractionOptions
     public int EffectiveMaxAttempts => Math.Clamp(MaxAttempts, 1, 10);
 
     public int EffectiveRetentionDays => Math.Clamp(RetentionDays, 1, 365);
+
+    public int EffectiveJobRetentionDays => Math.Clamp(JobRetentionDays > 0 ? JobRetentionDays : RetentionDays, 1, 365);
+
+    public int EffectiveItemRetentionDays => Math.Clamp(ItemRetentionDays > 0 ? ItemRetentionDays : RetentionDays, 1, 365);
 
     public int EffectiveRetentionBatchSize => Math.Clamp(RetentionSweepBatchSize, 1, 500);
 

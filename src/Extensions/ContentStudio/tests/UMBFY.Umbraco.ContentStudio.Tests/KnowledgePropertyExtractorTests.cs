@@ -119,6 +119,57 @@ public sealed class KnowledgePropertyExtractorTests
     }
 
     [Fact]
+    public void BlockGrid_NestedBlocks_RespectDepthAndMalformedJson()
+    {
+        var extractor = new BlockKnowledgePropertyExtractor();
+        Guid outerKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+        Guid innerKey = Guid.Parse("bbbbbbbb-cccc-dddd-eeee-ffffffffffff");
+        Guid outerType = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        Guid innerType = Guid.Parse("66666666-7777-8888-9999-aaaaaaaaaaaa");
+        string json = $$"""
+            {
+              "contentData": [
+                {
+                  "key": "{{outerKey:D}}",
+                  "contentTypeKey": "{{outerType:D}}",
+                  "title": "Outer",
+                  "nested": {
+                    "contentData": [
+                      {
+                        "key": "{{innerKey:D}}",
+                        "contentTypeKey": "{{innerType:D}}",
+                        "title": "Inner"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+            """;
+
+        var ctx = Context(
+            PropertyEditorKind.BlockList,
+            json,
+            resolve: (typeKey, alias) =>
+            {
+                if (typeKey == outerType && alias == "nested")
+                    return Cap("nested", PropertyEditorKind.BlockList);
+                if ((typeKey == outerType || typeKey == innerType) && alias == "title")
+                    return Cap("title", PropertyEditorKind.ShortText);
+                return null;
+            });
+
+        IReadOnlyList<KnowledgeExtractedFragment> nested = extractor.Extract(ctx);
+        Assert.Contains(nested, f => f.Text == "Outer");
+        Assert.Contains(nested, f => f.Text == "Inner");
+
+        IReadOnlyList<KnowledgeExtractedFragment> malformed = extractor.Extract(
+            Context(PropertyEditorKind.BlockGrid, "{not-json"));
+        Assert.Contains(malformed, f => f.Status == KnowledgeItemExtractionStatus.Failed);
+        Assert.All(malformed, f => Assert.Equal(string.Empty, f.Text));
+    }
+
+    [Fact]
     public void Router_SkipsUnknownEditors()
     {
         var router = new KnowledgePropertyExtractionRouter(

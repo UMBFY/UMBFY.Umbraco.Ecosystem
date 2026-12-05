@@ -548,26 +548,34 @@ named policy from `All`.
 **Question.** How long should Content Studio retain deterministically extracted website knowledge items and extraction
 jobs, and what bounds prevent unbounded growth?
 
-**Recommended.**
+**Recommended (four separate concerns — do not collapse into one silent policy).**
 
-1. **Terminal retention:** purge completed/failed/cancelled extraction jobs and eligible extracted knowledge items after
-   **90 days** by default (`UMBFY:ContentStudio:KnowledgeExtraction:RetentionDays`,
-   `ContentStudioPersistenceConstants.DefaultKnowledgeItemRetentionDays`).
-2. **Source delete:** deleting a knowledge source (or its items via the delete-items API) **immediately** removes that
-   source's extracted items — retention does not delay operator-initiated purge.
-3. **Hard bounds:** enforce `MaxKnowledgeItemsPerSource` (500), `MaxKnowledgeExtractedTextLength` (20_000),
+| Concern | Recommended default | Config |
+| --- | --- | --- |
+| **Current knowledge** (latest items for a live source) | Retain until superseded, source delete, or item retention expiry | `ItemRetentionDays` (default 90) |
+| **Superseded knowledge** | Removed immediately on successful re-extract (`ReplaceSourceItems`) | n/a (transactional replace) |
+| **Terminal jobs** (Completed/Failed/Cancelled) | Purge after 90 days | `JobRetentionDays` (default 90) |
+| **Audit** (business audit rows for knowledge actions) | Follow existing business-audit retention; not swept by knowledge worker | separate OD / deployment |
+
+1. **Immediate access invalidation:** deleting a knowledge source (or delete-items API) **immediately** removes that
+   source's extracted items — retention never delays operator-initiated purge. Revoked Browse / archived profile /
+   reassigned website must fail closed on read and on background extract (no stale authorization from registration).
+2. **Hard bounds:** enforce `MaxKnowledgeItemsPerSource` (500), `MaxKnowledgeExtractedTextLength` (20_000),
    `MaxExtractionDescendants` (200), block nesting/item caps. Truncate rather than fail the whole source when caps bind.
-4. Active (Queued/Running) jobs are **never** swept by retention.
-5. Extracted text is **never logged**; scrubbed failure messages remain length-capped.
+3. Active (Queued/Running) jobs are **never** swept by retention.
+4. Extracted text is **never logged**; failure codes are controlled (never raw exception messages that may contain
+   property values).
+5. **Do not silently finalize** this policy as Accepted: ship configurable sweeps and document Proposed status until
+   the owner accepts OD-19.
 
 **Alternatives.** (a) Indefinite retention (**rejected** — unbounded growth). (b) Immediate delete after generation
 context use (**deferred** until M3.9.5). (c) Per-site retention overrides (**deferred**).
 
-**Consequences.** Schema generation 10; worker retention sweep; operators must re-extract after purge if knowledge is
-still needed.
+**Consequences.** Schema generation 10; worker sweeps terminal jobs and expired items under separate knobs; operators
+must re-extract after purge if knowledge is still needed.
 
-**Status: Proposed** — recommended defaults ship in M3.9.3; owner acceptance still required before treating the 90-day
-window as policy.
+**Status: Proposed** — recommended defaults and separate knobs ship in M3.9.3; owner acceptance still required before
+treating the 90-day windows as binding product policy.
 
 ---
 

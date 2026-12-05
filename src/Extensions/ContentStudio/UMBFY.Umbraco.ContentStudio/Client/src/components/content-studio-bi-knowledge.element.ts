@@ -17,54 +17,35 @@ import {
   fetchKnowledgeInventory,
   fetchKnowledgeSourceDetail,
   isActiveKnowledgeJobState,
-  knowledgeSourceStatusTermKey,
   pollKnowledgeExtractionJobUntilTerminal,
   preflightKnowledgeExtraction,
   reextractKnowledgeSource,
   startKnowledgeExtractionJob,
-  summarizeKnowledgeCoverage,
   type KnowledgeDiscoverResponse,
-  type KnowledgeEligibleContentView,
   type KnowledgeExtractionJobView,
   type KnowledgeExtractionPreflightResult,
   type KnowledgeInventoryPage,
-  type KnowledgeItemView,
   type KnowledgeSourceDetailView,
 } from "../api/content-studio-knowledge-extraction.api.js";
-import {
-  entityLabelOrShort,
-  resolveDocumentLabels,
-  type ContentStudioEntityLabel,
-} from "../api/content-studio-entity-labels.js";
+import { resolveDocumentLabels } from "../api/content-studio-entity-labels.js";
 import {
   ContentStudioRequestError,
   formatContentStudioValidationError,
   type ContentStudioAuthConfig,
 } from "../api/content-studio-http.js";
 import type { ContentStudioLanguage } from "../api/content-studio-languages.js";
+import {
+  EMPTY_KNOWLEDGE_FORM,
+  type BiKnowledgeNotifyDetail,
+  type KnowledgeFormState,
+} from "./knowledge/knowledge-types.js";
+import "./knowledge/content-studio-bi-knowledge-extraction-panel.element.js";
+import "./knowledge/content-studio-bi-knowledge-source-selection.element.js";
+import "./knowledge/content-studio-bi-knowledge-inventory.element.js";
+import "./knowledge/content-studio-bi-knowledge-source-detail.element.js";
+import { knowledgeSharedStyles } from "./knowledge/knowledge-shared.styles.js";
 
-type KnowledgeFormState = {
-  sourceKind: string;
-  contentKey: string;
-  siteRootKey: string;
-  culture: string;
-  displayLabel: string;
-  manualText: string;
-};
-
-const EMPTY_KNOWLEDGE_FORM: KnowledgeFormState = {
-  sourceKind: "Manual",
-  contentKey: "",
-  siteRootKey: "",
-  culture: "",
-  displayLabel: "",
-  manualText: "",
-};
-
-export type BiKnowledgeNotifyDetail = {
-  kind: "message" | "validation" | "forbidden" | "conflict" | "failed";
-  text?: string;
-};
+export type { BiKnowledgeNotifyDetail };
 
 /**
  * Knowledge sources + deterministic extraction UX for Business Intelligence.
@@ -84,7 +65,8 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   @state() private _sourcesLoadFailed = false;
   @state() private _loading = false;
   @state() private _busy = false;
-  @state() private _documentLabels: Record<string, ContentStudioEntityLabel> = {};
+  @state() private _documentLabels: Record<string, import("../api/content-studio-entity-labels.js").ContentStudioEntityLabel> =
+    {};
 
   @state() private _knowledgeForm: KnowledgeFormState = { ...EMPTY_KNOWLEDGE_FORM };
   @state() private _knowledgeFormOpen = false;
@@ -137,7 +119,9 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   }
 
   #notify(detail: BiKnowledgeNotifyDetail): void {
-    this.dispatchEvent(new CustomEvent<BiKnowledgeNotifyDetail>("umbfy-bi-knowledge-notify", { detail, bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent<BiKnowledgeNotifyDetail>("umbfy-bi-knowledge-notify", { detail, bubbles: true, composed: true }),
+    );
   }
 
   async #authConfig(): Promise<ContentStudioAuthConfig> {
@@ -187,10 +171,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     this._preflight = undefined;
     this._detail = undefined;
     try {
-      await Promise.all([
-        this.#loadSources(abort.signal),
-        this.#loadInventory(abort.signal),
-      ]);
+      await Promise.all([this.#loadSources(abort.signal), this.#loadInventory(abort.signal)]);
       if (!abort.signal.aborted) this.#loadedProfileId = this.profileId;
     } finally {
       if (!abort.signal.aborted) this._loading = false;
@@ -259,23 +240,6 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     if (!signal?.aborted) this._documentLabels = labels;
   }
 
-  #labelDocument(id: string): string {
-    return entityLabelOrShort(this._documentLabels, id);
-  }
-
-  #sourceDisplayLabel(source: KnowledgeSourceView): string {
-    if (source.contentAccessible === false) {
-      return this.localize.term("contentStudio_biContentInaccessible");
-    }
-    if (source.displayLabel?.trim()) return source.displayLabel.trim();
-    if (source.contentKey) return this.#labelDocument(source.contentKey);
-    return source.sourceKind;
-  }
-
-  #statusLabel(status: string): string {
-    return this.localize.term(`contentStudio_${knowledgeSourceStatusTermKey(status)}`);
-  }
-
   async #confirm(headline: string, content: string, confirmLabel: string, color: "danger" | "warning" = "danger") {
     try {
       await umbOpenModal(this, UMB_CONFIRM_MODAL, {
@@ -322,26 +286,6 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     }
   }
 
-  async #pickExtractSiteRoot(): Promise<void> {
-    const keys = await this.#pickDocumentKey(false);
-    const key = keys?.[0];
-    if (!key) return;
-    this._extractSiteRootKey = key;
-    void this.#refreshEntityLabels();
-  }
-
-  async #pickExtractContent(): Promise<void> {
-    const keys = await this.#pickDocumentKey(true);
-    if (!keys?.length) return;
-    const merged = new Set([...this._extractContentKeys, ...keys]);
-    this._extractContentKeys = [...merged];
-    void this.#refreshEntityLabels();
-  }
-
-  #removeExtractContent(key: string): void {
-    this._extractContentKeys = this._extractContentKeys.filter((k) => k !== key);
-  }
-
   #scopeRequest() {
     return {
       siteRootKey: this._extractSiteRootKey.trim(),
@@ -363,9 +307,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     try {
       this._discover = await discoverKnowledgeSources(this.profileId, scope, () => this.#authConfig());
       this._selectedCandidateKeys = new Set(
-        (this._discover.candidates ?? [])
-          .filter((c) => !c.alreadyRegistered)
-          .map((c) => c.contentKey),
+        (this._discover.candidates ?? []).filter((c) => !c.alreadyRegistered).map((c) => c.contentKey),
       );
       await this.#refreshEntityLabels();
       this.#notify({ kind: "message", text: this.localize.term("contentStudio_biKnowledgeDiscoverDone") });
@@ -586,10 +528,10 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     }
   }
 
-  #toggleCandidate(key: string): void {
+  #toggleCandidate(contentKey: string): void {
     const next = new Set(this._selectedCandidateKeys);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
+    if (next.has(contentKey)) next.delete(contentKey);
+    else next.add(contentKey);
     this._selectedCandidateKeys = next;
     this._preflight = undefined;
   }
@@ -678,6 +620,22 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     }
   }
 
+  async #pickExtractSiteRoot(): Promise<void> {
+    const keys = await this.#pickDocumentKey(false);
+    const key = keys?.[0];
+    if (!key) return;
+    this._extractSiteRootKey = key;
+    void this.#refreshEntityLabels();
+  }
+
+  async #pickExtractContent(): Promise<void> {
+    const keys = await this.#pickDocumentKey(true);
+    if (!keys?.length) return;
+    const merged = new Set([...this._extractContentKeys, ...keys]);
+    this._extractContentKeys = [...merged];
+    void this.#refreshEntityLabels();
+  }
+
   async #pickFormSiteRoot(): Promise<void> {
     const keys = await this.#pickDocumentKey(false);
     const key = keys?.[0];
@@ -694,6 +652,94 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     void this.#refreshEntityLabels();
   }
 
+  #onChildEvent(e: Event): void {
+    const type = e.type;
+    const detail = (e as CustomEvent).detail as Record<string, unknown> | undefined;
+
+    switch (type) {
+      case "umbfy-bi-knowledge-extract-site-change":
+        this._extractSiteRootKey = String(detail?.siteRootKey ?? "");
+        void this.#refreshEntityLabels();
+        break;
+      case "umbfy-bi-knowledge-extract-culture-change":
+        this._extractCulture = String(detail?.culture ?? "");
+        break;
+      case "umbfy-bi-knowledge-include-descendants-change":
+        this._includeDescendants = Boolean(detail?.includeDescendants);
+        break;
+      case "umbfy-bi-knowledge-remove-extract-content":
+        this._extractContentKeys = this._extractContentKeys.filter((k) => k !== detail?.contentKey);
+        break;
+      case "umbfy-bi-knowledge-pick-extract-site":
+        void this.#pickExtractSiteRoot();
+        break;
+      case "umbfy-bi-knowledge-pick-extract-content":
+        void this.#pickExtractContent();
+        break;
+      case "umbfy-bi-knowledge-discover":
+        void this.#runDiscover();
+        break;
+      case "umbfy-bi-knowledge-preflight":
+        void this.#runPreflight();
+        break;
+      case "umbfy-bi-knowledge-extract":
+        void this.#runExtract();
+        break;
+      case "umbfy-bi-knowledge-cancel-job":
+        void this.#cancelJob();
+        break;
+      case "umbfy-bi-knowledge-toggle-candidate":
+        this.#toggleCandidate(String(detail?.contentKey ?? ""));
+        break;
+      case "umbfy-bi-knowledge-register":
+        this.#startKnowledgeRegister(detail?.kind as "Manual" | "ContentNode");
+        break;
+      case "umbfy-bi-knowledge-edit":
+        this.#startKnowledgeEdit(detail?.source as KnowledgeSourceView);
+        break;
+      case "umbfy-bi-knowledge-open-detail":
+        void this.#openSourceDetail(detail?.source as KnowledgeSourceView);
+        break;
+      case "umbfy-bi-knowledge-reextract":
+        void this.#reextract(detail?.source as KnowledgeSourceView);
+        break;
+      case "umbfy-bi-knowledge-delete-items":
+        void this.#deleteExtracted(detail?.source as KnowledgeSourceView, false);
+        break;
+      case "umbfy-bi-knowledge-delete-source":
+        void this.#deleteKnowledge(detail?.source as KnowledgeSourceView);
+        break;
+      case "umbfy-bi-knowledge-form-change":
+        this._knowledgeForm = { ...this._knowledgeForm, ...(detail?.patch as Partial<KnowledgeFormState>) };
+        break;
+      case "umbfy-bi-knowledge-save":
+        void this.#saveKnowledge();
+        break;
+      case "umbfy-bi-knowledge-discard-form":
+        this._knowledgeFormOpen = false;
+        break;
+      case "umbfy-bi-knowledge-pick-form-site":
+        void this.#pickFormSiteRoot();
+        break;
+      case "umbfy-bi-knowledge-pick-form-content":
+        void this.#pickFormContent();
+        break;
+      case "umbfy-bi-knowledge-inventory-query-change":
+        this._inventoryQuery = String(detail?.query ?? "");
+        break;
+      case "umbfy-bi-knowledge-inventory-reload":
+        void this.#loadInventory();
+        break;
+      case "umbfy-bi-knowledge-inventory-clear-filter":
+        this._inventorySourceId = "";
+        this._detail = undefined;
+        void this.#loadInventory();
+        break;
+      default:
+        break;
+    }
+  }
+
   override render() {
     if (!this.profileId) return nothing;
     if (this._loading) {
@@ -708,704 +754,83 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
       </uui-box>`;
     }
 
-    const coverage = summarizeKnowledgeCoverage(this._sources);
-
-    return html`
-      ${this.#renderExtractionPanel(coverage)}
-      ${this.#renderSources()}
-      ${this.#renderInventory()}
-      ${this.#renderDetail()}
-    `;
-  }
-
-  #renderExtractionPanel(coverage: ReturnType<typeof summarizeKnowledgeCoverage>) {
-    const ro = this.readonly;
     const jobActive = this._job ? isActiveKnowledgeJobState(this._job.state) || this._jobPolling : false;
+    const childEvents = this.#onChildEvent.bind(this);
 
     return html`
-      <uui-box headline=${this.localize.term("contentStudio_biKnowledgeExtraction")}>
-        <p class="meta">${this.localize.term("contentStudio_biKnowledgeExtractionHelp")}</p>
+      <div @umbfy-bi-knowledge-extract-site-change=${childEvents} @umbfy-bi-knowledge-extract-culture-change=${childEvents}
+        @umbfy-bi-knowledge-include-descendants-change=${childEvents}
+        @umbfy-bi-knowledge-remove-extract-content=${childEvents} @umbfy-bi-knowledge-pick-extract-site=${childEvents}
+        @umbfy-bi-knowledge-pick-extract-content=${childEvents} @umbfy-bi-knowledge-discover=${childEvents}
+        @umbfy-bi-knowledge-preflight=${childEvents} @umbfy-bi-knowledge-extract=${childEvents}
+        @umbfy-bi-knowledge-cancel-job=${childEvents} @umbfy-bi-knowledge-toggle-candidate=${childEvents}
+        @umbfy-bi-knowledge-register=${childEvents} @umbfy-bi-knowledge-edit=${childEvents}
+        @umbfy-bi-knowledge-open-detail=${childEvents} @umbfy-bi-knowledge-reextract=${childEvents}
+        @umbfy-bi-knowledge-delete-items=${childEvents} @umbfy-bi-knowledge-delete-source=${childEvents}
+        @umbfy-bi-knowledge-form-change=${childEvents} @umbfy-bi-knowledge-save=${childEvents}
+        @umbfy-bi-knowledge-discard-form=${childEvents} @umbfy-bi-knowledge-pick-form-site=${childEvents}
+        @umbfy-bi-knowledge-pick-form-content=${childEvents} @umbfy-bi-knowledge-inventory-query-change=${childEvents}
+        @umbfy-bi-knowledge-inventory-reload=${childEvents} @umbfy-bi-knowledge-inventory-clear-filter=${childEvents}
+      >
+        <umbfy-content-studio-bi-knowledge-extraction-panel
+          .canManage=${this.canManage}
+          .readonly=${this.readonly}
+          .busy=${this._busy}
+          .jobActive=${jobActive}
+          .jobPolling=${this._jobPolling}
+          .documentPickerAvailable=${this.documentPickerAvailable}
+          .assignments=${this.assignments}
+          .languages=${this.languages}
+          .extractSiteRootKey=${this._extractSiteRootKey}
+          .extractCulture=${this._extractCulture}
+          .extractContentKeys=${this._extractContentKeys}
+          .includeDescendants=${this._includeDescendants}
+          .discover=${this._discover}
+          .preflight=${this._preflight}
+          .job=${this._job}
+          .selectedCandidateKeys=${[...this._selectedCandidateKeys]}
+          .documentLabels=${this._documentLabels}
+          .coverageSources=${this._sources}
+        ></umbfy-content-studio-bi-knowledge-extraction-panel>
 
-        <section class="coverage" aria-label=${this.localize.term("contentStudio_biKnowledgeCoverage")}>
-          <h3>${this.localize.term("contentStudio_biKnowledgeCoverage")}</h3>
-          <ul class="coverage-list">
-            <li>${this.localize.term("contentStudio_biKnowledgeCoverageTotal")}: <strong>${coverage.total}</strong></li>
-            <li>${this.#statusLabel("Extracted")}: <strong>${coverage.extracted}</strong></li>
-            <li>${this.#statusLabel("Stale")}: <strong>${coverage.stale}</strong></li>
-            <li>${this.#statusLabel("Registered")}: <strong>${coverage.registered}</strong></li>
-            <li>${this.#statusLabel("Failed")}: <strong>${coverage.failed}</strong></li>
-            <li>${this.localize.term("contentStudio_biKnowledgeCoverageItems")}: <strong>${coverage.itemCount}</strong></li>
-          </ul>
-        </section>
+        <umbfy-content-studio-bi-knowledge-source-selection
+          .sources=${this._sources}
+          .canManage=${this.canManage}
+          .readonly=${this.readonly}
+          .busy=${this._busy}
+          .jobPolling=${this._jobPolling}
+          .knowledgeFormOpen=${this._knowledgeFormOpen}
+          .knowledgeForm=${this._knowledgeForm}
+          .documentPickerAvailable=${this.documentPickerAvailable}
+          .languages=${this.languages}
+          .documentLabels=${this._documentLabels}
+        ></umbfy-content-studio-bi-knowledge-source-selection>
 
-        ${this.canManage && !ro
-          ? html`
-              <div class="grid">
-                <uui-form-layout-item>
-                  <uui-label slot="label">${this.localize.term("contentStudio_biAssignments")}</uui-label>
-                  <div class="row">
-                    ${this.documentPickerAvailable
-                      ? html`<uui-button look="secondary" .disabled=${this._busy || jobActive} @click=${() => void this.#pickExtractSiteRoot()}
-                          >${this.localize.term("contentStudio_biPickWebsite")}</uui-button
-                        >`
-                      : nothing}
-                    ${this.assignments.length
-                      ? html`<select
-                          .value=${this._extractSiteRootKey}
-                          ?disabled=${this._busy || jobActive}
-                          @change=${(e: Event) => {
-                            this._extractSiteRootKey = (e.target as HTMLSelectElement).value;
-                            void this.#refreshEntityLabels();
-                          }}
-                        >
-                          <option value=""></option>
-                          ${this.assignments.map(
-                            (a) => html`<option value=${a.siteRootKey} ?selected=${a.siteRootKey === this._extractSiteRootKey}>
-                              ${this.#labelDocument(a.siteRootKey)}
-                            </option>`,
-                          )}
-                        </select>`
-                      : nothing}
-                  </div>
-                  ${this._extractSiteRootKey
-                    ? html`<span class="meta"
-                        >${this.localize.term("contentStudio_biSelectedEntity")}:
-                        ${this.#labelDocument(this._extractSiteRootKey)}</span
-                      >`
-                    : nothing}
-                </uui-form-layout-item>
+        <umbfy-content-studio-bi-knowledge-inventory
+          .inventory=${this._inventory}
+          .inventoryQuery=${this._inventoryQuery}
+          .inventoryLoading=${this._inventoryLoading}
+          .inventorySourceId=${this._inventorySourceId}
+          .documentLabels=${this._documentLabels}
+        ></umbfy-content-studio-bi-knowledge-inventory>
 
-                <uui-form-layout-item>
-                  <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
-                  ${this.languages.length
-                    ? html`<select
-                        .value=${this._extractCulture}
-                        ?disabled=${this._busy || jobActive}
-                        @change=${(e: Event) => {
-                          this._extractCulture = (e.target as HTMLSelectElement).value;
-                        }}
-                      >
-                        <option value=""></option>
-                        ${this.languages.map(
-                          (lang) => html`<option value=${lang.isoCode} ?selected=${lang.isoCode === this._extractCulture}>
-                            ${lang.name} (${lang.isoCode})
-                          </option>`,
-                        )}
-                      </select>`
-                    : html`<uui-input
-                        label=${this.localize.term("contentStudio_biLanguage")}
-                        .value=${this._extractCulture}
-                        ?readonly=${this._busy || jobActive}
-                        @input=${(e: Event) => {
-                          this._extractCulture = (e.target as HTMLInputElement).value;
-                        }}
-                      ></uui-input>`}
-                </uui-form-layout-item>
-              </div>
-
-              <uui-form-layout-item>
-                <uui-label slot="label">${this.localize.term("contentStudio_biKnowledgeContentScope")}</uui-label>
-                <div class="row">
-                  ${this.documentPickerAvailable
-                    ? html`<uui-button look="secondary" .disabled=${this._busy || jobActive} @click=${() => void this.#pickExtractContent()}
-                        >${this.localize.term("contentStudio_biPickContent")}</uui-button
-                      >`
-                    : nothing}
-                  <label class="check">
-                    <input
-                      type="checkbox"
-                      .checked=${this._includeDescendants}
-                      ?disabled=${this._busy || jobActive}
-                      @change=${(e: Event) => {
-                        this._includeDescendants = (e.target as HTMLInputElement).checked;
-                      }}
-                    />
-                    ${this.localize.term("contentStudio_biKnowledgeIncludeDescendants")}
-                  </label>
-                </div>
-                ${this._extractContentKeys.length
-                  ? html`<ul class="chips">
-                      ${this._extractContentKeys.map(
-                        (key) => html`<li>
-                          ${this.#labelDocument(key)}
-                          <uui-button look="secondary" .disabled=${this._busy || jobActive} @click=${() => this.#removeExtractContent(key)}
-                            >×</uui-button
-                          >
-                        </li>`,
-                      )}
-                    </ul>`
-                  : html`<p class="meta">${this.localize.term("contentStudio_biKnowledgeContentScopeHint")}</p>`}
-              </uui-form-layout-item>
-
-              <div class="actions">
-                <uui-button look="secondary" .disabled=${this._busy || jobActive} @click=${() => void this.#runDiscover()}
-                  >${this.localize.term("contentStudio_biKnowledgeDiscover")}</uui-button
-                >
-                <uui-button look="secondary" .disabled=${this._busy || jobActive} @click=${() => void this.#runPreflight()}
-                  >${this.localize.term("contentStudio_biKnowledgePreflight")}</uui-button
-                >
-                <uui-button look="primary" .disabled=${this._busy || jobActive} @click=${() => void this.#runExtract()}
-                  >${this.localize.term("contentStudio_biKnowledgeExtract")}</uui-button
-                >
-                ${jobActive
-                  ? html`<uui-button look="secondary" color="danger" .disabled=${this._busy} @click=${() => void this.#cancelJob()}
-                      >${this.localize.term("contentStudio_biKnowledgeCancel")}</uui-button
-                    >`
-                  : nothing}
-              </div>
-            `
-          : nothing}
-
-        ${this.#renderDiscoverPreview()}
-        ${this.#renderPreflight()}
-        ${this.#renderJobProgress()}
-      </uui-box>
+        <umbfy-content-studio-bi-knowledge-source-detail
+          .detailLoading=${this._detailLoading}
+          .detail=${this._detail}
+          .documentLabels=${this._documentLabels}
+        ></umbfy-content-studio-bi-knowledge-source-detail>
+      </div>
     `;
   }
 
-  #renderDiscoverPreview() {
-    const discover = this._discover;
-    if (!discover) return nothing;
-    return html`
-      <section class="panel">
-        <h3>${this.localize.term("contentStudio_biKnowledgeDiscoverPreview")}</h3>
-        ${discover.truncated
-          ? html`<p class="warn" role="status">
-              ${this.localize.term("contentStudio_biKnowledgeDiscoverTruncated", String(discover.truncatedAt))}
-            </p>`
-          : nothing}
-        ${!discover.candidates.length
-          ? html`<p class="meta">${this.localize.term("contentStudio_biKnowledgeDiscoverEmpty")}</p>`
-          : html`<table class="table">
-              <thead>
-                <tr>
-                  <th></th>
-                  <th>${this.localize.term("contentStudio_biPickContent")}</th>
-                  <th>${this.localize.term("contentStudio_biFieldKind")}</th>
-                  <th>${this.localize.term("contentStudio_biStatus")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${discover.candidates.map((c) => this.#renderCandidateRow(c))}
-              </tbody>
-            </table>`}
-      </section>
-    `;
-  }
-
-  #renderCandidateRow(c: KnowledgeEligibleContentView) {
-    const selected = this._selectedCandidateKeys.has(c.contentKey);
-    return html`<tr>
-      <td>
-        <input
-          type="checkbox"
-          .checked=${selected}
-          ?disabled=${!this.canManage || this.readonly || this._busy}
-          @change=${() => this.#toggleCandidate(c.contentKey)}
-          aria-label=${c.name || this.#labelDocument(c.contentKey)}
-        />
-      </td>
-      <td>
-        <strong>${c.name || this.#labelDocument(c.contentKey)}</strong>
-        <div class="meta">${c.contentTypeAlias}</div>
-      </td>
-      <td>${c.contentTypeAlias}</td>
-      <td>
-        ${c.alreadyRegistered
-          ? this.localize.term("contentStudio_biKnowledgeAlreadyRegistered")
-          : this.localize.term("contentStudio_biKnowledgeEligible")}
-      </td>
-    </tr>`;
-  }
-
-  #renderPreflight() {
-    const p = this._preflight;
-    if (!p) return nothing;
-    return html`
-      <section class="panel">
-        <h3>${this.localize.term("contentStudio_biKnowledgePreflight")}</h3>
-        <ul class="coverage-list">
-          <li>${this.localize.term("contentStudio_biKnowledgeEligibleSources")}: <strong>${p.eligibleSources}</strong></li>
-          <li>${this.localize.term("contentStudio_biKnowledgeEligibleNodes")}: <strong>${p.eligibleContentNodes}</strong></li>
-          <li>${this.localize.term("contentStudio_biKnowledgeEstimatedItems")}: <strong>${p.estimatedMaxItems}</strong></li>
-          <li>
-            ${this.localize.term("contentStudio_biKnowledgeCanExtract")}:
-            <strong>${p.canExtract ? this.localize.term("contentStudio_biKnowledgeYes") : this.localize.term("contentStudio_biKnowledgeNo")}</strong>
-          </li>
-        </ul>
-        ${p.blockingReasons.length
-          ? html`<ul class="warn-list" role="alert">
-              ${p.blockingReasons.map((r) => html`<li>${r}</li>`)}
-            </ul>`
-          : nothing}
-        ${p.warnings.length
-          ? html`<ul class="meta-list">
-              ${p.warnings.map((r) => html`<li>${r}</li>`)}
-            </ul>`
-          : nothing}
-      </section>
-    `;
-  }
-
-  #renderJobProgress() {
-    const job = this._job;
-    if (!job) return nothing;
-    const p = job.progress;
-    return html`
-      <section class="panel" role="status">
-        <h3>${this.localize.term("contentStudio_biKnowledgeJobProgress")}</h3>
-        <p>
-          ${this.localize.term("contentStudio_biStatus")}: <strong>${job.state}</strong>
-          ${job.cancelRequested ? html` · ${this.localize.term("contentStudio_biKnowledgeCancelRequested")}` : nothing}
-        </p>
-        <ul class="coverage-list">
-          <li>${this.localize.term("contentStudio_biKnowledgeProgressDiscovered")}: <strong>${p.discovered}</strong></li>
-          <li>${this.localize.term("contentStudio_biKnowledgeProgressExtracted")}: <strong>${p.extracted}</strong></li>
-          <li>${this.localize.term("contentStudio_biKnowledgeProgressSkipped")}: <strong>${p.skipped}</strong></li>
-          <li>${this.localize.term("contentStudio_biKnowledgeProgressFailed")}: <strong>${p.failed}</strong></li>
-          <li>${this.localize.term("contentStudio_biKnowledgeProgressSources")}: <strong>${p.sourcesCompleted}</strong> /
-            ${p.sourcesFailed}</li>
-        </ul>
-        ${job.failureMessage ? html`<p class="warn">${job.failureMessage}</p>` : nothing}
-        ${this._jobPolling
-          ? html`<div class="status"><uui-loader-circle aria-hidden="true"></uui-loader-circle></div>`
-          : nothing}
-      </section>
-    `;
-  }
-
-  #renderSources() {
-    const ro = this.readonly;
-    return html`
-      <uui-box headline=${this.localize.term("contentStudio_biTabKnowledge")}>
-        ${this.canManage && !ro
-          ? html`<div class="actions">
-              <uui-button look="secondary" @click=${() => this.#startKnowledgeRegister("Manual")}
-                >${this.localize.term("contentStudio_biRegisterManual")}</uui-button
-              >
-              <uui-button look="secondary" @click=${() => this.#startKnowledgeRegister("ContentNode")}
-                >${this.localize.term("contentStudio_biRegisterContent")}</uui-button
-              >
-            </div>`
-          : nothing}
-
-        ${this._knowledgeFormOpen ? this.#renderKnowledgeForm() : nothing}
-
-        ${!this._sources.length
-          ? html`<p class="empty" role="status">${this.localize.term("contentStudio_biKnowledgeEmpty")}</p>`
-          : html`<table class="table">
-              <thead>
-                <tr>
-                  <th>${this.localize.term("contentStudio_biFieldKind")}</th>
-                  <th>${this.localize.term("contentStudio_biFieldLabel")}</th>
-                  <th>${this.localize.term("contentStudio_biLanguage")}</th>
-                  <th>${this.localize.term("contentStudio_biStatus")}</th>
-                  <th>${this.localize.term("contentStudio_biKnowledgeCoverageItems")}</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                ${this._sources.map((s) => this.#renderSourceRow(s, ro))}
-              </tbody>
-            </table>`}
-      </uui-box>
-    `;
-  }
-
-  #renderSourceRow(s: KnowledgeSourceView, ro: boolean) {
-    const inaccessible = s.contentAccessible === false;
-    return html`<tr>
-      <td>${s.sourceKind}</td>
-      <td>
-        <strong>${this.#sourceDisplayLabel(s)}</strong>
-        ${inaccessible
-          ? html`<div class="warn" role="status">${this.localize.term("contentStudio_biContentInaccessible")}</div>`
-          : nothing}
-        ${!inaccessible && s.contentKey
-          ? html`<div class="meta">${this.#labelDocument(s.siteRootKey)}</div>`
-          : nothing}
-      </td>
-      <td>${s.culture || "—"}</td>
-      <td>${this.#statusLabel(s.status)}</td>
-      <td>${s.itemCount ?? 0}</td>
-      <td>
-        <div class="actions">
-          <uui-button look="secondary" @click=${() => void this.#openSourceDetail(s)}
-            >${this.localize.term("contentStudio_biKnowledgeViewEvidence")}</uui-button
-          >
-          ${this.canManage && !ro
-            ? html`
-                ${!inaccessible && (s.status === "Stale" || s.status === "Failed" || s.status === "Registered" || s.status === "PartiallyExtracted")
-                  ? html`<uui-button look="secondary" .disabled=${this._busy || this._jobPolling} @click=${() => void this.#reextract(s)}
-                      >${this.localize.term("contentStudio_biKnowledgeReextract")}</uui-button
-                    >`
-                  : nothing}
-                ${!inaccessible
-                  ? html`<uui-button look="secondary" @click=${() => this.#startKnowledgeEdit(s)}
-                      >${this.localize.term("contentStudio_biOverride")}</uui-button
-                    >`
-                  : nothing}
-                ${(s.itemCount ?? 0) > 0
-                  ? html`<uui-button look="secondary" .disabled=${this._busy} @click=${() => void this.#deleteExtracted(s, false)}
-                      >${this.localize.term("contentStudio_biKnowledgeDeleteItems")}</uui-button
-                    >`
-                  : nothing}
-                <uui-button look="secondary" color="danger" .disabled=${this._busy} @click=${() => void this.#deleteKnowledge(s)}
-                  >${this.localize.term("contentStudio_biKnowledgeDelete")}</uui-button
-                >
-              `
-            : nothing}
-        </div>
-      </td>
-    </tr>`;
-  }
-
-  #renderKnowledgeForm() {
-    const form = this._knowledgeForm;
-    const ro = this.readonly;
-    return html`
-      <section class="knowledge-form">
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biFieldKind")}</uui-label>
-          <uui-input label=${this.localize.term("contentStudio_biFieldKind")} .value=${form.sourceKind} readonly></uui-input>
-        </uui-form-layout-item>
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biAssignments")}</uui-label>
-          <div class="row">
-            ${this.documentPickerAvailable && !ro
-              ? html`<uui-button look="secondary" @click=${() => void this.#pickFormSiteRoot()}
-                  >${this.localize.term("contentStudio_biPickWebsite")}</uui-button
-                >`
-              : html`<uui-input
-                  class="grow"
-                  label=${this.localize.term("contentStudio_biSiteRootKey")}
-                  .value=${form.siteRootKey}
-                  ?readonly=${ro}
-                  @input=${(e: Event) => {
-                    this._knowledgeForm = { ...form, siteRootKey: (e.target as HTMLInputElement).value };
-                  }}
-                ></uui-input>`}
-          </div>
-          ${form.siteRootKey
-            ? html`<span class="meta"
-                >${this.localize.term("contentStudio_biSelectedEntity")}: ${this.#labelDocument(form.siteRootKey)}</span
-              >`
-            : nothing}
-        </uui-form-layout-item>
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
-          ${this.languages.length
-            ? html`<select
-                .value=${form.culture}
-                ?disabled=${ro}
-                @change=${(e: Event) => {
-                  this._knowledgeForm = { ...form, culture: (e.target as HTMLSelectElement).value };
-                }}
-              >
-                <option value=""></option>
-                ${this.languages.map(
-                  (lang) => html`<option value=${lang.isoCode} ?selected=${lang.isoCode === form.culture}>
-                    ${lang.name} (${lang.isoCode})
-                  </option>`,
-                )}
-              </select>`
-            : html`<uui-input
-                label=${this.localize.term("contentStudio_biLanguage")}
-                .value=${form.culture}
-                ?readonly=${ro}
-                @input=${(e: Event) => {
-                  this._knowledgeForm = { ...form, culture: (e.target as HTMLInputElement).value };
-                }}
-              ></uui-input>`}
-        </uui-form-layout-item>
-        <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biFieldLabel")}</uui-label>
-          <uui-input
-            label=${this.localize.term("contentStudio_biFieldLabel")}
-            .value=${form.displayLabel}
-            ?readonly=${ro}
-            @input=${(e: Event) => {
-              this._knowledgeForm = { ...form, displayLabel: (e.target as HTMLInputElement).value };
-            }}
-          ></uui-input>
-        </uui-form-layout-item>
-        ${form.sourceKind === "ContentNode"
-          ? html`<uui-form-layout-item>
-              <uui-label slot="label">${this.localize.term("contentStudio_biRegisterContent")}</uui-label>
-              <div class="row">
-                ${this.documentPickerAvailable && !ro
-                  ? html`<uui-button look="secondary" @click=${() => void this.#pickFormContent()}
-                      >${this.localize.term("contentStudio_biPickContent")}</uui-button
-                    >`
-                  : html`<uui-input
-                      class="grow"
-                      label=${this.localize.term("contentStudio_biRegisterContent")}
-                      .value=${form.contentKey}
-                      ?readonly=${ro}
-                      @input=${(e: Event) => {
-                        this._knowledgeForm = { ...form, contentKey: (e.target as HTMLInputElement).value };
-                      }}
-                    ></uui-input>`}
-              </div>
-              ${form.contentKey
-                ? html`<span class="meta"
-                    >${this.localize.term("contentStudio_biSelectedEntity")}:
-                    ${this.#labelDocument(form.contentKey)}</span
-                  >`
-                : nothing}
-            </uui-form-layout-item>`
-          : html`<uui-form-layout-item>
-              <uui-label slot="label">${this.localize.term("contentStudio_biRegisterManual")}</uui-label>
-              <uui-textarea
-                label=${this.localize.term("contentStudio_biRegisterManual")}
-                .value=${form.manualText}
-                ?readonly=${ro}
-                @input=${(e: Event) => {
-                  this._knowledgeForm = { ...form, manualText: (e.target as HTMLTextAreaElement).value };
-                }}
-              ></uui-textarea>
-            </uui-form-layout-item>`}
-        ${this.canManage && !ro
-          ? html`<div class="actions">
-              <uui-button look="primary" .disabled=${this._busy} @click=${() => void this.#saveKnowledge()}
-                >${this.localize.term("contentStudio_biSaveKnowledge")}</uui-button
-              >
-              <uui-button
-                look="secondary"
-                @click=${() => {
-                  this._knowledgeFormOpen = false;
-                }}
-                >${this.localize.term("contentStudio_biDiscard")}</uui-button
-              >
-            </div>`
-          : nothing}
-      </section>
-    `;
-  }
-
-  #renderInventory() {
-    return html`
-      <uui-box headline=${this.localize.term("contentStudio_biKnowledgeInventory")}>
-        <div class="row">
-          <uui-form-layout-item class="grow">
-            <uui-label slot="label" for="bi-knowledge-search">${this.localize.term("contentStudio_biKnowledgeSearch")}</uui-label>
-            <uui-input
-              id="bi-knowledge-search"
-              label=${this.localize.term("contentStudio_biKnowledgeSearch")}
-              .value=${this._inventoryQuery}
-              @input=${(e: Event) => {
-                this._inventoryQuery = (e.target as HTMLInputElement).value;
-              }}
-              @keydown=${(e: KeyboardEvent) => {
-                if (e.key === "Enter") void this.#loadInventory();
-              }}
-            ></uui-input>
-          </uui-form-layout-item>
-          <uui-button look="secondary" .disabled=${this._inventoryLoading} @click=${() => void this.#loadInventory()}
-            >${this.localize.term("contentStudio_biKnowledgeSearch")}</uui-button
-          >
-          ${this._inventorySourceId
-            ? html`<uui-button
-                look="secondary"
-                @click=${() => {
-                  this._inventorySourceId = "";
-                  this._detail = undefined;
-                  void this.#loadInventory();
-                }}
-                >${this.localize.term("contentStudio_biKnowledgeClearFilter")}</uui-button
-              >`
-            : nothing}
-        </div>
-
-        ${this._inventoryLoading
-          ? html`<div class="status" role="status"><uui-loader-circle aria-hidden="true"></uui-loader-circle></div>`
-          : !this._inventory?.items.length
-            ? html`<p class="empty" role="status">${this.localize.term("contentStudio_biKnowledgeInventoryEmpty")}</p>`
-            : html`
-                <p class="meta">
-                  ${this.localize.term("contentStudio_biKnowledgeInventoryCount", String(this._inventory.total))}
-                </p>
-                <table class="table">
-                  <thead>
-                    <tr>
-                      <th>${this.localize.term("contentStudio_biKnowledgeProperty")}</th>
-                      <th>${this.localize.term("contentStudio_biKnowledgeCategory")}</th>
-                      <th>${this.localize.term("contentStudio_biKnowledgeExtractedText")}</th>
-                      <th>${this.localize.term("contentStudio_biStatus")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${this._inventory.items.map((item) => this.#renderInventoryRow(item))}
-                  </tbody>
-                </table>
-              `}
-      </uui-box>
-    `;
-  }
-
-  #renderInventoryRow(item: KnowledgeItemView) {
-    const inaccessible = item.contentAccessible === false;
-    const text = inaccessible
-      ? this.localize.term("contentStudio_biContentInaccessible")
-      : item.extractedText.length > 160
-        ? `${item.extractedText.slice(0, 160)}…`
-        : item.extractedText;
-    return html`<tr>
-      <td>
-        <strong>${item.propertyAlias}</strong>
-        ${item.contentKey && !inaccessible
-          ? html`<div class="meta">${this.#labelDocument(item.contentKey)}</div>`
-          : nothing}
-      </td>
-      <td>${item.knowledgeCategory || item.semanticRole || "—"}</td>
-      <td>${text}</td>
-      <td>${item.extractionStatus}</td>
-    </tr>`;
-  }
-
-  #renderDetail() {
-    if (this._detailLoading) {
-      return html`<uui-box headline=${this.localize.term("contentStudio_biKnowledgeEvidence")}>
-        <div class="status" role="status"><uui-loader-circle aria-hidden="true"></uui-loader-circle></div>
-      </uui-box>`;
-    }
-    const detail = this._detail;
-    if (!detail) return nothing;
-    const source = detail.source;
-    const inaccessible = source.contentAccessible === false;
-    return html`
-      <uui-box headline=${this.localize.term("contentStudio_biKnowledgeEvidence")}>
-        <p>
-          <strong>${this.#sourceDisplayLabel(source)}</strong>
-          · ${this.#statusLabel(source.status)}
-          ${detail.isStale ? html` · ${this.localize.term("contentStudio_biKnowledgeStatusStale")}` : nothing}
-        </p>
-        ${inaccessible
-          ? html`<p class="warn" role="status">${this.localize.term("contentStudio_biContentInaccessible")}</p>`
-          : html`<p class="meta">
-              ${this.localize.term("contentStudio_biKnowledgeCoverageItems")}: ${detail.itemCount}
-              ${source.extractedUtc ? html` · ${source.extractedUtc}` : nothing}
-            </p>`}
-        ${source.lastError && !inaccessible ? html`<p class="warn">${source.lastError}</p>` : nothing}
-        ${!inaccessible && detail.sampleItems.length
-          ? html`<table class="table">
-              <thead>
-                <tr>
-                  <th>${this.localize.term("contentStudio_biKnowledgeProperty")}</th>
-                  <th>${this.localize.term("contentStudio_biKnowledgeExtractedText")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${detail.sampleItems.map(
-                  (item) => html`<tr>
-                    <td>${item.propertyAlias}</td>
-                    <td>${item.extractedText}</td>
-                  </tr>`,
-                )}
-              </tbody>
-            </table>`
-          : nothing}
-      </uui-box>
-    `;
-  }
-
-  static override styles = css`
-    :host {
-      display: block;
-    }
-    .meta {
-      color: var(--uui-color-text-alt);
-      font-size: var(--uui-type-small-size);
-    }
-    .status {
-      display: flex;
-      align-items: center;
-      gap: var(--uui-size-space-3);
-      padding: var(--uui-size-space-4);
-    }
-    .empty {
-      padding: var(--uui-size-space-4) 0;
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uui-size-space-3);
-      align-items: end;
-    }
-    .grow {
-      flex: 1;
-      min-width: 12rem;
-    }
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uui-size-space-2);
-      margin: var(--uui-size-space-3) 0;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-      gap: var(--uui-size-space-4);
-    }
-    .table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    .table th,
-    .table td {
-      text-align: left;
-      padding: var(--uui-size-space-2);
-      border-bottom: 1px solid var(--uui-color-border);
-      vertical-align: top;
-    }
-    .knowledge-form,
-    .panel {
-      margin: var(--uui-size-space-4) 0;
-      padding: var(--uui-size-space-3);
-      border: 1px solid var(--uui-color-border);
-      border-radius: var(--uui-border-radius);
-    }
-    .coverage-list,
-    .warn-list,
-    .meta-list {
-      margin: 0;
-      padding-left: 1.2rem;
-    }
-    .chips {
-      list-style: none;
-      padding: 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--uui-size-space-2);
-      margin: var(--uui-size-space-2) 0;
-    }
-    .chips li {
-      display: flex;
-      align-items: center;
-      gap: var(--uui-size-space-1);
-      background: var(--uui-color-surface-alt);
-      padding: var(--uui-size-space-1) var(--uui-size-space-2);
-      border-radius: var(--uui-border-radius);
-    }
-    .check {
-      display: flex;
-      align-items: center;
-      gap: var(--uui-size-space-2);
-    }
-    .warn {
-      color: var(--uui-color-danger);
-    }
-    select {
-      width: 100%;
-      min-height: var(--uui-size-11);
-    }
-    uui-box + uui-box {
-      margin-top: var(--uui-size-space-4);
-    }
-    h3 {
-      margin: var(--uui-size-space-3) 0 var(--uui-size-space-2);
-    }
-  `;
+  static override styles = [
+    knowledgeSharedStyles,
+    css`
+      .warn {
+        color: var(--uui-color-danger);
+      }
+    `,
+  ];
 }
 
 export default ContentStudioBiKnowledgeElement;

@@ -466,6 +466,37 @@ public sealed class DependencyBoundaryTests
         Assert.DoesNotContain("UMBFY.Umbraco.ContentStudio.AI.OpenAI", referenced);
     }
 
+    [Theory]
+    [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio", "UMBFY.Umbraco.ContentStudio")]
+    [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.Abstractions", "UMBFY.Umbraco.ContentStudio.AI.Abstractions")]
+    [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAI", "UMBFY.Umbraco.ContentStudio.AI.OpenAI")]
+    public void ContentStudioFamily_DoesNotReferenceUmbracoAi(string relativeProjectDir, string assemblyName)
+    {
+        // ADR-0023: study Umbraco.AI as a reference only — never depend on it.
+        string repoRoot = FindRepoRoot();
+        string csproj = Path.Combine(repoRoot, "src", "Extensions", relativeProjectDir, $"{Path.GetFileName(relativeProjectDir)}.csproj");
+        Assert.True(File.Exists(csproj), $"Missing project file: {csproj}");
+
+        string xml = File.ReadAllText(csproj);
+        Assert.DoesNotContain("Umbraco.AI", xml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Umbraco.Cms.AI", xml, StringComparison.OrdinalIgnoreCase);
+
+        System.Reflection.Assembly assembly = assemblyName switch
+        {
+            "UMBFY.Umbraco.ContentStudio" => typeof(ContentStudioConstants).Assembly,
+            "UMBFY.Umbraco.ContentStudio.AI.Abstractions" =>
+                typeof(UMBFY.Umbraco.ContentStudio.AI.Abstractions.ContentStudioAiContractVersions).Assembly,
+            "UMBFY.Umbraco.ContentStudio.AI.OpenAI" =>
+                typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAI.OpenAiProviderConstants).Assembly,
+            _ => throw new InvalidOperationException($"Unknown assembly {assemblyName}"),
+        };
+
+        string[] referenced = assembly.GetReferencedAssemblies().Select(n => n.Name!).ToArray();
+        Assert.DoesNotContain(referenced, name =>
+            name.Contains("Umbraco.AI", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("Umbraco.Cms.AI", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static void AssertAllowedPackageReferences(System.Reflection.Assembly assembly, string selfName)
     {
         // Packages install Hub as a NuGet dependency but their code may use Shared contracts only, so a Hub

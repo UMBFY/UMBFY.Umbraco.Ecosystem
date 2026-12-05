@@ -7,6 +7,8 @@ public static class KnowledgeItemExtractionStatus
     public const string SkippedUnsupported = "SkippedUnsupported";
     public const string Truncated = "Truncated";
     public const string Failed = "Failed";
+    /// <summary>API-only redaction marker; not persisted for successfully stored items.</summary>
+    public const string Inaccessible = "Inaccessible";
 
     public static readonly HashSet<string> All = new(StringComparer.Ordinal)
     {
@@ -14,6 +16,7 @@ public static class KnowledgeItemExtractionStatus
         SkippedUnsupported,
         Truncated,
         Failed,
+        Inaccessible,
     };
 }
 

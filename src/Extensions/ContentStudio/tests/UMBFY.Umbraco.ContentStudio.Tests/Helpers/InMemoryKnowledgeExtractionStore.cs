@@ -259,15 +259,37 @@ internal sealed class InMemoryKnowledgeExtractionStore : IKnowledgeExtractionSto
         return Task.CompletedTask;
     }
 
-    public async Task ReplaceSourceItemsAsync(
+    public Task<int> DeleteExpiredKnowledgeItemsAsync(
+        DateTime cutoffUtc,
+        int batchSize,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        batchSize = Math.Clamp(batchSize, 1, 500);
+        Guid[] ids = _items.Values
+            .Where(i => i.ExtractedUtc < cutoffUtc)
+            .OrderBy(i => i.ExtractedUtc)
+            .Select(i => i.Id)
+            .Take(batchSize)
+            .ToArray();
+        foreach (Guid id in ids)
+            _items.TryRemove(id, out _);
+        return Task.FromResult(ids.Length);
+    }
+
+    public async Task<bool> TryReplaceSourceItemsAsync(
         KnowledgeSourceDto source,
         int expectedSourceRevision,
         IReadOnlyList<KnowledgeItemDto> items,
+        KnowledgeExtractionWriteFence fence,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(fence);
         cancellationToken.ThrowIfCancellationRequested();
+        if (!LeaseFenceHolds(fence))
+            return false;
 
         foreach (Guid id in _items.Where(kv => kv.Value.SourceId == source.Id).Select(kv => kv.Key).ToArray())
             _items.TryRemove(id, out _);
@@ -275,7 +297,40 @@ internal sealed class InMemoryKnowledgeExtractionStore : IKnowledgeExtractionSto
         foreach (KnowledgeItemDto item in items)
             _items[item.Id] = Clone(item)!;
 
-        await UpdateSourceExtractionMetaAsync(source, expectedSourceRevision, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await UpdateSourceExtractionMetaAsync(source, expectedSourceRevision, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+
+        return LeaseFenceHolds(fence);
+    }
+
+    public async Task<bool> TryUpdateSourceExtractionMetaAsync(
+        KnowledgeSourceDto source,
+        int expectedRevision,
+        KnowledgeExtractionWriteFence fence,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(fence);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!LeaseFenceHolds(fence))
+            return false;
+
+        try
+        {
+            await UpdateSourceExtractionMetaAsync(source, expectedRevision, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+
+        return LeaseFenceHolds(fence);
     }
 
     public async Task UpdateSourceExtractionMetaAsync(
@@ -305,6 +360,16 @@ internal sealed class InMemoryKnowledgeExtractionStore : IKnowledgeExtractionSto
             throw new InvalidOperationException("Knowledge source revision conflict.");
     }
 
+    private bool LeaseFenceHolds(KnowledgeExtractionWriteFence fence)
+    {
+        if (!_jobs.TryGetValue(fence.JobId, out KnowledgeExtractionJobDto? job))
+            return false;
+        return job.State == KnowledgeExtractionJobStates.Running
+            && string.Equals(job.LeaseOwner, fence.LeaseOwner, StringComparison.Ordinal)
+            && job.LeaseExpiresUtc > fence.NowUtc
+            && job.CancelRequestedUtc is null;
+    }
+
     public Task<IReadOnlyList<KnowledgeItemDto>> ListItemsBySourceAsync(
         Guid sourceId,
         CancellationToken cancellationToken = default)
@@ -320,8 +385,20 @@ internal sealed class InMemoryKnowledgeExtractionStore : IKnowledgeExtractionSto
     {
         cancellationToken.ThrowIfCancellationRequested();
         IEnumerable<KnowledgeItemDto> q = _items.Values.Where(i => i.ProfileId == query.ProfileId);
+        if (query.AuthorizedSourceIds is not null)
+        {
+            if (query.AuthorizedSourceIds.Count == 0)
+                return Task.FromResult(new KnowledgeItemListResult([], 0));
+            HashSet<Guid> allowed = query.AuthorizedSourceIds.ToHashSet();
+            q = q.Where(i => allowed.Contains(i.SourceId));
+        }
+
         if (query.SourceId is Guid sourceId)
+        {
+            if (query.AuthorizedSourceIds is { Count: > 0 } && !query.AuthorizedSourceIds.Contains(sourceId))
+                return Task.FromResult(new KnowledgeItemListResult([], 0));
             q = q.Where(i => i.SourceId == sourceId);
+        }
         if (!string.IsNullOrWhiteSpace(query.Status))
             q = q.Where(i => i.ExtractionStatus == query.Status);
         if (!string.IsNullOrWhiteSpace(query.SemanticRole))

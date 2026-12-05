@@ -80,8 +80,16 @@ public sealed class KnowledgeExtractionJobWorker : BackgroundService
         await store.RecoverExpiredLeasesAsync(DateTime.UtcNow, options.EffectiveMaxAttempts, cancellationToken)
             .ConfigureAwait(false);
 
+        // Proposed OD-19: separate terminal-job and knowledge-item sweeps (not Accepted product policy yet).
         await store.DeleteExpiredTerminalJobsAsync(
                 DateTime.UtcNow,
+                options.EffectiveRetentionBatchSize,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        DateTime itemCutoff = DateTime.UtcNow.AddDays(-options.EffectiveItemRetentionDays);
+        await store.DeleteExpiredKnowledgeItemsAsync(
+                itemCutoff,
                 options.EffectiveRetentionBatchSize,
                 cancellationToken)
             .ConfigureAwait(false);
@@ -135,15 +143,38 @@ public sealed class KnowledgeExtractionJobWorker : BackgroundService
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
+            // Host shutdown — release lease for recovery; do not mark the job Failed.
             await ForceExpireOwnedLeaseAsync(store, jobId).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Knowledge extraction job {JobId} failed in worker.", jobId);
+            // Linked cancel without host stop (e.g. cooperative cancel) — not an extraction failure.
             KnowledgeExtractionJobDto? current = await store.GetJobAsync(jobId, CancellationToken.None).ConfigureAwait(false);
             if (current is not null && current.LeaseOwner == _leaseOwner && current.State == KnowledgeExtractionJobStates.Running)
             {
-                current.FailureMessage = "Worker executor failed.";
+                if (current.CancelRequestedUtc is not null)
+                {
+                    await store.TryCancelRunningAsync(current, _leaseOwner, current.Revision, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                else
+                {
+                    await ForceExpireOwnedLeaseAsync(store, jobId).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                "Knowledge extraction job {JobId} failed in worker ({Code}).",
+                jobId,
+                KnowledgeExtractionFailureCodes.WorkerFailed);
+            _logger.LogDebug(ex, "Knowledge extraction worker failure detail for job {JobId}.", jobId);
+            KnowledgeExtractionJobDto? current = await store.GetJobAsync(jobId, CancellationToken.None).ConfigureAwait(false);
+            if (current is not null && current.LeaseOwner == _leaseOwner && current.State == KnowledgeExtractionJobStates.Running)
+            {
+                current.FailureMessage = KnowledgeExtractionFailureCodes.UserMessage(
+                    KnowledgeExtractionFailureCodes.WorkerFailed);
                 current.CompletedUtc = DateTime.UtcNow;
                 await store.TryFailJobAsync(current, _leaseOwner, current.Revision, CancellationToken.None)
                     .ConfigureAwait(false);

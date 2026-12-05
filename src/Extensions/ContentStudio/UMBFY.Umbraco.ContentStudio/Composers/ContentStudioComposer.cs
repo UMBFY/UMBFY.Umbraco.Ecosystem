@@ -116,6 +116,7 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IKnowledgePropertyExtractor, BlockKnowledgePropertyExtractor>());
         builder.Services.TryAddSingleton<IKnowledgePropertyExtractionRouter, KnowledgePropertyExtractionRouter>();
+        builder.Services.TryAddSingleton<IKnowledgeExtractionUserResolver, UmbracoKnowledgeExtractionUserResolver>();
         builder.Services.TryAddSingleton<IKnowledgeExtractionStore, NPocoKnowledgeExtractionStore>();
         builder.Services.TryAddSingleton<IKnowledgeExtractionService, KnowledgeExtractionService>();
         builder.Services.AddHostedService<KnowledgeExtractionJobWorker>();

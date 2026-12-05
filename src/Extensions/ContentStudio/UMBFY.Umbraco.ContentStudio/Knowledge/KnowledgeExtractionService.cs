@@ -33,6 +33,7 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
     private readonly ISchemaDiscoveryService _schema;
     private readonly ISemanticMappingService _mappings;
     private readonly IKnowledgePropertyExtractionRouter _router;
+    private readonly IKnowledgeExtractionUserResolver _users;
     private readonly IOptionsMonitor<ContentStudioKnowledgeExtractionOptions> _options;
     private readonly ILogger<KnowledgeExtractionService> _logger;
 
@@ -48,6 +49,7 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         ISchemaDiscoveryService schema,
         ISemanticMappingService mappings,
         IKnowledgePropertyExtractionRouter router,
+        IKnowledgeExtractionUserResolver users,
         IOptionsMonitor<ContentStudioKnowledgeExtractionOptions> options,
         ILogger<KnowledgeExtractionService> logger)
     {
@@ -62,6 +64,7 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         _schema = schema ?? throw new ArgumentNullException(nameof(schema));
         _mappings = mappings ?? throw new ArgumentNullException(nameof(mappings));
         _router = router ?? throw new ArgumentNullException(nameof(router));
+        _users = users ?? throw new ArgumentNullException(nameof(users));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
@@ -300,6 +303,7 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
                 1,
                 options.EffectiveMaxExtractionDescendants),
             SourceIds = request.SourceIds?.Where(k => k != Guid.Empty).Distinct().ToList() ?? [],
+            IncludeUnpublishedDraft = request.IncludeUnpublishedDraft,
         };
 
         DateTime now = DateTime.UtcNow;
@@ -322,7 +326,7 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
             IdempotencyKey = idempotencyKey,
             CreatedUtc = now,
             UpdatedUtc = now,
-            ExpiresUtc = now.AddDays(options.EffectiveRetentionDays),
+            ExpiresUtc = now.AddDays(options.EffectiveJobRetentionDays),
         };
 
         KnowledgeExtractionJobCreateResult created = await _store.CreateJobAsync(job, cancellationToken)
@@ -380,6 +384,14 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         EnsureSettingsManager(user);
         await EnsureProfileExistsAsync(profileId, cancellationToken).ConfigureAwait(false);
 
+        // Authorization before search, pagination and totals — inaccessible knowledge must not influence counts.
+        IReadOnlyList<Guid> authorizedSourceIds = await ResolveAuthorizedSourceIdsAsync(
+                profileId,
+                user,
+                query.SourceId,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         ContentStudioKnowledgeExtractionOptions options = _options.CurrentValue;
         int take = Math.Clamp(query.Take <= 0 ? 25 : query.Take, 1, options.EffectiveMaxListPageSize);
         KnowledgeItemListResult page = await _store.ListItemsAsync(
@@ -387,6 +399,7 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
                 {
                     ProfileId = profileId,
                     SourceId = query.SourceId,
+                    AuthorizedSourceIds = authorizedSourceIds,
                     Status = query.Status,
                     SemanticRole = query.SemanticRole,
                     Search = query.Search,
@@ -577,16 +590,34 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         var progress = new KnowledgeExtractionProgress();
         try
         {
+            IUser? requester = await ResolveRequesterAsync(job.RequestedBy, cancellationToken).ConfigureAwait(false);
+            if (requester is null)
+            {
+                await FailJobAsync(
+                        job,
+                        leaseOwner,
+                        KnowledgeExtractionFailureCodes.RequesterUnavailable,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                return;
+            }
+
+            string? authFailure = await ValidateJobAuthorizationAsync(job, requester, cancellationToken)
+                .ConfigureAwait(false);
+            if (authFailure is not null)
+            {
+                await FailJobAsync(job, leaseOwner, authFailure, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
             KnowledgeExtractionScope scope = JsonSerializer.Deserialize<KnowledgeExtractionScope>(job.ScopeJson, JsonOptions)
                 ?? new KnowledgeExtractionScope { SiteRootKey = job.SiteRootKey, Culture = job.Culture };
 
-            // Worker runs without an interactive user — revalidation uses content existence + site membership via
-            // the content reader and registered knowledge content validator with a synthetic fail-closed path:
-            // only process sources already registered on the profile for this site.
             IReadOnlyList<KnowledgeSourceDto> all = await _profiles.ListKnowledgeSourcesAsync(job.ProfileId, cancellationToken)
                 .ConfigureAwait(false);
             List<KnowledgeSourceDto> targets = all
                 .Where(s => s.SiteRootKey == job.SiteRootKey)
+                .Where(s => CulturesMatch(job.Culture, s.Culture))
                 .Where(s => scope.SourceIds.Count == 0 || scope.SourceIds.Contains(s.Id))
                 .Where(s => scope.ContentKeys.Count == 0 || scope.ContentKeys.Contains(s.ContentKey))
                 .Where(s => s.SourceKind != KnowledgeSourceKind.Manual && s.ContentKey != Guid.Empty)
@@ -608,43 +639,83 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
                     return;
                 }
 
+                // Re-resolve identity and revalidate before each source — registration is not permanent auth.
+                requester = await ResolveRequesterAsync(job.RequestedBy, CancellationToken.None).ConfigureAwait(false);
+                if (requester is null)
+                {
+                    await FailJobAsync(
+                            job,
+                            leaseOwner,
+                            KnowledgeExtractionFailureCodes.RequesterUnavailable,
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                authFailure = await ValidateJobAuthorizationAsync(job, requester, CancellationToken.None)
+                    .ConfigureAwait(false);
+                if (authFailure is not null)
+                {
+                    await FailJobAsync(job, leaseOwner, authFailure, CancellationToken.None).ConfigureAwait(false);
+                    return;
+                }
+
                 try
                 {
-                    await ExtractOneSourceAsync(source, job, options, schema, progress, cancellationToken)
+                    await ExtractOneSourceAsync(
+                            source,
+                            job,
+                            requester,
+                            scope,
+                            options,
+                            schema,
+                            progress,
+                            cancellationToken)
                         .ConfigureAwait(false);
                     progress.SourcesCompleted++;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {
                     progress.SourcesFailed++;
                     progress.Failed++;
+                    // Never log extracted text or raw property values — exception may contain content.
                     _logger.LogWarning(
-                        ex,
-                        "Knowledge extraction failed for source {SourceId} on job {JobId}.",
+                        "Knowledge extraction failed for source {SourceId} on job {JobId} ({Code}).",
                         source.Id,
-                        jobId);
-                    // Never log extracted text — message is scrubbed metadata only.
+                        jobId,
+                        KnowledgeExtractionFailureCodes.ExtractionFailed);
+                    _logger.LogDebug(ex, "Knowledge extraction failure detail for source {SourceId}.", source.Id);
+
+                    var fence = new KnowledgeExtractionWriteFence(job.Id, leaseOwner, job.Revision, DateTime.UtcNow);
                     int expected = source.Revision;
                     source.Status = KnowledgeSourceStatus.Failed;
-                    source.LastError = Truncate(ex.Message, ContentStudioPersistenceConstants.MaxFailureMessageLength);
+                    source.LastError = KnowledgeExtractionFailureCodes.UserMessage(
+                        KnowledgeExtractionFailureCodes.ExtractionFailed);
                     source.Revision = expected + 1;
                     source.UpdatedUtc = DateTime.UtcNow;
                     source.UpdatedBy = job.RequestedBy;
-                    try
+                    bool wrote = await _store.TryUpdateSourceExtractionMetaAsync(
+                            source,
+                            expected,
+                            fence,
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
+                    if (!wrote)
                     {
-                        await _store.UpdateSourceExtractionMetaAsync(source, expected, CancellationToken.None)
-                            .ConfigureAwait(false);
-                    }
-                    catch (Exception updateEx)
-                    {
-                        _logger.LogWarning(updateEx, "Failed to persist Failed status for source {SourceId}.", source.Id);
+                        _logger.LogInformation(
+                            "Lease lost while persisting Failed status for source {SourceId}; write discarded.",
+                            source.Id);
+                        return;
                     }
                 }
 
                 job.ProgressJson = JsonSerializer.Serialize(progress, JsonOptions);
                 await _store.UpdateJobProgressAsync(job.Id, leaseOwner, job.Revision, job.ProgressJson, CancellationToken.None)
                     .ConfigureAwait(false);
-                // Refresh revision after progress write.
                 job = await _store.GetJobAsync(jobId, CancellationToken.None).ConfigureAwait(false)
                     ?? job;
             }
@@ -657,7 +728,8 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
             job.CompletedUtc = DateTime.UtcNow;
             if (progress.SourcesFailed > 0 && progress.SourcesCompleted == 0)
             {
-                job.FailureMessage = "All sources failed extraction.";
+                job.FailureMessage = KnowledgeExtractionFailureCodes.UserMessage(
+                    KnowledgeExtractionFailureCodes.AllSourcesFailed);
                 await _store.TryFailJobAsync(job, leaseOwner, job.Revision, CancellationToken.None).ConfigureAwait(false);
             }
             else
@@ -667,15 +739,21 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // Host shutdown / token cancel — not an extraction failure.
             throw;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Knowledge extraction job {JobId} failed.", jobId);
+            _logger.LogWarning(
+                "Knowledge extraction job {JobId} failed ({Code}).",
+                jobId,
+                KnowledgeExtractionFailureCodes.WorkerFailed);
+            _logger.LogDebug(ex, "Knowledge extraction job {JobId} failure detail.", jobId);
             KnowledgeExtractionJobDto? current = await _store.GetJobAsync(jobId, CancellationToken.None).ConfigureAwait(false);
             if (current is not null && current.LeaseOwner == leaseOwner)
             {
-                current.FailureMessage = Truncate(ex.Message, ContentStudioPersistenceConstants.MaxFailureMessageLength);
+                current.FailureMessage = KnowledgeExtractionFailureCodes.UserMessage(
+                    KnowledgeExtractionFailureCodes.WorkerFailed);
                 current.CompletedUtc = DateTime.UtcNow;
                 await _store.TryFailJobAsync(current, leaseOwner, current.Revision, CancellationToken.None)
                     .ConfigureAwait(false);
@@ -686,19 +764,70 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
     private async Task ExtractOneSourceAsync(
         KnowledgeSourceDto source,
         KnowledgeExtractionJobDto job,
+        IUser requester,
+        KnowledgeExtractionScope scope,
         ContentStudioKnowledgeExtractionOptions options,
         SchemaSnapshot schema,
         KnowledgeExtractionProgress progress,
         CancellationToken cancellationToken)
     {
+        var fence = new KnowledgeExtractionWriteFence(job.Id, job.LeaseOwner, job.Revision, DateTime.UtcNow);
+
+        // Per-source authorization: never treat prior registration as permanent authorization.
+        try
+        {
+            await _knowledgeContent.EnsureContentScopedToSiteAsync(
+                    requester,
+                    source.ContentKey,
+                    source.SiteRootKey,
+                    source.Culture,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (BusinessProfileForbiddenException)
+        {
+            await MarkSourceOutcomeAsync(
+                    source,
+                    job,
+                    fence,
+                    KnowledgeSourceStatus.Inaccessible,
+                    KnowledgeExtractionFailureCodes.ContentInaccessible,
+                    progress,
+                    skipped: true,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return;
+        }
+        catch (BusinessProfileValidationException)
+        {
+            await MarkSourceOutcomeAsync(
+                    source,
+                    job,
+                    fence,
+                    KnowledgeSourceStatus.Missing,
+                    KnowledgeExtractionFailureCodes.ContentMissing,
+                    progress,
+                    skipped: false,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return;
+        }
+
         int expectedRevision = source.Revision;
         source.Status = KnowledgeSourceStatus.Extracting;
         source.LastError = null;
         source.Revision = expectedRevision + 1;
         source.UpdatedUtc = DateTime.UtcNow;
         source.UpdatedBy = job.RequestedBy;
-        await _store.UpdateSourceExtractionMetaAsync(source, expectedRevision, cancellationToken).ConfigureAwait(false);
+        if (!await _store.TryUpdateSourceExtractionMetaAsync(source, expectedRevision, fence, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw new KnowledgeExtractionConcurrencyException(
+                KnowledgeExtractionFailureCodes.UserMessage(KnowledgeExtractionFailureCodes.LeaseLost));
+        }
+
         expectedRevision = source.Revision;
+        fence = fence with { NowUtc = DateTime.UtcNow };
 
         string? culture = string.IsNullOrEmpty(source.Culture) ? null : source.Culture;
         GenerationContentSnapshot? snapshot = await _contentReader
@@ -707,23 +836,49 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
 
         if (snapshot is null)
         {
-            source.Status = KnowledgeSourceStatus.Missing;
-            source.LastError = "Content node was not found.";
-            source.Revision = expectedRevision + 1;
-            source.UpdatedUtc = DateTime.UtcNow;
-            await _store.UpdateSourceExtractionMetaAsync(source, expectedRevision, cancellationToken).ConfigureAwait(false);
-            progress.Failed++;
+            await MarkSourceOutcomeAsync(
+                    source,
+                    job,
+                    fence,
+                    KnowledgeSourceStatus.Missing,
+                    KnowledgeExtractionFailureCodes.ContentMissing,
+                    progress,
+                    skipped: false,
+                    cancellationToken,
+                    expectedRevision)
+                .ConfigureAwait(false);
             return;
         }
 
         if (snapshot.IsExcluded)
         {
-            source.Status = KnowledgeSourceStatus.Inaccessible;
-            source.LastError = snapshot.ExclusionReason ?? "Content type is excluded.";
-            source.Revision = expectedRevision + 1;
-            source.UpdatedUtc = DateTime.UtcNow;
-            await _store.UpdateSourceExtractionMetaAsync(source, expectedRevision, cancellationToken).ConfigureAwait(false);
-            progress.Skipped++;
+            await MarkSourceOutcomeAsync(
+                    source,
+                    job,
+                    fence,
+                    KnowledgeSourceStatus.Inaccessible,
+                    KnowledgeExtractionFailureCodes.ContentInaccessible,
+                    progress,
+                    skipped: true,
+                    cancellationToken,
+                    expectedRevision)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        if (!scope.IncludeUnpublishedDraft && !snapshot.IsPublished)
+        {
+            await MarkSourceOutcomeAsync(
+                    source,
+                    job,
+                    fence,
+                    KnowledgeSourceStatus.Inaccessible,
+                    KnowledgeExtractionFailureCodes.ContentUnpublished,
+                    progress,
+                    skipped: true,
+                    cancellationToken,
+                    expectedRevision)
+                .ConfigureAwait(false);
             return;
         }
 
@@ -882,7 +1037,190 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         source.UpdatedUtc = now;
         source.UpdatedBy = job.RequestedBy;
 
-        await _store.ReplaceSourceItemsAsync(source, expectedRevision, items, cancellationToken).ConfigureAwait(false);
+        fence = fence with { NowUtc = DateTime.UtcNow };
+        bool committed = await _store.TryReplaceSourceItemsAsync(
+                source,
+                expectedRevision,
+                items,
+                fence,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!committed)
+        {
+            throw new KnowledgeExtractionConcurrencyException(
+                KnowledgeExtractionFailureCodes.UserMessage(KnowledgeExtractionFailureCodes.LeaseLost));
+        }
+    }
+
+    private async Task MarkSourceOutcomeAsync(
+        KnowledgeSourceDto source,
+        KnowledgeExtractionJobDto job,
+        KnowledgeExtractionWriteFence fence,
+        string status,
+        string failureCode,
+        KnowledgeExtractionProgress progress,
+        bool skipped,
+        CancellationToken cancellationToken,
+        int? expectedRevisionOverride = null)
+    {
+        int expected = expectedRevisionOverride ?? source.Revision;
+        source.Status = status;
+        source.LastError = KnowledgeExtractionFailureCodes.UserMessage(failureCode);
+        source.Revision = expected + 1;
+        source.UpdatedUtc = DateTime.UtcNow;
+        source.UpdatedBy = job.RequestedBy;
+        bool wrote = await _store.TryUpdateSourceExtractionMetaAsync(
+                source,
+                expected,
+                fence with { NowUtc = DateTime.UtcNow },
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!wrote)
+        {
+            throw new KnowledgeExtractionConcurrencyException(
+                KnowledgeExtractionFailureCodes.UserMessage(KnowledgeExtractionFailureCodes.LeaseLost));
+        }
+
+        if (skipped)
+            progress.Skipped++;
+        else
+            progress.Failed++;
+    }
+
+    private async Task FailJobAsync(
+        KnowledgeExtractionJobDto job,
+        string leaseOwner,
+        string failureCode,
+        CancellationToken cancellationToken)
+    {
+        job.FailureMessage = KnowledgeExtractionFailureCodes.UserMessage(failureCode);
+        job.CompletedUtc = DateTime.UtcNow;
+        await _store.TryFailJobAsync(job, leaseOwner, job.Revision, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task<IUser?> ResolveRequesterAsync(Guid requestedBy, CancellationToken cancellationToken) =>
+        _users.ResolveAsync(requestedBy, cancellationToken);
+
+    private async Task<string?> ValidateJobAuthorizationAsync(
+        KnowledgeExtractionJobDto job,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!_access.HasSettingsSection(user))
+                return KnowledgeExtractionFailureCodes.BrowseDenied;
+
+            BusinessProfileDto? profile = await _profiles.GetProfileAsync(job.ProfileId, cancellationToken)
+                .ConfigureAwait(false);
+            if (profile is null)
+                return KnowledgeExtractionFailureCodes.ProfileMissing;
+            if (string.Equals(profile.Status, BusinessProfileStatus.Archived, StringComparison.Ordinal))
+                return KnowledgeExtractionFailureCodes.ProfileArchived;
+
+            IReadOnlyList<BusinessSiteAssignmentDto> assignments = await _profiles
+                .ListAssignmentsAsync(job.ProfileId, cancellationToken)
+                .ConfigureAwait(false);
+            if (!assignments.Any(a => a.SiteRootKey == job.SiteRootKey))
+                return KnowledgeExtractionFailureCodes.WebsiteUnassigned;
+
+            try
+            {
+                await _websiteRoots.EnsureWebsiteRootAsync(job.SiteRootKey, cancellationToken).ConfigureAwait(false);
+            }
+            catch (BusinessProfileValidationException)
+            {
+                return KnowledgeExtractionFailureCodes.WebsiteRootInvalid;
+            }
+
+            if (!await _access.CanBrowseAsync(user, job.SiteRootKey, cancellationToken).ConfigureAwait(false))
+                return KnowledgeExtractionFailureCodes.BrowseDenied;
+
+            if (!string.IsNullOrEmpty(job.Culture)
+                && !string.Equals(job.Culture, ContentStudioPersistenceConstants.AllCulturesSentinel, StringComparison.Ordinal))
+            {
+                try
+                {
+                    await _cultures.NormalizeConfiguredCultureAsync(job.Culture, cancellationToken).ConfigureAwait(false);
+                    await _cultures.EnsureUserMayAccessCultureAsync(user, job.Culture, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (BusinessProfileServiceException)
+                {
+                    return KnowledgeExtractionFailureCodes.CultureUnauthorized;
+                }
+            }
+            else
+            {
+                try
+                {
+                    await _cultures.EnsureUserMayAccessCultureAsync(
+                            user,
+                            ContentStudioPersistenceConstants.AllCulturesSentinel,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (BusinessProfileServiceException)
+                {
+                    return KnowledgeExtractionFailureCodes.CultureUnauthorized;
+                }
+            }
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Authorization revalidation failed for knowledge job {JobId}.", job.Id);
+            return KnowledgeExtractionFailureCodes.AuthorizationUnavailable;
+        }
+    }
+
+    private static bool CulturesMatch(string jobCulture, string sourceCulture)
+    {
+        string left = jobCulture ?? string.Empty;
+        string right = sourceCulture ?? string.Empty;
+        return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<IReadOnlyList<Guid>> ResolveAuthorizedSourceIdsAsync(
+        Guid profileId,
+        IUser user,
+        Guid? sourceIdFilter,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<KnowledgeSourceDto> sources = await _profiles.ListKnowledgeSourcesAsync(profileId, cancellationToken)
+            .ConfigureAwait(false);
+        var authorized = new List<Guid>();
+        foreach (KnowledgeSourceDto source in sources)
+        {
+            if (sourceIdFilter is Guid only && source.Id != only)
+                continue;
+
+            if (!await _access.CanBrowseAsync(user, source.SiteRootKey, cancellationToken).ConfigureAwait(false))
+                continue;
+
+            if (source.ContentKey != Guid.Empty)
+            {
+                try
+                {
+                    await _knowledgeContent.EnsureContentScopedToSiteAsync(
+                            user,
+                            source.ContentKey,
+                            source.SiteRootKey,
+                            source.Culture,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (BusinessProfileServiceException)
+                {
+                    continue;
+                }
+            }
+
+            authorized.Add(source.Id);
+        }
+
+        return authorized;
     }
 
     private async Task<IReadOnlyList<KnowledgeSourceDto>> ResolveTargetSourcesAsync(
@@ -1020,23 +1358,50 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         CancellationToken cancellationToken)
     {
         bool accessible = true;
-        Guid? contentKey = item.ContentKey;
-        string text = item.ExtractedText;
         try
         {
-            await _knowledgeContent.EnsureContentScopedToSiteAsync(
-                    user,
-                    item.ContentKey,
-                    item.SiteRootKey,
-                    item.Culture,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            if (!await _access.CanBrowseAsync(user, item.SiteRootKey, cancellationToken).ConfigureAwait(false))
+                accessible = false;
+            else
+            {
+                await _knowledgeContent.EnsureContentScopedToSiteAsync(
+                        user,
+                        item.ContentKey,
+                        item.SiteRootKey,
+                        item.Culture,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch (BusinessProfileServiceException)
         {
             accessible = false;
-            contentKey = null;
-            text = string.Empty;
+        }
+
+        if (!accessible)
+        {
+            // Do not disclose restricted aliases, block ids, fingerprints, revisions or content identifiers.
+            return new KnowledgeItemView
+            {
+                Id = item.Id,
+                ProfileId = item.ProfileId,
+                SourceId = item.SourceId,
+                SiteRootKey = item.SiteRootKey,
+                ContentKey = null,
+                ContentTypeKey = Guid.Empty,
+                PropertyAlias = string.Empty,
+                BlockElementKey = null,
+                Culture = item.Culture,
+                SemanticRole = null,
+                KnowledgeCategory = null,
+                ExtractedText = string.Empty,
+                SourceRevision = string.Empty,
+                ExtractedUtc = item.ExtractedUtc,
+                ContentFingerprint = string.Empty,
+                ExtractionStatus = KnowledgeItemExtractionStatus.Inaccessible,
+                Revision = item.Revision,
+                ContentAccessible = false,
+            };
         }
 
         string? role = string.IsNullOrWhiteSpace(item.SemanticRole) ? null : item.SemanticRole;
@@ -1046,20 +1411,20 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
             ProfileId = item.ProfileId,
             SourceId = item.SourceId,
             SiteRootKey = item.SiteRootKey,
-            ContentKey = contentKey,
+            ContentKey = item.ContentKey,
             ContentTypeKey = item.ContentTypeKey,
             PropertyAlias = item.PropertyAlias,
             BlockElementKey = item.BlockElementKey == Guid.Empty ? null : item.BlockElementKey,
             Culture = item.Culture,
             SemanticRole = role,
             KnowledgeCategory = KnowledgeSemanticCategories.FromSemanticRole(role),
-            ExtractedText = text,
+            ExtractedText = item.ExtractedText,
             SourceRevision = item.SourceRevision,
             ExtractedUtc = item.ExtractedUtc,
             ContentFingerprint = item.ContentFingerprint,
             ExtractionStatus = item.ExtractionStatus,
             Revision = item.Revision,
-            ContentAccessible = accessible,
+            ContentAccessible = true,
         };
     }
 

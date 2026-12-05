@@ -1,4 +1,5 @@
 using System.Text;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Infrastructure.Scoping;
@@ -386,6 +387,33 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         return Task.FromResult(deleted);
     }
 
+    public Task<int> DeleteExpiredKnowledgeItemsAsync(
+        DateTime cutoffUtc,
+        int batchSize,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        batchSize = Math.Clamp(batchSize, 1, 500);
+        using IScope scope = _scopeProvider.CreateScope();
+        // Skip items whose source is currently Extracting (in-flight).
+        List<Guid> expiredIds = scope.Database.Fetch<Guid>(
+            $"""
+             SELECT i.id FROM {Items} i
+             INNER JOIN {Sources} s ON s.id = i.sourceId
+             WHERE i.extractedUtc < @0 AND s.status <> @1
+             ORDER BY i.extractedUtc ASC
+             """,
+            cutoffUtc,
+            KnowledgeSourceStatus.Extracting);
+
+        int deleted = 0;
+        foreach (Guid id in expiredIds.Take(batchSize))
+            deleted += scope.Database.Execute($"DELETE FROM {Items} WHERE id = @0", id);
+
+        scope.Complete();
+        return Task.FromResult(deleted);
+    }
+
     public Task UpdateJobProgressAsync(
         Guid id,
         string leaseOwner,
@@ -412,17 +440,25 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         return Task.CompletedTask;
     }
 
-    public Task ReplaceSourceItemsAsync(
+    public Task<bool> TryReplaceSourceItemsAsync(
         KnowledgeSourceDto source,
         int expectedSourceRevision,
         IReadOnlyList<KnowledgeItemDto> items,
+        KnowledgeExtractionWriteFence fence,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(fence);
         cancellationToken.ThrowIfCancellationRequested();
 
         using IScope scope = _scopeProvider.CreateScope();
+        if (!LeaseFenceHolds(scope, fence))
+        {
+            scope.Complete();
+            return Task.FromResult(false);
+        }
+
         scope.Database.Execute($"DELETE FROM {Items} WHERE sourceId = @0", source.Id);
         foreach (KnowledgeItemDto item in items)
             scope.Database.Insert(item);
@@ -445,10 +481,70 @@ WHERE id = @9 AND revision = @10",
             expectedSourceRevision);
 
         if (affected != 1)
-            throw new InvalidOperationException("Knowledge source revision conflict during item replace.");
+        {
+            // Roll back by not completing — but NPoco scope without Complete disposes without commit.
+            return Task.FromResult(false);
+        }
+
+        // Re-check fence after writes so an expired worker cannot commit.
+        if (!LeaseFenceHolds(scope, fence))
+            return Task.FromResult(false);
 
         scope.Complete();
-        return Task.CompletedTask;
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> TryUpdateSourceExtractionMetaAsync(
+        KnowledgeSourceDto source,
+        int expectedRevision,
+        KnowledgeExtractionWriteFence fence,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(fence);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using IScope scope = _scopeProvider.CreateScope();
+        if (!LeaseFenceHolds(scope, fence))
+        {
+            scope.Complete();
+            return Task.FromResult(false);
+        }
+
+        int affected = scope.Database.Execute(
+            $@"UPDATE {Sources}
+SET sourceRevision = @0, extractedUtc = @1, contentFingerprint = @2, lastError = @3, itemCount = @4,
+    status = @5, revision = @6, updatedUtc = @7, updatedBy = @8
+WHERE id = @9 AND revision = @10",
+            (object?)source.SourceRevision ?? DBNull.Value,
+            (object?)source.ExtractedUtc ?? DBNull.Value,
+            (object?)source.ContentFingerprint ?? DBNull.Value,
+            (object?)source.LastError ?? DBNull.Value,
+            source.ItemCount,
+            source.Status,
+            source.Revision,
+            source.UpdatedUtc,
+            source.UpdatedBy,
+            source.Id,
+            expectedRevision);
+
+        if (affected != 1 || !LeaseFenceHolds(scope, fence))
+            return Task.FromResult(false);
+
+        scope.Complete();
+        return Task.FromResult(true);
+    }
+
+    private static bool LeaseFenceHolds(IScope scope, KnowledgeExtractionWriteFence fence)
+    {
+        // Heartbeats and progress updates bump job.Revision; fence on identity + owner + unexpired lease.
+        // Source writes separately enforce expectedSourceRevision.
+        KnowledgeExtractionJobDto? job = scope.Database.SingleOrDefaultById<KnowledgeExtractionJobDto>(fence.JobId);
+        return job is not null
+            && job.State == KnowledgeExtractionJobStates.Running
+            && string.Equals(job.LeaseOwner, fence.LeaseOwner, StringComparison.Ordinal)
+            && job.LeaseExpiresUtc > fence.NowUtc
+            && job.CancelRequestedUtc is null;
     }
 
     public Task<IReadOnlyList<KnowledgeItemDto>> ListItemsBySourceAsync(
@@ -481,15 +577,32 @@ WHERE id = @9 AND revision = @10",
             args.Add(value);
         }
 
+        if (query.AuthorizedSourceIds is not null)
+        {
+            if (query.AuthorizedSourceIds.Count == 0)
+                return Task.FromResult(new KnowledgeItemListResult([], 0));
+
+            // Authorization runs before search/pagination/counts — only authorized sources contribute.
+            string placeholders = string.Join(", ", query.AuthorizedSourceIds.Select((_, idx) => $"@{args.Count + idx}"));
+            sql.Append($" AND sourceId IN ({placeholders})");
+            countSql.Append($" AND sourceId IN ({placeholders})");
+            args.AddRange(query.AuthorizedSourceIds.Cast<object>());
+        }
+
         if (query.SourceId is Guid sourceId)
+        {
+            if (query.AuthorizedSourceIds is { Count: > 0 } && !query.AuthorizedSourceIds.Contains(sourceId))
+                return Task.FromResult(new KnowledgeItemListResult([], 0));
             Filter($" AND sourceId = @{args.Count}", sourceId);
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Status))
             Filter($" AND extractionStatus = @{args.Count}", query.Status.Trim());
         if (!string.IsNullOrWhiteSpace(query.SemanticRole))
             Filter($" AND semanticRole = @{args.Count}", query.SemanticRole.Trim());
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            // Inventory search may match alias/role/text. Never log the extracted text payload.
+            // Inventory search may match alias/role/text within authorized sources only. Never log the payload.
             string like = "%" + query.Search.Trim() + "%";
             int i = args.Count;
             sql.Append($" AND (propertyAlias LIKE @{i} OR semanticRole LIKE @{i + 1} OR extractedText LIKE @{i + 2})");
