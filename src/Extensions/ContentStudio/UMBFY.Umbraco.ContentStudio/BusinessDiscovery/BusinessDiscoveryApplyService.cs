@@ -237,9 +237,15 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
                 }
             }
         }
-        catch (BusinessProfileValidationException ex)
+        catch (BusinessProfileValidationException)
         {
-            throw new BusinessDiscoveryValidationException(ex.Message);
+            throw new BusinessDiscoveryValidationException(
+                BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.DocumentValidationFailed));
+        }
+        catch (BusinessProfileForbiddenException)
+        {
+            throw new BusinessDiscoveryForbiddenException(
+                BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.AuthorizationFailed));
         }
         catch (BusinessProfileConcurrencyException)
         {

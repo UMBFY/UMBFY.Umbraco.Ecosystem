@@ -24,6 +24,8 @@ public static class BusinessDiscoveryFailureCodes
     public const string ValidationFailed = "validation_failed";
     public const string JobContextInvalid = "job_context_invalid";
     public const string Cancelled = "cancelled";
+    public const string DocumentValidationFailed = "document_validation_failed";
+    public const string AuthorizationFailed = "authorization_failed";
 
     public static string UserMessage(string code) => code switch
     {
@@ -45,6 +47,8 @@ public static class BusinessDiscoveryFailureCodes
         ValidationFailed => "Discovery output did not pass validation.",
         JobContextInvalid => "Discovery job context is missing or invalid.",
         Cancelled => "Discovery was cancelled.",
+        DocumentValidationFailed => "The updated business or brand document failed validation.",
+        AuthorizationFailed => "Authorization is required to apply discovery suggestions.",
         _ => "Business discovery failed.",
     };
 }
