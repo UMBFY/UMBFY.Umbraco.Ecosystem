@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **M3.8 PR B:** Provider-independent OAuth foundation — PKCE transactions, OAuth credential material (Data Protection),
+  `IAiOAuthAuthorizationService`, management endpoints gated by `OAuthFoundationEnabled` (Settings OAuth advertising
+  remains disabled). Schema version `6`. Depends on `UMBFY.Umbraco.ContentStudio.AI.Abstractions` **0.3.0**.
 - **M3.8 PR A (docs):** Sign in with ChatGPT feasibility under **BYOAI** (customer-owned API key and ChatGPT account;
   prefer direct install↔provider auth; optional callback broker only if OpenAI requires it). OD-15/OD-16 and draft
   ADR-0021. No OAuth login UI and no ChatGPT authentication implementation in this entry.

@@ -36,6 +36,9 @@ public static class AiConnectionAuditAction
     public const string ConsentGrant = "consent-grant";
     public const string ConsentRevoke = "consent-revoke";
     public const string ConsentInvalidate = "consent-invalidate";
+    public const string OAuthComplete = "oauth-complete";
+    public const string OAuthRefresh = "oauth-refresh";
+    public const string OAuthDisconnect = "oauth-disconnect";
 }
 
 /// <summary>Why the caller wants a decrypted connection. Only <see cref="ContentTransmission"/> sends authored content.</summary>
@@ -82,6 +85,13 @@ public sealed class AiConnectionView
     public string? StatusReason { get; init; }
 
     public required Guid SiteScopeKey { get; init; }
+
+    /// <summary><see cref="Guid.Empty"/> for shared API-key connections.</summary>
+    public required Guid OwnerUserKey { get; init; }
+
+    public string? OAuthStatus { get; init; }
+
+    public bool? PlanUsageAuthorized { get; init; }
 
     public required int Revision { get; init; }
 

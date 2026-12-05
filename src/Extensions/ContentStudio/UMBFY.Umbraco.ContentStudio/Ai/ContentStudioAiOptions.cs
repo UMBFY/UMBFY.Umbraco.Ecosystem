@@ -43,4 +43,16 @@ public sealed class ContentStudioAiOptions
     public string ConsentPolicyVersion { get; set; } = ContentStudioAiConstants.ConsentPolicyVersion;
 
     public int ConnectionAuditRetentionDays { get; set; } = 365;
+
+    /// <summary>Enables provider-independent OAuth foundation services (not Settings advertising).</summary>
+    public bool OAuthFoundationEnabled { get; set; }
+
+    /// <summary>When false, Settings DTOs must not list OAuth modes (default).</summary>
+    public bool AdvertiseOAuthInSettings { get; set; }
+
+    /// <summary>Permits <c>http://127.0.0.1</c> redirect URIs for integration tests.</summary>
+    public bool AllowLoopbackOAuthRedirects { get; set; }
+
+    /// <summary>Lifetime of in-flight OAuth authorization transactions.</summary>
+    public TimeSpan OAuthTransactionLifetime { get; set; } = TimeSpan.FromMinutes(10);
 }

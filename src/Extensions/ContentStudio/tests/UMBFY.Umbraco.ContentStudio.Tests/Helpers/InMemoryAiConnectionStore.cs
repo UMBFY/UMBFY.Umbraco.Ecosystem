@@ -16,6 +16,7 @@ internal sealed class InMemoryAiConnectionStore : IAiConnectionStore
     private readonly Dictionary<Guid, AiConsentDto> _consents = [];
     private readonly List<AiConnectionAuditDto> _audit = [];
     private AiKeyRingCanaryDto? _canary;
+    private readonly Dictionary<string, AiOAuthTransactionDto> _oauthByState = [];
 
     public IReadOnlyList<AiConnectionAuditDto> AuditTrail
     {
@@ -376,6 +377,64 @@ internal sealed class InMemoryAiConnectionStore : IAiConnectionStore
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task InsertOAuthTransactionAsync(AiOAuthTransactionDto transaction, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transaction);
+        lock (_gate)
+        {
+            if (_oauthByState.ContainsKey(transaction.State))
+                throw new FakeDbException("Unique constraint violated.");
+            _oauthByState[transaction.State] = Clone(transaction);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<AiOAuthTransactionDto?> GetOAuthTransactionByStateAsync(string state, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+            return Task.FromResult(_oauthByState.TryGetValue(state, out AiOAuthTransactionDto? row) ? Clone(row) : null);
+    }
+
+    public Task<AiOAuthTransactionDto?> TryConsumeOAuthTransactionAsync(
+        string state,
+        DateTime consumedUtc,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            if (!_oauthByState.TryGetValue(state, out AiOAuthTransactionDto? row)
+                || row.ConsumedUtc is not null
+                || row.ExpiresUtc <= consumedUtc)
+            {
+                return Task.FromResult<AiOAuthTransactionDto?>(null);
+            }
+
+            row.ConsumedUtc = consumedUtc;
+            return Task.FromResult<AiOAuthTransactionDto?>(Clone(row));
+        }
+    }
+
+    public void ForceExpireOAuthTransaction(string state)
+    {
+        lock (_gate)
+        {
+            if (_oauthByState.TryGetValue(state, out AiOAuthTransactionDto? row))
+                row.ExpiresUtc = DateTime.UtcNow.AddMinutes(-5);
+        }
+    }
+
+    public Task<int> DeleteExpiredOAuthTransactionsAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            string[] remove = _oauthByState.Where(p => p.Value.ExpiresUtc < cutoffUtc).Select(p => p.Key).ToArray();
+            foreach (string key in remove)
+                _oauthByState.Remove(key);
+            return Task.FromResult(remove.Length);
+        }
     }
 
     private bool TryUpdateConnection(AiConnectionDto connection, int expectedRevision)

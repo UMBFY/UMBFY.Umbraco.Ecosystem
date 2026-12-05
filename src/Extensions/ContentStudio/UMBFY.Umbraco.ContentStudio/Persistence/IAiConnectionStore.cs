@@ -119,4 +119,16 @@ public interface IAiConnectionStore
     Task<AiKeyRingCanaryDto> EnsureKeyRingCanaryAsync(AiKeyRingCanaryDto candidate, CancellationToken cancellationToken = default);
 
     Task TouchKeyRingCanaryAsync(Guid id, DateTime verifiedUtc, CancellationToken cancellationToken = default);
+
+    Task InsertOAuthTransactionAsync(AiOAuthTransactionDto transaction, CancellationToken cancellationToken = default);
+
+    Task<AiOAuthTransactionDto?> GetOAuthTransactionByStateAsync(string state, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks <paramref name="state"/> consumed when still pending and not expired. Returns the row after consume, or
+    /// <c>null</c> when absent, expired or already consumed.
+    /// </summary>
+    Task<AiOAuthTransactionDto?> TryConsumeOAuthTransactionAsync(string state, DateTime consumedUtc, CancellationToken cancellationToken = default);
+
+    Task<int> DeleteExpiredOAuthTransactionsAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default);
 }

@@ -14,11 +14,21 @@ internal sealed class FakeAiProvider : IContentStudioAiProvider, IAiConnectionTe
     public const string ApiKeyFieldId = "apiKey";
 
     public FakeAiProvider(params AiAuthenticationMode[] modes)
+        : this(false, modes)
     {
+    }
+
+    public FakeAiProvider(bool oauthFoundation, params AiAuthenticationMode[] modes)
+    {
+        OAuthFoundation = oauthFoundation;
         Modes = modes.Length == 0
-            ? [AiAuthenticationMode.ApiKeyHeader, AiAuthenticationMode.BearerToken, AiAuthenticationMode.None, AiAuthenticationMode.TrustedLocalEndpoint]
+            ? oauthFoundation
+                ? [AiAuthenticationMode.ApiKeyHeader, AiAuthenticationMode.OAuthAuthorizationCodePkce]
+                : [AiAuthenticationMode.ApiKeyHeader, AiAuthenticationMode.BearerToken, AiAuthenticationMode.None, AiAuthenticationMode.TrustedLocalEndpoint]
             : modes;
     }
+
+    public bool OAuthFoundation { get; }
 
     public IReadOnlyList<AiAuthenticationMode> Modes { get; }
 
@@ -49,7 +59,9 @@ internal sealed class FakeAiProvider : IContentStudioAiProvider, IAiConnectionTe
                 CostEstimation: false,
                 ImageGeneration: false,
                 VisionAnalysis: false,
-                Cancellation: true),
+                Cancellation: true,
+                OAuthAuthorizationCodePkce: OAuthFoundation,
+                UnattendedSubscriptionInference: false),
             [
                 new AiConfigurationFieldDescriptor(RegionFieldId, "Region", AiConfigurationFieldKind.Text, false, null, null),
                 new AiConfigurationFieldDescriptor(ApiKeyFieldId, "API key", AiConfigurationFieldKind.Password, false, null, null),

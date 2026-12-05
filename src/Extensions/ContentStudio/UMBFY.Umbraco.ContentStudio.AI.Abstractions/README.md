@@ -29,7 +29,8 @@ Advertise only modes you implement. Settings UI must only offer
 | Mode | Status |
 | --- | --- |
 | `ApiKeyHeader`, `BearerToken`, `TrustedLocalEndpoint`, `None` | Implemented for connection configuration (after OD-04) |
-| `OAuthAuthorizationCodePkce`, `DeviceAuthorization`, `ManagedIdentity`, `WorkloadIdentityFederation`, `ServiceAccount` | Reserved — do not show login buttons until a provider implements them |
+| `OAuthAuthorizationCodePkce` | Foundation infrastructure only (M3.8B) — listed in `ForFoundationInfrastructure`, not in Settings until advertised |
+| `DeviceAuthorization`, `ManagedIdentity`, `WorkloadIdentityFederation`, `ServiceAccount` | Reserved — do not show login buttons until a provider implements them |
 
 Use `AiCredentialMaterial` (not a permanent single string) when resolving connections. Override `ToString` must never
 emit secret values.

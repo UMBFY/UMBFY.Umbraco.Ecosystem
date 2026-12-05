@@ -7,6 +7,9 @@ public static class ContentStudioAiConstants
 
     public const string KeyRingCanaryPurpose = "UMBFY.Umbraco.ContentStudio.KeyRingCanary.v1";
 
+    /// <summary>Data Protection purpose for OAuth PKCE code verifiers bound to a transaction id sub-purpose.</summary>
+    public const string OAuthCodeVerifierPurpose = "UMBFY.Umbraco.ContentStudio.OAuthCodeVerifier.v1";
+
     public static readonly Guid KeyRingCanaryId = Guid.Parse("6f1d5c2e-3b8a-4e57-9a43-0c5d2b7e9f11");
 
     public const string ConsentPolicyVersion = "content-studio-transmission-consent-v1";

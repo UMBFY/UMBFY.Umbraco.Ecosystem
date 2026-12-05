@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
+using UMBFY.Umbraco.ContentStudio.Ai.OAuth;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.Persistence;
@@ -417,16 +418,40 @@ public sealed class AiConnectionService : IAiConnectionService
         }
 
         AiAuthenticationMode mode = ParseStoredMode(connection.AuthenticationMode);
+        AiProviderDescriptor? descriptor = _providers.GetAvailableProviders()
+            .FirstOrDefault(d => string.Equals(d.ProviderId, connection.ProviderId, StringComparison.OrdinalIgnoreCase));
+        AiProviderCapabilities capabilities = descriptor?.Capabilities
+            ?? new AiProviderCapabilities(false, false, AiStructuredOutputMode.Unsupported, false, false, false, false, false, false, false);
+
         AiCredentialMaterial? material = null;
         if (RequiresStoredSecret(mode))
             material = await UnprotectAsync(connection, cancellationToken).ConfigureAwait(false);
         else if (mode == AiAuthenticationMode.TrustedLocalEndpoint)
             material = new AiTrustedLocalEndpointCredential(connection.EndpointBaseUrl);
 
+        if (material is AiOAuthCredentialMaterial oauthMaterial)
+        {
+            if (!AiOAuthConnectionPolicy.IsOAuthUsableForOutbound(oauthMaterial, purpose))
+            {
+                throw new AiConnectionPolicyException(
+                    PolicyReason.CapabilityMissing,
+                    "The OAuth connection is not authorized for this operation.");
+            }
+
+            if (purpose == AiOutboundPurpose.ContentTransmission
+                && !AiOAuthConnectionPolicy.CanUseForUnattendedInference(mode, capabilities, oauthMaterial))
+            {
+                throw new AiConnectionPolicyException(
+                    PolicyReason.CapabilityMissing,
+                    "OAuth connections cannot be used for unattended generation on this provider.");
+            }
+        }
+
         string? legacyCredential = material switch
         {
             AiApiKeyCredential key => key.Value,
             AiBearerTokenCredential bearer => bearer.Value,
+            AiOAuthCredentialMaterial oauth => oauth.AccessToken,
             _ => null,
         };
 
@@ -552,7 +577,9 @@ public sealed class AiConnectionService : IAiConnectionService
     }
 
     internal static bool RequiresStoredSecret(AiAuthenticationMode mode) =>
-        mode is AiAuthenticationMode.ApiKeyHeader or AiAuthenticationMode.BearerToken;
+        mode is AiAuthenticationMode.ApiKeyHeader
+            or AiAuthenticationMode.BearerToken
+            or AiAuthenticationMode.OAuthAuthorizationCodePkce;
 
     internal static string IdentityFingerprint(string providerId, Uri endpoint, AiAuthenticationMode mode)
     {
@@ -669,6 +696,24 @@ public sealed class AiConnectionService : IAiConnectionService
             ? await _store.GetCredentialForConnectionAsync(dto.Id, cancellationToken).ConfigureAwait(false)
             : null;
 
+        string? oauthStatus = null;
+        bool? planUsageAuthorized = null;
+        if (mode == AiAuthenticationMode.OAuthAuthorizationCodePkce && credential is not null && health.CredentialOperationsAllowed)
+        {
+            try
+            {
+                if (_protector.Unprotect(credential.Id, credential.ProtectedPayload) is AiOAuthCredentialMaterial oauth)
+                {
+                    oauthStatus = oauth.Status.ToString();
+                    planUsageAuthorized = oauth.PlanUsageAuthorized;
+                }
+            }
+            catch (AiCredentialProtectionException)
+            {
+                // View falls back to unreadable credential state below.
+            }
+        }
+
         string credentialState;
         if (!RequiresStoredSecret(mode))
             credentialState = AiCredentialState.NotRequired;
@@ -715,6 +760,9 @@ public sealed class AiConnectionService : IAiConnectionService
             Status = status,
             StatusReason = reason,
             SiteScopeKey = dto.SiteScopeKey,
+            OwnerUserKey = dto.OwnerUserKey,
+            OAuthStatus = oauthStatus,
+            PlanUsageAuthorized = planUsageAuthorized,
             Revision = dto.Revision,
             CreatedUtc = dto.CreatedUtc,
             CreatedBy = dto.CreatedBy,

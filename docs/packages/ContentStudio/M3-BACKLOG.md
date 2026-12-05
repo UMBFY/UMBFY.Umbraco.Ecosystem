@@ -397,7 +397,8 @@ per package** — not a single large provider integration. MA-001 independent (O
   OpenAI requires it.
 - **PR split**
   - **A (this):** [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md), OD-15/OD-16 stubs, draft ADR-0021.
-  - **B:** Reusable OAuth contracts / security foundation (after OD acceptance; unadvertised until C).
+  - **B (in progress on `feature/content-studio-oauth-foundation-3f00`):** Provider-independent OAuth foundation
+    (PKCE transactions, DP credential material, services/tests; Settings OAuth advertising still off).
   - **C:** Official ChatGPT auth integration once OpenAI commercial client exists.
   - **D:** Authorized inference + Settings UI status machine.
   - **E:** Owner E2E with eligible ChatGPT account (never CI credentials).

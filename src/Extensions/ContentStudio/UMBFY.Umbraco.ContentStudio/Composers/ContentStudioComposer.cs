@@ -5,6 +5,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
+using UMBFY.Umbraco.ContentStudio.Ai.OAuth;
 using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.Discovery;
@@ -64,6 +65,8 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IAiTransmissionConsentService, AiTransmissionConsentService>();
         builder.Services.TryAddSingleton<IAiConnectionService, AiConnectionService>();
         builder.Services.TryAddSingleton<IAiConnectionAuditService, AiConnectionAuditService>();
+        builder.Services.TryAddSingleton<IAiOAuthTokenClient, AiOAuthFormTokenClient>();
+        builder.Services.TryAddSingleton<IAiOAuthAuthorizationService, AiOAuthAuthorizationService>();
         builder.Services.AddContentStudioAiEgress();
 
         // Durable generation jobs (M3.3) + schema-driven generation / proposals (M3.4) + draft apply/revert (M3.6).

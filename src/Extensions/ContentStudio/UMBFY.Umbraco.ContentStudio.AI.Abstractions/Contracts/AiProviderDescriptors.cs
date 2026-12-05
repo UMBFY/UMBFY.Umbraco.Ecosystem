@@ -20,7 +20,9 @@ public sealed record AiProviderCapabilities(
     bool CostEstimation,
     bool ImageGeneration,
     bool VisionAnalysis,
-    bool Cancellation);
+    bool Cancellation,
+    bool OAuthAuthorizationCodePkce = false,
+    bool UnattendedSubscriptionInference = false);
 
 public sealed record AiConfigurationFieldDescriptor(
     string FieldId,

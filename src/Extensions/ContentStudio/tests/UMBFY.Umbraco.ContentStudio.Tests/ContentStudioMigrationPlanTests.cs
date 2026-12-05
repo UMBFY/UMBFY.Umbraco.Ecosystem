@@ -25,6 +25,7 @@ public sealed class ContentStudioMigrationPlanTests
                 ContentStudioPackageMigrationPlan.GenerationJobsStep,
                 ContentStudioPackageMigrationPlan.ProposalsStep,
                 ContentStudioPackageMigrationPlan.ApplyRevertStep,
+                ContentStudioPackageMigrationPlan.AiOAuthStep,
             ],
             states);
         Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
@@ -32,8 +33,8 @@ public sealed class ContentStudioMigrationPlanTests
         Assert.Equal("content-studio-generation-jobs-v1", ContentStudioPackageMigrationPlan.GenerationJobsStep);
         Assert.Equal("content-studio-proposals-v1", ContentStudioPackageMigrationPlan.ProposalsStep);
         Assert.Equal("content-studio-apply-revert-v1", ContentStudioPackageMigrationPlan.ApplyRevertStep);
-        Assert.Equal(ContentStudioPackageMigrationPlan.ApplyRevertStep, plan.FinalState);
-        Assert.Equal("5", ContentStudioPersistenceConstants.SchemaVersion);
+        Assert.Equal(ContentStudioPackageMigrationPlan.AiOAuthStep, plan.FinalState);
+        Assert.Equal("6", ContentStudioPersistenceConstants.SchemaVersion);
     }
 
     [Theory]

@@ -40,7 +40,17 @@ public sealed class AiOutboundHttpGateway : IAiOutboundHttpGateway
 
         string? secret = AttachCredential(message, request);
         if (request.JsonBody is not null)
-            message.Content = new StringContent(request.JsonBody, Encoding.UTF8, "application/json");
+        {
+            string mediaType = "application/json";
+            if (request.Headers is not null
+                && request.Headers.TryGetValue("Content-Type", out string? configured)
+                && !string.IsNullOrWhiteSpace(configured))
+            {
+                mediaType = configured.Split(';', 2, StringSplitOptions.TrimEntries)[0];
+            }
+
+            message.Content = new StringContent(request.JsonBody, Encoding.UTF8, mediaType);
+        }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(Math.Clamp(options.RequestTimeoutSeconds, 1, 300)));
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);

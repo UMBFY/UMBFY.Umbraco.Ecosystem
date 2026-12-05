@@ -13,6 +13,7 @@ public sealed class NPocoAiConnectionStore : IAiConnectionStore
     private const string Consents = ContentStudioPersistenceConstants.AiConsentTableName;
     private const string Audit = ContentStudioPersistenceConstants.AiConnectionAuditTableName;
     private const string Canary = ContentStudioPersistenceConstants.AiKeyRingCanaryTableName;
+    private const string OAuthTransactions = ContentStudioPersistenceConstants.AiOAuthTransactionTableName;
 
     private readonly IScopeProvider _scopeProvider;
 
@@ -386,14 +387,63 @@ WHERE id = @3 AND revision = @4 AND activeSlot = @5",
         return Task.CompletedTask;
     }
 
+    public Task InsertOAuthTransactionAsync(AiOAuthTransactionDto transaction, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transaction);
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        scope.Database.Insert(transaction);
+        scope.Complete();
+        return Task.CompletedTask;
+    }
+
+    public Task<AiOAuthTransactionDto?> GetOAuthTransactionByStateAsync(string state, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        return Task.FromResult(scope.Database.FirstOrDefault<AiOAuthTransactionDto>(
+            $"SELECT * FROM {OAuthTransactions} WHERE state = @0",
+            state));
+    }
+
+    public Task<AiOAuthTransactionDto?> TryConsumeOAuthTransactionAsync(
+        string state,
+        DateTime consumedUtc,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        int updated = scope.Database.Execute(
+            $@"UPDATE {OAuthTransactions}
+SET consumedUtc = @0
+WHERE state = @1 AND consumedUtc IS NULL AND expiresUtc > @0",
+            consumedUtc,
+            state);
+        AiOAuthTransactionDto? row = updated == 1
+            ? scope.Database.FirstOrDefault<AiOAuthTransactionDto>($"SELECT * FROM {OAuthTransactions} WHERE state = @0", state)
+            : null;
+        scope.Complete();
+        return Task.FromResult(row);
+    }
+
+    public Task<int> DeleteExpiredOAuthTransactionsAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        int deleted = scope.Database.Execute($"DELETE FROM {OAuthTransactions} WHERE expiresUtc < @0", cutoffUtc);
+        scope.Complete();
+        return Task.FromResult(deleted);
+    }
+
     private static bool UpdateConnectionRow(IUmbracoDatabase database, AiConnectionDto dto, int expectedRevision) =>
         database.Execute(
             $@"UPDATE {Connections}
-SET siteScopeKey = @0, providerId = @1, displayName = @2, enabled = @3, endpointHost = @4, endpointBaseUrl = @5,
-    modelId = @6, authenticationMode = @7, settingsJson = @8, credentialId = @9, providerIdentityFingerprint = @10,
-    status = @11, revision = @12, updatedUtc = @13, updatedBy = @14
-WHERE id = @15 AND revision = @16",
+SET siteScopeKey = @0, ownerUserKey = @1, providerId = @2, displayName = @3, enabled = @4, endpointHost = @5, endpointBaseUrl = @6,
+    modelId = @7, authenticationMode = @8, settingsJson = @9, credentialId = @10, providerIdentityFingerprint = @11,
+    status = @12, revision = @13, updatedUtc = @14, updatedBy = @15
+WHERE id = @16 AND revision = @17",
             dto.SiteScopeKey,
+            dto.OwnerUserKey,
             dto.ProviderId,
             dto.DisplayName,
             dto.Enabled,

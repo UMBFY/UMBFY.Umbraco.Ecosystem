@@ -71,4 +71,16 @@ public static class AiImplementedAuthenticationModes
 
     public static bool IsImplementedForConnectionConfiguration(AiAuthenticationMode mode) =>
         ForConnectionConfiguration.Contains(mode);
+
+    /// <summary>
+    /// Authentication modes supported by the provider-independent OAuth foundation (M3.8B). Not advertised in Settings
+    /// until <c>AdvertiseOAuthInSettings</c> is enabled by product policy.
+    /// </summary>
+    public static IReadOnlyList<AiAuthenticationMode> ForFoundationInfrastructure { get; } =
+    [
+        AiAuthenticationMode.OAuthAuthorizationCodePkce,
+    ];
+
+    public static bool IsSupportedByFoundation(AiAuthenticationMode mode) =>
+        ForFoundationInfrastructure.Contains(mode);
 }

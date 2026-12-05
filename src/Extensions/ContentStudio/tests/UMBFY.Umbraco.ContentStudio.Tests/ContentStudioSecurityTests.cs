@@ -27,6 +27,7 @@ public sealed class ContentStudioSecurityTests
     private static readonly HashSet<Type> ConnectionControllers =
     [
         typeof(ContentStudioAiConnectionsController),
+        typeof(ContentStudioAiOAuthController),
         typeof(ContentStudioAiConsentController),
         typeof(ContentStudioAiConnectionAuditController),
     ];

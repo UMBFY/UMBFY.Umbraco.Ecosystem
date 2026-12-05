@@ -18,6 +18,10 @@ public sealed class AiConnectionDto
     [Index(IndexTypes.UniqueNonClustered, Name = "IX_umbfyCSAiConnection_name", ForColumns = "siteScopeKey,displayName")]
     public Guid SiteScopeKey { get; set; }
 
+    /// <summary><see cref="Guid.Empty"/> = shared / API-key connection; non-empty = personal OAuth owner.</summary>
+    [Column("ownerUserKey")]
+    public Guid OwnerUserKey { get; set; }
+
     [Column("providerId")]
     [Length(128)]
     [Index(IndexTypes.NonClustered, Name = "IX_umbfyCSAiConnection_provider", ForColumns = "providerId")]
