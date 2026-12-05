@@ -418,6 +418,7 @@ public sealed class BusinessProfileServiceTests
         Assert.False(redacted.ContentAccessible);
         Assert.Null(redacted.ContentKey);
         Assert.Null(redacted.ManualText);
+        Assert.Equal("(content inaccessible)", redacted.DisplayLabel);
 
         knowledge.Existing.Add(contentOnA);
         knowledge.DeniedBrowse.Add(contentOnA);
@@ -425,6 +426,7 @@ public sealed class BusinessProfileServiceTests
         KnowledgeSourceView denied = Assert.Single(afterDeny, s => s.Id == contentSource.Id);
         Assert.False(denied.ContentAccessible);
         Assert.Null(denied.ContentKey);
+        Assert.Equal("(content inaccessible)", denied.DisplayLabel);
     }
 
     [Fact]

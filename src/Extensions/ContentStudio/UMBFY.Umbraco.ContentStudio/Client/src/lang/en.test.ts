@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -33,6 +33,10 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("modals/apply-confirm.modal.element.ts"),
       ...termsUsedIn("modals/business-profile-create.modal.element.ts"),
       ...termsUsedIn("components/content-studio-business-intelligence.element.ts"),
+      ...termsUsedIn("components/content-studio-bi-knowledge.element.ts"),
+      ...readdirSync(join(src, "components/knowledge"))
+        .filter((name) => name.endsWith(".element.ts"))
+        .flatMap((name) => termsUsedIn(`components/knowledge/${name}`)),
       ...termsUsedIn("components/health-terms.ts"),
       ...termsUsedIn("manifests.ts"),
     ];

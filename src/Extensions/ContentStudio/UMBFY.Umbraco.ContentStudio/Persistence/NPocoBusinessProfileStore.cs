@@ -409,8 +409,9 @@ WHERE id = @5 AND revision = @6",
         int affected = scope.Database.Execute(
             $@"UPDATE {Knowledge}
 SET sourceKind = @0, contentKey = @1, siteRootKey = @2, culture = @3, displayLabel = @4, manualText = @5,
-    sourceRevision = @6, extractedUtc = @7, status = @8, revision = @9, updatedUtc = @10, updatedBy = @11
-WHERE id = @12 AND revision = @13",
+    sourceRevision = @6, extractedUtc = @7, contentFingerprint = @8, lastError = @9, itemCount = @10,
+    status = @11, revision = @12, updatedUtc = @13, updatedBy = @14
+WHERE id = @15 AND revision = @16",
             dto.SourceKind,
             dto.ContentKey,
             dto.SiteRootKey,
@@ -419,6 +420,9 @@ WHERE id = @12 AND revision = @13",
             (object?)dto.ManualText ?? DBNull.Value,
             (object?)dto.SourceRevision ?? DBNull.Value,
             (object?)dto.ExtractedUtc ?? DBNull.Value,
+            (object?)dto.ContentFingerprint ?? DBNull.Value,
+            (object?)dto.LastError ?? DBNull.Value,
+            dto.ItemCount,
             dto.Status,
             dto.Revision,
             dto.UpdatedUtc,

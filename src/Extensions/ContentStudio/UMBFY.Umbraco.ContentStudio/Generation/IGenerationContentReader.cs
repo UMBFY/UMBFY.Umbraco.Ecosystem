@@ -21,5 +21,10 @@ public sealed class GenerationContentSnapshot
     public DateTime? UpdateUtc { get; init; }
     public required bool IsExcluded { get; init; }
     public string? ExclusionReason { get; init; }
+    /// <summary>
+    /// True when the underlying document is published (culture-aware where Umbraco exposes it).
+    /// Knowledge extraction defaults to published-only unless the job explicitly authorizes drafts.
+    /// </summary>
+    public bool IsPublished { get; init; } = true;
     public required IReadOnlyDictionary<string, string?> PropertyValues { get; init; }
 }

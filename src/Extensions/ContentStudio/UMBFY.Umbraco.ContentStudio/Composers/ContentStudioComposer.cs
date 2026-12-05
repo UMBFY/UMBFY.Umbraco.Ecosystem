@@ -18,6 +18,7 @@ using UMBFY.Umbraco.ContentStudio.HubRegistration;
 using UMBFY.Umbraco.ContentStudio.Inventory;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Knowledge;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.Semantics;
@@ -93,12 +94,31 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.AddHostedService<GenerationJobWorker>();
 
         // Business & brand intelligence (M3.9.1): structured profiles, site assignment, culture overrides,
-        // knowledge-source registration. No extraction, AI discovery or generation-context wiring yet.
+        // knowledge-source registration. No AI discovery or generation-context wiring yet.
         builder.Services.TryAddSingleton<IBusinessProfileStore, NPocoBusinessProfileStore>();
         builder.Services.TryAddSingleton<IBusinessWebsiteRootValidator, UmbracoBusinessWebsiteRootValidator>();
         builder.Services.TryAddSingleton<IBusinessCultureCatalog, UmbracoBusinessCultureCatalog>();
         builder.Services.TryAddSingleton<IBusinessBrandMediaValidator, UmbracoBusinessBrandMediaValidator>();
         builder.Services.TryAddSingleton<IBusinessKnowledgeContentValidator, UmbracoBusinessKnowledgeContentValidator>();
         builder.Services.TryAddSingleton<IBusinessProfileService, BusinessProfileService>();
+
+        // Deterministic website knowledge extraction (M3.9.3): no AI, no crawl, plain-text items only.
+        builder.Services.AddOptions<ContentStudioKnowledgeExtractionOptions>()
+            .BindConfiguration(ContentStudioKnowledgeExtractionOptions.SectionName);
+        builder.Services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IKnowledgePropertyExtractor, ShortTextKnowledgePropertyExtractor>());
+        builder.Services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IKnowledgePropertyExtractor, LongTextKnowledgePropertyExtractor>());
+        builder.Services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IKnowledgePropertyExtractor, RichTextKnowledgePropertyExtractor>());
+        builder.Services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IKnowledgePropertyExtractor, MultiUrlPickerKnowledgePropertyExtractor>());
+        builder.Services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IKnowledgePropertyExtractor, BlockKnowledgePropertyExtractor>());
+        builder.Services.TryAddSingleton<IKnowledgePropertyExtractionRouter, KnowledgePropertyExtractionRouter>();
+        builder.Services.TryAddSingleton<IKnowledgeExtractionUserResolver, UmbracoKnowledgeExtractionUserResolver>();
+        builder.Services.TryAddSingleton<IKnowledgeExtractionStore, NPocoKnowledgeExtractionStore>();
+        builder.Services.TryAddSingleton<IKnowledgeExtractionService, KnowledgeExtractionService>();
+        builder.Services.AddHostedService<KnowledgeExtractionJobWorker>();
     }
 }

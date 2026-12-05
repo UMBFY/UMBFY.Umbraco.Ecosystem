@@ -38,13 +38,25 @@ public static class KnowledgeSourceKind
 public static class KnowledgeSourceStatus
 {
     public const string Registered = "Registered";
+    public const string Extracting = "Extracting";
+    public const string Extracted = "Extracted";
     public const string Stale = "Stale";
+    public const string PartiallyExtracted = "PartiallyExtracted";
+    public const string Inaccessible = "Inaccessible";
+    public const string Missing = "Missing";
+    public const string Failed = "Failed";
     public const string Invalidated = "Invalidated";
 
     public static readonly HashSet<string> All = new(StringComparer.Ordinal)
     {
         Registered,
+        Extracting,
+        Extracted,
         Stale,
+        PartiallyExtracted,
+        Inaccessible,
+        Missing,
+        Failed,
         Invalidated,
     };
 }
@@ -62,6 +74,9 @@ public static class BusinessAuditAction
     public const string KnowledgeRegister = "knowledge-register";
     public const string KnowledgeUpdate = "knowledge-update";
     public const string KnowledgeDelete = "knowledge-delete";
+    public const string KnowledgeExtract = "knowledge-extract";
+    public const string KnowledgeReextract = "knowledge-reextract";
+    public const string KnowledgeItemsDelete = "knowledge-items-delete";
 }
 
 public static class BusinessAuditEntityKind
@@ -124,6 +139,9 @@ public sealed class KnowledgeSourceView
     public string? ManualText { get; init; }
     public string? SourceRevision { get; init; }
     public DateTime? ExtractedUtc { get; init; }
+    public string? ContentFingerprint { get; init; }
+    public string? LastError { get; init; }
+    public int ItemCount { get; init; }
     public required string Status { get; init; }
     public required int Revision { get; init; }
     public required DateTime UpdatedUtc { get; init; }

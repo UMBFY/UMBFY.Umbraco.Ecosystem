@@ -421,7 +421,8 @@ per package** — not a single large provider integration. MA-001 independent (O
 
 ## M3.9 Business & brand intelligence
 
-- **Status:** **M3.9.1 in progress** on `feature/content-studio-m3-9-1-business-profile-3f00`. OD-17/OD-18 Accepted.
+- **Status:** **M3.9.3 in progress** on `feature/content-studio-m3-9-3-website-knowledge-3f00` (M3.9.1/M3.9.2 landed).
+  OD-17/OD-18 Accepted; OD-19 Proposed.
 - **Objective:** Persist structured business/brand profiles, assign them to website roots, track knowledge provenance,
   and later feed approved context into generation — without Starter Kit coupling, mandatory cloud, or ChatGPT login.
 - **PR split**

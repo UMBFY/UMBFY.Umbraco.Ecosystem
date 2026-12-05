@@ -131,6 +131,9 @@ internal sealed class FakeKnowledgeContentValidator : IBusinessKnowledgeContentV
     public HashSet<Guid> DeniedBrowse { get; } = [];
     public Dictionary<Guid, Guid> ContentToSiteRoot { get; } = [];
     public Dictionary<Guid, HashSet<string>> AvailableCultures { get; } = [];
+    public int CallCount { get; private set; }
+    /// <summary>When &gt; 0, browse is denied once CallCount exceeds this value (simulates mid-job revocation).</summary>
+    public int DenyBrowseAfterCalls { get; set; }
 
     public Task EnsureContentScopedToSiteAsync(
         IUser user,
@@ -140,12 +143,17 @@ internal sealed class FakeKnowledgeContentValidator : IBusinessKnowledgeContentV
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(user);
+        CallCount++;
         if (contentKey == Guid.Empty)
             throw new BusinessProfileValidationException("contentKey is required.");
         if (!Existing.Contains(contentKey))
             throw new BusinessProfileValidationException("contentKey does not identify a content document.");
-        if (DeniedBrowse.Contains(contentKey))
+        if (DeniedBrowse.Contains(contentKey)
+            || (DenyBrowseAfterCalls > 0 && CallCount > DenyBrowseAfterCalls))
+        {
             throw new BusinessProfileForbiddenException("Browse permission is required on the knowledge content node.");
+        }
+
         if (!ContentToSiteRoot.TryGetValue(contentKey, out Guid root) || root != siteRootKey)
             throw new BusinessProfileForbiddenException("Knowledge content must belong to the declared website root.");
 

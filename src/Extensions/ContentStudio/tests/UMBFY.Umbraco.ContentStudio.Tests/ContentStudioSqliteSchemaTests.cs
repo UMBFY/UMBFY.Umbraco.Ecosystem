@@ -42,6 +42,8 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         typeof(BusinessCultureOverrideDto),
         typeof(BusinessAuditDto),
         typeof(KnowledgeSourceDto),
+        typeof(KnowledgeItemDto),
+        typeof(KnowledgeExtractionJobDto),
     ];
 
     private readonly SqliteConnection _connection;
@@ -88,6 +90,8 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         Assert.Contains(ContentStudioPersistenceConstants.BusinessCultureOverrideTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.BusinessAuditTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.KnowledgeSourceTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.KnowledgeItemTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.KnowledgeExtractionJobTableName, tables);
 
         string[] indexes = Query("SELECT name FROM sqlite_master WHERE type = 'index'");
         Assert.Contains("IX_umbfyCSAiConnection_name", indexes);
@@ -95,6 +99,9 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         Assert.Contains("IX_umbfyCSBusinessSiteAssignment_site", indexes);
         Assert.Contains("IX_umbfyCSBusinessCultureOverride_scope", indexes);
         Assert.Contains("IX_umbfyCSKnowledgeSource_scope", indexes);
+        Assert.Contains("IX_umbfyCSKnowledgeItem_scope", indexes);
+        Assert.Contains("IX_umbfyCSKnowledgeExtractionJob_idempotency", indexes);
+        Assert.Contains("IX_umbfyCSKnowledgeExtractionJob_state_lease", indexes);
         Assert.Contains("IX_umbfyCSAiConsent_active", indexes);
         Assert.Contains("IX_umbfyCSAiCredential_connection", indexes);
         Assert.Contains("IX_umbfyCSJob_idempotency", indexes);

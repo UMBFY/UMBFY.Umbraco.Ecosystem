@@ -61,6 +61,7 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-16 | SIWC connection tenancy & background | Personal-by-default; multi-account / multi-install isolation; no cross-user plan sharing; unattended jobs denied until provider+owner permit | M3.8 PRs C–E | **Accepted** — 2026-12-05 (owner M3.8B brief) |
 | OD-17 | Business / brand profile domain | Package-owned structured documents; multi-profile; one assignment per site root; culture inheritance; optimistic revisions + audit | M3.9.1+ | **Accepted** — 2026-12-05 (owner M3.9 brief) |
 | OD-18 | Business intelligence permissions | Named view/manage/discovery/review policies (OD-08 layering); Settings for manage; Content for view/review | M3.9.1+ | **Accepted** — 2026-12-05 (owner M3.9 brief) |
+| OD-19 | Extracted knowledge retention | 90-day terminal item/job retention; purge items with source delete; max items/source + text length bounds | M3.9.3+ | **Proposed** |
 
 ---
 
@@ -541,6 +542,40 @@ Umbraco section (**deferred**).
 named policy from `All`.
 
 **Status: Accepted — 2026-12-05** via the owner M3.9 Business & Brand Intelligence brief (`harikrishna43`).
+
+## OD-19 Extracted knowledge retention
+
+**Question.** How long should Content Studio retain deterministically extracted website knowledge items and extraction
+jobs, and what bounds prevent unbounded growth?
+
+**Recommended (four separate concerns — do not collapse into one silent policy).**
+
+| Concern | Recommended default | Config |
+| --- | --- | --- |
+| **Current knowledge** (latest items for a live source) | Retain until superseded, source delete, or item retention expiry | `ItemRetentionDays` (default 90) |
+| **Superseded knowledge** | Removed immediately on successful re-extract (`ReplaceSourceItems`) | n/a (transactional replace) |
+| **Terminal jobs** (Completed/Failed/Cancelled) | Purge after 90 days | `JobRetentionDays` (default 90) |
+| **Audit** (business audit rows for knowledge actions) | Follow existing business-audit retention; not swept by knowledge worker | separate OD / deployment |
+
+1. **Immediate access invalidation:** deleting a knowledge source (or delete-items API) **immediately** removes that
+   source's extracted items — retention never delays operator-initiated purge. Revoked Browse / archived profile /
+   reassigned website must fail closed on read and on background extract (no stale authorization from registration).
+2. **Hard bounds:** enforce `MaxKnowledgeItemsPerSource` (500), `MaxKnowledgeExtractedTextLength` (20_000),
+   `MaxExtractionDescendants` (200), block nesting/item caps. Truncate rather than fail the whole source when caps bind.
+3. Active (Queued/Running) jobs are **never** swept by retention.
+4. Extracted text is **never logged**; failure codes are controlled (never raw exception messages that may contain
+   property values).
+5. **Do not silently finalize** this policy as Accepted: ship configurable sweeps and document Proposed status until
+   the owner accepts OD-19.
+
+**Alternatives.** (a) Indefinite retention (**rejected** — unbounded growth). (b) Immediate delete after generation
+context use (**deferred** until M3.9.5). (c) Per-site retention overrides (**deferred**).
+
+**Consequences.** Schema generation 10; worker sweeps terminal jobs and expired items under separate knobs; operators
+must re-extract after purge if knowledge is still needed.
+
+**Status: Proposed** — recommended defaults and separate knobs ship in M3.9.3; owner acceptance still required before
+treating the 90-day windows as binding product policy.
 
 ---
 

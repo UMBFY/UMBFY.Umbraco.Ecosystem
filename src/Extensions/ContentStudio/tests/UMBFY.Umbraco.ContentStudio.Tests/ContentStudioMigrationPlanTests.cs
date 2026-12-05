@@ -29,6 +29,7 @@ public sealed class ContentStudioMigrationPlanTests
                 ContentStudioPackageMigrationPlan.AiOAuthSecurityStep,
                 ContentStudioPackageMigrationPlan.AiOAuthLifecycleStep,
                 ContentStudioPackageMigrationPlan.BusinessIntelligenceStep,
+                ContentStudioPackageMigrationPlan.KnowledgeExtractionStep,
             ],
             states);
         Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
@@ -37,8 +38,9 @@ public sealed class ContentStudioMigrationPlanTests
         Assert.Equal("content-studio-proposals-v1", ContentStudioPackageMigrationPlan.ProposalsStep);
         Assert.Equal("content-studio-apply-revert-v1", ContentStudioPackageMigrationPlan.ApplyRevertStep);
         Assert.Equal("content-studio-business-intelligence-v1", ContentStudioPackageMigrationPlan.BusinessIntelligenceStep);
-        Assert.Equal(ContentStudioPackageMigrationPlan.BusinessIntelligenceStep, plan.FinalState);
-        Assert.Equal("9", ContentStudioPersistenceConstants.SchemaVersion);
+        Assert.Equal("content-studio-knowledge-extraction-v1", ContentStudioPackageMigrationPlan.KnowledgeExtractionStep);
+        Assert.Equal(ContentStudioPackageMigrationPlan.KnowledgeExtractionStep, plan.FinalState);
+        Assert.Equal("10", ContentStudioPersistenceConstants.SchemaVersion);
     }
 
     [Theory]
@@ -47,6 +49,8 @@ public sealed class ContentStudioMigrationPlanTests
     [InlineData(typeof(BusinessCultureOverrideDto), ContentStudioPersistenceConstants.BusinessCultureOverrideTableName)]
     [InlineData(typeof(BusinessAuditDto), ContentStudioPersistenceConstants.BusinessAuditTableName)]
     [InlineData(typeof(KnowledgeSourceDto), ContentStudioPersistenceConstants.KnowledgeSourceTableName)]
+    [InlineData(typeof(KnowledgeItemDto), ContentStudioPersistenceConstants.KnowledgeItemTableName)]
+    [InlineData(typeof(KnowledgeExtractionJobDto), ContentStudioPersistenceConstants.KnowledgeExtractionJobTableName)]
     public void BusinessIntelligenceDtos_MapToPackageOwnedTables(Type dto, string table)
     {
         Assert.Equal(table, dto.GetCustomAttribute<TableNameAttribute>()!.Value);
@@ -61,6 +65,8 @@ public sealed class ContentStudioMigrationPlanTests
         AssertUniqueIndex<BusinessSiteAssignmentDto>("siteRootKey");
         AssertUniqueIndex<BusinessCultureOverrideDto>("profileId", "culture");
         AssertUniqueIndex<KnowledgeSourceDto>("profileId", "sourceKind", "contentKey", "culture");
+        AssertUniqueIndex<KnowledgeItemDto>("sourceId", "contentKey", "propertyAlias", "blockElementKey", "culture");
+        AssertUniqueIndex<KnowledgeExtractionJobDto>("idempotencyKey");
     }
 
     [Fact]

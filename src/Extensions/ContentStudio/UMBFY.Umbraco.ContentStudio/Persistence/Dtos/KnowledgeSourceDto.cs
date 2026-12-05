@@ -4,7 +4,8 @@ using Umbraco.Cms.Infrastructure.Persistence.DatabaseAnnotations;
 namespace UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 
 /// <summary>
-/// Knowledge-source provenance stub. M3.9.1 stores registration metadata only — no extraction payloads.
+/// Knowledge-source provenance. M3.9.1 stored registration metadata; M3.9.3 adds extraction fingerprint /
+/// error / item-count columns. Extracted payloads live in <see cref="KnowledgeItemDto"/>.
 /// </summary>
 [TableName(ContentStudioPersistenceConstants.KnowledgeSourceTableName)]
 [PrimaryKey("id", AutoIncrement = false)]
@@ -42,7 +43,7 @@ public sealed class KnowledgeSourceDto
     [NullSetting(NullSetting = NullSettings.Null)]
     public string? DisplayLabel { get; set; }
 
-    /// <summary>Manual notes only; never used as AI instructions. Extraction text is not stored here in M3.9.1.</summary>
+    /// <summary>Manual notes only; never used as AI instructions. Extraction text is stored on knowledge items.</summary>
     [Column("manualText")]
     [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
     [NullSetting(NullSetting = NullSettings.Null)]
@@ -56,6 +57,21 @@ public sealed class KnowledgeSourceDto
     [Column("extractedUtc")]
     [NullSetting(NullSetting = NullSettings.Null)]
     public DateTime? ExtractedUtc { get; set; }
+
+    /// <summary>SHA-256 hex fingerprint of the last successful extraction set for this source.</summary>
+    [Column("contentFingerprint")]
+    [Length(128)]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    public string? ContentFingerprint { get; set; }
+
+    /// <summary>Scrubbed last extraction error; never raw extracted text.</summary>
+    [Column("lastError")]
+    [Length(1024)]
+    [NullSetting(NullSetting = NullSettings.Null)]
+    public string? LastError { get; set; }
+
+    [Column("itemCount")]
+    public int ItemCount { get; set; }
 
     [Column("status")]
     [Length(32)]

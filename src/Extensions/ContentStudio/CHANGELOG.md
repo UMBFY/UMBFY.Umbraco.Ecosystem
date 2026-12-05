@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **M3.9.3:** Deterministic website knowledge extraction — permission-aware plain-text extraction from registered
+  content knowledge sources into `KnowledgeItem` rows (ShortText / LongText / RichText / MultiUrlPicker / BlockGrid /
+  BlockList). Lease-based `KnowledgeExtractionJob` worker (separate from AI generation jobs). Discover / preflight /
+  start / cancel / inventory / source-detail / reextract / delete-items Management APIs under `…/business-profiles`.
+  BI Knowledge tab UX: native website/content pickers, language select, discover preview, extract/re-extract with
+  progress polling, searchable inventory and evidence details; Knowledge panel extracted into
+  `content-studio-bi-knowledge` while Business/Brand dirty tracking stays in the shell. Schema version `10`
+  (`content-studio-knowledge-extraction-v1`); package `0.3.16`. Proposed OD-19 retention defaults (90 days) with
+  separate job/item knobs (still Proposed — not silently Accepted). No AI discovery, crawl, vector DB, or content
+  writes. Extracted text is never logged. Inaccessible knowledge sources always show the generic display label
+  `(content inaccessible)`.
+- **M3.9.3 security/release hardening:** ADR-0023 — Content Studio remains independent of Umbraco.AI (architecture
+  regression test). Background extraction re-resolves the requesting user and revalidates profile lifecycle,
+  website assignment, Browse, culture, content membership and published-vs-draft selection before each source write.
+  Culture isolation on job targets; inventory auth-before-search/count with restricted metadata redaction; lease-
+  fenced transactional item replace; controlled failure codes (no raw exception/content logging); cancellation not
+  treated as extraction failure. Knowledge BI UI split into focused Lit components under `Client/src/components/knowledge/`
+  (source selection, discovery/extraction panel, progress, inventory, source detail) with the shell orchestrator retained.
+  Review follow-up: removed exception LogDebug/LogWarning(ex) paths; pre-commit auth revalidation; regression test that
+  synthetic sensitive exception text never appears in Debug logs, persisted failures or API views.
 - **M3.9.2:** Native Business Intelligence workspace UI (Content section dashboard) — Overview / Business / Brand /
   Knowledge tabs over the existing M3.9.1 Management API. Profile create uses a native Umbraco modal (no `window.prompt`);
   website/logo/knowledge content use document/media pickers with human-readable labels; culture overrides use authorized
