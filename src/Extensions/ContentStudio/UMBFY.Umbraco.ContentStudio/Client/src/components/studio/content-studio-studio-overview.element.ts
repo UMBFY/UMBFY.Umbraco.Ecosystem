@@ -9,6 +9,7 @@ import {
   CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
   CONTENT_STUDIO_VIEW_HEALTH_ALIAS,
   CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
+  CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS,
   CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
   CONTENT_STUDIO_NAV_ITEMS,
 } from "../../constants.js";
@@ -30,6 +31,11 @@ import {
   type ContentStudioRequestErrorKind,
 } from "../../api/content-studio-http.js";
 import { buildStudioSetupActions } from "./studio-setup-actions.js";
+import {
+  evaluateStudioReadiness,
+  readOnboardingSession,
+  writeOnboardingSession,
+} from "./studio-readiness.js";
 
 @customElement("umbfy-content-studio-studio-overview")
 export class ContentStudioStudioOverviewElement extends UmbLitElement {
@@ -54,12 +60,16 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
   @state()
   private _error?: ContentStudioRequestErrorKind;
 
+  @state()
+  private _dismissedWelcome = false;
+
   #loadKey = "";
   #studio?: ContentStudioStudioContext;
   #generation = -1;
 
   constructor() {
     super();
+    this._dismissedWelcome = !!readOnboardingSession().dismissedWelcome;
     this.consumeContext(CONTENT_STUDIO_STUDIO_CONTEXT, (ctx) => {
       if (!ctx) return;
       this.#studio = ctx;
@@ -196,6 +206,42 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
     });
   }
 
+  #onboardingHref(review = false): string {
+    if (review) writeOnboardingSession({ reviewMode: true });
+    else writeOnboardingSession({ reviewMode: false });
+    return this.#hrefForAlias(CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS);
+  }
+
+  #dismissWelcome(): void {
+    this._dismissedWelcome = true;
+    writeOnboardingSession({ dismissedWelcome: true });
+  }
+
+  #welcomeCandidate(): boolean {
+    const snap = this._snapshot;
+    if (!snap || snap.loading) return false;
+    const report = evaluateStudioReadiness({
+      websitesFailed: snap.websitesFailed,
+      culturesFailed: snap.culturesFailed,
+      profilesFailed: snap.profilesFailed,
+      aiConnectionsFailed: snap.aiConnectionsFailed,
+      websitesCount: snap.websites.length,
+      selectedSiteRootKey: snap.selectedSiteRootKey,
+      culturesCount: snap.cultures.length,
+      selectedCulture: snap.selectedCulture,
+      assignedProfile: snap.assignedProfile,
+      knowledgeSourceCount: this._knowledgeCount ?? 0,
+      knowledgeFailed: this._knowledgeFailed,
+      aiConnectionReady: snap.aiReady,
+      providersInstalledCount: snap.aiReady ? 1 : 0,
+    });
+    return report.welcomeCandidate && !this._dismissedWelcome;
+  }
+
+  #hasIncompleteSetup(): boolean {
+    return this.#setupActions().length > 0;
+  }
+
   override render() {
     if (this._loading && !this._overview) {
       return html`<div class="page"><uui-loader></uui-loader></div>`;
@@ -230,6 +276,27 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
           <h1>${this.localize.term("contentStudio_studioOverviewTitle")}</h1>
           <p>${this.localize.term("contentStudio_studioOverviewTagline")}</p>
         </header>
+
+        ${this.#welcomeCandidate()
+          ? html`
+              <uui-box data-testid="cs-studio-welcome">
+                <h2>${this.localize.term("contentStudio_studioWelcomeTitle")}</h2>
+                <p>${this.localize.term("contentStudio_studioWelcomeBody")}</p>
+                <div class="welcome-actions">
+                  <uui-button
+                    look="primary"
+                    color="positive"
+                    data-testid="cs-studio-get-started"
+                    href=${this.#onboardingHref(false)}
+                    >${this.localize.term("contentStudio_studioGetStarted")}</uui-button
+                  >
+                  <uui-button look="secondary" data-testid="cs-studio-welcome-dismiss" @click=${() => this.#dismissWelcome()}
+                    >${this.localize.term("contentStudio_studioWelcomeDismiss")}</uui-button
+                  >
+                </div>
+              </uui-box>
+            `
+          : nothing}
 
         <section class="metrics" aria-label=${this.localize.term("contentStudio_studioOverviewTitle")}>
           ${this.#metric(
@@ -321,6 +388,22 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
           </uui-box>
 
           <uui-box headline=${this.localize.term("contentStudio_studioSetupTitle")}>
+            <div class="setup-ctas">
+              ${this.#hasIncompleteSetup()
+                ? html`<uui-button
+                    look="primary"
+                    data-testid="cs-studio-resume-setup"
+                    href=${this.#onboardingHref(false)}
+                    >${this.localize.term("contentStudio_studioResumeSetup")}</uui-button
+                  >`
+                : nothing}
+              <uui-button
+                look="secondary"
+                data-testid="cs-studio-review-setup"
+                href=${this.#onboardingHref(true)}
+                >${this.localize.term("contentStudio_studioReviewSetup")}</uui-button
+              >
+            </div>
             ${this._snapshot?.profilesFailed ||
             this._snapshot?.aiConnectionsFailed ||
             this._snapshot?.capabilitiesFailed ||
@@ -473,6 +556,14 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
 
       .muted {
         color: var(--uui-color-text-alt);
+      }
+
+      .welcome-actions,
+      .setup-ctas {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-3);
+        margin: var(--uui-size-space-3) 0;
       }
     `,
   ];

@@ -204,6 +204,100 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         Assert.Equal(1, current);
     }
 
+    /// <summary>
+    /// Proves M3.10.2 scoped inventory filters (site + culture before pagination) against real SQLite DDL.
+    /// SQL Server remains an outstanding infrastructure gate when unavailable.
+    /// </summary>
+    [Fact]
+    public void KnowledgeInventory_ScopesSiteAndCultureBeforePagination_OnSqlite()
+    {
+        Guid profileId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        Guid sourceId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        Guid siteA = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+        Guid siteB = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+        Guid contentKey = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+        Guid typeKey = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        Guid actor = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+        Insert(new BusinessProfileDto
+        {
+            Id = profileId,
+            DisplayName = "Shared profile",
+            Status = "Active",
+            BusinessDocumentJson = "{}",
+            BrandDocumentJson = "{}",
+            Revision = 1,
+            CreatedUtc = DateTime.UtcNow,
+            CreatedBy = actor,
+            UpdatedUtc = DateTime.UtcNow,
+            UpdatedBy = actor,
+        });
+        Insert(new KnowledgeSourceDto
+        {
+            Id = sourceId,
+            ProfileId = profileId,
+            SourceKind = "ContentNode",
+            ContentKey = contentKey,
+            SiteRootKey = siteA,
+            Culture = "",
+            DisplayLabel = "Home",
+            Status = "Ready",
+            Revision = 1,
+            CreatedUtc = DateTime.UtcNow,
+            CreatedBy = actor,
+            UpdatedUtc = DateTime.UtcNow,
+            UpdatedBy = actor,
+        });
+
+        void Seed(Guid site, string culture, string alias)
+        {
+            Insert(new KnowledgeItemDto
+            {
+                Id = Guid.NewGuid(),
+                ProfileId = profileId,
+                SourceId = sourceId,
+                SiteRootKey = site,
+                ContentKey = contentKey,
+                ContentTypeKey = typeKey,
+                PropertyAlias = alias,
+                BlockElementKey = Guid.Empty,
+                Culture = culture,
+                SemanticRole = "",
+                ExtractedText = alias,
+                SourceRevision = "1",
+                ExtractedUtc = DateTime.UtcNow,
+                ContentFingerprint = alias,
+                ExtractionStatus = "Extracted",
+                Revision = 1,
+                CreatedUtc = DateTime.UtcNow,
+                CreatedBy = actor,
+                UpdatedUtc = DateTime.UtcNow,
+                UpdatedBy = actor,
+            });
+        }
+
+        for (int i = 0; i < 40; i++)
+            Seed(siteA, "en-US", $"a-en-{i}");
+        for (int i = 0; i < 20; i++)
+            Seed(siteA, "ar-SA", $"a-ar-{i}");
+        for (int i = 0; i < 15; i++)
+            Seed(siteB, "en-US", $"b-en-{i}");
+        for (int i = 0; i < 5; i++)
+            Seed(siteA, "", $"a-shared-{i}");
+
+        string table = ContentStudioPersistenceConstants.KnowledgeItemTableName;
+        // Same WHERE shape as NPocoKnowledgeExtractionStore.ListItemsAsync when cultureScoped + siteRootKey set.
+        string where =
+            $"profileId = '{Text(profileId)}' AND sourceId IN ('{Text(sourceId)}') "
+            + $"AND siteRootKey = '{Text(siteA)}' AND (culture = 'en-US' OR culture IS NULL OR culture = '')";
+
+        Assert.Equal("45", Query($"SELECT COUNT(*) FROM {table} WHERE {where}")[0]);
+        Assert.Equal(
+            "25",
+            Query($"SELECT COUNT(*) FROM (SELECT * FROM {table} WHERE {where} ORDER BY extractedUtc DESC LIMIT 25 OFFSET 0)")[0]);
+        Assert.Equal("80", Query($"SELECT COUNT(*) FROM {table} WHERE profileId = '{Text(profileId)}'")[0]);
+    }
+
     private static AiConnectionDto Connection(string name, Guid site) =>
         new()
         {

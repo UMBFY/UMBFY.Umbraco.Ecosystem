@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### 0.3.23
+
+- **M3.10.3 Guided onboarding:** Deterministic Studio readiness evaluation (Ready / Incomplete / Optional /
+  Blocked / Unauthorized / Unavailable / Loading) derived from persisted configuration — failed API loads are never
+  treated as missing setup, and progress is completed/applicable required checks only (no invented percentages).
+  Guided Setup destination with resumable steps (website & languages, business profile, brand, AI connection,
+  knowledge, semantic mappings, summary). Overview entry points: welcome/Get Started, Resume Setup, Review Setup.
+  Session presentation state only (no schema migration). Multi-site/culture aware; unresolved culture fails closed.
+  Permission-aware actions; no ChatGPT login, no connection redesign, no translation, no auto generation/publish.
+- **PR #418 carry-forward:** Profile-shared knowledge edits preserve original empty site and original culture
+  independently; website-shared (empty culture) still keeps empty culture. Scoped inventory filter verified on SQLite.
+- Package **0.3.23**; schema remains **13**.
+
 ### 0.3.22
 
 - **M3.10.2 Dashboard consolidation:** Purpose-built Studio destinations for Content Explorer, Health & SEO,

@@ -1,0 +1,912 @@
+import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
+import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
+import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import {
+  CONTENT_STUDIO_SECTION_PATH,
+  CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
+  CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS,
+  CONTENT_STUDIO_VIEW_HEALTH_ALIAS,
+  CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
+  CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS,
+  CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
+  CONTENT_STUDIO_NAV_ITEMS,
+} from "../../constants.js";
+import {
+  CONTENT_STUDIO_STUDIO_CONTEXT,
+  type ContentStudioStudioContext,
+  type StudioSnapshot,
+} from "../../context/content-studio-studio.context.js";
+import {
+  assignBusinessProfileSite,
+  createBusinessProfile,
+  emptyBrandDocument,
+  emptyBusinessDocument,
+  fetchBusinessProfiles,
+  fetchKnowledgeSources,
+  profileCompleteness,
+  type BusinessProfileView,
+} from "../../api/content-studio-business-profiles.api.js";
+import {
+  fetchAiConsents,
+  fetchAiKeyRingHealth,
+  type AiKeyRingHealth,
+} from "../../api/content-studio-ai-connections.api.js";
+import { fetchAiProviders } from "../../api/content-studio-ai-providers.api.js";
+import { fetchKnowledgeInventory } from "../../api/content-studio-knowledge-extraction.api.js";
+import {
+  requestErrorKind,
+  type ContentStudioAuthConfig,
+  type ContentStudioRequestErrorKind,
+} from "../../api/content-studio-http.js";
+import { CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL } from "../../modals/business-profile-create.modal.token.js";
+import { DestinationRequestGate, resolveCultureSelectionState } from "./studio-destination.shared.js";
+import {
+  evaluateStudioReadiness,
+  formatReadinessProgress,
+  isOnboardingStepId,
+  ONBOARDING_STEP_IDS,
+  readOnboardingSession,
+  writeOnboardingSession,
+  type OnboardingStepId,
+  type StudioReadinessCheck,
+  type StudioReadinessReport,
+} from "./studio-readiness.js";
+import "../content-studio-bi-knowledge.element.js";
+
+const BRAND_MISSING_LABELS = new Set(["Brand name", "Logo", "Tone of voice"]);
+const BUSINESS_INFO_LABELS = new Set([
+  "Company name",
+  "Description",
+  "Mission",
+  "Contact",
+  "Products or services",
+  "Audiences",
+  "Website assignment",
+]);
+
+@customElement("umbfy-content-studio-onboarding")
+export class ContentStudioOnboardingElement extends UmbLitElement {
+  @state() private _snapshot?: StudioSnapshot;
+  @state() private _step: OnboardingStepId = "website-languages";
+  @state() private _report?: StudioReadinessReport;
+  @state() private _profiles: BusinessProfileView[] = [];
+  @state() private _keyRing?: AiKeyRingHealth;
+  @state() private _loadingExtras = false;
+  @state() private _error?: ContentStudioRequestErrorKind;
+  @state() private _busy = false;
+  @state() private _skipped = new Set<string>();
+  @state() private _reviewMode = false;
+
+  #studio?: ContentStudioStudioContext;
+  #generation = -1;
+  #loadKey = "";
+  #gate = new DestinationRequestGate();
+
+  constructor() {
+    super();
+    const session = readOnboardingSession();
+    if (isOnboardingStepId(session.lastStepId)) this._step = session.lastStepId;
+    if (session.skippedStepIds?.length) this._skipped = new Set(session.skippedStepIds);
+    this._reviewMode = !!session.reviewMode;
+
+    this.consumeContext(CONTENT_STUDIO_STUDIO_CONTEXT, (ctx) => {
+      if (!ctx) return;
+      this.#studio = ctx;
+      this.observe(ctx.snapshot, (snapshot) => {
+        this._snapshot = snapshot;
+        if (snapshot.loading) return;
+        const key = `${snapshot.generation}|${snapshot.selectedSiteRootKey ?? ""}|${snapshot.selectedCulture ?? ""}`;
+        if (key === this.#loadKey) return;
+        this.#loadKey = key;
+        this.#generation = snapshot.generation;
+        void this.#reload();
+      });
+    });
+  }
+
+  disconnectedCallback(): void {
+    this.#gate.abort();
+    super.disconnectedCallback();
+  }
+
+  async #authConfig(): Promise<ContentStudioAuthConfig> {
+    const auth = await this.getContext(UMB_AUTH_CONTEXT);
+    if (!auth) throw new Error("Missing auth context");
+    const config = auth.getOpenApiConfiguration();
+    return { base: config.base, credentials: config.credentials, token: config.token };
+  }
+
+  async #reload(): Promise<void> {
+    const studio = this.#studio;
+    const snap = this._snapshot;
+    if (!studio || !snap) return;
+    const { signal, isCurrent } = this.#gate.begin(studio.createScopeSignal());
+    const generation = this.#generation;
+    this._loadingExtras = true;
+    this._error = undefined;
+
+    try {
+      const getConfig = () => this.#authConfig();
+      const site = snap.selectedSiteRootKey;
+      const cultureState = resolveCultureSelectionState(snap);
+
+      const [profiles, providers, keyRing, consents] = await Promise.all([
+        snap.profilesFailed
+          ? Promise.resolve([] as BusinessProfileView[])
+          : fetchBusinessProfiles(getConfig, signal).catch(() => [] as BusinessProfileView[]),
+        fetchAiProviders(getConfig, signal)
+          .then((response) => response)
+          .catch(() => null),
+        fetchAiKeyRingHealth(getConfig, signal).catch(() => null),
+        fetchAiConsents(getConfig, undefined, signal).catch(() => null),
+      ]);
+      if (!isCurrent() || studio.getGeneration() !== generation) return;
+
+      this._profiles = profiles;
+      this._keyRing = keyRing ?? undefined;
+
+      let businessInfoMissing: string[] | null = null;
+      let brandMissing: string[] | null = null;
+      let businessInfoFailed = false;
+      let brandFailed = false;
+      const profile = snap.assignedProfile;
+      if (profile) {
+        try {
+          const completeness = profileCompleteness(profile);
+          businessInfoMissing = completeness.missing.filter((m) => BUSINESS_INFO_LABELS.has(m));
+          brandMissing = completeness.missing.filter((m) => BRAND_MISSING_LABELS.has(m));
+        } catch {
+          businessInfoFailed = true;
+          brandFailed = true;
+        }
+      }
+
+      let knowledgeSourceCount: number | null = null;
+      let knowledgeFailed = false;
+      let knowledgeExtractedCount: number | null = null;
+      let knowledgeExtractionFailed = false;
+      if (profile?.id && site && cultureState !== "unresolved") {
+        try {
+          const sources = await fetchKnowledgeSources(profile.id, getConfig, signal);
+          if (!isCurrent() || studio.getGeneration() !== generation) return;
+          knowledgeSourceCount = sources.length;
+          try {
+            const inventory = await fetchKnowledgeInventory(
+              profile.id,
+              {
+                skip: 0,
+                take: 1,
+                siteRootKey: site,
+                culture: cultureState === "invariant" ? null : snap.selectedCulture ?? null,
+                cultureScoped: true,
+              },
+              getConfig,
+              signal,
+            );
+            if (!isCurrent() || studio.getGeneration() !== generation) return;
+            knowledgeExtractedCount = inventory.total;
+          } catch {
+            knowledgeExtractionFailed = true;
+          }
+        } catch {
+          knowledgeFailed = true;
+        }
+      }
+
+      // Mappings stay optional in onboarding; confirmation happens in Settings (no silent promote).
+      const mappingsConfirmedCount = 0;
+      const mappingsFailed = false;
+
+      const siteKey = site?.toLowerCase() ?? "";
+      const connections = snap.aiConnections ?? [];
+      const aiConnectionReady =
+        !snap.aiConnectionsFailed &&
+        connections.some(
+          (c) =>
+            c.enabled &&
+            c.providerInstalled &&
+            (c.siteScopeKey === "00000000-0000-0000-0000-000000000000" ||
+              c.siteScopeKey?.toLowerCase() === siteKey ||
+              !siteKey),
+        );
+
+      const activeConsent =
+        consents == null
+          ? null
+          : consents.some(
+              (c) =>
+                c.active &&
+                !c.revoked &&
+                (!siteKey ||
+                  c.siteRootKey?.toLowerCase() === siteKey ||
+                  c.siteRootKey === "00000000-0000-0000-0000-000000000000"),
+            );
+
+      const providersFailed = providers === null;
+      const providersInstalledCount = providers?.providers?.length ?? null;
+      const keyRingFailed = keyRing === null;
+      const consentFailed = consents === null;
+
+      this._report = evaluateStudioReadiness({
+        websitesFailed: snap.websitesFailed,
+        culturesFailed: snap.culturesFailed,
+        profilesFailed: snap.profilesFailed,
+        capabilitiesFailed: snap.capabilitiesFailed,
+        aiConnectionsFailed: snap.aiConnectionsFailed,
+        websitesCount: snap.websites.length,
+        selectedSiteRootKey: snap.selectedSiteRootKey,
+        culturesCount: snap.cultures.length,
+        selectedCulture: snap.selectedCulture,
+        assignedProfile: snap.assignedProfile,
+        canManageBusinessProfiles: snap.capabilities.canManageBusinessProfiles,
+        canManageBrandGuidelines: snap.capabilities.canManageBrandGuidelines,
+        canManageKnowledgeSources: snap.capabilities.canManageKnowledgeSources,
+        businessInfoMissing,
+        businessInfoFailed,
+        brandMissing,
+        brandFailed,
+        knowledgeSourceCount,
+        knowledgeFailed,
+        knowledgeExtractedCount,
+        knowledgeExtractionFailed,
+        providersInstalledCount,
+        providersFailed,
+        aiConnectionReady,
+        keyRingFailed,
+        credentialOperationsAllowed: keyRing?.credentialOperationsAllowed ?? null,
+        consentFailed,
+        consentActive: activeConsent,
+        canManageConsent: true,
+        mappingsFailed,
+        mappingsConfirmedCount,
+        canManageMappings: true,
+      });
+
+      if (!isCurrent() || studio.getGeneration() !== generation) return;
+      this._loadingExtras = false;
+    } catch (error) {
+      if (!isCurrent() || studio.getGeneration() !== generation) return;
+      this._error = requestErrorKind(error);
+      this._loadingExtras = false;
+    }
+  }
+
+  #href(pathname: string, query?: string): string {
+    const base = `${CONTENT_STUDIO_SECTION_PATH}/view/${pathname}`;
+    return query ? `${base}?${query}` : base;
+  }
+
+  #hrefForAlias(alias: string): string {
+    const item = CONTENT_STUDIO_NAV_ITEMS.find((n) => n.alias === alias);
+    return this.#href(item?.pathname ?? "overview");
+  }
+
+  #persistStep(step: OnboardingStepId): void {
+    this._step = step;
+    writeOnboardingSession({ lastStepId: step, skippedStepIds: [...this._skipped], reviewMode: this._reviewMode });
+  }
+
+  #stepIndex(): number {
+    return ONBOARDING_STEP_IDS.indexOf(this._step);
+  }
+
+  #go(delta: number): void {
+    const next = this.#stepIndex() + delta;
+    if (next < 0 || next >= ONBOARDING_STEP_IDS.length) return;
+    this.#persistStep(ONBOARDING_STEP_IDS[next]!);
+  }
+
+  #skipCurrent(): void {
+    const optional = this._step === "brand-identity" || this._step === "semantic-mappings" || this._step === "website-knowledge";
+    if (!optional && this._step !== "website-knowledge") return;
+    this._skipped = new Set(this._skipped).add(this._step);
+    writeOnboardingSession({ skippedStepIds: [...this._skipped] });
+    this.#go(1);
+  }
+
+  async #selectWebsite(ev: Event): Promise<void> {
+    const value = (ev.target as HTMLSelectElement).value || undefined;
+    await this.#studio?.selectWebsite(value);
+  }
+
+  async #selectCulture(ev: Event): Promise<void> {
+    const value = (ev.target as HTMLSelectElement).value || undefined;
+    await this.#studio?.selectCulture(value);
+  }
+
+  async #createProfile(): Promise<void> {
+    if (!this._snapshot?.capabilities.canManageBusinessProfiles || this._busy) return;
+    let displayName = "";
+    try {
+      const value = await umbOpenModal(this, CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL, { data: {} });
+      displayName = value?.displayName?.trim() ?? "";
+    } catch {
+      return;
+    }
+    if (!displayName) return;
+    this._busy = true;
+    try {
+      const created = await createBusinessProfile(
+        {
+          displayName,
+          status: "Draft",
+          business: emptyBusinessDocument(),
+          brand: emptyBrandDocument(),
+        },
+        () => this.#authConfig(),
+      );
+      if (this._snapshot.selectedSiteRootKey) {
+        await assignBusinessProfileSite(
+          created.id,
+          { siteRootKey: this._snapshot.selectedSiteRootKey },
+          () => this.#authConfig(),
+        );
+      }
+      await this.#studio?.refresh();
+    } catch (error) {
+      this._error = requestErrorKind(error);
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  async #assignExisting(ev: Event): Promise<void> {
+    const profileId = (ev.target as HTMLSelectElement).value;
+    const site = this._snapshot?.selectedSiteRootKey;
+    if (!profileId || !site || !this._snapshot?.capabilities.canManageBusinessProfiles || this._busy) return;
+    this._busy = true;
+    try {
+      await assignBusinessProfileSite(profileId, { siteRootKey: site }, () => this.#authConfig());
+      await this.#studio?.refresh();
+    } catch (error) {
+      this._error = requestErrorKind(error);
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  #check(id: string): StudioReadinessCheck | undefined {
+    return this._report?.checks.find((c) => c.id === id);
+  }
+
+  #stepTitleKey(id: OnboardingStepId): string {
+    const keys: Record<OnboardingStepId, string> = {
+      "website-languages": "contentStudio_onboardingStep_website_languages",
+      "business-profile": "contentStudio_onboardingStep_business_profile",
+      "brand-identity": "contentStudio_onboardingStep_brand_identity",
+      "ai-connection": "contentStudio_onboardingStep_ai_connection",
+      "website-knowledge": "contentStudio_onboardingStep_website_knowledge",
+      "semantic-mappings": "contentStudio_onboardingStep_semantic_mappings",
+      summary: "contentStudio_onboardingStep_summary",
+    };
+    return keys[id];
+  }
+
+  #statusBadge(status: string) {
+    const statusKeys: Record<string, string> = {
+      ready: "contentStudio_readyStatus_ready",
+      incomplete: "contentStudio_readyStatus_incomplete",
+      optional: "contentStudio_readyStatus_optional",
+      blocked: "contentStudio_readyStatus_blocked",
+      unauthorized: "contentStudio_readyStatus_unauthorized",
+      unavailable: "contentStudio_readyStatus_unavailable",
+      loading: "contentStudio_readyStatus_loading",
+    };
+    const term = statusKeys[status] ?? "contentStudio_readyStatus_unavailable";
+    return html`<span class="badge status-${status}" data-testid=${`cs-ready-status-${status}`}>${this.localize.term(term)}</span>`;
+  }
+
+  override render() {
+    const snap = this._snapshot;
+    if (!snap || (snap.loading && !this._report)) {
+      return html`<div class="page" data-testid="cs-onboarding"><uui-loader></uui-loader></div>`;
+    }
+
+    if (this._error === "unauthorized" || this._error === "forbidden") {
+      return html`
+        <div class="page" data-testid="cs-onboarding">
+          <uui-box>
+            <p>${this.localize.term(this._error === "unauthorized" ? "contentStudio_statusUnauthorized" : "contentStudio_statusForbidden")}</p>
+          </uui-box>
+        </div>
+      `;
+    }
+
+    const report = this._report;
+    const progressLabel = report ? formatReadinessProgress(report.progress) : "—";
+
+    return html`
+      <div class="page" data-testid="cs-onboarding">
+        <header class="header">
+          <div>
+            <h1>${this.localize.term(this._reviewMode ? "contentStudio_onboardingReviewTitle" : "contentStudio_onboardingTitle")}</h1>
+            <p>${this.localize.term("contentStudio_onboardingTagline")}</p>
+          </div>
+          <div class="progress" data-testid="cs-onboarding-progress">
+            <strong>${this.localize.term("contentStudio_onboardingProgress")}</strong>
+            <span>${progressLabel}</span>
+            ${this._loadingExtras ? html`<uui-loader-circle></uui-loader-circle>` : nothing}
+          </div>
+        </header>
+
+        <nav class="steps" aria-label=${this.localize.term("contentStudio_onboardingStepsLabel")}>
+          ${ONBOARDING_STEP_IDS.map((id, index) => {
+            const active = id === this._step;
+            const skipped = this._skipped.has(id);
+            return html`
+              <button
+                type="button"
+                class="step ${active ? "active" : ""} ${skipped ? "skipped" : ""}"
+                data-testid=${`cs-onboarding-step-${id}`}
+                @click=${() => this.#persistStep(id)}
+              >
+                <span class="step-index">${index + 1}</span>
+                <span class="step-label">${this.localize.term(this.#stepTitleKey(id))}</span>
+              </button>
+            `;
+          })}
+        </nav>
+
+        <uui-box class="panel">
+          ${this.#renderStep(snap)}
+        </uui-box>
+
+        <footer class="footer">
+          <uui-button look="secondary" data-testid="cs-onboarding-exit" href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS)}
+            >${this.localize.term("contentStudio_onboardingExit")}</uui-button
+          >
+          <div class="footer-actions">
+            ${this.#stepIndex() > 0
+              ? html`<uui-button look="secondary" data-testid="cs-onboarding-back" @click=${() => this.#go(-1)}
+                  >${this.localize.term("contentStudio_onboardingBack")}</uui-button
+                >`
+              : nothing}
+            ${this._step === "brand-identity" || this._step === "semantic-mappings" || this._step === "website-knowledge"
+              ? html`<uui-button look="secondary" data-testid="cs-onboarding-skip" @click=${() => this.#skipCurrent()}
+                  >${this.localize.term("contentStudio_onboardingSkip")}</uui-button
+                >`
+              : nothing}
+            ${this._step !== "summary"
+              ? html`<uui-button look="primary" color="positive" data-testid="cs-onboarding-next" @click=${() => this.#go(1)}
+                  >${this.localize.term("contentStudio_onboardingNext")}</uui-button
+                >`
+              : html`<uui-button look="primary" color="positive" data-testid="cs-onboarding-finish" href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS)}
+                  >${this.localize.term("contentStudio_onboardingFinish")}</uui-button
+                >`}
+          </div>
+        </footer>
+      </div>
+    `;
+  }
+
+  #renderStep(snap: StudioSnapshot) {
+    switch (this._step) {
+      case "website-languages":
+        return this.#renderWebsiteStep(snap);
+      case "business-profile":
+        return this.#renderProfileStep(snap);
+      case "brand-identity":
+        return this.#renderBrandStep(snap);
+      case "ai-connection":
+        return this.#renderAiStep(snap);
+      case "website-knowledge":
+        return this.#renderKnowledgeStep(snap);
+      case "semantic-mappings":
+        return this.#renderMappingsStep();
+      case "summary":
+      default:
+        return this.#renderSummary(snap);
+    }
+  }
+
+  #renderWebsiteStep(snap: StudioSnapshot) {
+    const check = this.#check("website");
+    const cultureCheck = this.#check("culture");
+    return html`
+      <div data-testid="cs-onboarding-panel-website">
+        <h2>${this.localize.term(this.#stepTitleKey("website-languages"))}</h2>
+        <p>${this.localize.term("contentStudio_onboardingWebsiteBody")}</p>
+        ${check ? this.#statusBadge(check.status) : nothing}
+        ${snap.websitesFailed
+          ? html`<p class="muted">${this.localize.term("contentStudio_studioWebsiteFailed")}</p>`
+          : html`
+              <label class="field">
+                <span>${this.localize.term("contentStudio_studioWebsite")}</span>
+                <select data-testid="cs-onboarding-website" .value=${snap.selectedSiteRootKey ?? ""} @change=${(e: Event) => void this.#selectWebsite(e)}>
+                    <option value="">${this.localize.term("contentStudio_onboardingSelectWebsite")}</option>
+                  ${snap.websites.map(
+                    (w) => html`<option value=${w.key}>${w.name}${w.profileId ? "" : ` (${this.localize.term("contentStudio_onboardingNoProfile")})`}</option>`,
+                  )}
+                </select>
+              </label>
+            `}
+        <h3>${this.localize.term("contentStudio_studioCulture")}</h3>
+        ${cultureCheck ? this.#statusBadge(cultureCheck.status) : nothing}
+        ${snap.culturesFailed
+          ? html`<p class="muted">${this.localize.term("contentStudio_studioCultureFailed")}</p>`
+          : snap.cultures.length === 0
+            ? html`<p class="muted">${this.localize.term("contentStudio_onboardingInvariantOnly")}</p>`
+            : html`
+                <label class="field">
+                  <span>${this.localize.term("contentStudio_studioCulture")}</span>
+                  <select data-testid="cs-onboarding-culture" .value=${snap.selectedCulture ?? ""} @change=${(e: Event) => void this.#selectCulture(e)}>
+                    <option value="">${this.localize.term("contentStudio_onboardingSelectCulture")}</option>
+                    ${snap.cultures.map((c) => html`<option value=${c.isoCode}>${c.name ?? c.isoCode}</option>`)}
+                  </select>
+                </label>
+                <p class="muted">${this.localize.term("contentStudio_onboardingCultureHint")}</p>
+              `}
+      </div>
+    `;
+  }
+
+  #renderProfileStep(snap: StudioSnapshot) {
+    const check = this.#check("business-profile");
+    const canManage = snap.capabilities.canManageBusinessProfiles;
+    return html`
+      <div data-testid="cs-onboarding-panel-profile">
+        <h2>${this.localize.term(this.#stepTitleKey("business-profile"))}</h2>
+        <p>${this.localize.term("contentStudio_onboardingProfileBody")}</p>
+        ${check ? this.#statusBadge(check.status) : nothing}
+        ${!snap.selectedSiteRootKey
+          ? html`<p class="muted">${this.localize.term("contentStudio_onboardingNeedWebsite")}</p>`
+          : html`
+              <p>
+                <strong>${this.localize.term("contentStudio_studioBusinessProfile")}:</strong>
+                ${snap.assignedProfile?.displayName ?? this.localize.term("contentStudio_studioProfileMissing")}
+              </p>
+              ${canManage
+                ? html`
+                    <div class="row">
+                      <uui-button look="primary" data-testid="cs-onboarding-create-profile" ?disabled=${this._busy} @click=${() => void this.#createProfile()}
+                        >${this.localize.term("contentStudio_onboardingCreateProfile")}</uui-button
+                      >
+                      <label class="field grow">
+                        <span>${this.localize.term("contentStudio_onboardingAssignExisting")}</span>
+                        <select data-testid="cs-onboarding-assign-profile" ?disabled=${this._busy} @change=${(e: Event) => void this.#assignExisting(e)}>
+                          <option value="">${this.localize.term("contentStudio_onboardingSelectProfile")}</option>
+                          ${this._profiles
+                            .filter((p) => p.status !== "Archived")
+                            .map((p) => html`<option value=${p.id}>${p.displayName}</option>`)}
+                        </select>
+                      </label>
+                    </div>
+                    <p class="muted">${this.localize.term("contentStudio_onboardingDiscoveryHint")}</p>
+                    <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_BUSINESS_ALIAS)}>${this.localize.term("contentStudio_onboardingOpenBusiness")}</a>
+                  `
+                : html`<p class="muted">${this.localize.term("contentStudio_onboardingProfileUnauthorized")}</p>`}
+            `}
+      </div>
+    `;
+  }
+
+  #renderBrandStep(snap: StudioSnapshot) {
+    const check = this.#check("brand-guidelines");
+    return html`
+      <div data-testid="cs-onboarding-panel-brand">
+        <h2>${this.localize.term(this.#stepTitleKey("brand-identity"))}</h2>
+        <p>${this.localize.term("contentStudio_onboardingBrandBody")}</p>
+        ${check ? this.#statusBadge(check.status) : nothing}
+        <ul class="checklist">
+          <li>${this.localize.term("contentStudio_onboardingBrandCompany")}</li>
+          <li>${this.localize.term("contentStudio_onboardingBrandLogo")}</li>
+          <li>${this.localize.term("contentStudio_onboardingBrandColors")}</li>
+          <li>${this.localize.term("contentStudio_onboardingBrandTypography")}</li>
+          <li>${this.localize.term("contentStudio_onboardingBrandAudience")}</li>
+          <li>${this.localize.term("contentStudio_onboardingBrandTone")}</li>
+          <li>${this.localize.term("contentStudio_onboardingBrandTerms")}</li>
+        </ul>
+        <p class="muted">${this.localize.term("contentStudio_onboardingBrandOptional")}</p>
+        ${snap.assignedProfile
+          ? html`<a data-testid="cs-onboarding-open-brand" href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_BUSINESS_ALIAS)}
+              >${this.localize.term("contentStudio_onboardingOpenBusiness")}</a
+            >`
+          : html`<p class="muted">${this.localize.term("contentStudio_onboardingNeedProfile")}</p>`}
+      </div>
+    `;
+  }
+
+  #renderAiStep(snap: StudioSnapshot) {
+    const provider = this.#check("ai-providers");
+    const connection = this.#check("ai-connection");
+    const keyRing = this.#check("credentials-data-protection");
+    const consent = this.#check("consent");
+    return html`
+      <div data-testid="cs-onboarding-panel-ai">
+        <h2>${this.localize.term(this.#stepTitleKey("ai-connection"))}</h2>
+        <p>${this.localize.term("contentStudio_onboardingAiBody")}</p>
+        <ul class="checks">
+          ${[provider, connection, keyRing, consent].filter(Boolean).map(
+            (c) => html`
+              <li>
+                <strong>${this.localize.term(c!.titleKey)}</strong>
+                ${this.#statusBadge(c!.status)}
+                <span class="muted">${this.localize.term(c!.bodyKey)}</span>
+              </li>
+            `,
+          )}
+        </ul>
+        ${this._keyRing && !this._keyRing.credentialOperationsAllowed
+          ? html`<p class="warn" data-testid="cs-onboarding-keyring-blocked">${this.localize.term("contentStudio_onboardingKeyRingBlocked")}</p>`
+          : nothing}
+        <p class="muted">${this.localize.term("contentStudio_onboardingAiNoChatgpt")}</p>
+        <a data-testid="cs-onboarding-open-ai" href=${this.#href("settings", "tab=ai")}
+          >${this.localize.term("contentStudio_onboardingOpenSettingsAi")}</a
+        >
+        ${snap.aiConnectionsFailed
+          ? html`<p class="muted">${this.localize.term("contentStudio_studioAiUnavailable")}</p>`
+          : nothing}
+      </div>
+    `;
+  }
+
+  #renderKnowledgeStep(snap: StudioSnapshot) {
+    const sources = this.#check("knowledge-sources");
+    const extraction = this.#check("knowledge-extraction");
+    const cultureState = resolveCultureSelectionState(snap);
+    return html`
+      <div data-testid="cs-onboarding-panel-knowledge">
+        <h2>${this.localize.term(this.#stepTitleKey("website-knowledge"))}</h2>
+        <p>${this.localize.term("contentStudio_onboardingKnowledgeBody")}</p>
+        ${sources ? this.#statusBadge(sources.status) : nothing}
+        ${extraction ? html`<div>${this.#statusBadge(extraction.status)}</div>` : nothing}
+        <p class="muted">${this.localize.term("contentStudio_onboardingKnowledgeNoExternal")}</p>
+        ${!snap.assignedProfile
+          ? html`<p class="muted">${this.localize.term("contentStudio_onboardingNeedProfile")}</p>`
+          : cultureState === "unresolved"
+            ? html`<p class="muted">${this.localize.term("contentStudio_knowledgeCultureFailed")}</p>`
+            : !snap.selectedSiteRootKey
+              ? html`<p class="muted">${this.localize.term("contentStudio_onboardingNeedWebsite")}</p>`
+              : html`
+                  <umbfy-content-studio-bi-knowledge
+                    .profileId=${snap.assignedProfile.id}
+                    .assignments=${snap.assignedProfile.assignments ?? []}
+                    .canManage=${snap.capabilities.canManageKnowledgeSources}
+                    .documentPickerAvailable=${true}
+                    .active=${true}
+                    .languages=${snap.cultures}
+                    .lockScope=${true}
+                    .preferredSiteRootKey=${snap.selectedSiteRootKey}
+                    .cultureFilter=${cultureState === "invariant"
+                      ? { kind: "invariant" as const }
+                      : { kind: "culture" as const, culture: snap.selectedCulture! }}
+                  ></umbfy-content-studio-bi-knowledge>
+                `}
+        <p>
+          <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS)}>${this.localize.term("contentStudio_navKnowledge")}</a>
+        </p>
+      </div>
+    `;
+  }
+
+  #renderMappingsStep() {
+    const check = this.#check("semantic-mappings");
+    return html`
+      <div data-testid="cs-onboarding-panel-mappings">
+        <h2>${this.localize.term(this.#stepTitleKey("semantic-mappings"))}</h2>
+        <p>${this.localize.term("contentStudio_onboardingMappingsBody")}</p>
+        ${check ? this.#statusBadge(check.status) : nothing}
+        <p class="muted">${this.localize.term("contentStudio_onboardingMappingsNoSilent")}</p>
+        <a data-testid="cs-onboarding-open-mappings" href=${this.#href("settings", "tab=mappings")}
+          >${this.localize.term("contentStudio_onboardingOpenMappings")}</a
+        >
+      </div>
+    `;
+  }
+
+  #renderSummary(snap: StudioSnapshot) {
+    const report = this._report;
+    const groups = {
+      completed: report?.checks.filter((c) => c.status === "ready") ?? [],
+      optional: report?.checks.filter((c) => c.status === "optional") ?? [],
+      blocking: report?.checks.filter((c) => c.status === "incomplete" || c.status === "blocked") ?? [],
+      unavailable: report?.checks.filter((c) => c.status === "unavailable" || c.status === "unauthorized") ?? [],
+    };
+    return html`
+      <div data-testid="cs-onboarding-panel-summary">
+        <h2>${this.localize.term(this.#stepTitleKey("summary"))}</h2>
+        <p>${this.localize.term("contentStudio_onboardingSummaryBody")}</p>
+        <p>
+          <strong>${this.localize.term("contentStudio_onboardingProgress")}:</strong>
+          ${report ? formatReadinessProgress(report.progress) : "—"}
+        </p>
+        ${this.#summaryGroup("contentStudio_onboardingCompleted", groups.completed)}
+        ${this.#summaryGroup("contentStudio_onboardingOptionalRecs", groups.optional)}
+        ${this.#summaryGroup("contentStudio_onboardingBlocking", groups.blocking)}
+        ${this.#summaryGroup("contentStudio_onboardingUnavailable", groups.unavailable)}
+        <h3>${this.localize.term("contentStudio_onboardingNextActions")}</h3>
+        <div class="links">
+          <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS)}>${this.localize.term("contentStudio_navContentExplorer")}</a>
+          <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_HEALTH_ALIAS)}>${this.localize.term("contentStudio_navHealth")}</a>
+          <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_BUSINESS_ALIAS)}>${this.localize.term("contentStudio_navBusinessBrand")}</a>
+          <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS)}>${this.localize.term("contentStudio_navKnowledge")}</a>
+          <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_SETTINGS_ALIAS)}>${this.localize.term("contentStudio_navSettings")}</a>
+          <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS)}>${this.localize.term("contentStudio_navOverview")}</a>
+        </div>
+        <p class="muted">${this.localize.term("contentStudio_onboardingNoAutoGenerate")}</p>
+        ${snap.aiReady
+          ? html`<p data-testid="cs-onboarding-ai-capable">${this.localize.term("contentStudio_onboardingAiCapable")}</p>`
+          : html`<p class="muted">${this.localize.term("contentStudio_onboardingAiNotCapable")}</p>`}
+      </div>
+    `;
+  }
+
+  #summaryGroup(titleKey: string, checks: StudioReadinessCheck[]) {
+    if (checks.length === 0) return nothing;
+    return html`
+      <section class="summary-group">
+        <h3>${this.localize.term(titleKey)}</h3>
+        <ul>
+          ${checks.map(
+            (c) => html`<li>
+              ${this.localize.term(c.titleKey)} ${this.#statusBadge(c.status)}
+              ${c.hrefPath
+                ? html`<a href=${this.#href(c.hrefPath, c.settingsTab ? `tab=${c.settingsTab}` : undefined)}
+                    >${this.localize.term("contentStudio_onboardingOpen")}</a
+                  >`
+                : nothing}
+            </li>`,
+          )}
+        </ul>
+      </section>
+    `;
+  }
+
+  static override styles = [
+    UmbTextStyles,
+    css`
+      :host {
+        display: block;
+      }
+      .page {
+        padding: var(--uui-size-space-6);
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-5);
+      }
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--uui-size-space-4);
+      }
+      .header h1 {
+        margin: 0;
+        font-size: var(--uui-font-size-7);
+      }
+      .header p {
+        margin: var(--uui-size-space-2) 0 0;
+        color: var(--uui-color-text-alt);
+      }
+      .progress {
+        display: flex;
+        align-items: center;
+        gap: var(--uui-size-space-3);
+        padding: var(--uui-size-space-3) var(--uui-size-space-4);
+        border: 1px solid var(--uui-color-divider-standalone);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-surface);
+      }
+      .steps {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-2);
+      }
+      .step {
+        display: flex;
+        align-items: center;
+        gap: var(--uui-size-space-2);
+        border: 1px solid var(--uui-color-divider-standalone);
+        background: var(--uui-color-surface);
+        color: var(--uui-color-text);
+        border-radius: var(--uui-border-radius);
+        padding: var(--uui-size-space-2) var(--uui-size-space-3);
+        cursor: pointer;
+      }
+      .step.active {
+        border-color: var(--uui-color-interactive);
+        box-shadow: inset 0 0 0 1px var(--uui-color-interactive);
+      }
+      .step.skipped {
+        opacity: 0.7;
+      }
+      .step-index {
+        font-weight: 700;
+      }
+      .panel h2 {
+        margin-top: 0;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-2);
+        margin: var(--uui-size-space-3) 0;
+        max-width: 28rem;
+      }
+      .field.grow {
+        flex: 1;
+        max-width: none;
+      }
+      .field select {
+        padding: var(--uui-size-space-2);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-3);
+        align-items: end;
+      }
+      .checks,
+      .checklist,
+      .summary-group ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-3);
+      }
+      .badge {
+        display: inline-block;
+        font-size: var(--uui-font-size-1);
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: var(--uui-border-radius);
+        border: 1px solid var(--uui-color-divider-standalone);
+        text-transform: capitalize;
+      }
+      .status-ready {
+        color: var(--uui-color-positive);
+      }
+      .status-incomplete,
+      .status-optional {
+        color: var(--uui-color-warning, var(--uui-color-text));
+      }
+      .status-blocked,
+      .status-unauthorized {
+        color: var(--uui-color-danger);
+      }
+      .status-unavailable,
+      .status-loading {
+        color: var(--uui-color-text-alt);
+      }
+      .muted {
+        color: var(--uui-color-text-alt);
+      }
+      .warn {
+        color: var(--uui-color-danger);
+      }
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-3);
+      }
+      .links a,
+      a {
+        color: var(--uui-color-interactive);
+      }
+      .footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--uui-size-space-3);
+      }
+      .footer-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-2);
+      }
+    `,
+  ];
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "umbfy-content-studio-onboarding": ContentStudioOnboardingElement;
+  }
+}
+
+export default ContentStudioOnboardingElement;
+export { ContentStudioOnboardingElement as element };
