@@ -27,6 +27,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string KnowledgeExtractionStep = "content-studio-knowledge-extraction-v1";
     public const string BusinessDiscoveryStep = "content-studio-business-discovery-v1";
     public const string BusinessDiscoveryApplyStep = "content-studio-business-discovery-apply-v1";
+    public const string BusinessDiscoveryApplyLifecycleStep = "content-studio-business-discovery-apply-lifecycle-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -47,7 +48,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<CreateContentStudioBusinessIntelligenceTables>(BusinessIntelligenceStep)
             .To<CreateContentStudioKnowledgeExtractionTables>(KnowledgeExtractionStep)
             .To<CreateContentStudioBusinessDiscoveryTables>(BusinessDiscoveryStep)
-            .To<CreateContentStudioBusinessDiscoveryApplyTables>(BusinessDiscoveryApplyStep);
+            .To<CreateContentStudioBusinessDiscoveryApplyTables>(BusinessDiscoveryApplyStep)
+            .To<ApplyContentStudioBusinessDiscoveryApplyLifecycle>(BusinessDiscoveryApplyLifecycleStep);
     }
 }
 
@@ -385,6 +387,29 @@ public sealed class CreateContentStudioBusinessDiscoveryApplyTables : AsyncMigra
 
         if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName))
             Create.Table<BusinessDiscoveryApplyItemDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class ApplyContentStudioBusinessDiscoveryApplyLifecycle : AsyncMigrationBase
+{
+    public ApplyContentStudioBusinessDiscoveryApplyLifecycle(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string applies = ContentStudioPersistenceConstants.BizDiscoveryApplyTableName;
+        if (TableExists(applies) && !ColumnExists(applies, "leaseOwner"))
+            AddColumn<BusinessDiscoveryApplyDto>(applies, "leaseOwner");
+        if (TableExists(applies) && !ColumnExists(applies, "leaseExpiresUtc"))
+            AddColumn<BusinessDiscoveryApplyDto>(applies, "leaseExpiresUtc");
+
+        string applyItems = ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName;
+        if (TableExists(applyItems) && !ColumnExists(applyItems, "expectedValue"))
+            AddColumn<BusinessDiscoveryApplyItemDto>(applyItems, "expectedValue");
 
         return Task.CompletedTask;
     }

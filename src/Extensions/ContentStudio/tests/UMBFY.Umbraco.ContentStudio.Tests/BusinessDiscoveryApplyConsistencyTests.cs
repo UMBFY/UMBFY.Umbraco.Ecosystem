@@ -38,7 +38,7 @@ public sealed class BusinessDiscoveryApplyConsistencyTests
             BusinessDiscoveryApplyItemOutcomes.Applied,
             applyItems.Single(i => i.FieldPath.Contains("companyName")).Outcome);
         Assert.Equal(
-            BusinessDiscoveryApplyItemOutcomes.Skipped,
+            BusinessDiscoveryApplyItemOutcomes.Failed,
             applyItems.Single(i => i.FieldPath.Contains("brandName")).Outcome);
     }
 
@@ -159,11 +159,36 @@ public sealed class BusinessDiscoveryApplyConsistencyTests
     {
         ApplyHarness harness = await ApplyHarness.CreateGlobalAsync(
             businessItem: ("business.company.companyName", "AfterCo"));
+        Guid fenceApplyId = Guid.NewGuid();
         Assert.True(await harness.Discovery.TryBeginApplyAsync(
             harness.ProposalId,
             2,
             harness.User.Key,
-            null,
+            new BusinessDiscoveryApplyDto
+            {
+                Id = fenceApplyId,
+                ProposalId = harness.ProposalId,
+                ProposalRevision = 3,
+                ProfileId = harness.ProfileId,
+                SiteRootKey = harness.SiteRoot,
+                Culture = string.Empty,
+                State = BusinessDiscoveryApplyStates.InProgress,
+                IdempotencyKey = $"fence:{fenceApplyId:N}",
+                CreatedUtc = DateTime.UtcNow,
+                UpdatedUtc = DateTime.UtcNow,
+                LeaseExpiresUtc = DateTime.UtcNow.AddMinutes(5),
+            },
+            [
+                new BusinessDiscoveryApplyItemDto
+                {
+                    Id = Guid.NewGuid(),
+                    ApplyId = fenceApplyId,
+                    ProposalItemId = Guid.NewGuid(),
+                    FieldPath = "noop",
+                    DocumentKind = BusinessDiscoveryDocumentKinds.Business,
+                    Outcome = BusinessDiscoveryApplyItemOutcomes.Skipped,
+                },
+            ],
             CancellationToken.None));
 
         await Assert.ThrowsAsync<BusinessDiscoveryValidationException>(() =>

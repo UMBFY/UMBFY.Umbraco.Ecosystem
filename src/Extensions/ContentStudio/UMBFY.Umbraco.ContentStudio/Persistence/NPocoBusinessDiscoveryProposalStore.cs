@@ -13,6 +13,8 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
     private const string Jobs = ContentStudioPersistenceConstants.JobTableName;
     private const string Audit = ContentStudioPersistenceConstants.JobAuditTableName;
     private const string Usage = ContentStudioPersistenceConstants.UsageTableName;
+    private const string Applies = ContentStudioPersistenceConstants.BizDiscoveryApplyTableName;
+    private const string ApplyItems = ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName;
 
     private readonly IScopeProvider _scopeProvider;
 
@@ -203,9 +205,12 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
         Guid proposalId,
         int expectedRevision,
         Guid applyOwnerKey,
-        BusinessDiscoveryApplyDto? applyStub,
+        BusinessDiscoveryApplyDto operation,
+        IReadOnlyList<BusinessDiscoveryApplyItemDto> items,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(operation);
+        ArgumentNullException.ThrowIfNull(items);
         cancellationToken.ThrowIfCancellationRequested();
         DateTime now = DateTime.UtcNow;
         using IScope scope = _scopeProvider.CreateScope();
@@ -225,23 +230,19 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
             BusinessDiscoveryProposalStates.PartiallyApplied);
 
         if (affected != 1)
-        {
-            scope.Complete();
             return Task.FromResult(false);
-        }
 
-        if (applyStub is not null)
+        operation.PrincipalKey = applyOwnerKey;
+        operation.LeaseOwner = applyOwnerKey;
+        try
         {
-            applyStub.PrincipalKey = applyOwnerKey;
-            try
-            {
-                scope.Database.Insert(applyStub);
-            }
-            catch (Exception)
-            {
-                scope.Complete();
-                return Task.FromResult(false);
-            }
+            scope.Database.Insert(operation);
+            foreach (BusinessDiscoveryApplyItemDto item in items)
+                scope.Database.Insert(item);
+        }
+        catch (Exception)
+        {
+            return Task.FromResult(false);
         }
 
         scope.Complete();

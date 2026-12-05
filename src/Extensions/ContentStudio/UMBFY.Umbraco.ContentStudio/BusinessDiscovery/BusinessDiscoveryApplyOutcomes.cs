@@ -20,6 +20,8 @@ public static class BusinessDiscoveryApplyDocumentOutcomes
 
 public static class BusinessDiscoveryApplyItemOutcomes
 {
+    public const string Pending = "Pending";
+    public const string Staged = "Staged";
     public const string Applied = "Applied";
     public const string Conflict = "Conflict";
     public const string Failed = "Failed";

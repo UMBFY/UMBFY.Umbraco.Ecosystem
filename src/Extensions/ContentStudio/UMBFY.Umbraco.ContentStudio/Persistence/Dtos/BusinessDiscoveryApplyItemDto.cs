@@ -31,6 +31,10 @@ public sealed class BusinessDiscoveryApplyItemDto
     [Length(32)]
     public string Outcome { get; set; } = string.Empty;
 
+    [Column("expectedValue")]
+    [SpecialDbType(SpecialDbTypes.NVARCHARMAX)]
+    public string ExpectedValue { get; set; } = string.Empty;
+
     [Column("detail")]
     [Length(1024)]
     public string Detail { get; set; } = string.Empty;

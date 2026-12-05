@@ -18,11 +18,18 @@ internal sealed class InMemoryBusinessDiscoveryApplyStore : IBusinessDiscoveryAp
     {
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
-        _proposals.InsertApplyOnBegin = TryInsertStubOnly;
+        _proposals.BeginApplyInsertHandler = TryInsertBeginAtomic;
     }
 
-    internal bool TryInsertStubOnly(BusinessDiscoveryApplyDto operation)
+    internal bool FailInsertOnBegin { get; set; }
+
+    internal bool TryInsertBeginAtomic(
+        BusinessDiscoveryApplyDto operation,
+        IReadOnlyList<BusinessDiscoveryApplyItemDto> items)
     {
+        if (FailInsertOnBegin)
+            return false;
+
         lock (_gate)
         {
             if (_ops.Values.Any(o =>
@@ -32,6 +39,8 @@ internal sealed class InMemoryBusinessDiscoveryApplyStore : IBusinessDiscoveryAp
                 return false;
 
             _ops[operation.Id] = Clone(operation);
+            foreach (BusinessDiscoveryApplyItemDto item in items)
+                _items.Add(Clone(item));
             return true;
         }
     }
@@ -64,6 +73,87 @@ internal sealed class InMemoryBusinessDiscoveryApplyStore : IBusinessDiscoveryAp
                 .FirstOrDefault();
             return Task.FromResult(op is null ? null : Clone(op));
         }
+    }
+
+    public Task<BusinessDiscoveryApplyDto?> GetActiveForProposalAsync(
+        Guid proposalId,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            BusinessDiscoveryApplyDto? op = _ops.Values
+                .Where(o => o.ProposalId == proposalId
+                    && o.State is BusinessDiscoveryApplyStates.Pending or BusinessDiscoveryApplyStates.InProgress)
+                .OrderByDescending(o => o.CreatedUtc)
+                .FirstOrDefault();
+            return Task.FromResult(op is null ? null : Clone(op));
+        }
+    }
+
+    public async Task<int> RecoverAbandonedAppliesAsync(DateTime nowUtc, CancellationToken cancellationToken = default)
+    {
+        int recovered;
+        lock (_gate)
+        {
+            recovered = 0;
+            foreach (BusinessDiscoveryApplyDto apply in _ops.Values.ToArray())
+            {
+                if (apply.State is not (BusinessDiscoveryApplyStates.Pending or BusinessDiscoveryApplyStates.InProgress)
+                    || apply.LeaseExpiresUtc >= nowUtc)
+                    continue;
+
+                bool anySucceeded = apply.BusinessOutcome == BusinessDiscoveryApplyDocumentOutcomes.Succeeded
+                    || apply.BrandOutcome == BusinessDiscoveryApplyDocumentOutcomes.Succeeded
+                    || apply.CultureOverrideOutcome == BusinessDiscoveryApplyDocumentOutcomes.Succeeded;
+                apply.State = anySucceeded
+                    ? BusinessDiscoveryApplyStates.NeedsReconciliation
+                    : BusinessDiscoveryApplyStates.Failed;
+                apply.UpdatedUtc = nowUtc;
+                apply.Detail = string.IsNullOrWhiteSpace(apply.Detail) ? "lease-expired" : apply.Detail;
+                _ops[apply.Id] = Clone(apply);
+                recovered++;
+            }
+        }
+
+        IReadOnlyList<BusinessDiscoveryProposalDto> applying = await ListApplyingProposalsAsync(cancellationToken)
+            .ConfigureAwait(false);
+        foreach (BusinessDiscoveryProposalDto proposal in applying)
+        {
+            BusinessDiscoveryApplyDto? active = await GetActiveForProposalAsync(proposal.Id, cancellationToken)
+                .ConfigureAwait(false);
+            if (active is not null && active.LeaseExpiresUtc >= nowUtc)
+                continue;
+
+            string releaseState = await DeriveReleasedProposalStateAsync(proposal.Id, cancellationToken)
+                .ConfigureAwait(false);
+            bool released = await _proposals.TryReleaseApplyingAsync(
+                    proposal.Id,
+                    releaseState,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (released)
+                recovered++;
+        }
+
+        return recovered;
+    }
+
+    private Task<IReadOnlyList<BusinessDiscoveryProposalDto>> ListApplyingProposalsAsync(
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return _proposals.ListByStateAsync(BusinessDiscoveryProposalStates.Applying, cancellationToken);
+    }
+
+    private async Task<string> DeriveReleasedProposalStateAsync(Guid proposalId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<BusinessDiscoveryItemDto> items =
+            await _proposals.ListItemsAsync(proposalId, cancellationToken).ConfigureAwait(false);
+        if (items.Any(i => i.ItemState == BusinessDiscoveryItemStates.Applied))
+            return BusinessDiscoveryProposalStates.PartiallyApplied;
+        if (items.Any(i => i.ItemState is BusinessDiscoveryItemStates.Accepted or BusinessDiscoveryItemStates.Edited))
+            return BusinessDiscoveryProposalStates.PartiallyAccepted;
+        return BusinessDiscoveryProposalStates.ReadyForReview;
     }
 
     public Task<IReadOnlyList<BusinessDiscoveryApplyItemDto>> ListItemsAsync(Guid applyId, CancellationToken cancellationToken = default)
@@ -153,6 +243,8 @@ internal sealed class InMemoryBusinessDiscoveryApplyStore : IBusinessDiscoveryAp
             SiteRootKey = s.SiteRootKey,
             Culture = s.Culture,
             PrincipalKey = s.PrincipalKey,
+            LeaseOwner = s.LeaseOwner,
+            LeaseExpiresUtc = s.LeaseExpiresUtc,
             State = s.State,
             BusinessOutcome = s.BusinessOutcome,
             BrandOutcome = s.BrandOutcome,
@@ -176,6 +268,7 @@ internal sealed class InMemoryBusinessDiscoveryApplyStore : IBusinessDiscoveryAp
             FieldPath = s.FieldPath,
             DocumentKind = s.DocumentKind,
             Outcome = s.Outcome,
+            ExpectedValue = s.ExpectedValue,
             Detail = s.Detail,
         };
 }

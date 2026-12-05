@@ -33,6 +33,12 @@ public sealed class BusinessDiscoveryApplyDto
     [Column("principalKey")]
     public Guid PrincipalKey { get; set; }
 
+    [Column("leaseOwner")]
+    public Guid LeaseOwner { get; set; }
+
+    [Column("leaseExpiresUtc")]
+    public DateTime LeaseExpiresUtc { get; set; }
+
     [Column("state")]
     [Length(32)]
     public string State { get; set; } = string.Empty;

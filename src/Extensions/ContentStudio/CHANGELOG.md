@@ -16,6 +16,7 @@
   `Client/src/components/discovery/` (scopes, knowledge, connection, preflight/consent, progress, review, apply).
   Capabilities expose `canRunBusinessDiscovery` / `canReviewBusinessSuggestions` (fail-closed). Package `0.3.17`.
 
+- **Business discovery apply lifecycle** (schema `13` / `0.3.19`): atomic proposal fence plus apply operation insert, staged apply-item outcomes with `expectedValue`, verifying reconciliation without duplicate profile writes, lease-based abandoned-apply recovery, and idempotency isolation.
 - **Business discovery apply consistency** (schema `12` / `0.3.18`): durable `umbfyContentStudioBizDiscoveryApply` operations with per-document outcomes, proposal `Applying` fence, culture partial overrides, reconciliation endpoint, and executor knowledge-freshness guards before provider retry and proposal persist.
   No M3.9.5 context builder; no Umbraco.AI; OD-19 remains Proposed.
 - **M3.9.3:** Deterministic website knowledge extraction — permission-aware plain-text extraction from registered

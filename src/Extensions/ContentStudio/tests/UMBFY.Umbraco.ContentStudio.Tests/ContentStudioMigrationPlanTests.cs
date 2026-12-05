@@ -32,6 +32,7 @@ public sealed class ContentStudioMigrationPlanTests
                 ContentStudioPackageMigrationPlan.KnowledgeExtractionStep,
                 ContentStudioPackageMigrationPlan.BusinessDiscoveryStep,
                 ContentStudioPackageMigrationPlan.BusinessDiscoveryApplyStep,
+                ContentStudioPackageMigrationPlan.BusinessDiscoveryApplyLifecycleStep,
             ],
             states);
         Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
@@ -41,8 +42,8 @@ public sealed class ContentStudioMigrationPlanTests
         Assert.Equal("content-studio-apply-revert-v1", ContentStudioPackageMigrationPlan.ApplyRevertStep);
         Assert.Equal("content-studio-business-intelligence-v1", ContentStudioPackageMigrationPlan.BusinessIntelligenceStep);
         Assert.Equal("content-studio-knowledge-extraction-v1", ContentStudioPackageMigrationPlan.KnowledgeExtractionStep);
-        Assert.Equal(ContentStudioPackageMigrationPlan.BusinessDiscoveryApplyStep, plan.FinalState);
-        Assert.Equal("12", ContentStudioPersistenceConstants.SchemaVersion);
+        Assert.Equal(ContentStudioPackageMigrationPlan.BusinessDiscoveryApplyLifecycleStep, plan.FinalState);
+        Assert.Equal("13", ContentStudioPersistenceConstants.SchemaVersion);
     }
 
     [Theory]

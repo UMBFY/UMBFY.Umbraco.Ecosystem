@@ -52,6 +52,125 @@ public sealed class NPocoBusinessDiscoveryApplyStore : IBusinessDiscoveryApplySt
             BusinessDiscoveryApplyStates.NeedsReconciliation));
     }
 
+    public Task<BusinessDiscoveryApplyDto?> GetActiveForProposalAsync(
+        Guid proposalId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        return Task.FromResult(scope.Database.FirstOrDefault<BusinessDiscoveryApplyDto>(
+            $"""
+             SELECT * FROM {Applies}
+             WHERE proposalId = @0 AND state IN (@1, @2)
+             ORDER BY createdUtc DESC
+             """,
+            proposalId,
+            BusinessDiscoveryApplyStates.Pending,
+            BusinessDiscoveryApplyStates.InProgress));
+    }
+
+    public Task<int> RecoverAbandonedAppliesAsync(DateTime nowUtc, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        int recovered = 0;
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        List<BusinessDiscoveryApplyDto> expired = scope.Database.Fetch<BusinessDiscoveryApplyDto>(
+            $"""
+             SELECT * FROM {Applies}
+             WHERE state IN (@0, @1) AND leaseExpiresUtc < @2
+             """,
+            BusinessDiscoveryApplyStates.Pending,
+            BusinessDiscoveryApplyStates.InProgress,
+            nowUtc);
+
+        foreach (BusinessDiscoveryApplyDto apply in expired)
+        {
+            if (FinalizeAbandonedApply(scope, apply))
+                recovered++;
+        }
+
+        List<BusinessDiscoveryProposalDto> applying = scope.Database.Fetch<BusinessDiscoveryProposalDto>(
+            $"SELECT * FROM {Proposals} WHERE state = @0",
+            BusinessDiscoveryProposalStates.Applying);
+
+        foreach (BusinessDiscoveryProposalDto proposal in applying)
+        {
+            BusinessDiscoveryApplyDto? active = scope.Database.FirstOrDefault<BusinessDiscoveryApplyDto>(
+                $"""
+                 SELECT * FROM {Applies}
+                 WHERE proposalId = @0 AND state IN (@1, @2) AND leaseExpiresUtc >= @3
+                 ORDER BY createdUtc DESC
+                 """,
+                proposal.Id,
+                BusinessDiscoveryApplyStates.Pending,
+                BusinessDiscoveryApplyStates.InProgress,
+                nowUtc);
+            if (active is not null)
+                continue;
+
+            BusinessDiscoveryApplyDto? latest = scope.Database.FirstOrDefault<BusinessDiscoveryApplyDto>(
+                $"""
+                 SELECT * FROM {Applies}
+                 WHERE proposalId = @0
+                 ORDER BY createdUtc DESC
+                 """,
+                proposal.Id);
+
+            if (latest is not null
+                && latest.State is not (BusinessDiscoveryApplyStates.Pending or BusinessDiscoveryApplyStates.InProgress))
+                continue;
+
+            string releaseState = DeriveReleasedProposalState(scope, proposal.Id);
+            int affected = scope.Database.Execute(
+                $"""
+                 UPDATE {Proposals}
+                 SET state = @0, revision = revision + 1, updatedUtc = @1
+                 WHERE id = @2 AND state = @3
+                 """,
+                releaseState,
+                nowUtc,
+                proposal.Id,
+                BusinessDiscoveryProposalStates.Applying);
+            if (affected == 1)
+                recovered++;
+
+            if (latest is not null
+                && latest.State is BusinessDiscoveryApplyStates.Pending or BusinessDiscoveryApplyStates.InProgress)
+                FinalizeAbandonedApply(scope, latest);
+        }
+
+        return Task.FromResult(recovered);
+    }
+
+    private static bool FinalizeAbandonedApply(IScope scope, BusinessDiscoveryApplyDto apply)
+    {
+        bool anySucceeded = string.Equals(apply.BusinessOutcome, BusinessDiscoveryApplyDocumentOutcomes.Succeeded, StringComparison.Ordinal)
+            || string.Equals(apply.BrandOutcome, BusinessDiscoveryApplyDocumentOutcomes.Succeeded, StringComparison.Ordinal)
+            || string.Equals(apply.CultureOverrideOutcome, BusinessDiscoveryApplyDocumentOutcomes.Succeeded, StringComparison.Ordinal);
+        apply.State = anySucceeded
+            ? BusinessDiscoveryApplyStates.NeedsReconciliation
+            : BusinessDiscoveryApplyStates.Failed;
+        apply.UpdatedUtc = DateTime.UtcNow;
+        apply.Detail = string.IsNullOrWhiteSpace(apply.Detail) ? "lease-expired" : apply.Detail;
+        scope.Database.Update(apply);
+        return true;
+    }
+
+    private static string DeriveReleasedProposalState(IScope scope, Guid proposalId)
+    {
+        List<BusinessDiscoveryItemDto> items = scope.Database.Fetch<BusinessDiscoveryItemDto>(
+            $"SELECT * FROM {ProposalItems} WHERE proposalId = @0",
+            proposalId);
+        bool anyApplied = items.Any(i => i.ItemState == BusinessDiscoveryItemStates.Applied);
+        if (anyApplied)
+            return BusinessDiscoveryProposalStates.PartiallyApplied;
+        bool anyAccepted = items.Any(i =>
+            i.ItemState is BusinessDiscoveryItemStates.Accepted or BusinessDiscoveryItemStates.Edited);
+        return anyAccepted
+            ? BusinessDiscoveryProposalStates.PartiallyAccepted
+            : BusinessDiscoveryProposalStates.ReadyForReview;
+    }
+
     public Task<IReadOnlyList<BusinessDiscoveryApplyItemDto>> ListItemsAsync(Guid applyId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -108,10 +227,11 @@ public sealed class NPocoBusinessDiscoveryApplyStore : IBusinessDiscoveryApplySt
             scope.Database.Execute(
                 $"""
                  UPDATE {Items}
-                 SET outcome = @0, detail = @1
-                 WHERE id = @2 AND applyId = @3
+                 SET outcome = @0, expectedValue = @1, detail = @2
+                 WHERE id = @3 AND applyId = @4
                  """,
                 item.Outcome,
+                (object?)item.ExpectedValue ?? DBNull.Value,
                 item.Detail ?? string.Empty,
                 item.Id,
                 item.ApplyId);

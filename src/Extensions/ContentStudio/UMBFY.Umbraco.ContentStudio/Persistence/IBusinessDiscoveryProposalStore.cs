@@ -36,7 +36,8 @@ public interface IBusinessDiscoveryProposalStore
         Guid proposalId,
         int expectedRevision,
         Guid applyOwnerKey,
-        BusinessDiscoveryApplyDto? applyStub,
+        BusinessDiscoveryApplyDto operation,
+        IReadOnlyList<BusinessDiscoveryApplyItemDto> items,
         CancellationToken cancellationToken = default);
 
     Task<bool> TryCompleteApplyBookkeepingAsync(

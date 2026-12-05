@@ -19,6 +19,12 @@ public interface IBusinessDiscoveryApplyStore
         IReadOnlyList<BusinessDiscoveryApplyItemDto> items,
         CancellationToken cancellationToken = default);
 
+    Task<BusinessDiscoveryApplyDto?> GetActiveForProposalAsync(
+        Guid proposalId,
+        CancellationToken cancellationToken = default);
+
+    Task<int> RecoverAbandonedAppliesAsync(DateTime nowUtc, CancellationToken cancellationToken = default);
+
     Task UpdateOperationAsync(BusinessDiscoveryApplyDto operation, CancellationToken cancellationToken = default);
 
     Task UpdateItemOutcomesAsync(IReadOnlyList<BusinessDiscoveryApplyItemDto> items, CancellationToken cancellationToken = default);
