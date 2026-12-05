@@ -37,7 +37,8 @@ Each paragraph below is reproduced exactly as the API returns it.
 ## Data categories
 
 The administrator selects one or more. Only selected categories may be sent once generation exists (M3.3+); nothing
-is sent in M3.2.2.
+is sent in M3.2.2. Business discovery (M3.9.4) requires `business-knowledge-text` to be selected; consents recorded
+before that category existed must be re-granted (`HasValidConsent` checks category membership).
 
 | Id | Label |
 | --- | --- |
@@ -45,6 +46,7 @@ is sent in M3.2.2.
 | `brief-text` | Briefs and instructions entered by editors |
 | `semantic-guidance` | Content Studio semantic guidance text |
 | `media-alt-text-and-filenames` | Existing media alternative text and file names |
+| `business-knowledge-text` | Business profile knowledge and website-extracted text |
 
 ## Never sent
 

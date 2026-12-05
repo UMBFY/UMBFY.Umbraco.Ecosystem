@@ -1,0 +1,223 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using UMBFY.Umbraco.ContentStudio.Persistence;
+
+namespace UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+
+public sealed class BusinessDiscoveryValidationResult
+{
+    public required bool Accepted { get; init; }
+    public string? FailureReason { get; init; }
+    public IReadOnlyList<BusinessDiscoveryValidatedSuggestion>? Suggestions { get; init; }
+}
+
+public sealed class BusinessDiscoveryValidatedSuggestion
+{
+    public required string FieldPath { get; init; }
+    public required string OperationType { get; init; }
+    public required string ProposedValue { get; init; }
+    public required string EvidenceClass { get; init; }
+    public required string Reason { get; init; }
+    public required IReadOnlyList<Guid> SourceIds { get; init; }
+    public required IReadOnlyList<Guid> ItemIds { get; init; }
+    public required string ValidationStatus { get; init; }
+}
+
+public static class BusinessDiscoveryOutputValidator
+{
+    private static readonly JsonDocumentOptions JsonOptions = new()
+    {
+        AllowTrailingCommas = false,
+        CommentHandling = JsonCommentHandling.Disallow,
+    };
+
+    private static readonly Regex ConfidencePercent =
+        new(@"\b\d{1,3}\s*%\s*(accuracy|confidence|certain)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex EmailRegex =
+        new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.CultureInvariant);
+
+    private static readonly Regex UrlRegex =
+        new(@"^https?://", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    public static BusinessDiscoveryValidationResult Validate(
+        string? outputJson,
+        IReadOnlySet<string> allowedFieldPaths,
+        IReadOnlySet<Guid> transmittedSourceIds,
+        IReadOnlySet<Guid> transmittedItemIds,
+        IReadOnlyDictionary<Guid, Guid> itemToSourceMap,
+        bool missingInformationScopeRequested)
+    {
+        if (string.IsNullOrWhiteSpace(outputJson))
+            return Fail("Provider returned empty structured output.");
+
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(outputJson, JsonOptions);
+        }
+        catch (JsonException)
+        {
+            return Fail("Provider output was not valid JSON.");
+        }
+
+        using (document)
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return Fail("Provider output root must be a JSON object.");
+            if (!document.RootElement.TryGetProperty("suggestions", out JsonElement suggestions)
+                || suggestions.ValueKind != JsonValueKind.Array)
+            {
+                return Fail("Provider output must contain a suggestions array.");
+            }
+
+            if (suggestions.GetArrayLength() > ContentStudioPersistenceConstants.MaxBusinessDiscoveryItems)
+                return Fail("Too many suggestions.");
+
+            var seenPaths = new HashSet<string>(StringComparer.Ordinal);
+            var results = new List<BusinessDiscoveryValidatedSuggestion>();
+
+            foreach (JsonElement element in suggestions.EnumerateArray())
+            {
+                if (element.ValueKind != JsonValueKind.Object)
+                    return Fail("Each suggestion must be an object.");
+
+                string fieldPath = GetString(element, "fieldPath");
+                if (fieldPath.Length == 0 || fieldPath.Length > ContentStudioPersistenceConstants.MaxDiscoveryFieldPathLength)
+                    return Fail("Invalid fieldPath.");
+                if (!allowedFieldPaths.Contains(fieldPath))
+                    return Fail($"fieldPath '{fieldPath}' is outside the requested scopes.");
+                if (!seenPaths.Add(fieldPath))
+                    return Fail($"Duplicate fieldPath '{fieldPath}'.");
+
+                string operationType = GetString(element, "operationType");
+                if (!BusinessDiscoveryOperationTypes.All.Contains(operationType))
+                    return Fail($"Invalid operationType on '{fieldPath}'.");
+
+                if (!BusinessDiscoveryFieldCatalog.TryGet(fieldPath, out BusinessDiscoveryFieldDefinition? def))
+                    return Fail($"Unknown catalog entry for '{fieldPath}'.");
+                if (operationType == BusinessDiscoveryOperationTypes.Append && !def.AllowsAppend)
+                    return Fail($"fieldPath '{fieldPath}' does not support append.");
+
+                string evidenceClass = GetString(element, "evidenceClass");
+                if (!BusinessDiscoveryEvidenceClass.All.Contains(evidenceClass))
+                    return Fail($"Invalid evidenceClass on '{fieldPath}'.");
+
+                string proposedValue = GetString(element, "proposedValue");
+                string reason = GetString(element, "reason");
+                if (reason.Length > ContentStudioPersistenceConstants.MaxDiscoveryReasonLength)
+                    return Fail($"reason too long on '{fieldPath}'.");
+                if (ConfidencePercent.IsMatch(reason) || ConfidencePercent.IsMatch(proposedValue))
+                    return Fail("Confidence percentages are not allowed.");
+
+                IReadOnlyList<Guid> sourceIds = ParseGuids(element, "knowledgeSourceIds");
+                IReadOnlyList<Guid> itemIds = ParseGuids(element, "knowledgeItemIds");
+                if (sourceIds.Count > ContentStudioPersistenceConstants.MaxDiscoveryEvidenceIds
+                    || itemIds.Count > ContentStudioPersistenceConstants.MaxDiscoveryEvidenceIds)
+                {
+                    return Fail("Too many evidence ids on a suggestion.");
+                }
+
+                foreach (Guid id in sourceIds)
+                {
+                    if (!transmittedSourceIds.Contains(id))
+                        return Fail("Suggestion references knowledge that was not included in the transmitted context.");
+                }
+
+                foreach (Guid id in itemIds)
+                {
+                    if (!transmittedItemIds.Contains(id))
+                        return Fail("Suggestion references knowledge that was not included in the transmitted context.");
+                    if (!itemToSourceMap.TryGetValue(id, out Guid mappedSource))
+                        return Fail("Suggestion references a knowledge item without a transmitted source mapping.");
+                    if (sourceIds.Count > 0 && !sourceIds.Contains(mappedSource))
+                        return Fail("Suggestion cites a knowledge item whose source was not cited.");
+                }
+
+                if (string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.MissingInformation, StringComparison.Ordinal))
+                {
+                    if (!missingInformationScopeRequested && operationType != BusinessDiscoveryOperationTypes.ClearMissing)
+                        return Fail("MissingInformation outside missing-information scope.");
+                    if (operationType != BusinessDiscoveryOperationTypes.ClearMissing && proposedValue.Length > 0)
+                        return Fail("MissingInformation must have an empty proposedValue.");
+                }
+                else if (operationType == BusinessDiscoveryOperationTypes.ClearMissing)
+                {
+                    if (proposedValue.Length > 0)
+                        return Fail("clear-missing must have an empty proposedValue.");
+                }
+                else if (string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.SourceSupported, StringComparison.Ordinal))
+                {
+                    if (sourceIds.Count == 0 && itemIds.Count == 0)
+                        return Fail("SourceSupported requires evidence ids.");
+
+                    if (IsContactField(fieldPath))
+                    {
+                        if (fieldPath.EndsWith(".email", StringComparison.Ordinal)
+                            && proposedValue.Length > 0
+                            && !EmailRegex.IsMatch(proposedValue))
+                        {
+                            return Fail($"Invalid email on '{fieldPath}'.");
+                        }
+
+                        if (fieldPath.EndsWith(".websiteUrl", StringComparison.Ordinal)
+                            && proposedValue.Length > 0
+                            && !UrlRegex.IsMatch(proposedValue))
+                        {
+                            return Fail($"Invalid website URL on '{fieldPath}'.");
+                        }
+                    }
+                }
+
+                string validationStatus = BusinessDiscoveryValidationStatus.Valid;
+                if (string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.Inferred, StringComparison.Ordinal)
+                    || string.Equals(evidenceClass, BusinessDiscoveryEvidenceClass.ConflictingEvidence, StringComparison.Ordinal))
+                {
+                    validationStatus = BusinessDiscoveryValidationStatus.NeedsReview;
+                }
+
+                results.Add(new BusinessDiscoveryValidatedSuggestion
+                {
+                    FieldPath = fieldPath,
+                    OperationType = operationType,
+                    ProposedValue = proposedValue,
+                    EvidenceClass = evidenceClass,
+                    Reason = reason,
+                    SourceIds = sourceIds,
+                    ItemIds = itemIds,
+                    ValidationStatus = validationStatus,
+                });
+            }
+
+            return new BusinessDiscoveryValidationResult { Accepted = true, Suggestions = results };
+        }
+    }
+
+    private static bool IsContactField(string fieldPath) =>
+        fieldPath.StartsWith("business.company.contact.", StringComparison.Ordinal);
+
+    private static string GetString(JsonElement element, string name) =>
+        element.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty
+            : string.Empty;
+
+    private static IReadOnlyList<Guid> ParseGuids(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out JsonElement array) || array.ValueKind != JsonValueKind.Array)
+            return [];
+
+        var ids = new List<Guid>();
+        foreach (JsonElement item in array.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+                continue;
+            if (Guid.TryParse(item.GetString(), out Guid id) && id != Guid.Empty)
+                ids.Add(id);
+        }
+
+        return ids;
+    }
+
+    private static BusinessDiscoveryValidationResult Fail(string reason) =>
+        new() { Accepted = false, FailureReason = reason };
+}

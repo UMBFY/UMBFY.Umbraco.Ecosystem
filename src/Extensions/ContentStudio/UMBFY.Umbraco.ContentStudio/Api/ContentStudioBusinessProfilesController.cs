@@ -56,12 +56,20 @@ public sealed class ContentStudioBusinessProfilesController : ManagementApiContr
         AuthorizationResult knowledge = await _authorization
             .AuthorizeAsync(User, resource: null, ContentStudioAuthorizationPolicies.ManageKnowledgeSources)
             .ConfigureAwait(false);
+        AuthorizationResult discovery = await _authorization
+            .AuthorizeAsync(User, resource: null, ContentStudioAuthorizationPolicies.RunBusinessDiscovery)
+            .ConfigureAwait(false);
+        AuthorizationResult reviewSuggestions = await _authorization
+            .AuthorizeAsync(User, resource: null, ContentStudioAuthorizationPolicies.ReviewBusinessSuggestions)
+            .ConfigureAwait(false);
 
         return Ok(new BusinessProfileCapabilitiesView
         {
             CanManageBusinessProfiles = manage.Succeeded,
             CanManageBrandGuidelines = brand.Succeeded,
             CanManageKnowledgeSources = knowledge.Succeeded,
+            CanRunBusinessDiscovery = discovery.Succeeded,
+            CanReviewBusinessSuggestions = reviewSuggestions.Succeeded,
         });
     }
 

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 
@@ -79,9 +80,12 @@ public sealed class GenerationJobWorker : BackgroundService
         using IServiceScope scope = _scopeFactory.CreateScope();
         IGenerationJobStore store = scope.ServiceProvider.GetRequiredService<IGenerationJobStore>();
         IGenerationJobExecutor executor = scope.ServiceProvider.GetRequiredService<IGenerationJobExecutor>();
+        IBusinessDiscoveryApplyService discoveryApply =
+            scope.ServiceProvider.GetRequiredService<IBusinessDiscoveryApplyService>();
 
         await store.RecoverExpiredLeasesAsync(DateTime.UtcNow, options.EffectiveMaxAttempts, cancellationToken)
             .ConfigureAwait(false);
+        await discoveryApply.RecoverAbandonedAppliesAsync(DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
 
         await store.DeleteExpiredTerminalJobsAsync(
                 DateTime.UtcNow,

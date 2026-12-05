@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **M3.9.4 security/reliability hardening:** CamelCase `jobContextJson` round-trip; execution-time authorization
+  guard (requester, browse, culture, knowledge source revalidation, `business-knowledge-text` consent category);
+  output validation against transmitted evidence bundle only; scoped profile snippets (no full document JSON);
+  freshness fences (fingerprints, manual revisions, source revisions); apply via `IBusinessProfileService` with
+  culture overrides and `PartiallyApplied` bookkeeping; controlled failure codes (no raw provider output persisted).
+  Existing transmission consents that omit `business-knowledge-text` must be re-granted before discovery jobs run.
+- **M3.9.4:** AI-assisted business discovery — structured suggestions from authorized knowledge sources into
+  separate `BizDiscoveryProposal` / `BizDiscoveryItem` tables (not content proposals). Generation jobs with
+  `jobType=business-discovery`, bounded `jobContextJson`, `DispatchingGenerationJobExecutor`, consent category
+  `business-knowledge-text`, Management API under `…/business-profiles/{profileId}/discovery`, schema `11`
+  (`content-studio-business-discovery-v1`). BI **AI Discovery** tab with focused Lit components under
+  `Client/src/components/discovery/` (scopes, knowledge, connection, preflight/consent, progress, review, apply).
+  Capabilities expose `canRunBusinessDiscovery` / `canReviewBusinessSuggestions` (fail-closed). Package `0.3.17`.
+
+- **Business discovery apply lifecycle** (schema `13` / `0.3.19`): atomic proposal fence plus apply operation insert, staged apply-item outcomes with `expectedValue`, verifying reconciliation without duplicate profile writes, lease-based abandoned-apply recovery, and idempotency isolation.
+- **Business discovery apply consistency** (schema `12` / `0.3.18`): durable `umbfyContentStudioBizDiscoveryApply` operations with per-document outcomes, proposal `Applying` fence, culture partial overrides, reconciliation endpoint, and executor knowledge-freshness guards before provider retry and proposal persist.
+  No M3.9.5 context builder; no Umbraco.AI; OD-19 remains Proposed.
 - **M3.9.3:** Deterministic website knowledge extraction — permission-aware plain-text extraction from registered
   content knowledge sources into `KnowledgeItem` rows (ShortText / LongText / RichText / MultiUrlPicker / BlockGrid /
   BlockList). Lease-based `KnowledgeExtractionJob` worker (separate from AI generation jobs). Discover / preflight /

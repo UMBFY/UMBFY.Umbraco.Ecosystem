@@ -16,6 +16,7 @@ using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
 using UMBFY.Umbraco.ContentStudio.HubRegistration;
 using UMBFY.Umbraco.ContentStudio.Inventory;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
@@ -90,7 +91,9 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IGenerationPlanBuilder, GenerationPlanBuilder>();
         builder.Services.TryAddSingleton<IGenerationContextAssembler, GenerationContextAssembler>();
         builder.Services.TryAddSingleton<IGenerationWorkspaceService, GenerationWorkspaceService>();
-        builder.Services.TryAddSingleton<IGenerationJobExecutor, SchemaDrivenGenerationJobExecutor>();
+        builder.Services.TryAddSingleton<SchemaDrivenGenerationJobExecutor>();
+        builder.Services.TryAddSingleton<BusinessDiscoveryJobExecutor>();
+        builder.Services.TryAddSingleton<IGenerationJobExecutor, DispatchingGenerationJobExecutor>();
         builder.Services.AddHostedService<GenerationJobWorker>();
 
         // Business & brand intelligence (M3.9.1): structured profiles, site assignment, culture overrides,
@@ -120,5 +123,12 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IKnowledgeExtractionStore, NPocoKnowledgeExtractionStore>();
         builder.Services.TryAddSingleton<IKnowledgeExtractionService, KnowledgeExtractionService>();
         builder.Services.AddHostedService<KnowledgeExtractionJobWorker>();
+
+        // AI-assisted business discovery (M3.9.4): separate proposal tables + generation jobs with jobContextJson.
+        builder.Services.TryAddSingleton<BusinessDiscoveryAuthorizationGuard>();
+        builder.Services.TryAddSingleton<IBusinessDiscoveryProposalStore, NPocoBusinessDiscoveryProposalStore>();
+        builder.Services.TryAddSingleton<IBusinessDiscoveryApplyStore, NPocoBusinessDiscoveryApplyStore>();
+        builder.Services.TryAddSingleton<IBusinessDiscoveryApplyService, BusinessDiscoveryApplyService>();
+        builder.Services.TryAddSingleton<IBusinessDiscoveryService, BusinessDiscoveryService>();
     }
 }

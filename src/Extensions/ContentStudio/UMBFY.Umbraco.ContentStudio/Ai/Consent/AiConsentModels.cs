@@ -7,9 +7,10 @@ public static class AiConsentDataCategory
     public const string BriefText = "brief-text";
     public const string SemanticGuidance = "semantic-guidance";
     public const string MediaAltTextAndFileNames = "media-alt-text-and-filenames";
+    public const string BusinessKnowledgeText = "business-knowledge-text";
 
     public static IReadOnlyList<string> All { get; } =
-        [MappedTextFields, BriefText, SemanticGuidance, MediaAltTextAndFileNames];
+        [MappedTextFields, BriefText, SemanticGuidance, MediaAltTextAndFileNames, BusinessKnowledgeText];
 }
 
 public static class AiConsentInvalidationReason

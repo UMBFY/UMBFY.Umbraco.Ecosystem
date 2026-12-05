@@ -19,6 +19,8 @@ internal sealed class InMemoryKnowledgeExtractionStore : IKnowledgeExtractionSto
 
     public IReadOnlyList<KnowledgeItemDto> AllItems => _items.Values.Select(Clone).ToArray()!;
 
+    internal void SeedItem(KnowledgeItemDto item) => _items[item.Id] = Clone(item)!;
+
     public Task<KnowledgeExtractionJobCreateResult> CreateJobAsync(
         KnowledgeExtractionJobDto job,
         CancellationToken cancellationToken = default)

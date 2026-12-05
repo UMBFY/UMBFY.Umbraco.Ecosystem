@@ -25,6 +25,9 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string AiOAuthLifecycleStep = "content-studio-ai-oauth-lifecycle-v1";
     public const string BusinessIntelligenceStep = "content-studio-business-intelligence-v1";
     public const string KnowledgeExtractionStep = "content-studio-knowledge-extraction-v1";
+    public const string BusinessDiscoveryStep = "content-studio-business-discovery-v1";
+    public const string BusinessDiscoveryApplyStep = "content-studio-business-discovery-apply-v1";
+    public const string BusinessDiscoveryApplyLifecycleStep = "content-studio-business-discovery-apply-lifecycle-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -43,7 +46,10 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<ApplyContentStudioAiOAuthSecurity>(AiOAuthSecurityStep)
             .To<ApplyContentStudioAiOAuthLifecycle>(AiOAuthLifecycleStep)
             .To<CreateContentStudioBusinessIntelligenceTables>(BusinessIntelligenceStep)
-            .To<CreateContentStudioKnowledgeExtractionTables>(KnowledgeExtractionStep);
+            .To<CreateContentStudioKnowledgeExtractionTables>(KnowledgeExtractionStep)
+            .To<CreateContentStudioBusinessDiscoveryTables>(BusinessDiscoveryStep)
+            .To<CreateContentStudioBusinessDiscoveryApplyTables>(BusinessDiscoveryApplyStep)
+            .To<ApplyContentStudioBusinessDiscoveryApplyLifecycle>(BusinessDiscoveryApplyLifecycleStep);
     }
 }
 
@@ -342,4 +348,69 @@ public sealed class CreateContentStudioKnowledgeExtractionTables : AsyncMigratio
 
     private void AddNotNullColumnSqliteAware(string table, string column, string sqliteDefinition, Action sqlServerAdd)
         => ContentStudioOAuthColumnMigration.AddNotNull(Database, DatabaseType, table, column, sqliteDefinition, sqlServerAdd);
+}
+
+public sealed class CreateContentStudioBusinessDiscoveryTables : AsyncMigrationBase
+{
+    public CreateContentStudioBusinessDiscoveryTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string jobs = ContentStudioPersistenceConstants.JobTableName;
+        if (TableExists(jobs) && !ColumnExists(jobs, "jobContextJson"))
+            AddColumn<GenerationJobDto>(jobs, "jobContextJson");
+
+        if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryProposalTableName))
+            Create.Table<BusinessDiscoveryProposalDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryItemTableName))
+            Create.Table<BusinessDiscoveryItemDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateContentStudioBusinessDiscoveryApplyTables : AsyncMigrationBase
+{
+    public CreateContentStudioBusinessDiscoveryApplyTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryApplyTableName))
+            Create.Table<BusinessDiscoveryApplyDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName))
+            Create.Table<BusinessDiscoveryApplyItemDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class ApplyContentStudioBusinessDiscoveryApplyLifecycle : AsyncMigrationBase
+{
+    public ApplyContentStudioBusinessDiscoveryApplyLifecycle(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string applies = ContentStudioPersistenceConstants.BizDiscoveryApplyTableName;
+        if (TableExists(applies) && !ColumnExists(applies, "leaseOwner"))
+            AddColumn<BusinessDiscoveryApplyDto>(applies, "leaseOwner");
+        if (TableExists(applies) && !ColumnExists(applies, "leaseExpiresUtc"))
+            AddColumn<BusinessDiscoveryApplyDto>(applies, "leaseExpiresUtc");
+
+        string applyItems = ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName;
+        if (TableExists(applyItems) && !ColumnExists(applyItems, "expectedValue"))
+            AddColumn<BusinessDiscoveryApplyItemDto>(applyItems, "expectedValue");
+
+        return Task.CompletedTask;
+    }
 }

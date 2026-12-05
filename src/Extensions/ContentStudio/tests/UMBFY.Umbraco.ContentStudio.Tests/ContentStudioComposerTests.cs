@@ -8,6 +8,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Apply;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Composers;
 using UMBFY.Umbraco.ContentStudio.Generation;
@@ -133,7 +134,7 @@ public sealed class ContentStudioComposerTests
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationContentReader));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationWorkspaceService));
         ServiceDescriptor executor = Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobExecutor));
-        Assert.Equal(typeof(SchemaDrivenGenerationJobExecutor), executor.ImplementationType);
+        Assert.Equal(typeof(DispatchingGenerationJobExecutor), executor.ImplementationType);
         Assert.DoesNotContain(services, d =>
             d.ImplementationType?.Name.Contains("FakeGeneration", StringComparison.Ordinal) == true);
         Assert.DoesNotContain(services, d =>

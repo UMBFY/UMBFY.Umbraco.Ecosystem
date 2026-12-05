@@ -52,6 +52,7 @@ public sealed class ContentStudioSecurityTests
     [
         typeof(ContentStudioBusinessProfilesController),
         typeof(ContentStudioKnowledgeExtractionController),
+        typeof(ContentStudioBusinessDiscoveryController),
     ];
 
     private static readonly Type[] ReadOnlyControllers = Controllers
@@ -190,9 +191,19 @@ public sealed class ContentStudioSecurityTests
                 .OfType<string>()
                 .ToArray();
 
-            Assert.True(
-                policies.Any(ContentStudioAuthorizationPolicies.All.Contains),
-                $"{controller.Name} declares no Content Studio policy.");
+            if (policies.Any(ContentStudioAuthorizationPolicies.All.Contains))
+                continue;
+
+            foreach (MethodInfo action in Actions(controller))
+            {
+                string[] actionPolicies = action.GetCustomAttributes<AuthorizeAttribute>(inherit: true)
+                    .Select(a => a.Policy)
+                    .OfType<string>()
+                    .ToArray();
+                Assert.True(
+                    actionPolicies.Any(ContentStudioAuthorizationPolicies.All.Contains),
+                    $"{controller.Name}.{action.Name} declares no Content Studio policy.");
+            }
         }
     }
 

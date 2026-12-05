@@ -158,6 +158,8 @@ export interface BusinessProfileCapabilitiesView {
   canManageBusinessProfiles: boolean;
   canManageBrandGuidelines: boolean;
   canManageKnowledgeSources: boolean;
+  canRunBusinessDiscovery: boolean;
+  canReviewBusinessSuggestions: boolean;
 }
 
 export interface BusinessProfileCreateRequest {

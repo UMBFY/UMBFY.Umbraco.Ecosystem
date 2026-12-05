@@ -42,6 +42,8 @@ describe("content-studio-business-profiles.api", () => {
         canManageBusinessProfiles: true,
         canManageBrandGuidelines: false,
         canManageKnowledgeSources: false,
+        canRunBusinessDiscovery: true,
+        canReviewBusinessSuggestions: false,
       }),
     );
     const caps = await fetchBusinessProfileCapabilities(auth, undefined, fetchImpl as unknown as typeof fetch);
@@ -53,6 +55,8 @@ describe("content-studio-business-profiles.api", () => {
       canManageBusinessProfiles: true,
       canManageBrandGuidelines: false,
       canManageKnowledgeSources: false,
+      canRunBusinessDiscovery: true,
+      canReviewBusinessSuggestions: false,
     });
   });
 

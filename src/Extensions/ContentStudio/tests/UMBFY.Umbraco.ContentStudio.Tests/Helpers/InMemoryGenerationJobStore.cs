@@ -459,6 +459,7 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
         ScopeKind = source.ScopeKind,
         JobType = source.JobType,
         RequestedRolesJson = source.RequestedRolesJson,
+        JobContextJson = source.JobContextJson,
         BriefText = source.BriefText,
         RequestedByPrincipalKey = source.RequestedByPrincipalKey,
         PermissionSnapshotHash = source.PermissionSnapshotHash,

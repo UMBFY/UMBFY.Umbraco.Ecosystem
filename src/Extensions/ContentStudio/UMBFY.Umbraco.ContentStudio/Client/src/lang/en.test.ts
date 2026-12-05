@@ -34,9 +34,13 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("modals/business-profile-create.modal.element.ts"),
       ...termsUsedIn("components/content-studio-business-intelligence.element.ts"),
       ...termsUsedIn("components/content-studio-bi-knowledge.element.ts"),
+      ...termsUsedIn("components/discovery/content-studio-bi-discovery.element.ts"),
       ...readdirSync(join(src, "components/knowledge"))
         .filter((name) => name.endsWith(".element.ts"))
         .flatMap((name) => termsUsedIn(`components/knowledge/${name}`)),
+      ...readdirSync(join(src, "components/discovery"))
+        .filter((name) => name.endsWith(".element.ts"))
+        .flatMap((name) => termsUsedIn(`components/discovery/${name}`)),
       ...termsUsedIn("components/health-terms.ts"),
       ...termsUsedIn("manifests.ts"),
     ];

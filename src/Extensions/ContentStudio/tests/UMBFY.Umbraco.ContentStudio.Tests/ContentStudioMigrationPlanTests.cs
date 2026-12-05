@@ -30,6 +30,9 @@ public sealed class ContentStudioMigrationPlanTests
                 ContentStudioPackageMigrationPlan.AiOAuthLifecycleStep,
                 ContentStudioPackageMigrationPlan.BusinessIntelligenceStep,
                 ContentStudioPackageMigrationPlan.KnowledgeExtractionStep,
+                ContentStudioPackageMigrationPlan.BusinessDiscoveryStep,
+                ContentStudioPackageMigrationPlan.BusinessDiscoveryApplyStep,
+                ContentStudioPackageMigrationPlan.BusinessDiscoveryApplyLifecycleStep,
             ],
             states);
         Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
@@ -39,8 +42,8 @@ public sealed class ContentStudioMigrationPlanTests
         Assert.Equal("content-studio-apply-revert-v1", ContentStudioPackageMigrationPlan.ApplyRevertStep);
         Assert.Equal("content-studio-business-intelligence-v1", ContentStudioPackageMigrationPlan.BusinessIntelligenceStep);
         Assert.Equal("content-studio-knowledge-extraction-v1", ContentStudioPackageMigrationPlan.KnowledgeExtractionStep);
-        Assert.Equal(ContentStudioPackageMigrationPlan.KnowledgeExtractionStep, plan.FinalState);
-        Assert.Equal("10", ContentStudioPersistenceConstants.SchemaVersion);
+        Assert.Equal(ContentStudioPackageMigrationPlan.BusinessDiscoveryApplyLifecycleStep, plan.FinalState);
+        Assert.Equal("13", ContentStudioPersistenceConstants.SchemaVersion);
     }
 
     [Theory]
@@ -51,6 +54,10 @@ public sealed class ContentStudioMigrationPlanTests
     [InlineData(typeof(KnowledgeSourceDto), ContentStudioPersistenceConstants.KnowledgeSourceTableName)]
     [InlineData(typeof(KnowledgeItemDto), ContentStudioPersistenceConstants.KnowledgeItemTableName)]
     [InlineData(typeof(KnowledgeExtractionJobDto), ContentStudioPersistenceConstants.KnowledgeExtractionJobTableName)]
+    [InlineData(typeof(BusinessDiscoveryProposalDto), ContentStudioPersistenceConstants.BizDiscoveryProposalTableName)]
+    [InlineData(typeof(BusinessDiscoveryItemDto), ContentStudioPersistenceConstants.BizDiscoveryItemTableName)]
+    [InlineData(typeof(BusinessDiscoveryApplyDto), ContentStudioPersistenceConstants.BizDiscoveryApplyTableName)]
+    [InlineData(typeof(BusinessDiscoveryApplyItemDto), ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName)]
     public void BusinessIntelligenceDtos_MapToPackageOwnedTables(Type dto, string table)
     {
         Assert.Equal(table, dto.GetCustomAttribute<TableNameAttribute>()!.Value);
@@ -114,6 +121,14 @@ public sealed class ContentStudioMigrationPlanTests
         AssertUniqueIndex<ApplyOperationDto>("idempotencyKey");
         AssertUniqueIndex<ApplyOperationDto>("kind", "scopeKey", "scopeRevision");
         Assert.Equal(typeof(ApplyOperationDto), ForeignKeyTarget<ApplyItemDto>("applyId"));
+    }
+
+    [Fact]
+    public void BusinessDiscoveryApplyUniqueKeys_UseSentinelsNotNullableColumns()
+    {
+        AssertUniqueIndex<BusinessDiscoveryApplyDto>("idempotencyKey");
+        AssertUniqueIndex<BusinessDiscoveryApplyDto>("proposalId", "proposalRevision");
+        Assert.Equal(typeof(BusinessDiscoveryApplyDto), ForeignKeyTarget<BusinessDiscoveryApplyItemDto>("applyId"));
     }
 
     [Theory]
