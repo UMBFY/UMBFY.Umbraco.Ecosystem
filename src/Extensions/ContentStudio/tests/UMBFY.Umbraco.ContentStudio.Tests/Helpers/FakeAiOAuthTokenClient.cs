@@ -11,6 +11,7 @@ internal sealed class FakeAiOAuthTokenClient : IAiOAuthTokenClient
         DeclinedPlan,
         Ineligible,
         InvalidIssuer,
+        InvalidAudience,
         MissingIdToken,
         UsageLimitOnRefresh,
         AlgNone,
@@ -35,8 +36,11 @@ internal sealed class FakeAiOAuthTokenClient : IAiOAuthTokenClient
     public bool RevokeCalled { get; private set; }
 
     private OAuthJwtTestHelper? _jwt;
+    private string? _nextIdTokenOverride;
 
     public void ConfigureSigning(OAuthJwtTestHelper jwt) => _jwt = jwt;
+
+    public void SetNextIdTokenOverride(string idToken) => _nextIdTokenOverride = idToken;
 
     public Task<AiOAuthTokenResponse> ExchangeCodeAsync(AiOAuthTokenExchangeRequest request, CancellationToken cancellationToken = default)
     {
@@ -56,27 +60,38 @@ internal sealed class FakeAiOAuthTokenClient : IAiOAuthTokenClient
         return Task.CompletedTask;
     }
 
-    private AiOAuthTokenResponse BuildExchangeResponse() => ExchangeOutcome switch
+    private AiOAuthTokenResponse BuildExchangeResponse()
     {
-        Outcome.DeclinedPlan => Success(
-            authorized: false,
-            status: AiOAuthConnectionStatus.IdentityConnectedPlanNotAuthorized,
-            idToken: BuildIdToken(ExpectedIss, ExpectedAud, ExpectedNonce)),
-        Outcome.Ineligible => Success(
-            authorized: false,
-            status: AiOAuthConnectionStatus.AccountNotEligible,
-            idToken: BuildIdToken(ExpectedIss, ExpectedAud, ExpectedNonce)),
-        Outcome.InvalidIssuer => Success(idToken: BuildIdToken("https://wrong-issuer.example", ExpectedAud, ExpectedNonce)),
-        Outcome.MissingIdToken => Success(idToken: null),
-        Outcome.AlgNone => Success(idToken: _jwt!.CreateIdToken(ExpectedIss, ExpectedAud, ExpectedNonce, algorithm: "none")),
-        Outcome.ForgedSignature => Success(idToken: _jwt!.CreateIdTokenSignedWithOtherKey(ExpectedIss, ExpectedAud, ExpectedNonce)),
-        Outcome.ExpiredIdToken => Success(idToken: _jwt!.CreateIdToken(
-            ExpectedIss,
-            ExpectedAud,
-            ExpectedNonce,
-            expires: DateTimeOffset.UtcNow.AddMinutes(-10))),
-        _ => Success(idToken: BuildIdToken(ExpectedIss, ExpectedAud, ExpectedNonce)),
-    };
+        if (_nextIdTokenOverride is not null)
+        {
+            string overrideToken = _nextIdTokenOverride;
+            _nextIdTokenOverride = null;
+            return Success(idToken: overrideToken);
+        }
+
+        return ExchangeOutcome switch
+        {
+            Outcome.DeclinedPlan => Success(
+                authorized: false,
+                status: AiOAuthConnectionStatus.IdentityConnectedPlanNotAuthorized,
+                idToken: BuildIdToken(ExpectedIss, ExpectedAud, ExpectedNonce)),
+            Outcome.Ineligible => Success(
+                authorized: false,
+                status: AiOAuthConnectionStatus.AccountNotEligible,
+                idToken: BuildIdToken(ExpectedIss, ExpectedAud, ExpectedNonce)),
+            Outcome.InvalidIssuer => Success(idToken: BuildIdToken("https://wrong-issuer.example", ExpectedAud, ExpectedNonce)),
+            Outcome.InvalidAudience => Success(idToken: BuildIdToken(ExpectedIss, "wrong-audience", ExpectedNonce)),
+            Outcome.MissingIdToken => Success(idToken: null),
+            Outcome.AlgNone => Success(idToken: _jwt!.CreateIdToken(ExpectedIss, ExpectedAud, ExpectedNonce, algorithm: "none")),
+            Outcome.ForgedSignature => Success(idToken: _jwt!.CreateIdTokenSignedWithOtherKey(ExpectedIss, ExpectedAud, ExpectedNonce)),
+            Outcome.ExpiredIdToken => Success(idToken: _jwt!.CreateIdToken(
+                ExpectedIss,
+                ExpectedAud,
+                ExpectedNonce,
+                expires: DateTimeOffset.UtcNow.AddMinutes(-10))),
+            _ => Success(idToken: BuildIdToken(ExpectedIss, ExpectedAud, ExpectedNonce)),
+        };
+    }
 
     private AiOAuthTokenResponse BuildRefreshResponse() => RefreshOutcome switch
     {

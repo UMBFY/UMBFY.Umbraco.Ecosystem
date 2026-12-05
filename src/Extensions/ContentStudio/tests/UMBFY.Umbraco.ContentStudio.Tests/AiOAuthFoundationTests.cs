@@ -1,3 +1,4 @@
+using Microsoft.IdentityModel.Tokens;
 using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.OAuth;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions;
@@ -268,6 +269,50 @@ public sealed class AiOAuthFoundationTests
     }
 
     [Fact]
+    public async Task Complete_IdTokenSignedWithRotatedJwksKey_Succeeds()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        SigningCredentials rotated = ctx.Jwt.AddRotatedSigningKey();
+        ctx.OidcConfiguration.Register(
+            OAuthAiTestContext.MetadataAddress,
+            ctx.Jwt.CreateConfiguration(OAuthAiTestContext.ExpectedIss));
+
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("RotatedKey"), AiTestContext.Actor);
+        string nonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+        token.ExpectedNonce = nonce;
+        token.SetNextIdTokenOverride(ctx.Jwt.CreateIdToken(
+            OAuthAiTestContext.ExpectedIss,
+            OAuthAiTestContext.ClientId,
+            nonce,
+            credentials: rotated));
+
+        AiConnectionView view = await ctx.OAuth.CompleteCallbackAsync(
+            new AiOAuthCompleteRequest("code", begin.State),
+            AiTestContext.Actor);
+        Assert.Equal(nameof(AiOAuthConnectionStatus.Connected), view.OAuthStatus);
+        Assert.False(view.PlanUsageAuthorized);
+    }
+
+    [Fact]
+    public async Task ReplaceCredential_OnOAuthConnection_IsRejected()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("NoSecretReplace"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+        AiConnectionView created = await ctx.OAuth.CompleteCallbackAsync(
+            new AiOAuthCompleteRequest("code", begin.State),
+            AiTestContext.Actor);
+
+        await Assert.ThrowsAsync<AiConnectionValidationException>(() =>
+            ctx.Core.Connections.ReplaceCredentialAsync(
+                created.Id,
+                new AiCredentialWriteRequest { Secret = "sk-should-fail", ExpectedRevision = created.Revision },
+                AiTestContext.Actor));
+    }
+
+    [Fact]
     public async Task Begin_UnregisteredProvider_Rejected()
     {
         var ctx = new OAuthAiTestContext(new FakeAiOAuthTokenClient());
@@ -279,6 +324,48 @@ public sealed class AiOAuthFoundationTests
 
         await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
             ctx.OAuth.BeginAsync(request, AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Begin_UsesServerRegisteredAuthorizationEndpoint_NotClientSupplied()
+    {
+        var ctx = new OAuthAiTestContext(new FakeAiOAuthTokenClient());
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("TrustedEndpoints"), AiTestContext.Actor);
+
+        Assert.StartsWith(OAuthAiTestContext.AuthEndpoint, begin.AuthorizationUrl.AbsoluteUri, StringComparison.Ordinal);
+        AiOAuthTransactionDto txn = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!;
+        Assert.Equal(OAuthAiTestContext.AuthEndpoint, txn.AuthorizationEndpoint);
+        Assert.Equal(OAuthAiTestContext.TokenEndpoint, txn.TokenEndpoint);
+        Assert.Equal(OAuthAiTestContext.ExpectedIss, txn.ExpectedIss);
+        Assert.Equal(OAuthAiTestContext.ClientId, txn.ClientId);
+        Assert.Equal(OAuthAiTestContext.ClientId, txn.ExpectedAud);
+        Assert.Equal(OAuthAiTestContext.RedirectUri, txn.RedirectUri);
+    }
+
+    [Fact]
+    public async Task Begin_UnregisteredRedirectUri_Rejected()
+    {
+        var ctx = new OAuthAiTestContext(new FakeAiOAuthTokenClient());
+        var request = new AiOAuthBeginRequest
+        {
+            ProviderId = FakeAiProvider.Id,
+            RedirectUri = "https://attacker.example/callback",
+        };
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.BeginAsync(request, AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Complete_InvalidAudience_Rejected()
+    {
+        var token = new FakeAiOAuthTokenClient { ExchangeOutcome = FakeAiOAuthTokenClient.Outcome.InvalidAudience };
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("BadAud"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.CompleteCallbackAsync(new AiOAuthCompleteRequest("code", begin.State), AiTestContext.Actor));
     }
 
     [Fact]

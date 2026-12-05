@@ -66,6 +66,16 @@ internal sealed class OAuthJwtTestHelper
         return CreateIdToken(issuer, audience, nonce, credentials: otherCreds);
     }
 
+    /// <summary>Adds a second RSA signing key (simulates JWKS rotation) and returns credentials for it.</summary>
+    public SigningCredentials AddRotatedSigningKey()
+    {
+        RSA rotated = RSA.Create(2048);
+        var key = new RsaSecurityKey(rotated) { KeyId = "rotated-key" };
+        var credentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256);
+        SigningKeys.Add(key);
+        return credentials;
+    }
+
     private static string CreateUnsignedToken(string issuer, string audience, string nonce)
     {
         var header = Base64UrlEncoder.Encode("{\"alg\":\"none\",\"typ\":\"JWT\"}");
