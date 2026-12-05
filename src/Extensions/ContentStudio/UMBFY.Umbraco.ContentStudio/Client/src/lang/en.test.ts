@@ -47,6 +47,8 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("ui/umbfy-content-studio-section-main-views.element.ts"),
       ...termsUsedIn("components/studio/content-studio-studio-overview.element.ts"),
       ...termsUsedIn("components/studio/content-studio-legacy-redirect.element.ts"),
+      ...termsUsedIn("components/studio/content-studio-knowledge-workspace.element.ts"),
+      ...termsUsedIn("components/studio/content-studio-settings-workspace.element.ts"),
     ];
     expect(used.length).toBeGreaterThan(0);
     for (const key of used) {

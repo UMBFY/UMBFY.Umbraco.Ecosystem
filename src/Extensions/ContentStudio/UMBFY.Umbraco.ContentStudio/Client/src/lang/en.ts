@@ -42,6 +42,20 @@ export default {
     studioRecentJobs: "%0% recent jobs",
     studioSetupTitle: "Recommended setup",
     studioSetupComplete: "Core Studio setup looks complete for the current selection.",
+    knowledgeWorkspaceTitle: "Knowledge",
+    knowledgeWorkspaceTagline:
+      "Register and extract knowledge sources for the business profile assigned to the selected website.",
+    knowledgeNeedsProfileTitle: "Assign a business profile first",
+    knowledgeNeedsProfileBody:
+      "Knowledge sources are scoped to the business profile assigned to the current website. Open Business & Brand to create or assign a profile, then return here.",
+    knowledgeOpenBusiness: "Open Business & Brand",
+    settingsWorkspaceTitle: "Settings",
+    settingsAiSection: "AI Connections",
+    settingsMappingsSection: "Semantic Mappings",
+    settingsSecuritySection: "Security and Consent",
+    settingsDiagnosticsSection: "Advanced Diagnostics",
+    settingsSecurityHelp:
+      "Transmission consent and Data Protection key-ring health are managed per AI connection. Open AI Connections to record consent, review destinations, or check whether credentials can be stored.",
     setupChooseWebsiteTitle: "Choose a website",
     setupChooseWebsiteBody:
       "Select an authorized website root in the Studio toolbar. Content Studio lists only websites you can Browse — business profiles are optional enrichment.",
@@ -104,6 +118,11 @@ export default {
     inventoryPrev: "Previous",
     inventoryNext: "Next",
     inventoryClose: "Close",
+    explorerTitle: "Content Explorer",
+    explorerTagline: "Browse inventory for the selected website and language, with provisional health scores when available.",
+    explorerOpenEditor: "Open editor",
+    explorerOpenHealth: "Open Health & SEO",
+    explorerOpenAi: "Open AI Studio",
     schemaDocuments: "Document types",
     schemaElements: "Element types",
     schemaBlocks: "Block Grid / Block List",
@@ -169,6 +188,10 @@ export default {
     healthAssessedAt: "Assessed",
     healthNoScore: "No score",
     healthWorkspaceTitle: "Health & SEO",
+    healthWorkspaceTagline:
+      "Provisional content and SEO readiness for the selected website and language. Scores assess configured content, not search rankings.",
+    healthSeoScore: "SEO score",
+    healthUnavailableScope: "Health assessment is not available for this website and language scope.",
     healthWorkspaceNotice:
       "This reflects the saved content. Unsaved edits are not included; save, then reassess.",
     healthWorkspaceReassess: "Reassess",
