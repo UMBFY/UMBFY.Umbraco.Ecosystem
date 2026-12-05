@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **M3.8 PR A (docs):** Sign in with ChatGPT feasibility under **BYOAI** (customer-owned API key and ChatGPT account;
+  prefer direct install↔provider auth; optional callback broker only if OpenAI requires it). OD-15/OD-16 and draft
+  ADR-0021. No OAuth login UI and no ChatGPT authentication implementation in this entry.
+
 ## 0.3.12
 
 UI polish for AI Studio / proposal review native UUI. Not yet published to NuGet.

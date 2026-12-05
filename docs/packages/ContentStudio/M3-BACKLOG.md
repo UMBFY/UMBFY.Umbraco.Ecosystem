@@ -10,8 +10,11 @@
 > for distribution + credential/egress design; OD-03 Accepted with **OpenAI-first prioritization** (Gemini/Ollama
 > deferred until the OpenAI E2E workflow is validated).
 > **2026-12-04 owner M3 generation architecture approval:** OD-06, OD-07, OD-08, OD-09, OD-10 and OD-13 are
-> **Accepted**. Remaining decision gates: OD-02, OD-11, OD-12. See
+> **Accepted**. Remaining decision gates: OD-02, OD-11, OD-12, **OD-15**, **OD-16**. See
 > [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) and [OWNER-DECISIONS.md](OWNER-DECISIONS.md).
+> **2026-12-05 M3.8 SIWC:** Feasibility assessment in
+> [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md); draft ADR-0021. Operational ChatGPT login **Needs decision**
+> (OpenAI commercial eligibility + OD-15/OD-16).
 
 **Target branch for every item:** `feature/ai-content-automation` (owner decision 2026-11-30; see
 [DELIVERY-PLAN.md](DELIVERY-PLAN.md)). Draft PRs only, reviewer `harikrishna43`; no merge, tag, publish or deploy.
@@ -41,6 +44,7 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 | M3.5 | Proposal review UI | CS-032 (part) | **Implemented** on `feature/content-studio-m3-5-ai-studio-3f00` (0.3.7) | OD-01, OD-08, OD-10 Accepted; OD-11 Proposed (rule-level); #398 |
 | M3.6 | Authorised draft application + revert | CS-032 (part), CS-030 (apply/revert/audit) | **Implemented** on `feature/content-studio-m3-6-apply-revert-3f00` (0.3.8) | OD-01, OD-07, OD-08, OD-10 Accepted; #399 |
 | M3.7 | AI Studio integrated validation | New (release evidence) | **Technical QA in progress / evidence on branch** (0.3.9 recovery fix); formal release **NOT READY** (OD-02/OD-11 + live gaps) | M3.1–M3.6; #400 |
+| M3.8 | Sign in with ChatGPT (official) | New (API key + ChatGPT plan usage) | **Needs decision** — PR A feasibility only | OD-15, OD-16; OpenAI commercial eligibility; ADR-0021 |
 | MA-001 | Marketing Automation foundation | New (separate product) | **Needs decision / not Ready** | OD-12 (and a separate Marketing ADR) |
 
 Suggested order (updated 2026-12-04): M3.2.3 OpenAI shipped → **PR A** validation/fixtures → **OD-06/07/08/09/10/13
@@ -383,6 +387,33 @@ per package** — not a single large provider integration. MA-001 independent (O
 - **Target branch:** `feature/ai-content-automation` (M3.7 work
   `feature/content-studio-m3-7-integrated-validation-3f00`; M3.7B
   `feature/content-studio-local-validation-3f00`).
+
+## M3.8 Sign in with ChatGPT (official commercial path / BYOAI)
+
+- **Status:** **Needs decision** — PR A feasibility docs only. Not Ready for OAuth implementation.
+- **Objective:** **Bring Your Own AI** — eligible customers connect **their own** ChatGPT account (identity + separate
+  plan-usage authorization) or keep using a **customer-owned** API key, and generate validated Content Studio proposals.
+  UMBFY never funds or shares AI subscriptions; prefer direct install↔OpenAI auth; optional callback broker only if
+  OpenAI requires it.
+- **PR split**
+  - **A (this):** [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md), OD-15/OD-16 stubs, draft ADR-0021.
+  - **B:** Reusable OAuth contracts / security foundation (after OD acceptance; unadvertised until C).
+  - **C:** Official ChatGPT auth integration once OpenAI commercial client exists.
+  - **D:** Authorized inference + Settings UI status machine.
+  - **E:** Owner E2E with eligible ChatGPT account (never CI credentials).
+- **Out of scope until gates clear:** Continue with ChatGPT UI; OSS dynamic SIWC registration; shared client secrets in
+  NuGet; browser/Codex credential harvesting; silent API-key ↔ plan-usage fallback; mandatory UMBFY cloud for API-key
+  customers.
+- **Dependencies:** OD-15, OD-16 Accepted; OpenAI commercial eligibility + registered `oaiapp_` client; ADR-0021
+  Accepted when a distribution path is chosen. Builds on OD-03/04/05/08/13/14 and existing OpenAI package.
+- **Architecture refs:** [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md),
+  [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md), [OPENAI-PROVIDER.md](OPENAI-PROVIDER.md),
+  [DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md), [CONSENT-POLICY-v1.md](CONSENT-POLICY-v1.md).
+- **Acceptance (later PRs):** Eligible account connects; plan usage authorized separately; supported capabilities
+  discovered; proposals validate; credentials DP-protected; ownership enforced; API-key path regresses green;
+  Umbraco 17/18 + SQL Server/SQLite covered with fake OAuth/inference servers.
+- **Target branch:** `feature/ai-content-automation` (work branch
+  `feature/content-studio-chatgpt-authentication-3f00`).
 
 ## MA-001 Marketing Automation foundation
 
