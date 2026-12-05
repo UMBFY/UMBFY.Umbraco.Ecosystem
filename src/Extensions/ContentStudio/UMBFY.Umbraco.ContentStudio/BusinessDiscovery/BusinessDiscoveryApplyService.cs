@@ -540,12 +540,15 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             ?? throw new BusinessDiscoveryNotFoundException();
         BusinessDocument business;
         BrandDocument brand;
+        int? persistedOverrideRevision = null;
         if (cultureSpecific)
         {
-            business = await _profileService.GetEffectiveBusinessAsync(profileId, culture, user, cancellationToken)
-                .ConfigureAwait(false);
-            brand = await _profileService.GetEffectiveBrandAsync(profileId, culture, user, cancellationToken)
-                .ConfigureAwait(false);
+            // Localized applies mutate override documents only — verify against the override, not the
+            // effective (inherited) view, so baseline values cannot falsely satisfy reconciliation.
+            BusinessCultureOverrideDto? cultureOverride =
+                await _profiles.GetCultureOverrideAsync(profileId, culture, cancellationToken).ConfigureAwait(false);
+            (business, brand, persistedOverrideRevision) =
+                BusinessDiscoveryCultureOverridePatcher.LoadPartialOverlay(cultureOverride);
         }
         else
         {
@@ -557,13 +560,6 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             await _discovery.ListItemsAsync(proposalId, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<BusinessDiscoveryApplyItemDto> applyItems =
             await _applies.ListItemsAsync(operation.Id, cancellationToken).ConfigureAwait(false);
-        int? persistedOverrideRevision = null;
-        if (cultureSpecific)
-        {
-            BusinessCultureOverrideDto? cultureOverride =
-                await _profiles.GetCultureOverrideAsync(profileId, culture, cancellationToken).ConfigureAwait(false);
-            persistedOverrideRevision = cultureOverride?.Revision;
-        }
 
         VerifyAndAlignReconcileItems(
             operation,
@@ -630,18 +626,19 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
                 ? applyItem.ExpectedValue
                 : proposalItem.ProposedValue ?? string.Empty;
 
-            bool valueMatches = BusinessDiscoveryFieldPathApplier.TryGetCurrentValue(
-                    business,
-                    brand,
-                    applyItem.FieldPath,
-                    out string? current)
-                && string.Equals(Normalize(expected), Normalize(current), StringComparison.Ordinal);
-
+            // Revision advancement is supporting concurrency evidence only — never proof of mutation.
             bool revisionAdvanced = RevisionAdvanced(
                 operation,
                 applyItem.DocumentKind,
                 persistedProfileRevision,
                 persistedOverrideRevision);
+
+            bool mutationApplied = BusinessDiscoveryFieldPathApplier.TryVerifyMutationApplied(
+                business,
+                brand,
+                applyItem.FieldPath,
+                proposalItem.OperationType,
+                expected);
 
             string documentKindOutcome = applyItem.DocumentKind switch
             {
@@ -652,10 +649,14 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
 
             if (applyItem.Outcome == BusinessDiscoveryApplyItemOutcomes.Applied)
             {
-                if (!valueMatches)
+                if (!mutationApplied)
                 {
-                    applyItem.Outcome = BusinessDiscoveryApplyItemOutcomes.Failed;
-                    proposalItem.ItemState = BusinessDiscoveryItemStates.Failed;
+                    applyItem.Outcome = revisionAdvanced
+                        ? BusinessDiscoveryApplyItemOutcomes.Conflict
+                        : BusinessDiscoveryApplyItemOutcomes.Failed;
+                    proposalItem.ItemState = revisionAdvanced
+                        ? BusinessDiscoveryItemStates.Conflict
+                        : BusinessDiscoveryItemStates.Failed;
                 }
                 else
                 {
@@ -664,20 +665,24 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
             }
             else if (applyItem.Outcome == BusinessDiscoveryApplyItemOutcomes.Staged)
             {
-                if (valueMatches || revisionAdvanced)
+                if (mutationApplied)
                 {
                     applyItem.Outcome = BusinessDiscoveryApplyItemOutcomes.Applied;
                     proposalItem.ItemState = BusinessDiscoveryItemStates.Applied;
                 }
-                else if (string.Equals(documentKindOutcome, BusinessDiscoveryApplyDocumentOutcomes.Failed, StringComparison.Ordinal))
+                else if (string.Equals(documentKindOutcome, BusinessDiscoveryApplyDocumentOutcomes.Failed, StringComparison.Ordinal)
+                    && !revisionAdvanced)
                 {
                     applyItem.Outcome = BusinessDiscoveryApplyItemOutcomes.Failed;
                     proposalItem.ItemState = BusinessDiscoveryItemStates.Failed;
                 }
-                else if (!valueMatches)
+                else
                 {
+                    // Mismatch (including unrelated edits that only advanced the revision) stays Conflict/unresolved.
                     applyItem.Outcome = BusinessDiscoveryApplyItemOutcomes.Conflict;
                     proposalItem.ItemState = BusinessDiscoveryItemStates.Conflict;
+                    if (revisionAdvanced)
+                        applyItem.Detail = TruncateDetail("revision-advanced-without-expected-value");
                 }
             }
 
@@ -685,6 +690,9 @@ public sealed class BusinessDiscoveryApplyService : IBusinessDiscoveryApplyServi
         }
     }
 
+    /// <summary>
+    /// Supporting concurrency signal only. Never use alone to mark an item Applied.
+    /// </summary>
     internal static bool RevisionAdvanced(
         BusinessDiscoveryApplyDto operation,
         string documentKind,

@@ -61,6 +61,92 @@ public static class BusinessDiscoveryFieldPathApplier
         return true;
     }
 
+    /// <summary>
+    /// Returns true when the persisted document already reflects the proposed mutation for
+    /// <paramref name="operationType"/>. Collection appends check membership of proposed entries;
+    /// clear-missing requires an empty value; set requires exact value equality.
+    /// </summary>
+    public static bool TryVerifyMutationApplied(
+        BusinessDocument business,
+        BrandDocument brand,
+        string fieldPath,
+        string operationType,
+        string? expectedValue)
+    {
+        if (!BusinessDiscoveryFieldCatalog.TryGet(fieldPath, out BusinessDiscoveryFieldDefinition? def))
+            return false;
+
+        object? current = def.DocumentKind switch
+        {
+            BusinessDiscoveryDocumentKinds.Business => NavigateBusiness(business, fieldPath),
+            BusinessDiscoveryDocumentKinds.Brand => NavigateBrand(brand, fieldPath),
+            _ => null,
+        };
+
+        if (string.Equals(operationType, BusinessDiscoveryOperationTypes.ClearMissing, StringComparison.Ordinal))
+            return IsCleared(current);
+
+        if (string.Equals(operationType, BusinessDiscoveryOperationTypes.Append, StringComparison.Ordinal))
+            return CollectionContainsExpected(current, expectedValue);
+
+        string? serialized = SerializeValue(current);
+        return string.Equals(Normalize(expectedValue), Normalize(serialized), StringComparison.Ordinal);
+    }
+
+    private static bool IsCleared(object? current) =>
+        current switch
+        {
+            null => true,
+            string s => string.IsNullOrWhiteSpace(s),
+            System.Collections.ICollection collection => collection.Count == 0,
+            _ => false,
+        };
+
+    private static bool CollectionContainsExpected(object? current, string? expectedValue)
+    {
+        if (string.IsNullOrWhiteSpace(expectedValue))
+            return true;
+
+        string[] parts = expectedValue.Split(
+            '\n',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return current switch
+        {
+            List<string> strings => parts.All(part => strings.Contains(part, StringComparer.Ordinal)),
+            List<NamedBusinessItem> named => parts.All(part =>
+            {
+                NamedBusinessItem? item = TryParseNamedItem(part);
+                return item is not null
+                    && named.Any(n => string.Equals(n.Name, item.Name, StringComparison.Ordinal));
+            }),
+            List<BusinessClaimItem> claims => parts.All(part =>
+            {
+                string text = part;
+                try
+                {
+                    BusinessClaimItem? parsed = JsonSerializer.Deserialize<BusinessClaimItem>(part);
+                    if (!string.IsNullOrWhiteSpace(parsed?.Text))
+                        text = parsed.Text!;
+                }
+                catch (JsonException)
+                {
+                    // plain line
+                }
+
+                return claims.Any(c => string.Equals(c.Text, text, StringComparison.Ordinal));
+            }),
+            string scalar => parts.All(part =>
+                scalar.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Contains(part, StringComparer.Ordinal)
+                || scalar.Contains(part, StringComparison.Ordinal)),
+            _ => false,
+        };
+    }
+
+    private static string? Normalize(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
     private static object? NavigateBusiness(BusinessDocument doc, string fieldPath) =>
         fieldPath switch
         {
