@@ -47,9 +47,9 @@ describe("fetchContentStudioStatus", () => {
 
 describe("statusErrorKind", () => {
   it("distinguishes access refusals from faults", () => {
-    expect(statusErrorKind(new ContentStudioRequestError(401))).toBe("unauthorized");
-    expect(statusErrorKind(new ContentStudioRequestError(403))).toBe("forbidden");
-    expect(statusErrorKind(new ContentStudioRequestError(500))).toBe("failed");
+    expect(statusErrorKind(new ContentStudioRequestError(401, "/status"))).toBe("unauthorized");
+    expect(statusErrorKind(new ContentStudioRequestError(403, "/status"))).toBe("forbidden");
+    expect(statusErrorKind(new ContentStudioRequestError(500, "/status"))).toBe("failed");
     expect(statusErrorKind(new TypeError("network"))).toBe("failed");
   });
 });

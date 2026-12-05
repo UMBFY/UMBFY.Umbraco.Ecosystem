@@ -18,6 +18,8 @@ export const CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_P
 
 export const CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard.AiProviders`;
 
+export const CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard.BusinessIntelligence`;
+
 const API_ROOT = "/umbraco/management/api/v1/umbfy/content-studio";
 
 /** Management API routes (Content section policy). */
@@ -42,6 +44,10 @@ export const CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS = `${CONTENT_STUDIO_ALIAS_PRE
 export const CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Modal.AiPreflight`;
 export const CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Modal.ProposalReview`;
 export const CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Modal.ApplyConfirm`;
+export const CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Modal.BusinessProfileCreate`;
+
+/** Business & brand intelligence (ViewBusinessProfiles / Manage* policies). */
+export const CONTENT_STUDIO_BUSINESS_PROFILES_PATH = `${API_ROOT}/business-profiles`;
 
 /** Management API routes (Settings section / ManageMappings policy). */
 export const CONTENT_STUDIO_MAPPINGS_PATH = `${API_ROOT}/mappings`;

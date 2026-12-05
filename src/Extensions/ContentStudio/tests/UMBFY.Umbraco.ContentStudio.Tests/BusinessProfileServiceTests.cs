@@ -385,6 +385,49 @@ public sealed class BusinessProfileServiceTests
     }
 
     [Fact]
+    public async Task ListKnowledgeSources_RedactsInaccessibleContentDetails()
+    {
+        (BusinessProfileService service, _, _, _, _, _, FakeKnowledgeContentValidator knowledge) = Create();
+        IUser manager = Manager();
+        Guid contentOnA = Guid.Parse("32345678-1234-1234-1234-1234567890ab");
+        knowledge.Existing.Add(contentOnA);
+        knowledge.ContentToSiteRoot[contentOnA] = SiteA;
+
+        BusinessProfileView profile = await service.CreateAsync(
+            new BusinessProfileCreateRequest { DisplayName = "Redact Co", Status = BusinessProfileStatus.Active },
+            manager);
+
+        KnowledgeSourceView contentSource = await service.RegisterKnowledgeSourceAsync(
+            profile.Id,
+            new KnowledgeSourceWriteRequest
+            {
+                SourceKind = KnowledgeSourceKind.ContentNode,
+                SiteRootKey = SiteA,
+                ContentKey = contentOnA,
+                Culture = "en-US",
+                DisplayLabel = "Homepage copy",
+            },
+            manager);
+
+        IReadOnlyList<KnowledgeSourceView> before = await service.ListKnowledgeSourcesAsync(profile.Id, manager);
+        Assert.Contains(before, s => s.Id == contentSource.Id && s.ContentAccessible && s.ContentKey == contentOnA);
+
+        knowledge.Existing.Remove(contentOnA);
+        IReadOnlyList<KnowledgeSourceView> afterDelete = await service.ListKnowledgeSourcesAsync(profile.Id, manager);
+        KnowledgeSourceView redacted = Assert.Single(afterDelete, s => s.Id == contentSource.Id);
+        Assert.False(redacted.ContentAccessible);
+        Assert.Null(redacted.ContentKey);
+        Assert.Null(redacted.ManualText);
+
+        knowledge.Existing.Add(contentOnA);
+        knowledge.DeniedBrowse.Add(contentOnA);
+        IReadOnlyList<KnowledgeSourceView> afterDeny = await service.ListKnowledgeSourcesAsync(profile.Id, manager);
+        KnowledgeSourceView denied = Assert.Single(afterDeny, s => s.Id == contentSource.Id);
+        Assert.False(denied.ContentAccessible);
+        Assert.Null(denied.ContentKey);
+    }
+
+    [Fact]
     public async Task CultureOperations_EnforceUserLanguagePermissions()
     {
         (BusinessProfileService service, _, _, _, FakeCultureCatalog cultures, _, _) = Create();

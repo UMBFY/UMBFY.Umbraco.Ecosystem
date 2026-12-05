@@ -26,13 +26,43 @@ public sealed class ContentStudioBusinessProfilesController : ManagementApiContr
 {
     private readonly IBusinessProfileService _profiles;
     private readonly IBackOfficeSecurityAccessor _security;
+    private readonly IAuthorizationService _authorization;
 
     public ContentStudioBusinessProfilesController(
         IBusinessProfileService profiles,
-        IBackOfficeSecurityAccessor security)
+        IBackOfficeSecurityAccessor security,
+        IAuthorizationService authorization)
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         _security = security ?? throw new ArgumentNullException(nameof(security));
+        _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
+    }
+
+    [HttpGet("capabilities")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(BusinessProfileCapabilitiesView), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Capabilities(CancellationToken cancellationToken = default)
+    {
+        // Fail closed when the caller identity cannot be established.
+        if (_security.BackOfficeSecurity?.CurrentUser is null)
+            return Unauthorized();
+
+        AuthorizationResult manage = await _authorization
+            .AuthorizeAsync(User, resource: null, ContentStudioAuthorizationPolicies.ManageBusinessProfiles)
+            .ConfigureAwait(false);
+        AuthorizationResult brand = await _authorization
+            .AuthorizeAsync(User, resource: null, ContentStudioAuthorizationPolicies.ManageBrandGuidelines)
+            .ConfigureAwait(false);
+        AuthorizationResult knowledge = await _authorization
+            .AuthorizeAsync(User, resource: null, ContentStudioAuthorizationPolicies.ManageKnowledgeSources)
+            .ConfigureAwait(false);
+
+        return Ok(new BusinessProfileCapabilitiesView
+        {
+            CanManageBusinessProfiles = manage.Succeeded,
+            CanManageBrandGuidelines = brand.Succeeded,
+            CanManageKnowledgeSources = knowledge.Succeeded,
+        });
     }
 
     [HttpGet]

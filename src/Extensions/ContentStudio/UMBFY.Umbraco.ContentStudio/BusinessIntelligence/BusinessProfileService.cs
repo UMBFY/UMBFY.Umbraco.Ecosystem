@@ -670,7 +670,7 @@ public sealed class BusinessProfileService : IBusinessProfileService
                 continue;
             if (!await CanAccessCultureQuietAsync(user, row.Culture, cancellationToken).ConfigureAwait(false))
                 continue;
-            visible.Add(ToKnowledgeView(row));
+            visible.Add(await ToKnowledgeViewForReadAsync(user, row, cancellationToken).ConfigureAwait(false));
         }
 
         return visible;
@@ -1125,5 +1125,62 @@ public sealed class BusinessProfileService : IBusinessProfileService
             Revision = dto.Revision,
             UpdatedUtc = dto.UpdatedUtc,
             UpdatedBy = dto.UpdatedBy,
+            ContentAccessible = true,
+        };
+
+    /// <summary>
+    /// Revalidates content-backed sources before exposing restricted details (PR #411 / M3.9.2).
+    /// Moved, deleted or inaccessible content yields a redacted row managers can still remove.
+    /// </summary>
+    private async Task<KnowledgeSourceView> ToKnowledgeViewForReadAsync(
+        IUser user,
+        KnowledgeSourceDto dto,
+        CancellationToken cancellationToken)
+    {
+        KnowledgeSourceView view = ToKnowledgeView(dto);
+        if (dto.ContentKey == Guid.Empty)
+            return view;
+
+        try
+        {
+            await _knowledgeContent.EnsureContentScopedToSiteAsync(
+                    user,
+                    dto.ContentKey,
+                    dto.SiteRootKey,
+                    dto.Culture,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return view;
+        }
+        catch (BusinessProfileValidationException)
+        {
+            return RedactKnowledgeDetails(view);
+        }
+        catch (BusinessProfileForbiddenException)
+        {
+            return RedactKnowledgeDetails(view);
+        }
+    }
+
+    private static KnowledgeSourceView RedactKnowledgeDetails(KnowledgeSourceView view) =>
+        new()
+        {
+            Id = view.Id,
+            ProfileId = view.ProfileId,
+            SourceKind = view.SourceKind,
+            ContentKey = null,
+            SiteRootKey = view.SiteRootKey,
+            Culture = view.Culture,
+            DisplayLabel = string.IsNullOrWhiteSpace(view.DisplayLabel)
+                ? "(content inaccessible)"
+                : view.DisplayLabel,
+            ManualText = null,
+            SourceRevision = null,
+            ExtractedUtc = view.ExtractedUtc,
+            Status = view.Status,
+            Revision = view.Revision,
+            UpdatedUtc = view.UpdatedUtc,
+            UpdatedBy = view.UpdatedBy,
+            ContentAccessible = false,
         };
 }

@@ -8,11 +8,17 @@ export type ContentStudioRequestErrorKind = "unauthorized" | "forbidden" | "fail
 
 export class ContentStudioRequestError extends Error {
   readonly status: number;
+  /** Raw response body text when available. */
+  readonly body?: string;
+  /** Best-effort human message extracted from the response for validation UI. */
+  readonly validationMessage?: string;
 
-  constructor(status: number, path: string) {
+  constructor(status: number, path: string, body?: string, validationMessage?: string) {
     super(`Content Studio request failed (${status}) for ${path}`);
     this.name = "ContentStudioRequestError";
     this.status = status;
+    this.body = body;
+    this.validationMessage = validationMessage;
   }
 }
 
@@ -23,6 +29,92 @@ export function requestErrorKind(error: unknown): ContentStudioRequestErrorKind 
     if (error.status === 403) return "forbidden";
   }
   return "failed";
+}
+
+/**
+ * Formats a Content Studio / ASP.NET validation response for UI display.
+ * Handles plain text, JSON strings, and ProblemDetails-style payloads.
+ */
+export function formatContentStudioValidationError(
+  error: unknown,
+  fallback = "Request validation failed.",
+): string {
+  if (error instanceof ContentStudioRequestError) {
+    if (error.validationMessage?.trim()) return error.validationMessage.trim();
+    if (error.body?.trim()) {
+      const parsed = parseValidationBody(error.body);
+      if (parsed) return parsed;
+      return error.body.trim();
+    }
+  }
+  if (error instanceof Error && error.message.trim()) return error.message.trim();
+  return fallback;
+}
+
+function parseValidationBody(body: string): string | undefined {
+  const trimmed = body.trim();
+  if (!trimmed) return undefined;
+
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (typeof parsed === "string" && parsed.trim()) return parsed.trim();
+    if (parsed && typeof parsed === "object") {
+      const obj = parsed as Record<string, unknown>;
+      const parts: string[] = [];
+
+      if (typeof obj.title === "string" && obj.title.trim()) parts.push(obj.title.trim());
+      if (typeof obj.detail === "string" && obj.detail.trim()) parts.push(obj.detail.trim());
+      if (typeof obj.message === "string" && obj.message.trim()) parts.push(obj.message.trim());
+
+      if (obj.errors && typeof obj.errors === "object") {
+        for (const [field, value] of Object.entries(obj.errors as Record<string, unknown>)) {
+          if (Array.isArray(value)) {
+            for (const item of value) {
+              if (typeof item === "string" && item.trim()) {
+                parts.push(field === "" ? item.trim() : `${field}: ${item.trim()}`);
+              }
+            }
+          } else if (typeof value === "string" && value.trim()) {
+            parts.push(field === "" ? value.trim() : `${field}: ${value.trim()}`);
+          }
+        }
+      }
+
+      if (parts.length) return [...new Set(parts)].join("\n");
+    }
+  } catch {
+    // Not JSON — treat as plain text below.
+  }
+
+  // Strip surrounding quotes from ASP.NET BadRequest(string) JSON text bodies.
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    try {
+      const unquoted = JSON.parse(trimmed);
+      if (typeof unquoted === "string" && unquoted.trim()) return unquoted.trim();
+    } catch {
+      return trimmed.slice(1, -1).trim() || undefined;
+    }
+  }
+
+  return trimmed;
+}
+
+async function readErrorPayload(response: Response): Promise<{ body?: string; validationMessage?: string }> {
+  try {
+    const body = await response.text();
+    if (!body) return {};
+    return { body, validationMessage: parseValidationBody(body) };
+  } catch {
+    return {};
+  }
+}
+
+async function throwRequestError(response: Response, path: string): Promise<never> {
+  const { body, validationMessage } = await readErrorPayload(response);
+  throw new ContentStudioRequestError(response.status, path, body, validationMessage);
 }
 
 async function authorizedFetch(
@@ -60,7 +152,7 @@ export async function contentStudioGet<T>(
 ): Promise<T> {
   const response = await authorizedFetch(path, "GET", getConfig, signal, undefined, fetchImpl);
   if (!response.ok) {
-    throw new ContentStudioRequestError(response.status, path);
+    await throwRequestError(response, path);
   }
   return (await response.json()) as T;
 }
@@ -75,7 +167,7 @@ export async function contentStudioSendJson<T>(
 ): Promise<T | undefined> {
   const response = await authorizedFetch(path, method, getConfig, signal, body, fetchImpl);
   if (!response.ok) {
-    throw new ContentStudioRequestError(response.status, path);
+    await throwRequestError(response, path);
   }
   if (response.status === 204) {
     return undefined;

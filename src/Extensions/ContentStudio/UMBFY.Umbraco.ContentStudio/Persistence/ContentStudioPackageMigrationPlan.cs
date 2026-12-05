@@ -1,6 +1,8 @@
+using NPoco;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core.Packaging;
 using Umbraco.Cms.Infrastructure.Migrations;
+using Umbraco.Cms.Infrastructure.Persistence;
 
 namespace UMBFY.Umbraco.ContentStudio.Persistence;
 
@@ -168,14 +170,18 @@ public sealed class CreateContentStudioAiOAuthTables : AsyncMigrationBase
     protected override Task MigrateAsync()
     {
         string connections = ContentStudioPersistenceConstants.AiConnectionTableName;
+        // SQLite refuses ADD COLUMN … NOT NULL without a default when the table already has rows.
         if (TableExists(connections) && !ColumnExists(connections, "ownerUserKey"))
-            AddColumn<AiConnectionDto>(connections, "ownerUserKey");
+            AddNotNullColumnSqliteAware(connections, "ownerUserKey", $"TEXT NOT NULL DEFAULT '{Guid.Empty:D}'", () => AddColumn<AiConnectionDto>(connections, "ownerUserKey"));
 
         if (!TableExists(ContentStudioPersistenceConstants.AiOAuthTransactionTableName))
             Create.Table<AiOAuthTransactionDto>().Do();
 
         return Task.CompletedTask;
     }
+
+    private void AddNotNullColumnSqliteAware(string table, string column, string sqliteDefinition, Action sqlServerAdd)
+        => ContentStudioOAuthColumnMigration.AddNotNull(Database, DatabaseType, table, column, sqliteDefinition, sqlServerAdd);
 }
 
 public sealed class ApplyContentStudioAiOAuthSecurity : AsyncMigrationBase
@@ -191,24 +197,27 @@ public sealed class ApplyContentStudioAiOAuthSecurity : AsyncMigrationBase
         if (TableExists(credentials))
         {
             if (!ColumnExists(credentials, "oauthTokenRevision"))
-                AddColumn<AiCredentialDto>(credentials, "oauthTokenRevision");
+                AddNotNullColumnSqliteAware(credentials, "oauthTokenRevision", "INTEGER NOT NULL DEFAULT 0", () => AddColumn<AiCredentialDto>(credentials, "oauthTokenRevision"));
             if (!ColumnExists(credentials, "refreshLeaseExpiresUtc"))
-                AddColumn<AiCredentialDto>(credentials, "refreshLeaseExpiresUtc");
+                AddNotNullColumnSqliteAware(credentials, "refreshLeaseExpiresUtc", "TEXT NOT NULL DEFAULT '0001-01-01 00:00:00'", () => AddColumn<AiCredentialDto>(credentials, "refreshLeaseExpiresUtc"));
             if (!ColumnExists(credentials, "refreshLeaseOwner"))
-                AddColumn<AiCredentialDto>(credentials, "refreshLeaseOwner");
+                AddNotNullColumnSqliteAware(credentials, "refreshLeaseOwner", $"TEXT NOT NULL DEFAULT '{Guid.Empty:D}'", () => AddColumn<AiCredentialDto>(credentials, "refreshLeaseOwner"));
         }
 
         string transactions = ContentStudioPersistenceConstants.AiOAuthTransactionTableName;
         if (TableExists(transactions))
         {
             if (!ColumnExists(transactions, "requireIdToken"))
-                AddColumn<AiOAuthTransactionDto>(transactions, "requireIdToken");
+                AddNotNullColumnSqliteAware(transactions, "requireIdToken", "INTEGER NOT NULL DEFAULT 1", () => AddColumn<AiOAuthTransactionDto>(transactions, "requireIdToken"));
             if (!ColumnExists(transactions, "oidcMetadataAddress"))
-                AddColumn<AiOAuthTransactionDto>(transactions, "oidcMetadataAddress");
+                AddNotNullColumnSqliteAware(transactions, "oidcMetadataAddress", "TEXT NOT NULL DEFAULT ''", () => AddColumn<AiOAuthTransactionDto>(transactions, "oidcMetadataAddress"));
         }
 
         return Task.CompletedTask;
     }
+
+    private void AddNotNullColumnSqliteAware(string table, string column, string sqliteDefinition, Action sqlServerAdd)
+        => ContentStudioOAuthColumnMigration.AddNotNull(Database, DatabaseType, table, column, sqliteDefinition, sqlServerAdd);
 }
 
 public sealed class ApplyContentStudioAiOAuthLifecycle : AsyncMigrationBase
@@ -225,13 +234,41 @@ public sealed class ApplyContentStudioAiOAuthLifecycle : AsyncMigrationBase
             return Task.CompletedTask;
 
         if (!ColumnExists(transactions, "expectedConnectionRevision"))
-            AddColumn<AiOAuthTransactionDto>(transactions, "expectedConnectionRevision");
+            AddNotNullColumnSqliteAware(transactions, "expectedConnectionRevision", "INTEGER NOT NULL DEFAULT 0", () => AddColumn<AiOAuthTransactionDto>(transactions, "expectedConnectionRevision"));
         if (!ColumnExists(transactions, "expectedCredentialRevision"))
-            AddColumn<AiOAuthTransactionDto>(transactions, "expectedCredentialRevision");
+            AddNotNullColumnSqliteAware(transactions, "expectedCredentialRevision", "INTEGER NOT NULL DEFAULT 0", () => AddColumn<AiOAuthTransactionDto>(transactions, "expectedCredentialRevision"));
         if (!ColumnExists(transactions, "expectedOAuthTokenRevision"))
-            AddColumn<AiOAuthTransactionDto>(transactions, "expectedOAuthTokenRevision");
+            AddNotNullColumnSqliteAware(transactions, "expectedOAuthTokenRevision", "INTEGER NOT NULL DEFAULT 0", () => AddColumn<AiOAuthTransactionDto>(transactions, "expectedOAuthTokenRevision"));
 
         return Task.CompletedTask;
+    }
+
+    private void AddNotNullColumnSqliteAware(string table, string column, string sqliteDefinition, Action sqlServerAdd)
+        => ContentStudioOAuthColumnMigration.AddNotNull(Database, DatabaseType, table, column, sqliteDefinition, sqlServerAdd);
+}
+
+/// <summary>
+/// SQLite cannot add a NOT NULL column without a DEFAULT when the target table already has rows.
+/// Package upgrades that widen existing AI connection / OAuth tables must supply defaults on SQLite;
+/// SQL Server continues to use Umbraco's typed <c>AddColumn</c> path.
+/// </summary>
+internal static class ContentStudioOAuthColumnMigration
+{
+    public static void AddNotNull(
+        IUmbracoDatabase database,
+        IDatabaseType databaseType,
+        string table,
+        string column,
+        string sqliteDefinition,
+        Action sqlServerAdd)
+    {
+        if (databaseType == DatabaseType.SQLite)
+        {
+            database.Execute($"ALTER TABLE [{table}] ADD COLUMN [{column}] {sqliteDefinition}");
+            return;
+        }
+
+        sqlServerAdd();
     }
 }
 

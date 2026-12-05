@@ -7,6 +7,8 @@ import {
   CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
+  CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS,
+  CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
@@ -115,6 +117,23 @@ export const manifests: Array<UmbExtensionManifest> = [
     ],
   },
   {
+    type: "dashboard",
+    alias: CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
+    name: "Content Studio Business Intelligence",
+    element: () => import("./components/content-studio-business-intelligence.element.js"),
+    weight: 15,
+    meta: {
+      label: "#contentStudio_biDashboardLabel",
+      pathname: "content-studio-business-intelligence",
+    },
+    conditions: [
+      {
+        alias: "Umb.Condition.SectionAlias",
+        match: CONTENT_SECTION_ALIAS,
+      },
+    ],
+  },
+  {
     type: "modal",
     alias: CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
     name: "Content Studio AI Connection Form Modal",
@@ -143,5 +162,11 @@ export const manifests: Array<UmbExtensionManifest> = [
     alias: CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
     name: "Content Studio Apply Confirm Modal",
     element: () => import("./modals/apply-confirm.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS,
+    name: "Content Studio Business Profile Create Modal",
+    element: () => import("./modals/business-profile-create.modal.element.js"),
   },
 ];
