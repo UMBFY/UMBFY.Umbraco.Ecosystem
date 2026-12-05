@@ -105,8 +105,10 @@ public sealed class PilotFakeAiProvider :
     }
 
     /// <summary>
-    /// Fills every property declared in the schema with safe deterministic strings.
+    /// Fills every property declared in the schema with safe deterministic values.
     /// Schema keys are semantic roles (e.g. seoTitle) or property aliases when present.
+    /// Business Discovery schemas that require a <c>suggestions</c> array receive a minimal
+    /// SourceSupported suggestion (no invented stats).
     /// </summary>
     internal static string BuildDeterministicOutput(string jsonSchema)
     {
@@ -120,6 +122,22 @@ public sealed class PilotFakeAiProvider :
         var output = new JsonObject();
         foreach (JsonProperty property in properties.EnumerateObject())
         {
+            string? schemaType = property.Value.TryGetProperty("type", out JsonElement typeEl)
+                && typeEl.ValueKind == JsonValueKind.String
+                    ? typeEl.GetString()
+                    : null;
+
+            if (schemaType == "array")
+            {
+                // Business Discovery: populate a minimal suggestions array.
+                // Business-aware generation: evidenceItemIds must be an array (empty is valid when
+                // no knowledge item UUIDs are cited by the pilot fake provider).
+                output[property.Name] = property.Name.Equals("suggestions", StringComparison.Ordinal)
+                    ? BuildDiscoverySuggestions()
+                    : new JsonArray();
+                continue;
+            }
+
             int maxLength = 2000;
             if (property.Value.TryGetProperty("maxLength", out JsonElement maxEl)
                 && maxEl.TryGetInt32(out int parsedMax)
@@ -134,6 +152,38 @@ public sealed class PilotFakeAiProvider :
 
         return output.ToJsonString();
     }
+
+    /// <summary>
+    /// Minimal discovery payload for unpaid pilot E2E. Uses catalog field paths only.
+    /// </summary>
+    /// <summary>
+    /// Uses <c>Inferred</c> (not SourceSupported) so unpaid pilots do not invent evidence UUIDs.
+    /// SourceSupported would require real transmitted knowledge ids unavailable to this deterministic stub.
+    /// </summary>
+    internal static JsonArray BuildDiscoverySuggestions() =>
+    [
+        new JsonObject
+        {
+            ["fieldPath"] = "business.company.description",
+            ["operationType"] = "set",
+            ["proposedValue"] =
+                "UMBFY helps teams plan and deliver Umbraco development with clear scope and editorial-ready content. Synthetic pilot description only.",
+            ["evidenceClass"] = "Inferred",
+            ["reason"] = "Pilot fake AI proposes a synthetic description for human review. No invented customers or rankings.",
+            ["knowledgeSourceIds"] = new JsonArray(),
+            ["knowledgeItemIds"] = new JsonArray(),
+        },
+        new JsonObject
+        {
+            ["fieldPath"] = "brand.identity.tagline",
+            ["operationType"] = "set",
+            ["proposedValue"] = "Umbraco packages for teams that ship",
+            ["evidenceClass"] = "Inferred",
+            ["reason"] = "Pilot fake AI proposes an approved synthetic brand tagline for human review.",
+            ["knowledgeSourceIds"] = new JsonArray(),
+            ["knowledgeItemIds"] = new JsonArray(),
+        },
+    ];
 
     private static string ResolveValue(string propertyName, int maxLength)
     {

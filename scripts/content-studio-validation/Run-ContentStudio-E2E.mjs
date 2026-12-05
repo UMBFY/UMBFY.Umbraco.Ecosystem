@@ -32,8 +32,9 @@ const password =
   process.env.Umbraco__CMS__Unattended__UnattendedUserPassword ||
   "Env02_Val!dation_P@ss1";
 
-const SITE_ROOT = "723a2b20-8490-4294-9c9c-0e3176a31814";
-const DOC_KEY = "f2adc8f9-6765-4e02-b398-d6241e1b4d89";
+// Prefer env (from M3.9.6 kit seed). Fall back to legacy pilot keys, then auto-discover after login.
+let SITE_ROOT = process.env.CS_PILOT_SITE_ROOT || "";
+let DOC_KEY = process.env.CS_PILOT_DOC_KEY || "";
 const PROVIDER_ID = "umbfy.contentstudio.ai.pilot-fake";
 const SENTINEL = "http://127.0.0.1:9";
 const BRIEF =
@@ -168,6 +169,41 @@ async function main() {
   const loginShot = await shot("login");
   record("login-capture-bearer", "PASS", { screenshot: loginShot });
 
+  // --- Discover site root + SEO target document when not provided ---
+  if (!SITE_ROOT || !DOC_KEY) {
+    const roots = await api("GET", "/umbraco/management/api/v1/tree/document/root?skip=0&take=20");
+    const rootItems = roots.json?.items || [];
+    const preferred =
+      rootItems.find((i) => /umbfy|pilot/i.test(i.variants?.[0]?.name || "")) || rootItems[0];
+    SITE_ROOT = SITE_ROOT || preferred?.id || "";
+    if (!SITE_ROOT) {
+      record("discover-pilot-content", "FAIL", { note: "no document roots" });
+      await finish(1);
+      return;
+    }
+    async function findNamedChild(parentId, pattern) {
+      const kids = await api(
+        "GET",
+        `/umbraco/management/api/v1/tree/document/children?parentId=${parentId}&skip=0&take=100`,
+      );
+      const items = kids.json?.items || [];
+      return items.find((i) => pattern.test(i.variants?.[0]?.name || "")) || null;
+    }
+    const services = await findNamedChild(SITE_ROOT, /services/i);
+    const development = services
+      ? await findNamedChild(services.id, /development|umbraco/i)
+      : null;
+    DOC_KEY = DOC_KEY || development?.id || services?.id || SITE_ROOT;
+    ids.siteRootKey = SITE_ROOT;
+    ids.docKey = DOC_KEY;
+    record("discover-pilot-content", "PASS", {
+      note: `siteRoot=${SITE_ROOT} doc=${DOC_KEY}`,
+    });
+  } else {
+    ids.siteRootKey = SITE_ROOT;
+    ids.docKey = DOC_KEY;
+  }
+
   // --- Providers ---
   const providers = await api("GET", "/umbraco/management/api/v1/umbfy/content-studio/ai/providers");
   const providerList = providers.json?.providers || providers.json?.Providers || providers.json?.items || [];
@@ -256,10 +292,45 @@ async function main() {
   }
   record("grant-transmission-consent", "PASS", { note: `consentId=${ids.consentId || "existing"}` });
 
-  // --- Mappings ---
+  // --- Mappings (promote Suggested SEO roles to Explicit so they are write-eligible) ---
+  const CONTENT_TYPE = "a1000001-0008-4000-8000-000000000002";
+  async function ensureWriteEligibleRole(role, propertyAlias, propertyTypeKey) {
+    const current = await api(
+      "GET",
+      `/umbraco/management/api/v1/umbfy/content-studio/mappings/effective?contentTypeKey=${CONTENT_TYPE}&siteRootKey=${SITE_ROOT}`,
+    );
+    const items = current.json?.mappings || [];
+    const existing = (Array.isArray(items) ? items : []).find((m) => m.role === role);
+    if (existing?.isWriteEligible) return existing;
+    const body = {
+      siteRootKey: SITE_ROOT,
+      scopeKind: "DocumentType",
+      contentTypeKey: CONTENT_TYPE,
+      contentTypeAlias: "umbfyPage",
+      role,
+      disposition: "Property",
+      propertyAlias: propertyAlias || existing?.propertyAlias,
+      propertyTypeKey: propertyTypeKey || existing?.propertyTypeKey,
+    };
+    let promoted = await api("POST", "/umbraco/management/api/v1/umbfy/content-studio/mappings/promote", body);
+    if (promoted.status !== 201 && promoted.status !== 200) {
+      promoted = await api("POST", "/umbraco/management/api/v1/umbfy/content-studio/mappings", body);
+    }
+    return promoted;
+  }
+  const titlePromote = await ensureWriteEligibleRole(
+    "seoTitle",
+    "metaTitle",
+    "f738629d-c1d0-4294-b4aa-759dcb6fb116",
+  );
+  const descPromote = await ensureWriteEligibleRole(
+    "seoDescription",
+    "metaDescription",
+    "24d0bbef-d6d7-4b3c-bbdf-4146f6280668",
+  );
   const mappings = await api(
     "GET",
-    `/umbraco/management/api/v1/umbfy/content-studio/mappings/effective?contentTypeKey=a1000001-0008-4000-8000-000000000002&siteRootKey=${SITE_ROOT}`,
+    `/umbraco/management/api/v1/umbfy/content-studio/mappings/effective?contentTypeKey=${CONTENT_TYPE}&siteRootKey=${SITE_ROOT}`,
   );
   const mapItems = mappings.json?.mappings || mappings.json?.items || [];
   const seoTitle = (Array.isArray(mapItems) ? mapItems : []).find(
@@ -273,7 +344,7 @@ async function main() {
   const mapShot = await shot("mappings");
   if (!seoTitle || !seoDesc) {
     record("confirm-umbfyPage-mappings", "FAIL", {
-      note: `seoTitle=${!!seoTitle} seoDescription=${!!seoDesc}`,
+      note: `seoTitle=${!!seoTitle} seoDescription=${!!seoDesc} titlePromote=${titlePromote?.status || titlePromote?.isWriteEligible} descPromote=${descPromote?.status || descPromote?.isWriteEligible}`,
       screenshot: mapShot,
     });
     await finish(1);

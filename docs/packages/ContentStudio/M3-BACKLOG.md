@@ -421,7 +421,8 @@ per package** — not a single large provider integration. MA-001 independent (O
 
 ## M3.9 Business & brand intelligence
 
-- **Status:** **M3.9.3 in progress** on `feature/content-studio-m3-9-3-website-knowledge-3f00` (M3.9.1/M3.9.2 landed).
+- **Status:** **M3.9.5 shipped** (`0.3.20`); **M3.9.6 in progress** on
+  `feature/content-studio-m3-9-6-real-ai-pilot-3f00` (unpaid fake-AI pilot + owner kit; Real OpenAI owner-gated).
   OD-17/OD-18 Accepted; OD-19 Proposed.
 - **Objective:** Persist structured business/brand profiles, assign them to website roots, track knowledge provenance,
   and later feed approved context into generation — without Starter Kit coupling, mandatory cloud, or ChatGPT login.
@@ -431,7 +432,7 @@ per package** — not a single large provider integration. MA-001 independent (O
   - **C / M3.9.3:** Deterministic website knowledge extraction.
   - **D / M3.9.4:** AI-assisted discovery + human review.
   - **E / M3.9.5:** Approved context builder + generation integration (**shipped** `0.3.20`).
-  - **F / M3.9.6:** Live OpenAI pilot evidence.
+  - **F / M3.9.6:** Live OpenAI pilot evidence (fake-AI path executable; Real OpenAI NOT RUN until owner BYOK).
 - **Out of scope (all M3.9):** Operational ChatGPT login; new AI providers; vector DB; unapproved crawling; autonomous
   publish; full Block Grid generation; Shared promotion until a second consumer exists.
 - **Dependencies:** OD-17, OD-18; ADR-0022; existing OpenAI API-key path; schema 8 baseline.
