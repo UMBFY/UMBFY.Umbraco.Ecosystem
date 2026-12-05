@@ -18,6 +18,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string ProposalsStep = "content-studio-proposals-v1";
     public const string ApplyRevertStep = "content-studio-apply-revert-v1";
     public const string AiOAuthStep = "content-studio-ai-oauth-v1";
+    public const string AiOAuthSecurityStep = "content-studio-ai-oauth-security-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -32,7 +33,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<CreateContentStudioGenerationJobTables>(GenerationJobsStep)
             .To<CreateContentStudioProposalTables>(ProposalsStep)
             .To<CreateContentStudioApplyRevertTables>(ApplyRevertStep)
-            .To<CreateContentStudioAiOAuthTables>(AiOAuthStep);
+            .To<CreateContentStudioAiOAuthTables>(AiOAuthStep)
+            .To<ApplyContentStudioAiOAuthSecurity>(AiOAuthSecurityStep);
     }
 }
 
@@ -167,6 +169,39 @@ public sealed class CreateContentStudioAiOAuthTables : AsyncMigrationBase
 
         if (!TableExists(ContentStudioPersistenceConstants.AiOAuthTransactionTableName))
             Create.Table<AiOAuthTransactionDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class ApplyContentStudioAiOAuthSecurity : AsyncMigrationBase
+{
+    public ApplyContentStudioAiOAuthSecurity(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string credentials = ContentStudioPersistenceConstants.AiCredentialTableName;
+        if (TableExists(credentials))
+        {
+            if (!ColumnExists(credentials, "oauthTokenRevision"))
+                AddColumn<AiCredentialDto>(credentials, "oauthTokenRevision");
+            if (!ColumnExists(credentials, "refreshLeaseExpiresUtc"))
+                AddColumn<AiCredentialDto>(credentials, "refreshLeaseExpiresUtc");
+            if (!ColumnExists(credentials, "refreshLeaseOwner"))
+                AddColumn<AiCredentialDto>(credentials, "refreshLeaseOwner");
+        }
+
+        string transactions = ContentStudioPersistenceConstants.AiOAuthTransactionTableName;
+        if (TableExists(transactions))
+        {
+            if (!ColumnExists(transactions, "requireIdToken"))
+                AddColumn<AiOAuthTransactionDto>(transactions, "requireIdToken");
+            if (!ColumnExists(transactions, "oidcMetadataAddress"))
+                AddColumn<AiOAuthTransactionDto>(transactions, "oidcMetadataAddress");
+        }
 
         return Task.CompletedTask;
     }

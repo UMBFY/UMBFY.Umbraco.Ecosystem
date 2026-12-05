@@ -114,6 +114,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                     job.ProviderConnectionId,
                     AiOutboundPurpose.ContentTransmission,
                     job.SiteRootKey,
+                    job.RequestedByPrincipalKey == Guid.Empty ? null : job.RequestedByPrincipalKey,
                     cancellationToken)
                 .ConfigureAwait(false);
         }

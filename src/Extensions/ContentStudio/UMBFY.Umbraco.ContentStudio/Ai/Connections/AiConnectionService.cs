@@ -85,6 +85,9 @@ public sealed class AiConnectionService : IAiConnectionService
         var visible = new List<AiConnectionView>(all.Count);
         foreach (AiConnectionView view in all)
         {
+            if (IsPersonalOAuthOwnedByAnother(view, user.Key))
+                continue;
+
             if (view.SiteScopeKey == ContentStudioPersistenceConstants.InstallationWideSentinel
                 || await _access.CanBrowseAsync(user, view.SiteScopeKey, cancellationToken).ConfigureAwait(false))
             {
@@ -95,11 +98,15 @@ public sealed class AiConnectionService : IAiConnectionService
         return visible;
     }
 
-    public async Task<AiConnectionView?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<AiConnectionView?> GetAsync(Guid id, Guid? actingUserKey = null, CancellationToken cancellationToken = default)
     {
         AiConnectionDto? row = await _store.GetConnectionAsync(id, cancellationToken).ConfigureAwait(false);
         if (row is null)
             return null;
+
+        if (actingUserKey is Guid actor)
+            EnsurePersonalOAuthActor(row, actor);
+
         AiKeyRingHealth health = await _keyRing.CheckAsync(cancellationToken).ConfigureAwait(false);
         return await ToViewAsync(row, health, cancellationToken).ConfigureAwait(false);
     }
@@ -162,7 +169,7 @@ public sealed class AiConnectionService : IAiConnectionService
                 cancellationToken)
             .ConfigureAwait(false);
 
-        return (await GetAsync(connection.Id, cancellationToken).ConfigureAwait(false))!;
+        return (await GetAsync(connection.Id, cancellationToken: cancellationToken).ConfigureAwait(false))!;
     }
 
     public async Task<AiConnectionView> UpdateAsync(
@@ -178,6 +185,7 @@ public sealed class AiConnectionService : IAiConnectionService
             throw new AiConnectionValidationException("Credentials are replaced through the credential endpoint only.");
 
         AiConnectionDto existing = await RequireConnectionAsync(id, cancellationToken).ConfigureAwait(false);
+        EnsurePersonalOAuthActor(existing, actorKey);
         if (!string.IsNullOrWhiteSpace(request.ProviderId)
             && !string.Equals(request.ProviderId.Trim(), existing.ProviderId, StringComparison.OrdinalIgnoreCase))
         {
@@ -234,7 +242,7 @@ public sealed class AiConnectionService : IAiConnectionService
         if (!updated)
             throw new AiConnectionConcurrencyException("The connection was changed by another user.");
 
-        return (await GetAsync(id, cancellationToken).ConfigureAwait(false))!;
+        return (await GetAsync(id, cancellationToken: cancellationToken).ConfigureAwait(false))!;
     }
 
     public async Task<AiConnectionView> SetEnabledAsync(
@@ -245,6 +253,7 @@ public sealed class AiConnectionService : IAiConnectionService
         CancellationToken cancellationToken = default)
     {
         AiConnectionDto existing = await RequireConnectionAsync(id, cancellationToken).ConfigureAwait(false);
+        EnsurePersonalOAuthActor(existing, actorKey);
         bool installed = _providers.FindProvider(existing.ProviderId) is not null;
         if (enabled && !installed)
             throw new AiConnectionPolicyException(
@@ -268,7 +277,7 @@ public sealed class AiConnectionService : IAiConnectionService
         if (!updated)
             throw new AiConnectionConcurrencyException("The connection was changed by another user.");
 
-        return (await GetAsync(id, cancellationToken).ConfigureAwait(false))!;
+        return (await GetAsync(id, cancellationToken: cancellationToken).ConfigureAwait(false))!;
     }
 
     public async Task<AiConnectionView> ReplaceCredentialAsync(
@@ -282,7 +291,10 @@ public sealed class AiConnectionService : IAiConnectionService
             throw new AiConnectionValidationException("ExpectedRevision is required.");
 
         AiConnectionDto existing = await RequireConnectionAsync(id, cancellationToken).ConfigureAwait(false);
+        EnsurePersonalOAuthActor(existing, actorKey);
         AiAuthenticationMode mode = ParseStoredMode(existing.AuthenticationMode);
+        if (mode == AiAuthenticationMode.OAuthAuthorizationCodePkce)
+            throw new AiConnectionValidationException("OAuth credentials are managed through the OAuth authorization flow.");
         if (!RequiresStoredSecret(mode))
             throw new AiConnectionValidationException($"Authentication mode '{mode}' does not take a secret.");
 
@@ -309,7 +321,7 @@ public sealed class AiConnectionService : IAiConnectionService
         if (!replaced)
             throw new AiConnectionConcurrencyException("The connection was changed by another user.");
 
-        return (await GetAsync(id, cancellationToken).ConfigureAwait(false))!;
+        return (await GetAsync(id, cancellationToken: cancellationToken).ConfigureAwait(false))!;
     }
 
     public async Task<AiConnectionView> DeleteCredentialAsync(
@@ -319,6 +331,7 @@ public sealed class AiConnectionService : IAiConnectionService
         CancellationToken cancellationToken = default)
     {
         AiConnectionDto existing = await RequireConnectionAsync(id, cancellationToken).ConfigureAwait(false);
+        EnsurePersonalOAuthActor(existing, actorKey);
         DateTime now = DateTime.UtcNow;
         existing.Revision = expectedRevision + 1;
         existing.UpdatedUtc = now;
@@ -337,12 +350,13 @@ public sealed class AiConnectionService : IAiConnectionService
         if (!deleted)
             throw new AiConnectionConcurrencyException("The connection was changed by another user.");
 
-        return (await GetAsync(id, cancellationToken).ConfigureAwait(false))!;
+        return (await GetAsync(id, cancellationToken: cancellationToken).ConfigureAwait(false))!;
     }
 
     public async Task DeleteAsync(Guid id, int expectedRevision, Guid actorKey, CancellationToken cancellationToken = default)
     {
         AiConnectionDto existing = await RequireConnectionAsync(id, cancellationToken).ConfigureAwait(false);
+        EnsurePersonalOAuthActor(existing, actorKey);
         bool deleted = await _store.DeleteConnectionAsync(
                 id,
                 expectedRevision,
@@ -384,9 +398,11 @@ public sealed class AiConnectionService : IAiConnectionService
         Guid id,
         AiOutboundPurpose purpose,
         Guid siteRootKey,
+        Guid? actingUserKey = null,
         CancellationToken cancellationToken = default)
     {
         AiConnectionDto connection = await RequireConnectionAsync(id, cancellationToken).ConfigureAwait(false);
+        EnsurePersonalOAuthActorForOutbound(connection, actingUserKey);
 
         if (_providers.FindProvider(connection.ProviderId) is null)
         {
@@ -468,6 +484,7 @@ public sealed class AiConnectionService : IAiConnectionService
     public async Task<AiConnectionTestResult> TestAsync(Guid id, Guid actorKey, CancellationToken cancellationToken = default)
     {
         AiConnectionDto connection = await RequireConnectionAsync(id, cancellationToken).ConfigureAwait(false);
+        EnsurePersonalOAuthActor(connection, actorKey);
         if (_providers.FindProvider(connection.ProviderId) is not IAiConnectionTester tester)
         {
             throw _providers.FindProvider(connection.ProviderId) is null
@@ -476,7 +493,7 @@ public sealed class AiConnectionService : IAiConnectionService
         }
 
         AiResolvedConnection resolved = await ResolveForOutboundAsync(
-                id, AiOutboundPurpose.ConnectionTest, connection.SiteScopeKey, cancellationToken)
+                id, AiOutboundPurpose.ConnectionTest, connection.SiteScopeKey, actorKey, cancellationToken)
             .ConfigureAwait(false);
 
         bool healthy;
@@ -521,6 +538,7 @@ public sealed class AiConnectionService : IAiConnectionService
     public async Task<AiModelDiscoveryResult> DiscoverModelsAsync(Guid id, Guid actorKey, CancellationToken cancellationToken = default)
     {
         AiConnectionDto connection = await RequireConnectionAsync(id, cancellationToken).ConfigureAwait(false);
+        EnsurePersonalOAuthActor(connection, actorKey);
         if (_providers.FindProvider(connection.ProviderId) is not IAiModelCatalog catalog)
         {
             throw _providers.FindProvider(connection.ProviderId) is null
@@ -529,7 +547,7 @@ public sealed class AiConnectionService : IAiConnectionService
         }
 
         AiResolvedConnection resolved = await ResolveForOutboundAsync(
-                id, AiOutboundPurpose.ModelDiscovery, connection.SiteScopeKey, cancellationToken)
+                id, AiOutboundPurpose.ModelDiscovery, connection.SiteScopeKey, actorKey, cancellationToken)
             .ConfigureAwait(false);
 
         IReadOnlyList<AiModelDescriptor> models = [];
@@ -868,6 +886,37 @@ public sealed class AiConnectionService : IAiConnectionService
     private async Task<AiConnectionDto> RequireConnectionAsync(Guid id, CancellationToken cancellationToken) =>
         await _store.GetConnectionAsync(id, cancellationToken).ConfigureAwait(false)
         ?? throw new AiConnectionNotFoundException("Connection not found.");
+
+    private static bool IsPersonalOAuthOwnedByAnother(AiConnectionView view, Guid actorKey) =>
+        string.Equals(view.AuthenticationMode, nameof(AiAuthenticationMode.OAuthAuthorizationCodePkce), StringComparison.Ordinal)
+        && view.OwnerUserKey != Guid.Empty
+        && view.OwnerUserKey != actorKey;
+
+    private static void EnsurePersonalOAuthActor(AiConnectionDto connection, Guid actorKey)
+    {
+        if (ParseStoredMode(connection.AuthenticationMode) == AiAuthenticationMode.OAuthAuthorizationCodePkce
+            && connection.OwnerUserKey != Guid.Empty
+            && connection.OwnerUserKey != actorKey)
+        {
+            throw new AiOAuthAccessDeniedException("This connection belongs to another user.");
+        }
+    }
+
+    private static void EnsurePersonalOAuthActorForOutbound(AiConnectionDto connection, Guid? actingUserKey)
+    {
+        if (ParseStoredMode(connection.AuthenticationMode) != AiAuthenticationMode.OAuthAuthorizationCodePkce
+            || connection.OwnerUserKey == Guid.Empty)
+        {
+            return;
+        }
+
+        if (actingUserKey is not Guid actor || actor != connection.OwnerUserKey)
+        {
+            throw new AiConnectionPolicyException(
+                PolicyReason.CapabilityMissing,
+                "The OAuth connection is not available without the owning user.");
+        }
+    }
 
     private static string PersistedStatus(AiConnectionDto dto, bool installed, bool hasCredential)
     {

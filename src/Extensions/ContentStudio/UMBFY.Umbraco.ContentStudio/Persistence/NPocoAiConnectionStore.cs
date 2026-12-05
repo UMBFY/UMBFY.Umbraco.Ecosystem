@@ -408,22 +408,71 @@ WHERE id = @3 AND revision = @4 AND activeSlot = @5",
 
     public Task<AiOAuthTransactionDto?> TryConsumeOAuthTransactionAsync(
         string state,
+        Guid ownerUserKey,
+        Guid? siteScopeKey,
         DateTime consumedUtc,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using IScope scope = _scopeProvider.CreateScope();
-        int updated = scope.Database.Execute(
-            $@"UPDATE {OAuthTransactions}
+        string sql = siteScopeKey is Guid site
+            ? $@"UPDATE {OAuthTransactions}
 SET consumedUtc = @0
-WHERE state = @1 AND consumedUtc IS NULL AND expiresUtc > @0",
-            consumedUtc,
-            state);
+WHERE state = @1 AND ownerUserKey = @2 AND siteScopeKey = @3 AND consumedUtc IS NULL AND expiresUtc > @0"
+            : $@"UPDATE {OAuthTransactions}
+SET consumedUtc = @0
+WHERE state = @1 AND ownerUserKey = @2 AND consumedUtc IS NULL AND expiresUtc > @0";
+        int updated = siteScopeKey is Guid scopedSite
+            ? scope.Database.Execute(sql, consumedUtc, state, ownerUserKey, scopedSite)
+            : scope.Database.Execute(sql, consumedUtc, state, ownerUserKey);
         AiOAuthTransactionDto? row = updated == 1
             ? scope.Database.FirstOrDefault<AiOAuthTransactionDto>($"SELECT * FROM {OAuthTransactions} WHERE state = @0", state)
             : null;
         scope.Complete();
         return Task.FromResult(row);
+    }
+
+    public Task<bool> TryClaimOAuthRefreshLeaseAsync(
+        Guid connectionId,
+        int expectedCredentialRevision,
+        int expectedOAuthTokenRevision,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        DateTime leaseUntilUtc,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        DateTime noLease = ContentStudioPersistenceConstants.NoLeaseExpiresUtc;
+        int updated = scope.Database.Execute(
+            $@"UPDATE {Credentials}
+SET refreshLeaseExpiresUtc = @0, refreshLeaseOwner = @1
+WHERE connectionId = @2 AND revision = @3 AND oauthTokenRevision = @4
+AND (refreshLeaseExpiresUtc <= @5 OR refreshLeaseExpiresUtc = @6)",
+            leaseUntilUtc,
+            leaseOwner,
+            connectionId,
+            expectedCredentialRevision,
+            expectedOAuthTokenRevision,
+            nowUtc,
+            noLease);
+        scope.Complete();
+        return Task.FromResult(updated == 1);
+    }
+
+    public Task ClearOAuthRefreshLeaseAsync(Guid connectionId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        scope.Database.Execute(
+            $@"UPDATE {Credentials}
+SET refreshLeaseExpiresUtc = @0, refreshLeaseOwner = @1
+WHERE connectionId = @2",
+            ContentStudioPersistenceConstants.NoLeaseExpiresUtc,
+            Guid.Empty,
+            connectionId);
+        scope.Complete();
+        return Task.CompletedTask;
     }
 
     public Task<int> DeleteExpiredOAuthTransactionsAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)

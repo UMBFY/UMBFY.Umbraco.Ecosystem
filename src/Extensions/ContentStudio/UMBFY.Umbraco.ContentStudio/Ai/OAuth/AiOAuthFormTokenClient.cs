@@ -157,6 +157,6 @@ public sealed class AiOAuthFormTokenClient : IAiOAuthTokenClient
             accountId,
             scopes,
             AiOAuthConnectionStatus.Connected,
-            PlanUsageAuthorized: true);
+            PlanUsageAuthorized: false);
     }
 }

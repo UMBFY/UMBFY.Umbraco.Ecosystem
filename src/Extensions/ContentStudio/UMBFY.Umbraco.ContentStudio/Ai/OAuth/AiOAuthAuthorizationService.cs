@@ -25,6 +25,8 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
     private readonly IAiKeyRingHealthService _keyRing;
     private readonly AiOutboundEndpointValidator _endpoints;
     private readonly IAiOAuthTokenClient _tokenClient;
+    private readonly IAiOidcTokenValidator _idTokenValidator;
+    private readonly AiOAuthRegistrationResolver _registrations;
     private readonly IDataProtectionProvider _dataProtection;
     private readonly IOptionsMonitor<ContentStudioAiOptions> _options;
     private readonly ILogger<AiOAuthAuthorizationService> _logger;
@@ -37,6 +39,8 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         IAiKeyRingHealthService keyRing,
         AiOutboundEndpointValidator endpoints,
         IAiOAuthTokenClient tokenClient,
+        IAiOidcTokenValidator idTokenValidator,
+        AiOAuthRegistrationResolver registrations,
         IDataProtectionProvider dataProtection,
         IOptionsMonitor<ContentStudioAiOptions> options,
         ILogger<AiOAuthAuthorizationService> logger)
@@ -48,6 +52,8 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         _keyRing = keyRing ?? throw new ArgumentNullException(nameof(keyRing));
         _endpoints = endpoints ?? throw new ArgumentNullException(nameof(endpoints));
         _tokenClient = tokenClient ?? throw new ArgumentNullException(nameof(tokenClient));
+        _idTokenValidator = idTokenValidator ?? throw new ArgumentNullException(nameof(idTokenValidator));
+        _registrations = registrations ?? throw new ArgumentNullException(nameof(registrations));
         _dataProtection = dataProtection ?? throw new ArgumentNullException(nameof(dataProtection));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -60,8 +66,10 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         if (actorKey == Guid.Empty)
             throw new AiOAuthAuthorizationException("An authenticated actor is required.");
 
+        AiOAuthRegistrationResolver.ResolvedOAuthProvider resolved = await _registrations
+            .ResolveForBeginAsync(request, cancellationToken)
+            .ConfigureAwait(false);
         AiProviderDescriptor descriptor = RequireOAuthCapableProvider(request.ProviderId);
-        ValidateRedirectUri(request.RedirectUri);
 
         string verifier = AiOAuthPkce.GenerateVerifier();
         string challenge = AiOAuthPkce.ChallengeS256(verifier);
@@ -85,18 +93,20 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
             ConnectionId = request.ConnectionId,
             OwnerUserKey = actorKey,
             SiteScopeKey = request.SiteScopeKey,
-            ClientId = request.ClientId.Trim(),
-            AuthorizationEndpoint = request.AuthorizationEndpoint.Trim(),
-            TokenEndpoint = request.TokenEndpoint.Trim(),
-            ScopesJson = JsonSerializer.Serialize(request.Scopes ?? [], JsonOptions),
+            ClientId = resolved.ClientId,
+            AuthorizationEndpoint = resolved.AuthorizationEndpoint,
+            TokenEndpoint = resolved.TokenEndpoint,
+            ScopesJson = JsonSerializer.Serialize(resolved.Scopes, JsonOptions),
             CreatedUtc = now,
             ExpiresUtc = now.Add(GetTransactionLifetime()),
             CorrelationId = transactionId.ToString("N", CultureInfo.InvariantCulture),
-            ExpectedIss = request.ExpectedIss.Trim(),
-            ExpectedAud = request.ExpectedAud.Trim(),
+            ExpectedIss = resolved.ExpectedIssuer,
+            ExpectedAud = resolved.ClientId,
             DisplayName = request.DisplayName?.Trim() ?? string.Empty,
-            EndpointBaseUrl = request.EndpointBaseUrl?.Trim() ?? string.Empty,
+            EndpointBaseUrl = resolved.EndpointBaseUrl,
             ModelId = request.ModelId?.Trim() ?? string.Empty,
+            RequireIdToken = resolved.RequireIdToken,
+            OidcMetadataAddress = resolved.MetadataAddress,
         };
 
         await _store.InsertOAuthTransactionAsync(transaction, cancellationToken).ConfigureAwait(false);
@@ -106,7 +116,7 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         builder.Append(transaction.AuthorizationEndpoint.Contains('?', StringComparison.Ordinal) ? '&' : '?');
         builder.Append("response_type=code&client_id=").Append(Uri.EscapeDataString(transaction.ClientId));
         builder.Append("&redirect_uri=").Append(Uri.EscapeDataString(transaction.RedirectUri));
-        builder.Append("&scope=").Append(Uri.EscapeDataString(string.Join(' ', request.Scopes ?? [])));
+        builder.Append("&scope=").Append(Uri.EscapeDataString(string.Join(' ', resolved.Scopes)));
         builder.Append("&state=").Append(Uri.EscapeDataString(state));
         builder.Append("&code_challenge=").Append(Uri.EscapeDataString(challenge));
         builder.Append("&code_challenge_method=S256");
@@ -129,7 +139,7 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
 
         DateTime now = DateTime.UtcNow;
         AiOAuthTransactionDto? transaction = await _store
-            .TryConsumeOAuthTransactionAsync(request.State.Trim(), now, cancellationToken)
+            .TryConsumeOAuthTransactionAsync(request.State.Trim(), actorKey, null, now, cancellationToken)
             .ConfigureAwait(false);
         if (transaction is null)
             throw new AiOAuthAuthorizationException("The authorization transaction is invalid, expired or already used.");
@@ -157,19 +167,26 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
             throw new AiOAuthAuthorizationException("The provider could not complete authorization.");
         }
 
+        if (transaction.RequireIdToken && string.IsNullOrWhiteSpace(tokenResponse.IdToken))
+            throw new AiOAuthAuthorizationException("The identity token is missing.");
+
         if (!string.IsNullOrWhiteSpace(tokenResponse.IdToken))
         {
-            AiOAuthIdTokenValidator.Validate(
-                tokenResponse.IdToken,
-                transaction.Nonce,
-                transaction.ExpectedIss,
-                transaction.ExpectedAud);
+            await _idTokenValidator.ValidateIdTokenAsync(
+                    tokenResponse.IdToken,
+                    transaction.OidcMetadataAddress,
+                    transaction.ExpectedIss,
+                    transaction.ExpectedAud,
+                    transaction.Nonce,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
 
         if (tokenResponse.Status == AiOAuthConnectionStatus.AuthorizationDeclined)
             throw new AiOAuthAuthorizationException("The provider declined authorization.");
 
         AiProviderDescriptor descriptor = RequireOAuthCapableProvider(transaction.ProviderId);
+        bool planAuthorized = InferPlanUsageAuthorized(_registrations.FindRegistration(transaction.ProviderId), tokenResponse);
         var material = new AiOAuthCredentialMaterial(
             tokenResponse.AccessToken,
             tokenResponse.RefreshToken,
@@ -177,7 +194,7 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
             tokenResponse.ProviderAccountId,
             tokenResponse.GrantedScopes,
             tokenResponse.Status,
-            tokenResponse.PlanUsageAuthorized,
+            planAuthorized,
             TokenRevision: 1);
 
         if (transaction.ConnectionId is Guid connectionId)
@@ -214,6 +231,25 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
                 .ConfigureAwait(false)
             ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
 
+        DateTime now = DateTime.UtcNow;
+        Guid leaseOwner = Guid.NewGuid();
+        DateTime leaseUntil = now.Add(GetRefreshLeaseDuration());
+        bool leased = await _store.TryClaimOAuthRefreshLeaseAsync(
+                connection.Id,
+                credentialRow.Revision,
+                current.TokenRevision,
+                leaseOwner,
+                now,
+                leaseUntil,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!leased)
+            throw new AiConnectionConcurrencyException("The OAuth credential is being refreshed by another process.");
+
+        credentialRow = await _store.GetCredentialForConnectionAsync(connection.Id, cancellationToken)
+                .ConfigureAwait(false)
+            ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
+
         Dictionary<string, string> settings = ParseSettings(connection.SettingsJson);
         if (!settings.TryGetValue(OAuthSettingKeys.ClientId, out string? clientIdValue) || string.IsNullOrEmpty(clientIdValue))
             throw new AiOAuthAuthorizationException("OAuth client configuration is missing.");
@@ -231,13 +267,18 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            await _store.ClearOAuthRefreshLeaseAsync(connection.Id, cancellationToken).ConfigureAwait(false);
             _logger.LogWarning(ex, "Content Studio OAuth refresh failed for connection {ConnectionId}.", connection.Id);
             throw new AiOAuthAuthorizationException("The provider could not refresh the token.");
         }
 
         if (refreshed.Status == AiOAuthConnectionStatus.UsageLimitReached)
+        {
+            await _store.ClearOAuthRefreshLeaseAsync(connection.Id, cancellationToken).ConfigureAwait(false);
             throw new AiOAuthAuthorizationException("The provider usage limit was reached.");
+        }
 
+        bool planAuthorized = InferPlanUsageAuthorized(_registrations.FindRegistration(connection.ProviderId), refreshed);
         var rotated = new AiOAuthCredentialMaterial(
             refreshed.AccessToken,
             refreshed.RefreshToken ?? current.RefreshToken,
@@ -245,12 +286,18 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
             refreshed.ProviderAccountId,
             refreshed.GrantedScopes.Count > 0 ? refreshed.GrantedScopes : current.GrantedScopes,
             refreshed.Status,
-            refreshed.PlanUsageAuthorized,
+            planAuthorized,
             current.TokenRevision + 1);
 
-        DateTime now = DateTime.UtcNow;
-        return await ReplaceOAuthCredentialAsync(connection, rotated, actorKey, now, cancellationToken, credentialRow.Revision)
-            .ConfigureAwait(false);
+        try
+        {
+            return await ReplaceOAuthCredentialAsync(connection, rotated, actorKey, now, cancellationToken, credentialRow.Revision)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            await _store.ClearOAuthRefreshLeaseAsync(connection.Id, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task<AiConnectionView> DisconnectAsync(Guid connectionId, Guid actorKey, CancellationToken cancellationToken = default)
@@ -296,7 +343,7 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         if (!deleted)
             throw new AiConnectionConcurrencyException("The connection was changed by another user.");
 
-        return (await _connections.GetAsync(connectionId, cancellationToken).ConfigureAwait(false))!;
+        return (await _connections.GetAsync(connectionId, actorKey, cancellationToken).ConfigureAwait(false))!;
     }
 
     private async Task<AiConnectionView> CreateOAuthConnectionAsync(
@@ -310,15 +357,16 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         string displayName = string.IsNullOrWhiteSpace(transaction.DisplayName)
             ? $"{descriptor.DisplayName} OAuth"
             : transaction.DisplayName.Trim();
-        string endpoint = string.IsNullOrWhiteSpace(transaction.EndpointBaseUrl)
-            ? AiTestContext.Endpoint
-            : transaction.EndpointBaseUrl.Trim();
+        string endpoint = transaction.EndpointBaseUrl.Trim();
+        AiOAuthProviderRegistration registration = _registrations.FindRegistration(transaction.ProviderId);
 
         var settings = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             [OAuthSettingKeys.ClientId] = transaction.ClientId,
             [OAuthSettingKeys.TokenEndpoint] = transaction.TokenEndpoint,
         };
+        if (!string.IsNullOrWhiteSpace(registration.RevocationEndpoint))
+            settings[OAuthSettingKeys.RevocationEndpoint] = registration.RevocationEndpoint.Trim();
 
         AiEndpointValidationResult endpointValidation = _endpoints.ValidateEndpoint(endpoint);
         if (!endpointValidation.IsValid)
@@ -362,7 +410,7 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
                 cancellationToken)
             .ConfigureAwait(false);
 
-        return (await _connections.GetAsync(connection.Id, cancellationToken).ConfigureAwait(false))!;
+        return (await _connections.GetAsync(connection.Id, actorKey, cancellationToken).ConfigureAwait(false))!;
     }
 
     private async Task<AiConnectionView> ReplaceOAuthCredentialAsync(
@@ -387,6 +435,9 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
                 cancellationToken)
             .ConfigureAwait(false);
         credential.Revision = credentialRevision + 1;
+        credential.OAuthTokenRevision = material.TokenRevision;
+        credential.RefreshLeaseExpiresUtc = ContentStudioPersistenceConstants.NoLeaseExpiresUtc;
+        credential.RefreshLeaseOwner = Guid.Empty;
 
         connection.Status = PersistedOAuthStatus(material);
         connection.UpdatedUtc = now;
@@ -404,7 +455,7 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         if (!replaced)
             throw new AiConnectionConcurrencyException("The connection was changed by another user.");
 
-        return (await _connections.GetAsync(connection.Id, cancellationToken).ConfigureAwait(false))!;
+        return (await _connections.GetAsync(connection.Id, actorKey, cancellationToken).ConfigureAwait(false))!;
     }
 
     private async Task<AiCredentialDto> ProtectOAuthMaterialAsync(
@@ -438,6 +489,9 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
             RotatedUtc = now,
             RotatedBy = actorKey,
             Revision = 1,
+            OAuthTokenRevision = material.TokenRevision,
+            RefreshLeaseExpiresUtc = ContentStudioPersistenceConstants.NoLeaseExpiresUtc,
+            RefreshLeaseOwner = Guid.Empty,
         };
     }
 
@@ -505,22 +559,13 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         return descriptor;
     }
 
-    private void ValidateRedirectUri(string redirectUri)
+    private static bool InferPlanUsageAuthorized(AiOAuthProviderRegistration registration, AiOAuthTokenResponse tokenResponse) =>
+        registration.SupportsPlanUsageAuthorization && tokenResponse.PlanUsageAuthorized;
+
+    private TimeSpan GetRefreshLeaseDuration()
     {
-        if (!Uri.TryCreate(redirectUri, UriKind.Absolute, out Uri? uri))
-            throw new AiOAuthAuthorizationException("RedirectUri must be absolute.");
-
-        if (string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            return;
-
-        if (_options.CurrentValue.AllowLoopbackOAuthRedirects
-            && string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
-            && uri.Host is "127.0.0.1" or "localhost")
-        {
-            return;
-        }
-
-        throw new AiOAuthAuthorizationException("RedirectUri must use HTTPS.");
+        TimeSpan duration = _options.CurrentValue.OAuthRefreshLeaseDuration;
+        return duration <= TimeSpan.Zero ? TimeSpan.FromMinutes(2) : duration;
     }
 
     private void EnsureFoundationEnabled()
@@ -590,8 +635,4 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         public const string RevocationEndpoint = "oauth.revocationEndpoint";
     }
 
-    private static class AiTestContext
-    {
-        public const string Endpoint = "https://api.provider.example/v1";
-    }
 }

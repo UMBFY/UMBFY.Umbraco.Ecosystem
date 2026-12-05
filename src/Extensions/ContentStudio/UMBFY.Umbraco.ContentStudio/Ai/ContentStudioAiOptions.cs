@@ -55,4 +55,13 @@ public sealed class ContentStudioAiOptions
 
     /// <summary>Lifetime of in-flight OAuth authorization transactions.</summary>
     public TimeSpan OAuthTransactionLifetime { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Deployment-owned OAuth provider registrations (never accepted from browser begin requests).</summary>
+    public AiOAuthProviderRegistration[] OAuthProviders { get; set; } = [];
+
+    /// <summary>Clock skew applied when validating OIDC ID tokens.</summary>
+    public TimeSpan OidcClockSkew { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>OAuth refresh lease duration while a token refresh is in flight.</summary>
+    public TimeSpan OAuthRefreshLeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
 }

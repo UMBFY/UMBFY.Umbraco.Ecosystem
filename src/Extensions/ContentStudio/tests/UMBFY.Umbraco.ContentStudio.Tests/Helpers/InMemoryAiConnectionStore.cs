@@ -400,6 +400,8 @@ internal sealed class InMemoryAiConnectionStore : IAiConnectionStore
 
     public Task<AiOAuthTransactionDto?> TryConsumeOAuthTransactionAsync(
         string state,
+        Guid ownerUserKey,
+        Guid? siteScopeKey,
         DateTime consumedUtc,
         CancellationToken cancellationToken = default)
     {
@@ -407,7 +409,9 @@ internal sealed class InMemoryAiConnectionStore : IAiConnectionStore
         {
             if (!_oauthByState.TryGetValue(state, out AiOAuthTransactionDto? row)
                 || row.ConsumedUtc is not null
-                || row.ExpiresUtc <= consumedUtc)
+                || row.ExpiresUtc <= consumedUtc
+                || row.OwnerUserKey != ownerUserKey
+                || (siteScopeKey is Guid site && row.SiteScopeKey != site))
             {
                 return Task.FromResult<AiOAuthTransactionDto?>(null);
             }
@@ -415,6 +419,51 @@ internal sealed class InMemoryAiConnectionStore : IAiConnectionStore
             row.ConsumedUtc = consumedUtc;
             return Task.FromResult<AiOAuthTransactionDto?>(Clone(row));
         }
+    }
+
+    public Task<bool> TryClaimOAuthRefreshLeaseAsync(
+        Guid connectionId,
+        int expectedCredentialRevision,
+        int expectedOAuthTokenRevision,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        DateTime leaseUntilUtc,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            AiCredentialDto? credential = _credentials.Values.FirstOrDefault(c => c.ConnectionId == connectionId);
+            if (credential is null)
+                return Task.FromResult(false);
+
+            bool leaseFree = credential.RefreshLeaseExpiresUtc <= nowUtc
+                || credential.RefreshLeaseExpiresUtc == ContentStudioPersistenceConstants.NoLeaseExpiresUtc;
+            if (credential.Revision != expectedCredentialRevision
+                || credential.OAuthTokenRevision != expectedOAuthTokenRevision
+                || !leaseFree)
+            {
+                return Task.FromResult(false);
+            }
+
+            credential.RefreshLeaseExpiresUtc = leaseUntilUtc;
+            credential.RefreshLeaseOwner = leaseOwner;
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task ClearOAuthRefreshLeaseAsync(Guid connectionId, CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            AiCredentialDto? credential = _credentials.Values.FirstOrDefault(c => c.ConnectionId == connectionId);
+            if (credential is not null)
+            {
+                credential.RefreshLeaseExpiresUtc = ContentStudioPersistenceConstants.NoLeaseExpiresUtc;
+                credential.RefreshLeaseOwner = Guid.Empty;
+            }
+        }
+
+        return Task.CompletedTask;
     }
 
     public void ForceExpireOAuthTransaction(string state)

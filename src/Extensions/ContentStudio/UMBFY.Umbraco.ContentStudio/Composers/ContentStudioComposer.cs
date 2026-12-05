@@ -65,6 +65,9 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IAiTransmissionConsentService, AiTransmissionConsentService>();
         builder.Services.TryAddSingleton<IAiConnectionService, AiConnectionService>();
         builder.Services.TryAddSingleton<IAiConnectionAuditService, AiConnectionAuditService>();
+        builder.Services.TryAddSingleton<IAiOidcConfigurationManager, AiOidcConfigurationManager>();
+        builder.Services.TryAddSingleton<IAiOidcTokenValidator, AiOidcTokenValidator>();
+        builder.Services.TryAddSingleton<AiOAuthRegistrationResolver>();
         builder.Services.TryAddSingleton<IAiOAuthTokenClient, AiOAuthFormTokenClient>();
         builder.Services.TryAddSingleton<IAiOAuthAuthorizationService, AiOAuthAuthorizationService>();
         builder.Services.AddContentStudioAiEgress();

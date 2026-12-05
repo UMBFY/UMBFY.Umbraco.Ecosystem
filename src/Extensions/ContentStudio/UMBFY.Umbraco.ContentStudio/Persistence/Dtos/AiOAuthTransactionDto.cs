@@ -93,4 +93,11 @@ public sealed class AiOAuthTransactionDto
     [Column("modelId")]
     [Length(255)]
     public string ModelId { get; set; } = string.Empty;
+
+    [Column("requireIdToken")]
+    public bool RequireIdToken { get; set; } = true;
+
+    [Column("oidcMetadataAddress")]
+    [Length(2048)]
+    public string OidcMetadataAddress { get; set; } = string.Empty;
 }

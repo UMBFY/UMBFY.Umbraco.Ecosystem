@@ -51,6 +51,15 @@ public sealed class AiCredentialDto
     [Column("revision")]
     public int Revision { get; set; }
 
+    [Column("oauthTokenRevision")]
+    public int OAuthTokenRevision { get; set; }
+
+    [Column("refreshLeaseExpiresUtc")]
+    public DateTime RefreshLeaseExpiresUtc { get; set; } = Persistence.ContentStudioPersistenceConstants.NoLeaseExpiresUtc;
+
+    [Column("refreshLeaseOwner")]
+    public Guid RefreshLeaseOwner { get; set; }
+
     /// <inheritdoc />
     public override string ToString() =>
         $"AiCredentialDto(Id={Id}, ConnectionId={ConnectionId}, MaterialKind={MaterialKind}, ProtectedPayload=redacted)";

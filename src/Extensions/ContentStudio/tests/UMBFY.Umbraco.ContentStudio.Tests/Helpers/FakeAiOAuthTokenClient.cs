@@ -1,6 +1,3 @@
-using System.Text;
-using System.Text.Json;
-using Microsoft.AspNetCore.WebUtilities;
 using UMBFY.Umbraco.ContentStudio.Ai.OAuth;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 
@@ -14,16 +11,20 @@ internal sealed class FakeAiOAuthTokenClient : IAiOAuthTokenClient
         DeclinedPlan,
         Ineligible,
         InvalidIssuer,
+        MissingIdToken,
         UsageLimitOnRefresh,
+        AlgNone,
+        ForgedSignature,
+        ExpiredIdToken,
     }
 
     public Outcome ExchangeOutcome { get; set; } = Outcome.Success;
 
     public Outcome RefreshOutcome { get; set; } = Outcome.Success;
 
-    public string ExpectedIss { get; set; } = "https://issuer.example";
+    public string ExpectedIss { get; set; } = OAuthAiTestContext.ExpectedIss;
 
-    public string ExpectedAud { get; set; } = "client-test";
+    public string ExpectedAud { get; set; } = OAuthAiTestContext.ClientId;
 
     public string ExpectedNonce { get; set; } = string.Empty;
 
@@ -32,6 +33,10 @@ internal sealed class FakeAiOAuthTokenClient : IAiOAuthTokenClient
     public int RefreshCalls { get; private set; }
 
     public bool RevokeCalled { get; private set; }
+
+    private OAuthJwtTestHelper? _jwt;
+
+    public void ConfigureSigning(OAuthJwtTestHelper jwt) => _jwt = jwt;
 
     public Task<AiOAuthTokenResponse> ExchangeCodeAsync(AiOAuthTokenExchangeRequest request, CancellationToken cancellationToken = default)
     {
@@ -53,9 +58,23 @@ internal sealed class FakeAiOAuthTokenClient : IAiOAuthTokenClient
 
     private AiOAuthTokenResponse BuildExchangeResponse() => ExchangeOutcome switch
     {
-        Outcome.DeclinedPlan => Success(authorized: false, status: AiOAuthConnectionStatus.IdentityConnectedPlanNotAuthorized),
-        Outcome.Ineligible => Success(authorized: false, status: AiOAuthConnectionStatus.AccountNotEligible),
+        Outcome.DeclinedPlan => Success(
+            authorized: false,
+            status: AiOAuthConnectionStatus.IdentityConnectedPlanNotAuthorized,
+            idToken: BuildIdToken(ExpectedIss, ExpectedAud, ExpectedNonce)),
+        Outcome.Ineligible => Success(
+            authorized: false,
+            status: AiOAuthConnectionStatus.AccountNotEligible,
+            idToken: BuildIdToken(ExpectedIss, ExpectedAud, ExpectedNonce)),
         Outcome.InvalidIssuer => Success(idToken: BuildIdToken("https://wrong-issuer.example", ExpectedAud, ExpectedNonce)),
+        Outcome.MissingIdToken => Success(idToken: null),
+        Outcome.AlgNone => Success(idToken: _jwt!.CreateIdToken(ExpectedIss, ExpectedAud, ExpectedNonce, algorithm: "none")),
+        Outcome.ForgedSignature => Success(idToken: _jwt!.CreateIdTokenSignedWithOtherKey(ExpectedIss, ExpectedAud, ExpectedNonce)),
+        Outcome.ExpiredIdToken => Success(idToken: _jwt!.CreateIdToken(
+            ExpectedIss,
+            ExpectedAud,
+            ExpectedNonce,
+            expires: DateTimeOffset.UtcNow.AddMinutes(-10))),
         _ => Success(idToken: BuildIdToken(ExpectedIss, ExpectedAud, ExpectedNonce)),
     };
 
@@ -65,8 +84,8 @@ internal sealed class FakeAiOAuthTokenClient : IAiOAuthTokenClient
         _ => Success(tokenSuffix: "-refreshed", refreshSuffix: "-rotated"),
     };
 
-    private static AiOAuthTokenResponse Success(
-        bool authorized = true,
+    private AiOAuthTokenResponse Success(
+        bool authorized = false,
         AiOAuthConnectionStatus status = AiOAuthConnectionStatus.Connected,
         string tokenSuffix = "",
         string refreshSuffix = "",
@@ -81,16 +100,7 @@ internal sealed class FakeAiOAuthTokenClient : IAiOAuthTokenClient
             status,
             authorized);
 
-    public static string BuildIdToken(string iss, string aud, string nonce)
-    {
-        var payload = new Dictionary<string, object?>
-        {
-            ["iss"] = iss,
-            ["aud"] = aud,
-            ["nonce"] = nonce,
-        };
-        string payloadJson = JsonSerializer.Serialize(payload);
-        string payloadSegment = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(payloadJson));
-        return $"header.{payloadSegment}.sig";
-    }
+    private string BuildIdToken(string iss, string aud, string nonce) =>
+        _jwt?.CreateIdToken(iss, aud, nonce)
+        ?? throw new InvalidOperationException("ConfigureSigning must be called before issuing ID tokens.");
 }

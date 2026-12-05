@@ -7,9 +7,9 @@ public static class ContentStudioPersistenceConstants
     /// consent, connection audit and key-ring canary tables (M3.2.2); <c>3</c> = generation job, job audit and usage
     /// tables (M3.3); <c>4</c> = proposal and proposal-item tables plus job brief column (M3.4);
     /// <c>5</c> = apply/revert operation and item tables (M3.6); <c>6</c> = AI OAuth transaction table and
-    /// connection <c>ownerUserKey</c> (M3.8B).
+    /// connection <c>ownerUserKey</c> (M3.8B); <c>7</c> = OAuth refresh lease columns and OIDC transaction metadata.
     /// </summary>
-    public const string SchemaVersion = "6";
+    public const string SchemaVersion = "7";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";

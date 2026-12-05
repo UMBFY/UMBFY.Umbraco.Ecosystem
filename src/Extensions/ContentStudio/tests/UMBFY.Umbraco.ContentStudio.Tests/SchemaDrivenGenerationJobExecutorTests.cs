@@ -341,7 +341,7 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
             Task.FromResult<IReadOnlyList<AiConnectionView>>([]);
         public Task<IReadOnlyList<AiConnectionView>> ListAuthorizedAsync(IUser user, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<AiConnectionView>>([]);
-        public Task<AiConnectionView?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        public Task<AiConnectionView?> GetAsync(Guid id, Guid? actingUserKey = null, CancellationToken cancellationToken = default) =>
             Task.FromResult<AiConnectionView?>(null);
         public Task<AiConnectionView> CreateAsync(AiConnectionWriteRequest request, Guid actorKey, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
@@ -357,7 +357,12 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
             Task.CompletedTask;
         public Task<int> ReconcileProviderAvailabilityAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(0);
-        public Task<AiResolvedConnection> ResolveForOutboundAsync(Guid id, AiOutboundPurpose purpose, Guid siteRootKey, CancellationToken cancellationToken = default) =>
+        public Task<AiResolvedConnection> ResolveForOutboundAsync(
+            Guid id,
+            AiOutboundPurpose purpose,
+            Guid siteRootKey,
+            Guid? actingUserKey = null,
+            CancellationToken cancellationToken = default) =>
             Task.FromResult(new AiResolvedConnection(
                 id.ToString("N"),
                 FakeStructuredProvider.Id,

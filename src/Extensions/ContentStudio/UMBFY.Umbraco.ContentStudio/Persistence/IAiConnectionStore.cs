@@ -128,7 +128,27 @@ public interface IAiConnectionStore
     /// Marks <paramref name="state"/> consumed when still pending and not expired. Returns the row after consume, or
     /// <c>null</c> when absent, expired or already consumed.
     /// </summary>
-    Task<AiOAuthTransactionDto?> TryConsumeOAuthTransactionAsync(string state, DateTime consumedUtc, CancellationToken cancellationToken = default);
+    Task<AiOAuthTransactionDto?> TryConsumeOAuthTransactionAsync(
+        string state,
+        Guid ownerUserKey,
+        Guid? siteScopeKey,
+        DateTime consumedUtc,
+        CancellationToken cancellationToken = default);
 
     Task<int> DeleteExpiredOAuthTransactionsAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Claims an OAuth refresh lease when the credential revision and OAuth token revision match and no active lease is held.
+    /// </summary>
+    Task<bool> TryClaimOAuthRefreshLeaseAsync(
+        Guid connectionId,
+        int expectedCredentialRevision,
+        int expectedOAuthTokenRevision,
+        Guid leaseOwner,
+        DateTime nowUtc,
+        DateTime leaseUntilUtc,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Clears the OAuth refresh lease after a successful or failed refresh attempt.</summary>
+    Task ClearOAuthRefreshLeaseAsync(Guid connectionId, CancellationToken cancellationToken = default);
 }

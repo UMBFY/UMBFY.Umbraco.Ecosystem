@@ -30,7 +30,7 @@ public sealed class AiOAuthFoundationTests
         Assert.Equal(nameof(AiAuthenticationMode.OAuthAuthorizationCodePkce), view.AuthenticationMode);
         Assert.Equal(AiTestContext.Actor, view.OwnerUserKey);
         Assert.Equal(nameof(AiOAuthConnectionStatus.Connected), view.OAuthStatus);
-        Assert.True(view.PlanUsageAuthorized);
+        Assert.False(view.PlanUsageAuthorized);
         Assert.Equal(1, token.ExchangeCalls);
     }
 
@@ -212,7 +212,154 @@ public sealed class AiOAuthFoundationTests
         await ctx.GrantConsentAsync(created.Id, Guid.Empty);
 
         await Assert.ThrowsAsync<AiConnectionPolicyException>(() =>
-            ctx.Core.Connections.ResolveForOutboundAsync(created.Id, AiOutboundPurpose.ContentTransmission, Guid.Empty));
+            ctx.Core.Connections.ResolveForOutboundAsync(
+                created.Id,
+                AiOutboundPurpose.ContentTransmission,
+                Guid.Empty,
+                AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Complete_ForgedIdToken_Rejected()
+    {
+        var token = new FakeAiOAuthTokenClient { ExchangeOutcome = FakeAiOAuthTokenClient.Outcome.ForgedSignature };
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("Forged"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.CompleteCallbackAsync(new AiOAuthCompleteRequest("code", begin.State), AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Complete_AlgNoneIdToken_Rejected()
+    {
+        var token = new FakeAiOAuthTokenClient { ExchangeOutcome = FakeAiOAuthTokenClient.Outcome.AlgNone };
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("AlgNone"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.CompleteCallbackAsync(new AiOAuthCompleteRequest("code", begin.State), AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Complete_ExpiredIdToken_Rejected()
+    {
+        var token = new FakeAiOAuthTokenClient { ExchangeOutcome = FakeAiOAuthTokenClient.Outcome.ExpiredIdToken };
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("ExpiredJwt"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.CompleteCallbackAsync(new AiOAuthCompleteRequest("code", begin.State), AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Complete_MissingIdTokenWhenRequired_Rejected()
+    {
+        var token = new FakeAiOAuthTokenClient { ExchangeOutcome = FakeAiOAuthTokenClient.Outcome.MissingIdToken };
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("MissingId"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.CompleteCallbackAsync(new AiOAuthCompleteRequest("code", begin.State), AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Begin_UnregisteredProvider_Rejected()
+    {
+        var ctx = new OAuthAiTestContext(new FakeAiOAuthTokenClient());
+        var request = new AiOAuthBeginRequest
+        {
+            ProviderId = "unknown-provider",
+            RedirectUri = OAuthAiTestContext.RedirectUri,
+        };
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.BeginAsync(request, AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Refresh_ParallelClaims_OnlyOneSucceeds()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("Parallel"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+        AiConnectionView created = await ctx.OAuth.CompleteCallbackAsync(
+            new AiOAuthCompleteRequest("code", begin.State),
+            AiTestContext.Actor);
+
+        async Task<bool> TryRefreshAsync()
+        {
+            try
+            {
+                await ctx.OAuth.RefreshAsync(
+                    new AiOAuthRefreshRequest { ConnectionId = created.Id, ExpectedTokenRevision = 1 },
+                    AiTestContext.Actor);
+                return true;
+            }
+            catch (AiConnectionConcurrencyException)
+            {
+                return false;
+            }
+        }
+
+        bool[] outcomes = await Task.WhenAll(TryRefreshAsync(), TryRefreshAsync());
+        Assert.Equal(1, outcomes.Count(success => success));
+        Assert.Equal(1, token.RefreshCalls);
+    }
+
+    [Fact]
+    public async Task Complete_CrossUserConsume_LeavesTransactionForOwner()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("CrossConsume"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+
+        await Assert.ThrowsAsync<AiOAuthAuthorizationException>(() =>
+            ctx.OAuth.CompleteCallbackAsync(new AiOAuthCompleteRequest("code", begin.State), OtherActor));
+
+        AiOAuthTransactionDto? stillPending = await ctx.Store.GetOAuthTransactionByStateAsync(begin.State);
+        Assert.NotNull(stillPending);
+        Assert.Null(stillPending!.ConsumedUtc);
+
+        AiConnectionView view = await ctx.OAuth.CompleteCallbackAsync(
+            new AiOAuthCompleteRequest("code", begin.State),
+            AiTestContext.Actor);
+        Assert.Equal(AiTestContext.Actor, view.OwnerUserKey);
+    }
+
+    [Fact]
+    public async Task DeleteExpiredOAuthTransactions_RemovesOnlyExpired()
+    {
+        var ctx = new OAuthAiTestContext(new FakeAiOAuthTokenClient());
+        AiOAuthBeginResult expired = await ctx.OAuth.BeginAsync(ctx.BeginRequest("ExpiredRow"), AiTestContext.Actor);
+        AiOAuthBeginResult active = await ctx.OAuth.BeginAsync(ctx.BeginRequest("ActiveRow"), AiTestContext.Actor);
+        ctx.Store.ForceExpireOAuthTransaction(expired.State);
+
+        int removed = await ctx.Store.DeleteExpiredOAuthTransactionsAsync(DateTime.UtcNow);
+        Assert.Equal(1, removed);
+        Assert.Null(await ctx.Store.GetOAuthTransactionByStateAsync(expired.State));
+        Assert.NotNull(await ctx.Store.GetOAuthTransactionByStateAsync(active.State));
+    }
+
+    [Fact]
+    public async Task CrossUser_GetConnection_Denied()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("GetDenied"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+        AiConnectionView created = await ctx.OAuth.CompleteCallbackAsync(
+            new AiOAuthCompleteRequest("code", begin.State),
+            AiTestContext.Actor);
+
+        await Assert.ThrowsAsync<AiOAuthAccessDeniedException>(() =>
+            ctx.Core.Connections.GetAsync(created.Id, OtherActor));
     }
 
     [Fact]
