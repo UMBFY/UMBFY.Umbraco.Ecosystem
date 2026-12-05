@@ -1,5 +1,10 @@
 export const CONTENT_STUDIO_ALIAS_PREFIX = "Umbfy.ContentStudio";
 
+/** Dedicated backoffice section (M3.10.1). Must match ContentStudioConstants.SectionAlias. */
+export const CONTENT_STUDIO_SECTION_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Section`;
+
+export const CONTENT_STUDIO_SECTION_PATH = "/section/content-studio";
+
 export const CONTENT_STUDIO_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard`;
 
 export const CONTENT_STUDIO_LOCALIZATION_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Localization.En`;
@@ -19,6 +24,103 @@ export const CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_P
 export const CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard.AiProviders`;
 
 export const CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard.BusinessIntelligence`;
+
+/** Studio section views (grouped navigation). */
+export const CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Overview`;
+export const CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.AiWorkspace`;
+export const CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.ContentExplorer`;
+export const CONTENT_STUDIO_VIEW_HEALTH_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Health`;
+export const CONTENT_STUDIO_VIEW_BUSINESS_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.BusinessBrand`;
+export const CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Knowledge`;
+export const CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Proposals`;
+export const CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Activity`;
+export const CONTENT_STUDIO_VIEW_SETTINGS_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Settings`;
+
+export type ContentStudioNavGroup = "workspace" | "intelligence" | "management";
+
+export type ContentStudioNavItem = {
+  alias: string;
+  pathname: string;
+  labelKey: string;
+  icon: string;
+  group: ContentStudioNavGroup;
+};
+
+/** Ordered Studio destinations. Keep in sync with manifests.ts sectionViews. */
+export const CONTENT_STUDIO_NAV_ITEMS: readonly ContentStudioNavItem[] = [
+  {
+    alias: CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS,
+    pathname: "overview",
+    labelKey: "contentStudio_navOverview",
+    icon: "icon-home",
+    group: "workspace",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS,
+    pathname: "ai-workspace",
+    labelKey: "contentStudio_navAiWorkspace",
+    icon: "icon-wand",
+    group: "workspace",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS,
+    pathname: "content-explorer",
+    labelKey: "contentStudio_navContentExplorer",
+    icon: "icon-document",
+    group: "workspace",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_HEALTH_ALIAS,
+    pathname: "health",
+    labelKey: "contentStudio_navHealth",
+    icon: "icon-checkbox",
+    group: "workspace",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
+    pathname: "business-brand",
+    labelKey: "contentStudio_navBusinessBrand",
+    icon: "icon-company",
+    group: "intelligence",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
+    pathname: "knowledge",
+    labelKey: "contentStudio_navKnowledge",
+    icon: "icon-books",
+    group: "intelligence",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS,
+    pathname: "proposals",
+    labelKey: "contentStudio_navProposals",
+    icon: "icon-ordered-list",
+    group: "management",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS,
+    pathname: "activity",
+    labelKey: "contentStudio_navActivity",
+    icon: "icon-activity",
+    group: "management",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
+    pathname: "settings",
+    labelKey: "contentStudio_navSettings",
+    icon: "icon-settings",
+    group: "management",
+  },
+] as const;
+
+export const CONTENT_STUDIO_NAV_GROUP_LABELS: Record<ContentStudioNavGroup, string> = {
+  workspace: "contentStudio_navGroupWorkspace",
+  intelligence: "contentStudio_navGroupIntelligence",
+  management: "contentStudio_navGroupManagement",
+};
+
+export const CONTENT_STUDIO_STORAGE_SITE_KEY = "umbfy.contentStudio.studio.siteRootKey";
+export const CONTENT_STUDIO_STORAGE_CULTURE_KEY = "umbfy.contentStudio.studio.culture";
 
 const API_ROOT = "/umbraco/management/api/v1/umbfy/content-studio";
 

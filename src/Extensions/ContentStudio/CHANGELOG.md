@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.3.21
+
+- **M3.10.1 Unified Studio foundation:** Dedicated top-level Content Studio backoffice section with grouped
+  sidebar navigation (Workspace / Intelligence / Management), shared Studio context (authorized website + culture,
+  AI readiness, business profile assignment, capabilities), consolidated Overview using real API responses, and a
+  migration bridge that redirects legacy Content/Settings dashboards into Studio routes. Document workspace Health &
+  SEO / AI Studio views remain. No new backend engines, schema migrations, Umbraco.AI, or M4 features.
+- Package **0.3.21**; schema remains **13**.
+
 ### 0.3.20
 
 - **Draft apply culture coerce:** `UmbracoContentStudioDraftWriter` clears property cultures and supplies the
