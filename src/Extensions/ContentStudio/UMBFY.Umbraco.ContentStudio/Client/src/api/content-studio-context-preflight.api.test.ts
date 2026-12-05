@@ -48,4 +48,46 @@ describe("context intelligence preflight api", () => {
     expect(view.dataTransmissionCategories).toContain("business-knowledge-text");
     expect(view.warnings?.length).toBe(1);
   });
+
+  it("surfaces excluded sources separately from transmitted knowledge for stale UX", async () => {
+    const excluded = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0002";
+    const transmitted = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbb0002";
+    const body = {
+      businessContextAvailable: true,
+      businessContextRequested: true,
+      siteRootKey: "cccccccc-cccc-cccc-cccc-cccccccc0001",
+      culture: "en-US",
+      brandGuidelinesIncluded: false,
+      selectedKnowledge: [{ sourceId: excluded, itemId: transmitted, semanticRole: "pageHeading", contentFingerprint: "fp" }],
+      transmittedKnowledge: [{ sourceId: excluded, itemId: transmitted, semanticRole: "pageHeading", contentFingerprint: "fp" }],
+      availableKnowledge: [],
+      excludedSources: [{ id: excluded, reason: "culture-mismatch" }],
+      generationObjective: "improve-existing",
+      dataTransmissionCategories: ["mapped-text-fields"],
+      consentRecorded: true,
+      consentIncludesBusinessKnowledge: true,
+      requiresConsentAcknowledgement: false,
+      estimatedContextChars: 0,
+      estimatedTokens: 0,
+      warnings: ["knowledge-stale"],
+      blockers: [],
+    };
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
+    const view = await postContextPreflight(
+      async () => ({ token: async () => "t" }),
+      {
+        siteRootKey: body.siteRootKey,
+        contentKey: "dddddddd-dddd-dddd-dddd-dddddddddd01",
+        culture: "en-US",
+        providerConnectionId: "eeeeeeee-eeee-eeee-eeee-eeeeeeee0001",
+        includeBusinessContext: true,
+        excludedKnowledgeSourceIds: [excluded],
+      },
+      undefined,
+      fetchImpl as unknown as typeof fetch,
+    );
+    expect(view.excludedSources[0]?.reason).toBe("culture-mismatch");
+    expect(view.warnings).toContain("knowledge-stale");
+    expect(view.transmittedKnowledge?.[0]?.itemId).toBe(transmitted);
+  });
 });

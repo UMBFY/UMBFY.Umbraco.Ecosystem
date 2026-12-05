@@ -119,4 +119,28 @@ describe("content-studio-jobs.api", () => {
     expect(isCancellableJobState("Running", false)).toBe(true);
     expect(isCancellableJobState("Running", true)).toBe(false);
   });
+
+  it("submits business-aware payload with exclusions and objective", async () => {
+    const excluded = "ffffffff-ffff-ffff-ffff-ffffffff0001";
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      const request = JSON.parse(String(init?.body));
+      expect(request.includeBusinessContext).toBe(true);
+      expect(request.generationObjective).toBe("improve-headings");
+      expect(request.excludedKnowledgeSourceIds).toEqual([excluded]);
+      return new Response(JSON.stringify(job), { status: 201 });
+    });
+    await submitGenerationJob(
+      async () => ({ token: async () => "t" }),
+      {
+        siteRootKey: job.siteRootKey,
+        contentKey: job.contentKey,
+        providerConnectionId: job.providerConnectionId,
+        includeBusinessContext: true,
+        generationObjective: "improve-headings",
+        excludedKnowledgeSourceIds: [excluded],
+      },
+      undefined,
+      fetchImpl as unknown as typeof fetch,
+    );
+  });
 });
