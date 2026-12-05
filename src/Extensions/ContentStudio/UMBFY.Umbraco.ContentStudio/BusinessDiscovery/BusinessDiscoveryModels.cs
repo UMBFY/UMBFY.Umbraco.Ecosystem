@@ -116,6 +116,8 @@ public sealed class BusinessDiscoveryApplyRequest
 {
     public int ExpectedRevision { get; set; }
     public int ExpectedProfileRevision { get; set; }
+    public int? ExpectedCultureOverrideRevision { get; set; }
+    public string? IdempotencyKey { get; set; }
 }
 
 public class BusinessDiscoveryException : Exception

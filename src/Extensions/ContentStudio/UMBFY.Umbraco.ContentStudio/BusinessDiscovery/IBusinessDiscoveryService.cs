@@ -58,4 +58,11 @@ public interface IBusinessDiscoveryService
         BusinessDiscoveryApplyRequest request,
         IUser user,
         CancellationToken cancellationToken = default);
+
+    Task<BusinessDiscoveryProposalView> ReconcileApplyAsync(
+        Guid profileId,
+        Guid proposalId,
+        int expectedProposalRevision,
+        IUser user,
+        CancellationToken cancellationToken = default);
 }

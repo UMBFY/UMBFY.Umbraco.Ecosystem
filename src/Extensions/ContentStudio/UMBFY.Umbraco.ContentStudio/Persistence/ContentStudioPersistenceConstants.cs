@@ -11,9 +11,10 @@ public static class ContentStudioPersistenceConstants
     /// <c>8</c> = OAuth reauthorization fencing revisions on transactions; <c>9</c> = business profile, site
     /// assignment, culture override, business audit and knowledge-source tables (M3.9.1);
     /// <c>10</c> = knowledge items, knowledge extraction jobs, and knowledge-source extraction columns (M3.9.3);
-    /// <c>11</c> = business discovery proposals/items and generation job context column (M3.9.4).
+    /// <c>11</c> = business discovery proposals/items and generation job context column (M3.9.4);
+    /// <c>12</c> = durable business discovery apply operations and items (M3.9.4 apply consistency).
     /// </summary>
-    public const string SchemaVersion = "11";
+    public const string SchemaVersion = "12";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";
@@ -45,6 +46,8 @@ public static class ContentStudioPersistenceConstants
     public const string KnowledgeExtractionJobTableName = "umbfyContentStudioKnowledgeExtractionJob";
     public const string BizDiscoveryProposalTableName = "umbfyContentStudioBizDiscoveryProposal";
     public const string BizDiscoveryItemTableName = "umbfyContentStudioBizDiscoveryItem";
+    public const string BizDiscoveryApplyTableName = "umbfyContentStudioBizDiscoveryApply";
+    public const string BizDiscoveryApplyItemTableName = "umbfyContentStudioBizDiscoveryApplyItem";
 
     /// <summary>Maximum discovery suggestion rows per proposal.</summary>
     public const int MaxBusinessDiscoveryItems = 64;

@@ -46,6 +46,8 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         typeof(KnowledgeExtractionJobDto),
         typeof(BusinessDiscoveryProposalDto),
         typeof(BusinessDiscoveryItemDto),
+        typeof(BusinessDiscoveryApplyDto),
+        typeof(BusinessDiscoveryApplyItemDto),
     ];
 
     private readonly SqliteConnection _connection;
@@ -96,6 +98,8 @@ public sealed class ContentStudioSqliteSchemaTests : IDisposable
         Assert.Contains(ContentStudioPersistenceConstants.KnowledgeExtractionJobTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.BizDiscoveryProposalTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.BizDiscoveryItemTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.BizDiscoveryApplyTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName, tables);
 
         string[] indexes = Query("SELECT name FROM sqlite_master WHERE type = 'index'");
         Assert.Contains("IX_umbfyCSAiConnection_name", indexes);

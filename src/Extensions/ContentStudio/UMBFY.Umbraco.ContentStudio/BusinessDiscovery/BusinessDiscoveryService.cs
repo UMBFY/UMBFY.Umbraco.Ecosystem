@@ -441,6 +441,14 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
         CancellationToken cancellationToken = default) =>
         _apply.ApplyAcceptedAsync(profileId, proposalId, request, user, cancellationToken);
 
+    public Task<BusinessDiscoveryProposalView> ReconcileApplyAsync(
+        Guid profileId,
+        Guid proposalId,
+        int expectedProposalRevision,
+        IUser user,
+        CancellationToken cancellationToken = default) =>
+        _apply.ReconcileApplyAsync(profileId, proposalId, expectedProposalRevision, user, cancellationToken);
+
     private async Task<BusinessDiscoveryPreflightResult> BuildPreflightAsync(
         Guid profileId,
         BusinessDiscoveryPreflightRequest request,

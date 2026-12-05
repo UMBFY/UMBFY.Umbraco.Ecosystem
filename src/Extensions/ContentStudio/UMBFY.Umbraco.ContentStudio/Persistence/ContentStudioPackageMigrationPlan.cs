@@ -26,6 +26,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string BusinessIntelligenceStep = "content-studio-business-intelligence-v1";
     public const string KnowledgeExtractionStep = "content-studio-knowledge-extraction-v1";
     public const string BusinessDiscoveryStep = "content-studio-business-discovery-v1";
+    public const string BusinessDiscoveryApplyStep = "content-studio-business-discovery-apply-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -45,7 +46,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<ApplyContentStudioAiOAuthLifecycle>(AiOAuthLifecycleStep)
             .To<CreateContentStudioBusinessIntelligenceTables>(BusinessIntelligenceStep)
             .To<CreateContentStudioKnowledgeExtractionTables>(KnowledgeExtractionStep)
-            .To<CreateContentStudioBusinessDiscoveryTables>(BusinessDiscoveryStep);
+            .To<CreateContentStudioBusinessDiscoveryTables>(BusinessDiscoveryStep)
+            .To<CreateContentStudioBusinessDiscoveryApplyTables>(BusinessDiscoveryApplyStep);
     }
 }
 
@@ -364,6 +366,25 @@ public sealed class CreateContentStudioBusinessDiscoveryTables : AsyncMigrationB
 
         if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryItemTableName))
             Create.Table<BusinessDiscoveryItemDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateContentStudioBusinessDiscoveryApplyTables : AsyncMigrationBase
+{
+    public CreateContentStudioBusinessDiscoveryApplyTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryApplyTableName))
+            Create.Table<BusinessDiscoveryApplyDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName))
+            Create.Table<BusinessDiscoveryApplyItemDto>().Do();
 
         return Task.CompletedTask;
     }

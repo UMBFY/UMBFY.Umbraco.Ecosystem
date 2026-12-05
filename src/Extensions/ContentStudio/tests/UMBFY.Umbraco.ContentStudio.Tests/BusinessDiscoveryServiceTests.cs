@@ -87,6 +87,7 @@ public sealed class BusinessDiscoveryServiceTests
         FakeWebsiteRootValidator? websiteRoots = null)
     {
         var discovery = new InMemoryBusinessDiscoveryProposalStore(jobs);
+        var applies = new InMemoryBusinessDiscoveryApplyStore(discovery, jobs);
         var ai = new AiTestContext();
         access ??= new FakeAccessService();
         var cultures = new FakeCultureCatalog();
@@ -110,6 +111,7 @@ public sealed class BusinessDiscoveryServiceTests
         var apply = new BusinessDiscoveryApplyService(
             profiles,
             discovery,
+            applies,
             jobs,
             knowledge,
             access,

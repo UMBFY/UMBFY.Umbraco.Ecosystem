@@ -15,6 +15,7 @@ public sealed class BusinessDiscoveryApplyServiceTests
         var profiles = new InMemoryBusinessProfileStore();
         var jobs = new InMemoryGenerationJobStore();
         var discovery = new InMemoryBusinessDiscoveryProposalStore(jobs);
+        var applies = new InMemoryBusinessDiscoveryApplyStore(discovery, jobs);
         var access = new FakeAccessService { SettingsSection = true };
 
         Guid profileId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaa0001");
@@ -78,6 +79,7 @@ public sealed class BusinessDiscoveryApplyServiceTests
         var apply = new BusinessDiscoveryApplyService(
             profiles,
             discovery,
+            applies,
             jobs,
             knowledge,
             access,

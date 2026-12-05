@@ -128,6 +128,8 @@ export interface BusinessDiscoveryDecisionRequest {
 export interface BusinessDiscoveryApplyRequest {
   expectedRevision: number;
   expectedProfileRevision: number;
+  expectedCultureOverrideRevision?: number | null;
+  idempotencyKey?: string | null;
 }
 
 export interface BusinessDiscoveryProposalQuery {
@@ -157,7 +159,10 @@ function appendQuery(path: string, params: Record<string, string | number | unde
 }
 
 export function isReviewableDiscoveryProposalState(state: string): boolean {
-  return state === "ReadyForReview" || state === "PartiallyAccepted";
+  return (
+    state !== "Applying" &&
+    (state === "ReadyForReview" || state === "PartiallyAccepted" || state === "PartiallyApplied")
+  );
 }
 
 export function isPendingDiscoverySuggestion(suggestion: Pick<BusinessDiscoverySuggestionView, "reviewStatus">): boolean {
@@ -305,6 +310,24 @@ export function applyAcceptedBusinessDiscovery(
     "POST",
     getConfig,
     request,
+    signal,
+    fetchImpl,
+  ) as Promise<BusinessDiscoveryProposalView>;
+}
+
+export function reconcileBusinessDiscoveryApply(
+  profileId: string,
+  proposalId: string,
+  expectedRevision: number,
+  getConfig: GetConfig,
+  signal?: AbortSignal,
+  fetchImpl?: typeof fetch,
+): Promise<BusinessDiscoveryProposalView> {
+  return contentStudioSendJson(
+    appendQuery(discoveryPath(profileId, `/proposals/${proposalId}/reconcile`), { expectedRevision }),
+    "POST",
+    getConfig,
+    undefined,
     signal,
     fetchImpl,
   ) as Promise<BusinessDiscoveryProposalView>;

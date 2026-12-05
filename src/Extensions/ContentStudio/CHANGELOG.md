@@ -15,6 +15,8 @@
   (`content-studio-business-discovery-v1`). BI **AI Discovery** tab with focused Lit components under
   `Client/src/components/discovery/` (scopes, knowledge, connection, preflight/consent, progress, review, apply).
   Capabilities expose `canRunBusinessDiscovery` / `canReviewBusinessSuggestions` (fail-closed). Package `0.3.17`.
+
+- **Business discovery apply consistency** (schema `12` / `0.3.18`): durable `umbfyContentStudioBizDiscoveryApply` operations with per-document outcomes, proposal `Applying` fence, culture partial overrides, reconciliation endpoint, and executor knowledge-freshness guards before provider retry and proposal persist.
   No M3.9.5 context builder; no Umbraco.AI; OD-19 remains Proposed.
 - **M3.9.3:** Deterministic website knowledge extraction — permission-aware plain-text extraction from registered
   content knowledge sources into `KnowledgeItem` rows (ShortText / LongText / RichText / MultiUrlPicker / BlockGrid /

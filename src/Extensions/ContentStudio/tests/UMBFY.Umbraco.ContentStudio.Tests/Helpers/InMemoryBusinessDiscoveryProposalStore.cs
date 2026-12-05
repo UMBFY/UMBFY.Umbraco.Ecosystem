@@ -10,6 +10,9 @@ internal sealed class InMemoryBusinessDiscoveryProposalStore : IBusinessDiscover
     private readonly Dictionary<Guid, BusinessDiscoveryProposalDto> _proposals = [];
     private readonly List<BusinessDiscoveryItemDto> _items = [];
     private readonly InMemoryGenerationJobStore _jobs;
+    internal Func<BusinessDiscoveryApplyDto, bool>? InsertApplyOnBegin { get; set; }
+    internal Func<Guid, int, string, IReadOnlyList<BusinessDiscoveryItemDto>, GenerationJobAuditDto, bool>?
+        CompleteApplyBookkeepingHandler { get; set; }
 
     public InMemoryBusinessDiscoveryProposalStore(InMemoryGenerationJobStore jobs)
     {
@@ -132,6 +135,75 @@ internal sealed class InMemoryBusinessDiscoveryProposalStore : IBusinessDiscover
             existing.Revision++;
             existing.UpdatedUtc = DateTime.UtcNow;
             _proposals[proposalId] = Clone(existing);
+            _jobs.InsertAuditSync(audit);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> TryBeginApplyAsync(
+        Guid proposalId,
+        int expectedRevision,
+        Guid applyOwnerKey,
+        BusinessDiscoveryApplyDto? applyStub,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            if (!_proposals.TryGetValue(proposalId, out BusinessDiscoveryProposalDto? existing))
+                return Task.FromResult(false);
+            if (existing.Revision != expectedRevision)
+                return Task.FromResult(false);
+            if (!BusinessDiscoveryProposalStates.CanBeginApply(existing.State))
+                return Task.FromResult(false);
+
+            existing.State = BusinessDiscoveryProposalStates.Applying;
+            existing.Revision++;
+            existing.UpdatedUtc = DateTime.UtcNow;
+            _proposals[proposalId] = Clone(existing);
+
+            if (applyStub is not null)
+            {
+                applyStub.PrincipalKey = applyOwnerKey;
+                if (InsertApplyOnBegin is null || !InsertApplyOnBegin(applyStub))
+                    return Task.FromResult(false);
+            }
+
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> TryCompleteApplyBookkeepingAsync(
+        Guid proposalId,
+        int expectedRevision,
+        string newState,
+        IReadOnlyList<BusinessDiscoveryItemDto> items,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default)
+    {
+        if (CompleteApplyBookkeepingHandler is not null)
+            return Task.FromResult(CompleteApplyBookkeepingHandler(proposalId, expectedRevision, newState, items, audit));
+
+        lock (_gate)
+        {
+            if (!_proposals.TryGetValue(proposalId, out BusinessDiscoveryProposalDto? existing))
+                return Task.FromResult(false);
+            if (existing.Revision != expectedRevision)
+                return Task.FromResult(false);
+            if (!string.Equals(existing.State, BusinessDiscoveryProposalStates.Applying, StringComparison.Ordinal))
+                return Task.FromResult(false);
+
+            existing.State = newState;
+            existing.Revision++;
+            existing.UpdatedUtc = DateTime.UtcNow;
+            _proposals[proposalId] = Clone(existing);
+
+            foreach (BusinessDiscoveryItemDto item in items)
+            {
+                int index = _items.FindIndex(i => i.Id == item.Id && i.ProposalId == proposalId);
+                if (index >= 0)
+                    _items[index] = Clone(item);
+            }
+
             _jobs.InsertAuditSync(audit);
             return Task.FromResult(true);
         }

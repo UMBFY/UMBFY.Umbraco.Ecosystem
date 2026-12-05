@@ -147,6 +147,19 @@ public sealed class ContentStudioBusinessDiscoveryController : ManagementApiCont
             Ok(await _discovery.ApplyAcceptedAsync(profileId, id, request, user, cancellationToken)
                 .ConfigureAwait(false)));
 
+    [HttpPost("{profileId:guid}/discovery/proposals/{id:guid}/reconcile")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ReviewBusinessSuggestions)]
+    [ProducesResponseType(typeof(BusinessDiscoveryProposalView), StatusCodes.Status200OK)]
+    public Task<IActionResult> ReconcileApply(
+        Guid profileId,
+        Guid id,
+        [FromQuery] int expectedRevision,
+        CancellationToken cancellationToken = default) =>
+        Execute(async user =>
+            Ok(await _discovery.ReconcileApplyAsync(profileId, id, expectedRevision, user, cancellationToken)
+                .ConfigureAwait(false)));
+
     private Task<IActionResult> Execute(Func<IUser, Task<IActionResult>> action)
     {
         IUser? user = _security.BackOfficeSecurity?.CurrentUser;

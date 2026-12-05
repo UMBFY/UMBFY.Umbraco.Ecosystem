@@ -122,6 +122,9 @@ public sealed class BusinessDiscoveryJobExecutor
             if (authFailure is not null)
                 return Fail(GenerationJobFailureKinds.BlockedByPolicy, BusinessDiscoveryFailureCodes.UserMessage(authFailure));
 
+            if (!await BusinessDiscoveryFreshness.IsFreshAsync(context, _profiles, _knowledge, cancellationToken).ConfigureAwait(false))
+                return Fail(GenerationJobFailureKinds.BlockedByPolicy, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+
             AiResolvedConnection connection;
             try
             {
@@ -195,6 +198,9 @@ public sealed class BusinessDiscoveryJobExecutor
                 .ConfigureAwait(false);
             if (authFailure is not null)
                 return Fail(GenerationJobFailureKinds.BlockedByPolicy, BusinessDiscoveryFailureCodes.UserMessage(authFailure));
+
+            if (!await BusinessDiscoveryFreshness.IsFreshAsync(context, _profiles, _knowledge, cancellationToken).ConfigureAwait(false))
+                return Fail(GenerationJobFailureKinds.BlockedByPolicy, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
 
             DateTime now = DateTime.UtcNow;
             Guid proposalId = Guid.NewGuid();

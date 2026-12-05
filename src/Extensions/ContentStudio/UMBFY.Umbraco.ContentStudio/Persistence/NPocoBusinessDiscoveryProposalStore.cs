@@ -166,7 +166,114 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
             proposalId,
             expectedRevision,
             BusinessDiscoveryProposalStates.ReadyForReview,
-            BusinessDiscoveryProposalStates.PartiallyAccepted);
+            BusinessDiscoveryProposalStates.PartiallyAccepted,
+            BusinessDiscoveryProposalStates.PartiallyApplied);
+
+        if (affected != 1)
+        {
+            scope.Complete();
+            return Task.FromResult(false);
+        }
+
+        foreach (BusinessDiscoveryItemDto item in items)
+        {
+            scope.Database.Execute(
+                $"""
+                 UPDATE {Items}
+                 SET itemState = @0, reviewStatus = @1, decision = @2, decidedBy = @3, decidedUtc = @4,
+                     proposedValue = @5
+                 WHERE id = @6 AND proposalId = @7
+                 """,
+                item.ItemState,
+                item.ReviewStatus,
+                item.Decision ?? string.Empty,
+                item.DecidedBy,
+                (object?)item.DecidedUtc ?? DBNull.Value,
+                (object?)item.ProposedValue ?? DBNull.Value,
+                item.Id,
+                proposalId);
+        }
+
+        scope.Database.Insert(audit);
+        scope.Complete();
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> TryBeginApplyAsync(
+        Guid proposalId,
+        int expectedRevision,
+        Guid applyOwnerKey,
+        BusinessDiscoveryApplyDto? applyStub,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        DateTime now = DateTime.UtcNow;
+        using IScope scope = _scopeProvider.CreateScope();
+        int affected = scope.Database.Execute(
+            $"""
+             UPDATE {Proposals}
+             SET state = @0, revision = revision + 1, updatedUtc = @1
+             WHERE id = @2 AND revision = @3
+               AND state IN (@4, @5, @6)
+             """,
+            BusinessDiscoveryProposalStates.Applying,
+            now,
+            proposalId,
+            expectedRevision,
+            BusinessDiscoveryProposalStates.ReadyForReview,
+            BusinessDiscoveryProposalStates.PartiallyAccepted,
+            BusinessDiscoveryProposalStates.PartiallyApplied);
+
+        if (affected != 1)
+        {
+            scope.Complete();
+            return Task.FromResult(false);
+        }
+
+        if (applyStub is not null)
+        {
+            applyStub.PrincipalKey = applyOwnerKey;
+            try
+            {
+                scope.Database.Insert(applyStub);
+            }
+            catch (Exception)
+            {
+                scope.Complete();
+                return Task.FromResult(false);
+            }
+        }
+
+        scope.Complete();
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> TryCompleteApplyBookkeepingAsync(
+        Guid proposalId,
+        int expectedRevision,
+        string newState,
+        IReadOnlyList<BusinessDiscoveryItemDto> items,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentException.ThrowIfNullOrWhiteSpace(newState);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        DateTime now = DateTime.UtcNow;
+        using IScope scope = _scopeProvider.CreateScope();
+        int affected = scope.Database.Execute(
+            $"""
+             UPDATE {Proposals}
+             SET state = @0, revision = revision + 1, updatedUtc = @1
+             WHERE id = @2 AND revision = @3 AND state = @4
+             """,
+            newState.Trim(),
+            now,
+            proposalId,
+            expectedRevision,
+            BusinessDiscoveryProposalStates.Applying);
 
         if (affected != 1)
         {

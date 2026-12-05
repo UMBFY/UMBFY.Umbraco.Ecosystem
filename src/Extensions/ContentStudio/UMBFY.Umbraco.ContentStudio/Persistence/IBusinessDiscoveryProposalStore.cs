@@ -32,6 +32,21 @@ public interface IBusinessDiscoveryProposalStore
         GenerationJobAuditDto audit,
         CancellationToken cancellationToken = default);
 
+    Task<bool> TryBeginApplyAsync(
+        Guid proposalId,
+        int expectedRevision,
+        Guid applyOwnerKey,
+        BusinessDiscoveryApplyDto? applyStub,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> TryCompleteApplyBookkeepingAsync(
+        Guid proposalId,
+        int expectedRevision,
+        string newState,
+        IReadOnlyList<BusinessDiscoveryItemDto> items,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default);
+
     Task<bool> TryMarkStaleAsync(
         Guid proposalId,
         int expectedRevision,

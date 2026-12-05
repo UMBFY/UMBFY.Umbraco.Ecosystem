@@ -127,6 +127,7 @@ public sealed class ContentStudioComposer : IComposer
         // AI-assisted business discovery (M3.9.4): separate proposal tables + generation jobs with jobContextJson.
         builder.Services.TryAddSingleton<BusinessDiscoveryAuthorizationGuard>();
         builder.Services.TryAddSingleton<IBusinessDiscoveryProposalStore, NPocoBusinessDiscoveryProposalStore>();
+        builder.Services.TryAddSingleton<IBusinessDiscoveryApplyStore, NPocoBusinessDiscoveryApplyStore>();
         builder.Services.TryAddSingleton<IBusinessDiscoveryApplyService, BusinessDiscoveryApplyService>();
         builder.Services.TryAddSingleton<IBusinessDiscoveryService, BusinessDiscoveryService>();
     }
