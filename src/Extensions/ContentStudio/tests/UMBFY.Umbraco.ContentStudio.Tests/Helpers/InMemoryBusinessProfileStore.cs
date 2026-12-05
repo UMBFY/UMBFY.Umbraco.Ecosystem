@@ -87,6 +87,7 @@ internal sealed class InMemoryBusinessProfileStore : IBusinessProfileStore
     public Task UpsertAssignmentAsync(
         BusinessSiteAssignmentDto dto,
         BusinessSiteAssignmentDto? previousForSite,
+        int? expectedPreviousRevision,
         BusinessAuditDto audit,
         CancellationToken cancellationToken = default)
     {
@@ -95,8 +96,10 @@ internal sealed class InMemoryBusinessProfileStore : IBusinessProfileStore
         cancellationToken.ThrowIfCancellationRequested();
         if (previousForSite is not null)
         {
+            if (expectedPreviousRevision is null)
+                throw new InvalidOperationException("Expected previous assignment revision is required.");
             if (!_assignments.TryGetValue(previousForSite.Id, out BusinessSiteAssignmentDto? current)
-                || current.Revision != previousForSite.Revision)
+                || current.Revision != expectedPreviousRevision.Value)
             {
                 throw new InvalidOperationException("Concurrent site assignment change.");
             }
@@ -108,6 +111,47 @@ internal sealed class InMemoryBusinessProfileStore : IBusinessProfileStore
             throw new InvalidOperationException("Duplicate assignment id.");
         _audit.Add(Clone(audit)!);
         return Task.CompletedTask;
+    }
+
+    public Task<BusinessSiteAssignmentDto?> GetAssignmentAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _assignments.TryGetValue(id, out BusinessSiteAssignmentDto? dto);
+        return Task.FromResult(Clone(dto));
+    }
+
+    public Task<bool> ArchiveProfileClearingAssignmentsAsync(
+        BusinessProfileDto dto,
+        int expectedRevision,
+        IReadOnlyList<BusinessSiteAssignmentDto> assignments,
+        BusinessAuditDto profileAudit,
+        IReadOnlyList<BusinessAuditDto> assignmentAudits,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        ArgumentNullException.ThrowIfNull(assignments);
+        ArgumentNullException.ThrowIfNull(profileAudit);
+        ArgumentNullException.ThrowIfNull(assignmentAudits);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_profiles.TryGetValue(dto.Id, out BusinessProfileDto? existing) || existing.Revision != expectedRevision)
+            return Task.FromResult(false);
+
+        foreach (BusinessSiteAssignmentDto assignment in assignments)
+        {
+            if (!_assignments.TryGetValue(assignment.Id, out BusinessSiteAssignmentDto? current)
+                || current.Revision != assignment.Revision)
+            {
+                throw new InvalidOperationException("Concurrent site assignment change during archive.");
+            }
+        }
+
+        _profiles[dto.Id] = Clone(dto)!;
+        foreach (BusinessSiteAssignmentDto assignment in assignments)
+            _assignments.TryRemove(assignment.Id, out _);
+        _audit.Add(Clone(profileAudit)!);
+        foreach (BusinessAuditDto audit in assignmentAudits)
+            _audit.Add(Clone(audit)!);
+        return Task.FromResult(true);
     }
 
     public Task<bool> DeleteAssignmentAsync(

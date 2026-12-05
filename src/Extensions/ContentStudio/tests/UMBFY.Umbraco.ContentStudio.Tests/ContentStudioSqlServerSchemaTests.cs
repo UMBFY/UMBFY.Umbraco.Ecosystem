@@ -37,6 +37,11 @@ public sealed class ContentStudioSqlServerSchemaTests : IAsyncLifetime
         typeof(ProposalItemDto),
         typeof(ApplyOperationDto),
         typeof(ApplyItemDto),
+        typeof(BusinessProfileDto),
+        typeof(BusinessSiteAssignmentDto),
+        typeof(BusinessCultureOverrideDto),
+        typeof(BusinessAuditDto),
+        typeof(KnowledgeSourceDto),
     ];
 
     private SqlConnection? _connection;
@@ -113,6 +118,11 @@ DROP DATABASE [{_databaseName}];";
         Assert.Contains(ContentStudioPersistenceConstants.JobTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.JobAuditTableName, tables);
         Assert.Contains(ContentStudioPersistenceConstants.UsageTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.BusinessProfileTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.BusinessSiteAssignmentTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.BusinessCultureOverrideTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.BusinessAuditTableName, tables);
+        Assert.Contains(ContentStudioPersistenceConstants.KnowledgeSourceTableName, tables);
     }
 
     [Fact]

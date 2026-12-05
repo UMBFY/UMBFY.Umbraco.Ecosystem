@@ -12,15 +12,16 @@ using Umbraco.Cms.Core.Security;
 namespace UMBFY.Umbraco.ContentStudio.Api;
 
 /// <summary>
-/// Business / brand intelligence management (M3.9.1). Mutates package tables only — never content.
-/// Class-level <see cref="ContentStudioAuthorizationPolicies.ManageBusinessProfiles"/>; brand and knowledge actions
-/// add their own named policies. Site-scoped operations also require native Browse on the website root.
+/// Business / brand intelligence API (M3.9.1). Mutates package tables only — never content.
+/// Class-level <see cref="ContentStudioAuthorizationPolicies.ViewBusinessProfiles"/> for reads;
+/// mutations add ManageBusinessProfiles / ManageBrandGuidelines / ManageKnowledgeSources (Settings section).
+/// Site-scoped operations also require native Browse on the website root. Knowledge listing requires Settings.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [VersionedApiBackOfficeRoute("umbfy/content-studio/business-profiles")]
 [ApiExplorerSettings(GroupName = ContentStudioConstants.ApiGroupName)]
-[Authorize(Policy = ContentStudioAuthorizationPolicies.ManageBusinessProfiles)]
+[Authorize(Policy = ContentStudioAuthorizationPolicies.ViewBusinessProfiles)]
 public sealed class ContentStudioBusinessProfilesController : ManagementApiControllerBase
 {
     private readonly IBusinessProfileService _profiles;
@@ -65,6 +66,7 @@ public sealed class ContentStudioBusinessProfilesController : ManagementApiContr
 
     [HttpPost]
     [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ManageBusinessProfiles)]
     [ProducesResponseType(typeof(BusinessProfileView), StatusCodes.Status201Created)]
     public Task<IActionResult> Create(
         [FromBody] BusinessProfileCreateRequest request,
@@ -78,6 +80,7 @@ public sealed class ContentStudioBusinessProfilesController : ManagementApiContr
 
     [HttpPut("{id:guid}")]
     [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ManageBusinessProfiles)]
     [ProducesResponseType(typeof(BusinessProfileView), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> Update(
@@ -101,6 +104,7 @@ public sealed class ContentStudioBusinessProfilesController : ManagementApiContr
 
     [HttpPost("{id:guid}/archive")]
     [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ManageBusinessProfiles)]
     [ProducesResponseType(typeof(BusinessProfileView), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> Archive(
@@ -112,6 +116,7 @@ public sealed class ContentStudioBusinessProfilesController : ManagementApiContr
 
     [HttpPost("{id:guid}/assignments")]
     [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ManageBusinessProfiles)]
     [ProducesResponseType(typeof(BusinessSiteAssignmentView), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> AssignSite(
@@ -123,6 +128,7 @@ public sealed class ContentStudioBusinessProfilesController : ManagementApiContr
 
     [HttpDelete("assignments/{assignmentId:guid}")]
     [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ManageBusinessProfiles)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> UnassignSite(
@@ -145,6 +151,7 @@ public sealed class ContentStudioBusinessProfilesController : ManagementApiContr
 
     [HttpPut("{id:guid}/cultures")]
     [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ManageBusinessProfiles)]
     [ProducesResponseType(typeof(BusinessCultureOverrideView), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> UpsertCulture(
@@ -156,6 +163,7 @@ public sealed class ContentStudioBusinessProfilesController : ManagementApiContr
 
     [HttpDelete("cultures/{overrideId:guid}")]
     [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.ManageBusinessProfiles)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> DeleteCulture(

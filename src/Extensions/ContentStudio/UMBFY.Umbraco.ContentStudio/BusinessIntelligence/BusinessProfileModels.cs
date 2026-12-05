@@ -3,15 +3,22 @@ namespace UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 public static class BusinessProfileStatus
 {
     public const string Draft = "Draft";
-    public const string Approved = "Approved";
+
+    /// <summary>Eligible for website assignment and future AI context resolution.</summary>
+    public const string Active = "Active";
+
     public const string Archived = "Archived";
 
     public static readonly HashSet<string> All = new(StringComparer.Ordinal)
     {
         Draft,
-        Approved,
+        Active,
         Archived,
     };
+
+    /// <summary>Only Active profiles may be used for generation context (M3.9.5+).</summary>
+    public static bool IsEligibleForAiContext(string? status) =>
+        string.Equals(status, Active, StringComparison.Ordinal);
 }
 
 public static class KnowledgeSourceKind
@@ -148,6 +155,12 @@ public sealed class BrandDocumentUpdateRequest
 public sealed class BusinessSiteAssignmentRequest
 {
     public required Guid SiteRootKey { get; init; }
+
+    /// <summary>
+    /// Required when the destination website already has an assignment. Must match that row's revision
+    /// (optimistic concurrency for replace).
+    /// </summary>
+    public int? ExpectedExistingAssignmentRevision { get; init; }
 }
 
 public sealed class BusinessCultureOverrideWriteRequest

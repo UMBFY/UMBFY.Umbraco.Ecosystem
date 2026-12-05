@@ -136,6 +136,8 @@ internal sealed class FakeAccessService : IContentStudioAccessService
 {
     public HashSet<Guid> DeniedSites { get; } = [];
     public HashSet<Guid> DeniedUpdate { get; } = [];
+    public HashSet<Guid> DeniedMedia { get; } = [];
+    public bool SettingsSection { get; set; } = true;
 
     public ContentAccessScope GetScope(IUser user) => ContentAccessScope.All;
 
@@ -144,4 +146,9 @@ internal sealed class FakeAccessService : IContentStudioAccessService
 
     public Task<bool> CanUpdateAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default) =>
         Task.FromResult(!DeniedSites.Contains(contentKey) && !DeniedUpdate.Contains(contentKey));
+
+    public Task<bool> CanBrowseMediaAsync(IUser user, Guid mediaKey, CancellationToken cancellationToken = default) =>
+        Task.FromResult(mediaKey != Guid.Empty && !DeniedMedia.Contains(mediaKey));
+
+    public bool HasSettingsSection(IUser user) => SettingsSection;
 }

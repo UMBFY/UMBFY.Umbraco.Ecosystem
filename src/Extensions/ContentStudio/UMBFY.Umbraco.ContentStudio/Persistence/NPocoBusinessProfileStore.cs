@@ -127,6 +127,7 @@ WHERE id = @7 AND revision = @8",
     public Task UpsertAssignmentAsync(
         BusinessSiteAssignmentDto dto,
         BusinessSiteAssignmentDto? previousForSite,
+        int? expectedPreviousRevision,
         BusinessAuditDto audit,
         CancellationToken cancellationToken = default)
     {
@@ -136,10 +137,12 @@ WHERE id = @7 AND revision = @8",
         using IScope scope = _scopeProvider.CreateScope();
         if (previousForSite is not null)
         {
+            if (expectedPreviousRevision is null)
+                throw new InvalidOperationException("Expected previous assignment revision is required.");
             int deleted = scope.Database.Execute(
                 $"DELETE FROM {Assignments} WHERE id = @0 AND revision = @1",
                 previousForSite.Id,
-                previousForSite.Revision);
+                expectedPreviousRevision.Value);
             if (deleted != 1)
                 throw new InvalidOperationException("Concurrent site assignment change.");
         }
@@ -148,6 +151,67 @@ WHERE id = @7 AND revision = @8",
         scope.Database.Insert(audit);
         scope.Complete();
         return Task.CompletedTask;
+    }
+
+    public Task<BusinessSiteAssignmentDto?> GetAssignmentAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        BusinessSiteAssignmentDto? row = scope.Database.SingleOrDefaultById<BusinessSiteAssignmentDto>(id);
+        scope.Complete();
+        return Task.FromResult(row);
+    }
+
+    public Task<bool> ArchiveProfileClearingAssignmentsAsync(
+        BusinessProfileDto dto,
+        int expectedRevision,
+        IReadOnlyList<BusinessSiteAssignmentDto> assignments,
+        BusinessAuditDto profileAudit,
+        IReadOnlyList<BusinessAuditDto> assignmentAudits,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        ArgumentNullException.ThrowIfNull(assignments);
+        ArgumentNullException.ThrowIfNull(profileAudit);
+        ArgumentNullException.ThrowIfNull(assignmentAudits);
+        cancellationToken.ThrowIfCancellationRequested();
+        using IScope scope = _scopeProvider.CreateScope();
+        int affected = scope.Database.Execute(
+            $@"UPDATE {Profiles}
+SET displayName = @0, status = @1, businessDocumentJson = @2, brandDocumentJson = @3,
+    revision = @4, updatedUtc = @5, updatedBy = @6
+WHERE id = @7 AND revision = @8",
+            dto.DisplayName,
+            dto.Status,
+            dto.BusinessDocumentJson,
+            dto.BrandDocumentJson,
+            dto.Revision,
+            dto.UpdatedUtc,
+            dto.UpdatedBy,
+            dto.Id,
+            expectedRevision);
+        if (affected != 1)
+        {
+            scope.Complete();
+            return Task.FromResult(false);
+        }
+
+        foreach (BusinessSiteAssignmentDto assignment in assignments)
+        {
+            int deleted = scope.Database.Execute(
+                $"DELETE FROM {Assignments} WHERE id = @0 AND revision = @1",
+                assignment.Id,
+                assignment.Revision);
+            if (deleted != 1)
+                throw new InvalidOperationException("Concurrent site assignment change during archive.");
+        }
+
+        scope.Database.Insert(profileAudit);
+        foreach (BusinessAuditDto audit in assignmentAudits)
+            scope.Database.Insert(audit);
+
+        scope.Complete();
+        return Task.FromResult(true);
     }
 
     public Task<bool> DeleteAssignmentAsync(

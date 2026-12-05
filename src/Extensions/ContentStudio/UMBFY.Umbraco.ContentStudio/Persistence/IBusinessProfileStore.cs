@@ -29,13 +29,27 @@ public interface IBusinessProfileStore
     Task UpsertAssignmentAsync(
         BusinessSiteAssignmentDto dto,
         BusinessSiteAssignmentDto? previousForSite,
+        int? expectedPreviousRevision,
         BusinessAuditDto audit,
         CancellationToken cancellationToken = default);
+
+    Task<BusinessSiteAssignmentDto?> GetAssignmentAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteAssignmentAsync(
         Guid id,
         int expectedRevision,
         BusinessAuditDto audit,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Archives a profile and deletes every current site assignment in one transaction.
+    /// </summary>
+    Task<bool> ArchiveProfileClearingAssignmentsAsync(
+        BusinessProfileDto dto,
+        int expectedRevision,
+        IReadOnlyList<BusinessSiteAssignmentDto> assignments,
+        BusinessAuditDto profileAudit,
+        IReadOnlyList<BusinessAuditDto> assignmentAudits,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<BusinessCultureOverrideDto>> ListCultureOverridesAsync(

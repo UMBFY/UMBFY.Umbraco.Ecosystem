@@ -95,6 +95,9 @@ public sealed class ContentStudioComposer : IComposer
         // Business & brand intelligence (M3.9.1): structured profiles, site assignment, culture overrides,
         // knowledge-source registration. No extraction, AI discovery or generation-context wiring yet.
         builder.Services.TryAddSingleton<IBusinessProfileStore, NPocoBusinessProfileStore>();
+        builder.Services.TryAddSingleton<IBusinessWebsiteRootValidator, UmbracoBusinessWebsiteRootValidator>();
+        builder.Services.TryAddSingleton<IBusinessCultureCatalog, UmbracoBusinessCultureCatalog>();
+        builder.Services.TryAddSingleton<IBusinessBrandMediaValidator, UmbracoBusinessBrandMediaValidator>();
         builder.Services.TryAddSingleton<IBusinessProfileService, BusinessProfileService>();
     }
 }

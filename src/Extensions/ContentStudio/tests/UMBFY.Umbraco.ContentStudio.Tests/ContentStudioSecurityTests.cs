@@ -129,15 +129,32 @@ public sealed class ContentStudioSecurityTests
     }
 
     [Fact]
-    public void BusinessProfilesController_RequiresManageBusinessProfiles_WithBrandAndKnowledgeActions()
+    public void BusinessProfilesController_UsesViewAtClassLevel_AndManageOnMutations()
     {
         Type controller = typeof(ContentStudioBusinessProfilesController);
-        Assert.Equal([ContentStudioAuthorizationPolicies.ManageBusinessProfiles], Policies(controller));
+        Assert.Equal([ContentStudioAuthorizationPolicies.ViewBusinessProfiles], Policies(controller));
+
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "Create")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "Update")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "Archive")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "AssignSite")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "UnassignSite")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "UpsertCulture")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "DeleteCulture")));
+
         Assert.Contains(ContentStudioAuthorizationPolicies.ManageBrandGuidelines, Policies(Action(controller, "UpdateBrand")));
         Assert.Contains(ContentStudioAuthorizationPolicies.ManageKnowledgeSources, Policies(Action(controller, "ListKnowledgeSources")));
         Assert.Contains(ContentStudioAuthorizationPolicies.ManageKnowledgeSources, Policies(Action(controller, "RegisterKnowledgeSource")));
         Assert.Contains(ContentStudioAuthorizationPolicies.ManageKnowledgeSources, Policies(Action(controller, "UpdateKnowledgeSource")));
         Assert.Contains(ContentStudioAuthorizationPolicies.ManageKnowledgeSources, Policies(Action(controller, "DeleteKnowledgeSource")));
+
+        // Read endpoints stay on the class-level View policy only.
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "List")));
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "Get")));
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "GetBySite")));
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "ListCultures")));
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "EffectiveBusiness")));
+        Assert.DoesNotContain(ContentStudioAuthorizationPolicies.ManageBusinessProfiles, Policies(Action(controller, "EffectiveBrand")));
     }
 
     [Fact]
