@@ -31,6 +31,8 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("modals/ai-preflight.modal.element.ts"),
       ...termsUsedIn("modals/proposal-review.modal.element.ts"),
       ...termsUsedIn("modals/apply-confirm.modal.element.ts"),
+      ...termsUsedIn("modals/business-profile-create.modal.element.ts"),
+      ...termsUsedIn("components/content-studio-business-intelligence.element.ts"),
       ...termsUsedIn("components/health-terms.ts"),
       ...termsUsedIn("manifests.ts"),
     ];

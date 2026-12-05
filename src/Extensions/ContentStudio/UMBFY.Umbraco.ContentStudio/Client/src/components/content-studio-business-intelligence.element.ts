@@ -11,6 +11,7 @@ import {
   emptyBrandDocument,
   emptyBusinessDocument,
   fetchBusinessProfile,
+  fetchBusinessProfileCapabilities,
   fetchBusinessProfiles,
   fetchCultureOverrides,
   fetchEffectiveBrand,
@@ -33,11 +34,23 @@ import {
   type NamedBusinessItem,
 } from "../api/content-studio-business-profiles.api.js";
 import {
+  entityLabelOrShort,
+  resolveDocumentLabels,
+  resolveMediaLabels,
+  type ContentStudioEntityLabel,
+} from "../api/content-studio-entity-labels.js";
+import {
   ContentStudioRequestError,
+  formatContentStudioValidationError,
   requestErrorKind,
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
 } from "../api/content-studio-http.js";
+import {
+  fetchContentStudioLanguages,
+  type ContentStudioLanguage,
+} from "../api/content-studio-languages.js";
+import { CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL } from "../modals/business-profile-create.modal.token.js";
 
 type TabId = "overview" | "business" | "brand" | "knowledge";
 
@@ -82,11 +95,13 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   @state() private _detailLoading = false;
   @state() private _error?: ContentStudioRequestErrorKind;
   @state() private _message?: string;
+  @state() private _validationMessage?: string;
   @state() private _conflict = false;
   @state() private _profiles: BusinessProfileView[] = [];
   @state() private _selectedId = "";
   @state() private _profile?: BusinessProfileView;
   @state() private _displayName = "";
+  @state() private _displayNameBaseline = "";
   @state() private _businessDraft: BusinessDocument = emptyBusinessDocument();
   @state() private _brandDraft: BrandDocument = emptyBrandDocument();
   @state() private _businessBaseline = documentSnapshot(emptyBusinessDocument());
@@ -94,13 +109,27 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   @state() private _cultures: BusinessCultureOverrideView[] = [];
   @state() private _knowledge: KnowledgeSourceView[] = [];
   @state() private _knowledgeLoadFailed = false;
-  @state() private _canManage = true;
-  @state() private _canManageBrand = true;
-  @state() private _canManageKnowledge = true;
+  /** Fail closed until /capabilities succeeds. */
+  @state() private _canManage = false;
+  @state() private _canManageBrand = false;
+  @state() private _canManageKnowledge = false;
   @state() private _assignSiteKey = "";
+  @state() private _languages: ContentStudioLanguage[] = [];
   @state() private _cultureCode = "";
+  @state() private _editingCultureId?: string;
+  @state() private _editingCultureRevision?: number | null;
+  @state() private _cultureInheritCompany = true;
+  @state() private _cultureInheritDescription = true;
+  @state() private _cultureInheritMission = true;
+  @state() private _cultureInheritBrand = true;
+  @state() private _cultureInheritTagline = true;
+  @state() private _cultureInheritTone = true;
   @state() private _cultureCompanyOverride = "";
+  @state() private _cultureDescriptionOverride = "";
+  @state() private _cultureMissionOverride = "";
   @state() private _cultureBrandOverride = "";
+  @state() private _cultureTaglineOverride = "";
+  @state() private _cultureToneOverride = "";
   @state() private _culturePreviewCode = "";
   @state() private _effectiveBusiness?: BusinessDocument;
   @state() private _effectiveBrand?: BrandDocument;
@@ -111,8 +140,11 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   @state() private _busy = false;
   @state() private _mediaPickerAvailable?: boolean;
   @state() private _documentPickerAvailable?: boolean;
+  @state() private _documentLabels: Record<string, ContentStudioEntityLabel> = {};
+  @state() private _mediaLabels: Record<string, ContentStudioEntityLabel> = {};
 
-  #abort?: AbortController;
+  #listAbort?: AbortController;
+  #detailAbort?: AbortController;
   #beforeUnload = (e: BeforeUnloadEvent) => {
     if (this.#isDirty()) {
       e.preventDefault();
@@ -123,14 +155,19 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("beforeunload", this.#beforeUnload);
-    void this.#loadProfiles();
-    void this.#probePickers();
+    void this.#bootstrap();
   }
 
   override disconnectedCallback(): void {
     window.removeEventListener("beforeunload", this.#beforeUnload);
-    this.#abort?.abort();
+    this.#listAbort?.abort();
+    this.#detailAbort?.abort();
     super.disconnectedCallback();
+  }
+
+  async #bootstrap(): Promise<void> {
+    await Promise.all([this.#loadCapabilities(), this.#loadLanguages(), this.#probePickers()]);
+    await this.#loadProfiles();
   }
 
   async #probePickers(): Promise<void> {
@@ -148,6 +185,23 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     }
   }
 
+  async #loadCapabilities(signal?: AbortSignal): Promise<void> {
+    try {
+      const caps = await fetchBusinessProfileCapabilities(() => this.#authConfig(), signal);
+      this._canManage = !!caps.canManageBusinessProfiles;
+      this._canManageBrand = !!caps.canManageBrandGuidelines;
+      this._canManageKnowledge = !!caps.canManageKnowledgeSources;
+    } catch {
+      this._canManage = false;
+      this._canManageBrand = false;
+      this._canManageKnowledge = false;
+    }
+  }
+
+  async #loadLanguages(signal?: AbortSignal): Promise<void> {
+    this._languages = await fetchContentStudioLanguages(() => this.#authConfig(), signal);
+  }
+
   async #authConfig(): Promise<ContentStudioAuthConfig> {
     const auth = await this.getContext(UMB_AUTH_CONTEXT);
     const openApi = auth?.getOpenApiConfiguration?.();
@@ -162,25 +216,96 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     return this._profile?.status === "Archived";
   }
 
-  #isDirty(): boolean {
-    return (
-      documentSnapshot(this._businessDraft) !== this._businessBaseline ||
-      documentSnapshot(this._brandDraft) !== this._brandBaseline
-    );
+  #isDisplayNameDirty(): boolean {
+    return this._displayName.trim() !== this._displayNameBaseline.trim();
   }
 
-  #syncDraftBaselines(): void {
+  #isBusinessDirty(): boolean {
+    return this.#isDisplayNameDirty() || documentSnapshot(this._businessDraft) !== this._businessBaseline;
+  }
+
+  #isBrandDirty(): boolean {
+    return documentSnapshot(this._brandDraft) !== this._brandBaseline;
+  }
+
+  #isDirty(): boolean {
+    return this.#isBusinessDirty() || this.#isBrandDirty();
+  }
+
+  #syncBusinessBaseline(): void {
+    this._displayNameBaseline = this._displayName;
     this._businessBaseline = documentSnapshot(this._businessDraft);
+  }
+
+  #syncBrandBaseline(): void {
     this._brandBaseline = documentSnapshot(this._brandDraft);
   }
 
-  #applyProfile(profile: BusinessProfileView): void {
+  #syncDraftBaselines(): void {
+    this.#syncBusinessBaseline();
+    this.#syncBrandBaseline();
+  }
+
+  #applyProfile(
+    profile: BusinessProfileView,
+    options?: { preserveBusinessDraft?: boolean; preserveBrandDraft?: boolean },
+  ): void {
     this._profile = profile;
-    this._displayName = profile.displayName;
-    this._businessDraft = cloneJson(profile.business ?? emptyBusinessDocument());
-    this._brandDraft = cloneJson(profile.brand ?? emptyBrandDocument());
+    if (!options?.preserveBusinessDraft) {
+      this._displayName = profile.displayName;
+      this._businessDraft = cloneJson(profile.business ?? emptyBusinessDocument());
+    }
+    if (!options?.preserveBrandDraft) {
+      this._brandDraft = cloneJson(profile.brand ?? emptyBrandDocument());
+    }
     this.#ensureDocumentShape();
-    this.#syncDraftBaselines();
+    if (!options?.preserveBusinessDraft) this.#syncBusinessBaseline();
+    if (!options?.preserveBrandDraft) this.#syncBrandBaseline();
+    // Always refresh revision/status metadata from server even when preserving drafts.
+    this._profile = {
+      ...profile,
+      business: options?.preserveBusinessDraft ? this._businessDraft : profile.business,
+      brand: options?.preserveBrandDraft ? this._brandDraft : profile.brand,
+      displayName: options?.preserveBusinessDraft ? this._displayName : profile.displayName,
+    };
+  }
+
+  #resetProfileScopedUi(): void {
+    this._cultures = [];
+    this._knowledge = [];
+    this._knowledgeLoadFailed = false;
+    this._knowledgeForm = { ...EMPTY_KNOWLEDGE_FORM };
+    this._knowledgeFormOpen = false;
+    this._editingKnowledgeId = undefined;
+    this._editingKnowledgeRevision = undefined;
+    this._assignSiteKey = "";
+    this.#resetCultureForm();
+    this._culturePreviewCode = "";
+    this._effectiveBusiness = undefined;
+    this._effectiveBrand = undefined;
+    this._documentLabels = {};
+    this._mediaLabels = {};
+    this._validationMessage = undefined;
+    this._conflict = false;
+    this._message = undefined;
+  }
+
+  #resetCultureForm(): void {
+    this._cultureCode = "";
+    this._editingCultureId = undefined;
+    this._editingCultureRevision = null;
+    this._cultureInheritCompany = true;
+    this._cultureInheritDescription = true;
+    this._cultureInheritMission = true;
+    this._cultureInheritBrand = true;
+    this._cultureInheritTagline = true;
+    this._cultureInheritTone = true;
+    this._cultureCompanyOverride = "";
+    this._cultureDescriptionOverride = "";
+    this._cultureMissionOverride = "";
+    this._cultureBrandOverride = "";
+    this._cultureTaglineOverride = "";
+    this._cultureToneOverride = "";
   }
 
   #ensureDocumentShape(): void {
@@ -224,12 +349,15 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   }
 
   async #loadProfiles(selectId?: string): Promise<void> {
-    this.#abort?.abort();
+    this.#listAbort?.abort();
+    this.#detailAbort?.abort();
     const abort = new AbortController();
-    this.#abort = abort;
+    this.#listAbort = abort;
     this._loading = true;
     this._error = undefined;
+    this._validationMessage = undefined;
     try {
+      await this.#loadCapabilities(abort.signal);
       this._profiles = await fetchBusinessProfiles(() => this.#authConfig(), abort.signal);
       const nextId =
         selectId ??
@@ -238,14 +366,15 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           : this._profiles[0]?.id ?? "");
       this._selectedId = nextId;
       if (nextId) {
-        await this.#loadProfileDetail(nextId, abort.signal);
+        await this.#loadProfileDetail(nextId);
       } else {
         this._profile = undefined;
+        this._displayName = "";
+        this._displayNameBaseline = "";
         this._businessDraft = emptyBusinessDocument();
         this._brandDraft = emptyBrandDocument();
         this.#syncDraftBaselines();
-        this._cultures = [];
-        this._knowledge = [];
+        this.#resetProfileScopedUi();
       }
     } catch (e) {
       if (abort.signal.aborted) return;
@@ -253,35 +382,47 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       this._profile = undefined;
       this._selectedId = "";
       this._profiles = [];
+      this._displayName = "";
+      this._displayNameBaseline = "";
       this._businessDraft = emptyBusinessDocument();
       this._brandDraft = emptyBrandDocument();
       this.#syncDraftBaselines();
-      this._cultures = [];
-      this._knowledge = [];
+      this.#resetProfileScopedUi();
     } finally {
       if (!abort.signal.aborted) this._loading = false;
     }
   }
 
-  async #loadProfileDetail(id: string, signal?: AbortSignal): Promise<void> {
+  async #loadProfileDetail(id: string): Promise<void> {
+    this.#detailAbort?.abort();
+    const abort = new AbortController();
+    this.#detailAbort = abort;
     this._detailLoading = true;
     this._conflict = false;
+    this._validationMessage = undefined;
+    this.#resetProfileScopedUi();
     try {
-      const profile = await fetchBusinessProfile(id, () => this.#authConfig(), signal);
+      const profile = await fetchBusinessProfile(id, () => this.#authConfig(), abort.signal);
+      if (abort.signal.aborted) return;
       this.#applyProfile(profile);
-      const [cultures, knowledgeResult] = await Promise.all([
-        fetchCultureOverrides(id, () => this.#authConfig(), signal),
-        this.#loadKnowledge(id, signal),
+      const [cultures] = await Promise.all([
+        fetchCultureOverrides(id, () => this.#authConfig(), abort.signal),
+        this.#loadKnowledge(id, abort.signal),
       ]);
+      if (abort.signal.aborted) return;
       this._cultures = cultures;
-      void knowledgeResult;
       const listIdx = this._profiles.findIndex((p) => p.id === id);
-      if (listIdx >= 0) this._profiles[listIdx] = profile;
+      if (listIdx >= 0) {
+        const next = [...this._profiles];
+        next[listIdx] = profile;
+        this._profiles = next;
+      }
+      await this.#refreshEntityLabels(abort.signal);
     } catch (e) {
-      if (signal?.aborted) return;
+      if (abort.signal.aborted) return;
       this._error = requestErrorKind(e);
     } finally {
-      if (!signal?.aborted) this._detailLoading = false;
+      if (!abort.signal.aborted) this._detailLoading = false;
     }
   }
 
@@ -289,10 +430,10 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     this._knowledgeLoadFailed = false;
     try {
       this._knowledge = await fetchKnowledgeSources(profileId, () => this.#authConfig(), signal);
+      if (!signal?.aborted) await this.#refreshEntityLabels(signal);
     } catch (e) {
       if (signal?.aborted) return;
       if (e instanceof ContentStudioRequestError && e.status === 403) {
-        this._canManageKnowledge = false;
         this._knowledge = [];
         this._knowledgeLoadFailed = true;
         return;
@@ -300,6 +441,40 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       this._knowledge = [];
       this._knowledgeLoadFailed = true;
     }
+  }
+
+  async #refreshEntityLabels(signal?: AbortSignal): Promise<void> {
+    const documentIds = new Set<string>();
+    const mediaIds = new Set<string>();
+    for (const assignment of this._profile?.assignments ?? []) {
+      if (assignment.siteRootKey) documentIds.add(assignment.siteRootKey);
+    }
+    if (this._assignSiteKey.trim()) documentIds.add(this._assignSiteKey.trim());
+    for (const source of this._knowledge) {
+      if (source.siteRootKey) documentIds.add(source.siteRootKey);
+      if (source.contentKey) documentIds.add(source.contentKey);
+    }
+    if (this._knowledgeForm.siteRootKey.trim()) documentIds.add(this._knowledgeForm.siteRootKey.trim());
+    if (this._knowledgeForm.contentKey.trim()) documentIds.add(this._knowledgeForm.contentKey.trim());
+    for (const key of this._brandDraft.identity?.logoMediaKeys ?? []) {
+      if (key) mediaIds.add(key);
+    }
+
+    const [documents, media] = await Promise.all([
+      resolveDocumentLabels([...documentIds], () => this.#authConfig(), signal),
+      resolveMediaLabels([...mediaIds], () => this.#authConfig(), signal),
+    ]);
+    if (signal?.aborted) return;
+    this._documentLabels = documents;
+    this._mediaLabels = media;
+  }
+
+  #labelDocument(id: string): string {
+    return entityLabelOrShort(this._documentLabels, id);
+  }
+
+  #labelMedia(id: string): string {
+    return entityLabelOrShort(this._mediaLabels, id);
   }
 
   async #confirm(headline: string, content: string, confirmLabel: string, color: "danger" | "warning" = "danger") {
@@ -324,26 +499,40 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     return ok;
   }
 
-  #handleMutateError(e: unknown, area: "business" | "brand" | "knowledge"): void {
+  #handleMutateError(e: unknown, _area: "business" | "brand" | "knowledge"): void {
+    this._validationMessage = undefined;
     if (e instanceof ContentStudioRequestError) {
       if (e.status === 403) {
-        if (area === "business") this._canManage = false;
-        if (area === "brand") this._canManageBrand = false;
-        if (area === "knowledge") this._canManageKnowledge = false;
+        void this.#loadCapabilities();
         this._message = this.localize.term("contentStudio_biForbidden");
         return;
       }
       if (e.status === 409) {
+        // Keep drafts; do not auto-reload. Offer Reload / Keep editing in the banner.
         this._conflict = true;
-        this._message = this.localize.term("contentStudio_biConflict");
+        this._message = undefined;
         return;
       }
       if (e.status === 400) {
-        this._error = "failed";
+        this._validationMessage = formatContentStudioValidationError(
+          e,
+          this.localize.term("contentStudio_biFailed"),
+        );
         return;
       }
     }
     this._error = requestErrorKind(e);
+  }
+
+  async #reloadAfterConflict(): Promise<void> {
+    if (!(await this.#confirmDiscard())) return;
+    this._conflict = false;
+    await this.#loadProfiles(this._selectedId);
+  }
+
+  #keepEditingAfterConflict(): void {
+    this._conflict = false;
+    this._message = this.localize.term("contentStudio_biConflictKeepHint");
   }
 
   async #onProfileSelect(e: Event): Promise<void> {
@@ -351,6 +540,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     if (!value || value === this._selectedId) return;
     if (!(await this.#confirmDiscard())) {
       (e.target as HTMLSelectElement).value = this._selectedId;
+      this.requestUpdate();
       return;
     }
     this._selectedId = value;
@@ -359,13 +549,27 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
 
   async #createProfile(): Promise<void> {
     if (!this._canManage || this._busy) return;
-    const name = window.prompt(this.localize.term("contentStudio_biCreate"), "");
-    if (!name?.trim()) return;
+    if (!(await this.#confirmDiscard())) return;
+    let displayName = "";
+    try {
+      const value = await umbOpenModal(this, CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL, { data: {} });
+      displayName = value?.displayName?.trim() ?? "";
+    } catch {
+      return;
+    }
+    if (!displayName) return;
+
     this._busy = true;
     this._message = undefined;
+    this._validationMessage = undefined;
     try {
       const created = await createBusinessProfile(
-        { displayName: name.trim(), status: "Draft", business: emptyBusinessDocument(), brand: emptyBrandDocument() },
+        {
+          displayName,
+          status: "Draft",
+          business: emptyBusinessDocument(),
+          brand: emptyBrandDocument(),
+        },
         () => this.#authConfig(),
       );
       this._message = this.localize.term("contentStudio_biSaved");
@@ -407,7 +611,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       await this.#loadProfiles(updated.id);
     } catch (e) {
       this.#handleMutateError(e, "business");
-      if (this._conflict) void this.#loadProfiles(this._profile?.id);
     } finally {
       this._busy = false;
     }
@@ -429,7 +632,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       await this.#loadProfiles(updated.id);
     } catch (e) {
       this.#handleMutateError(e, "business");
-      if (this._conflict) void this.#loadProfiles(this._profile?.id);
     } finally {
       this._busy = false;
     }
@@ -437,9 +639,12 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
 
   async #saveBusiness(): Promise<void> {
     if (!this._profile || this.#readonly || !this._canManage || this._busy) return;
+    if (!this.#isBusinessDirty()) return;
     this._busy = true;
     this._message = undefined;
+    this._validationMessage = undefined;
     this._conflict = false;
+    const preserveBrand = this.#isBrandDirty();
     try {
       const updated = await updateBusinessProfile(
         this._profile.id,
@@ -451,11 +656,16 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         },
         () => this.#authConfig(),
       );
-      this.#applyProfile(updated);
+      this.#applyProfile(updated, { preserveBrandDraft: preserveBrand });
       this._message = this.localize.term("contentStudio_biSaved");
+      const listIdx = this._profiles.findIndex((p) => p.id === updated.id);
+      if (listIdx >= 0) {
+        const next = [...this._profiles];
+        next[listIdx] = { ...updated, brand: preserveBrand ? this._brandDraft : updated.brand };
+        this._profiles = next;
+      }
     } catch (e) {
       this.#handleMutateError(e, "business");
-      if (this._conflict) void this.#loadProfiles(this._profile?.id);
     } finally {
       this._busy = false;
     }
@@ -463,20 +673,33 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
 
   async #saveBrand(): Promise<void> {
     if (!this._profile || this.#readonly || !this._canManageBrand || this._busy) return;
+    if (!this.#isBrandDirty()) return;
     this._busy = true;
     this._message = undefined;
+    this._validationMessage = undefined;
     this._conflict = false;
+    const preserveBusiness = this.#isBusinessDirty();
     try {
       const updated = await updateBrandDocument(
         this._profile.id,
         { brand: this._brandDraft, expectedRevision: this._profile.revision },
         () => this.#authConfig(),
       );
-      this.#applyProfile(updated);
+      this.#applyProfile(updated, { preserveBusinessDraft: preserveBusiness });
       this._message = this.localize.term("contentStudio_biSaved");
+      const listIdx = this._profiles.findIndex((p) => p.id === updated.id);
+      if (listIdx >= 0) {
+        const next = [...this._profiles];
+        next[listIdx] = {
+          ...updated,
+          business: preserveBusiness ? this._businessDraft : updated.business,
+          displayName: preserveBusiness ? this._displayName : updated.displayName,
+        };
+        this._profiles = next;
+      }
+      await this.#refreshEntityLabels();
     } catch (e) {
       this.#handleMutateError(e, "brand");
-      if (this._conflict) void this.#loadProfiles(this._profile?.id);
     } finally {
       this._busy = false;
     }
@@ -527,7 +750,6 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         this._message = this.localize.term("contentStudio_biReplaceConfirm");
       } else {
         this.#handleMutateError(e, "business");
-        if (this._conflict) void this.#loadProfiles(this._profile?.id);
       }
     } finally {
       this._busy = false;
@@ -550,26 +772,152 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       await this.#loadProfiles(this._profile.id);
     } catch (e) {
       this.#handleMutateError(e, "business");
-      if (this._conflict) void this.#loadProfiles(this._profile?.id);
     } finally {
       this._busy = false;
     }
+  }
+
+  #startCultureEdit(override?: BusinessCultureOverrideView): void {
+    if (override) {
+      this._editingCultureId = override.id;
+      this._editingCultureRevision = override.revision;
+      this._cultureCode = override.culture;
+      const companyName = override.business?.company?.companyName?.trim() ?? "";
+      const description = override.business?.company?.description?.trim() ?? "";
+      const mission = override.business?.company?.mission?.trim() ?? "";
+      const brandName = override.brand?.identity?.brandName?.trim() ?? "";
+      const tagline = override.brand?.identity?.tagline?.trim() ?? "";
+      const tone = override.brand?.voice?.toneOfVoice?.trim() ?? "";
+      this._cultureInheritCompany = !companyName;
+      this._cultureInheritDescription = !description;
+      this._cultureInheritMission = !mission;
+      this._cultureInheritBrand = !brandName;
+      this._cultureInheritTagline = !tagline;
+      this._cultureInheritTone = !tone;
+      this._cultureCompanyOverride = companyName;
+      this._cultureDescriptionOverride = description;
+      this._cultureMissionOverride = mission;
+      this._cultureBrandOverride = brandName;
+      this._cultureTaglineOverride = tagline;
+      this._cultureToneOverride = tone;
+      this._culturePreviewCode = override.culture;
+    } else {
+      this.#resetCultureForm();
+    }
+  }
+
+  #restoreCultureInheritance(): void {
+    this._cultureInheritCompany = true;
+    this._cultureInheritDescription = true;
+    this._cultureInheritMission = true;
+    this._cultureInheritBrand = true;
+    this._cultureInheritTagline = true;
+    this._cultureInheritTone = true;
+    this._cultureCompanyOverride = "";
+    this._cultureDescriptionOverride = "";
+    this._cultureMissionOverride = "";
+    this._cultureBrandOverride = "";
+    this._cultureTaglineOverride = "";
+    this._cultureToneOverride = "";
+  }
+
+  #buildCultureBusinessOverlay(existing?: BusinessCultureOverrideView): BusinessDocument | null {
+    const business: BusinessDocument = existing?.business
+      ? (JSON.parse(JSON.stringify(existing.business)) as BusinessDocument)
+      : { company: { categories: [], contact: {} } };
+    business.company ??= { categories: [], contact: {} };
+
+    if (this._cultureInheritCompany) delete business.company.companyName;
+    else business.company.companyName = this._cultureCompanyOverride.trim() || null;
+
+    if (this._cultureInheritDescription) delete business.company.description;
+    else business.company.description = this._cultureDescriptionOverride.trim() || null;
+
+    if (this._cultureInheritMission) delete business.company.mission;
+    else business.company.mission = this._cultureMissionOverride.trim() || null;
+
+    const company = business.company;
+    const hasCompanyOverride = Boolean(
+      company.companyName?.trim() ||
+        company.description?.trim() ||
+        company.mission?.trim() ||
+        company.legalName?.trim() ||
+        company.industry?.trim() ||
+        company.vision?.trim() ||
+        (company.categories?.length ?? 0) > 0 ||
+        company.contact?.email?.trim() ||
+        company.contact?.phone?.trim() ||
+        company.contact?.websiteUrl?.trim() ||
+        company.contact?.address?.trim(),
+    );
+    const hasOtherBusiness =
+      (business.offerings?.products?.length ?? 0) > 0 ||
+      (business.offerings?.services?.length ?? 0) > 0 ||
+      (business.offerings?.expertise?.length ?? 0) > 0 ||
+      (business.audiences?.targetAudiences?.length ?? 0) > 0 ||
+      (business.audiences?.industriesServed?.length ?? 0) > 0 ||
+      (business.markets?.countries?.length ?? 0) > 0 ||
+      (business.markets?.regions?.length ?? 0) > 0 ||
+      (business.positioning?.differentiators?.length ?? 0) > 0 ||
+      (business.positioning?.businessObjectives?.length ?? 0) > 0 ||
+      (business.positioning?.marketingObjectives?.length ?? 0) > 0 ||
+      (business.claims?.verifiedFacts?.length ?? 0) > 0 ||
+      (business.claims?.approvedClaims?.length ?? 0) > 0 ||
+      (business.claims?.prohibitedClaims?.length ?? 0) > 0;
+
+    return hasCompanyOverride || hasOtherBusiness ? business : null;
+  }
+
+  #buildCultureBrandOverlay(existing?: BusinessCultureOverrideView): BrandDocument | null {
+    const brand: BrandDocument = existing?.brand
+      ? (JSON.parse(JSON.stringify(existing.brand)) as BrandDocument)
+      : { identity: { logoMediaKeys: [] }, visual: {}, voice: {}, guidelines: {} };
+    brand.identity ??= { logoMediaKeys: [] };
+    brand.voice ??= {};
+
+    if (this._cultureInheritBrand) delete brand.identity.brandName;
+    else brand.identity.brandName = this._cultureBrandOverride.trim() || null;
+
+    if (this._cultureInheritTagline) delete brand.identity.tagline;
+    else brand.identity.tagline = this._cultureTaglineOverride.trim() || null;
+
+    if (this._cultureInheritTone) delete brand.voice.toneOfVoice;
+    else brand.voice.toneOfVoice = this._cultureToneOverride.trim() || null;
+
+    const hasIdentity =
+      Boolean(brand.identity.brandName?.trim() || brand.identity.tagline?.trim()) ||
+      (brand.identity.logoMediaKeys?.length ?? 0) > 0;
+    const hasVoice =
+      Boolean(brand.voice.toneOfVoice?.trim() || brand.voice.writingStyle?.trim()) ||
+      (brand.voice.personality?.length ?? 0) > 0 ||
+      (brand.voice.preferredTerminology?.length ?? 0) > 0 ||
+      (brand.voice.restrictedTerminology?.length ?? 0) > 0;
+    const hasVisual =
+      (brand.visual?.primaryColors?.length ?? 0) > 0 ||
+      (brand.visual?.secondaryColors?.length ?? 0) > 0 ||
+      Boolean(brand.visual?.typographyGuidelines?.trim());
+    const hasGuidelines =
+      Boolean(brand.guidelines?.contentLengthPreferences?.trim() || brand.guidelines?.seoGuidelines?.trim()) ||
+      (brand.guidelines?.callsToAction?.length ?? 0) > 0 ||
+      (brand.guidelines?.audienceWritingGuidelines?.length ?? 0) > 0 ||
+      (brand.guidelines?.exampleApprovedContent?.length ?? 0) > 0;
+
+    return hasIdentity || hasVoice || hasVisual || hasGuidelines ? brand : null;
   }
 
   async #upsertCulture(): Promise<void> {
     if (!this._profile || this.#readonly || !this._canManage || this._busy) return;
     const culture = this._cultureCode.trim();
     if (!culture) return;
-    const existing = this._cultures.find((c) => c.culture === culture);
-    const business: BusinessDocument | null =
-      this._cultureCompanyOverride.trim()
-        ? { company: { companyName: this._cultureCompanyOverride.trim() } }
-        : null;
-    const brand: BrandDocument | null = this._cultureBrandOverride.trim()
-      ? { identity: { brandName: this._cultureBrandOverride.trim() } }
-      : null;
+    const existing =
+      this._cultures.find((c) => c.id === this._editingCultureId) ??
+      this._cultures.find((c) => c.culture === culture);
+
+    const business = this.#buildCultureBusinessOverlay(existing);
+    const brand = this.#buildCultureBrandOverlay(existing);
 
     this._busy = true;
+    this._validationMessage = undefined;
     try {
       await upsertCultureOverride(
         this._profile.id,
@@ -577,18 +925,17 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           culture,
           business,
           brand,
-          expectedRevision: existing?.revision ?? null,
+          expectedRevision: existing?.revision ?? this._editingCultureRevision ?? null,
         },
         () => this.#authConfig(),
       );
-      this._cultureCode = "";
-      this._cultureCompanyOverride = "";
-      this._cultureBrandOverride = "";
+      this.#resetCultureForm();
       this._message = this.localize.term("contentStudio_biSaved");
       this._cultures = await fetchCultureOverrides(this._profile.id, () => this.#authConfig());
+      this._culturePreviewCode = culture;
+      await this.#loadEffectivePreview();
     } catch (e) {
       this.#handleMutateError(e, "business");
-      if (this._conflict) void this.#loadProfiles(this._profile?.id);
     } finally {
       this._busy = false;
     }
@@ -597,14 +944,15 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   async #deleteCulture(override: BusinessCultureOverrideView): Promise<void> {
     if (!this._profile || this.#readonly || !this._canManage || this._busy) return;
     const ok = await this.#confirm(
-      this.localize.term("contentStudio_biOverride"),
+      this.localize.term("contentStudio_biRestoreInheritance"),
       this.localize.term("contentStudio_biDiscard"),
-      this.localize.term("contentStudio_biOverride"),
+      this.localize.term("contentStudio_biRestoreInheritance"),
     );
     if (!ok) return;
     this._busy = true;
     try {
       await deleteCultureOverride(override.id, override.revision, () => this.#authConfig());
+      if (this._editingCultureId === override.id) this.#resetCultureForm();
       this._cultures = await fetchCultureOverrides(this._profile.id, () => this.#authConfig());
       this._message = this.localize.term("contentStudio_biSaved");
     } catch (e) {
@@ -616,7 +964,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
 
   async #loadEffectivePreview(): Promise<void> {
     if (!this._profile) return;
-    const culture = this._culturePreviewCode.trim() || undefined;
+    const culture = this._culturePreviewCode.trim() || this._cultureCode.trim() || undefined;
     try {
       const [business, brand] = await Promise.all([
         fetchEffectiveBusiness(this._profile.id, culture, () => this.#authConfig()),
@@ -633,11 +981,9 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   async #pickMedia(): Promise<string | undefined> {
     if (this._mediaPickerAvailable === false) return undefined;
     try {
-      const { UMB_MEDIA_TREE_PICKER_MODAL } = await import("@umbraco-cms/backoffice/media");
-      const value = await umbOpenModal(this, UMB_MEDIA_TREE_PICKER_MODAL, {
+      const { UMB_MEDIA_PICKER_MODAL } = await import("@umbraco-cms/backoffice/media");
+      const value = await umbOpenModal(this, UMB_MEDIA_PICKER_MODAL, {
         data: {
-          headline: this.localize.term("contentStudio_biFieldLogo"),
-          confirmLabel: this.localize.term("contentStudio_biAssign"),
           multiple: false,
         },
       });
@@ -650,16 +996,11 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   async #pickDocumentKey(): Promise<string | undefined> {
     if (this._documentPickerAvailable === false) return undefined;
     try {
-      const doc = await import("@umbraco-cms/backoffice/document");
-      const modal = (doc as { UMB_DOCUMENT_TREE_PICKER_MODAL?: unknown }).UMB_DOCUMENT_TREE_PICKER_MODAL;
-      if (!modal) return undefined;
-      // Document tree picker token is optional at compile time across Umbraco versions.
-      const value = await umbOpenModal(this, modal as never, {
+      const { UMB_DOCUMENT_PICKER_MODAL } = await import("@umbraco-cms/backoffice/document");
+      const value = await umbOpenModal(this, UMB_DOCUMENT_PICKER_MODAL, {
         data: {
-          headline: this.localize.term("contentStudio_biRegisterContent"),
-          confirmLabel: this.localize.term("contentStudio_biAssign"),
           multiple: false,
-        } as never,
+        },
       });
       return (value as { selection?: string[] } | undefined)?.selection?.[0];
     } catch {
@@ -675,6 +1016,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     if (!this._brandDraft.identity!.logoMediaKeys!.includes(picked)) {
       this._brandDraft.identity!.logoMediaKeys = [...this._brandDraft.identity!.logoMediaKeys!, picked];
       this.requestUpdate();
+      void this.#refreshEntityLabels();
     }
   }
 
@@ -758,7 +1100,26 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
 
   async #registerContentNode(): Promise<void> {
     const key = await this.#pickDocumentKey();
-    if (key) this._knowledgeForm = { ...this._knowledgeForm, contentKey: key, sourceKind: "ContentNode" };
+    if (key) {
+      this._knowledgeForm = { ...this._knowledgeForm, contentKey: key, sourceKind: "ContentNode" };
+      void this.#refreshEntityLabels();
+    }
+  }
+
+  async #pickKnowledgeSiteRoot(): Promise<void> {
+    const key = await this.#pickDocumentKey();
+    if (key) {
+      this._knowledgeForm = { ...this._knowledgeForm, siteRootKey: key };
+      void this.#refreshEntityLabels();
+    }
+  }
+
+  async #pickAssignSite(): Promise<void> {
+    const key = await this.#pickDocumentKey();
+    if (key) {
+      this._assignSiteKey = key;
+      void this.#refreshEntityLabels();
+    }
   }
 
   #selectTab(tab: TabId): void {
@@ -860,16 +1221,25 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   }
 
   #renderStatusBanner() {
-    if (this._message) {
-      return html`<p class="ok" role="status">${this._message}</p>`;
+    if (this._validationMessage) {
+      return html`<p class="error validation" role="alert">${this._validationMessage}</p>`;
     }
     if (this._conflict) {
-      return html`<p class="error" role="alert">
-        ${this.localize.term("contentStudio_biConflict")}
-        <uui-button look="secondary" @click=${() => void this.#loadProfiles(this._selectedId)}
-          >${this.localize.term("contentStudio_biRetry")}</uui-button
-        >
-      </p>`;
+      return html`<div class="conflict" role="alert">
+        <p class="error">${this.localize.term("contentStudio_biConflict")}</p>
+        <p class="meta">${this.localize.term("contentStudio_biConflictKeepHint")}</p>
+        <div class="actions">
+          <uui-button look="primary" @click=${() => void this.#reloadAfterConflict()}
+            >${this.localize.term("contentStudio_biReloadServer")}</uui-button
+          >
+          <uui-button look="secondary" @click=${() => this.#keepEditingAfterConflict()}
+            >${this.localize.term("contentStudio_biKeepEditing")}</uui-button
+          >
+        </div>
+      </div>`;
+    }
+    if (this._message) {
+      return html`<p class="ok" role="status">${this._message}</p>`;
     }
     return nothing;
   }
@@ -956,8 +1326,11 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           ${profile.assignments.length
             ? html`<ul class="list">
                 ${profile.assignments.map(
-                  (a) => html`<li>
-                    <code>${a.siteRootKey}</code>
+                  (a) => html`<li class="row">
+                    <span
+                      ><strong>${this.#labelDocument(a.siteRootKey)}</strong>
+                      <span class="meta"> · <code>${a.siteRootKey}</code></span></span
+                    >
                     ${this._canManage && !this.#readonly
                       ? html`<uui-button look="secondary" .disabled=${this._busy} @click=${() => void this.#unassignSite(a)}
                           >${this.localize.term("contentStudio_biUnassign")}</uui-button
@@ -971,17 +1344,30 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           ${this._canManage && !this.#readonly
             ? html`<div class="row assign">
                 <uui-form-layout-item class="grow">
-                  <uui-label slot="label" for="bi-site">${this.localize.term("contentStudio_biSiteRootKey")}</uui-label>
-                  <uui-input
-                    id="bi-site"
-                    label=${this.localize.term("contentStudio_biSiteRootKey")}
-                    .value=${this._assignSiteKey}
-                    @input=${(e: Event) => {
-                      this._assignSiteKey = (e.target as HTMLInputElement).value;
-                    }}
-                  ></uui-input>
+                  <uui-label slot="label" for="bi-site">${this.localize.term("contentStudio_biAssignments")}</uui-label>
+                  <div class="row">
+                    ${this._documentPickerAvailable
+                      ? html`<uui-button look="secondary" @click=${() => void this.#pickAssignSite()}
+                          >${this.localize.term("contentStudio_biPickWebsite")}</uui-button
+                        >`
+                      : html`<uui-input
+                          id="bi-site"
+                          class="grow"
+                          label=${this.localize.term("contentStudio_biSiteRootKey")}
+                          .value=${this._assignSiteKey}
+                          @input=${(e: Event) => {
+                            this._assignSiteKey = (e.target as HTMLInputElement).value;
+                          }}
+                        ></uui-input>`}
+                  </div>
+                  ${this._assignSiteKey
+                    ? html`<span class="meta"
+                        >${this.localize.term("contentStudio_biSelectedEntity")}:
+                        ${this.#labelDocument(this._assignSiteKey)}</span
+                      >`
+                    : nothing}
                 </uui-form-layout-item>
-                <uui-button look="primary" .disabled=${this._busy} @click=${() => void this.#assignSite()}
+                <uui-button look="primary" .disabled=${this._busy || !this._assignSiteKey} @click=${() => void this.#assignSite()}
                   >${this.localize.term("contentStudio_biAssign")}</uui-button
                 >
               </div>`
@@ -1034,7 +1420,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       <uui-box headline=${this.localize.term("contentStudio_biTabBusiness")}>
         ${this._canManage && !ro
           ? html`<div class="actions end">
-              <uui-button look="primary" .disabled=${this._busy || !this.#isDirty()} @click=${() => void this.#saveBusiness()}
+              <uui-button look="primary" .disabled=${this._busy || !this.#isBusinessDirty()} @click=${() => void this.#saveBusiness()}
                 >${this.localize.term("contentStudio_biSaveBusiness")}</uui-button
               >
             </div>`
@@ -1049,6 +1435,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
             ?readonly=${ro || !this._canManage}
             @input=${(e: Event) => {
               this._displayName = (e.target as HTMLInputElement).value;
+              this.requestUpdate();
             }}
           ></uui-input>
         </uui-form-layout-item>
@@ -1198,8 +1585,49 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     `;
   }
 
+  #renderCultureFieldToggle(options: {
+    inherit: boolean;
+    label: string;
+    value: string;
+    multiline?: boolean;
+    onInherit: (checked: boolean) => void;
+    onInput: (value: string) => void;
+  }) {
+    return html`
+      <label class="check">
+        <uui-checkbox
+          .checked=${options.inherit}
+          @change=${(e: Event) => options.onInherit((e.target as HTMLInputElement).checked)}
+          >${this.localize.term("contentStudio_biInherited")} — ${options.label}</uui-checkbox
+        >
+      </label>
+      ${options.inherit
+        ? nothing
+        : html`<uui-form-layout-item>
+            <uui-label slot="label">${options.label}</uui-label>
+            ${options.multiline
+              ? html`<uui-textarea
+                  label=${options.label}
+                  .value=${options.value}
+                  @input=${(e: Event) => options.onInput((e.target as HTMLTextAreaElement).value)}
+                ></uui-textarea>`
+              : html`<uui-input
+                  label=${options.label}
+                  .value=${options.value}
+                  @input=${(e: Event) => options.onInput((e.target as HTMLInputElement).value)}
+                ></uui-input>`}
+          </uui-form-layout-item>`}
+    `;
+  }
+
   #renderCultureSection() {
     const ro = this.#readonly;
+    const languageOptions = this._languages.length
+      ? this._languages
+      : this._cultureCode
+        ? [{ isoCode: this._cultureCode, name: this._cultureCode }]
+        : [];
+
     return html`
       <section class="culture-block">
         <h3>${this.localize.term("contentStudio_biCultures")}</h3>
@@ -1207,18 +1635,50 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         ${this._cultures.length
           ? html`<ul class="list">
               ${this._cultures.map(
-                (c) => html`<li>
-                  <strong>${c.culture}</strong>
-                  ${c.business?.company?.companyName
-                    ? html`<span class="meta"> · ${this.localize.term("contentStudio_biOverride")}: ${c.business.company.companyName}</span>`
-                    : html`<span class="meta"> · ${this.localize.term("contentStudio_biInherited")}</span>`}
-                  ${c.brand?.identity?.brandName
-                    ? html`<span class="meta"> · ${c.brand.identity.brandName}</span>`
-                    : nothing}
+                (c) => html`<li class="row">
+                  <span>
+                    <strong>${c.culture}</strong>
+                    ${c.business?.company?.companyName
+                      ? html`<span class="meta">
+                          · ${this.localize.term("contentStudio_biOverride")}:
+                          ${c.business.company.companyName}</span
+                        >`
+                      : nothing}
+                    ${c.business?.company?.description
+                      ? html`<span class="meta">
+                          · ${this.localize.term("contentStudio_biFieldDescription")}</span
+                        >`
+                      : nothing}
+                    ${c.business?.company?.mission
+                      ? html`<span class="meta"> · ${this.localize.term("contentStudio_biFieldMission")}</span>`
+                      : nothing}
+                    ${c.brand?.identity?.brandName
+                      ? html`<span class="meta"> · ${c.brand.identity.brandName}</span>`
+                      : nothing}
+                    ${c.brand?.identity?.tagline
+                      ? html`<span class="meta"> · ${this.localize.term("contentStudio_biFieldTagline")}</span>`
+                      : nothing}
+                    ${c.brand?.voice?.toneOfVoice
+                      ? html`<span class="meta"> · ${this.localize.term("contentStudio_biFieldTone")}</span>`
+                      : nothing}
+                    ${!c.business?.company?.companyName &&
+                    !c.business?.company?.description &&
+                    !c.business?.company?.mission &&
+                    !c.brand?.identity?.brandName &&
+                    !c.brand?.identity?.tagline &&
+                    !c.brand?.voice?.toneOfVoice
+                      ? html`<span class="meta"> · ${this.localize.term("contentStudio_biInherited")}</span>`
+                      : nothing}
+                  </span>
                   ${this._canManage && !ro
-                    ? html`<uui-button look="secondary" .disabled=${this._busy} @click=${() => void this.#deleteCulture(c)}
-                        >${this.localize.term("contentStudio_biDiscard")}</uui-button
-                      >`
+                    ? html`<div class="actions">
+                        <uui-button look="secondary" @click=${() => this.#startCultureEdit(c)}
+                          >${this.localize.term("contentStudio_biEditCulture")}</uui-button
+                        >
+                        <uui-button look="secondary" .disabled=${this._busy} @click=${() => void this.#deleteCulture(c)}
+                          >${this.localize.term("contentStudio_biRestoreInheritance")}</uui-button
+                        >
+                      </div>`
                     : nothing}
                 </li>`,
               )}
@@ -1228,53 +1688,147 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         ${this._canManage && !ro
           ? html`<div class="culture-form">
               <uui-form-layout-item>
-                <uui-label slot="label">${this.localize.term("contentStudio_biAddCulture")}</uui-label>
-                <uui-input
-                  label=${this.localize.term("contentStudio_biAddCulture")}
-                  placeholder="en-US"
-                  .value=${this._cultureCode}
-                  @input=${(e: Event) => {
-                    this._cultureCode = (e.target as HTMLInputElement).value;
-                  }}
-                ></uui-input>
+                <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
+                ${languageOptions.length
+                  ? html`<select
+                      .value=${this._cultureCode}
+                      @change=${(e: Event) => {
+                        this._cultureCode = (e.target as HTMLSelectElement).value;
+                        this._culturePreviewCode = this._cultureCode;
+                      }}
+                    >
+                      <option value="">${this.localize.term("contentStudio_biLanguage")}</option>
+                      ${languageOptions.map(
+                        (lang) => html`<option value=${lang.isoCode} ?selected=${lang.isoCode === this._cultureCode}>
+                          ${lang.name} (${lang.isoCode})
+                        </option>`,
+                      )}
+                    </select>`
+                  : html`<uui-input
+                      label=${this.localize.term("contentStudio_biLanguage")}
+                      placeholder="en-US"
+                      .value=${this._cultureCode}
+                      @input=${(e: Event) => {
+                        this._cultureCode = (e.target as HTMLInputElement).value;
+                        this._culturePreviewCode = this._cultureCode;
+                      }}
+                    ></uui-input>`}
               </uui-form-layout-item>
-              <uui-form-layout-item>
-                <uui-label slot="label">${this.localize.term("contentStudio_biFieldCompanyName")}</uui-label>
-                <uui-input
-                  label=${this.localize.term("contentStudio_biFieldCompanyName")}
-                  .value=${this._cultureCompanyOverride}
-                  @input=${(e: Event) => {
-                    this._cultureCompanyOverride = (e.target as HTMLInputElement).value;
-                  }}
-                ></uui-input>
-              </uui-form-layout-item>
-              <uui-form-layout-item>
-                <uui-label slot="label">${this.localize.term("contentStudio_biFieldBrandName")}</uui-label>
-                <uui-input
-                  label=${this.localize.term("contentStudio_biFieldBrandName")}
-                  .value=${this._cultureBrandOverride}
-                  @input=${(e: Event) => {
-                    this._cultureBrandOverride = (e.target as HTMLInputElement).value;
-                  }}
-                ></uui-input>
-              </uui-form-layout-item>
-              <uui-button look="secondary" .disabled=${this._busy} @click=${() => void this.#upsertCulture()}
-                >${this.localize.term("contentStudio_biAddCulture")}</uui-button
-              >
+
+              ${this.#renderCultureFieldToggle({
+                inherit: this._cultureInheritCompany,
+                label: this.localize.term("contentStudio_biFieldCompanyName"),
+                value: this._cultureCompanyOverride,
+                onInherit: (checked) => {
+                  this._cultureInheritCompany = checked;
+                  if (checked) this._cultureCompanyOverride = "";
+                },
+                onInput: (value) => {
+                  this._cultureCompanyOverride = value;
+                },
+              })}
+              ${this.#renderCultureFieldToggle({
+                inherit: this._cultureInheritDescription,
+                label: this.localize.term("contentStudio_biFieldDescription"),
+                value: this._cultureDescriptionOverride,
+                multiline: true,
+                onInherit: (checked) => {
+                  this._cultureInheritDescription = checked;
+                  if (checked) this._cultureDescriptionOverride = "";
+                },
+                onInput: (value) => {
+                  this._cultureDescriptionOverride = value;
+                },
+              })}
+              ${this.#renderCultureFieldToggle({
+                inherit: this._cultureInheritMission,
+                label: this.localize.term("contentStudio_biFieldMission"),
+                value: this._cultureMissionOverride,
+                multiline: true,
+                onInherit: (checked) => {
+                  this._cultureInheritMission = checked;
+                  if (checked) this._cultureMissionOverride = "";
+                },
+                onInput: (value) => {
+                  this._cultureMissionOverride = value;
+                },
+              })}
+              ${this.#renderCultureFieldToggle({
+                inherit: this._cultureInheritBrand,
+                label: this.localize.term("contentStudio_biFieldBrandName"),
+                value: this._cultureBrandOverride,
+                onInherit: (checked) => {
+                  this._cultureInheritBrand = checked;
+                  if (checked) this._cultureBrandOverride = "";
+                },
+                onInput: (value) => {
+                  this._cultureBrandOverride = value;
+                },
+              })}
+              ${this.#renderCultureFieldToggle({
+                inherit: this._cultureInheritTagline,
+                label: this.localize.term("contentStudio_biFieldTagline"),
+                value: this._cultureTaglineOverride,
+                onInherit: (checked) => {
+                  this._cultureInheritTagline = checked;
+                  if (checked) this._cultureTaglineOverride = "";
+                },
+                onInput: (value) => {
+                  this._cultureTaglineOverride = value;
+                },
+              })}
+              ${this.#renderCultureFieldToggle({
+                inherit: this._cultureInheritTone,
+                label: this.localize.term("contentStudio_biFieldTone"),
+                value: this._cultureToneOverride,
+                multiline: true,
+                onInherit: (checked) => {
+                  this._cultureInheritTone = checked;
+                  if (checked) this._cultureToneOverride = "";
+                },
+                onInput: (value) => {
+                  this._cultureToneOverride = value;
+                },
+              })}
+
+              <div class="actions">
+                <uui-button look="secondary" @click=${() => this.#restoreCultureInheritance()}
+                  >${this.localize.term("contentStudio_biRestoreInheritance")}</uui-button
+                >
+                <uui-button look="primary" .disabled=${this._busy || !this._cultureCode.trim()} @click=${() => void this.#upsertCulture()}
+                  >${this._editingCultureId
+                    ? this.localize.term("contentStudio_biEditCulture")
+                    : this.localize.term("contentStudio_biAddCulture")}</uui-button
+                >
+              </div>
             </div>`
           : nothing}
 
-        <div class="preview-row">
+        <div class="preview-row row">
           <uui-form-layout-item class="grow">
-            <uui-label slot="label">${this.localize.term("contentStudio_biOverride")}</uui-label>
-            <uui-input
-              label=${this.localize.term("contentStudio_biOverride")}
-              placeholder="en-US"
-              .value=${this._culturePreviewCode}
-              @input=${(e: Event) => {
-                this._culturePreviewCode = (e.target as HTMLInputElement).value;
-              }}
-            ></uui-input>
+            <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
+            ${this._languages.length
+              ? html`<select
+                  .value=${this._culturePreviewCode}
+                  @change=${(e: Event) => {
+                    this._culturePreviewCode = (e.target as HTMLSelectElement).value;
+                  }}
+                >
+                  <option value="">${this.localize.term("contentStudio_biInherited")}</option>
+                  ${this._languages.map(
+                    (lang) => html`<option value=${lang.isoCode} ?selected=${lang.isoCode === this._culturePreviewCode}>
+                      ${lang.name} (${lang.isoCode})
+                    </option>`,
+                  )}
+                </select>`
+              : html`<uui-input
+                  label=${this.localize.term("contentStudio_biLanguage")}
+                  placeholder="en-US"
+                  .value=${this._culturePreviewCode}
+                  @input=${(e: Event) => {
+                    this._culturePreviewCode = (e.target as HTMLInputElement).value;
+                  }}
+                ></uui-input>`}
           </uui-form-layout-item>
           <uui-button look="secondary" @click=${() => void this.#loadEffectivePreview()}
             >${this.localize.term("contentStudio_biConfigured")}</uui-button
@@ -1287,8 +1841,24 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
                 ${this._effectiveBusiness?.company?.companyName ?? this.localize.term("contentStudio_biInherited")}
               </p>
               <p>
+                <strong>${this.localize.term("contentStudio_biFieldDescription")}:</strong>
+                ${this._effectiveBusiness?.company?.description ?? this.localize.term("contentStudio_biInherited")}
+              </p>
+              <p>
+                <strong>${this.localize.term("contentStudio_biFieldMission")}:</strong>
+                ${this._effectiveBusiness?.company?.mission ?? this.localize.term("contentStudio_biInherited")}
+              </p>
+              <p>
                 <strong>${this.localize.term("contentStudio_biFieldBrandName")}:</strong>
                 ${this._effectiveBrand?.identity?.brandName ?? this.localize.term("contentStudio_biInherited")}
+              </p>
+              <p>
+                <strong>${this.localize.term("contentStudio_biFieldTagline")}:</strong>
+                ${this._effectiveBrand?.identity?.tagline ?? this.localize.term("contentStudio_biInherited")}
+              </p>
+              <p>
+                <strong>${this.localize.term("contentStudio_biFieldTone")}:</strong>
+                ${this._effectiveBrand?.voice?.toneOfVoice ?? this.localize.term("contentStudio_biInherited")}
               </p>
             </div>`
           : nothing}
@@ -1307,7 +1877,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       <uui-box headline=${this.localize.term("contentStudio_biTabBrand")}>
         ${this._canManageBrand && !ro
           ? html`<div class="actions end">
-              <uui-button look="primary" .disabled=${this._busy || !this.#isDirty()} @click=${() => void this.#saveBrand()}
+              <uui-button look="primary" .disabled=${this._busy || !this.#isBrandDirty()} @click=${() => void this.#saveBrand()}
                 >${this.localize.term("contentStudio_biSaveBrand")}</uui-button
               >
             </div>`
@@ -1328,7 +1898,10 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         <ul class="list">
           ${(identity.logoMediaKeys ?? []).map(
             (key) => html`<li class="row">
-              <code>${key}</code>
+              <span
+                ><strong>${this.#labelMedia(key)}</strong>
+                <span class="meta"> · <code>${key}</code></span></span
+              >
               ${!ro && this._canManageBrand
                 ? html`<uui-button look="secondary" @click=${() => this.#removeLogoKey(key)}
                     >${this.localize.term("contentStudio_biDiscard")}</uui-button
@@ -1341,27 +1914,26 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           ? html`<div class="row">
               ${this._mediaPickerAvailable
                 ? html`<uui-button look="secondary" @click=${() => void this.#addLogoKey()}
-                    >${this.localize.term("contentStudio_biFieldLogo")}</uui-button
+                    >${this.localize.term("contentStudio_biPickLogo")}</uui-button
                   >`
-                : nothing}
-              <uui-form-layout-item class="grow">
-                <uui-label slot="label">${this.localize.term("contentStudio_biSiteRootKey")}</uui-label>
-                <uui-input
-                  id="bi-logo-manual"
-                  label="Media key"
-                  @keydown=${(e: KeyboardEvent) => {
-                    if (e.key === "Enter") {
-                      const input = e.target as HTMLInputElement;
-                      const val = input.value.trim();
-                      if (val && !identity.logoMediaKeys!.includes(val)) {
-                        identity.logoMediaKeys = [...identity.logoMediaKeys!, val];
-                        input.value = "";
-                        this.requestUpdate();
-                      }
-                    }
-                  }}
-                ></uui-input>
-              </uui-form-layout-item>
+                : html`<uui-form-layout-item class="grow">
+                    <uui-label slot="label">${this.localize.term("contentStudio_biFieldMediaKey")}</uui-label>
+                    <uui-input
+                      id="bi-logo-manual"
+                      label=${this.localize.term("contentStudio_biFieldMediaKey")}
+                      @keydown=${(e: KeyboardEvent) => {
+                        if (e.key === "Enter") {
+                          const input = e.target as HTMLInputElement;
+                          const val = input.value.trim();
+                          if (val && !identity.logoMediaKeys!.includes(val)) {
+                            identity.logoMediaKeys = [...identity.logoMediaKeys!, val];
+                            input.value = "";
+                            this.requestUpdate();
+                          }
+                        }
+                      }}
+                    ></uui-input>
+                  </uui-form-layout-item>`}
             </div>`
           : nothing}
 
@@ -1483,15 +2055,30 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
                 ${this._knowledge.map(
                   (s) => html`<tr>
                     <td>${s.sourceKind}</td>
-                    <td><code>${s.siteRootKey}</code></td>
-                    <td>${s.culture}</td>
+                    <td>
+                      <strong>${this.#labelDocument(s.siteRootKey)}</strong>
+                      <div class="meta"><code>${s.siteRootKey}</code></div>
+                    </td>
+                    <td>${s.culture || "—"}</td>
                     <td>${s.status}</td>
-                    <td>${s.displayLabel ?? "—"}</td>
+                    <td>
+                      ${s.displayLabel ?? "—"}
+                      ${s.contentAccessible === false
+                        ? html`<div class="warn" role="status">
+                            ${this.localize.term("contentStudio_biContentInaccessible")}
+                          </div>`
+                        : nothing}
+                      ${s.contentKey
+                        ? html`<div class="meta">${this.#labelDocument(s.contentKey)}</div>`
+                        : nothing}
+                    </td>
                     <td>
                       ${this._canManageKnowledge && !ro
-                        ? html`<uui-button look="secondary" @click=${() => this.#startKnowledgeEdit(s)}
-                              >${this.localize.term("contentStudio_biOverride")}</uui-button
-                            >
+                        ? html`${s.contentAccessible !== false
+                              ? html`<uui-button look="secondary" @click=${() => this.#startKnowledgeEdit(s)}
+                                  >${this.localize.term("contentStudio_biOverride")}</uui-button
+                                >`
+                              : nothing}
                             <uui-button look="secondary" color="danger" .disabled=${this._busy} @click=${() => void this.#deleteKnowledge(s)}
                               >${this.localize.term("contentStudio_biDiscard")}</uui-button
                             >`
@@ -1515,26 +2102,53 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           <uui-input label=${this.localize.term("contentStudio_biFieldKind")} .value=${form.sourceKind} readonly></uui-input>
         </uui-form-layout-item>
         <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biSiteRootKey")}</uui-label>
-          <uui-input
-            label=${this.localize.term("contentStudio_biSiteRootKey")}
-            .value=${form.siteRootKey}
-            ?readonly=${ro}
-            @input=${(e: Event) => {
-              this._knowledgeForm = { ...form, siteRootKey: (e.target as HTMLInputElement).value };
-            }}
-          ></uui-input>
+          <uui-label slot="label">${this.localize.term("contentStudio_biAssignments")}</uui-label>
+          <div class="row">
+            ${this._documentPickerAvailable && !ro
+              ? html`<uui-button look="secondary" @click=${() => void this.#pickKnowledgeSiteRoot()}
+                  >${this.localize.term("contentStudio_biPickWebsite")}</uui-button
+                >`
+              : html`<uui-input
+                  class="grow"
+                  label=${this.localize.term("contentStudio_biSiteRootKey")}
+                  .value=${form.siteRootKey}
+                  ?readonly=${ro}
+                  @input=${(e: Event) => {
+                    this._knowledgeForm = { ...form, siteRootKey: (e.target as HTMLInputElement).value };
+                  }}
+                ></uui-input>`}
+          </div>
+          ${form.siteRootKey
+            ? html`<span class="meta"
+                >${this.localize.term("contentStudio_biSelectedEntity")}: ${this.#labelDocument(form.siteRootKey)}</span
+              >`
+            : nothing}
         </uui-form-layout-item>
         <uui-form-layout-item>
-          <uui-label slot="label">${this.localize.term("contentStudio_biAddCulture")}</uui-label>
-          <uui-input
-            label=${this.localize.term("contentStudio_biAddCulture")}
-            .value=${form.culture}
-            ?readonly=${ro}
-            @input=${(e: Event) => {
-              this._knowledgeForm = { ...form, culture: (e.target as HTMLInputElement).value };
-            }}
-          ></uui-input>
+          <uui-label slot="label">${this.localize.term("contentStudio_biLanguage")}</uui-label>
+          ${this._languages.length
+            ? html`<select
+                .value=${form.culture}
+                ?disabled=${ro}
+                @change=${(e: Event) => {
+                  this._knowledgeForm = { ...form, culture: (e.target as HTMLSelectElement).value };
+                }}
+              >
+                <option value=""></option>
+                ${this._languages.map(
+                  (lang) => html`<option value=${lang.isoCode} ?selected=${lang.isoCode === form.culture}>
+                    ${lang.name} (${lang.isoCode})
+                  </option>`,
+                )}
+              </select>`
+            : html`<uui-input
+                label=${this.localize.term("contentStudio_biLanguage")}
+                .value=${form.culture}
+                ?readonly=${ro}
+                @input=${(e: Event) => {
+                  this._knowledgeForm = { ...form, culture: (e.target as HTMLInputElement).value };
+                }}
+              ></uui-input>`}
         </uui-form-layout-item>
         <uui-form-layout-item>
           <uui-label slot="label">${this.localize.term("contentStudio_biFieldLabel")}</uui-label>
@@ -1551,21 +2165,26 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           ? html`<uui-form-layout-item>
               <uui-label slot="label">${this.localize.term("contentStudio_biRegisterContent")}</uui-label>
               <div class="row">
-                <uui-input
-                  class="grow"
-                  label=${this.localize.term("contentStudio_biRegisterContent")}
-                  .value=${form.contentKey}
-                  ?readonly=${ro}
-                  @input=${(e: Event) => {
-                    this._knowledgeForm = { ...form, contentKey: (e.target as HTMLInputElement).value };
-                  }}
-                ></uui-input>
-                ${this._documentPickerAvailable
+                ${this._documentPickerAvailable && !ro
                   ? html`<uui-button look="secondary" @click=${() => void this.#registerContentNode()}
-                      >${this.localize.term("contentStudio_biAssign")}</uui-button
+                      >${this.localize.term("contentStudio_biPickContent")}</uui-button
                     >`
-                  : nothing}
+                  : html`<uui-input
+                      class="grow"
+                      label=${this.localize.term("contentStudio_biRegisterContent")}
+                      .value=${form.contentKey}
+                      ?readonly=${ro}
+                      @input=${(e: Event) => {
+                        this._knowledgeForm = { ...form, contentKey: (e.target as HTMLInputElement).value };
+                      }}
+                    ></uui-input>`}
               </div>
+              ${form.contentKey
+                ? html`<span class="meta"
+                    >${this.localize.term("contentStudio_biSelectedEntity")}:
+                    ${this.#labelDocument(form.contentKey)}</span
+                  >`
+                : nothing}
             </uui-form-layout-item>`
           : html`<uui-form-layout-item>
               <uui-label slot="label">${this.localize.term("contentStudio_biRegisterManual")}</uui-label>
@@ -1580,7 +2199,7 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
             </uui-form-layout-item>`}
         ${this._canManageKnowledge && !ro
           ? html`<uui-button look="primary" .disabled=${this._busy} @click=${() => void this.#saveKnowledge()}
-              >${this.localize.term("contentStudio_biSaveBusiness")}</uui-button
+              >${this.localize.term("contentStudio_biSaveKnowledge")}</uui-button
             >`
           : nothing}
       </section>
@@ -1884,6 +2503,25 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     .error,
     .warn {
       color: var(--uui-color-danger);
+    }
+    .validation {
+      white-space: pre-wrap;
+    }
+    .conflict {
+      margin: var(--uui-size-space-3) 0;
+      padding: var(--uui-size-space-3);
+      border: 1px solid var(--uui-color-danger);
+      border-radius: var(--uui-border-radius);
+    }
+    .check {
+      display: block;
+    }
+    select {
+      width: 100%;
+      min-height: var(--uui-size-11);
+    }
+    .preview-row {
+      margin-top: var(--uui-size-space-3);
     }
     .ok {
       color: var(--uui-color-positive);

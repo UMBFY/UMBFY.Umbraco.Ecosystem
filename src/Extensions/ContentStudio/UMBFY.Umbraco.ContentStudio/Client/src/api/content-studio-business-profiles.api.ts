@@ -147,6 +147,14 @@ export interface KnowledgeSourceView {
   revision: number;
   updatedUtc: string;
   updatedBy: string;
+  /** False when content-backed details were redacted after revalidation failed. */
+  contentAccessible?: boolean;
+}
+
+export interface BusinessProfileCapabilitiesView {
+  canManageBusinessProfiles: boolean;
+  canManageBrandGuidelines: boolean;
+  canManageKnowledgeSources: boolean;
 }
 
 export interface BusinessProfileCreateRequest {
@@ -217,6 +225,14 @@ export function emptyBrandDocument(): BrandDocument {
     voice: { personality: [], preferredTerminology: [], restrictedTerminology: [] },
     guidelines: { callsToAction: [], audienceWritingGuidelines: [], exampleApprovedContent: [] },
   };
+}
+
+export function fetchBusinessProfileCapabilities(
+  getConfig: GetConfig,
+  signal?: AbortSignal,
+  fetchImpl?: typeof fetch,
+): Promise<BusinessProfileCapabilitiesView> {
+  return contentStudioGet(profilesPath("/capabilities"), getConfig, signal, fetchImpl);
 }
 
 export function fetchBusinessProfiles(

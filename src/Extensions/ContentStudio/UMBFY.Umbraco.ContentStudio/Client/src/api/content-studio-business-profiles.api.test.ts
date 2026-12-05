@@ -5,6 +5,7 @@ import {
   createBusinessProfile,
   emptyBrandDocument,
   emptyBusinessDocument,
+  fetchBusinessProfileCapabilities,
   fetchBusinessProfiles,
   profileCompleteness,
   updateBusinessProfile,
@@ -33,6 +34,26 @@ describe("content-studio-business-profiles.api", () => {
       "https://host.test/umbraco/management/api/v1/umbfy/content-studio/business-profiles",
       expect.objectContaining({ method: "GET" }),
     );
+  });
+
+  it("fetches fail-closed capability flags from /capabilities", async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({
+        canManageBusinessProfiles: true,
+        canManageBrandGuidelines: false,
+        canManageKnowledgeSources: false,
+      }),
+    );
+    const caps = await fetchBusinessProfileCapabilities(auth, undefined, fetchImpl as unknown as typeof fetch);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://host.test/umbraco/management/api/v1/umbfy/content-studio/business-profiles/capabilities",
+      expect.objectContaining({ method: "GET" }),
+    );
+    expect(caps).toEqual({
+      canManageBusinessProfiles: true,
+      canManageBrandGuidelines: false,
+      canManageKnowledgeSources: false,
+    });
   });
 
   it("creates and updates with expected revision payloads", async () => {

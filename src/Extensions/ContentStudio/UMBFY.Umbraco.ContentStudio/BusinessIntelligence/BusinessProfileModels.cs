@@ -128,6 +128,19 @@ public sealed class KnowledgeSourceView
     public required int Revision { get; init; }
     public required DateTime UpdatedUtc { get; init; }
     public required Guid UpdatedBy { get; init; }
+
+    /// <summary>
+    /// False when a content-backed source's node is missing, unbrowsable, moved off the website root,
+    /// or culture-restricted — restricted details (content key / manual text) are omitted.
+    /// </summary>
+    public bool ContentAccessible { get; init; } = true;
+}
+
+public sealed class BusinessProfileCapabilitiesView
+{
+    public bool CanManageBusinessProfiles { get; init; }
+    public bool CanManageBrandGuidelines { get; init; }
+    public bool CanManageKnowledgeSources { get; init; }
 }
 
 public sealed class BusinessProfileCreateRequest
