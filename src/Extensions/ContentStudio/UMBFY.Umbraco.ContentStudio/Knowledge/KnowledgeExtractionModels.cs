@@ -108,6 +108,21 @@ public sealed class KnowledgeInventoryQuery
     public string? Status { get; init; }
     public string? SemanticRole { get; init; }
     public string? Search { get; init; }
+    /// <summary>
+    /// Optional Studio website scope. When set, only items for that site are paginated/counted.
+    /// Omitted for legacy profile-wide inventory.
+    /// </summary>
+    public Guid? SiteRootKey { get; init; }
+    /// <summary>
+    /// Optional Studio culture scope. When set, matches that culture or empty-culture (shared) items.
+    /// Omitted for legacy profile-wide inventory. Empty string means explicit invariant/shared-only.
+    /// </summary>
+    public string? Culture { get; init; }
+    /// <summary>
+    /// When true, <see cref="Culture"/> must be applied (including empty = invariant-only).
+    /// When false/null and Culture is null, culture is unscoped (legacy).
+    /// </summary>
+    public bool? CultureScoped { get; init; }
     public int Skip { get; init; }
     public int Take { get; init; } = 25;
 }

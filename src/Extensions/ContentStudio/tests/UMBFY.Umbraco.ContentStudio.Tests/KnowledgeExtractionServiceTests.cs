@@ -319,6 +319,127 @@ public sealed class KnowledgeExtractionServiceTests
     }
 
     [Fact]
+    public async Task ListInventory_ScopesSiteAndCultureBeforePagination_ForSharedProfile()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        Guid siteB = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+
+        // Shared business profile with >50 items across sites/cultures.
+        for (int i = 0; i < 40; i++)
+        {
+            fx.Store.SeedItem(new KnowledgeItemDto
+            {
+                Id = Guid.NewGuid(),
+                ProfileId = fx.ProfileId,
+                SourceId = fx.SourceId,
+                SiteRootKey = SiteA,
+                ContentKey = ContentA,
+                ContentTypeKey = TypeA,
+                PropertyAlias = $"a-en-{i}",
+                Culture = "en-US",
+                ExtractedText = $"Site A EN {i}",
+                SourceRevision = "1",
+                ExtractedUtc = DateTime.UtcNow.AddMinutes(-i),
+                ContentFingerprint = $"a-en-{i}",
+                ExtractionStatus = "Extracted",
+                Revision = 1,
+            });
+        }
+
+        for (int i = 0; i < 20; i++)
+        {
+            fx.Store.SeedItem(new KnowledgeItemDto
+            {
+                Id = Guid.NewGuid(),
+                ProfileId = fx.ProfileId,
+                SourceId = fx.SourceId,
+                SiteRootKey = SiteA,
+                ContentKey = ContentA,
+                ContentTypeKey = TypeA,
+                PropertyAlias = $"a-ar-{i}",
+                Culture = "ar-SA",
+                ExtractedText = $"Site A AR {i}",
+                SourceRevision = "1",
+                ExtractedUtc = DateTime.UtcNow.AddMinutes(-i),
+                ContentFingerprint = $"a-ar-{i}",
+                ExtractionStatus = "Extracted",
+                Revision = 1,
+            });
+        }
+
+        for (int i = 0; i < 15; i++)
+        {
+            fx.Store.SeedItem(new KnowledgeItemDto
+            {
+                Id = Guid.NewGuid(),
+                ProfileId = fx.ProfileId,
+                SourceId = fx.SourceId,
+                SiteRootKey = siteB,
+                ContentKey = ContentA,
+                ContentTypeKey = TypeA,
+                PropertyAlias = $"b-en-{i}",
+                Culture = "en-US",
+                ExtractedText = $"Site B EN {i}",
+                SourceRevision = "1",
+                ExtractedUtc = DateTime.UtcNow.AddMinutes(-i),
+                ContentFingerprint = $"b-en-{i}",
+                ExtractionStatus = "Extracted",
+                Revision = 1,
+            });
+        }
+
+        // Empty-culture shared rows for site A (included when culture-scoped).
+        for (int i = 0; i < 5; i++)
+        {
+            fx.Store.SeedItem(new KnowledgeItemDto
+            {
+                Id = Guid.NewGuid(),
+                ProfileId = fx.ProfileId,
+                SourceId = fx.SourceId,
+                SiteRootKey = SiteA,
+                ContentKey = ContentA,
+                ContentTypeKey = TypeA,
+                PropertyAlias = $"a-shared-{i}",
+                Culture = "",
+                ExtractedText = $"Site A shared {i}",
+                SourceRevision = "1",
+                ExtractedUtc = DateTime.UtcNow.AddMinutes(-i),
+                ContentFingerprint = $"a-shared-{i}",
+                ExtractionStatus = "Extracted",
+                Revision = 1,
+            });
+        }
+
+        KnowledgeInventoryPage page = await fx.Service.ListInventoryAsync(
+            fx.ProfileId,
+            new KnowledgeInventoryQuery
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                CultureScoped = true,
+                Skip = 0,
+                Take = 25,
+            },
+            Manager());
+
+        Assert.Equal(45, page.Total); // 40 en-US + 5 shared; not ar-SA or site B
+        Assert.Equal(25, page.Items.Count);
+        Assert.All(page.Items, item =>
+        {
+            Assert.Equal(SiteA, item.SiteRootKey);
+            Assert.True(
+                string.IsNullOrEmpty(item.Culture)
+                || string.Equals(item.Culture, "en-US", StringComparison.OrdinalIgnoreCase));
+        });
+
+        KnowledgeInventoryPage legacy = await fx.Service.ListInventoryAsync(
+            fx.ProfileId,
+            new KnowledgeInventoryQuery { Skip = 0, Take = 25 },
+            Manager());
+        Assert.True(legacy.Total >= 80);
+    }
+
+    [Fact]
     public async Task ExecuteJob_FailsClosed_WhenProfileArchived()
     {
         Fixture fx = await CreateFixtureAsync();

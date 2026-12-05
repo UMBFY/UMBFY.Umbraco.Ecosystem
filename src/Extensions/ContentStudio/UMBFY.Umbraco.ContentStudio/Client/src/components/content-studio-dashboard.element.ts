@@ -1,4 +1,4 @@
-import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
@@ -50,6 +50,14 @@ const ContentHealthQueryMaxTake = 100;
 
 @customElement("umbfy-content-studio-dashboard")
 export class ContentStudioDashboardElement extends UmbLitElement {
+  /** When set, open a single legacy tab (interim Studio hosts until M3.10.5). */
+  @property({ type: String })
+  forcedTab?: TabId;
+
+  /** Hide full dashboard chrome when embedding a focused interim tab. */
+  @property({ type: Boolean })
+  studioCompact = false;
+
   @state()
   private _tab: TabId = "overview";
 
@@ -138,7 +146,16 @@ export class ContentStudioDashboardElement extends UmbLitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.forcedTab) this._tab = this.forcedTab;
     void this.#loadActiveTab();
+  }
+
+  override willUpdate(changed: Map<string, unknown>): void {
+    super.willUpdate(changed);
+    if (changed.has("forcedTab") && this.forcedTab && this.forcedTab !== this._tab) {
+      this._tab = this.forcedTab;
+      void this.#loadActiveTab();
+    }
   }
 
   override disconnectedCallback(): void {
@@ -296,6 +313,13 @@ export class ContentStudioDashboardElement extends UmbLitElement {
   }
 
   override render() {
+    if (this.studioCompact) {
+      return html`
+        ${this.#renderBody()}
+        ${this._detailOpen ? this.#renderDetailDialog() : nothing}
+      `;
+    }
+
     return html`
       <header class="header">
         <h1>${this.localize.term("contentStudio_title")}</h1>

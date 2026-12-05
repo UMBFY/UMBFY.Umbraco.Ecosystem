@@ -151,6 +151,14 @@ public sealed class KnowledgeItemListQuery
     public string? Status { get; init; }
     public string? SemanticRole { get; init; }
     public string? Search { get; init; }
+    /// <summary>Optional website scope applied before skip/take and totals.</summary>
+    public Guid? SiteRootKey { get; init; }
+    /// <summary>
+    /// When <see cref="CultureScoped"/> is true: empty = invariant/shared-only;
+    /// non-empty = that culture plus empty-culture shared items.
+    /// </summary>
+    public string? Culture { get; init; }
+    public bool CultureScoped { get; init; }
     public int Skip { get; init; }
     public int Take { get; init; } = 25;
 }

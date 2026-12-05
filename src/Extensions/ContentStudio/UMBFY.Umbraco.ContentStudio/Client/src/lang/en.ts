@@ -42,6 +42,46 @@ export default {
     studioRecentJobs: "%0% recent jobs",
     studioSetupTitle: "Recommended setup",
     studioSetupComplete: "Core Studio setup looks complete for the current selection.",
+    knowledgeWorkspaceTitle: "Knowledge",
+    knowledgeWorkspaceTagline:
+      "Register and extract knowledge for the selected website and language. Shared profile knowledge stays visible; other websites never leak into this view.",
+    knowledgeNeedsProfileTitle: "Assign a business profile first",
+    knowledgeNeedsProfileBody:
+      "Knowledge sources are scoped to the business profile assigned to the current website. Open Business & Brand to create or assign a profile, then return here.",
+    knowledgeOpenBusiness: "Open Business & Brand",
+    knowledgeWebsiteFailed: "Websites could not be loaded, so knowledge cannot be scoped safely.",
+    knowledgeCultureFailed:
+      "Languages could not be loaded, so knowledge cannot be scoped safely. Results are not broadened to all cultures.",
+    knowledgeNeedsWebsite: "Select a website in the Studio toolbar to view knowledge for that site.",
+    knowledgeScopeProfileShared: "Shared across websites",
+    knowledgeScopeWebsiteShared: "Shared across languages",
+    knowledgeScopeWebsiteSpecific: "This website",
+    businessBrandTagline:
+      "Manage business profile, brand identity and AI discovery for the selected website.",
+    biSectionOverview: "Business Overview",
+    biSectionInformation: "Business Information",
+    biSectionOfferings: "Products and Services",
+    biSectionAudiences: "Audience and Markets",
+    biSectionBrand: "Brand Identity",
+    biSectionTone: "Tone of Voice",
+    biSectionCultures: "Culture Overrides",
+    biSectionDiscovery: "AI Business Discovery",
+    interimAiTitle: "AI Workspace",
+    interimAiBody:
+      "Connection management stays available here. A dedicated AI Workspace experience ships in M3.10.5 — this interim host reuses the current BYOAI screens.",
+    interimProposalsTitle: "Proposals",
+    interimProposalsBody:
+      "Review and apply ReadyForReview proposals with the existing workflow. A dedicated Proposals destination ships in M3.10.5.",
+    interimActivityTitle: "Activity & Usage",
+    interimActivityBody:
+      "Generation job history remains available here. A dedicated Activity destination ships in M3.10.5.",
+    settingsWorkspaceTitle: "Settings",
+    settingsAiSection: "AI Connections",
+    settingsMappingsSection: "Semantic Mappings",
+    settingsSecuritySection: "Security and Consent",
+    settingsDiagnosticsSection: "Advanced Diagnostics",
+    settingsSecurityHelp:
+      "Transmission consent and Data Protection key-ring health are managed per AI connection. Open AI Connections to record consent, review destinations, or check whether credentials can be stored.",
     setupChooseWebsiteTitle: "Choose a website",
     setupChooseWebsiteBody:
       "Select an authorized website root in the Studio toolbar. Content Studio lists only websites you can Browse — business profiles are optional enrichment.",
@@ -104,6 +144,16 @@ export default {
     inventoryPrev: "Previous",
     inventoryNext: "Next",
     inventoryClose: "Close",
+    explorerTitle: "Content Explorer",
+    explorerTagline: "Browse inventory for the selected website and language, with provisional health scores when available.",
+    explorerNeedsWebsite: "Select a website in the Studio toolbar to browse content inventory.",
+    explorerWebsiteFailed:
+      "Could not load websites. Content Explorer needs an authorized website before it can query inventory.",
+    explorerCultureUnauthorized: "This document is not available in the selected language.",
+    explorerHealthUnavailable: "Health unavailable",
+    explorerOpenEditor: "Open editor",
+    explorerOpenHealth: "Open Health & SEO",
+    explorerOpenAi: "Open AI Studio",
     schemaDocuments: "Document types",
     schemaElements: "Element types",
     schemaBlocks: "Block Grid / Block List",
@@ -169,6 +219,13 @@ export default {
     healthAssessedAt: "Assessed",
     healthNoScore: "No score",
     healthWorkspaceTitle: "Health & SEO",
+    healthWorkspaceTagline:
+      "Provisional content and SEO readiness for the selected website and language. Scores assess configured content, not search rankings.",
+    healthNeedsWebsite: "Select a website in the Studio toolbar to assess content health.",
+    healthWebsiteFailed:
+      "Could not load websites. Health assessment needs an authorized website before it can query scores.",
+    healthSeoScore: "SEO score",
+    healthUnavailableScope: "Health assessment is not available for this website and language scope.",
     healthWorkspaceNotice:
       "This reflects the saved content. Unsaved edits are not included; save, then reassess.",
     healthWorkspaceReassess: "Reassess",

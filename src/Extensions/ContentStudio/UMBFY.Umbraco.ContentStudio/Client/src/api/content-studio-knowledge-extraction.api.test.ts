@@ -218,6 +218,28 @@ describe("content-studio-knowledge-extraction.api", () => {
   it("builds inventory query strings consistently", () => {
     expect(buildKnowledgeInventoryQuery({ skip: 0, take: 25 })).toBe("?skip=0&take=25");
     expect(buildKnowledgeInventoryQuery({ q: "hello world" })).toContain("q=hello");
+    expect(
+      buildKnowledgeInventoryQuery({
+        siteRootKey,
+        culture: "en-US",
+        cultureScoped: true,
+        skip: 0,
+        take: 50,
+      }),
+    ).toContain(`siteRootKey=${siteRootKey}`);
+    expect(
+      buildKnowledgeInventoryQuery({
+        siteRootKey,
+        culture: "en-US",
+        cultureScoped: true,
+      }),
+    ).toContain("culture=en-US");
+    expect(
+      buildKnowledgeInventoryQuery({
+        siteRootKey,
+        cultureScoped: true,
+      }),
+    ).toContain("cultureScoped=true");
   });
 
   it("polls extraction jobs until a terminal state without inventing percentages", async () => {
