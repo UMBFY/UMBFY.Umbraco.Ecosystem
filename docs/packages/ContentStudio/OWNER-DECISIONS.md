@@ -22,11 +22,13 @@
 >   generation / proposal / apply work subject to incremental migrations. Does **not** accept OD-02, OD-11 or OD-12.
 > - **Still Proposed:** OD-02 (free vs paid / licence keys), OD-11 (scoring policy), OD-12 (Marketing boundary),
 >   **OD-15** (Sign in with ChatGPT distribution), **OD-16** (SIWC connection tenancy / background rules).
-> - **2026-12-05, owner M3.8 SIWC brief:** Product requirement to support official ChatGPT account auth **in addition
->   to** API keys is acknowledged. This is **not** acceptance of OD-15/OD-16, not OpenAI commercial eligibility, and
->   not permission to ship ChatGPT login UI or use OSS SIWC registration for commercial NuGet installs. See
->   [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) and draft
->   [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md).
+> - **2026-12-05, owner M3.8 SIWC brief + BYOAI clarification:** Product requirement to support official ChatGPT
+>   account auth **in addition to** customer API keys is acknowledged under **Bring Your Own AI**: UMBFY does not
+>   purchase, provide, resell or share AI subscriptions; prefer direct customer-install ↔ provider auth; optional
+>   callback broker only if OpenAI requires it. This is **not** acceptance of OD-15/OD-16, not OpenAI commercial
+>   eligibility, not approval of a mandatory centralized service, and not permission to ship ChatGPT login UI or use
+>   OSS SIWC registration for commercial NuGet installs. See [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) and
+>   draft [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md).
 
 How to use: record outcomes on the [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) checklist, then change a
 decision's **Status** here (`Proposed` → `Accepted` / `Rejected` / `Deferred`), adding the date. Where the decision
@@ -51,8 +53,8 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-12 | Marketing boundary | Separate product, file-based brief handoff, no Shared contract yet | MA-001 | Proposed |
 | OD-13 | Background execution | Lease-based hosted worker on any enabled node | M3.3 | **Accepted** — 2026-12-04 (owner M3 generation architecture approval) |
 | OD-14 | Modular AI provider packaging | Independently installable `ContentStudio.AI.*` NuGets + BYOK; Abstractions family contract (not Shared) | M3.2.* | **Accepted (distribution model only)** — 2026-12-03 owner confirmation |
-| OD-15 | Sign in with ChatGPT distribution | Defer operational SIWC until OpenAI commercial eligibility; prefer optional UMBFY auth broker (A) over OSS dynamic registration; keep API-key default | M3.8 PRs B–E | **Proposed** — 2026-12-05 feasibility PR A |
-| OD-16 | SIWC connection tenancy & background | Personal-by-default binding; no cross-user plan sharing; unattended jobs denied for ChatGPT-plan connections until provider+owner permit | M3.8 PRs C–E | **Proposed** — 2026-12-05 feasibility PR A |
+| OD-15 | SIWC / BYOAI distribution | BYOAI; prefer direct install↔OpenAI; optional callback broker only if proven required; never shared UMBFY AI subscription; keep customer API-key | M3.8 PRs B–E | **Proposed** — 2026-12-05 (BYOAI clarification) |
+| OD-16 | SIWC connection tenancy & background | Personal-by-default; multi-account / multi-install isolation; no cross-user plan sharing; unattended jobs denied until provider+owner permit | M3.8 PRs C–E | **Proposed** — 2026-12-05 (BYOAI clarification) |
 
 ---
 
@@ -415,59 +417,69 @@ consent text (OD-05), first-wave package set (OD-03), or authorise production ad
 
 **Status: Accepted (distribution model only)** — 2026-12-03.
 
-## OD-15 Sign in with ChatGPT distribution architecture
+## OD-15 Sign in with ChatGPT distribution architecture (BYOAI)
 
-**Question.** How may Content Studio offer official Sign in with ChatGPT / ChatGPT plan usage on independently hosted
-customer Umbraco sites without embedding OAuth client secrets or misusing OpenAI’s open-source registration flow?
+**Question.** Under **Bring Your Own AI**, how may Content Studio offer official Sign in with ChatGPT / ChatGPT plan
+usage on independently hosted customer Umbraco sites — without UMBFY funding AI consumption, without embedding OAuth
+client secrets, and without misusing OpenAI’s open-source registration flow?
 
 **Recommended.**
 
-1. Treat operational SIWC as **blocked** until OpenAI commercial partner eligibility and a registered `oaiapp_` client
-   exist for UMBFY Content Studio.
-2. **Do not** use OSS dynamic client registration for commercial NuGet installs.
-3. Keep **API-key BYOK** fully supported and default.
-4. When commercial eligibility lands, prefer **optional UMBFY authorization broker** (option A in
-   [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md)) owning registered redirects and confidential material, with a
-   follow-up ADR for broker hosting/tenancy/privacy — **or** another OpenAI-written-approved redirect strategy
-   (options B/C). Never make the broker mandatory for API-key customers.
-5. Accept draft [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md) when choosing a path.
+1. **BYOAI:** UMBFY does not purchase, provide, resell or share AI subscriptions or API credits. Each customer uses
+   their own OpenAI API key or ChatGPT plan allowance. Content Studio licensing is independent of AI consumption.
+2. Treat operational SIWC as **blocked** until OpenAI commercial partner eligibility and a registered client exist for
+   UMBFY Content Studio (verify distribution rules for multi-install NuGet hosts).
+3. **Do not** use OSS dynamic client registration for commercial NuGet installs.
+4. Keep **customer-owned API-key** authentication fully supported (with or without SIWC).
+5. Prefer **direct** authentication between the customer-hosted Umbraco installation and OpenAI whenever officially
+   supported (customer-host callback / OpenAI-approved multi-install redirect pattern; tokens DP-stored on that
+   install; inference install → OpenAI).
+6. Design an **optional** UMBFY OAuth **callback broker** only if OpenAI’s written commercial rules make a central
+   registered redirect **technically required**. The broker must not fund inference, must not hold a shared customer
+   subscription, must not be mandatory for API-key customers, and needs a follow-up ADR before implementation.
+7. Accept draft [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md) when choosing a path.
+8. This clarification is **not** OpenAI partner approval and **not** approval of a mandatory centralized service.
 
-**Alternatives.** (a) Per-customer OAuth apps (B). (b) Single public client with many redirects if OpenAI allows (C).
-(c) Defer indefinitely / API key only (D — safe default). (d) Abuse OSS SIWC for commercial sites (**rejected**).
+**Alternatives.** (a) Defer SIWC UX / API key only until eligibility (D — default). (b) Per-customer OAuth apps.
+(c) Mandatory broker without proving necessity (**rejected** by BYOAI clarification). (d) Abuse OSS SIWC for commercial
+sites (**rejected**). (e) Shared UMBFY ChatGPT/API subscription (**rejected**).
 
-**Consequences.** PRs C–E cannot advertise ChatGPT login until this is Accepted and OpenAI client is published.
-PR B (OAuth foundation) may proceed only if the owner explicitly allows unadvertised contracts after accepting the
-security model.
+**Consequences.** PRs C–E cannot advertise ChatGPT login until this is Accepted and OpenAI eligibility is confirmed.
+PR B may proceed only with explicit owner allowance for unadvertised OAuth contracts.
 
-**Risks.** Broker path adds UMBFY-operated auth surface (not inference). Deferral delays the product ask but avoids
-compliance and secret-distribution failure.
+**Risks.** Direct multi-install redirects may be disallowed by OpenAI (then broker fallback). Deferral delays ChatGPT
+account mode but preserves BYOAI integrity.
 
-**Status: Proposed** — 2026-12-05 (M3.8 PR A). Product requirement acknowledged; distribution path not Accepted.
+**Status: Proposed** — 2026-12-05 (M3.8 PR A + BYOAI clarification). Distribution path not Accepted.
 
 ## OD-16 SIWC connection tenancy and background execution
 
-**Question.** Who may use a ChatGPT-plan connection, and may OD-13 workers run unattended jobs against it?
+**Question.** Who may use a ChatGPT-plan (or API-key) connection across users and installations, and may OD-13 workers
+run unattended jobs against a ChatGPT-plan connection?
 
 **Recommended.**
 
 1. ChatGPT account connections are **personal by default**: bound to the authorizing Umbraco user key + installation.
-2. Other editors must not list, resolve, refresh or consume another user’s ChatGPT-plan credential.
-3. Organization-scoped sharing only when OpenAI permits it **and** explicit workspace/admin authorization exists
+2. Credentials and account ownership stay isolated by **installation** and **authorized user**. Support many independent
+   customer accounts/installations; never a shared UMBFY-backed pool.
+3. Other editors must not list, resolve, refresh or consume another user’s ChatGPT-plan credential.
+4. Organization-scoped sharing only when OpenAI permits it **and** explicit workspace/admin authorization exists
    (Business admin “Use ChatGPT plan” style controls are provider-side; Content Studio still needs its own grant).
-4. Unattended / scheduled / bulk generation for ChatGPT-plan connections stays **disabled** until OpenAI documents
+5. Unattended / scheduled / bulk generation for ChatGPT-plan connections stays **disabled** until OpenAI documents
    permission **and** the owner accepts an amendment. Interactive, user-triggered generation is the default.
-5. Refresh-token presence is **not** authorization for autonomous work.
-6. Never silently fall back between ChatGPT plan usage and API-key billing modes.
+6. Refresh-token presence is **not** authorization for autonomous work.
+7. Never silently fall back between ChatGPT plan usage and API-key billing modes; any billing-mode change requires
+   explicit user authorization.
 
 **Alternatives.** (a) Site-admin shared ChatGPT connection (rejected without provider+owner approval). (b) Full OD-13
-parity with API keys immediately (rejected until provider confirms).
+parity with API keys immediately (rejected until provider confirms). (c) Cross-install credential reuse (**rejected**).
 
 **Consequences.** Schema/API changes for owner principal on connections; worker policy checks; UI status for
 reauthorization and usage limits.
 
-**Risks.** Stricter than today’s API-key site connections — intentional for subscription abuse prevention.
+**Risks.** Stricter than today’s API-key site connections — intentional for subscription-abuse prevention under BYOAI.
 
-**Status: Proposed** — 2026-12-05 (M3.8 PR A).
+**Status: Proposed** — 2026-12-05 (M3.8 PR A + BYOAI clarification).
 
 ---
 

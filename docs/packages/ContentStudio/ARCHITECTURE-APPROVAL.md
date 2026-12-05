@@ -112,17 +112,20 @@ Gemini/Ollama deferred. See [DELIVERY-PLAN.md](DELIVERY-PLAN.md) and [OWNER-DECI
 product; automatic publish; mandatory external queue/cloud inference; **OD-15** Sign in with ChatGPT distribution;
 **OD-16** SIWC personal binding / background rules; draft **ADR-0021**.
 
-## M3.8 Sign in with ChatGPT (2026-12-05 PR A)
+## M3.8 Sign in with ChatGPT / BYOAI (2026-12-05 PR A)
 
 | Item | Recommended | Owner status | Unlocks |
 | --- | --- | --- | --- |
-| Feasibility doc [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) | Accept as assessment | **Proposed** | Shared understanding of blockers |
-| OD-15 SIWC distribution (A/B/C/D) | D now; design A after OpenAI eligibility | **Proposed** | PR B/C architecture |
-| OD-16 SIWC tenancy + background | Personal-by-default; unattended deny | **Proposed** | PR C–E policy |
-| Draft ADR-0021 | Accept when OD-15 chosen | **Proposed** | Broker / non-broker implementation |
-| OpenAI commercial client / plan-usage allowlist | Owner submits interest form | **Outstanding (provider)** | Operational Continue with ChatGPT |
+| Feasibility doc [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) | Accept as assessment (BYOAI clarified) | **Proposed** | Shared understanding of blockers |
+| BYOAI posture | UMBFY never funds/shares AI subscriptions; licensing ≠ AI consumption | **Acknowledged (clarification)** — not OD acceptance | Product boundary |
+| OD-15 SIWC distribution | Prefer direct install↔OpenAI; optional callback broker only if proven required; D until eligibility | **Proposed** | PR B/C architecture |
+| OD-16 SIWC tenancy + background | Personal-by-default; multi-install isolation; unattended deny | **Proposed** | PR C–E policy |
+| Draft ADR-0021 | Accept when OD-15 chosen | **Proposed** | Direct and/or optional-broker implementation |
+| OpenAI commercial client / plan-usage allowlist | Owner submits interest form; verify multi-install redirects | **Outstanding (provider)** | Operational Continue with ChatGPT |
 | Advertise ChatGPT login in Settings | Only after C+D complete | **Not authorised** | — |
+| Mandatory UMBFY auth/inference cloud | Reject unless OpenAI proves callback necessity (broker only; never funds inference) | **Not authorised as mandatory** | — |
 | OSS dynamic SIWC registration for NuGet hosts | Reject | **Rejected by assessment** | — |
+| Shared UMBFY ChatGPT / API key | Reject | **Rejected** | — |
 
 **Authorised next for M3.8:** documentation and owner decision only. Do **not** implement OAuth login UI or claim
 ChatGPT plan usage until OD-15/OD-16 Accepted and OpenAI commercial eligibility is confirmed.

@@ -388,11 +388,13 @@ per package** — not a single large provider integration. MA-001 independent (O
   `feature/content-studio-m3-7-integrated-validation-3f00`; M3.7B
   `feature/content-studio-local-validation-3f00`).
 
-## M3.8 Sign in with ChatGPT (official commercial path)
+## M3.8 Sign in with ChatGPT (official commercial path / BYOAI)
 
 - **Status:** **Needs decision** — PR A feasibility docs only. Not Ready for OAuth implementation.
-- **Objective:** Let eligible customers connect a ChatGPT account (identity + separate plan-usage authorization) and
-  generate validated Content Studio proposals without pasting an OpenAI API key, while keeping API-key BYOK working.
+- **Objective:** **Bring Your Own AI** — eligible customers connect **their own** ChatGPT account (identity + separate
+  plan-usage authorization) or keep using a **customer-owned** API key, and generate validated Content Studio proposals.
+  UMBFY never funds or shares AI subscriptions; prefer direct install↔OpenAI auth; optional callback broker only if
+  OpenAI requires it.
 - **PR split**
   - **A (this):** [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md), OD-15/OD-16 stubs, draft ADR-0021.
   - **B:** Reusable OAuth contracts / security foundation (after OD acceptance; unadvertised until C).
