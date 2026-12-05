@@ -18,7 +18,7 @@ public sealed class BusinessProfileServiceTests
     [Fact]
     public async Task CreateUpdateAndArchive_UsesOptimisticConcurrency_AndClearsAssignments()
     {
-        (BusinessProfileService service, InMemoryBusinessProfileStore store, FakeAccessService access, _, _, _) = Create();
+        (BusinessProfileService service, InMemoryBusinessProfileStore store, FakeAccessService access, _, _, _, _) = Create();
         IUser manager = Manager();
 
         BusinessProfileView created = await service.CreateAsync(
@@ -63,7 +63,7 @@ public sealed class BusinessProfileServiceTests
     [Fact]
     public async Task AssignSite_RejectsInaccessibleProfile_InvalidRoot_AndStaleRevision()
     {
-        (BusinessProfileService service, _, FakeAccessService access, FakeWebsiteRootValidator roots, _, _) = Create();
+        (BusinessProfileService service, _, FakeAccessService access, FakeWebsiteRootValidator roots, _, _, _) = Create();
         IUser manager = Manager();
 
         BusinessProfileView siteBOnly = await service.CreateAsync(
@@ -129,12 +129,36 @@ public sealed class BusinessProfileServiceTests
             },
             manager);
         Assert.Equal(second.Id, replaced.ProfileId);
+        Assert.Equal(existing.Id, replaced.Id);
+        Assert.Equal(existing.Revision + 1, replaced.Revision);
+    }
+
+    [Fact]
+    public async Task AssignSite_AfterArchive_FailsClosed_AndCannotLeaveArchivedAssigned()
+    {
+        (BusinessProfileService service, InMemoryBusinessProfileStore store, _, _, _, _, _) = Create();
+        IUser manager = Manager();
+
+        BusinessProfileView profile = await service.CreateAsync(
+            new BusinessProfileCreateRequest { DisplayName = "Race Profile", Status = BusinessProfileStatus.Active },
+            manager);
+        await service.AssignSiteAsync(profile.Id, new BusinessSiteAssignmentRequest { SiteRootKey = SiteA }, manager);
+
+        BusinessProfileView archived = await service.ArchiveAsync(profile.Id, profile.Revision, manager);
+        Assert.Empty(await store.ListAssignmentsAsync(profile.Id));
+
+        await Assert.ThrowsAsync<BusinessProfileValidationException>(() =>
+            service.AssignSiteAsync(
+                archived.Id,
+                new BusinessSiteAssignmentRequest { SiteRootKey = SiteA },
+                manager));
+        Assert.Empty(await store.ListAssignmentsAsync(profile.Id));
     }
 
     [Fact]
     public async Task Visibility_HidesUnassignedFromContentEditors_AndFiltersCrossSiteAssignments()
     {
-        (BusinessProfileService service, _, FakeAccessService access, _, _, FakeBrandMediaValidator media) = Create();
+        (BusinessProfileService service, _, FakeAccessService access, _, _, FakeBrandMediaValidator media, _) = Create();
         IUser manager = Manager();
         media.Existing.Add(LogoOk);
         media.Existing.Add(LogoDenied);
@@ -179,7 +203,7 @@ public sealed class BusinessProfileServiceTests
     [Fact]
     public async Task ContentEditor_CannotManage_WithoutSettings()
     {
-        (BusinessProfileService service, _, FakeAccessService access, _, _, _) = Create();
+        (BusinessProfileService service, _, FakeAccessService access, _, _, _, _) = Create();
         access.SettingsSection = false;
         IUser editor = Editor();
 
@@ -190,7 +214,7 @@ public sealed class BusinessProfileServiceTests
     [Fact]
     public async Task CultureOverride_NormalizesCase_AndInheritsMissingFields()
     {
-        (BusinessProfileService service, _, _, _, _, _) = Create();
+        (BusinessProfileService service, _, _, _, _, _, _) = Create();
         IUser manager = Manager();
 
         BusinessProfileView profile = await service.CreateAsync(
@@ -239,7 +263,7 @@ public sealed class BusinessProfileServiceTests
     [Fact]
     public async Task BrandMedia_RejectsMissingAndInaccessible_OnWrite()
     {
-        (BusinessProfileService service, _, _, _, _, FakeBrandMediaValidator media) = Create();
+        (BusinessProfileService service, _, _, _, _, FakeBrandMediaValidator media, _) = Create();
         IUser manager = Manager();
         media.Existing.Add(LogoOk);
 
@@ -265,10 +289,18 @@ public sealed class BusinessProfileServiceTests
     }
 
     [Fact]
-    public async Task KnowledgeSource_RequiresBrowse_AndSettings()
+    public async Task KnowledgeSource_RequiresBrowse_ContentScope_AndCultureAuth()
     {
-        (BusinessProfileService service, _, FakeAccessService access, _, _, _) = Create();
+        (BusinessProfileService service, _, FakeAccessService access, _, FakeCultureCatalog cultures, _, FakeKnowledgeContentValidator knowledge) =
+            Create();
         IUser manager = Manager();
+        Guid contentOnA = Guid.Parse("12345678-1234-1234-1234-1234567890ab");
+        Guid contentOnB = Guid.Parse("22345678-1234-1234-1234-1234567890ab");
+        knowledge.Existing.Add(contentOnA);
+        knowledge.Existing.Add(contentOnB);
+        knowledge.ContentToSiteRoot[contentOnA] = SiteA;
+        knowledge.ContentToSiteRoot[contentOnB] = SiteB;
+
         BusinessProfileView profile = await service.CreateAsync(
             new BusinessProfileCreateRequest { DisplayName = "Knowledge Co", Status = BusinessProfileStatus.Active },
             manager);
@@ -292,9 +324,117 @@ public sealed class BusinessProfileServiceTests
                 {
                     SourceKind = KnowledgeSourceKind.ContentNode,
                     SiteRootKey = SiteA,
-                    ContentKey = Guid.NewGuid(),
+                    ContentKey = contentOnA,
+                    Culture = "en-US",
                 },
                 manager));
+
+        access.DeniedSites.Clear();
+        await Assert.ThrowsAsync<BusinessProfileForbiddenException>(() =>
+            service.RegisterKnowledgeSourceAsync(
+                profile.Id,
+                new KnowledgeSourceWriteRequest
+                {
+                    SourceKind = KnowledgeSourceKind.ContentNode,
+                    SiteRootKey = SiteA,
+                    ContentKey = contentOnB,
+                    Culture = "en-US",
+                },
+                manager));
+
+        KnowledgeSourceView contentSource = await service.RegisterKnowledgeSourceAsync(
+            profile.Id,
+            new KnowledgeSourceWriteRequest
+            {
+                SourceKind = KnowledgeSourceKind.ContentNode,
+                SiteRootKey = SiteA,
+                ContentKey = contentOnA,
+                Culture = "en-US",
+            },
+            manager);
+
+        // Update requires Browse on the original site even when moving destination.
+        access.DeniedSites.Add(SiteA);
+        await Assert.ThrowsAsync<BusinessProfileForbiddenException>(() =>
+            service.UpdateKnowledgeSourceAsync(
+                contentSource.Id,
+                new KnowledgeSourceWriteRequest
+                {
+                    SourceKind = KnowledgeSourceKind.ContentNode,
+                    SiteRootKey = SiteB,
+                    ContentKey = contentOnB,
+                    Culture = "en-US",
+                    ExpectedRevision = contentSource.Revision,
+                },
+                manager));
+
+        access.DeniedSites.Clear();
+        cultures.DeniedCultures.Add("da-DK");
+        await Assert.ThrowsAsync<BusinessProfileForbiddenException>(() =>
+            service.UpdateKnowledgeSourceAsync(
+                contentSource.Id,
+                new KnowledgeSourceWriteRequest
+                {
+                    SourceKind = KnowledgeSourceKind.ContentNode,
+                    SiteRootKey = SiteA,
+                    ContentKey = contentOnA,
+                    Culture = "da-DK",
+                    ExpectedRevision = contentSource.Revision,
+                },
+                manager));
+    }
+
+    [Fact]
+    public async Task CultureOperations_EnforceUserLanguagePermissions()
+    {
+        (BusinessProfileService service, _, _, _, FakeCultureCatalog cultures, _, _) = Create();
+        IUser manager = Manager();
+        BusinessProfileView profile = await service.CreateAsync(
+            new BusinessProfileCreateRequest { DisplayName = "Locale Co", Status = BusinessProfileStatus.Active },
+            manager);
+
+        BusinessCultureOverrideView en = await service.UpsertCultureOverrideAsync(
+            profile.Id,
+            new BusinessCultureOverrideWriteRequest
+            {
+                Culture = "en-US",
+                Business = new BusinessDocument { Company = { CompanyName = "EN" } },
+            },
+            manager);
+
+        cultures.DeniedCultures.Add("da-DK");
+        await Assert.ThrowsAsync<BusinessProfileForbiddenException>(() =>
+            service.UpsertCultureOverrideAsync(
+                profile.Id,
+                new BusinessCultureOverrideWriteRequest
+                {
+                    Culture = "da-DK",
+                    Business = new BusinessDocument { Company = { CompanyName = "DA" } },
+                },
+                manager));
+
+        cultures.DeniedCultures.Clear();
+        BusinessCultureOverrideView da = await service.UpsertCultureOverrideAsync(
+            profile.Id,
+            new BusinessCultureOverrideWriteRequest
+            {
+                Culture = "da-DK",
+                Business = new BusinessDocument { Company = { CompanyName = "DA" } },
+            },
+            manager);
+
+        cultures.DeniedCultures.Add("da-DK");
+        IReadOnlyList<BusinessCultureOverrideView> listed = await service.ListCultureOverridesAsync(profile.Id, manager);
+        Assert.Single(listed);
+        Assert.Equal("en-US", listed[0].Culture);
+
+        await Assert.ThrowsAsync<BusinessProfileForbiddenException>(() =>
+            service.GetEffectiveBusinessAsync(profile.Id, "da-DK", manager));
+        await Assert.ThrowsAsync<BusinessProfileForbiddenException>(() =>
+            service.DeleteCultureOverrideAsync(da.Id, da.Revision, manager));
+
+        cultures.DeniedCultures.Clear();
+        await service.DeleteCultureOverrideAsync(en.Id, en.Revision, manager);
     }
 
     [Fact]
@@ -332,7 +472,8 @@ public sealed class BusinessProfileServiceTests
         FakeAccessService Access,
         FakeWebsiteRootValidator Roots,
         FakeCultureCatalog Cultures,
-        FakeBrandMediaValidator Media) Create()
+        FakeBrandMediaValidator Media,
+        FakeKnowledgeContentValidator Knowledge) Create()
     {
         var store = new InMemoryBusinessProfileStore();
         var access = new FakeAccessService { SettingsSection = true };
@@ -343,12 +484,14 @@ public sealed class BusinessProfileServiceTests
         var media = new FakeBrandMediaValidator();
         media.Existing.Add(LogoOk);
         media.Existing.Add(LogoDenied);
+        var knowledge = new FakeKnowledgeContentValidator();
         return (
-            new BusinessProfileService(store, access, roots, cultures, media),
+            new BusinessProfileService(store, access, roots, cultures, media, knowledge),
             store,
             access,
             roots,
             cultures,
-            media);
+            media,
+            knowledge);
     }
 }

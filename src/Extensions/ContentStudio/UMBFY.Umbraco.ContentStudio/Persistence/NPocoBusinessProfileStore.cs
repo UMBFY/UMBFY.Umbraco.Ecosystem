@@ -135,19 +135,46 @@ WHERE id = @7 AND revision = @8",
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
         using IScope scope = _scopeProvider.CreateScope();
+
+        // Refuse to attach an archived profile (closes archive-vs-assign races).
+        string? status = scope.Database.ExecuteScalar<string?>(
+            $"SELECT status FROM {Profiles} WHERE id = @0",
+            dto.ProfileId);
+        if (status is null
+            || (!string.Equals(status, "Draft", StringComparison.Ordinal)
+                && !string.Equals(status, "Active", StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException("Profile is not assignable.");
+        }
+
         if (previousForSite is not null)
         {
             if (expectedPreviousRevision is null)
                 throw new InvalidOperationException("Expected previous assignment revision is required.");
-            int deleted = scope.Database.Execute(
-                $"DELETE FROM {Assignments} WHERE id = @0 AND revision = @1",
+            if (dto.Id != previousForSite.Id)
+                throw new InvalidOperationException("Replacement assignment must preserve the existing assignment id.");
+
+            // Preserve stable concurrency identity: update in place and bump revision.
+            int updated = scope.Database.Execute(
+                $@"UPDATE {Assignments}
+SET profileId = @0, siteRootKey = @1, revision = @2, updatedUtc = @3, updatedBy = @4
+WHERE id = @5 AND revision = @6 AND siteRootKey = @7",
+                dto.ProfileId,
+                dto.SiteRootKey,
+                dto.Revision,
+                dto.UpdatedUtc,
+                dto.UpdatedBy,
                 previousForSite.Id,
-                expectedPreviousRevision.Value);
-            if (deleted != 1)
+                expectedPreviousRevision.Value,
+                previousForSite.SiteRootKey);
+            if (updated != 1)
                 throw new InvalidOperationException("Concurrent site assignment change.");
         }
+        else
+        {
+            scope.Database.Insert(dto);
+        }
 
-        scope.Database.Insert(dto);
         scope.Database.Insert(audit);
         scope.Complete();
         return Task.CompletedTask;
@@ -196,15 +223,10 @@ WHERE id = @7 AND revision = @8",
             return Task.FromResult(false);
         }
 
-        foreach (BusinessSiteAssignmentDto assignment in assignments)
-        {
-            int deleted = scope.Database.Execute(
-                $"DELETE FROM {Assignments} WHERE id = @0 AND revision = @1",
-                assignment.Id,
-                assignment.Revision);
-            if (deleted != 1)
-                throw new InvalidOperationException("Concurrent site assignment change during archive.");
-        }
+        // Delete every assignment for this profile (not only the pre-read snapshot) so a concurrent
+        // assign cannot leave an archived profile attached to a website. Snapshot is used for audit only.
+        _ = assignments;
+        scope.Database.Execute($"DELETE FROM {Assignments} WHERE profileId = @0", dto.Id);
 
         scope.Database.Insert(profileAudit);
         foreach (BusinessAuditDto audit in assignmentAudits)

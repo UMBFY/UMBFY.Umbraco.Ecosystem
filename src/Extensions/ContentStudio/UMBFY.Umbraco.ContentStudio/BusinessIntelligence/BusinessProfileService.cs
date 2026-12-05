@@ -12,19 +12,22 @@ public sealed class BusinessProfileService : IBusinessProfileService
     private readonly IBusinessWebsiteRootValidator _websiteRoots;
     private readonly IBusinessCultureCatalog _cultures;
     private readonly IBusinessBrandMediaValidator _brandMedia;
+    private readonly IBusinessKnowledgeContentValidator _knowledgeContent;
 
     public BusinessProfileService(
         IBusinessProfileStore store,
         IContentStudioAccessService access,
         IBusinessWebsiteRootValidator websiteRoots,
         IBusinessCultureCatalog cultures,
-        IBusinessBrandMediaValidator brandMedia)
+        IBusinessBrandMediaValidator brandMedia,
+        IBusinessKnowledgeContentValidator knowledgeContent)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _websiteRoots = websiteRoots ?? throw new ArgumentNullException(nameof(websiteRoots));
         _cultures = cultures ?? throw new ArgumentNullException(nameof(cultures));
         _brandMedia = brandMedia ?? throw new ArgumentNullException(nameof(brandMedia));
+        _knowledgeContent = knowledgeContent ?? throw new ArgumentNullException(nameof(knowledgeContent));
     }
 
     public async Task<IReadOnlyList<BusinessProfileView>> ListAsync(IUser user, CancellationToken cancellationToken = default)
@@ -345,17 +348,36 @@ public sealed class BusinessProfileService : IBusinessProfileService
         }
 
         DateTime now = DateTime.UtcNow;
-        var dto = new BusinessSiteAssignmentDto
+        BusinessSiteAssignmentDto dto;
+        if (existing is null)
         {
-            Id = Guid.NewGuid(),
-            ProfileId = profileId,
-            SiteRootKey = request.SiteRootKey,
-            Revision = 1,
-            CreatedUtc = now,
-            CreatedBy = user.Key,
-            UpdatedUtc = now,
-            UpdatedBy = user.Key,
-        };
+            dto = new BusinessSiteAssignmentDto
+            {
+                Id = Guid.NewGuid(),
+                ProfileId = profileId,
+                SiteRootKey = request.SiteRootKey,
+                Revision = 1,
+                CreatedUtc = now,
+                CreatedBy = user.Key,
+                UpdatedUtc = now,
+                UpdatedBy = user.Key,
+            };
+        }
+        else
+        {
+            // Preserve assignment id and bump revision atomically (stable concurrency identity).
+            dto = new BusinessSiteAssignmentDto
+            {
+                Id = existing.Id,
+                ProfileId = profileId,
+                SiteRootKey = request.SiteRootKey,
+                Revision = request.ExpectedExistingAssignmentRevision!.Value + 1,
+                CreatedUtc = existing.CreatedUtc,
+                CreatedBy = existing.CreatedBy,
+                UpdatedUtc = now,
+                UpdatedBy = user.Key,
+            };
+        }
 
         try
         {
@@ -373,6 +395,10 @@ public sealed class BusinessProfileService : IBusinessProfileService
                     now,
                     profile.DisplayName),
                 cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("not assignable", StringComparison.Ordinal))
+        {
+            throw new BusinessProfileValidationException("Archived profiles cannot be assigned to websites.");
         }
         catch (InvalidOperationException)
         {
@@ -431,8 +457,13 @@ public sealed class BusinessProfileService : IBusinessProfileService
 
         var views = new List<BusinessCultureOverrideView>(rows.Count);
         foreach (BusinessCultureOverrideDto row in rows)
+        {
+            if (!await CanAccessCultureQuietAsync(user, row.Culture, cancellationToken).ConfigureAwait(false))
+                continue;
             views.Add(await ToCultureViewAsync(row, baselineBusiness, baselineBrand, user, cancellationToken)
                 .ConfigureAwait(false));
+        }
+
         return views;
     }
 
@@ -452,6 +483,7 @@ public sealed class BusinessProfileService : IBusinessProfileService
 
         string culture = await _cultures.NormalizeConfiguredCultureAsync(request.Culture, cancellationToken)
             .ConfigureAwait(false);
+        await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
         if (request.Business is null && request.Brand is null)
             throw new BusinessProfileValidationException("At least one of business or brand override documents is required.");
 
@@ -559,6 +591,8 @@ public sealed class BusinessProfileService : IBusinessProfileService
         if (found is null)
             throw new BusinessProfileNotFoundException("Culture override was not found.");
 
+        await _cultures.EnsureUserMayAccessCultureAsync(user, found.Culture, cancellationToken).ConfigureAwait(false);
+
         bool deleted = await _store.DeleteCultureOverrideAsync(
             overrideId,
             expectedRevision,
@@ -588,6 +622,7 @@ public sealed class BusinessProfileService : IBusinessProfileService
             return baseline;
 
         string normalized = await _cultures.NormalizeConfiguredCultureAsync(culture, cancellationToken).ConfigureAwait(false);
+        await _cultures.EnsureUserMayAccessCultureAsync(user, normalized, cancellationToken).ConfigureAwait(false);
         BusinessCultureOverrideDto? overlay = await _store.GetCultureOverrideAsync(profileId, normalized, cancellationToken)
             .ConfigureAwait(false);
         return BusinessProfileDocumentMerge.MergeBusiness(
@@ -610,6 +645,7 @@ public sealed class BusinessProfileService : IBusinessProfileService
             return baseline;
 
         string normalized = await _cultures.NormalizeConfiguredCultureAsync(culture, cancellationToken).ConfigureAwait(false);
+        await _cultures.EnsureUserMayAccessCultureAsync(user, normalized, cancellationToken).ConfigureAwait(false);
         BusinessCultureOverrideDto? overlay = await _store.GetCultureOverrideAsync(profileId, normalized, cancellationToken)
             .ConfigureAwait(false);
         BrandDocument? overlayBrand = BusinessProfileDocumentSerializer.DeserializeOptionalBrand(overlay?.BrandDocumentJson);
@@ -630,8 +666,11 @@ public sealed class BusinessProfileService : IBusinessProfileService
         var visible = new List<KnowledgeSourceView>(rows.Count);
         foreach (KnowledgeSourceDto row in rows)
         {
-            if (await _access.CanBrowseAsync(user, row.SiteRootKey, cancellationToken).ConfigureAwait(false))
-                visible.Add(ToKnowledgeView(row));
+            if (!await _access.CanBrowseAsync(user, row.SiteRootKey, cancellationToken).ConfigureAwait(false))
+                continue;
+            if (!await CanAccessCultureQuietAsync(user, row.Culture, cancellationToken).ConfigureAwait(false))
+                continue;
+            visible.Add(ToKnowledgeView(row));
         }
 
         return visible;
@@ -649,11 +688,7 @@ public sealed class BusinessProfileService : IBusinessProfileService
         await EnsureCanManageProfileAsync(user, profileId, cancellationToken).ConfigureAwait(false);
 
         (string kind, Guid contentKey, Guid siteRootKey, string culture, string? label, string? manual, string? sourceRevision) =
-            await ValidateKnowledgeRequestAsync(request, cancellationToken).ConfigureAwait(false);
-
-        await _websiteRoots.EnsureWebsiteRootAsync(siteRootKey, cancellationToken).ConfigureAwait(false);
-        if (!await _access.CanBrowseAsync(user, siteRootKey, cancellationToken).ConfigureAwait(false))
-            throw new BusinessProfileForbiddenException("Browse permission is required on the knowledge source website root.");
+            await ValidateKnowledgeRequestAsync(user, request, cancellationToken).ConfigureAwait(false);
 
         DateTime now = DateTime.UtcNow;
         var dto = new KnowledgeSourceDto
@@ -705,11 +740,18 @@ public sealed class BusinessProfileService : IBusinessProfileService
             ?? throw new BusinessProfileNotFoundException("Knowledge source was not found.");
         await EnsureCanManageProfileAsync(user, existing.ProfileId, cancellationToken).ConfigureAwait(false);
 
+        // Original scope must remain browsable before any modification (prevents cross-site privilege escalation).
+        await _websiteRoots.EnsureWebsiteRootAsync(existing.SiteRootKey, cancellationToken).ConfigureAwait(false);
+        if (!await _access.CanBrowseAsync(user, existing.SiteRootKey, cancellationToken).ConfigureAwait(false))
+        {
+            throw new BusinessProfileForbiddenException(
+                "Browse permission is required on the existing knowledge source website root.");
+        }
+
+        await _cultures.EnsureUserMayAccessCultureAsync(user, existing.Culture, cancellationToken).ConfigureAwait(false);
+
         (string kind, Guid contentKey, Guid siteRootKey, string culture, string? label, string? manual, string? sourceRevision) =
-            await ValidateKnowledgeRequestAsync(request, cancellationToken).ConfigureAwait(false);
-        await _websiteRoots.EnsureWebsiteRootAsync(siteRootKey, cancellationToken).ConfigureAwait(false);
-        if (!await _access.CanBrowseAsync(user, siteRootKey, cancellationToken).ConfigureAwait(false))
-            throw new BusinessProfileForbiddenException("Browse permission is required on the knowledge source website root.");
+            await ValidateKnowledgeRequestAsync(user, request, cancellationToken).ConfigureAwait(false);
 
         int expected = request.ExpectedRevision
             ?? throw new BusinessProfileValidationException("ExpectedRevision is required when updating a knowledge source.");
@@ -754,8 +796,10 @@ public sealed class BusinessProfileService : IBusinessProfileService
         KnowledgeSourceDto existing = await _store.GetKnowledgeSourceAsync(sourceId, cancellationToken).ConfigureAwait(false)
             ?? throw new BusinessProfileNotFoundException("Knowledge source was not found.");
         await EnsureCanManageProfileAsync(user, existing.ProfileId, cancellationToken).ConfigureAwait(false);
+        await _websiteRoots.EnsureWebsiteRootAsync(existing.SiteRootKey, cancellationToken).ConfigureAwait(false);
         if (!await _access.CanBrowseAsync(user, existing.SiteRootKey, cancellationToken).ConfigureAwait(false))
             throw new BusinessProfileForbiddenException("Browse permission is required on the knowledge source website root.");
+        await _cultures.EnsureUserMayAccessCultureAsync(user, existing.Culture, cancellationToken).ConfigureAwait(false);
 
         bool deleted = await _store.DeleteKnowledgeSourceAsync(
             sourceId,
@@ -884,7 +928,7 @@ public sealed class BusinessProfileService : IBusinessProfileService
     }
 
     private async Task<(string Kind, Guid ContentKey, Guid SiteRootKey, string Culture, string? Label, string? Manual, string? SourceRevision)>
-        ValidateKnowledgeRequestAsync(KnowledgeSourceWriteRequest request, CancellationToken cancellationToken)
+        ValidateKnowledgeRequestAsync(IUser user, KnowledgeSourceWriteRequest request, CancellationToken cancellationToken)
     {
         string kind = (request.SourceKind ?? string.Empty).Trim();
         if (!KnowledgeSourceKind.All.Contains(kind))
@@ -893,11 +937,19 @@ public sealed class BusinessProfileService : IBusinessProfileService
         if (request.SiteRootKey == Guid.Empty)
             throw new BusinessProfileValidationException("siteRootKey is required.");
 
+        Guid siteRootKey = request.SiteRootKey;
+        await _websiteRoots.EnsureWebsiteRootAsync(siteRootKey, cancellationToken).ConfigureAwait(false);
+        if (!await _access.CanBrowseAsync(user, siteRootKey, cancellationToken).ConfigureAwait(false))
+            throw new BusinessProfileForbiddenException("Browse permission is required on the knowledge source website root.");
+
         string culture;
         if (string.IsNullOrWhiteSpace(request.Culture))
             culture = ContentStudioPersistenceConstants.AllCulturesSentinel;
         else
             culture = await _cultures.NormalizeConfiguredCultureAsync(request.Culture, cancellationToken).ConfigureAwait(false);
+
+        await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
+        await _cultures.EnsureCultureAllowedForSiteAsync(siteRootKey, culture, cancellationToken).ConfigureAwait(false);
 
         Guid contentKey = request.ContentKey ?? Guid.Empty;
         if (kind == KnowledgeSourceKind.Manual)
@@ -906,9 +958,18 @@ public sealed class BusinessProfileService : IBusinessProfileService
             if (string.IsNullOrWhiteSpace(request.ManualText))
                 throw new BusinessProfileValidationException("Manual knowledge sources require manualText.");
         }
-        else if (contentKey == Guid.Empty)
+        else
         {
-            throw new BusinessProfileValidationException("contentKey is required for content-backed knowledge sources.");
+            if (contentKey == Guid.Empty)
+                throw new BusinessProfileValidationException("contentKey is required for content-backed knowledge sources.");
+
+            await _knowledgeContent.EnsureContentScopedToSiteAsync(
+                    user,
+                    contentKey,
+                    siteRootKey,
+                    culture,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
 
         string? manual = string.IsNullOrWhiteSpace(request.ManualText) ? null : request.ManualText.Trim();
@@ -923,7 +984,24 @@ public sealed class BusinessProfileService : IBusinessProfileService
         if (sourceRevision is { Length: > 128 })
             throw new BusinessProfileValidationException("SourceRevision must be 128 characters or fewer.");
 
-        return (kind, contentKey, request.SiteRootKey, culture, label, manual, sourceRevision);
+        return (kind, contentKey, siteRootKey, culture, label, manual, sourceRevision);
+    }
+
+    private async Task<bool> CanAccessCultureQuietAsync(IUser user, string culture, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (BusinessProfileForbiddenException)
+        {
+            return false;
+        }
+        catch (BusinessProfileValidationException)
+        {
+            return false;
+        }
     }
 
     private static BusinessAuditDto Audit(

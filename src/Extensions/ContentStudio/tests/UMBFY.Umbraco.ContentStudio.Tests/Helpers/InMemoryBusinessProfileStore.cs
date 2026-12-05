@@ -94,21 +94,34 @@ internal sealed class InMemoryBusinessProfileStore : IBusinessProfileStore
         ArgumentNullException.ThrowIfNull(dto);
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (!_profiles.TryGetValue(dto.ProfileId, out BusinessProfileDto? profile)
+            || (!string.Equals(profile.Status, "Draft", StringComparison.Ordinal)
+                && !string.Equals(profile.Status, "Active", StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException("Profile is not assignable.");
+        }
+
         if (previousForSite is not null)
         {
             if (expectedPreviousRevision is null)
                 throw new InvalidOperationException("Expected previous assignment revision is required.");
+            if (dto.Id != previousForSite.Id)
+                throw new InvalidOperationException("Replacement assignment must preserve the existing assignment id.");
             if (!_assignments.TryGetValue(previousForSite.Id, out BusinessSiteAssignmentDto? current)
-                || current.Revision != expectedPreviousRevision.Value)
+                || current.Revision != expectedPreviousRevision.Value
+                || current.SiteRootKey != previousForSite.SiteRootKey)
             {
                 throw new InvalidOperationException("Concurrent site assignment change.");
             }
 
-            _assignments.TryRemove(previousForSite.Id, out _);
+            _assignments[previousForSite.Id] = Clone(dto)!;
+        }
+        else if (!_assignments.TryAdd(dto.Id, Clone(dto)!))
+        {
+            throw new InvalidOperationException("Duplicate assignment id.");
         }
 
-        if (!_assignments.TryAdd(dto.Id, Clone(dto)!))
-            throw new InvalidOperationException("Duplicate assignment id.");
         _audit.Add(Clone(audit)!);
         return Task.CompletedTask;
     }
@@ -136,21 +149,13 @@ internal sealed class InMemoryBusinessProfileStore : IBusinessProfileStore
         if (!_profiles.TryGetValue(dto.Id, out BusinessProfileDto? existing) || existing.Revision != expectedRevision)
             return Task.FromResult(false);
 
-        foreach (BusinessSiteAssignmentDto assignment in assignments)
-        {
-            if (!_assignments.TryGetValue(assignment.Id, out BusinessSiteAssignmentDto? current)
-                || current.Revision != assignment.Revision)
-            {
-                throw new InvalidOperationException("Concurrent site assignment change during archive.");
-            }
-        }
-
         _profiles[dto.Id] = Clone(dto)!;
-        foreach (BusinessSiteAssignmentDto assignment in assignments)
-            _assignments.TryRemove(assignment.Id, out _);
+        foreach (Guid id in _assignments.Where(kv => kv.Value.ProfileId == dto.Id).Select(kv => kv.Key).ToArray())
+            _assignments.TryRemove(id, out _);
         _audit.Add(Clone(profileAudit)!);
         foreach (BusinessAuditDto audit in assignmentAudits)
             _audit.Add(Clone(audit)!);
+        _ = assignments;
         return Task.FromResult(true);
     }
 

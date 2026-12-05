@@ -98,6 +98,7 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IBusinessWebsiteRootValidator, UmbracoBusinessWebsiteRootValidator>();
         builder.Services.TryAddSingleton<IBusinessCultureCatalog, UmbracoBusinessCultureCatalog>();
         builder.Services.TryAddSingleton<IBusinessBrandMediaValidator, UmbracoBusinessBrandMediaValidator>();
+        builder.Services.TryAddSingleton<IBusinessKnowledgeContentValidator, UmbracoBusinessKnowledgeContentValidator>();
         builder.Services.TryAddSingleton<IBusinessProfileService, BusinessProfileService>();
     }
 }

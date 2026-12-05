@@ -155,6 +155,7 @@ public sealed class ContentStudioComposerTests
         Assert.Single(services, d => d.ServiceType == typeof(IBusinessWebsiteRootValidator));
         Assert.Single(services, d => d.ServiceType == typeof(IBusinessCultureCatalog));
         Assert.Single(services, d => d.ServiceType == typeof(IBusinessBrandMediaValidator));
+        Assert.Single(services, d => d.ServiceType == typeof(IBusinessKnowledgeContentValidator));
         ServiceDescriptor store = Assert.Single(services, d => d.ServiceType == typeof(IBusinessProfileStore));
         Assert.Equal(typeof(NPocoBusinessProfileStore), store.ImplementationType);
         ServiceDescriptor service = Assert.Single(services, d => d.ServiceType == typeof(IBusinessProfileService));
