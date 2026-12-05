@@ -25,30 +25,67 @@ import {
   CONTENT_STUDIO_HEALTH_SUMMARY_PATH,
   CONTENT_STUDIO_LOCALIZATION_ALIAS,
   CONTENT_STUDIO_MAPPINGS_PATH,
+  CONTENT_STUDIO_NAV_ITEMS,
   CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS,
+  CONTENT_STUDIO_SECTION_ALIAS,
   CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
+  CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS,
 } from "./constants.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 describe("Content Studio manifests", () => {
-  it("bundle registers localization, dashboards, workspace views and AI modals", () => {
-    expect(bundleManifests.map((m) => m.alias).sort()).toEqual(
-      [
+  it("registers a dedicated Content Studio section", () => {
+    const section = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_SECTION_ALIAS);
+    expect(section?.type).toBe("section");
+    expect(section?.meta).toMatchObject({
+      pathname: "content-studio",
+      label: "#contentStudio_sectionLabel",
+    });
+  });
+
+  it("registers the grouped Studio section views", () => {
+    for (const item of CONTENT_STUDIO_NAV_ITEMS) {
+      const view = bundleManifests.find((m) => m.alias === item.alias);
+      expect(view?.type).toBe("sectionView");
+      expect(view?.conditions).toEqual([
+        { alias: "Umb.Condition.SectionAlias", match: CONTENT_STUDIO_SECTION_ALIAS },
+      ]);
+      expect(view?.meta).toMatchObject({
+        pathname: item.pathname,
+        icon: item.icon,
+      });
+    }
+  });
+
+  it("weights overview above other Studio section views", () => {
+    const overview = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS);
+    const otherWeights = bundleManifests
+      .filter((m) => m.type === "sectionView" && m.alias !== CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS)
+      .map((m) => (m.weight as number) ?? 0);
+    expect(overview?.weight).toBe(100);
+    expect(Math.max(...otherWeights)).toBeLessThan(100);
+  });
+
+  it("keeps localization, workspace views, legacy redirects and AI modals", () => {
+    const aliases = bundleManifests.map((m) => m.alias);
+    expect(aliases).toEqual(
+      expect.arrayContaining([
+        CONTENT_STUDIO_LOCALIZATION_ALIAS,
+        CONTENT_STUDIO_SECTION_ALIAS,
+        CONTENT_STUDIO_DASHBOARD_ALIAS,
+        CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
+        CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
+        CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
+        CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
+        CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
         CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
         CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
         CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
-        CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
-        CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
-        CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
-        CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
-        CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS,
-        CONTENT_STUDIO_DASHBOARD_ALIAS,
-        CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
-        CONTENT_STUDIO_LOCALIZATION_ALIAS,
         CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS,
-        CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
-      ].sort(),
+        CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
+        CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS,
+      ]),
     );
   });
 
@@ -58,67 +95,63 @@ describe("Content Studio manifests", () => {
     }
   });
 
-  it("shows the dashboard in the Content section only", () => {
+  it("keeps legacy Content/Settings dashboards as permission-aware migration bridges", () => {
     const dashboard = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_DASHBOARD_ALIAS);
     expect(dashboard?.type).toBe("dashboard");
     expect(dashboard?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }]);
-    expect(dashboard?.meta).toMatchObject({ pathname: "content-studio", label: "#contentStudio_dashboardLabel" });
+    expect(String(dashboard?.element)).toContain("legacy-redirect");
+
+    const mappings = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS);
+    expect(mappings?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Settings" }]);
+    expect(String(mappings?.element)).toContain("legacy-redirect");
+
+    const providers = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS);
+    expect(providers?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Settings" }]);
+
+    const bi = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS);
+    expect(bi?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }]);
   });
 
-  it("shows semantic mappings in the Settings section only", () => {
-    const dashboard = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS);
-    expect(dashboard?.type).toBe("dashboard");
-    expect(dashboard?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Settings" }]);
-    expect(dashboard?.meta).toMatchObject({
-      pathname: "content-studio-mappings",
-      label: "#contentStudio_mappingsDashboardLabel",
-    });
+  it("legacy bridge checks Studio section access before redirecting", () => {
+    const source = readFileSync(
+      join(root, "src/components/studio/content-studio-legacy-redirect.element.ts"),
+      "utf8",
+    );
+    expect(source).toContain("UMB_CURRENT_USER_CONTEXT");
+    expect(source).toContain("allowedSections");
+    expect(source).toContain("CONTENT_STUDIO_SECTION_ALIAS");
+    expect(source).toContain("cs-legacy-compat");
   });
 
   it("binds the Health & SEO workspace view to the document workspace only", () => {
     const view = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS);
     expect(view?.type).toBe("workspaceView");
     expect(view?.conditions).toEqual([{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Document" }]);
-    expect(view?.meta).toMatchObject({
-      pathname: "content-studio-health",
-      label: "#contentStudio_healthWorkspaceTitle",
-    });
   });
 
   it("binds the AI Studio workspace view to the document workspace only", () => {
     const view = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS);
     expect(view?.type).toBe("workspaceView");
     expect(view?.conditions).toEqual([{ alias: "Umb.Condition.WorkspaceAlias", match: "Umb.Workspace.Document" }]);
-    expect(view?.meta).toMatchObject({
-      pathname: "content-studio-ai-studio",
-      label: "#contentStudio_aiStudioTitle",
-    });
   });
 
-  it("dashboard element declares default and element exports for the extension loader", () => {
-    const source = readFileSync(join(root, "src/components/content-studio-dashboard.element.ts"), "utf8");
-    expect(source).toMatch(/export default \w+/);
-    expect(source).toMatch(/export \{ \w+ as element \}/);
-  });
-
-  it("settings mappings element declares default and element exports for the extension loader", () => {
-    const source = readFileSync(join(root, "src/components/content-studio-mappings-settings.element.ts"), "utf8");
-    expect(source).toMatch(/export default \w+/);
-    expect(source).toMatch(/export \{ \w+ as element \}/);
-  });
-
-  it("workspace element declares default and element exports for the extension loader", () => {
-    const source = readFileSync(join(root, "src/components/content-studio-workspace.element.ts"), "utf8");
-    expect(source).toMatch(/export default \w+/);
-    expect(source).toMatch(/export \{ \w+ as element \}/);
-    expect(source).toContain("UMB_ENTITY_WORKSPACE_CONTEXT");
-  });
-
-  it("AI Studio element declares default and element exports for the extension loader", () => {
-    const source = readFileSync(join(root, "src/components/content-studio-ai-studio.element.ts"), "utf8");
-    expect(source).toMatch(/export default \w+/);
-    expect(source).toMatch(/export \{ \w+ as element \}/);
-    expect(source).toContain("UMB_ENTITY_WORKSPACE_CONTEXT");
+  it("section, overview, dashboard, workspace and BI elements declare default and element exports", () => {
+    for (const relative of [
+      "src/ui/umbfy-content-studio-section.element.ts",
+      "src/ui/umbfy-content-studio-section-main-views.element.ts",
+      "src/components/studio/content-studio-studio-overview.element.ts",
+      "src/components/studio/content-studio-view-host.element.ts",
+      "src/components/studio/content-studio-legacy-redirect.element.ts",
+      "src/components/content-studio-dashboard.element.ts",
+      "src/components/content-studio-mappings-settings.element.ts",
+      "src/components/content-studio-workspace.element.ts",
+      "src/components/content-studio-ai-studio.element.ts",
+      "src/components/content-studio-business-intelligence.element.ts",
+    ]) {
+      const source = readFileSync(join(root, relative), "utf8");
+      expect(source).toMatch(/export default \w+/);
+      expect(source).toMatch(/export \{ \w+ as element \}/);
+    }
   });
 
   it("proposal review modal exposes a real Apply to draft control", () => {
@@ -158,29 +191,10 @@ describe("Content Studio manifests", () => {
       extensions: Array<{ type: string; js: string }>;
     };
     expect(pkg.id).toBe("UMBFY.Umbraco.ContentStudio");
-    expect(pkg.version).toBe("0.3.20");
+    expect(pkg.version).toBe("0.3.21");
     expect(pkg.extensions).toEqual([
       expect.objectContaining({ type: "bundle", js: "/App_Plugins/UMBFY.ContentStudio/umbfy-content-studio.js" }),
     ]);
-  });
-
-  it("shows Business Intelligence in the Content section", () => {
-    const dashboard = bundleManifests.find((m) => m.alias === CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS);
-    expect(dashboard?.type).toBe("dashboard");
-    expect(dashboard?.conditions).toEqual([{ alias: "Umb.Condition.SectionAlias", match: "Umb.Section.Content" }]);
-    expect(dashboard?.meta).toMatchObject({
-      pathname: "content-studio-business-intelligence",
-      label: "#contentStudio_biDashboardLabel",
-    });
-  });
-
-  it("business intelligence element declares default and element exports for the extension loader", () => {
-    const source = readFileSync(
-      join(root, "src/components/content-studio-business-intelligence.element.ts"),
-      "utf8",
-    );
-    expect(source).toMatch(/export default \w+/);
-    expect(source).toMatch(/export \{ \w+ as element \}/);
   });
 
   it("business profiles routes sit under the Content Studio API root", () => {

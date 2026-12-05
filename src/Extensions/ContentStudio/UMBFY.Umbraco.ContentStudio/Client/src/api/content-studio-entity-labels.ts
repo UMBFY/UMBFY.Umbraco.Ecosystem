@@ -13,6 +13,7 @@ type ItemLike = {
   id?: string;
   name?: string | null;
   variants?: VariantLike[];
+  urls?: Array<{ culture?: string | null; url?: string | null }>;
 };
 
 function shortGuid(id: string): string {
@@ -25,6 +26,11 @@ function pickName(item: ItemLike, fallbackId: string): string {
   const variantName = item.variants?.find((v) => typeof v.name === "string" && v.name.trim())?.name;
   if (variantName?.trim()) return variantName.trim();
   return shortGuid(fallbackId);
+}
+
+function pickPath(item: ItemLike): string | undefined {
+  const url = item.urls?.find((u) => typeof u.url === "string" && u.url.trim())?.url?.trim();
+  return url || undefined;
 }
 
 async function authorizedGet(
@@ -57,6 +63,74 @@ function fallbackMap(ids: string[]): Record<string, ContentStudioEntityLabel> {
   return map;
 }
 
+function applyItems(
+  map: Record<string, ContentStudioEntityLabel>,
+  items: ItemLike[],
+): void {
+  for (const item of items) {
+    const id = typeof item.id === "string" ? item.id : undefined;
+    if (!id) continue;
+    map[id] = {
+      name: pickName(item, id),
+      path: pickPath(item),
+    };
+  }
+}
+
+async function resolveViaItemEndpoint(
+  resource: "document" | "media",
+  unique: string[],
+  getConfig: GetConfig,
+  signal?: AbortSignal,
+  fetchImpl?: typeof fetch,
+): Promise<ItemLike[] | undefined> {
+  // Umbraco 15+ item controllers: /item/{resource}?id=
+  // Legacy (pre-15 style) kept as secondary: /{resource}/item?id=
+  const candidates = [
+    `/umbraco/management/api/v1/item/${resource}?${buildItemQuery(unique)}`,
+    `/umbraco/management/api/v1/${resource}/item?${buildItemQuery(unique)}`,
+  ];
+
+  for (const path of candidates) {
+    try {
+      const response = await authorizedGet(path, getConfig, signal, fetchImpl);
+      if (!response.ok) continue;
+      const payload = (await response.json()) as ItemLike[] | { items?: ItemLike[] };
+      const items = Array.isArray(payload) ? payload : Array.isArray(payload.items) ? payload.items : [];
+      if (items.length) return items;
+    } catch {
+      // Try next candidate.
+    }
+  }
+  return undefined;
+}
+
+async function resolveViaEntityGet(
+  resource: "document" | "media",
+  unique: string[],
+  getConfig: GetConfig,
+  signal?: AbortSignal,
+  fetchImpl?: typeof fetch,
+): Promise<ItemLike[]> {
+  const items: ItemLike[] = [];
+  for (const id of unique) {
+    try {
+      const response = await authorizedGet(
+        `/umbraco/management/api/v1/${resource}/${encodeURIComponent(id)}`,
+        getConfig,
+        signal,
+        fetchImpl,
+      );
+      if (!response.ok) continue;
+      const payload = (await response.json()) as ItemLike;
+      items.push({ ...payload, id: payload.id ?? id });
+    } catch {
+      // Skip failed ids.
+    }
+  }
+  return items;
+}
+
 async function resolveItems(
   resource: "document" | "media",
   ids: string[],
@@ -69,24 +143,23 @@ async function resolveItems(
 
   const map = fallbackMap(unique);
   try {
-    const path = `/umbraco/management/api/v1/${resource}/item?${buildItemQuery(unique)}`;
-    const response = await authorizedGet(path, getConfig, signal, fetchImpl);
-    if (!response.ok) return map;
+    const batched = await resolveViaItemEndpoint(resource, unique, getConfig, signal, fetchImpl);
+    if (batched?.length) {
+      applyItems(map, batched);
+    }
 
-    const payload = (await response.json()) as ItemLike[] | { items?: ItemLike[] };
-    const items = Array.isArray(payload) ? payload : Array.isArray(payload.items) ? payload.items : [];
-    for (const item of items) {
-      const id = typeof item.id === "string" ? item.id : undefined;
-      if (!id) continue;
-      map[id] = { name: pickName(item, id) };
+    const unresolved = unique.filter((id) => map[id]?.name === shortGuid(id));
+    if (unresolved.length) {
+      const singles = await resolveViaEntityGet(resource, unresolved, getConfig, signal, fetchImpl);
+      applyItems(map, singles);
     }
   } catch {
-    // Fail soft — callers keep GUID short form.
+    // Fail soft — callers keep GUID short form (or richer fallbacks).
   }
   return map;
 }
 
-/** Resolve document display names via Management API item endpoint. Fail soft to GUID short form. */
+/** Resolve document display names via Management API item/entity endpoints. Fail soft to GUID short form. */
 export function resolveDocumentLabels(
   ids: string[],
   getConfig: GetConfig,
@@ -96,7 +169,7 @@ export function resolveDocumentLabels(
   return resolveItems("document", ids, getConfig, signal, fetchImpl);
 }
 
-/** Resolve media display names via Management API item endpoint. Fail soft to GUID short form. */
+/** Resolve media display names via Management API item/entity endpoints. Fail soft to GUID short form. */
 export function resolveMediaLabels(
   ids: string[],
   getConfig: GetConfig,

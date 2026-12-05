@@ -32,7 +32,7 @@ Arrows mean controlled interactions, not independent access from the UI to persi
 
 | Layer | Responsibilities | Must not do |
 | --- | --- | --- |
-| Backoffice UI | Site selector, inventory, page audits, proposal diff, apply/revert, settings, job progress | Direct Umbraco database writes or expose credentials |
+| Backoffice UI | Dedicated Content Studio section (M3.10.1+), shared Studio context (authorized website/culture), inventory, page audits, proposal diff, apply/revert, settings, job progress; contextual document workspace views | Direct Umbraco database writes or expose credentials; trust client context instead of backend auth |
 | Management API | Authorisation, scoped queries, validation, paging, explicit commands | Run generation in GET/list endpoints |
 | Discovery | Document/element types, aliases, mandatory flags, editor configuration, Block Grid allowed areas/types, cultures/segments | Infer unknown property formats |
 | Health/SEO | Versioned deterministic rules, issue evidence, guidance, explainable scoring | Claim actual search ranking or organic traffic |

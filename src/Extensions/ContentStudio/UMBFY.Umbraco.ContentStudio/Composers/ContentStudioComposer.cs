@@ -27,6 +27,7 @@ using UMBFY.Umbraco.ContentStudio.Semantics;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
 
 namespace UMBFY.Umbraco.ContentStudio.Composers;
 
@@ -39,6 +40,9 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IContentStudioModule, ContentStudioModule>();
         builder.Services.AddUmbfyPackage<ContentStudioUmbfyPackage>();
         builder.Services.AddUmbfyPackageDiagnosticsProvider<ContentStudioDiagnosticsProvider>();
+
+        // Dedicated backoffice section (M3.10.1): grant Administrators once so the Studio shell is visible.
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, ContentStudioSectionAccessHandler>();
 
         builder.Services.TryAddSingleton<PropertyEditorCapabilityClassifier>();
         builder.Services.TryAddSingleton<BlockEditorIntrospector>();

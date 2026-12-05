@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### 0.3.21
+
+- **M3.10.1 Unified Studio foundation:** Dedicated top-level Content Studio backoffice section with grouped
+  sidebar navigation (Workspace / Intelligence / Management), shared Studio context (authorized website + culture,
+  AI readiness, business profile assignment, capabilities), consolidated Overview using real API responses, and a
+  migration bridge that redirects legacy Content/Settings dashboards into Studio routes. Document workspace Health &
+  SEO / AI Studio views remain. No new backend engines, schema migrations, Umbraco.AI, or M4 features.
+- **M3.10.1 corrections:** Website discovery uses native Management document tree roots (independent of business
+  profiles); profiles only enrich. Legacy dashboards redirect only when the user has the Content Studio section,
+  otherwise keep existing screens. Studio context separates refresh vs scope cancellation; failed API loads are
+  distinct from empty installs. Frontend regression coverage restored/expanded.
+- **M3.10.1 Studio context lifecycle:** Culture changes during an in-flight website refresh no longer leave
+  `loading` stuck or allow stale bootstrap results to overwrite the latest authorized selection. Scoped work uses one
+  shared `AbortSignal` per generation. Failed business-profile / capabilities / AI connection loads are flagged
+  separately from empty configuration so Overview does not show misleading setup tips. Vitest **115**.
+- Package **0.3.21**; schema remains **13**.
+
 ### 0.3.20
 
 - **Draft apply culture coerce:** `UmbracoContentStudioDraftWriter` clears property cultures and supplies the
