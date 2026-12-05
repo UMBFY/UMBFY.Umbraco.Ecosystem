@@ -100,15 +100,262 @@ public sealed class ContextIntelligenceAuthFreshnessTests
             new StubGenerationContentReaderForJobs(null),
             new FakeKnowledgeExtractionUserResolver { User = admin });
 
-        Assert.Null(await biAuth.ValidateProposalReadAsync(job, admin));
+        var proposal = new ProposalDto
+        {
+            Id = Guid.NewGuid(),
+            JobId = job.Id,
+            State = ProposalStates.ReadyForReview,
+            Revision = 1,
+            SiteRootKey = job.SiteRootKey,
+            ContentKey = job.ContentKey,
+            Culture = "en-US",
+            ContentVersionId = "v1",
+            SchemaFingerprint = "fp",
+            MappingRevision = 1,
+            PromptTemplateVersion = GenerationPromptTemplates.BusinessAwareVersion,
+            ProviderId = "fake",
+            ModelId = "fake",
+            CorrelationId = job.CorrelationId,
+            CreatedUtc = now,
+            UpdatedUtc = now,
+            ExpiresUtc = now.AddDays(30),
+        };
+
+        Assert.Null(await biAuth.ValidateProposalReadAsync(proposal, job, admin));
         Assert.Equal(
             BusinessDiscoveryFailureCodes.BrowseDenied,
-            await biAuth.ValidateProposalReadAsync(job, editor));
+            await biAuth.ValidateProposalReadAsync(proposal, job, editor));
 
         job.JobContextJson = "{}";
         Assert.Equal(
             BusinessDiscoveryFailureCodes.BrowseDenied,
-            await biAuth.ValidateProposalReadAsync(job, admin));
+            await biAuth.ValidateProposalReadAsync(proposal, job, admin));
+    }
+
+    [Fact]
+    public async Task OrphanedBusinessAwareProposal_FailsClosed_OnReadReviewAndApply()
+    {
+        (ContextIntelligenceJobContext context, InMemoryBusinessProfileStore profiles, InMemoryKnowledgeExtractionStore knowledge) =
+            await SeedBaseAsync();
+        DateTime now = DateTime.UtcNow;
+        Guid content = Guid.NewGuid();
+        Guid missingJobId = Guid.NewGuid();
+        var proposal = new ProposalDto
+        {
+            Id = Guid.NewGuid(),
+            JobId = missingJobId,
+            State = ProposalStates.PartiallyAccepted,
+            Revision = 1,
+            SiteRootKey = context.SiteRootKey,
+            ContentKey = content,
+            Culture = "en-US",
+            ContentVersionId = "v1",
+            SchemaFingerprint = "fp",
+            MappingRevision = 1,
+            PromptTemplateVersion = GenerationPromptTemplates.BusinessAwareVersion,
+            ProviderId = "fake",
+            ModelId = "fake",
+            CorrelationId = Guid.NewGuid(),
+            CreatedUtc = now,
+            UpdatedUtc = now,
+            ExpiresUtc = now.AddDays(30),
+        };
+
+        var connections = new InMemoryAiConnectionStore();
+        var roots = new FakeWebsiteRootValidator();
+        roots.ValidRoots.Add(context.SiteRootKey);
+        var access = new FakeAccessService { SettingsSection = true };
+        var guard = new BusinessDiscoveryAuthorizationGuard(
+            profiles,
+            access,
+            new FakeCultureCatalog { AllowAllCulturesSentinel = true },
+            roots,
+            new FakeKnowledgeContentValidator(),
+            new PermissiveConsent(),
+            connections,
+            NullLogger<BusinessDiscoveryAuthorizationGuard>.Instance);
+        var contentReader = new MutableVersionReader(content, "v1", new Dictionary<string, string?> { ["pageTitle"] = "Old" });
+        var biAuth = new BusinessAwareProposalAuthorization(
+            guard,
+            profiles,
+            knowledge,
+            contentReader,
+            new FakeKnowledgeExtractionUserResolver { User = new FakeUser() });
+
+        Assert.Equal(
+            BusinessDiscoveryFailureCodes.GenerationJobMissing,
+            await biAuth.ValidateProposalReadAsync(proposal, job: null, new FakeUser()));
+        Assert.Equal(
+            BusinessDiscoveryFailureCodes.GenerationJobMissing,
+            await biAuth.EvaluateBusinessContextStaleReasonAsync(proposal, job: null));
+
+        var jobs = new InMemoryGenerationJobStore();
+        var proposals = new InMemoryProposalStore(jobs);
+        var applies = new InMemoryApplyStore(proposals, jobs);
+        var item = new ProposalItemDto
+        {
+            Id = Guid.NewGuid(),
+            ProposalId = proposal.Id,
+            Role = SemanticRole.PageHeading,
+            PropertyAlias = "pageTitle",
+            PropertyTypeKey = Guid.NewGuid(),
+            Culture = "en-US",
+            EditorKind = PropertyEditorKind.ShortText,
+            BindingFingerprint = "bf",
+            BeforeValueHash = GenerationOutputValidator.HashValue("Old"),
+            BeforeValue = "Old",
+            ProposedValue = "New",
+            ItemState = ProposalItemStates.Accepted,
+            SortOrder = 0,
+        };
+        proposals.Seed(proposal, [item]);
+
+        var service = new ProposalService(
+            proposals,
+            jobs,
+            access,
+            contentReader,
+            new StubSchema("fp"),
+            new StubMappings(1),
+            new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions()),
+            biAuth);
+        await Assert.ThrowsAsync<ProposalReadForbiddenException>(
+            () => service.GetAuthorizedAsync(proposal.Id, new FakeUser()));
+        await Assert.ThrowsAsync<ProposalReadForbiddenException>(
+            () => service.AcceptItemAsync(proposal.Id, item.Id, proposal.Revision, new FakeUser()));
+
+        var applyService = new ProposalApplyService(
+            proposals,
+            applies,
+            jobs,
+            access,
+            contentReader,
+            new StubSchema("fp"),
+            new StubMappings(1),
+            new DraftWriter(),
+            new HealthStub(),
+            new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions()),
+            NullLogger<ProposalApplyService>.Instance,
+            biAuth);
+        ApplyPreflightView preflight = await applyService.PreflightAsync(proposal.Id, proposal.Revision, new FakeUser());
+        Assert.False(preflight.CanApply);
+        Assert.Contains("generation job is no longer available", preflight.BlockingReason ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task LegacyProposal_WithMissingJob_RemainsReadable()
+    {
+        var jobs = new InMemoryGenerationJobStore();
+        var proposals = new InMemoryProposalStore(jobs);
+        DateTime now = DateTime.UtcNow;
+        Guid content = Guid.NewGuid();
+        var proposal = new ProposalDto
+        {
+            Id = Guid.NewGuid(),
+            JobId = Guid.NewGuid(),
+            State = ProposalStates.ReadyForReview,
+            Revision = 1,
+            SiteRootKey = Guid.NewGuid(),
+            ContentKey = content,
+            Culture = "en-US",
+            ContentVersionId = "v1",
+            SchemaFingerprint = "fp",
+            MappingRevision = 1,
+            PromptTemplateVersion = GenerationPromptTemplates.Version,
+            ProviderId = "fake",
+            ModelId = "fake",
+            CorrelationId = Guid.NewGuid(),
+            CreatedUtc = now,
+            UpdatedUtc = now,
+            ExpiresUtc = now.AddDays(30),
+        };
+        proposals.Seed(proposal, []);
+        var biAuth = new BusinessAwareProposalAuthorization(
+            BusinessDiscoveryGuardFactory.Create(
+                new InMemoryBusinessProfileStore(),
+                new FakeAccessService { SettingsSection = true },
+                new InMemoryAiConnectionStore()),
+            new InMemoryBusinessProfileStore(),
+            new InMemoryKnowledgeExtractionStore(new InMemoryBusinessProfileStore()),
+            new MutableVersionReader(content, "v1"),
+            new FakeKnowledgeExtractionUserResolver { User = new FakeUser() });
+        Assert.Null(await biAuth.ValidateProposalReadAsync(proposal, job: null, new FakeUser()));
+
+        var service = new ProposalService(
+            proposals,
+            jobs,
+            new FakeAccessService { SettingsSection = true },
+            new MutableVersionReader(content, "v1"),
+            new StubSchema("fp"),
+            new StubMappings(1),
+            new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions()),
+            biAuth);
+        ProposalView? view = await service.GetAuthorizedAsync(proposal.Id, new FakeUser());
+        Assert.NotNull(view);
+    }
+
+    [Fact]
+    public async Task Apply_ReportsIndependentSchemaAndMappingFences()
+    {
+        var jobs = new InMemoryGenerationJobStore();
+        var proposals = new InMemoryProposalStore(jobs);
+        var applies = new InMemoryApplyStore(proposals, jobs);
+        DateTime now = DateTime.UtcNow;
+        Guid content = Guid.NewGuid();
+        var proposal = new ProposalDto
+        {
+            Id = Guid.NewGuid(),
+            JobId = Guid.NewGuid(),
+            State = ProposalStates.PartiallyAccepted,
+            Revision = 1,
+            SiteRootKey = Guid.NewGuid(),
+            ContentKey = content,
+            Culture = "en-US",
+            ContentVersionId = "v1",
+            SchemaFingerprint = "schema-original",
+            MappingRevision = 1,
+            PromptTemplateVersion = GenerationPromptTemplates.Version,
+            ProviderId = "fake",
+            ModelId = "fake",
+            CorrelationId = Guid.NewGuid(),
+            CreatedUtc = now,
+            UpdatedUtc = now,
+            ExpiresUtc = now.AddDays(30),
+        };
+        var item = new ProposalItemDto
+        {
+            Id = Guid.NewGuid(),
+            ProposalId = proposal.Id,
+            Role = SemanticRole.PageHeading,
+            PropertyAlias = "pageTitle",
+            PropertyTypeKey = Guid.NewGuid(),
+            Culture = "en-US",
+            EditorKind = PropertyEditorKind.ShortText,
+            BindingFingerprint = "bf",
+            BeforeValueHash = GenerationOutputValidator.HashValue("Old"),
+            BeforeValue = "Old",
+            ProposedValue = "New",
+            ItemState = ProposalItemStates.Accepted,
+            SortOrder = 0,
+        };
+        proposals.Seed(proposal, [item]);
+
+        var applyService = new ProposalApplyService(
+            proposals,
+            applies,
+            jobs,
+            new FakeAccessService { SettingsSection = true },
+            new MutableVersionReader(content, "v1", new Dictionary<string, string?> { ["pageTitle"] = "Old" }),
+            new StubSchema("schema-changed"),
+            new StubMappings(99),
+            new DraftWriter(),
+            new HealthStub(),
+            new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions()),
+            NullLogger<ProposalApplyService>.Instance);
+
+        ApplyPreflightView preflight = await applyService.PreflightAsync(proposal.Id, proposal.Revision, new FakeUser());
+        Assert.Contains(preflight.Conflicts, c => c.Code == "mapping-revision-mismatch");
+        Assert.Contains(preflight.Conflicts, c => c.Code == "schema-fingerprint-mismatch");
     }
 
     [Fact]

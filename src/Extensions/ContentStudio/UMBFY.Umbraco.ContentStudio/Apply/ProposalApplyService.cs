@@ -532,28 +532,25 @@ public sealed class ProposalApplyService : IProposalApplyService
         }
 
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
-        if (job is not null)
+        string? biAuthFailure = await _businessAwareAuth
+            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (biAuthFailure is not null)
         {
-            string? biAuthFailure = await _businessAwareAuth
-                .ValidateProposalReadAsync(job, user, cancellationToken)
-                .ConfigureAwait(false);
-            if (biAuthFailure is not null)
-            {
-                canApply = false;
-                blocking ??= BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure);
-            }
+            canApply = false;
+            blocking ??= BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure);
+        }
 
-            string? biStale = await _businessAwareAuth
-                .EvaluateBusinessContextStaleReasonAsync(job, cancellationToken)
-                .ConfigureAwait(false);
-            if (biStale is not null)
+        string? biStale = await _businessAwareAuth
+            .EvaluateBusinessContextStaleReasonAsync(proposal, job, cancellationToken)
+            .ConfigureAwait(false);
+        if (biStale is not null)
+        {
+            conflicts.Add(new ApplyConflictView
             {
-                conflicts.Add(new ApplyConflictView
-                {
-                    Code = "business-context-stale",
-                    Message = "Business context changed since generation; regenerate and re-review.",
-                });
-            }
+                Code = "business-context-stale",
+                Message = "Business context changed since generation; regenerate and re-review.",
+            });
         }
 
         if (canApply && _options.CurrentValue.RequireFourEyes)
@@ -610,6 +607,7 @@ public sealed class ProposalApplyService : IProposalApplyService
             SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
             int mappingRevision = await ResolveMappingRevisionAsync(proposal, content, cancellationToken)
                 .ConfigureAwait(false);
+            // Schema fingerprint and mapping revision are independent fences.
             if (mappingRevision != proposal.MappingRevision)
             {
                 conflicts.Add(new ApplyConflictView
@@ -618,14 +616,14 @@ public sealed class ProposalApplyService : IProposalApplyService
                     Message = "Semantic mapping revision changed; regenerate and re-review.",
                 });
             }
-            else if (!string.IsNullOrWhiteSpace(proposal.SchemaFingerprint)
-                     && !string.Equals(proposal.SchemaFingerprint, snapshot.Fingerprint, StringComparison.Ordinal)
-                     && mappingRevision != proposal.MappingRevision)
+
+            if (!string.IsNullOrWhiteSpace(proposal.SchemaFingerprint)
+                && !string.Equals(proposal.SchemaFingerprint, snapshot.Fingerprint, StringComparison.Ordinal))
             {
                 conflicts.Add(new ApplyConflictView
                 {
                     Code = "schema-fingerprint-mismatch",
-                    Message = "Schema fingerprint changed with mapping drift.",
+                    Message = "Document schema fingerprint changed; regenerate and re-review.",
                 });
             }
 

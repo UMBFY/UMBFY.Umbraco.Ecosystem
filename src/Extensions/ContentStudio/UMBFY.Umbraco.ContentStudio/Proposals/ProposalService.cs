@@ -54,7 +54,7 @@ public sealed class ProposalService : IProposalService
 
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
         string? biAuthFailure = await _businessAwareAuth
-            .ValidateProposalReadAsync(job, user, cancellationToken)
+            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
             .ConfigureAwait(false);
         if (biAuthFailure is not null)
         {
@@ -111,7 +111,7 @@ public sealed class ProposalService : IProposalService
 
             GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
             string? biAuthFailure = await _businessAwareAuth
-                .ValidateProposalReadAsync(job, user, cancellationToken)
+                .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
                 .ConfigureAwait(false);
             if (biAuthFailure is not null)
                 continue;
@@ -301,7 +301,7 @@ public sealed class ProposalService : IProposalService
 
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
         string? biAuthFailure = await _businessAwareAuth
-            .ValidateProposalReadAsync(job, user, cancellationToken)
+            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
             .ConfigureAwait(false);
         if (biAuthFailure is not null)
             throw new ProposalReadForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure));
@@ -370,7 +370,7 @@ public sealed class ProposalService : IProposalService
 
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
         string? biAuthFailure = await _businessAwareAuth
-            .ValidateProposalReadAsync(job, user, cancellationToken)
+            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
             .ConfigureAwait(false);
         if (biAuthFailure is not null)
             throw new ProposalReadForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure));
@@ -468,14 +468,11 @@ public sealed class ProposalService : IProposalService
         GenerationJobDto? job,
         CancellationToken cancellationToken)
     {
-        if (job is not null)
-        {
-            string? biStale = await _businessAwareAuth
-                .EvaluateBusinessContextStaleReasonAsync(job, cancellationToken)
-                .ConfigureAwait(false);
-            if (biStale is not null)
-                return biStale;
-        }
+        string? biStale = await _businessAwareAuth
+            .EvaluateBusinessContextStaleReasonAsync(proposal, job, cancellationToken)
+            .ConfigureAwait(false);
+        if (biStale is not null)
+            return biStale;
 
         GenerationContentSnapshot? content = await _contentReader
             .GetAsync(proposal.ContentKey, NullIfEmpty(proposal.Culture), cancellationToken)
@@ -490,14 +487,11 @@ public sealed class ProposalService : IProposalService
         }
 
         Discovery.Models.SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        // Schema and mapping fences are independent — either change can invalidate.
         if (!string.IsNullOrWhiteSpace(proposal.SchemaFingerprint)
             && !string.Equals(proposal.SchemaFingerprint, snapshot.Fingerprint, StringComparison.Ordinal))
         {
-            // Fingerprint alone is a cheap signal; confirm mapping revision still matches before marking stale.
-            int currentMappingRevision = await ResolveMappingRevisionAsync(proposal, content, cancellationToken)
-                .ConfigureAwait(false);
-            if (currentMappingRevision != proposal.MappingRevision)
-                return "schema-or-mapping-changed";
+            return "schema-fingerprint-mismatch";
         }
 
         int mappingRevision = await ResolveMappingRevisionAsync(proposal, content, cancellationToken).ConfigureAwait(false);

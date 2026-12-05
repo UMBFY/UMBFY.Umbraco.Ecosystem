@@ -23,6 +23,7 @@ public static class BusinessDiscoveryFailureCodes
     public const string ProviderFailed = "provider_failed";
     public const string ValidationFailed = "validation_failed";
     public const string JobContextInvalid = "job_context_invalid";
+    public const string GenerationJobMissing = "generation_job_missing";
     public const string Cancelled = "cancelled";
     public const string DocumentValidationFailed = "document_validation_failed";
     public const string AuthorizationFailed = "authorization_failed";
@@ -46,6 +47,8 @@ public static class BusinessDiscoveryFailureCodes
         ProviderFailed => "The AI provider request failed.",
         ValidationFailed => "Discovery output did not pass validation.",
         JobContextInvalid => "Discovery job context is missing or invalid.",
+        GenerationJobMissing =>
+            "The associated generation job is no longer available; regenerate the proposal.",
         Cancelled => "Discovery was cancelled.",
         DocumentValidationFailed => "The updated business or brand document failed validation.",
         AuthorizationFailed => "Authorization is required to apply discovery suggestions.",

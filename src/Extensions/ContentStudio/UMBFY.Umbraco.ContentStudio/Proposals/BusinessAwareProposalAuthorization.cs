@@ -10,23 +10,34 @@ namespace UMBFY.Umbraco.ContentStudio.Proposals;
 
 public interface IBusinessAwareProposalAuthorization
 {
-    Task<string?> ValidateProposalReadAsync(GenerationJobDto? job, IUser user, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Authorize the current viewer for a proposal. When the associated generation job is missing,
+    /// business-aware proposals fail closed; legacy proposals remain readable.
+    /// </summary>
+    Task<string?> ValidateProposalReadAsync(
+        ProposalDto proposal,
+        GenerationJobDto? job,
+        IUser user,
+        CancellationToken cancellationToken = default);
 
     Task<string?> EvaluateBusinessContextStaleReasonAsync(
-        GenerationJobDto job,
+        ProposalDto proposal,
+        GenerationJobDto? job,
         CancellationToken cancellationToken = default);
 }
 
 public sealed class NullBusinessAwareProposalAuthorization : IBusinessAwareProposalAuthorization
 {
     public Task<string?> ValidateProposalReadAsync(
+        ProposalDto proposal,
         GenerationJobDto? job,
         IUser user,
         CancellationToken cancellationToken = default) =>
         Task.FromResult<string?>(null);
 
     public Task<string?> EvaluateBusinessContextStaleReasonAsync(
-        GenerationJobDto job,
+        ProposalDto proposal,
+        GenerationJobDto? job,
         CancellationToken cancellationToken = default) =>
         Task.FromResult<string?>(null);
 }
@@ -54,15 +65,24 @@ public sealed class BusinessAwareProposalAuthorization : IBusinessAwareProposalA
     }
 
     public async Task<string?> ValidateProposalReadAsync(
+        ProposalDto proposal,
         GenerationJobDto? job,
         IUser user,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(proposal);
         ArgumentNullException.ThrowIfNull(user);
+
+        bool expectsBusinessContext = ProposalExpectsBusinessContext(proposal, job);
+        if (!expectsBusinessContext)
+            return null;
+
+        // Retention cleanup / orphaned BI proposal: required authorization metadata is unavailable.
         if (job is null)
-            return null;
+            return BusinessDiscoveryFailureCodes.GenerationJobMissing;
+
         if (!ContextIntelligenceJobContext.JobExpectsBusinessContext(job))
-            return null;
+            return BusinessDiscoveryFailureCodes.GenerationJobMissing;
 
         // Fail closed: business-aware jobs must carry a reconstructable frozen context.
         ContextIntelligenceJobContext? context =
@@ -92,11 +112,17 @@ public sealed class BusinessAwareProposalAuthorization : IBusinessAwareProposalA
     }
 
     public async Task<string?> EvaluateBusinessContextStaleReasonAsync(
-        GenerationJobDto job,
+        ProposalDto proposal,
+        GenerationJobDto? job,
         CancellationToken cancellationToken = default)
     {
-        if (!ContextIntelligenceJobContext.JobExpectsBusinessContext(job))
+        ArgumentNullException.ThrowIfNull(proposal);
+
+        if (!ProposalExpectsBusinessContext(proposal, job))
             return null;
+
+        if (job is null || !ContextIntelligenceJobContext.JobExpectsBusinessContext(job))
+            return BusinessDiscoveryFailureCodes.GenerationJobMissing;
 
         ContextIntelligenceJobContext? context =
             ContextIntelligenceJobContextJson.Deserialize(job.JobContextJson);
@@ -106,5 +132,22 @@ public sealed class BusinessAwareProposalAuthorization : IBusinessAwareProposalA
         return await ContextIntelligenceFreshness
             .GetStaleReasonAsync(context, _profiles, _knowledge, _contentReader, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Business-aware when the proposal (or surviving job) uses the v2 prompt template.
+    /// Legacy v1 proposals stay compatible when the job has been retained away.
+    /// </summary>
+    internal static bool ProposalExpectsBusinessContext(ProposalDto proposal, GenerationJobDto? job)
+    {
+        if (string.Equals(
+                proposal.PromptTemplateVersion,
+                GenerationPromptTemplates.BusinessAwareVersion,
+                StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return job is not null && ContextIntelligenceJobContext.JobExpectsBusinessContext(job);
     }
 }
