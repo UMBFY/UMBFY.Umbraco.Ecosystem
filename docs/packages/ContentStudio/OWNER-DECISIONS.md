@@ -20,15 +20,13 @@
 > - **2026-12-04, owner M3 generation architecture approval:** **OD-06**, **OD-07**, **OD-08**, **OD-09**, **OD-10**
 >   and **OD-13** are **Accepted** (full scopes below). Authorises M3.3 durable jobs and subsequent M3.4–M3.6
 >   generation / proposal / apply work subject to incremental migrations. Does **not** accept OD-02, OD-11 or OD-12.
-> - **Still Proposed:** OD-02 (free vs paid / licence keys), OD-11 (scoring policy), OD-12 (Marketing boundary),
->   **OD-15** (Sign in with ChatGPT distribution), **OD-16** (SIWC connection tenancy / background rules).
-> - **2026-12-05, owner M3.8 SIWC brief + BYOAI clarification:** Product requirement to support official ChatGPT
->   account auth **in addition to** customer API keys is acknowledged under **Bring Your Own AI**: UMBFY does not
->   purchase, provide, resell or share AI subscriptions; prefer direct customer-install ↔ provider auth; optional
->   callback broker only if OpenAI requires it. This is **not** acceptance of OD-15/OD-16, not OpenAI commercial
->   eligibility, not approval of a mandatory centralized service, and not permission to ship ChatGPT login UI or use
->   OSS SIWC registration for commercial NuGet installs. See [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) and
->   draft [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md).
+> - **Still Proposed:** OD-02 (free vs paid / licence keys), OD-11 (scoring policy), OD-12 (Marketing boundary).
+> - **2026-12-05, owner M3.8B brief:** **OD-15** and **OD-16** are **Accepted** (BYOAI; prefer direct install↔OpenAI;
+>   no mandatory broker; personal ChatGPT connections; interactive generation only; unattended subscription inference
+>   disabled). Owner authorises **provider-independent OAuth foundation** (PR B) before OpenAI commercial eligibility.
+>   Still **not** OpenAI commercial approval and **not** permission to advertise operational ChatGPT login UI.
+>   See [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) and
+>   [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md).
 
 How to use: record outcomes on the [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) checklist, then change a
 decision's **Status** here (`Proposed` → `Accepted` / `Rejected` / `Deferred`), adding the date. Where the decision
@@ -53,8 +51,8 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-12 | Marketing boundary | Separate product, file-based brief handoff, no Shared contract yet | MA-001 | Proposed |
 | OD-13 | Background execution | Lease-based hosted worker on any enabled node | M3.3 | **Accepted** — 2026-12-04 (owner M3 generation architecture approval) |
 | OD-14 | Modular AI provider packaging | Independently installable `ContentStudio.AI.*` NuGets + BYOK; Abstractions family contract (not Shared) | M3.2.* | **Accepted (distribution model only)** — 2026-12-03 owner confirmation |
-| OD-15 | SIWC / BYOAI distribution | BYOAI; prefer direct install↔OpenAI; optional callback broker only if proven required; never shared UMBFY AI subscription; keep customer API-key | M3.8 PRs B–E | **Proposed** — 2026-12-05 (BYOAI clarification) |
-| OD-16 | SIWC connection tenancy & background | Personal-by-default; multi-account / multi-install isolation; no cross-user plan sharing; unattended jobs denied until provider+owner permit | M3.8 PRs C–E | **Proposed** — 2026-12-05 (BYOAI clarification) |
+| OD-15 | SIWC / BYOAI distribution | BYOAI; prefer direct install↔OpenAI; optional callback broker only if proven required; never shared UMBFY AI subscription; keep customer API-key | M3.8 PRs B–E | **Accepted** — 2026-12-05 (owner M3.8B brief) |
+| OD-16 | SIWC connection tenancy & background | Personal-by-default; multi-account / multi-install isolation; no cross-user plan sharing; unattended jobs denied until provider+owner permit | M3.8 PRs C–E | **Accepted** — 2026-12-05 (owner M3.8B brief) |
 
 ---
 
@@ -450,7 +448,10 @@ PR B may proceed only with explicit owner allowance for unadvertised OAuth contr
 **Risks.** Direct multi-install redirects may be disallowed by OpenAI (then broker fallback). Deferral delays ChatGPT
 account mode but preserves BYOAI integrity.
 
-**Status: Proposed** — 2026-12-05 (M3.8 PR A + BYOAI clarification). Distribution path not Accepted.
+**Status: Accepted — 2026-12-05** via the owner M3.8B brief (`harikrishna43`). BYOAI; prefer direct install↔OpenAI;
+optional broker only if OpenAI confirms necessity and a separate ADR is approved; no shared UMBFY AI subscription;
+API-key retained; provider-independent OAuth foundation authorised before commercial SIWC eligibility. **Does not**
+grant OpenAI commercial approval or operational ChatGPT login UI.
 
 ## OD-16 SIWC connection tenancy and background execution
 
@@ -479,7 +480,10 @@ reauthorization and usage limits.
 
 **Risks.** Stricter than today’s API-key site connections — intentional for subscription-abuse prevention under BYOAI.
 
-**Status: Proposed** — 2026-12-05 (M3.8 PR A + BYOAI clarification).
+**Status: Accepted — 2026-12-05** via the owner M3.8B brief (`harikrishna43`). Personal-by-default ChatGPT
+connections isolated by installation and authorized user; user-initiated generation only where officially authorized;
+unattended/scheduled subscription-backed inference remains disabled until separately permitted. **Does not** grant
+OpenAI commercial approval.
 
 ---
 
