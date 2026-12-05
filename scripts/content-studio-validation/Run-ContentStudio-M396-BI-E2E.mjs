@@ -50,11 +50,18 @@ const CONTENT_TYPE = "a1000001-0008-4000-8000-000000000002";
 const MARKER_A = "[[M396:A:UMBFY-TECH]]";
 const MARKER_B = "[[M396:B:HARBOUR-HOTEL]]";
 const MARKER_APPLIED = "[[M396:A:APPLIED-DESC]]";
+const MARKER_K_EXTRACTED = "[[M396:K:EXTRACTED]]";
+const MARKER_K_EXCLUDED = "[[M396:K:EXCLUDED]]";
 const TAG_A = "M396A";
 const TAG_B = "M396B";
+const TAG_K = "M396K";
 const DESC_EDITED =
   "UMBFY digital services pilot description (edited for apply). [[M396:A:APPLIED-DESC]] [[M396:A:UMBFY-TECH]]";
 const TAGLINE_PROPOSED = "Umbraco packages for teams that ship [[M396:A:TAGLINE]]";
+const TEXT_CONTENT_TYPE = "a1000001-0005-4000-8000-000000000001";
+const TEXT_SETTINGS_TYPE = "a1000001-0005-4000-8000-000000000002";
+const SEED_META_TITLE = `SEO title ${MARKER_K_EXTRACTED}`;
+const SEED_META_DESCRIPTION = `SEO description ${MARKER_K_EXTRACTED}`;
 
 const DOC_EVIDENCE = path.join(REPO, "docs/packages/ContentStudio/media/m396");
 const ARTIFACT_EVIDENCE =
@@ -238,6 +245,84 @@ async function putDocumentValue(api, doc, alias, value) {
   });
 }
 
+function buildSeedBlocksValue() {
+  const contentKey = crypto.randomUUID();
+  const settingsKey = crypto.randomUUID();
+  return {
+    layout: {
+      "Umbraco.BlockGrid": [
+        {
+          $type: "BlockGridLayoutItem",
+          columnSpan: 12,
+          rowSpan: 1,
+          areas: [],
+          contentKey,
+          settingsKey,
+        },
+      ],
+    },
+    contentData: [
+      {
+        contentTypeKey: TEXT_CONTENT_TYPE,
+        key: contentKey,
+        values: [
+          {
+            editorAlias: "Umbraco.Plain.Json",
+            culture: null,
+            segment: null,
+            alias: "heading",
+            value: `Knowledge seed heading ${MARKER_K_EXTRACTED}`,
+          },
+          {
+            editorAlias: "Umbraco.RichText",
+            culture: null,
+            segment: null,
+            alias: "body",
+            value: {
+              markup: `<p>Populated Block Grid rich text body for knowledge extraction. ${MARKER_K_EXTRACTED}</p>`,
+              blocks: {
+                layout: {},
+                contentData: [],
+                settingsData: [],
+                expose: [],
+              },
+            },
+          },
+        ],
+      },
+    ],
+    settingsData: [
+      {
+        contentTypeKey: TEXT_SETTINGS_TYPE,
+        key: settingsKey,
+        values: [
+          {
+            editorAlias: "Umbraco.DropDown.Flexible",
+            culture: null,
+            segment: null,
+            alias: "variant",
+            value: "",
+          },
+        ],
+      },
+    ],
+    expose: [{ contentKey, culture: null, segment: null }],
+  };
+}
+
+function publishedFingerprint(doc) {
+  return (doc?.variants || []).map((v) => ({
+    culture: v.culture ?? null,
+    state: v.state ?? null,
+    name: v.name ?? null,
+    publishDate: v.publishDate ?? null,
+  }));
+}
+
+function samePublished(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 async function main() {
   const browser = await chromium.launch(
     process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
@@ -319,6 +404,7 @@ async function main() {
   }
 
   async function finish(code) {
+    const assertionFails = assertions.filter((a) => a.status === "FAIL");
     const summary = {
       milestone: "M3.9.6",
       baseUrl: BO,
@@ -327,11 +413,26 @@ async function main() {
       ids,
       metrics,
       assertions,
+      assertionSummary: {
+        total: assertions.length,
+        passed: assertions.filter((a) => a.status === "PASS").length,
+        failed: assertionFails.length,
+        failedNames: assertionFails.map((a) => a.name),
+      },
       steps,
+      stepKinds: {
+        api: steps.filter((s) => s.kind === "api" || s.kind === "assertion").length,
+        ui: steps.filter((s) => s.kind === "ui").length,
+      },
+      validationMode: {
+        apiDriven: true,
+        nativeUiInteraction: "login/theme screenshots only — workflow assertions are Management API driven",
+      },
       realOpenAi: "NOT RUN",
+      contentQualityClaim: "NONE — fake AI proves transmission/isolation only",
       exitCode: code,
       finishedUtc: new Date().toISOString(),
-      note: "Fake AI completion proves transmission paths, not human content quality.",
+      note: "Fake AI completion proves transmission paths, not human content quality. Zero extracted knowledge or unexpected PartialSuccess revert must not be reported as a full pass.",
     };
     fs.writeFileSync(RESULT_PATH, JSON.stringify(summary, null, 2));
     fs.copyFileSync(RESULT_PATH, path.join(ARTIFACT_EVIDENCE, "m396-bi-e2e-result.json"));
@@ -689,7 +790,64 @@ async function main() {
   }
   ids.knowledgeSourceAId = contentSource.id;
 
-  // Manual knowledge on A so inventory has extractable text even when Block Grid body is empty.
+  // Populate Development with SEO + Block Grid text/rich-text markers (website knowledge, not profile-only).
+  {
+    const seedDoc = await api("GET", `/umbraco/management/api/v1/document/${DOC_KEY}`);
+    if (!assert("load-doc-for-knowledge-seed", seedDoc.status === 200 && !!seedDoc.json?.id, `status=${seedDoc.status}`)) {
+      await finish(1);
+    }
+    const seededValues = (seedDoc.json.values || []).map((v) => {
+      let value = v.value;
+      if (v.alias === "metaTitle") value = SEED_META_TITLE;
+      else if (v.alias === "metaDescription") value = SEED_META_DESCRIPTION;
+      else if (v.alias === "blocks") value = buildSeedBlocksValue();
+      return {
+        alias: v.alias,
+        culture: v.culture ?? null,
+        segment: v.segment ?? null,
+        editorAlias: v.editorAlias,
+        value,
+      };
+    });
+    for (const required of [
+      { alias: "metaTitle", value: SEED_META_TITLE },
+      { alias: "metaDescription", value: SEED_META_DESCRIPTION },
+      { alias: "blocks", value: buildSeedBlocksValue() },
+    ]) {
+      if (!seededValues.some((v) => v.alias === required.alias)) {
+        seededValues.push({ alias: required.alias, culture: null, segment: null, value: required.value });
+      }
+    }
+    const seedPut = await api("PUT", `/umbraco/management/api/v1/document/${DOC_KEY}`, {
+      variants: (seedDoc.json.variants || []).map((v) => ({
+        culture: v.culture ?? null,
+        segment: v.segment ?? null,
+        name: v.name,
+      })),
+      template: seedDoc.json.template ? { id: seedDoc.json.template.id } : null,
+      values: seededValues,
+    });
+    if (!assert("seed-populated-knowledge-page", seedPut.status === 200, `status=${seedPut.status}`)) {
+      await finish(1);
+    }
+    const verifySeed = await api("GET", `/umbraco/management/api/v1/document/${DOC_KEY}`);
+    const seededTitle = valueOf(verifySeed.json, "metaTitle");
+    const seededDesc = valueOf(verifySeed.json, "metaDescription");
+    const seededBlocks = valueOf(verifySeed.json, "blocks");
+    assert(
+      "seed-page-has-extracted-markers",
+      String(seededTitle || "").includes(MARKER_K_EXTRACTED) &&
+        String(seededDesc || "").includes(MARKER_K_EXTRACTED) &&
+        JSON.stringify(seededBlocks || {}).includes(MARKER_K_EXTRACTED),
+      `title=${seededTitle}`,
+    );
+    record("seed-populated-knowledge-page", "PASS", {
+      note: "metaTitle/metaDescription/Block Grid body seeded with [[M396:K:EXTRACTED]]",
+      screenshot: await shot("m396-knowledge-seed"),
+    }, { kind: "api" });
+  }
+
+  // Manual A (brochure) — secondary source; website extraction must not rely on this alone.
   const sourcesAAfter = await api(
     "GET",
     `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileA.id}/knowledge-sources`,
@@ -725,7 +883,94 @@ async function main() {
   }
   ids.manualKnowledgeAId = manualA.id;
 
-  // Extraction (content node + ensure job completes; manual sources are already text)
+  // EXCLUDED content source (About) — unique ContentNode; Manual is unique per profile+culture.
+  // Seed EXCLUDED marker, extract, then exclude this sourceId so it must never reach the provider.
+  {
+    const aboutKids = await api(
+      "GET",
+      `/umbraco/management/api/v1/tree/document/children?parentId=${SITE_ROOT}&skip=0&take=100`,
+    );
+    const aboutNode = (aboutKids.json?.items || []).find((i) =>
+      /about/i.test(i.variants?.[0]?.name || ""),
+    );
+    if (!assert("discover-about-for-excluded", !!aboutNode?.id, "About page required for EXCLUDED knowledge source")) {
+      await finish(1);
+    }
+    ids.excludedDocKey = aboutNode.id;
+    const aboutDoc = await api("GET", `/umbraco/management/api/v1/document/${aboutNode.id}`);
+    const aboutPut = await putDocumentValue(
+      api,
+      aboutDoc.json,
+      "metaTitle",
+      `About EXCLUDED seed ${MARKER_K_EXCLUDED}`,
+    );
+    if (!assert("seed-excluded-about-page", aboutPut.status === 200, `status=${aboutPut.status}`)) {
+      await finish(1);
+    }
+    const sourcesForExcluded = await api(
+      "GET",
+      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileA.id}/knowledge-sources`,
+    );
+    const sourceListEx = Array.isArray(sourcesForExcluded.json) ? sourcesForExcluded.json : [];
+    let excludedSource = sourceListEx.find((s) => (s.contentKey || s.ContentKey) === aboutNode.id);
+    if (!excludedSource) {
+      const regEx = await api(
+        "POST",
+        `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileA.id}/knowledge-sources`,
+        {
+          sourceKind: "ContentNode",
+          contentKey: aboutNode.id,
+          siteRootKey: SITE_ROOT,
+          culture: CULTURE,
+          displayLabel: "About EXCLUDED (pilot)",
+        },
+      );
+      if (
+        !assert(
+          "register-excluded-knowledge",
+          (regEx.status === 201 || regEx.status === 200) && !!regEx.json?.id,
+          `status=${regEx.status}`,
+        )
+      ) {
+        await finish(1);
+      }
+      excludedSource = regEx.json;
+    } else {
+      record("register-excluded-knowledge", "PASS", { note: `reuse id=${excludedSource.id}` });
+    }
+    ids.manualExcludedKnowledgeId = excludedSource.id;
+    const startExExcluded = await api(
+      "POST",
+      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileA.id}/knowledge-sources/extraction/jobs`,
+      {
+        siteRootKey: SITE_ROOT,
+        culture: CULTURE,
+        contentKeys: [aboutNode.id],
+        includeDescendants: false,
+        sourceIds: [excludedSource.id],
+        idempotencyKey: `m396-extract-excluded-${Date.now()}`,
+        includeUnpublishedDraft: true,
+      },
+    );
+    let exJobExcluded = startExExcluded.json;
+    const exDeadline = Date.now() + 90_000;
+    while (Date.now() < exDeadline) {
+      const polled = await api(
+        "GET",
+        `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileA.id}/knowledge-sources/extraction/jobs/${exJobExcluded.id}`,
+      );
+      exJobExcluded = polled.json;
+      if (["Completed", "Failed", "Cancelled", "PartialSuccess"].includes(exJobExcluded?.state || "")) break;
+      await page.waitForTimeout(1000);
+    }
+    assert(
+      "excluded-knowledge-extracted",
+      exJobExcluded?.state === "Completed" || exJobExcluded?.state === "PartialSuccess",
+      `state=${exJobExcluded?.state}`,
+    );
+  }
+
+  // Extraction of the populated content node — require actual knowledge items (>0).
   const extractStartedAt = Date.now();
   const startEx = await api(
     "POST",
@@ -772,28 +1017,66 @@ async function main() {
   const contentAfter = (Array.isArray(sourcesAfterEx.json) ? sourcesAfterEx.json : []).find(
     (s) => s.id === contentSource.id,
   );
-  assert(
-    "knowledge-source-processed",
-    !!contentAfter &&
-      ["Extracted", "PartiallyExtracted", "Stale"].includes(contentAfter.status || "") &&
-      !!contentAfter.extractedUtc,
-    `status=${contentAfter?.status} itemCount=${contentAfter?.itemCount} extractedUtc=${contentAfter?.extractedUtc}`,
-  );
+  const extractedCount = Number(contentAfter?.itemCount ?? 0);
+  if (
+    !assert(
+      "knowledge-source-processed",
+      !!contentAfter &&
+        ["Extracted", "PartiallyExtracted"].includes(contentAfter.status || "") &&
+        !!contentAfter.extractedUtc &&
+        extractedCount > 0,
+      `status=${contentAfter?.status} itemCount=${extractedCount} extractedUtc=${contentAfter?.extractedUtc}`,
+    )
+  ) {
+    await finish(1);
+  }
   record("knowledge-extraction", "PASS", {
-    note: `state=${exJob.state} sourceStatus=${contentAfter?.status} itemCount=${contentAfter?.itemCount} durationMs=${metrics.extractionDurationMs}`,
+    note: `state=${exJob.state} sourceStatus=${contentAfter?.status} itemCount=${extractedCount} durationMs=${metrics.extractionDurationMs}`,
     screenshot: await shot("m396-knowledge-extraction"),
-  }, { kind: "ui" });
+  }, { kind: "api" });
 
   const inventory = await api(
     "GET",
     `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileA.id}/knowledge-inventory?skip=0&take=50`,
   );
-  const invTotal = inventory.json?.total ?? (inventory.json?.items || []).length;
+  const invItems = inventory.json?.items || [];
+  const invTotal = inventory.json?.total ?? invItems.length;
   const sourceListOk = Array.isArray(sourcesAfterEx.json) && sourcesAfterEx.json.length >= 2;
+  if (
+    !assert(
+      "knowledge-inventory-has-items",
+      inventory.status === 200 && sourceListOk && invTotal > 0 && invItems.length > 0,
+      `inventoryTotal=${invTotal} sourceCount=${sourcesAfterEx.json?.length}`,
+    )
+  ) {
+    await finish(1);
+  }
+  const hasMeta = invItems.some(
+    (i) => i.propertyAlias === "metaTitle" && String(i.extractedText || "").includes(MARKER_K_EXTRACTED),
+  );
+  const hasDesc = invItems.some(
+    (i) =>
+      i.propertyAlias === "metaDescription" && String(i.extractedText || "").includes(MARKER_K_EXTRACTED),
+  );
+  const hasBlockBody = invItems.some(
+    (i) =>
+      String(i.propertyAlias || "").includes("body") &&
+      i.blockElementKey &&
+      String(i.extractedText || "").includes(MARKER_K_EXTRACTED),
+  );
   assert(
-    "knowledge-sources-registered",
-    inventory.status === 200 && sourceListOk,
-    `inventoryTotal=${invTotal} sourceCount=${sourcesAfterEx.json?.length} (content extraction may yield 0 Block Grid items on empty pages; manual A source still registered)`,
+    "knowledge-provenance-seo-and-blocks",
+    hasMeta && hasDesc && hasBlockBody,
+    `meta=${hasMeta} desc=${hasDesc} blockBody=${hasBlockBody} aliases=${invItems.map((i) => i.propertyAlias).join(",")}`,
+  );
+  const developmentItems = invItems.filter((i) => i.sourceId === contentSource.id);
+  assert(
+    "knowledge-items-bound-to-content-source",
+    developmentItems.length > 0 &&
+      developmentItems.every(
+        (i) => i.contentKey === DOC_KEY && i.siteRootKey === SITE_ROOT && i.sourceId === contentSource.id,
+      ),
+    `developmentItems=${developmentItems.length} of inventoryTotal=${invTotal}`,
   );
 
   // Discovery
@@ -1055,7 +1338,7 @@ async function main() {
   });
   // Exclude Manual A (on site A). Manual B lives on site B / profile B and is never a
   // candidate for site A — API only echoes exclusions for sources that match the profile+site.
-  const excludeOnSiteA = ids.manualKnowledgeAId;
+  const excludeOnSiteA = [ids.manualExcludedKnowledgeId, ids.manualKnowledgeBId].filter(Boolean);
   const ctxOn = await api("POST", "/umbraco/management/api/v1/umbfy/content-studio/ai/workspace/context-preflight", {
     siteRootKey: SITE_ROOT,
     contentKey: DOC_KEY,
@@ -1063,7 +1346,7 @@ async function main() {
     providerConnectionId: connection.id,
     generationObjective: "Optimize SEO title and description",
     includeBusinessContext: true,
-    excludedKnowledgeSourceIds: [excludeOnSiteA, ids.manualKnowledgeBId],
+    excludedKnowledgeSourceIds: excludeOnSiteA,
     requestedRoles: ["seoTitle", "seoDescription"],
   });
   metrics.contextPreflightMs = Date.now() - ctxStarted;
@@ -1075,8 +1358,8 @@ async function main() {
   );
   const excluded = ctxOn.json?.excludedSources || [];
   assert(
-    "excluded-manual-a-in-preflight",
-    excluded.some((e) => (e.id || e.Id) === excludeOnSiteA),
+    "excluded-knowledge-in-preflight",
+    excluded.some((e) => (e.id || e.Id) === ids.manualExcludedKnowledgeId),
     `excluded=${JSON.stringify(excluded.map((e) => ({ id: e.id || e.Id, reason: e.reason || e.Reason })))}`,
   );
   const transmittedIds = [
@@ -1135,8 +1418,10 @@ async function main() {
       brief:
         "Optimize SEO title and meta description. Keep factual; do not invent stats. Use business context only when authorized.",
       includeBusinessContext,
-      // Exclude cross-site Manual B defensively; Fake AI markers prove isolation of Scenario A context.
-      excludedKnowledgeSourceIds: includeBusinessContext ? [ids.manualKnowledgeBId] : [],
+      // Exclude EXCLUDED marker source + cross-site Manual B. Website EXTRACTED knowledge must still transmit.
+      excludedKnowledgeSourceIds: includeBusinessContext
+        ? [ids.manualExcludedKnowledgeId, ids.manualKnowledgeBId].filter(Boolean)
+        : [ids.manualExcludedKnowledgeId, ids.manualKnowledgeAId, ids.manualKnowledgeBId].filter(Boolean),
       idempotencyKey: `m396-${label}-${Date.now()}`,
     };
     const estimate = await api("POST", "/umbraco/management/api/v1/umbfy/content-studio/ai/jobs/estimate", submitBody);
@@ -1199,12 +1484,25 @@ async function main() {
     `title=${cTitle}`,
   );
   assert(
+    "business-aware-includes-extracted-knowledge",
+    cTitle.includes(TAG_K) || cDesc.includes(MARKER_K_EXTRACTED) || cDesc.includes(TAG_K),
+    `title=${cTitle} desc=${cDesc.slice(0, 120)} — extracted website knowledge must reach fake provider`,
+  );
+  assert(
     "business-aware-excludes-scenario-b",
     !cTitle.includes(TAG_B) && !cDesc.includes(MARKER_B) && !cDesc.toLowerCase().includes("harbour hotel"),
     `title=${cTitle}`,
   );
+  assert(
+    "business-aware-excludes-excluded-knowledge",
+    !cTitle.includes(MARKER_K_EXCLUDED) &&
+      !cDesc.includes(MARKER_K_EXCLUDED) &&
+      !cTitle.includes("Leak") &&
+      !cDesc.toLowerCase().includes("excluded knowledge leaked"),
+    `title=${cTitle}`,
+  );
 
-  // Accept C + apply to draft + verify + revert
+  // Accept C + apply to draft + verify + exact Successful revert
   let proposal = propC;
   for (const item of (proposal.items || []).filter((i) => i.role === "seoTitle" || i.role === "seoDescription")) {
     if (item.itemState === "Accepted") continue;
@@ -1220,6 +1518,17 @@ async function main() {
 
   const beforeDoc = await api("GET", `/umbraco/management/api/v1/document/${DOC_KEY}`);
   const beforeTitle = valueOf(beforeDoc.json, "metaTitle");
+  const beforeDesc = valueOf(beforeDoc.json, "metaDescription");
+  const beforePublished = publishedFingerprint(beforeDoc.json);
+  if (
+    !assert(
+      "exact-revert-baseline-nonempty",
+      !!beforeTitle && !!beforeDesc,
+      `beforeTitle=${beforeTitle} beforeDesc=${String(beforeDesc || "").slice(0, 60)} — Successful revert requires retained non-null BeforeValue`,
+    )
+  ) {
+    await finish(1);
+  }
   const applyPre = await api(
     "POST",
     `/umbraco/management/api/v1/umbfy/content-studio/ai/apply/proposals/${ids.proposalCId}/preflight`,
@@ -1248,11 +1557,12 @@ async function main() {
   record("apply-c-to-draft", "PASS", {
     note: `applyId=${ids.applyCId}`,
     screenshot: await shot("m396-apply-c"),
-  }, { kind: "ui" });
+  }, { kind: "api" });
 
   const afterDoc = await api("GET", `/umbraco/management/api/v1/document/${DOC_KEY}`);
   const afterTitle = valueOf(afterDoc.json, "metaTitle");
   const afterDesc = valueOf(afterDoc.json, "metaDescription");
+  const afterPublished = publishedFingerprint(afterDoc.json);
   assert(
     "draft-metaTitle-matches-business-aware",
     typeof afterTitle === "string" && afterTitle.includes(TAG_A) && afterTitle === cTitle,
@@ -1263,31 +1573,127 @@ async function main() {
     typeof afterDesc === "string" && afterDesc.includes(MARKER_A) && afterDesc === cDesc,
     `got=${String(afterDesc).slice(0, 80)}`,
   );
+  assert(
+    "published-unchanged-after-draft-apply",
+    samePublished(beforePublished, afterPublished),
+    `before=${JSON.stringify(beforePublished)} after=${JSON.stringify(afterPublished)}`,
+  );
 
-  // Clean revert: restore without native conflict when possible
+  // Exact Successful revert — restore every original property value
   const revert = await api("POST", `/umbraco/management/api/v1/umbfy/content-studio/ai/apply/${ids.applyCId}/revert`, {
     idempotencyKey: `m396-revert-c-${Date.now()}`,
   });
   if (!assert("revert-c", revert.status === 200, `status=${revert.status}`)) await finish(1);
   ids.revertCId = revert.json.applyId || revert.json.id;
+  if (
+    !assert(
+      "revert-c-successful-outcome",
+      revert.json?.outcome === "Successful",
+      `outcome=${revert.json?.outcome} — unexpected PartialSuccess is not a full pass`,
+    )
+  ) {
+    await finish(1);
+  }
   const revertedDoc = await api("GET", `/umbraco/management/api/v1/document/${DOC_KEY}`);
   const revertedTitle = valueOf(revertedDoc.json, "metaTitle");
   const revertedDesc = valueOf(revertedDoc.json, "metaDescription");
+  const revertedPublished = publishedFingerprint(revertedDoc.json);
   const norm = (v) => (v == null || v === "" ? null : String(v));
   assert(
-    "reverted-metaTitle-restored",
-    !String(revertedTitle || "").includes(TAG_A) && norm(revertedTitle) === norm(beforeTitle),
-    `got=${revertedTitle} before=${beforeTitle} outcome=${revert.json?.outcome}`,
+    "reverted-metaTitle-exact",
+    norm(revertedTitle) === norm(beforeTitle),
+    `got=${revertedTitle} before=${beforeTitle}`,
   );
   assert(
-    "reverted-metaDescription-no-business-marker",
-    !String(revertedDesc || "").includes(MARKER_A) && !String(revertedDesc || "").includes(TAG_A),
-    `got=${String(revertedDesc || "").slice(0, 100)}`,
+    "reverted-metaDescription-exact",
+    norm(revertedDesc) === norm(beforeDesc),
+    `got=${String(revertedDesc || "").slice(0, 100)} before=${String(beforeDesc || "").slice(0, 100)}`,
   );
-  record("revert-c", "PASS", {
-    note: `outcome=${revert.json.outcome} title=${revertedTitle}`,
+  assert(
+    "published-unchanged-after-revert",
+    samePublished(beforePublished, revertedPublished),
+    `before=${JSON.stringify(beforePublished)} after=${JSON.stringify(revertedPublished)}`,
+  );
+  record("revert-c-exact-successful", "PASS", {
+    note: `outcome=${revert.json.outcome} title restored exactly`,
     screenshot: await shot("m396-revert-c"),
-  }, { kind: "ui" });
+  }, { kind: "api" });
+
+  // Intentional conflict → PartialSuccess (separate from exact Successful path)
+  {
+    const jobConflict = await runSeoJob("generation-conflict-business-aware", true);
+    if (!jobConflict?.proposalId) {
+      record("conflict-revert-scenario", "FAIL", { note: "could not start conflict generation job" });
+      await finish(1);
+    }
+    let conflictProp = (await api("GET", `/umbraco/management/api/v1/umbfy/content-studio/ai/proposals/${jobConflict.proposalId}`)).json;
+    for (const item of (conflictProp.items || []).filter((i) => i.role === "seoTitle" || i.role === "seoDescription")) {
+      if (item.itemState === "Accepted") continue;
+      const accept = await api(
+        "POST",
+        `/umbraco/management/api/v1/umbfy/content-studio/ai/proposals/${jobConflict.proposalId}/items/${item.id}/accept`,
+        { expectedRevision: conflictProp.revision },
+      );
+      if (!assert(`accept-conflict-${item.role}`, accept.status === 200, `status=${accept.status}`)) await finish(1);
+      conflictProp = accept.json;
+    }
+    const conflictApply = await api(
+      "POST",
+      `/umbraco/management/api/v1/umbfy/content-studio/ai/apply/proposals/${jobConflict.proposalId}`,
+      { expectedRevision: conflictProp.revision, idempotencyKey: `m396-apply-conflict-${Date.now()}` },
+    );
+    if (
+      !assert(
+        "apply-conflict-baseline",
+        conflictApply.status === 200 && conflictApply.json?.outcome === "Successful",
+        `status=${conflictApply.status} outcome=${conflictApply.json?.outcome}`,
+      )
+    ) {
+      await finish(1);
+    }
+    ids.applyConflictId = conflictApply.json.applyId;
+    const midDoc = await api("GET", `/umbraco/management/api/v1/document/${DOC_KEY}`);
+    const humanTitle = `Human native edit after apply ${Date.now()}`;
+    const conflictPut = await putDocumentValue(api, midDoc.json, "metaTitle", humanTitle);
+    if (!assert("conflict-human-edit-metaTitle", conflictPut.status === 200, `status=${conflictPut.status}`)) {
+      await finish(1);
+    }
+    const conflictRevert = await api(
+      "POST",
+      `/umbraco/management/api/v1/umbfy/content-studio/ai/apply/${ids.applyConflictId}/revert`,
+      { idempotencyKey: `m396-revert-conflict-${Date.now()}` },
+    );
+    if (!assert("conflict-revert-http", conflictRevert.status === 200, `status=${conflictRevert.status}`)) {
+      await finish(1);
+    }
+    assert(
+      "conflict-revert-partial-success",
+      conflictRevert.json?.outcome === "PartialSuccess",
+      `outcome=${conflictRevert.json?.outcome} — intentional native conflict must report PartialSuccess`,
+    );
+    const afterConflict = await api("GET", `/umbraco/management/api/v1/document/${DOC_KEY}`);
+    assert(
+      "conflict-metaTitle-keeps-human-edit",
+      valueOf(afterConflict.json, "metaTitle") === humanTitle,
+      `got=${valueOf(afterConflict.json, "metaTitle")}`,
+    );
+    assert(
+      "conflict-metaDescription-restored",
+      norm(valueOf(afterConflict.json, "metaDescription")) === norm(beforeDesc),
+      `got=${String(valueOf(afterConflict.json, "metaDescription") || "").slice(0, 80)}`,
+    );
+    assert(
+      "published-unchanged-after-conflict-revert",
+      samePublished(beforePublished, publishedFingerprint(afterConflict.json)),
+      "",
+    );
+    // Restore exact baseline for later restricted-editor checks
+    await putDocumentValue(api, afterConflict.json, "metaTitle", beforeTitle);
+    record("conflict-revert-partial-success", "PASS", {
+      note: `outcome=${conflictRevert.json.outcome} human title retained`,
+      screenshot: await shot("m396-revert-conflict"),
+    }, { kind: "api" });
+  }
 
   assert(
     "cross-site-profile-isolation",

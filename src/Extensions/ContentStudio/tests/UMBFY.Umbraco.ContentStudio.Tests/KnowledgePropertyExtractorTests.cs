@@ -119,6 +119,81 @@ public sealed class KnowledgePropertyExtractorTests
     }
 
     [Fact]
+    public void BlockGrid_ExtractsUmbraco15ValuesArray_WithMarkupRichText()
+    {
+        var extractor = new BlockKnowledgePropertyExtractor();
+        Guid elementKey = Guid.Parse("36cc101e-5719-4f1c-9d70-903b7828c6b7");
+        Guid elementTypeKey = Guid.Parse("a1000001-0005-4000-8000-000000000001");
+        string json = $$"""
+            {
+              "layout": { "Umbraco.BlockGrid": [] },
+              "contentData": [
+                {
+                  "contentTypeKey": "{{elementTypeKey:D}}",
+                  "key": "{{elementKey:D}}",
+                  "values": [
+                    {
+                      "editorAlias": "Umbraco.Plain.Json",
+                      "alias": "heading",
+                      "value": "Knowledge seed heading [[M396:K:EXTRACTED]]"
+                    },
+                    {
+                      "editorAlias": "Umbraco.RichText",
+                      "alias": "body",
+                      "value": {
+                        "markup": "<p>Populated Block Grid body. [[M396:K:EXTRACTED]]</p>",
+                        "blocks": { "layout": {}, "contentData": [], "settingsData": [], "expose": [] }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+            """;
+
+        var ctx = Context(
+            PropertyEditorKind.BlockGrid,
+            json,
+            resolve: (typeKey, alias) =>
+            {
+                if (typeKey != elementTypeKey)
+                    return null;
+                return alias switch
+                {
+                    "heading" => Cap("heading", PropertyEditorKind.ShortText),
+                    "body" => Cap("body", PropertyEditorKind.RichText),
+                    _ => null,
+                };
+            });
+
+        IReadOnlyList<KnowledgeExtractedFragment> result = extractor.Extract(ctx);
+        Assert.Contains(
+            result,
+            f => f.Text.Contains("[[M396:K:EXTRACTED]]", StringComparison.Ordinal)
+                && f.PropertyAlias.EndsWith("/heading", StringComparison.Ordinal)
+                && f.BlockElementKey == elementKey);
+        Assert.Contains(
+            result,
+            f => f.Text.Contains("[[M396:K:EXTRACTED]]", StringComparison.Ordinal)
+                && f.PropertyAlias.EndsWith("/body", StringComparison.Ordinal)
+                && f.BlockElementKey == elementKey
+                && !f.Text.Contains('<', StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void RichText_UnwrapsUmbracoMarkupJson()
+    {
+        var extractor = new RichTextKnowledgePropertyExtractor();
+        IReadOnlyList<KnowledgeExtractedFragment> result = extractor.Extract(Context(
+            PropertyEditorKind.RichText,
+            """{"markup":"<p>Hello <strong>markup</strong></p>","blocks":{"contentData":[]}}"""));
+
+        KnowledgeExtractedFragment fragment = Assert.Single(result);
+        Assert.Equal("Hello markup", fragment.Text);
+        Assert.Equal(KnowledgeItemExtractionStatus.Extracted, fragment.Status);
+    }
+
+    [Fact]
     public void BlockGrid_NestedBlocks_RespectDepthAndMalformedJson()
     {
         var extractor = new BlockKnowledgePropertyExtractor();

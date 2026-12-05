@@ -32,11 +32,20 @@ public sealed class PilotFakeAiProvider :
     /// <summary>Synthetic Scenario B marker embedded in hospitality business text.</summary>
     public const string ScenarioBMarker = "[[M396:B:HARBOUR-HOTEL]]";
 
+    /// <summary>Synthetic knowledge-extraction marker seeded into Block Grid / SEO fields.</summary>
+    public const string KnowledgeExtractedMarker = "[[M396:K:EXTRACTED]]";
+
+    /// <summary>Marker that must never reach the provider when its source is excluded.</summary>
+    public const string KnowledgeExcludedMarker = "[[M396:K:EXCLUDED]]";
+
     /// <summary>Emitted in SEO title when Scenario A business context was present in untrusted segments.</summary>
     public const string ScenarioAOutputTag = "M396A";
 
     /// <summary>Emitted in SEO title when Scenario B business context was present.</summary>
     public const string ScenarioBOutputTag = "M396B";
+
+    /// <summary>Emitted when extracted website knowledge marker was present in untrusted segments.</summary>
+    public const string KnowledgeOutputTag = "M396K";
 
     /// <summary>Safe deterministic SEO title (&lt;= 70 chars). No invented stats or rankings.</summary>
     public const string DeterministicSeoTitle = "Umbraco Development | UMBFY Agency";
@@ -137,6 +146,9 @@ public sealed class PilotFakeAiProvider :
         ScenarioA,
         ScenarioB,
         Both,
+        KnowledgeExtracted,
+        ScenarioAWithKnowledge,
+        ExcludedLeak,
     }
 
     /// <summary>
@@ -149,6 +161,8 @@ public sealed class PilotFakeAiProvider :
 
         bool a = false;
         bool b = false;
+        bool knowledge = false;
+        bool excluded = false;
         foreach (AiUntrustedSegment segment in segments)
         {
             string text = segment.Text ?? string.Empty;
@@ -160,10 +174,22 @@ public sealed class PilotFakeAiProvider :
 
             if (text.Contains(ScenarioBMarker, StringComparison.Ordinal))
                 b = true;
+
+            if (text.Contains(KnowledgeExtractedMarker, StringComparison.Ordinal))
+                knowledge = true;
+
+            if (text.Contains(KnowledgeExcludedMarker, StringComparison.Ordinal))
+                excluded = true;
         }
 
+        if (excluded)
+            return ContextMarkerKind.ExcludedLeak;
         if (a && b)
             return ContextMarkerKind.Both;
+        if (a && knowledge)
+            return ContextMarkerKind.ScenarioAWithKnowledge;
+        if (knowledge)
+            return ContextMarkerKind.KnowledgeExtracted;
         if (a)
             return ContextMarkerKind.ScenarioA;
         if (b)
@@ -246,8 +272,12 @@ public sealed class PilotFakeAiProvider :
         string title = marker switch
         {
             ContextMarkerKind.ScenarioA => $"Umbraco Development | UMBFY {ScenarioAOutputTag}",
+            ContextMarkerKind.ScenarioAWithKnowledge =>
+                $"Umbraco Development | UMBFY {ScenarioAOutputTag} {KnowledgeOutputTag}",
+            ContextMarkerKind.KnowledgeExtracted => $"Umbraco Development | {KnowledgeOutputTag}",
             ContextMarkerKind.ScenarioB => $"Harbour Stay | {ScenarioBOutputTag}",
             ContextMarkerKind.Both => $"Mixed context | {ScenarioAOutputTag}+{ScenarioBOutputTag}",
+            ContextMarkerKind.ExcludedLeak => $"Leak | {KnowledgeExcludedMarker}",
             _ => DeterministicSeoTitle,
         };
 
@@ -255,10 +285,16 @@ public sealed class PilotFakeAiProvider :
         {
             ContextMarkerKind.ScenarioA =>
                 $"UMBFY digital services SEO ({ScenarioAOutputTag}). Clear scope; no invented rankings. {ScenarioAMarker}",
+            ContextMarkerKind.ScenarioAWithKnowledge =>
+                $"UMBFY digital services SEO ({ScenarioAOutputTag}+{KnowledgeOutputTag}). {ScenarioAMarker} {KnowledgeExtractedMarker}",
+            ContextMarkerKind.KnowledgeExtracted =>
+                $"Website knowledge SEO ({KnowledgeOutputTag}). {KnowledgeExtractedMarker}",
             ContextMarkerKind.ScenarioB =>
                 $"Harbour Hotel coastal stay SEO ({ScenarioBOutputTag}). Synthetic hospitality only. {ScenarioBMarker}",
             ContextMarkerKind.Both =>
                 $"Unexpected dual markers {ScenarioAOutputTag}/{ScenarioBOutputTag}. Isolation failure signal.",
+            ContextMarkerKind.ExcludedLeak =>
+                $"Excluded knowledge leaked to provider. {KnowledgeExcludedMarker}",
             _ => DeterministicSeoDescription,
         };
 

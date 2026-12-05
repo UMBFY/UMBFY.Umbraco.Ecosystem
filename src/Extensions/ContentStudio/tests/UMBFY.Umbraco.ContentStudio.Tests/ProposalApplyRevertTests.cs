@@ -403,9 +403,10 @@ public sealed class ProposalApplyRevertTests
         Assert.Contains(reverted.Items, i => i.ItemOutcome == ApplyItemOutcomes.Reverted && i.PropertyAlias == "pageTitle");
         Assert.Contains(reverted.Items, i => i.ItemOutcome == ApplyItemOutcomes.RevertConflict && i.PropertyAlias == "seoTitle");
         Assert.Equal(2, harness.DraftWriter.Calls.Count);
-        Assert.Single(harness.DraftWriter.Calls[1].Properties);
-        Assert.Equal("pageTitle", harness.DraftWriter.Calls[1].Properties.First().Alias);
-        Assert.Equal("Old", harness.DraftWriter.Calls[1].Properties.First().Value);
+        // Eligible field restored; conflicted live value re-asserted so partial updates do not wipe human edits.
+        Assert.Equal(2, harness.DraftWriter.Calls[1].Properties.Count());
+        Assert.Contains(harness.DraftWriter.Calls[1].Properties, p => p.Alias == "pageTitle" && Equals(p.Value, "Old"));
+        Assert.Contains(harness.DraftWriter.Calls[1].Properties, p => p.Alias == "seoTitle" && Equals(p.Value, "Human edit"));
     }
 
     [Fact]

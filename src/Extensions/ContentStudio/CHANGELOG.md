@@ -7,7 +7,16 @@
 - **Draft apply culture coerce:** `UmbracoContentStudioDraftWriter` clears property cultures and supplies the
   invariant `VariantModel` when the target document type does not vary by culture. Prevents
   `ContentTypeCultureVarianceMismatch` when generation jobs carry a website default culture (e.g. `en-US`)
-  against invariant Starter Kit pages.
+  against invariant Starter Kit pages. Dedicated unit coverage for invariant types, culture-variant documents,
+  invariant properties on variant documents, existing variants, segmented properties, and revert-shaped models.
+- **Invariant property read fallback:** `UmbracoGenerationContentReader` falls back to invariant `GetValue()` when a
+  culture-scoped read returns null, so knowledge extraction and generation see Block Grid / SEO text on invariant
+  Starter Kit documents even when the job/source culture is `en-US`. Complex editor values prefer stored edited JSON
+  (or camelCase serialization) so Block Grid `contentData` remains parseable.
+- **Umbraco 15+ Block Grid `values` array:** `BlockKnowledgePropertyExtractor` walks `contentData[].values[{alias,value}]`
+  and unwraps rich-text `{ markup }` objects; `RichTextKnowledgePropertyExtractor` accepts the same markup JSON.
+- **Partial revert preserves conflicted live values:** `ProposalRevertService` re-asserts conflicted property live
+  values on the draft update so Umbraco partial writes do not clear human edits during `PartialSuccess` revert.
 
 - **M3.9.5 business-aware generation (context intelligence):** Optional `includeBusinessContext` on generation jobs
   with Active site-assigned business profiles and `business-knowledge-text` consent. Deterministic knowledge selection,

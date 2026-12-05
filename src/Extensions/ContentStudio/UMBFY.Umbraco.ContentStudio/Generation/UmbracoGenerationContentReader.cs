@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
@@ -13,6 +14,11 @@ namespace UMBFY.Umbraco.ContentStudio.Generation;
 /// </summary>
 public sealed class UmbracoGenerationContentReader : IGenerationContentReader
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
     private readonly IContentService _contentService;
     private readonly IIdKeyMap _idKeys;
     private readonly IGenerationExclusionPolicy _exclusions;
@@ -66,10 +72,12 @@ public sealed class UmbracoGenerationContentReader : IGenerationContentReader
         var values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (IProperty property in content.Properties)
         {
+            // Culture-variant reads return null for invariant properties (Starter Kit pages). Fall back
+            // to the invariant draft value so knowledge extraction / generation still see body text.
             object? raw = cultureOrNull is null
                 ? property.GetValue()
-                : property.GetValue(cultureOrNull);
-            values[property.Alias] = raw?.ToString();
+                : property.GetValue(cultureOrNull) ?? property.GetValue();
+            values[property.Alias] = FormatPropertyValue(property, cultureOrNull, raw);
         }
 
         return Task.FromResult<GenerationContentSnapshot?>(new GenerationContentSnapshot
@@ -83,6 +91,57 @@ public sealed class UmbracoGenerationContentReader : IGenerationContentReader
             IsPublished = published,
             PropertyValues = values,
         });
+    }
+
+    /// <summary>
+    /// Strings pass through. Complex editors (Block Grid/List) must stay as JSON with <c>contentData</c> —
+    /// <c>ToString()</c> on BlockGridModel is not parseable by <see cref="Knowledge.BlockKnowledgePropertyExtractor"/>.
+    /// Prefer the stored edited JSON when present; otherwise camelCase-serialize the converted value.
+    /// </summary>
+    private static string? FormatPropertyValue(IProperty property, string? culture, object? raw)
+    {
+        if (raw is string s)
+            return s;
+        if (raw is JsonElement jsonElement)
+            return jsonElement.GetRawText();
+
+        string? stored = TryGetStoredEditedValue(property, culture);
+        if (!string.IsNullOrWhiteSpace(stored) && LooksLikeJsonObject(stored))
+            return stored;
+
+        if (raw is null)
+            return null;
+
+        try
+        {
+            return JsonSerializer.Serialize(raw, JsonOptions);
+        }
+        catch (NotSupportedException)
+        {
+            return raw.ToString();
+        }
+    }
+
+    private static string? TryGetStoredEditedValue(IProperty property, string? culture)
+    {
+        string? cultureOrNull = string.IsNullOrWhiteSpace(culture) ? null : culture;
+        IPropertyValue? match = property.Values.FirstOrDefault(v =>
+            CulturesEqual(v.Culture, cultureOrNull) && string.IsNullOrEmpty(v.Segment));
+        match ??= property.Values.FirstOrDefault(v =>
+            string.IsNullOrEmpty(v.Culture) && string.IsNullOrEmpty(v.Segment));
+        return match?.EditedValue as string ?? match?.EditedValue?.ToString();
+    }
+
+    private static bool CulturesEqual(string? left, string? right) =>
+        string.Equals(
+            string.IsNullOrWhiteSpace(left) ? null : left,
+            string.IsNullOrWhiteSpace(right) ? null : right,
+            StringComparison.OrdinalIgnoreCase);
+
+    private static bool LooksLikeJsonObject(string value)
+    {
+        ReadOnlySpan<char> trimmed = value.AsSpan().TrimStart();
+        return trimmed.Length > 0 && trimmed[0] is '{' or '[';
     }
 }
 

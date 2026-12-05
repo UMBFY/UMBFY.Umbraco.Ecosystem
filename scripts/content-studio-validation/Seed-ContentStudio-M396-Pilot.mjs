@@ -45,6 +45,14 @@ function assertPilotHost(url) {
 }
 assertPilotHost(backoffice);
 
+const fakeAi = process.env.CONTENT_STUDIO_PILOT_FAKE_AI;
+if (fakeAi !== "1" && fakeAi !== "true") {
+  console.error(
+    "Refusing synthetic kit seed without CONTENT_STUDIO_PILOT_FAKE_AI=1 (disposable pilot only).",
+  );
+  process.exit(2);
+}
+
 const env = {
   ...process.env,
   QA_BACKOFFICE: backoffice,

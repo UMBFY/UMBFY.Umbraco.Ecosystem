@@ -74,38 +74,79 @@ public sealed class UmbracoContentStudioDraftWriter : IContentStudioDraftWriter
             return updateModel;
 
         bool variesByCulture = content.ContentType.Variations.HasFlag(ContentVariation.Culture);
-        if (!variesByCulture && updateModel.Properties is not null)
+        string documentName = content.Name ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(documentName))
+            documentName = content.ContentType.Name ?? content.ContentType.Alias;
+
+        return NormalizeForContentType(
+            updateModel,
+            variesByCulture,
+            documentName,
+            culture => culture is null ? documentName : content.GetCultureName(culture) ?? documentName);
+    }
+
+    /// <summary>
+    /// Pure culture/variant normalization used by <see cref="EnsureRequiredVariants"/>. Exposed for unit tests.
+    /// </summary>
+    internal static ContentUpdateModel NormalizeForContentType(
+        ContentUpdateModel updateModel,
+        bool variesByCulture,
+        string documentName,
+        Func<string?, string> resolveVariantName)
+    {
+        ArgumentNullException.ThrowIfNull(updateModel);
+        ArgumentNullException.ThrowIfNull(resolveVariantName);
+
+        if (!variesByCulture)
         {
-            updateModel.Properties = updateModel.Properties
-                .Select(p => new PropertyValueModel
+            // Invariant documents: strip culture from properties and force a single invariant variant.
+            // Pre-set Variants with a culture code also cause ContentTypeCultureVarianceMismatch.
+            if (updateModel.Properties is not null)
+            {
+                updateModel.Properties = updateModel.Properties
+                    .Select(p => new PropertyValueModel
+                    {
+                        Alias = p.Alias,
+                        Value = p.Value,
+                        Culture = null,
+                        Segment = string.IsNullOrWhiteSpace(p.Segment) ? null : p.Segment,
+                    })
+                    .ToArray();
+            }
+
+            string invariantName = resolveVariantName(null);
+            if (string.IsNullOrWhiteSpace(invariantName))
+                invariantName = documentName;
+
+            updateModel.Variants =
+            [
+                new VariantModel
                 {
-                    Alias = p.Alias,
-                    Value = p.Value,
                     Culture = null,
-                    Segment = string.IsNullOrWhiteSpace(p.Segment) ? null : p.Segment,
-                })
-                .ToArray();
+                    Segment = null,
+                    Name = invariantName,
+                },
+            ];
+            return updateModel;
         }
 
+        // Culture-variant documents: never rewrite caller-supplied Variants (avoids touching
+        // unintended cultures). Only synthesize when omitted.
         if (updateModel.Variants is not null && updateModel.Variants.Any())
             return updateModel;
 
-        IReadOnlyList<string?> cultures = variesByCulture
-            ? (updateModel.Properties ?? [])
-                .Select(p => string.IsNullOrWhiteSpace(p.Culture) ? null : p.Culture.Trim())
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .DefaultIfEmpty(null)
-                .ToArray()
-            : [null];
+        IReadOnlyList<string?> cultures = (updateModel.Properties ?? [])
+            .Select(p => string.IsNullOrWhiteSpace(p.Culture) ? null : p.Culture.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .DefaultIfEmpty(null)
+            .ToArray();
 
         var variants = new List<VariantModel>(cultures.Count);
         foreach (string? culture in cultures)
         {
-            string name = culture is null
-                ? content.Name ?? string.Empty
-                : content.GetCultureName(culture) ?? content.Name ?? string.Empty;
+            string name = resolveVariantName(culture);
             if (string.IsNullOrWhiteSpace(name))
-                name = content.ContentType.Name ?? content.ContentType.Alias;
+                name = documentName;
 
             variants.Add(new VariantModel
             {

@@ -35,7 +35,9 @@ public sealed class RichTextKnowledgePropertyExtractor : IKnowledgePropertyExtra
         if (string.IsNullOrWhiteSpace(context.RawValue))
             return [];
 
-        RichTextSubsetSanitizer.SanitizeResult sanitized = RichTextSubsetSanitizer.Sanitize(context.RawValue);
+        // Umbraco 15+ rich text may be stored as JSON: { "markup": "<p>…</p>", "blocks": … }.
+        string html = UnwrapRichTextMarkup(context.RawValue);
+        RichTextSubsetSanitizer.SanitizeResult sanitized = RichTextSubsetSanitizer.Sanitize(html);
         if (!sanitized.Accepted)
         {
             return
@@ -53,6 +55,33 @@ public sealed class RichTextKnowledgePropertyExtractor : IKnowledgePropertyExtra
 
         string plain = TextKnowledgeExtraction.StripHtmlToPlain(sanitized.NormalizedHtml ?? string.Empty);
         return TextKnowledgeExtraction.FromPlain(context, plain);
+    }
+
+    /// <summary>
+    /// Accepts either HTML or Umbraco rich-text JSON (<c>{"markup":"…"}</c>) and returns the HTML markup.
+    /// </summary>
+    internal static string UnwrapRichTextMarkup(string raw)
+    {
+        string trimmed = raw.TrimStart();
+        if (trimmed.Length == 0 || trimmed[0] != '{')
+            return raw;
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(raw);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("markup", out JsonElement markup)
+                && markup.ValueKind == JsonValueKind.String)
+            {
+                return markup.GetString() ?? string.Empty;
+            }
+        }
+        catch (JsonException)
+        {
+            // Not JSON — treat as HTML.
+        }
+
+        return raw;
     }
 }
 

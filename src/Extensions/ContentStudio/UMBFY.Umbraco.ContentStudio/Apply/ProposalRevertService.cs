@@ -262,15 +262,36 @@ public sealed class ProposalRevertService : IProposalRevertService
             throw new ApplyConflictException("A concurrent revert claimed this apply.");
         }
 
+        // Include conflicted properties at their live values. Umbraco ContentEditingService
+        // treats the property list as authoritative for the update — omitting a conflicted
+        // alias can clear a human edit during PartialSuccess revert.
+        var properties = new List<PropertyValueModel>(eligible.Count + conflicts.Count);
+        foreach (ApplyItemDto item in eligible)
+        {
+            properties.Add(new PropertyValueModel
+            {
+                Alias = item.PropertyAlias,
+                Value = item.BeforeValue,
+                Culture = NullIfEmpty(item.Culture) ?? NullIfEmpty(source.Culture),
+                Segment = NullIfEmpty(source.Segment),
+            });
+        }
+
+        foreach (ApplyItemDto conflict in conflicts)
+        {
+            content.PropertyValues.TryGetValue(conflict.PropertyAlias, out string? live);
+            properties.Add(new PropertyValueModel
+            {
+                Alias = conflict.PropertyAlias,
+                Value = live,
+                Culture = NullIfEmpty(conflict.Culture) ?? NullIfEmpty(source.Culture),
+                Segment = NullIfEmpty(source.Segment),
+            });
+        }
+
         var updateModel = new ContentUpdateModel
         {
-            Properties = eligible.Select(i => new PropertyValueModel
-            {
-                Alias = i.PropertyAlias,
-                Value = i.BeforeValue,
-                Culture = NullIfEmpty(i.Culture) ?? NullIfEmpty(source.Culture),
-                Segment = NullIfEmpty(source.Segment),
-            }).ToArray(),
+            Properties = properties,
         };
 
         ContentStudioDraftWriteResult write;
