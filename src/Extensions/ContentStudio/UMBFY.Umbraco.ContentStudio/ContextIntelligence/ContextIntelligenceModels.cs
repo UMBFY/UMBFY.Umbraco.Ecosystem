@@ -53,11 +53,19 @@ public sealed class ContextIntelligenceManifest
 
 public sealed class ContextIntelligenceSelection
 {
+    public IReadOnlyList<ContextIntelligenceSelectedKnowledge> AvailableKnowledge { get; init; } = [];
     public IReadOnlyList<ContextIntelligenceSelectedKnowledge> SelectedKnowledge { get; init; } = [];
+    public IReadOnlyList<ContextIntelligenceSelectedKnowledge> TransmittedKnowledge { get; init; } = [];
     public IReadOnlyList<ContextIntelligenceExcludedSource> ExcludedSources { get; init; } = [];
+    public IReadOnlyList<Guid> BudgetExcludedItemIds { get; init; } = [];
     public bool BrandGuidelinesIncluded { get; init; }
     public bool BusinessProfileIncluded { get; init; }
     public bool ApprovedFactsIncluded { get; init; }
+    public bool BrandGuidelinesTransmitted { get; init; }
+    public bool BusinessProfileTransmitted { get; init; }
+    public bool ApprovedFactsTransmitted { get; init; }
+    public bool AudienceHintTransmitted { get; init; }
+    public IReadOnlyList<Guid> TransmittedManualSourceIds { get; init; } = [];
 }
 
 public sealed class ContextIntelligenceSelectedKnowledge
@@ -66,6 +74,7 @@ public sealed class ContextIntelligenceSelectedKnowledge
     public required Guid ItemId { get; init; }
     public required string SemanticRole { get; init; }
     public required string ContentFingerprint { get; init; }
+    public string SourceRevision { get; init; } = string.Empty;
 }
 
 public sealed class ContextIntelligenceExcludedSource
@@ -85,7 +94,10 @@ public sealed class ContextIntelligencePreflightView
     public required string Culture { get; init; }
     public required bool BrandGuidelinesIncluded { get; init; }
     public required IReadOnlyList<ContextIntelligenceSelectedKnowledge> SelectedKnowledge { get; init; }
+    public IReadOnlyList<ContextIntelligenceSelectedKnowledge> TransmittedKnowledge { get; init; } = [];
+    public IReadOnlyList<ContextIntelligenceSelectedKnowledge> AvailableKnowledge { get; init; } = [];
     public required IReadOnlyList<ContextIntelligenceExcludedSource> ExcludedSources { get; init; }
+    public IReadOnlyList<string> Warnings { get; init; } = [];
     public required string GenerationObjective { get; init; }
     public string? ProviderId { get; init; }
     public string? ModelId { get; init; }
@@ -95,7 +107,6 @@ public sealed class ContextIntelligencePreflightView
     public required bool RequiresConsentAcknowledgement { get; init; }
     public required int EstimatedContextChars { get; init; }
     public required int EstimatedTokens { get; init; }
-    public IReadOnlyList<string> Warnings { get; init; } = [];
     public IReadOnlyList<string> Blockers { get; init; } = [];
 }
 

@@ -82,6 +82,7 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IGenerationJobStore, NPocoGenerationJobStore>();
         builder.Services.TryAddSingleton<IGenerationJobService, GenerationJobService>();
         builder.Services.TryAddSingleton<IProposalStore, NPocoProposalStore>();
+        builder.Services.TryAddSingleton<IBusinessAwareProposalAuthorization, BusinessAwareProposalAuthorization>();
         builder.Services.TryAddSingleton<IProposalService, ProposalService>();
         builder.Services.TryAddSingleton<IApplyStore, NPocoApplyStore>();
         builder.Services.TryAddSingleton<IContentStudioDraftWriter, UmbracoContentStudioDraftWriter>();

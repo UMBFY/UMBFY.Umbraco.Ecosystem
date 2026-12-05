@@ -101,9 +101,12 @@ public sealed class ContextIntelligenceTests
 
         var context = new ContextIntelligenceJobContext
         {
+            IncludeBusinessContext = true,
             ProfileId = profileId,
             ProfileRevision = 1,
             SiteRootKey = siteRootKey,
+            PromptTemplateVersion = GenerationPromptTemplates.BusinessAwareVersion,
+            ContextAssemblyPolicyVersion = ContextIntelligenceConstants.AssemblyPolicyVersion,
         };
 
         Assert.True(await ContextIntelligenceFreshness.IsFreshAsync(context, profiles, null));

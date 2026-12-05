@@ -122,6 +122,14 @@ public sealed class ProposalConcurrencyException : ProposalServiceException
     }
 }
 
+public sealed class ProposalReadForbiddenException : ProposalServiceException
+{
+    public ProposalReadForbiddenException(string message)
+        : base(message)
+    {
+    }
+}
+
 public sealed class ProposalDecisionForbiddenException : ProposalServiceException
 {
     public ProposalDecisionForbiddenException(string message)

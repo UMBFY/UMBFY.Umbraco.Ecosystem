@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
+using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 
@@ -20,6 +21,20 @@ public static class ContextIntelligenceFreshness
         IKnowledgeExtractionStore? knowledge,
         CancellationToken cancellationToken = default)
     {
+        if (!context.IncludeBusinessContext)
+            return BusinessDiscoveryFailureCodes.KnowledgeStale;
+
+        if (!string.Equals(
+                context.ContextAssemblyPolicyVersion,
+                ContextIntelligenceConstants.AssemblyPolicyVersion,
+                StringComparison.Ordinal))
+        {
+            return BusinessDiscoveryFailureCodes.KnowledgeStale;
+        }
+
+        if (!string.Equals(context.PromptTemplateVersion, GenerationPromptTemplates.BusinessAwareVersion, StringComparison.Ordinal))
+            return BusinessDiscoveryFailureCodes.KnowledgeStale;
+
         BusinessProfileDto? profile = await profiles.GetProfileAsync(context.ProfileId, cancellationToken).ConfigureAwait(false);
         if (profile is null)
             return BusinessDiscoveryFailureCodes.ProfileMissing;
@@ -44,13 +59,30 @@ public static class ContextIntelligenceFreshness
             if (cultureOverride is null || cultureOverride.Revision != context.CultureOverrideRevision)
                 return BusinessDiscoveryFailureCodes.KnowledgeStale;
         }
+        else if (!string.IsNullOrWhiteSpace(context.GenerationObjective))
+        {
+            // Culture override created after enqueue when freeze had none.
+            string culture = await ResolveCultureHintAsync(context, profiles, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(culture))
+            {
+                BusinessCultureOverrideDto? created =
+                    await profiles.GetCultureOverrideAsync(context.ProfileId, culture, cancellationToken).ConfigureAwait(false);
+                if (created is not null)
+                    return BusinessDiscoveryFailureCodes.KnowledgeStale;
+            }
+        }
 
         IReadOnlyList<KnowledgeSourceDto> sources =
             await profiles.ListKnowledgeSourcesAsync(context.ProfileId, cancellationToken).ConfigureAwait(false);
         var byId = sources.ToDictionary(s => s.Id);
 
-        foreach (Guid sourceId in context.KnowledgeSourceIds.Concat(context.ManualKnowledgeSourceIds).Distinct())
+        foreach (Guid sourceId in context.AuthorizedKnowledgeSourceIds.Length > 0
+                     ? context.AuthorizedKnowledgeSourceIds
+                     : context.KnowledgeSourceIds.Concat(context.ManualKnowledgeSourceIds).Distinct())
         {
+            if (context.ExcludedKnowledgeSourceIds.Contains(sourceId))
+                return BusinessDiscoveryFailureCodes.SourceMissing;
+
             if (!byId.TryGetValue(sourceId, out KnowledgeSourceDto? source))
                 return BusinessDiscoveryFailureCodes.SourceMissing;
 
@@ -68,26 +100,36 @@ public static class ContextIntelligenceFreshness
             }
         }
 
-        if (knowledge is not null && context.ItemFingerprints.Count > 0)
+        if (knowledge is not null)
         {
-            var currentItems = new Dictionary<Guid, KnowledgeItemDto>();
-            foreach (Guid sourceId in context.KnowledgeSourceIds)
+            foreach (ContextIntelligenceFrozenKnowledgeItem frozen in context.TransmittedKnowledgeItems
+                         .Concat(context.SelectedKnowledgeItems))
             {
                 IReadOnlyList<KnowledgeItemDto> items =
-                    await knowledge.ListItemsBySourceAsync(sourceId, cancellationToken).ConfigureAwait(false);
-                foreach (KnowledgeItemDto item in items)
-                    currentItems[item.Id] = item;
-            }
-
-            foreach (KeyValuePair<Guid, string> expectedItem in context.ItemFingerprints)
-            {
-                if (!currentItems.TryGetValue(expectedItem.Key, out KnowledgeItemDto? item))
+                    await knowledge.ListItemsBySourceAsync(frozen.SourceId, cancellationToken).ConfigureAwait(false);
+                KnowledgeItemDto? item = items.FirstOrDefault(i => i.Id == frozen.ItemId);
+                if (item is null)
                     return BusinessDiscoveryFailureCodes.KnowledgeStale;
-                if (!string.Equals(item.ContentFingerprint, expectedItem.Value, StringComparison.Ordinal))
+                if (!string.Equals(item.ContentFingerprint, frozen.ContentFingerprint, StringComparison.Ordinal))
                     return BusinessDiscoveryFailureCodes.KnowledgeStale;
+                if (!string.IsNullOrEmpty(frozen.SourceRevision)
+                    && !string.Equals(item.SourceRevision, frozen.SourceRevision, StringComparison.Ordinal))
+                {
+                    return BusinessDiscoveryFailureCodes.KnowledgeStale;
+                }
             }
         }
 
         return null;
+    }
+
+    private static async Task<string> ResolveCultureHintAsync(
+        ContextIntelligenceJobContext context,
+        IBusinessProfileStore profiles,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<KnowledgeSourceDto> sources =
+            await profiles.ListKnowledgeSourcesAsync(context.ProfileId, cancellationToken).ConfigureAwait(false);
+        return sources.FirstOrDefault(s => s.SiteRootKey == context.SiteRootKey)?.Culture ?? string.Empty;
     }
 }

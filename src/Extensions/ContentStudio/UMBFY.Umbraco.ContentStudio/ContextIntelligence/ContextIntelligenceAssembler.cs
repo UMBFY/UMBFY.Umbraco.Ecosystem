@@ -20,6 +20,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
     private readonly IContentStudioAccessService _access;
     private readonly IAiTransmissionConsentService _consent;
     private readonly IAiConnectionStore _connections;
+
     public ContextIntelligenceAssembler(
         IBusinessProfileStore profiles,
         IKnowledgeExtractionStore knowledge,
@@ -45,38 +46,14 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         bool includeBusinessContext,
         IUser user,
         CancellationToken cancellationToken = default) =>
-        BuildBundleAsync(request, includeBusinessContext, user, manifestOnly: false, cancellationToken);
+        BuildBundleAsync(request, includeBusinessContext, user, frozenContext: null, cancellationToken);
 
-    public async Task<ContextIntelligenceBundle?> AssembleFromJobContextAsync(
+    public Task<ContextIntelligenceBundle?> AssembleFromJobContextAsync(
         ContextIntelligenceJobContext jobContext,
         GenerationPlan plan,
         IUser user,
-        CancellationToken cancellationToken = default)
-    {
-        var request = new ContextIntelligenceRequest
-        {
-            SiteRootKey = jobContext.SiteRootKey,
-            ContentTypeKey = jobContext.ContentTypeKey,
-            Culture = plan.Culture,
-            SchemaFingerprint = plan.SchemaFingerprint,
-            MappingRevision = jobContext.MappingRevision,
-            RequestedRoles = plan.Items.Select(i => i.Role).ToArray(),
-            GenerationObjective = jobContext.GenerationObjective,
-            AudienceHint = jobContext.AudienceHint,
-            ExcludedKnowledgeSourceIds = [],
-            ProviderConnectionId = Guid.Empty,
-        };
-
-        ContextIntelligenceBundle bundle = await BuildBundleAsync(
-                request,
-                includeBusinessContext: true,
-                user,
-                manifestOnly: false,
-                cancellationToken,
-                expectedManifest: jobContext)
-            .ConfigureAwait(false);
-        return bundle.Included ? bundle : null;
-    }
+        CancellationToken cancellationToken = default) =>
+        ReconstructFromFrozenAsync(jobContext, plan, user, cancellationToken);
 
     public async Task<ContextIntelligencePreflightView> PreflightAsync(
         ContextIntelligencePreflightRequest request,
@@ -94,25 +71,15 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
 
         if (!request.IncludeBusinessContext)
         {
-            return new ContextIntelligencePreflightView
-            {
-                BusinessContextAvailable = false,
-                BusinessContextRequested = false,
-                SiteRootKey = request.SiteRootKey,
-                Culture = culture,
-                BrandGuidelinesIncluded = false,
-                SelectedKnowledge = [],
-                ExcludedSources = [],
-                GenerationObjective = objective,
-                DataTransmissionCategories = [],
-                ConsentRecorded = false,
-                ConsentIncludesBusinessKnowledge = false,
-                RequiresConsentAcknowledgement = false,
-                EstimatedContextChars = 0,
-                EstimatedTokens = 0,
-                Blockers = blockers,
-                Warnings = warnings,
-            };
+            return SanitizedPreflight(request, culture, objective, blockers, warnings);
+        }
+
+        bool authOk = await CanAccessBusinessContextShellAsync(request.SiteRootKey, culture, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (!authOk)
+        {
+            blockers.Add("Business context is not available for this user or site.");
+            return SanitizedPreflight(request, culture, objective, blockers, warnings);
         }
 
         BusinessSiteAssignmentDto? assignment =
@@ -127,9 +94,12 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             warnings.Add($"Business profile status is {profile.Status}; only Active profiles qualify.");
 
         bool consentIncludesBi = false;
+        bool consentIncludesMapped = false;
+        bool consentIncludesBrief = false;
         bool consentRecorded = false;
         bool requiresConsent = true;
         AiConnectionDto? connection = null;
+        bool includeBrief = !string.IsNullOrWhiteSpace(plan?.Items.FirstOrDefault()?.CurrentValue);
         if (request.ProviderConnectionId != Guid.Empty)
         {
             connection = await _connections.GetConnectionAsync(request.ProviderConnectionId, cancellationToken)
@@ -139,22 +109,19 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
                 .ConfigureAwait(false);
             if (consentRecorded)
             {
-                AiConsentDto? row = await _connections
-                    .GetActiveConsentAsync(request.ProviderConnectionId, request.SiteRootKey, cancellationToken)
+                AiConsentDto? row = await ResolveConsentRowAsync(request.ProviderConnectionId, request.SiteRootKey, cancellationToken)
                     .ConfigureAwait(false);
-                row ??= await _connections
-                    .GetActiveConsentAsync(
-                        request.ProviderConnectionId,
-                        ContentStudioPersistenceConstants.InstallationWideSentinel,
-                        cancellationToken)
-                    .ConfigureAwait(false);
-                consentIncludesBi = row is not null
-                    && ParseCategories(row.DataCategoriesJson).Contains(AiConsentDataCategory.BusinessKnowledgeText, StringComparer.Ordinal);
-                requiresConsent = !consentIncludesBi;
+                IReadOnlyList<string> categories = ParseCategories(row?.DataCategoriesJson ?? "[]");
+                consentIncludesBi = categories.Contains(AiConsentDataCategory.BusinessKnowledgeText, StringComparer.Ordinal);
+                consentIncludesMapped = categories.Contains(AiConsentDataCategory.MappedTextFields, StringComparer.Ordinal);
+                consentIncludesBrief = categories.Contains(AiConsentDataCategory.BriefText, StringComparer.Ordinal);
+                requiresConsent = !(consentIncludesBi && consentIncludesMapped);
             }
         }
 
-        if (request.IncludeBusinessContext && !consentIncludesBi)
+        if (!consentIncludesMapped)
+            blockers.Add("Consent must include mapped text fields before generation.");
+        if (!consentIncludesBi)
             blockers.Add("Consent must include business knowledge text before using business context.");
 
         ContextIntelligenceBundle bundle = await BuildBundleAsync(
@@ -173,12 +140,25 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
                 },
                 includeBusinessContext: true,
                 user,
-                manifestOnly: false,
+                frozenContext: null,
                 cancellationToken)
             .ConfigureAwait(false);
 
         if (!bundle.Included && profile is not null && !BusinessProfileStatus.IsEligibleForAiContext(profile.Status))
             blockers.Add("Business profile is not Active.");
+
+        var transmissionCategories = new List<string> { AiConsentDataCategory.MappedTextFields };
+        if (bundle.Selection.ApprovedFactsTransmitted
+            || bundle.Selection.BusinessProfileTransmitted
+            || bundle.Selection.BrandGuidelinesTransmitted
+            || bundle.Selection.TransmittedKnowledge.Count > 0
+            || bundle.Selection.TransmittedManualSourceIds.Count > 0)
+        {
+            transmissionCategories.Add(AiConsentDataCategory.BusinessKnowledgeText);
+        }
+
+        if (includeBrief)
+            transmissionCategories.Add(AiConsentDataCategory.BriefText);
 
         int estimatedTokens = Math.Clamp(bundle.TotalChars / 4, 64, 32_000);
         return new ContextIntelligencePreflightView
@@ -190,18 +170,15 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             BusinessProfileStatus = profile?.Status,
             SiteRootKey = request.SiteRootKey,
             Culture = culture,
-            BrandGuidelinesIncluded = bundle.Selection.BrandGuidelinesIncluded,
-            SelectedKnowledge = bundle.Selection.SelectedKnowledge,
+            BrandGuidelinesIncluded = bundle.Selection.BrandGuidelinesTransmitted,
+            SelectedKnowledge = bundle.Selection.TransmittedKnowledge,
+            TransmittedKnowledge = bundle.Selection.TransmittedKnowledge,
+            AvailableKnowledge = bundle.Selection.AvailableKnowledge,
             ExcludedSources = bundle.Selection.ExcludedSources,
             GenerationObjective = objective,
             ProviderId = connection?.ProviderId,
             ModelId = connection?.ModelId,
-            DataTransmissionCategories =
-            [
-                AiConsentDataCategory.MappedTextFields,
-                AiConsentDataCategory.BriefText,
-                AiConsentDataCategory.BusinessKnowledgeText,
-            ],
+            DataTransmissionCategories = transmissionCategories,
             ConsentRecorded = consentRecorded,
             ConsentIncludesBusinessKnowledge = consentIncludesBi,
             RequiresConsentAcknowledgement = requiresConsent,
@@ -212,13 +189,275 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         };
     }
 
+    private static ContextIntelligencePreflightView SanitizedPreflight(
+        ContextIntelligencePreflightRequest request,
+        string culture,
+        string objective,
+        List<string> blockers,
+        List<string> warnings) =>
+        new()
+        {
+            BusinessContextAvailable = false,
+            BusinessContextRequested = request.IncludeBusinessContext,
+            SiteRootKey = request.SiteRootKey,
+            Culture = culture,
+            BrandGuidelinesIncluded = false,
+            SelectedKnowledge = [],
+            TransmittedKnowledge = [],
+            AvailableKnowledge = [],
+            ExcludedSources = [],
+            GenerationObjective = objective,
+            DataTransmissionCategories = [],
+            ConsentRecorded = false,
+            ConsentIncludesBusinessKnowledge = false,
+            RequiresConsentAcknowledgement = false,
+            EstimatedContextChars = 0,
+            EstimatedTokens = 0,
+            Blockers = blockers,
+            Warnings = warnings,
+        };
+
+    private async Task<ContextIntelligenceBundle?> ReconstructFromFrozenAsync(
+        ContextIntelligenceJobContext frozen,
+        GenerationPlan plan,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        if (!frozen.IncludeBusinessContext)
+            return null;
+
+        if (!string.Equals(
+                frozen.ContextAssemblyPolicyVersion,
+                ContextIntelligenceConstants.AssemblyPolicyVersion,
+                StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(frozen.SemanticMappingFingerprint)
+            || !string.Equals(frozen.SemanticMappingFingerprint, plan.SchemaFingerprint, StringComparison.Ordinal)
+            || frozen.MappingRevision != plan.MappingRevision)
+        {
+            return null;
+        }
+
+        BusinessProfileDto? profile = await _profiles.GetProfileAsync(frozen.ProfileId, cancellationToken).ConfigureAwait(false);
+        if (profile is null || !BusinessProfileStatus.IsEligibleForAiContext(profile.Status))
+            return null;
+        if (profile.Revision != frozen.ProfileRevision)
+            return null;
+
+        try
+        {
+            await _websiteRoots.EnsureWebsiteRootAsync(frozen.SiteRootKey, cancellationToken).ConfigureAwait(false);
+        }
+        catch (BusinessProfileValidationException)
+        {
+            return null;
+        }
+
+        if (!await _access.CanBrowseAsync(user, frozen.SiteRootKey, cancellationToken).ConfigureAwait(false))
+            return null;
+
+        string culture = plan.Culture;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(culture))
+                await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
+        }
+        catch (BusinessProfileServiceException)
+        {
+            return null;
+        }
+
+        foreach (Guid excluded in frozen.ExcludedKnowledgeSourceIds)
+        {
+            if (frozen.AuthorizedKnowledgeSourceIds.Contains(excluded))
+                return null;
+        }
+
+        var transmittedItems = new List<ContextIntelligenceSelectedKnowledge>();
+        foreach (ContextIntelligenceFrozenKnowledgeItem expected in frozen.TransmittedKnowledgeItems)
+        {
+            if (!frozen.SelectedKnowledgeItems.Any(i => i.ItemId == expected.ItemId))
+                return null;
+
+            KnowledgeItemDto? item = await FindKnowledgeItemAsync(expected.ItemId, expected.SourceId, cancellationToken)
+                .ConfigureAwait(false);
+            if (item is null)
+                return null;
+            if (!string.Equals(item.ContentFingerprint, expected.ContentFingerprint, StringComparison.Ordinal))
+                return null;
+            if (!string.IsNullOrEmpty(expected.SourceRevision)
+                && !string.Equals(item.SourceRevision, expected.SourceRevision, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            transmittedItems.Add(new ContextIntelligenceSelectedKnowledge
+            {
+                SourceId = expected.SourceId,
+                ItemId = expected.ItemId,
+                SemanticRole = expected.SemanticRole,
+                ContentFingerprint = expected.ContentFingerprint,
+                SourceRevision = item.SourceRevision,
+            });
+        }
+
+        IReadOnlyList<KnowledgeSourceDto> sources =
+            await _profiles.ListKnowledgeSourcesAsync(frozen.ProfileId, cancellationToken).ConfigureAwait(false);
+        var byId = sources.ToDictionary(s => s.Id);
+        foreach (Guid sourceId in frozen.AuthorizedKnowledgeSourceIds)
+        {
+            if (!byId.TryGetValue(sourceId, out KnowledgeSourceDto? source))
+                return null;
+            string fingerprint = source.ContentFingerprint ?? string.Empty;
+            if (frozen.SourceFingerprints.TryGetValue(sourceId, out string? expectedFp)
+                && !string.Equals(fingerprint, expectedFp, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            if (frozen.ManualSourceRevisions.TryGetValue(sourceId, out int expectedManual)
+                && source.Revision != expectedManual)
+            {
+                return null;
+            }
+        }
+
+        BusinessDocument business = await _profileService
+            .GetEffectiveBusinessAsync(profile.Id, culture, user, cancellationToken)
+            .ConfigureAwait(false);
+        BrandDocument brand = await _profileService
+            .GetEffectiveBrandAsync(profile.Id, culture, user, cancellationToken)
+            .ConfigureAwait(false);
+
+        var segments = new List<ContextIntelligenceBusinessSegment>();
+        if (frozen.ApprovedFactsTransmitted)
+        {
+            string facts = ContextIntelligenceDocumentText.BuildApprovedFacts(business, 4_000);
+            if (facts.Length == 0)
+                return null;
+            segments.Add(new ContextIntelligenceBusinessSegment { Label = "business-facts", Text = facts });
+        }
+
+        if (frozen.BusinessProfileTransmitted)
+        {
+            string businessText = ContextIntelligenceDocumentText.BuildBusinessSummary(business, 6_000);
+            if (businessText.Length == 0)
+                return null;
+            segments.Add(new ContextIntelligenceBusinessSegment { Label = "business-profile", Text = businessText });
+        }
+
+        if (frozen.BrandGuidelinesTransmitted)
+        {
+            string brandText = ContextIntelligenceDocumentText.BuildBrandGuidelines(brand, 6_000);
+            if (brandText.Length == 0)
+                return null;
+            segments.Add(new ContextIntelligenceBusinessSegment { Label = "brand-guidelines", Text = brandText });
+        }
+
+        foreach (ContextIntelligenceSelectedKnowledge selected in transmittedItems)
+        {
+            KnowledgeItemDto? item = await FindKnowledgeItemAsync(selected.ItemId, selected.SourceId, cancellationToken)
+                .ConfigureAwait(false);
+            if (item is null || string.IsNullOrEmpty(item.ExtractedText))
+                return null;
+            string label = string.IsNullOrWhiteSpace(item.SemanticRole)
+                ? $"knowledge:{item.PropertyAlias}"
+                : $"knowledge:{item.SemanticRole}";
+            segments.Add(new ContextIntelligenceBusinessSegment { Label = label, Text = item.ExtractedText });
+        }
+
+        foreach (Guid manualId in frozen.TransmittedManualSourceIds)
+        {
+            if (!byId.TryGetValue(manualId, out KnowledgeSourceDto? manual) || string.IsNullOrWhiteSpace(manual.ManualText))
+                return null;
+            segments.Add(new ContextIntelligenceBusinessSegment { Label = "knowledge:manual", Text = manual.ManualText });
+        }
+
+        if (frozen.AudienceHintTransmitted && !string.IsNullOrWhiteSpace(frozen.AudienceHint))
+        {
+            string hint = frozen.AudienceHint.Trim();
+            if (hint.Length > 500)
+                hint = hint[..500];
+            segments.Add(new ContextIntelligenceBusinessSegment { Label = "audience-hint", Text = hint });
+        }
+
+        var manifest = new ContextIntelligenceManifest
+        {
+            ProfileId = frozen.ProfileId,
+            ProfileRevision = frozen.ProfileRevision,
+            CultureOverrideId = frozen.CultureOverrideId,
+            CultureOverrideRevision = frozen.CultureOverrideRevision,
+            SiteRootKey = frozen.SiteRootKey,
+            KnowledgeSourceIds = frozen.KnowledgeSourceIds,
+            ManualKnowledgeSourceIds = frozen.ManualKnowledgeSourceIds,
+            KnowledgeItemFingerprints = frozen.ItemFingerprints,
+            SourceFingerprints = frozen.SourceFingerprints,
+            ManualSourceRevisions = frozen.ManualSourceRevisions,
+            SemanticMappingFingerprint = frozen.SemanticMappingFingerprint,
+            ContentTypeKey = frozen.ContentTypeKey,
+            ContextAssemblyPolicyVersion = frozen.ContextAssemblyPolicyVersion,
+            GenerationObjective = frozen.GenerationObjective,
+            AudienceHint = frozen.AudienceHint,
+        };
+
+        var selection = new ContextIntelligenceSelection
+        {
+            AvailableKnowledge = frozen.SelectedKnowledgeItems.Select(FrozenToSelected).ToArray(),
+            SelectedKnowledge = frozen.SelectedKnowledgeItems.Select(FrozenToSelected).ToArray(),
+            TransmittedKnowledge = transmittedItems,
+            ExcludedSources = frozen.ExcludedKnowledgeSourceIds
+                .Select(id => new ContextIntelligenceExcludedSource { Id = id, Reason = "excluded-by-request" })
+                .ToArray(),
+            BudgetExcludedItemIds = frozen.BudgetExcludedKnowledgeItemIds,
+            BrandGuidelinesIncluded = frozen.BrandGuidelinesTransmitted,
+            BusinessProfileIncluded = frozen.BusinessProfileTransmitted,
+            ApprovedFactsIncluded = frozen.ApprovedFactsTransmitted,
+            BrandGuidelinesTransmitted = frozen.BrandGuidelinesTransmitted,
+            BusinessProfileTransmitted = frozen.BusinessProfileTransmitted,
+            ApprovedFactsTransmitted = frozen.ApprovedFactsTransmitted,
+            AudienceHintTransmitted = frozen.AudienceHintTransmitted,
+            TransmittedManualSourceIds = frozen.TransmittedManualSourceIds,
+        };
+
+        return new ContextIntelligenceBundle
+        {
+            Included = segments.Count > 0,
+            Segments = segments,
+            Manifest = manifest,
+            Selection = selection,
+            TotalChars = segments.Sum(s => s.Text.Length),
+        };
+    }
+
+    private async Task<KnowledgeItemDto?> FindKnowledgeItemAsync(
+        Guid itemId,
+        Guid sourceId,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<KnowledgeItemDto> items =
+            await _knowledge.ListItemsBySourceAsync(sourceId, cancellationToken).ConfigureAwait(false);
+        return items.FirstOrDefault(i => i.Id == itemId);
+    }
+
+    private static ContextIntelligenceSelectedKnowledge FrozenToSelected(ContextIntelligenceFrozenKnowledgeItem item) =>
+        new()
+        {
+            SourceId = item.SourceId,
+            ItemId = item.ItemId,
+            SemanticRole = item.SemanticRole,
+            ContentFingerprint = item.ContentFingerprint,
+            SourceRevision = item.SourceRevision,
+        };
+
     private async Task<ContextIntelligenceBundle> BuildBundleAsync(
         ContextIntelligenceRequest request,
         bool includeBusinessContext,
         IUser user,
-        bool manifestOnly,
-        CancellationToken cancellationToken,
-        ContextIntelligenceJobContext? expectedManifest = null)
+        ContextIntelligenceJobContext? frozenContext,
+        CancellationToken cancellationToken)
     {
         if (!includeBusinessContext)
             return EmptyBundle();
@@ -290,59 +529,67 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (expectedManifest is not null)
-        {
-            foreach (Guid sourceId in expectedManifest.KnowledgeSourceIds.Concat(expectedManifest.ManualKnowledgeSourceIds))
-            {
-                if (!knowledge.Sources.Any(s => s.Id == sourceId))
-                    return EmptyBundle();
-            }
-        }
-
         var segments = new List<ContextIntelligenceBusinessSegment>();
         int remaining = ContextIntelligenceConstants.MaxTotalBusinessSegmentsChars;
         int biBudget = ContextIntelligenceConstants.MaxBusinessIntelligenceChars;
 
+        bool factsTransmitted = false;
+        bool businessTransmitted = false;
+        bool brandTransmitted = false;
+        bool audienceTransmitted = false;
+        var transmittedKnowledge = new List<ContextIntelligenceSelectedKnowledge>();
+        var budgetExcluded = new List<Guid>();
+        var transmittedManual = new List<Guid>();
+
         string facts = ContextIntelligenceDocumentText.BuildApprovedFacts(business, Math.Min(remaining, biBudget / 4));
-        if (facts.Length > 0)
+        if (facts.Length > 0 && remaining > 0 && biBudget > 0)
         {
             segments.Add(new ContextIntelligenceBusinessSegment { Label = "business-facts", Text = facts });
             remaining -= facts.Length;
             biBudget -= facts.Length;
+            factsTransmitted = true;
         }
 
         string businessText = ContextIntelligenceDocumentText.BuildBusinessSummary(business, Math.Min(remaining, biBudget / 2));
-        bool businessIncluded = businessText.Length > 0;
-        if (businessIncluded)
+        if (businessText.Length > 0 && remaining > 0 && biBudget > 0)
         {
             segments.Add(new ContextIntelligenceBusinessSegment { Label = "business-profile", Text = businessText });
             remaining -= businessText.Length;
             biBudget -= businessText.Length;
+            businessTransmitted = true;
         }
 
         string brandText = ContextIntelligenceDocumentText.BuildBrandGuidelines(brand, Math.Min(remaining, biBudget / 2));
-        bool brandIncluded = brandText.Length > 0;
-        if (brandIncluded)
+        if (brandText.Length > 0 && remaining > 0 && biBudget > 0)
         {
             segments.Add(new ContextIntelligenceBusinessSegment { Label = "brand-guidelines", Text = brandText });
             remaining -= brandText.Length;
             biBudget -= brandText.Length;
+            brandTransmitted = true;
         }
 
-        var sourceFingerprints = knowledge.Sources.ToDictionary(
-            s => s.Id,
-            s => s.ContentFingerprint ?? string.Empty);
-        var manualRevisions = knowledge.ManualSourceIds.ToDictionary(
-            id => id,
-            id => knowledge.Sources.First(s => s.Id == id).Revision);
-
-        foreach (KnowledgeItemDto item in knowledge.Items)
+        foreach (ContextIntelligenceSelectedKnowledge candidate in knowledge.SelectedItems)
         {
             if (remaining <= 0 || biBudget <= 0)
-                break;
+            {
+                budgetExcluded.Add(candidate.ItemId);
+                continue;
+            }
+
+            KnowledgeItemDto? item = knowledge.RankedItems.FirstOrDefault(i => i.Id == candidate.ItemId);
+            if (item is null)
+            {
+                budgetExcluded.Add(candidate.ItemId);
+                continue;
+            }
+
             string text = item.ExtractedText ?? string.Empty;
             if (text.Length == 0)
+            {
+                budgetExcluded.Add(candidate.ItemId);
                 continue;
+            }
+
             int take = Math.Min(text.Length, Math.Min(remaining, Math.Min(biBudget, 4_000)));
             string slice = take < text.Length ? text[..take] : text;
             string label = string.IsNullOrWhiteSpace(item.SemanticRole)
@@ -351,6 +598,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             segments.Add(new ContextIntelligenceBusinessSegment { Label = label, Text = slice });
             remaining -= slice.Length;
             biBudget -= slice.Length;
+            transmittedKnowledge.Add(candidate);
         }
 
         foreach (KeyValuePair<Guid, string> manual in knowledge.ManualNotes)
@@ -364,6 +612,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             segments.Add(new ContextIntelligenceBusinessSegment { Label = "knowledge:manual", Text = slice });
             remaining -= slice.Length;
             biBudget -= slice.Length;
+            transmittedManual.Add(manual.Key);
         }
 
         if (!string.IsNullOrWhiteSpace(request.AudienceHint))
@@ -372,7 +621,22 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             if (hint.Length > 500)
                 hint = hint[..500];
             segments.Add(new ContextIntelligenceBusinessSegment { Label = "audience-hint", Text = hint });
+            audienceTransmitted = true;
         }
+
+        foreach (ContextIntelligenceSelectedKnowledge selected in knowledge.SelectedItems)
+        {
+            if (transmittedKnowledge.All(t => t.ItemId != selected.ItemId))
+                budgetExcluded.Add(selected.ItemId);
+        }
+
+        var sourceFingerprints = knowledge.Sources.ToDictionary(
+            s => s.Id,
+            s => s.ContentFingerprint ?? string.Empty);
+        var manualRevisions = knowledge.ManualSourceIds.ToDictionary(
+            id => id,
+            id => knowledge.Sources.First(s => s.Id == id).Revision);
+        var itemFingerprints = knowledge.SelectedItems.ToDictionary(i => i.ItemId, i => i.ContentFingerprint);
 
         var manifest = new ContextIntelligenceManifest
         {
@@ -383,7 +647,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             SiteRootKey = request.SiteRootKey,
             KnowledgeSourceIds = knowledge.ContentSourceIds,
             ManualKnowledgeSourceIds = knowledge.ManualSourceIds,
-            KnowledgeItemFingerprints = knowledge.SelectedItems.ToDictionary(i => i.ItemId, i => i.ContentFingerprint),
+            KnowledgeItemFingerprints = itemFingerprints,
             SourceFingerprints = sourceFingerprints,
             ManualSourceRevisions = manualRevisions,
             SemanticMappingFingerprint = request.SchemaFingerprint,
@@ -392,22 +656,63 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
             AudienceHint = request.AudienceHint,
         };
 
+        var selection = new ContextIntelligenceSelection
+        {
+            AvailableKnowledge = knowledge.AvailableItems,
+            SelectedKnowledge = knowledge.SelectedItems,
+            TransmittedKnowledge = transmittedKnowledge,
+            ExcludedSources = knowledge.Excluded,
+            BudgetExcludedItemIds = budgetExcluded.Distinct().ToArray(),
+            BrandGuidelinesIncluded = brandTransmitted,
+            BusinessProfileIncluded = businessTransmitted,
+            ApprovedFactsIncluded = factsTransmitted,
+            BrandGuidelinesTransmitted = brandTransmitted,
+            BusinessProfileTransmitted = businessTransmitted,
+            ApprovedFactsTransmitted = factsTransmitted,
+            AudienceHintTransmitted = audienceTransmitted,
+            TransmittedManualSourceIds = transmittedManual,
+        };
+
         int totalChars = segments.Sum(s => s.Text.Length);
         return new ContextIntelligenceBundle
         {
-            Included = segments.Count > 0 || businessIncluded || brandIncluded,
+            Included = segments.Count > 0,
             Segments = segments,
             Manifest = manifest,
-            Selection = new ContextIntelligenceSelection
-            {
-                SelectedKnowledge = knowledge.SelectedItems,
-                ExcludedSources = knowledge.Excluded,
-                BrandGuidelinesIncluded = brandIncluded,
-                BusinessProfileIncluded = businessIncluded,
-                ApprovedFactsIncluded = facts.Length > 0,
-            },
+            Selection = selection,
             TotalChars = totalChars,
         };
+    }
+
+    private async Task<bool> CanAccessBusinessContextShellAsync(
+        Guid siteRootKey,
+        string culture,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _websiteRoots.EnsureWebsiteRootAsync(siteRootKey, cancellationToken).ConfigureAwait(false);
+        }
+        catch (BusinessProfileValidationException)
+        {
+            return false;
+        }
+
+        if (!await _access.CanBrowseAsync(user, siteRootKey, cancellationToken).ConfigureAwait(false))
+            return false;
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(culture))
+                await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
+        }
+        catch (BusinessProfileServiceException)
+        {
+            return false;
+        }
+
+        return true;
     }
 
     private static ContextIntelligenceBundle EmptyBundle() =>
@@ -433,20 +738,31 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         if (!await _consent.HasValidConsentAsync(connectionId, siteRootKey, cancellationToken).ConfigureAwait(false))
             return BusinessDiscoveryFailureCodes.ConsentRequired;
 
-        AiConsentDto? row = await _connections.GetActiveConsentAsync(connectionId, siteRootKey, cancellationToken)
-                .ConfigureAwait(false)
-            ?? await _connections.GetActiveConsentAsync(
-                connectionId,
-                ContentStudioPersistenceConstants.InstallationWideSentinel,
-                cancellationToken)
-                .ConfigureAwait(false);
+        AiConsentDto? row = await ResolveConsentRowAsync(connectionId, siteRootKey, cancellationToken).ConfigureAwait(false);
         if (row is null)
             return BusinessDiscoveryFailureCodes.ConsentRequired;
 
-        return ParseCategories(row.DataCategoriesJson).Contains(AiConsentDataCategory.BusinessKnowledgeText, StringComparer.Ordinal)
-            ? null
-            : BusinessDiscoveryFailureCodes.ConsentCategoryMissing;
+        IReadOnlyList<string> categories = ParseCategories(row.DataCategoriesJson);
+        if (!categories.Contains(AiConsentDataCategory.BusinessKnowledgeText, StringComparer.Ordinal)
+            || !categories.Contains(AiConsentDataCategory.MappedTextFields, StringComparer.Ordinal))
+        {
+            return BusinessDiscoveryFailureCodes.ConsentCategoryMissing;
+        }
+
+        return null;
     }
+
+    private async Task<AiConsentDto?> ResolveConsentRowAsync(
+        Guid connectionId,
+        Guid siteRootKey,
+        CancellationToken cancellationToken) =>
+        await _connections.GetActiveConsentAsync(connectionId, siteRootKey, cancellationToken).ConfigureAwait(false)
+        ?? await _connections
+            .GetActiveConsentAsync(
+                connectionId,
+                ContentStudioPersistenceConstants.InstallationWideSentinel,
+                cancellationToken)
+            .ConfigureAwait(false);
 
     private static IReadOnlyList<string> ParseCategories(string json)
     {

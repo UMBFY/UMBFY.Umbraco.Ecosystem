@@ -59,7 +59,8 @@ internal static class BusinessDiscoveryGuardFactory
                 ActiveSlot = ContentStudioPersistenceConstants.ActiveConsentSlot,
                 PolicyVersion = "content-studio-transmission-consent-v1",
                 ProviderDestinationHost = "api.provider.example",
-                DataCategoriesJson = $"[\"{AiConsentDataCategory.BusinessKnowledgeText}\"]",
+                DataCategoriesJson =
+                    $"[\"{AiConsentDataCategory.MappedTextFields}\",\"{AiConsentDataCategory.BriefText}\",\"{AiConsentDataCategory.BusinessKnowledgeText}\"]",
                 Revision = 1,
                 AcknowledgedUtc = now,
                 AcknowledgedBy = Guid.NewGuid(),

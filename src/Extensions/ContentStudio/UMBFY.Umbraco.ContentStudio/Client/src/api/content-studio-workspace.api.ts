@@ -162,6 +162,8 @@ export interface ContextIntelligencePreflightView {
   culture: string;
   brandGuidelinesIncluded: boolean;
   selectedKnowledge: { sourceId: string; itemId: string; semanticRole: string; contentFingerprint: string }[];
+  transmittedKnowledge?: { sourceId: string; itemId: string; semanticRole: string; contentFingerprint: string }[];
+  availableKnowledge?: { sourceId: string; itemId: string; semanticRole: string; contentFingerprint: string }[];
   excludedSources: { id: string; reason: string }[];
   generationObjective: string;
   providerId?: string | null;

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Persistence;
@@ -19,6 +20,7 @@ public sealed class GenerationJobService : IGenerationJobService
     private readonly IContentStudioAccessService _access;
     private readonly IGenerationContentReader _contentReader;
     private readonly IContextIntelligenceAssembler _contextIntelligence;
+    private readonly BusinessDiscoveryAuthorizationGuard _authorization;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
 
     public GenerationJobService(
@@ -26,12 +28,14 @@ public sealed class GenerationJobService : IGenerationJobService
         IContentStudioAccessService access,
         IGenerationContentReader contentReader,
         IContextIntelligenceAssembler contextIntelligence,
+        BusinessDiscoveryAuthorizationGuard authorization,
         IOptionsMonitor<ContentStudioAiJobsOptions> options)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
         _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
+        _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
@@ -122,8 +126,19 @@ public sealed class GenerationJobService : IGenerationJobService
                     "Business context was requested but no Active assigned profile with consent is available.");
             }
 
-            ContextIntelligenceJobContext context = ContextIntelligenceJobContext.FromManifest(bundle.Manifest);
-            context.MappingRevision = request.MappingRevision;
+            ContextIntelligenceJobContext context = ContextIntelligenceJobContext.FromBundle(
+                bundle,
+                request.MappingRevision,
+                request.ExcludedKnowledgeSourceIds);
+            string? authFailure = await _authorization
+                .ValidateContextIntelligenceSubmitAsync(request, context, user, cancellationToken)
+                .ConfigureAwait(false);
+            if (authFailure is not null)
+            {
+                throw new GenerationJobValidationException(
+                    BusinessDiscoveryFailureCodes.UserMessage(authFailure));
+            }
+
             jobContextJson = ContextIntelligenceJobContextJson.Serialize(context);
             promptVersion = GenerationPromptTemplates.BusinessAwareVersion;
         }

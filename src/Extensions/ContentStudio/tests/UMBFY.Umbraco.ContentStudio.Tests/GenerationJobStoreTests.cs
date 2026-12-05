@@ -186,11 +186,13 @@ public sealed class GenerationJobStoreTests
             MaxAttempts = 3,
             RetentionDaysTerminalJobs = 30,
         });
+        var profiles = new InMemoryBusinessProfileStore();
         var service = new GenerationJobService(
             store,
             access,
             new StubGenerationContentReaderForJobs(null),
             new NullContextIntelligenceAssembler(),
+            BusinessDiscoveryGuardFactory.Create(profiles, access),
             options);
         IUser user = new FakeUser { Key = Actor };
 
@@ -285,11 +287,13 @@ public sealed class GenerationJobStoreTests
         var store = new InMemoryGenerationJobStore();
         var access = new FakeAccessService();
         access.DeniedUpdate.Add(Content);
+        var profiles = new InMemoryBusinessProfileStore();
         var service = new GenerationJobService(
             store,
             access,
             new StubGenerationContentReaderForJobs(null),
             new NullContextIntelligenceAssembler(),
+            BusinessDiscoveryGuardFactory.Create(profiles, access),
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions()));
 
         await Assert.ThrowsAsync<GenerationJobValidationException>(() => service.SubmitAsync(

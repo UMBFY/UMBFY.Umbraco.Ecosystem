@@ -8,15 +8,16 @@ namespace UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 
 public sealed record ResolvedContextKnowledge(
     IReadOnlyList<KnowledgeSourceDto> Sources,
-    IReadOnlyList<KnowledgeItemDto> Items,
+    IReadOnlyList<KnowledgeItemDto> RankedItems,
     IReadOnlyDictionary<Guid, string> ManualNotes,
     IReadOnlyList<Guid> ContentSourceIds,
     IReadOnlyList<Guid> ManualSourceIds,
     IReadOnlyList<ContextIntelligenceExcludedSource> Excluded,
+    IReadOnlyList<ContextIntelligenceSelectedKnowledge> AvailableItems,
     IReadOnlyList<ContextIntelligenceSelectedKnowledge> SelectedItems)
 {
     public static ResolvedContextKnowledge Empty { get; } = new(
-        [], [], new Dictionary<Guid, string>(), [], [], [], []);
+        [], [], new Dictionary<Guid, string>(), [], [], [], [], []);
 }
 
 public static class ContextIntelligenceKnowledgeSelector
@@ -60,6 +61,12 @@ public static class ContextIntelligenceKnowledgeSelector
 
             if (string.Equals(source.SourceKind, KnowledgeSourceKind.Manual, StringComparison.Ordinal))
             {
+                if (!CultureMatches(source.Culture, culture))
+                {
+                    excluded.Add(new ContextIntelligenceExcludedSource { Id = source.Id, Reason = "culture-mismatch" });
+                    continue;
+                }
+
                 sources.Add(source);
                 manualIds.Add(source.Id);
                 if (!string.IsNullOrWhiteSpace(source.ManualText))
@@ -70,6 +77,12 @@ public static class ContextIntelligenceKnowledgeSelector
             if (IsExcludedSourceStatus(source.Status))
             {
                 excluded.Add(new ContextIntelligenceExcludedSource { Id = source.Id, Reason = source.Status });
+                continue;
+            }
+
+            if (!CultureMatches(source.Culture, culture))
+            {
+                excluded.Add(new ContextIntelligenceExcludedSource { Id = source.Id, Reason = "culture-mismatch" });
                 continue;
             }
 
@@ -93,6 +106,8 @@ public static class ContextIntelligenceKnowledgeSelector
             }
         }
 
+        var availableViews = items.Select(ToSelectedView).ToArray();
+
         IReadOnlyList<KnowledgeItemDto> ranked = items
             .Select(item => (Item: item, Score: ScoreItem(item, relevantRoles, generationObjective)))
             .OrderByDescending(x => x.Score)
@@ -100,37 +115,28 @@ public static class ContextIntelligenceKnowledgeSelector
             .Select(x => x.Item)
             .ToArray();
 
-        int remaining = ContextIntelligenceConstants.MaxBusinessIntelligenceChars;
-        var selected = new List<KnowledgeItemDto>();
-        foreach (KnowledgeItemDto item in ranked)
-        {
-            int len = item.ExtractedText?.Length ?? 0;
-            if (len == 0)
-                continue;
-            if (remaining <= 0)
-                break;
-            int take = Math.Min(len, Math.Min(remaining, 4_000));
-            remaining -= take;
-            selected.Add(item);
-        }
-
-        var selectedViews = selected.Select(i => new ContextIntelligenceSelectedKnowledge
-        {
-            SourceId = i.SourceId,
-            ItemId = i.Id,
-            SemanticRole = i.SemanticRole,
-            ContentFingerprint = i.ContentFingerprint,
-        }).ToArray();
+        IReadOnlyList<ContextIntelligenceSelectedKnowledge> selectedViews = ranked.Select(ToSelectedView).ToArray();
 
         return new ResolvedContextKnowledge(
             sources,
-            selected,
+            ranked,
             manualNotes,
             contentIds,
             manualIds,
             excluded,
+            availableViews,
             selectedViews);
     }
+
+    private static ContextIntelligenceSelectedKnowledge ToSelectedView(KnowledgeItemDto item) =>
+        new()
+        {
+            SourceId = item.SourceId,
+            ItemId = item.Id,
+            SemanticRole = item.SemanticRole,
+            ContentFingerprint = item.ContentFingerprint,
+            SourceRevision = item.SourceRevision,
+        };
 
     private static int ScoreItem(KnowledgeItemDto item, HashSet<string> relevantRoles, string objective)
     {
@@ -151,7 +157,6 @@ public static class ContextIntelligenceKnowledgeSelector
             score += 25;
         }
 
-        // Freshness / evidence class proxy: newer extraction wins.
         score += Math.Clamp((int)(DateTime.UtcNow - item.ExtractedUtc).TotalDays, 0, 30);
         return score;
     }

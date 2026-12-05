@@ -102,14 +102,14 @@ public sealed class BusinessDiscoveryServiceTests
             new FakeBrandMediaValidator(),
             new FakeKnowledgeContentValidator());
 
+        BusinessDiscoveryAuthorizationGuard guard = BusinessDiscoveryGuardFactory.Create(profiles, access);
         var jobService = new GenerationJobService(
             jobs,
             access,
             new StubGenerationContentReaderForJobs(null),
             new NullContextIntelligenceAssembler(),
+            guard,
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions { Enabled = true }));
-
-        BusinessDiscoveryAuthorizationGuard guard = BusinessDiscoveryGuardFactory.Create(profiles, access);
         var apply = new BusinessDiscoveryApplyService(
             profiles,
             discovery,

@@ -73,6 +73,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
   @state() private _operation: GenerationWorkspaceOperation = "improve-existing";
   @state() private _contextPreflight?: ContextIntelligencePreflightView;
   @state() private _includeBusinessContext = false;
+  @state() private _excludedKnowledgeSourceIds: string[] = [];
   @state() private _selectedRoles: string[] = [];
   @state() private _connectionId = "";
   @state() private _modelId = "";
@@ -219,6 +220,9 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
           generationObjective: this._operation,
           includeBusinessContext: true,
           requestedRoles: this._selectedRoles.length ? this._selectedRoles : undefined,
+          excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
+            ? this._excludedKnowledgeSourceIds
+            : undefined,
         },
         signal,
       );
@@ -255,6 +259,12 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
 
   #connection(): AiConnectionView | undefined {
     return this._connections.find((c) => c.id === this._connectionId);
+  }
+
+  #knowledgeSourcesForExclusion(): string[] {
+    const pool =
+      this._contextPreflight?.availableKnowledge ?? this._contextPreflight?.selectedKnowledge ?? [];
+    return [...new Set(pool.map((k) => k.sourceId).filter(Boolean))];
   }
 
   #truncatePreview(value: string, max = 160): string {
@@ -344,6 +354,9 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
           generationObjective: this._operation,
           includeBusinessContext: true,
           requestedRoles: selected.map((i) => i.role),
+          excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
+            ? this._excludedKnowledgeSourceIds
+            : undefined,
         });
       }
 
@@ -351,6 +364,9 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         ...requestBase,
         includeBusinessContext: this._includeBusinessContext,
         generationObjective: this._operation,
+        excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
+          ? this._excludedKnowledgeSourceIds
+          : undefined,
       });
       const modalManager = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
       const categories = [
@@ -385,6 +401,9 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         confirmationBound: estimate.requiresConfirmation ? estimate.confirmationBound : undefined,
         includeBusinessContext: this._includeBusinessContext,
         generationObjective: this._operation,
+        excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
+          ? this._excludedKnowledgeSourceIds
+          : undefined,
       });
       this._job = job;
       await this.#poll(job.id);
@@ -625,13 +644,42 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
                   : nothing}
               </p>`
             : nothing}
+          ${this.#knowledgeSourcesForExclusion().length
+            ? html`<div>
+                <p><strong>${this.localize.term("contentStudio_aiStudioKnowledgeExclusions")}</strong></p>
+                ${this.#knowledgeSourcesForExclusion().map(
+                  (sourceId) => html`<uui-checkbox
+                    .checked=${this._excludedKnowledgeSourceIds.includes(sourceId)}
+                    @change=${(e: Event) => {
+                      const checked = (e.target as HTMLInputElement).checked;
+                      this._excludedKnowledgeSourceIds = checked
+                        ? [...new Set([...this._excludedKnowledgeSourceIds, sourceId])]
+                        : this._excludedKnowledgeSourceIds.filter((id) => id !== sourceId);
+                      void this.#refreshBusinessContextAvailability();
+                    }}
+                    >${sourceId}</uui-checkbox
+                  >`,
+                )}
+              </div>`
+            : nothing}
           ${this._includeBusinessContext && this._contextPreflight
             ? html`<p>
                 ${this.localize.term("contentStudio_aiStudioKnowledgeItems")}:
-                ${String(this._contextPreflight.selectedKnowledge.length)}
+                ${String(
+                  (this._contextPreflight.transmittedKnowledge ?? this._contextPreflight.selectedKnowledge).length,
+                )}
+                /
+                ${String(
+                  (this._contextPreflight.availableKnowledge ?? this._contextPreflight.selectedKnowledge).length,
+                )}
               </p>`
             : nothing}
           ${(this._contextPreflight?.warnings ?? []).map((w) => html`<p class="unsupported">${w}</p>`)}
+          ${this._contextPreflight?.blockers?.length
+            ? html`<p class="unsupported" role="alert">
+                ${this.localize.term("contentStudio_aiStudioContextStale")}
+              </p>`
+            : nothing}
         </uui-box>
 
         <uui-box headline=${this.localize.term("contentStudio_aiStudioProperties")}>

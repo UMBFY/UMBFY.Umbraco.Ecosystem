@@ -142,8 +142,19 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
             return Fail(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
         }
 
+        bool expectsBusinessContext = ContextIntelligenceJobContext.JobExpectsBusinessContext(job);
         ContextIntelligenceJobContext? intelligenceContext =
             ContextIntelligenceJobContextJson.Deserialize(job.JobContextJson);
+        if (expectsBusinessContext)
+        {
+            if (intelligenceContext is null || !intelligenceContext.IncludeBusinessContext)
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+            }
+        }
+
         IUser? requester = intelligenceContext is not null
             ? await _users.ResolveAsync(job.RequestedByPrincipalKey, cancellationToken).ConfigureAwait(false)
             : null;
@@ -215,7 +226,10 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
             businessAware,
             context.GenerationObjective);
         IReadOnlyList<AiUntrustedSegment> segments = GenerationPromptTemplates.BuildUntrustedSegments(plan, context);
-        string jsonSchema = GenerationJsonSchemaBuilder.Build(plan);
+        HashSet<Guid> allowedEvidenceItemIds = intelligenceContext?.TransmittedKnowledgeItems
+            .Select(i => i.ItemId)
+            .ToHashSet() ?? [];
+        string jsonSchema = GenerationJsonSchemaBuilder.Build(plan, businessAware);
 
         int inputTokens = 0;
         int outputTokens = 0;
@@ -294,13 +308,39 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
             outputTokens += providerResult.Usage.OutputTokens ?? 0;
             usageEstimated = providerResult.Usage.Estimated;
 
-            GenerationValidationResult validation = GenerationOutputValidator.Validate(plan, providerResult.OutputJson);
+            GenerationValidationResult validation = GenerationOutputValidator.Validate(
+                plan,
+                providerResult.OutputJson,
+                businessAware,
+                businessAware ? allowedEvidenceItemIds : null);
             if (!validation.Accepted || validation.Values is null)
             {
                 lastFailure = AiErrorSanitizer.Sanitize(validation.FailureReason ?? "Validation failed.");
                 if (attempt >= MaxValidationAttempts)
                     return Fail(GenerationJobFailureKinds.ValidationFailed, lastFailure);
                 continue;
+            }
+
+            if (intelligenceContext is not null && requester is not null)
+            {
+                string? authBeforePersist = await _authorization
+                    .ValidateContextIntelligenceExecutionAsync(job, intelligenceContext, requester, cancellationToken)
+                    .ConfigureAwait(false);
+                if (authBeforePersist is not null)
+                {
+                    return Fail(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(authBeforePersist));
+                }
+
+                if (!await ContextIntelligenceFreshness
+                        .IsFreshAsync(intelligenceContext, _profiles, _knowledge, cancellationToken)
+                        .ConfigureAwait(false))
+                {
+                    return Fail(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+                }
             }
 
             Guid proposalId = Guid.NewGuid();

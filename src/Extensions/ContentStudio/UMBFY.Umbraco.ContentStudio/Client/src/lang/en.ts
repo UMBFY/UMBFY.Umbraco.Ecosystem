@@ -261,6 +261,8 @@ export default {
     proposalItemRejected: "Rejected",
     proposalItemPending: "Pending",
     proposalItemUnsupported: "Unsupported",
+    proposalBusinessContextReview:
+      "This proposal used business context and transmitted knowledge. Verify facts against your profile before accepting; human review is required.",
     proposalStale:
       "This proposal is stale because the document, schema or mappings changed. Regenerate to review again.",
     proposalConflict: "Another reviewer updated this proposal. Reloaded the latest decisions.",
@@ -310,7 +312,9 @@ export default {
     aiStudioBusinessContextOn: "Approved business profile, brand guidelines, and selected website knowledge will be included.",
     aiStudioBusinessContextOff: "No Active business profile is assigned, or consent does not include business knowledge text.",
     aiStudioBusinessProfile: "Business profile",
-    aiStudioKnowledgeItems: "Knowledge items selected",
+    aiStudioKnowledgeItems: "Knowledge items transmitted / available",
+    aiStudioKnowledgeExclusions: "Exclude knowledge sources",
+    aiStudioContextStale: "Business context is blocked or stale. Resolve warnings before generating.",
     aiStudioProperties: "Properties",
     aiStudioPropertiesHint: "Toggle each mapped field on or off for this generation.",
     aiStudioInclude: "Include",

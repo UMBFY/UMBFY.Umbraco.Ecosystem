@@ -25,7 +25,14 @@ public static class GenerationOutputValidator
         CommentHandling = JsonCommentHandling.Disallow,
     };
 
-    public static GenerationValidationResult Validate(GenerationPlan plan, string? outputJson)
+    public static GenerationValidationResult Validate(GenerationPlan plan, string? outputJson) =>
+        Validate(plan, outputJson, businessAware: false, allowedEvidenceItemIds: null);
+
+    public static GenerationValidationResult Validate(
+        GenerationPlan plan,
+        string? outputJson,
+        bool businessAware,
+        IReadOnlySet<Guid>? allowedEvidenceItemIds)
     {
         ArgumentNullException.ThrowIfNull(plan);
 
@@ -52,6 +59,28 @@ public static class GenerationOutputValidator
 
             foreach (JsonProperty property in document.RootElement.EnumerateObject())
             {
+                if (string.Equals(property.Name, "evidenceItemIds", StringComparison.Ordinal))
+                {
+                    if (!businessAware)
+                        return Fail("Provider output contained unexpected field 'evidenceItemIds'.");
+                    if (property.Value.ValueKind != JsonValueKind.Array)
+                        return Fail("evidenceItemIds must be an array.");
+                    foreach (JsonElement entry in property.Value.EnumerateArray())
+                    {
+                        if (entry.ValueKind != JsonValueKind.String
+                            || !Guid.TryParse(entry.GetString(), out Guid id)
+                            || id == Guid.Empty)
+                        {
+                            return Fail("evidenceItemIds must contain UUID strings.");
+                        }
+
+                        if (allowedEvidenceItemIds is not null && !allowedEvidenceItemIds.Contains(id))
+                            return Fail("evidenceItemIds cited knowledge that was not transmitted.");
+                    }
+
+                    continue;
+                }
+
                 if (!plan.Items.Any(i => string.Equals(i.Role, property.Name, StringComparison.Ordinal)))
                     return Fail($"Provider output contained unexpected field '{property.Name}'.");
 

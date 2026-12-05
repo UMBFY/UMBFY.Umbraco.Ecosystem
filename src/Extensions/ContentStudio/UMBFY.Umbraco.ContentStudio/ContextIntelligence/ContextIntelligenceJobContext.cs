@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using UMBFY.Umbraco.ContentStudio.Generation;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 
 namespace UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 
@@ -57,7 +59,53 @@ public sealed class ContextIntelligenceJobContext
     [JsonPropertyName("mappingRevision")]
     public int MappingRevision { get; set; }
 
-    public static ContextIntelligenceJobContext FromManifest(ContextIntelligenceManifest manifest) =>
+    [JsonPropertyName("includeBusinessContext")]
+    public bool IncludeBusinessContext { get; set; }
+
+    [JsonPropertyName("promptTemplateVersion")]
+    public string PromptTemplateVersion { get; set; } = GenerationPromptTemplates.BusinessAwareVersion;
+
+    [JsonPropertyName("excludedKnowledgeSourceIds")]
+    public Guid[] ExcludedKnowledgeSourceIds { get; set; } = [];
+
+    [JsonPropertyName("authorizedKnowledgeSourceIds")]
+    public Guid[] AuthorizedKnowledgeSourceIds { get; set; } = [];
+
+    [JsonPropertyName("selectedKnowledgeItems")]
+    public ContextIntelligenceFrozenKnowledgeItem[] SelectedKnowledgeItems { get; set; } = [];
+
+    [JsonPropertyName("transmittedKnowledgeItems")]
+    public ContextIntelligenceFrozenKnowledgeItem[] TransmittedKnowledgeItems { get; set; } = [];
+
+    [JsonPropertyName("transmittedManualSourceIds")]
+    public Guid[] TransmittedManualSourceIds { get; set; } = [];
+
+    [JsonPropertyName("budgetExcludedKnowledgeItemIds")]
+    public Guid[] BudgetExcludedKnowledgeItemIds { get; set; } = [];
+
+    [JsonPropertyName("approvedFactsTransmitted")]
+    public bool ApprovedFactsTransmitted { get; set; }
+
+    [JsonPropertyName("businessProfileTransmitted")]
+    public bool BusinessProfileTransmitted { get; set; }
+
+    [JsonPropertyName("brandGuidelinesTransmitted")]
+    public bool BrandGuidelinesTransmitted { get; set; }
+
+    [JsonPropertyName("audienceHintTransmitted")]
+    public bool AudienceHintTransmitted { get; set; }
+
+    public static ContextIntelligenceJobContext FromBundle(
+        ContextIntelligenceBundle bundle,
+        int mappingRevision,
+        IReadOnlyList<Guid>? excludedKnowledgeSourceIds) =>
+        FromManifest(bundle.Manifest, bundle.Selection, mappingRevision, excludedKnowledgeSourceIds);
+
+    public static ContextIntelligenceJobContext FromManifest(
+        ContextIntelligenceManifest manifest,
+        ContextIntelligenceSelection selection,
+        int mappingRevision,
+        IReadOnlyList<Guid>? excludedKnowledgeSourceIds) =>
         new()
         {
             ProfileId = manifest.ProfileId,
@@ -75,7 +123,35 @@ public sealed class ContextIntelligenceJobContext
             ContextAssemblyPolicyVersion = manifest.ContextAssemblyPolicyVersion,
             GenerationObjective = manifest.GenerationObjective,
             AudienceHint = manifest.AudienceHint,
+            MappingRevision = mappingRevision,
+            IncludeBusinessContext = true,
+            PromptTemplateVersion = GenerationPromptTemplates.BusinessAwareVersion,
+            ExcludedKnowledgeSourceIds = (excludedKnowledgeSourceIds ?? []).Where(id => id != Guid.Empty).Distinct().ToArray(),
+            AuthorizedKnowledgeSourceIds = manifest.KnowledgeSourceIds.Concat(manifest.ManualKnowledgeSourceIds).Distinct().ToArray(),
+            SelectedKnowledgeItems = FreezeItems(selection.SelectedKnowledge),
+            TransmittedKnowledgeItems = FreezeItems(selection.TransmittedKnowledge),
+            TransmittedManualSourceIds = selection.TransmittedManualSourceIds.ToArray(),
+            BudgetExcludedKnowledgeItemIds = selection.BudgetExcludedItemIds.ToArray(),
+            ApprovedFactsTransmitted = selection.ApprovedFactsTransmitted,
+            BusinessProfileTransmitted = selection.BusinessProfileTransmitted,
+            BrandGuidelinesTransmitted = selection.BrandGuidelinesTransmitted,
+            AudienceHintTransmitted = selection.AudienceHintTransmitted,
         };
+
+    private static ContextIntelligenceFrozenKnowledgeItem[] FreezeItems(
+        IReadOnlyList<ContextIntelligenceSelectedKnowledge> items) =>
+        items.Select(i => new ContextIntelligenceFrozenKnowledgeItem
+        {
+            SourceId = i.SourceId,
+            ItemId = i.ItemId,
+            SemanticRole = i.SemanticRole,
+            ContentFingerprint = i.ContentFingerprint,
+            SourceRevision = i.SourceRevision,
+        }).ToArray();
+
+    public static bool JobExpectsBusinessContext(GenerationJobDto job) =>
+        string.Equals(job.PromptTemplateVersion, GenerationPromptTemplates.BusinessAwareVersion, StringComparison.Ordinal)
+        || (ContextIntelligenceJobContextJson.Deserialize(job.JobContextJson)?.IncludeBusinessContext ?? false);
 }
 
 public static class ContextIntelligenceJobContextJson
