@@ -87,15 +87,26 @@ export class ContentStudioStudioToolbarElement extends UmbLitElement {
           ${snap.loading
             ? html`<uui-loader-circle></uui-loader-circle>`
             : nothing}
-          <span class="pill ${snap.aiReady ? "ok" : "warn"}">
-            ${snap.aiReady
-              ? this.localize.term("contentStudio_studioAiReady")
-              : this.localize.term("contentStudio_studioAiNotReady")}
+          <span
+            class="pill ${snap.aiConnectionsFailed ? "muted" : snap.aiReady ? "ok" : "warn"}"
+          >
+            ${snap.aiConnectionsFailed
+              ? this.localize.term("contentStudio_studioAiUnavailable")
+              : snap.aiReady
+                ? this.localize.term("contentStudio_studioAiReady")
+                : this.localize.term("contentStudio_studioAiNotReady")}
           </span>
-          <span class="pill ${snap.assignedProfile ? "ok" : "muted"}">
-            ${snap.assignedProfile
-              ? this.localize.term("contentStudio_studioProfileAssigned", snap.assignedProfile.displayName)
-              : this.localize.term("contentStudio_studioProfileMissing")}
+          <span
+            class="pill ${snap.profilesFailed ? "muted" : snap.assignedProfile ? "ok" : "muted"}"
+          >
+            ${snap.profilesFailed
+              ? this.localize.term("contentStudio_studioProfileUnavailable")
+              : snap.assignedProfile
+                ? this.localize.term(
+                    "contentStudio_studioProfileAssigned",
+                    snap.assignedProfile.displayName,
+                  )
+                : this.localize.term("contentStudio_studioProfileMissing")}
           </span>
         </div>
       </div>

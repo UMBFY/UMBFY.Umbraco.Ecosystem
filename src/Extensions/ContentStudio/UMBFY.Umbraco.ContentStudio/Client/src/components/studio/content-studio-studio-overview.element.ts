@@ -1,5 +1,5 @@
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
-import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
@@ -29,13 +29,7 @@ import {
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
 } from "../../api/content-studio-http.js";
-
-type SetupAction = {
-  id: string;
-  titleKey: string;
-  bodyKey: string;
-  href: string;
-};
+import { buildStudioSetupActions } from "./studio-setup-actions.js";
 
 @customElement("umbfy-content-studio-studio-overview")
 export class ContentStudioStudioOverviewElement extends UmbLitElement {
@@ -47,6 +41,9 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
 
   @state()
   private _knowledgeCount?: number;
+
+  @state()
+  private _knowledgeFailed = false;
 
   @state()
   private _recentJobs?: number;
@@ -98,6 +95,7 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
     this._error = undefined;
     this._overview = undefined;
     this._knowledgeCount = undefined;
+    this._knowledgeFailed = false;
     this._recentJobs = undefined;
 
     try {
@@ -136,14 +134,17 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
           const sources = await fetchKnowledgeSources(snap.assignedProfile.id, getConfig, signal);
           if (!signal?.aborted && studio?.getGeneration() === generation) {
             this._knowledgeCount = sources.length;
+            this._knowledgeFailed = false;
           }
         } catch {
           if (!signal?.aborted && studio?.getGeneration() === generation) {
             this._knowledgeCount = undefined;
+            this._knowledgeFailed = true;
           }
         }
       } else {
         this._knowledgeCount = undefined;
+        this._knowledgeFailed = false;
       }
 
       try {
@@ -175,42 +176,24 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
     return `${CONTENT_STUDIO_SECTION_PATH}/view/${item?.pathname ?? "overview"}`;
   }
 
-  #setupActions(): SetupAction[] {
+  #setupActions() {
     const snap = this._snapshot;
-    const actions: SetupAction[] = [];
-    if (!snap?.selectedSiteRootKey) {
-      actions.push({
-        id: "website",
-        titleKey: "contentStudio_setupChooseWebsiteTitle",
-        bodyKey: "contentStudio_setupChooseWebsiteBody",
-        href: this.#hrefForAlias(CONTENT_STUDIO_VIEW_BUSINESS_ALIAS),
-      });
-    }
-    if (!snap?.assignedProfile) {
-      actions.push({
-        id: "profile",
-        titleKey: "contentStudio_setupProfileTitle",
-        bodyKey: "contentStudio_setupProfileBody",
-        href: this.#hrefForAlias(CONTENT_STUDIO_VIEW_BUSINESS_ALIAS),
-      });
-    }
-    if (!snap?.aiReady) {
-      actions.push({
-        id: "ai",
-        titleKey: "contentStudio_setupAiTitle",
-        bodyKey: "contentStudio_setupAiBody",
-        href: this.#hrefForAlias(CONTENT_STUDIO_VIEW_SETTINGS_ALIAS),
-      });
-    }
-    if (this._knowledgeCount === 0 || (snap?.assignedProfile && this._knowledgeCount === undefined)) {
-      actions.push({
-        id: "knowledge",
-        titleKey: "contentStudio_setupKnowledgeTitle",
-        bodyKey: "contentStudio_setupKnowledgeBody",
-        href: this.#hrefForAlias(CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS),
-      });
-    }
-    return actions;
+    if (!snap) return [];
+    return buildStudioSetupActions({
+      selectedSiteRootKey: snap.selectedSiteRootKey,
+      assignedProfile: snap.assignedProfile,
+      aiReady: snap.aiReady,
+      profilesFailed: snap.profilesFailed,
+      aiConnectionsFailed: snap.aiConnectionsFailed,
+      knowledgeCount: this._knowledgeCount,
+      knowledgeFailed: this._knowledgeFailed,
+      hrefFor: (alias) => this.#hrefForAlias(alias),
+      aliases: {
+        business: CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
+        settings: CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
+        knowledge: CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
+      },
+    });
   }
 
   override render() {
@@ -277,10 +260,12 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
           )}
           ${this.#metric(
             this.localize.term("contentStudio_studioKnowledgeReady"),
-            this._knowledgeCount === undefined
+            this._knowledgeFailed || this._knowledgeCount === undefined
               ? this.localize.term("contentStudio_studioUnavailable")
               : String(this._knowledgeCount),
-            this.localize.term("contentStudio_studioKnowledgeReadyHint"),
+            this._knowledgeFailed
+              ? this.localize.term("contentStudio_studioKnowledgeFailed")
+              : this.localize.term("contentStudio_studioKnowledgeReadyHint"),
           )}
         </section>
 
@@ -297,16 +282,20 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
               <li>
                 <strong>${this.localize.term("contentStudio_studioAiReady")}</strong>
                 <span
-                  >${this._snapshot?.aiReady
-                    ? this.localize.term("contentStudio_studioYes")
-                    : this.localize.term("contentStudio_studioNo")}</span
+                  >${this._snapshot?.aiConnectionsFailed
+                    ? this.localize.term("contentStudio_studioUnavailable")
+                    : this._snapshot?.aiReady
+                      ? this.localize.term("contentStudio_studioYes")
+                      : this.localize.term("contentStudio_studioNo")}</span
                 >
               </li>
               <li>
                 <strong>${this.localize.term("contentStudio_studioBusinessProfile")}</strong>
                 <span
-                  >${this._snapshot?.assignedProfile?.displayName ??
-                  this.localize.term("contentStudio_studioProfileMissing")}</span
+                  >${this._snapshot?.profilesFailed
+                    ? this.localize.term("contentStudio_studioUnavailable")
+                    : (this._snapshot?.assignedProfile?.displayName ??
+                      this.localize.term("contentStudio_studioProfileMissing"))}</span
                 >
               </li>
               <li>
@@ -332,22 +321,36 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
           </uui-box>
 
           <uui-box headline=${this.localize.term("contentStudio_studioSetupTitle")}>
-            ${actions.length === 0
+            ${this._snapshot?.profilesFailed ||
+            this._snapshot?.aiConnectionsFailed ||
+            this._snapshot?.capabilitiesFailed ||
+            this._knowledgeFailed
+              ? html`<p class="muted">${this.localize.term("contentStudio_studioSetupUnavailable")}</p>`
+              : nothing}
+            ${actions.length === 0 &&
+            !(
+              this._snapshot?.profilesFailed ||
+              this._snapshot?.aiConnectionsFailed ||
+              this._snapshot?.capabilitiesFailed ||
+              this._knowledgeFailed
+            )
               ? html`<p class="muted">${this.localize.term("contentStudio_studioSetupComplete")}</p>`
-              : html`
-                  <ul class="actions">
-                    ${actions.map(
-                      (action) => html`
-                        <li>
-                          <a href=${action.href}>
-                            <strong>${this.localize.term(action.titleKey)}</strong>
-                            <span>${this.localize.term(action.bodyKey)}</span>
-                          </a>
-                        </li>
-                      `,
-                    )}
-                  </ul>
-                `}
+              : actions.length > 0
+                ? html`
+                    <ul class="actions">
+                      ${actions.map(
+                        (action) => html`
+                          <li>
+                            <a href=${action.href}>
+                              <strong>${this.localize.term(action.titleKey)}</strong>
+                              <span>${this.localize.term(action.bodyKey)}</span>
+                            </a>
+                          </li>
+                        `,
+                      )}
+                    </ul>
+                  `
+                : nothing}
           </uui-box>
         </section>
       </div>

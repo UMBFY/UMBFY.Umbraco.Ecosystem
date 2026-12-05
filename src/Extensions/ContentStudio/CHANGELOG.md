@@ -12,7 +12,11 @@
 - **M3.10.1 corrections:** Website discovery uses native Management document tree roots (independent of business
   profiles); profiles only enrich. Legacy dashboards redirect only when the user has the Content Studio section,
   otherwise keep existing screens. Studio context separates refresh vs scope cancellation; failed API loads are
-  distinct from empty installs. Frontend regression coverage restored/expanded (Vitest **108**).
+  distinct from empty installs. Frontend regression coverage restored/expanded.
+- **M3.10.1 Studio context lifecycle:** Culture changes during an in-flight website refresh no longer leave
+  `loading` stuck or allow stale bootstrap results to overwrite the latest authorized selection. Scoped work uses one
+  shared `AbortSignal` per generation. Failed business-profile / capabilities / AI connection loads are flagged
+  separately from empty configuration so Overview does not show misleading setup tips. Vitest **115**.
 - Package **0.3.21**; schema remains **13**.
 
 ### 0.3.20
