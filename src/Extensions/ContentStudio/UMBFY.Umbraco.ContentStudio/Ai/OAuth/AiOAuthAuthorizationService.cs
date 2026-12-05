@@ -246,9 +246,19 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         if (!leased)
             throw new AiConnectionConcurrencyException("The OAuth credential is being refreshed by another process.");
 
+        // Re-read connection + credential under the lease fence before contacting the provider.
+        connection = await RequireConnectionAsync(request.ConnectionId, cancellationToken).ConfigureAwait(false);
         credentialRow = await _store.GetCredentialForConnectionAsync(connection.Id, cancellationToken)
                 .ConfigureAwait(false)
             ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
+        AiOAuthCredentialMaterial leasedMaterial = await UnprotectMaterialFromRowAsync(credentialRow, cancellationToken)
+            .ConfigureAwait(false);
+        if (leasedMaterial.TokenRevision != current.TokenRevision
+            || string.IsNullOrEmpty(leasedMaterial.RefreshToken))
+        {
+            await _store.ClearOAuthRefreshLeaseAsync(connection.Id, cancellationToken).ConfigureAwait(false);
+            throw new AiConnectionConcurrencyException("The OAuth credential was refreshed by another process.");
+        }
 
         Dictionary<string, string> settings = ParseSettings(connection.SettingsJson);
         if (!settings.TryGetValue(OAuthSettingKeys.ClientId, out string? clientIdValue) || string.IsNullOrEmpty(clientIdValue))
@@ -260,8 +270,12 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
             string tokenEndpoint = settings.TryGetValue(OAuthSettingKeys.TokenEndpoint, out string? tokenEp) && !string.IsNullOrWhiteSpace(tokenEp)
                 ? tokenEp
                 : throw new AiOAuthAuthorizationException("OAuth token endpoint is not configured.");
+            AiEndpointValidationResult tokenEndpointValidation = _endpoints.ValidateEndpoint(tokenEndpoint);
+            if (!tokenEndpointValidation.IsValid)
+                throw new AiOAuthAuthorizationException(tokenEndpointValidation.Error ?? "Token endpoint is blocked.");
+
             refreshed = await _tokenClient.RefreshAsync(
-                    new AiOAuthTokenRefreshRequest(tokenEndpoint, clientIdValue, current.RefreshToken),
+                    new AiOAuthTokenRefreshRequest(tokenEndpoint, clientIdValue, leasedMaterial.RefreshToken),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -281,13 +295,13 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
         bool planAuthorized = InferPlanUsageAuthorized(_registrations.FindRegistration(connection.ProviderId), refreshed);
         var rotated = new AiOAuthCredentialMaterial(
             refreshed.AccessToken,
-            refreshed.RefreshToken ?? current.RefreshToken,
-            refreshed.AccessTokenExpiresAt ?? current.AccessTokenExpiresAt,
+            refreshed.RefreshToken ?? leasedMaterial.RefreshToken,
+            refreshed.AccessTokenExpiresAt ?? leasedMaterial.AccessTokenExpiresAt,
             refreshed.ProviderAccountId,
-            refreshed.GrantedScopes.Count > 0 ? refreshed.GrantedScopes : current.GrantedScopes,
+            refreshed.GrantedScopes.Count > 0 ? refreshed.GrantedScopes : leasedMaterial.GrantedScopes,
             refreshed.Status,
             planAuthorized,
-            current.TokenRevision + 1);
+            leasedMaterial.TokenRevision + 1);
 
         try
         {
@@ -515,6 +529,27 @@ public sealed class AiOAuthAuthorizationService : IAiOAuthAuthorizationService
                 .ConfigureAwait(false)
             ?? throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.CredentialMissing, "No credential is configured.");
 
+        return UnprotectMaterialFromRow(credential);
+    }
+
+    private async Task<AiOAuthCredentialMaterial> UnprotectMaterialFromRowAsync(
+        AiCredentialDto credential,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _keyRing.EnsureCredentialOperationsAllowedAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (AiKeyRingUnavailableException ex)
+        {
+            throw new AiConnectionPolicyException(AiConnectionService.PolicyReason.KeyRingUnavailable, ex.Message);
+        }
+
+        return UnprotectMaterialFromRow(credential);
+    }
+
+    private AiOAuthCredentialMaterial UnprotectMaterialFromRow(AiCredentialDto credential)
+    {
         AiCredentialMaterial material = _protector.Unprotect(credential.Id, credential.ProtectedPayload);
         return material as AiOAuthCredentialMaterial
             ?? throw new AiOAuthAuthorizationException("The connection does not hold OAuth credential material.");

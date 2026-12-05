@@ -193,13 +193,30 @@ public sealed class AiConnectionService : IAiConnectionService
         }
 
         AiProviderDescriptor descriptor = RequireInstalledDescriptor(existing.ProviderId);
-        ValidatedSettings settings = Validate(request, descriptor);
+        bool existingIsOAuth = ParseStoredMode(existing.AuthenticationMode) == AiAuthenticationMode.OAuthAuthorizationCodePkce;
+        if (existingIsOAuth)
+            RejectClientSuppliedOAuthSettings(request.Settings);
 
-        if (!string.Equals(settings.Mode.ToString(), existing.AuthenticationMode, StringComparison.Ordinal)
-            && existing.CredentialId is not null)
+        // Existing OAuth connections may keep their foundation mode on update; new OAuth creates still go through the OAuth begin/complete flow.
+        ValidatedSettings settings = Validate(
+            request,
+            descriptor,
+            allowExistingOAuthMode: existingIsOAuth);
+
+        if (!string.Equals(settings.Mode.ToString(), existing.AuthenticationMode, StringComparison.Ordinal))
         {
-            throw new AiConnectionValidationException(
-                "Delete the stored credential before changing the authentication mode.");
+            if (existingIsOAuth
+                || settings.Mode == AiAuthenticationMode.OAuthAuthorizationCodePkce)
+            {
+                throw new AiConnectionValidationException(
+                    "OAuth authentication mode cannot be changed through the generic connection API.");
+            }
+
+            if (existing.CredentialId is not null)
+            {
+                throw new AiConnectionValidationException(
+                    "Delete the stored credential before changing the authentication mode.");
+            }
         }
 
         AiConnectionDto? sameName = await _store
@@ -224,7 +241,10 @@ public sealed class AiConnectionService : IAiConnectionService
         existing.EndpointBaseUrl = settings.EndpointBaseUrl;
         existing.ModelId = settings.ModelId;
         existing.AuthenticationMode = settings.Mode.ToString();
-        existing.SettingsJson = settings.SettingsJson;
+        // OAuth client/token/revocation endpoints are server-owned; never replace them from a browser write.
+        existing.SettingsJson = existingIsOAuth
+            ? MergePreservingOAuthSettings(existing.SettingsJson, settings.SettingsJson)
+            : settings.SettingsJson;
         existing.ProviderIdentityFingerprint = fingerprint;
         existing.Revision = expected + 1;
         existing.UpdatedUtc = now;
@@ -789,7 +809,10 @@ public sealed class AiConnectionService : IAiConnectionService
         };
     }
 
-    private ValidatedSettings Validate(AiConnectionWriteRequest request, AiProviderDescriptor descriptor)
+    private ValidatedSettings Validate(
+        AiConnectionWriteRequest request,
+        AiProviderDescriptor descriptor,
+        bool allowExistingOAuthMode = false)
     {
         string displayName = request.DisplayName?.Trim() ?? string.Empty;
         if (displayName.Length == 0)
@@ -803,7 +826,10 @@ public sealed class AiConnectionService : IAiConnectionService
             throw new AiConnectionValidationException("AuthenticationMode is missing or unknown.");
         }
 
-        if (!AiImplementedAuthenticationModes.IsImplementedForConnectionConfiguration(mode))
+        bool oauthModeAllowed = allowExistingOAuthMode
+            && mode == AiAuthenticationMode.OAuthAuthorizationCodePkce
+            && AiImplementedAuthenticationModes.IsSupportedByFoundation(mode);
+        if (!oauthModeAllowed && !AiImplementedAuthenticationModes.IsImplementedForConnectionConfiguration(mode))
             throw new AiConnectionValidationException($"Authentication mode '{mode}' is not implemented in this release.");
         if (!descriptor.AuthenticationModes.Contains(mode))
             throw new AiConnectionValidationException($"The provider does not declare authentication mode '{mode}'.");
@@ -849,6 +875,10 @@ public sealed class AiConnectionService : IAiConnectionService
 
         foreach ((string key, string value) in input)
         {
+            if (IsOAuthManagedSettingKey(key))
+                throw new AiConnectionValidationException(
+                    $"Setting '{key}' is managed by the OAuth authorization flow and cannot be supplied here.");
+
             AiConfigurationFieldDescriptor? field = descriptor.ConfigurationFields
                 .FirstOrDefault(f => string.Equals(f.FieldId, key, StringComparison.Ordinal));
             if (field is null)
@@ -862,6 +892,38 @@ public sealed class AiConnectionService : IAiConnectionService
         }
 
         return result;
+    }
+
+    private static void RejectClientSuppliedOAuthSettings(Dictionary<string, string>? settings)
+    {
+        if (settings is null)
+            return;
+
+        foreach (string key in settings.Keys)
+        {
+            if (IsOAuthManagedSettingKey(key))
+            {
+                throw new AiConnectionValidationException(
+                    $"Setting '{key}' is managed by the OAuth authorization flow and cannot be changed.");
+            }
+        }
+    }
+
+    private static bool IsOAuthManagedSettingKey(string key) =>
+        string.Equals(key, OAuth.AiOAuthAuthorizationService.OAuthSettingKeys.ClientId, StringComparison.Ordinal)
+        || string.Equals(key, OAuth.AiOAuthAuthorizationService.OAuthSettingKeys.TokenEndpoint, StringComparison.Ordinal)
+        || string.Equals(key, OAuth.AiOAuthAuthorizationService.OAuthSettingKeys.RevocationEndpoint, StringComparison.Ordinal);
+
+    private static string MergePreservingOAuthSettings(string existingJson, string incomingJson)
+    {
+        var merged = new Dictionary<string, string>(ParseSettings(incomingJson), StringComparer.Ordinal);
+        foreach ((string key, string value) in ParseSettings(existingJson))
+        {
+            if (IsOAuthManagedSettingKey(key))
+                merged[key] = value;
+        }
+
+        return JsonSerializer.Serialize(merged, SettingsJsonOptions);
     }
 
     private static string ValidateSecret(string? secret)

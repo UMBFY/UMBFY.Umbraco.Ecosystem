@@ -221,6 +221,93 @@ public sealed class AiOAuthFoundationTests
     }
 
     [Fact]
+    public async Task SuccessfulOAuthLogin_DoesNotAuthorizeSubscriptionBackedGeneration()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("NoPlanUsage"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+        AiConnectionView created = await ctx.OAuth.CompleteCallbackAsync(
+            new AiOAuthCompleteRequest("code", begin.State),
+            AiTestContext.Actor);
+
+        Assert.False(created.PlanUsageAuthorized);
+        await ctx.GrantConsentAsync(created.Id, Guid.Empty);
+
+        // Identity auth succeeded, but plan usage remains unauthorized for ContentTransmission.
+        await Assert.ThrowsAsync<AiConnectionPolicyException>(() =>
+            ctx.Core.Connections.ResolveForOutboundAsync(
+                created.Id,
+                AiOutboundPurpose.ContentTransmission,
+                Guid.Empty,
+                AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Update_RejectsClientSuppliedOAuthEndpointSubstitution()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("NoEndpointSwap"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+        AiConnectionView created = await ctx.OAuth.CompleteCallbackAsync(
+            new AiOAuthCompleteRequest("code", begin.State),
+            AiTestContext.Actor);
+
+        await Assert.ThrowsAsync<AiConnectionValidationException>(() =>
+            ctx.Core.Connections.UpdateAsync(
+                created.Id,
+                new AiConnectionWriteRequest
+                {
+                    ProviderId = FakeAiProvider.Id,
+                    DisplayName = created.DisplayName,
+                    EndpointBaseUrl = created.EndpointBaseUrl,
+                    AuthenticationMode = created.AuthenticationMode,
+                    ExpectedRevision = created.Revision,
+                    Settings = new Dictionary<string, string>
+                    {
+                        [AiOAuthAuthorizationService.OAuthSettingKeys.TokenEndpoint] = "https://attacker.example/token",
+                    },
+                },
+                AiTestContext.Actor));
+    }
+
+    [Fact]
+    public async Task Update_PreservesServerOwnedOAuthSettings()
+    {
+        var token = new FakeAiOAuthTokenClient();
+        var ctx = new OAuthAiTestContext(token);
+        AiOAuthBeginResult begin = await ctx.OAuth.BeginAsync(ctx.BeginRequest("PreserveOAuthSettings"), AiTestContext.Actor);
+        token.ExpectedNonce = (await ctx.Store.GetOAuthTransactionByStateAsync(begin.State))!.Nonce;
+        AiConnectionView created = await ctx.OAuth.CompleteCallbackAsync(
+            new AiOAuthCompleteRequest("code", begin.State),
+            AiTestContext.Actor);
+
+        AiConnectionView updated = await ctx.Core.Connections.UpdateAsync(
+            created.Id,
+            new AiConnectionWriteRequest
+            {
+                ProviderId = FakeAiProvider.Id,
+                DisplayName = "Renamed OAuth",
+                EndpointBaseUrl = created.EndpointBaseUrl,
+                AuthenticationMode = created.AuthenticationMode,
+                ModelId = created.ModelId,
+                ExpectedRevision = created.Revision,
+                Enabled = true,
+                Settings = new Dictionary<string, string>
+                {
+                    [FakeAiProvider.RegionFieldId] = "eu",
+                },
+            },
+            AiTestContext.Actor);
+
+        Assert.Equal("Renamed OAuth", updated.DisplayName);
+        Assert.Equal(OAuthAiTestContext.TokenEndpoint, updated.Settings[AiOAuthAuthorizationService.OAuthSettingKeys.TokenEndpoint]);
+        Assert.Equal(OAuthAiTestContext.ClientId, updated.Settings[AiOAuthAuthorizationService.OAuthSettingKeys.ClientId]);
+        Assert.Equal("eu", updated.Settings[FakeAiProvider.RegionFieldId]);
+    }
+
+    [Fact]
     public async Task Complete_ForgedIdToken_Rejected()
     {
         var token = new FakeAiOAuthTokenClient { ExchangeOutcome = FakeAiOAuthTokenClient.Outcome.ForgedSignature };
