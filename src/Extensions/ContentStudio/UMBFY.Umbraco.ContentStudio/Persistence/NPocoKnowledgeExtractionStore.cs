@@ -537,10 +537,12 @@ WHERE id = @9 AND revision = @10",
 
     private static bool LeaseFenceHolds(IScope scope, KnowledgeExtractionWriteFence fence)
     {
-        // Heartbeats and progress updates bump job.Revision; fence on identity + owner + unexpired lease.
-        // Source writes separately enforce expectedSourceRevision.
+        // Transactional write fence: current job identity, lease ownership, unexpired lease, not cancelled.
+        // Heartbeats/progress bump job.Revision so revision equality is not part of this fence;
+        // source UPDATE/REPLACE separately enforces expectedSourceRevision.
         KnowledgeExtractionJobDto? job = scope.Database.SingleOrDefaultById<KnowledgeExtractionJobDto>(fence.JobId);
         return job is not null
+            && job.Id == fence.JobId
             && job.State == KnowledgeExtractionJobStates.Running
             && string.Equals(job.LeaseOwner, fence.LeaseOwner, StringComparison.Ordinal)
             && job.LeaseExpiresUtc > fence.NowUtc

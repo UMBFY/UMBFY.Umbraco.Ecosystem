@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
@@ -400,6 +401,121 @@ public sealed class KnowledgeExtractionServiceTests
     }
 
     [Fact]
+    public async Task ExecuteJob_DoesNotExposeSensitiveExceptionText_InLogsFailuresOrApi()
+    {
+        const string sensitive = "SENSITIVE_PROPERTY_VALUE_kx_regression_9f3a";
+        CapturingLogger logger = new();
+        Fixture fx = await CreateFixtureAsync(logger: logger);
+        fx.Reader.ThrowOnGet = new InvalidOperationException(
+            $"Extractor blew up while reading '{sensitive}' from pageTitle.");
+
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        KnowledgeExtractionJobDto? job = await fx.Store.GetJobAsync(claimed.Id);
+        Assert.DoesNotContain(sensitive, job!.FailureMessage ?? string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain(sensitive, job.ProgressJson ?? string.Empty, StringComparison.Ordinal);
+
+        KnowledgeSourceDto? persistedSource = await fx.Profiles.GetKnowledgeSourceAsync(fx.SourceId);
+        Assert.DoesNotContain(sensitive, persistedSource!.LastError ?? string.Empty, StringComparison.Ordinal);
+        Assert.Equal(KnowledgeSourceStatus.Failed, persistedSource.Status);
+
+        fx.Reader.ThrowOnGet = null; // clear so the API surface can be inspected without rethrowing
+        KnowledgeSourceDetailView detail = await fx.Service.GetSourceDetailAsync(fx.SourceId, Manager());
+        Assert.DoesNotContain(sensitive, detail.Source.LastError ?? string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain(sensitive, detail.Source.DisplayLabel ?? string.Empty, StringComparison.Ordinal);
+        foreach (KnowledgeItemView item in detail.SampleItems)
+            Assert.DoesNotContain(sensitive, item.ExtractedText ?? string.Empty, StringComparison.Ordinal);
+
+        KnowledgeExtractionJobView? apiJob = await fx.Service.GetJobAsync(fx.ProfileId, claimed.Id, Manager());
+        Assert.DoesNotContain(sensitive, apiJob!.FailureMessage ?? string.Empty, StringComparison.Ordinal);
+
+        Assert.NotEmpty(logger.Entries);
+        Assert.Contains(logger.Entries, e => e.Level == LogLevel.Debug || e.Level == LogLevel.Warning || e.Level == LogLevel.Information);
+        foreach (CapturedLog entry in logger.Entries)
+        {
+            Assert.DoesNotContain(sensitive, entry.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(sensitive, entry.ExceptionText ?? string.Empty, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteJob_RevalidatesAuth_ImmediatelyBeforeCommit()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Reader.Snapshots[ContentA] = Snapshot("1", "Title");
+
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+
+        // After enqueue/preflight calls: allow one more Ensure (start of ExtractOneSource), deny pre-commit.
+        fx.Knowledge.DenyBrowseAfterCalls = fx.Knowledge.CallCount + 1;
+
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        await fx.Service.ExecuteJobAsync(claimed.Id, "w");
+
+        Assert.Empty(await fx.Store.ListItemsBySourceAsync(fx.SourceId));
+        KnowledgeSourceDto source = (await fx.Profiles.GetKnowledgeSourceAsync(fx.SourceId))!;
+        Assert.Equal(KnowledgeSourceStatus.Inaccessible, source.Status);
+        Assert.True(fx.Knowledge.CallCount > fx.Knowledge.DenyBrowseAfterCalls);
+    }
+
+    [Fact]
+    public async Task TryReplaceSourceItems_RejectsCancelledJobAndWrongLeaseOwner()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        await fx.Service.StartExtractionAsync(
+            fx.ProfileId,
+            new KnowledgeExtractionStartRequest
+            {
+                SiteRootKey = SiteA,
+                Culture = "en-US",
+                SourceIds = [fx.SourceId],
+            },
+            Manager());
+        KnowledgeExtractionJobDto claimed = (await fx.Store.TryClaimNextAsync("w", DateTime.UtcNow.AddMinutes(5), DateTime.UtcNow))!;
+        KnowledgeSourceDto source = (await fx.Profiles.GetKnowledgeSourceAsync(fx.SourceId))!;
+
+        bool wrongOwner = await fx.Store.TryReplaceSourceItemsAsync(
+            source,
+            source.Revision,
+            [],
+            new KnowledgeExtractionWriteFence(claimed.Id, "other-worker", claimed.Revision, DateTime.UtcNow),
+            CancellationToken.None);
+        Assert.False(wrongOwner);
+
+        KnowledgeExtractionJobCancelResult cancel = await fx.Store.TryCancelAsync(claimed.Id, DateTime.UtcNow);
+        Assert.True(cancel.Changed || cancel.Job?.CancelRequestedUtc is not null || cancel.AlreadyTerminal);
+
+        KnowledgeExtractionJobDto after = (await fx.Store.GetJobAsync(claimed.Id))!;
+        // Running+cancel-requested or already Cancelled both must refuse item commits.
+        bool cancelled = await fx.Store.TryReplaceSourceItemsAsync(
+            source,
+            source.Revision,
+            [],
+            new KnowledgeExtractionWriteFence(after.Id, "w", after.Revision, DateTime.UtcNow),
+            CancellationToken.None);
+        Assert.False(cancelled);
+    }
+
+    [Fact]
     public async Task TryReplaceSourceItems_RejectsExpiredLease()
     {
         Fixture fx = await CreateFixtureAsync();
@@ -458,7 +574,9 @@ public sealed class KnowledgeExtractionServiceTests
         Guid ProfileId,
         Guid SourceId);
 
-    private static async Task<Fixture> CreateFixtureAsync(bool includeUnsupportedOnly = false)
+    private static async Task<Fixture> CreateFixtureAsync(
+        bool includeUnsupportedOnly = false,
+        ILogger<KnowledgeExtractionService>? logger = null)
     {
         var profiles = new InMemoryBusinessProfileStore();
         var access = new FakeAccessService { SettingsSection = true };
@@ -529,7 +647,7 @@ public sealed class KnowledgeExtractionServiceTests
             ]),
             users,
             new OptionsMonitorStub(new ContentStudioKnowledgeExtractionOptions()),
-            NullLogger<KnowledgeExtractionService>.Instance);
+            logger ?? NullLogger<KnowledgeExtractionService>.Instance);
 
         return new Fixture(service, kxStore, knowledge, reader, profiles, access, users, profile.Id, source.Id);
     }
@@ -551,12 +669,41 @@ public sealed class KnowledgeExtractionServiceTests
     private sealed class FakeContentReader : IGenerationContentReader
     {
         public Dictionary<Guid, GenerationContentSnapshot> Snapshots { get; } = [];
+        public Exception? ThrowOnGet { get; set; }
 
         public Task<GenerationContentSnapshot?> GetAsync(
             Guid contentKey,
             string? culture,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(Snapshots.TryGetValue(contentKey, out GenerationContentSnapshot? s) ? s : null);
+            CancellationToken cancellationToken = default)
+        {
+            if (ThrowOnGet is not null)
+                throw ThrowOnGet;
+            return Task.FromResult(Snapshots.TryGetValue(contentKey, out GenerationContentSnapshot? s) ? s : null);
+        }
+    }
+
+    private sealed record CapturedLog(LogLevel Level, string Message, string? ExceptionText);
+
+    private sealed class CapturingLogger : ILogger<KnowledgeExtractionService>
+    {
+        public List<CapturedLog> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true; // include Debug to prove sensitive text is still absent
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Entries.Add(new CapturedLog(
+                logLevel,
+                formatter(state, exception),
+                exception is null ? null : exception.ToString()));
+        }
     }
 
     private sealed class FakeInventory : IContentInventoryService

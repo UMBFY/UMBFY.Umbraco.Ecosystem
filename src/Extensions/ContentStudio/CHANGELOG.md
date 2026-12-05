@@ -20,6 +20,8 @@
   fenced transactional item replace; controlled failure codes (no raw exception/content logging); cancellation not
   treated as extraction failure. Knowledge BI UI split into focused Lit components under `Client/src/components/knowledge/`
   (source selection, discovery/extraction panel, progress, inventory, source detail) with the shell orchestrator retained.
+  Review follow-up: removed exception LogDebug/LogWarning(ex) paths; pre-commit auth revalidation; regression test that
+  synthetic sensitive exception text never appears in Debug logs, persisted failures or API views.
 - **M3.9.2:** Native Business Intelligence workspace UI (Content section dashboard) — Overview / Business / Brand /
   Knowledge tabs over the existing M3.9.1 Management API. Profile create uses a native Umbraco modal (no `window.prompt`);
   website/logo/knowledge content use document/media pickers with human-readable labels; culture overrides use authorized

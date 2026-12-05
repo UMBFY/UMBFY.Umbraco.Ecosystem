@@ -225,13 +225,15 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
                 eligibleSources++;
                 eligibleNodes++;
             }
-            catch (BusinessProfileValidationException ex)
+            catch (BusinessProfileValidationException)
             {
-                warnings.Add($"Source '{source.Id:D}' inaccessible: {ex.Message}");
+                warnings.Add(
+                    $"Source '{source.Id:D}' inaccessible ({KnowledgeExtractionFailureCodes.ContentMissing}).");
             }
             catch (BusinessProfileForbiddenException)
             {
-                warnings.Add($"Source '{source.Id:D}' browse denied.");
+                warnings.Add(
+                    $"Source '{source.Id:D}' browse denied ({KnowledgeExtractionFailureCodes.BrowseDenied}).");
             }
         }
 
@@ -678,17 +680,16 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
                 {
                     throw;
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
                     progress.SourcesFailed++;
                     progress.Failed++;
-                    // Never log extracted text or raw property values — exception may contain content.
+                    // Never log exceptions, extracted text, or raw property values — use controlled codes only.
                     _logger.LogWarning(
                         "Knowledge extraction failed for source {SourceId} on job {JobId} ({Code}).",
                         source.Id,
                         jobId,
                         KnowledgeExtractionFailureCodes.ExtractionFailed);
-                    _logger.LogDebug(ex, "Knowledge extraction failure detail for source {SourceId}.", source.Id);
 
                     var fence = new KnowledgeExtractionWriteFence(job.Id, leaseOwner, job.Revision, DateTime.UtcNow);
                     int expected = source.Revision;
@@ -742,13 +743,12 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
             // Host shutdown / token cancel — not an extraction failure.
             throw;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             _logger.LogWarning(
                 "Knowledge extraction job {JobId} failed ({Code}).",
                 jobId,
                 KnowledgeExtractionFailureCodes.WorkerFailed);
-            _logger.LogDebug(ex, "Knowledge extraction job {JobId} failure detail.", jobId);
             KnowledgeExtractionJobDto? current = await _store.GetJobAsync(jobId, CancellationToken.None).ConfigureAwait(false);
             if (current is not null && current.LeaseOwner == leaseOwner)
             {
@@ -1027,6 +1027,66 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         bool partial = skippedHere > 0 || failedHere > 0 || truncatedHere > 0
             || items.Any(i => i.ExtractionStatus == KnowledgeItemExtractionStatus.Truncated);
 
+        // Revalidate authorization immediately before committing — permissions may have been revoked mid-extract.
+        string? preCommitAuth = await ValidateJobAuthorizationAsync(job, requester, cancellationToken)
+            .ConfigureAwait(false);
+        if (preCommitAuth is not null)
+        {
+            await MarkSourceOutcomeAsync(
+                    source,
+                    job,
+                    fence,
+                    KnowledgeSourceStatus.Inaccessible,
+                    preCommitAuth,
+                    progress,
+                    skipped: true,
+                    cancellationToken,
+                    expectedRevision)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            await _knowledgeContent.EnsureContentScopedToSiteAsync(
+                    requester,
+                    source.ContentKey,
+                    source.SiteRootKey,
+                    source.Culture,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (BusinessProfileForbiddenException)
+        {
+            await MarkSourceOutcomeAsync(
+                    source,
+                    job,
+                    fence,
+                    KnowledgeSourceStatus.Inaccessible,
+                    KnowledgeExtractionFailureCodes.ContentInaccessible,
+                    progress,
+                    skipped: true,
+                    cancellationToken,
+                    expectedRevision)
+                .ConfigureAwait(false);
+            return;
+        }
+        catch (BusinessProfileValidationException)
+        {
+            await MarkSourceOutcomeAsync(
+                    source,
+                    job,
+                    fence,
+                    KnowledgeSourceStatus.Missing,
+                    KnowledgeExtractionFailureCodes.ContentMissing,
+                    progress,
+                    skipped: false,
+                    cancellationToken,
+                    expectedRevision)
+                .ConfigureAwait(false);
+            return;
+        }
+
         source.SourceRevision = snapshot.ContentVersionId;
         source.ExtractedUtc = now;
         source.ContentFingerprint = sourceFingerprint;
@@ -1168,9 +1228,12 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
 
             return null;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogDebug(ex, "Authorization revalidation failed for knowledge job {JobId}.", job.Id);
+            _logger.LogWarning(
+                "Authorization revalidation failed for knowledge job {JobId} ({Code}).",
+                job.Id,
+                KnowledgeExtractionFailureCodes.AuthorizationUnavailable);
             return KnowledgeExtractionFailureCodes.AuthorizationUnavailable;
         }
     }

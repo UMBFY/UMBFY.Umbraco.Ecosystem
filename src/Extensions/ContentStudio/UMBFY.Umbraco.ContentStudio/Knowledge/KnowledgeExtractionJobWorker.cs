@@ -49,9 +49,12 @@ public sealed class KnowledgeExtractionJobWorker : BackgroundService
                     {
                         break;
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        _logger.LogWarning(ex, "Content Studio knowledge extraction worker tick failed.");
+                        // Never log raw exception messages — they may contain content from failed work.
+                        _logger.LogWarning(
+                            "Content Studio knowledge extraction worker tick failed ({Code}).",
+                            KnowledgeExtractionFailureCodes.WorkerFailed);
                     }
                 }
 
@@ -163,13 +166,12 @@ public sealed class KnowledgeExtractionJobWorker : BackgroundService
                 }
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             _logger.LogWarning(
                 "Knowledge extraction job {JobId} failed in worker ({Code}).",
                 jobId,
                 KnowledgeExtractionFailureCodes.WorkerFailed);
-            _logger.LogDebug(ex, "Knowledge extraction worker failure detail for job {JobId}.", jobId);
             KnowledgeExtractionJobDto? current = await store.GetJobAsync(jobId, CancellationToken.None).ConfigureAwait(false);
             if (current is not null && current.LeaseOwner == _leaseOwner && current.State == KnowledgeExtractionJobStates.Running)
             {
@@ -263,9 +265,11 @@ public sealed class KnowledgeExtractionJobWorker : BackgroundService
             foreach (Guid id in ids)
                 await ForceExpireOwnedLeaseAsync(store, id).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogWarning(ex, "Failed to release knowledge extraction leases on shutdown.");
+            _logger.LogWarning(
+                "Failed to release knowledge extraction leases on shutdown ({Code}).",
+                KnowledgeExtractionFailureCodes.WorkerFailed);
         }
     }
 
