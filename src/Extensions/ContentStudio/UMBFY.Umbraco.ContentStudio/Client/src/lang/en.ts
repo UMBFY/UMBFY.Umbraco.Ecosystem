@@ -49,6 +49,25 @@ export default {
     knowledgeNeedsProfileBody:
       "Knowledge sources are scoped to the business profile assigned to the current website. Open Business & Brand to create or assign a profile, then return here.",
     knowledgeOpenBusiness: "Open Business & Brand",
+    businessBrandTagline:
+      "Manage business profile, brand identity and AI discovery for the selected website.",
+    biSectionOverview: "Business Overview",
+    biSectionInformation: "Business Information",
+    biSectionOfferings: "Products and Services",
+    biSectionAudiences: "Audience and Markets",
+    biSectionBrand: "Brand Identity",
+    biSectionTone: "Tone of Voice",
+    biSectionCultures: "Culture Overrides",
+    biSectionDiscovery: "AI Business Discovery",
+    interimAiTitle: "AI Workspace",
+    interimAiBody:
+      "Connection management stays available here. A dedicated AI Workspace experience ships in M3.10.5 — this interim host reuses the current BYOAI screens.",
+    interimProposalsTitle: "Proposals",
+    interimProposalsBody:
+      "Review and apply ReadyForReview proposals with the existing workflow. A dedicated Proposals destination ships in M3.10.5.",
+    interimActivityTitle: "Activity & Usage",
+    interimActivityBody:
+      "Generation job history remains available here. A dedicated Activity destination ships in M3.10.5.",
     settingsWorkspaceTitle: "Settings",
     settingsAiSection: "AI Connections",
     settingsMappingsSection: "Semantic Mappings",

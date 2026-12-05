@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.3.22
+
+- **M3.10.2 Dashboard consolidation:** Purpose-built Studio destinations for Content Explorer, Health & SEO,
+  Knowledge and Settings. Business & Brand is refactored into focused sections (overview, information, offerings,
+  audiences, brand identity, tone, culture overrides, discovery) with knowledge moved to its own destination.
+  AI Workspace / Proposals / Activity remain interim hosts until M3.10.5. Shared Studio website/culture context
+  scopes API calls; permission-aware legacy dashboards and document workspace views are preserved. Schema remains
+  **13**.
+- Package **0.3.22**.
+
 ### 0.3.21
 
 - **M3.10.1 Unified Studio foundation:** Dedicated top-level Content Studio backoffice section with grouped

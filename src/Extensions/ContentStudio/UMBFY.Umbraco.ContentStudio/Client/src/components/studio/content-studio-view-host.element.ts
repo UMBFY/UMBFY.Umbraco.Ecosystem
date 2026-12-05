@@ -2,9 +2,11 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { css, customElement, html, property } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { ManifestSectionView } from "@umbraco-cms/backoffice/section";
-import "../content-studio-dashboard.element.js";
-import "../content-studio-ai-providers.element.js";
-import "../content-studio-mappings-settings.element.js";
+import "./content-studio-content-explorer.element.js";
+import "./content-studio-health-workspace.element.js";
+import "./content-studio-knowledge-workspace.element.js";
+import "./content-studio-settings-workspace.element.js";
+import "./content-studio-interim-destination.element.js";
 import "../content-studio-business-intelligence.element.js";
 
 type HostMode =
@@ -18,8 +20,7 @@ type HostMode =
   | "settings";
 
 /**
- * Thin Studio section hosts that reuse existing screens without redesigning them in M3.10.1.
- * Later milestones can replace these hosts with purpose-built destinations.
+ * Studio section destinations. Purpose-built screens for M3.10.2; interim hosts for M3.10.5 work.
  */
 @customElement("umbfy-content-studio-view-host")
 export class ContentStudioViewHostElement extends UmbLitElement {
@@ -54,39 +55,66 @@ export class ContentStudioViewHostElement extends UmbLitElement {
 
   override render() {
     switch (this.#resolvedMode()) {
-      case "ai-workspace":
+      case "content-explorer":
         return html`
-          <div class="host" data-testid="cs-view-ai-workspace">
-            <umbfy-content-studio-ai-providers></umbfy-content-studio-ai-providers>
+          <div class="host" data-testid="cs-view-content-explorer">
+            <umbfy-content-studio-content-explorer></umbfy-content-studio-content-explorer>
+          </div>
+        `;
+      case "health":
+        return html`
+          <div class="host" data-testid="cs-view-health">
+            <umbfy-content-studio-health-workspace></umbfy-content-studio-health-workspace>
           </div>
         `;
       case "business-brand":
         return html`
           <div class="host" data-testid="cs-view-business">
-            <umbfy-content-studio-business-intelligence></umbfy-content-studio-business-intelligence>
+            <umbfy-content-studio-business-intelligence
+              .studioSurface=${"business"}
+            ></umbfy-content-studio-business-intelligence>
           </div>
         `;
       case "knowledge":
         return html`
           <div class="host" data-testid="cs-view-knowledge">
-            <umbfy-content-studio-business-intelligence></umbfy-content-studio-business-intelligence>
+            <umbfy-content-studio-knowledge-workspace></umbfy-content-studio-knowledge-workspace>
           </div>
         `;
       case "settings":
         return html`
-          <div class="host settings" data-testid="cs-view-settings">
-            <umbfy-content-studio-ai-providers></umbfy-content-studio-ai-providers>
-            <umbfy-content-studio-mappings-settings></umbfy-content-studio-mappings-settings>
+          <div class="host" data-testid="cs-view-settings">
+            <umbfy-content-studio-settings-workspace></umbfy-content-studio-settings-workspace>
           </div>
         `;
-      case "health":
+      case "ai-workspace":
+        return html`
+          <div class="host" data-testid="cs-view-ai-workspace">
+            <umbfy-content-studio-interim-destination
+              mode="ai-workspace"
+            ></umbfy-content-studio-interim-destination>
+          </div>
+        `;
       case "proposals":
+        return html`
+          <div class="host" data-testid="cs-view-proposals">
+            <umbfy-content-studio-interim-destination
+              mode="proposals"
+            ></umbfy-content-studio-interim-destination>
+          </div>
+        `;
       case "activity":
-      case "content-explorer":
+        return html`
+          <div class="host" data-testid="cs-view-activity">
+            <umbfy-content-studio-interim-destination
+              mode="activity"
+            ></umbfy-content-studio-interim-destination>
+          </div>
+        `;
       default:
         return html`
-          <div class="host" data-testid="cs-view-${this.mode}">
-            <umbfy-content-studio-dashboard></umbfy-content-studio-dashboard>
+          <div class="host" data-testid="cs-view-content-explorer">
+            <umbfy-content-studio-content-explorer></umbfy-content-studio-content-explorer>
           </div>
         `;
     }
@@ -101,12 +129,6 @@ export class ContentStudioViewHostElement extends UmbLitElement {
 
       .host {
         min-height: 100%;
-      }
-
-      .settings {
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-5);
       }
     `,
   ];

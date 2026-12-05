@@ -1,6 +1,11 @@
-import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { CONTENT_STUDIO_SECTION_PATH } from "../constants.js";
+import {
+  CONTENT_STUDIO_STUDIO_CONTEXT,
+  type StudioSnapshot,
+} from "../context/content-studio-studio.context.js";
 import { umbOpenModal, UMB_CONFIRM_MODAL } from "@umbraco-cms/backoffice/modal";
 import {
   archiveBusinessProfile,
@@ -55,7 +60,16 @@ import {
 } from "./discovery/content-studio-bi-discovery.element.js";
 import "./discovery/content-studio-bi-discovery.element.js";
 
-type TabId = "overview" | "business" | "brand" | "knowledge" | "discovery";
+type TabId =
+  | "overview"
+  | "business"
+  | "offerings"
+  | "audiences"
+  | "brand"
+  | "tone"
+  | "cultures"
+  | "knowledge"
+  | "discovery";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -75,7 +89,15 @@ function documentSnapshot(doc: BusinessDocument | BrandDocument): string {
 
 @customElement("umbfy-content-studio-business-intelligence")
 export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
+  /**
+   * When `business`, Studio Business & Brand destination: knowledge is moved out,
+   * sections are focused, and the shared Studio website assignment is preferred.
+   */
+  @property({ type: String })
+  studioSurface: "" | "business" = "";
+
   @state() private _tab: TabId = "overview";
+  @state() private _studioSnapshot?: StudioSnapshot;
   @state() private _loading = true;
   @state() private _detailLoading = false;
   @state() private _error?: ContentStudioRequestErrorKind;
@@ -136,6 +158,18 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("beforeunload", this.#beforeUnload);
+    if (this.studioSurface === "business") {
+      this.consumeContext(CONTENT_STUDIO_STUDIO_CONTEXT, (ctx) => {
+        if (!ctx) return;
+        this.observe(ctx.snapshot, (snapshot) => {
+          this._studioSnapshot = snapshot;
+          const preferred = snapshot.assignedProfile?.id;
+          if (preferred && preferred !== this._selectedId && this._profiles.some((p) => p.id === preferred)) {
+            void this.#loadProfiles(preferred);
+          }
+        });
+      });
+    }
     void this.#bootstrap();
   }
 
@@ -338,11 +372,14 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     try {
       await this.#loadCapabilities(abort.signal);
       this._profiles = await fetchBusinessProfiles(() => this.#authConfig(), abort.signal);
+      const studioPreferred = this._studioSnapshot?.assignedProfile?.id;
       const nextId =
         selectId ??
-        (this._selectedId && this._profiles.some((p) => p.id === this._selectedId)
-          ? this._selectedId
-          : this._profiles[0]?.id ?? "");
+        (studioPreferred && this._profiles.some((p) => p.id === studioPreferred)
+          ? studioPreferred
+          : this._selectedId && this._profiles.some((p) => p.id === this._selectedId)
+            ? this._selectedId
+            : this._profiles[0]?.id ?? "");
       this._selectedId = nextId;
       if (nextId) {
         await this.#loadProfileDetail(nextId);
@@ -1054,22 +1091,51 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     this.requestUpdate();
   }
 
+  #isStudioBusiness(): boolean {
+    return this.studioSurface === "business";
+  }
+
   override render() {
+    const studio = this.#isStudioBusiness();
     return html`
-      <header class="header">
-        <h1>${this.localize.term("contentStudio_biTitle")}</h1>
-        <p class="tagline">${this.localize.term("contentStudio_biTagline")}</p>
+      <header class="header" data-testid=${studio ? "cs-business-brand" : "cs-bi-legacy"}>
+        <h1>
+          ${this.localize.term(studio ? "contentStudio_navBusinessBrand" : "contentStudio_biTitle")}
+        </h1>
+        <p class="tagline">
+          ${this.localize.term(studio ? "contentStudio_businessBrandTagline" : "contentStudio_biTagline")}
+        </p>
+        ${studio && this._studioSnapshot?.selectedWebsite
+          ? html`<p class="meta">
+              ${this.localize.term("contentStudio_studioWebsite")}:
+              <strong>${this._studioSnapshot.selectedWebsite.name}</strong>
+              ${this._studioSnapshot.selectedCulture
+                ? html` · ${this._studioSnapshot.selectedCulture}`
+                : nothing}
+            </p>`
+          : nothing}
       </header>
 
       ${this.#renderToolbar()}
 
       <uui-tab-group class="tabs" aria-label=${this.localize.term("contentStudio_biDashboardLabel")}>
-        ${this.#tabButton("overview", "contentStudio_biTabOverview")}
-        ${this.#tabButton("business", "contentStudio_biTabBusiness")}
-        ${this.#tabButton("brand", "contentStudio_biTabBrand")}
-        ${this.#tabButton("knowledge", "contentStudio_biTabKnowledge")}
+        ${this.#tabButton("overview", "contentStudio_biSectionOverview")}
+        ${studio
+          ? html`
+              ${this.#tabButton("business", "contentStudio_biSectionInformation")}
+              ${this.#tabButton("offerings", "contentStudio_biSectionOfferings")}
+              ${this.#tabButton("audiences", "contentStudio_biSectionAudiences")}
+              ${this.#tabButton("brand", "contentStudio_biSectionBrand")}
+              ${this.#tabButton("tone", "contentStudio_biSectionTone")}
+              ${this.#tabButton("cultures", "contentStudio_biSectionCultures")}
+            `
+          : html`
+              ${this.#tabButton("business", "contentStudio_biTabBusiness")}
+              ${this.#tabButton("brand", "contentStudio_biTabBrand")}
+              ${this.#tabButton("knowledge", "contentStudio_biTabKnowledge")}
+            `}
         ${this._profile && (this._canRunDiscovery || this._canReviewDiscovery)
-          ? this.#tabButton("discovery", "contentStudio_biTabDiscovery")
+          ? this.#tabButton("discovery", "contentStudio_biSectionDiscovery")
           : nothing}
       </uui-tab-group>
 
@@ -1195,15 +1261,25 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       case "overview":
         return this.#renderOverview();
       case "business":
-        return this.#renderBusiness();
+        return this.#renderBusiness({ mode: this.#isStudioBusiness() ? "information" : "full" });
+      case "offerings":
+        return this.#renderBusiness({ mode: "offerings" });
+      case "audiences":
+        return this.#renderBusiness({ mode: "audiences" });
       case "brand":
-        return this.#renderBrand();
+        return this.#renderBrand({ mode: this.#isStudioBusiness() ? "identity" : "full" });
+      case "tone":
+        return this.#renderBrand({ mode: "tone" });
+      case "cultures":
+        return html`<uui-box headline=${this.localize.term("contentStudio_biSectionCultures")}
+          >${this.#renderCultureSection()}</uui-box
+        >`;
       case "knowledge":
-        return this.#renderKnowledgeTab();
+        return this.#isStudioBusiness() ? nothing : this.#renderKnowledgeTab();
       case "discovery":
         return this.#renderDiscoveryTab();
       default:
-        return this.#renderKnowledgeTab();
+        return this.#renderOverview();
     }
   }
 
@@ -1333,9 +1409,13 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
           <h3>${this.localize.term("contentStudio_biTabKnowledge")}</h3>
           <p class="meta">${this.localize.term("contentStudio_biKnowledgeExtractionHelp")}</p>
           <div class="actions">
-            <uui-button look="secondary" @click=${() => this.#selectTab("knowledge")}
-              >${this.localize.term("contentStudio_biTabKnowledge")}</uui-button
-            >
+            ${this.#isStudioBusiness()
+              ? html`<a class="link" href=${`${CONTENT_STUDIO_SECTION_PATH}/view/knowledge`}
+                  >${this.localize.term("contentStudio_knowledgeOpenBusiness")}</a
+                >`
+              : html`<uui-button look="secondary" @click=${() => this.#selectTab("knowledge")}
+                  >${this.localize.term("contentStudio_biTabKnowledge")}</uui-button
+                >`}
           </div>
         </section>
 
@@ -1353,16 +1433,20 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
             <uui-button look="secondary" @click=${() => this.#selectTab("brand")}
               >${this.localize.term("contentStudio_biTabBrand")}</uui-button
             >
-            <uui-button look="secondary" @click=${() => this.#selectTab("knowledge")}
-              >${this.localize.term("contentStudio_biTabKnowledge")}</uui-button
-            >
+            ${this.#isStudioBusiness()
+              ? html`<a class="link" href=${`${CONTENT_STUDIO_SECTION_PATH}/view/knowledge`}
+                  >${this.localize.term("contentStudio_navKnowledge")}</a
+                >`
+              : html`<uui-button look="secondary" @click=${() => this.#selectTab("knowledge")}
+                  >${this.localize.term("contentStudio_biTabKnowledge")}</uui-button
+                >`}
           </div>
         </section>
       </uui-box>
     `;
   }
 
-  #renderBusiness() {
+  #renderBusiness(opts: { mode: "full" | "information" | "offerings" | "audiences" } = { mode: "full" }) {
     const company = this._businessDraft.company!;
     const offerings = this._businessDraft.offerings!;
     const audiences = this._businessDraft.audiences!;
@@ -1370,9 +1454,20 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     const positioning = this._businessDraft.positioning!;
     const claims = this._businessDraft.claims!;
     const ro = this.#readonly;
+    const showInfo = opts.mode === "full" || opts.mode === "information";
+    const showOfferings = opts.mode === "full" || opts.mode === "offerings";
+    const showAudiences = opts.mode === "full" || opts.mode === "audiences";
+    const headline =
+      opts.mode === "offerings"
+        ? "contentStudio_biSectionOfferings"
+        : opts.mode === "audiences"
+          ? "contentStudio_biSectionAudiences"
+          : opts.mode === "information"
+            ? "contentStudio_biSectionInformation"
+            : "contentStudio_biTabBusiness";
 
     return html`
-      <uui-box headline=${this.localize.term("contentStudio_biTabBusiness")}>
+      <uui-box headline=${this.localize.term(headline)}>
         ${this._canManage && !ro
           ? html`<div class="actions end">
               <uui-button look="primary" .disabled=${this._busy || !this.#isBusinessDirty()} @click=${() => void this.#saveBusiness()}
@@ -1381,6 +1476,8 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
             </div>`
           : nothing}
 
+        ${showInfo
+          ? html`
         <uui-form-layout-item>
           <uui-label slot="label" for="bi-display">${this.localize.term("contentStudio_biFieldDisplayName")}</uui-label>
           <uui-input
@@ -1448,7 +1545,11 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
             d.company!.contact!.address = v;
           }),
         )}
+        `
+          : nothing}
 
+        ${showOfferings
+          ? html`
         <h3>${this.localize.term("contentStudio_biFieldProducts")}</h3>
         ${this.#namedItems(offerings.products ?? [], ro, (items) =>
           this.#businessChanged((d) => {
@@ -1468,7 +1569,11 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
             d.offerings!.expertise = items;
           }),
         )}
+        `
+          : nothing}
 
+        ${showAudiences
+          ? html`
         <h3>${this.localize.term("contentStudio_biFieldAudiences")}</h3>
         ${this.#namedItems(audiences.targetAudiences ?? [], ro, (items) =>
           this.#businessChanged((d) => {
@@ -1534,8 +1639,10 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
               d.claims!.prohibitedClaims = items;
             }),
         )}
+        `
+          : nothing}
 
-        ${this.#renderCultureSection()}
+        ${opts.mode === "full" ? this.#renderCultureSection() : nothing}
       </uui-box>
     `;
   }
@@ -1821,15 +1928,23 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     `;
   }
 
-  #renderBrand() {
+  #renderBrand(opts: { mode: "full" | "identity" | "tone" } = { mode: "full" }) {
     const identity = this._brandDraft.identity!;
     const visual = this._brandDraft.visual!;
     const voice = this._brandDraft.voice!;
     const guidelines = this._brandDraft.guidelines!;
     const ro = this.#readonly;
+    const showIdentity = opts.mode === "full" || opts.mode === "identity";
+    const showTone = opts.mode === "full" || opts.mode === "tone";
+    const headline =
+      opts.mode === "tone"
+        ? "contentStudio_biSectionTone"
+        : opts.mode === "identity"
+          ? "contentStudio_biSectionBrand"
+          : "contentStudio_biTabBrand";
 
     return html`
-      <uui-box headline=${this.localize.term("contentStudio_biTabBrand")}>
+      <uui-box headline=${this.localize.term(headline)}>
         ${this._canManageBrand && !ro
           ? html`<div class="actions end">
               <uui-button look="primary" .disabled=${this._busy || !this.#isBrandDirty()} @click=${() => void this.#saveBrand()}
@@ -1838,6 +1953,8 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
             </div>`
           : nothing}
 
+        ${showIdentity
+          ? html`
         ${this.#textField("bi-brand-name", "contentStudio_biFieldBrandName", identity.brandName ?? "", (v) =>
           this.#brandChanged((d) => {
             d.identity!.brandName = v;
@@ -1908,7 +2025,11 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
             d.visual!.typographyGuidelines = v;
           }),
         )}
+        `
+          : nothing}
 
+        ${showTone
+          ? html`
         <h3>${this.localize.term("contentStudio_biFieldVoice")}</h3>
         ${this.#stringList(voice.personality ?? [], ro, (items) =>
           this.#brandChanged((d) => {
@@ -1970,6 +2091,8 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
             d.guidelines!.audienceWritingGuidelines = items;
           }),
         )}
+        `
+          : nothing}
       </uui-box>
     `;
   }
@@ -2187,6 +2310,11 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
       gap: var(--uui-size-space-4);
     }
+    a.link {
+      color: var(--uui-color-interactive);
+      align-self: center;
+    }
+
     .meta {
       color: var(--uui-color-text-alt);
       font-size: var(--uui-type-small-size);
