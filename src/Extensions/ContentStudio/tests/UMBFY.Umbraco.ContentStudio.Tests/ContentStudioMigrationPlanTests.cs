@@ -28,6 +28,7 @@ public sealed class ContentStudioMigrationPlanTests
                 ContentStudioPackageMigrationPlan.AiOAuthStep,
                 ContentStudioPackageMigrationPlan.AiOAuthSecurityStep,
                 ContentStudioPackageMigrationPlan.AiOAuthLifecycleStep,
+                ContentStudioPackageMigrationPlan.BusinessIntelligenceStep,
             ],
             states);
         Assert.Equal("content-studio-semantic-mapping-v1", ContentStudioPackageMigrationPlan.SemanticMappingStep);
@@ -35,8 +36,46 @@ public sealed class ContentStudioMigrationPlanTests
         Assert.Equal("content-studio-generation-jobs-v1", ContentStudioPackageMigrationPlan.GenerationJobsStep);
         Assert.Equal("content-studio-proposals-v1", ContentStudioPackageMigrationPlan.ProposalsStep);
         Assert.Equal("content-studio-apply-revert-v1", ContentStudioPackageMigrationPlan.ApplyRevertStep);
-        Assert.Equal(ContentStudioPackageMigrationPlan.AiOAuthLifecycleStep, plan.FinalState);
-        Assert.Equal("8", ContentStudioPersistenceConstants.SchemaVersion);
+        Assert.Equal("content-studio-business-intelligence-v1", ContentStudioPackageMigrationPlan.BusinessIntelligenceStep);
+        Assert.Equal(ContentStudioPackageMigrationPlan.BusinessIntelligenceStep, plan.FinalState);
+        Assert.Equal("9", ContentStudioPersistenceConstants.SchemaVersion);
+    }
+
+    [Theory]
+    [InlineData(typeof(BusinessProfileDto), ContentStudioPersistenceConstants.BusinessProfileTableName)]
+    [InlineData(typeof(BusinessSiteAssignmentDto), ContentStudioPersistenceConstants.BusinessSiteAssignmentTableName)]
+    [InlineData(typeof(BusinessCultureOverrideDto), ContentStudioPersistenceConstants.BusinessCultureOverrideTableName)]
+    [InlineData(typeof(BusinessAuditDto), ContentStudioPersistenceConstants.BusinessAuditTableName)]
+    [InlineData(typeof(KnowledgeSourceDto), ContentStudioPersistenceConstants.KnowledgeSourceTableName)]
+    public void BusinessIntelligenceDtos_MapToPackageOwnedTables(Type dto, string table)
+    {
+        Assert.Equal(table, dto.GetCustomAttribute<TableNameAttribute>()!.Value);
+        Assert.StartsWith("umbfyContentStudio", table, StringComparison.Ordinal);
+        Assert.True(table.Length <= 64);
+    }
+
+    [Fact]
+    public void BusinessIntelligenceUniqueKeys_UseSentinelsNotNullableColumns()
+    {
+        AssertUniqueIndex<BusinessProfileDto>("displayName");
+        AssertUniqueIndex<BusinessSiteAssignmentDto>("siteRootKey");
+        AssertUniqueIndex<BusinessCultureOverrideDto>("profileId", "culture");
+        AssertUniqueIndex<KnowledgeSourceDto>("profileId", "sourceKind", "contentKey", "culture");
+    }
+
+    [Fact]
+    public void MutableBusinessIntelligenceRows_CarryARevisionForOptimisticConcurrency()
+    {
+        foreach (Type dto in new[]
+                 {
+                     typeof(BusinessProfileDto),
+                     typeof(BusinessSiteAssignmentDto),
+                     typeof(BusinessCultureOverrideDto),
+                     typeof(KnowledgeSourceDto),
+                 })
+        {
+            Assert.Contains(Columns(dto), c => c.Name == "revision");
+        }
     }
 
     [Theory]

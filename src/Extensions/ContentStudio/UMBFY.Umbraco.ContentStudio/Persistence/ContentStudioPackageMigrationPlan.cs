@@ -8,7 +8,7 @@ namespace UMBFY.Umbraco.ContentStudio.Persistence;
 /// Package-owned tables. Steps are additive and forward-only: semantic mappings, guidance and audit (M3.1); AI
 /// connections, protected credentials, transmission consent, connection audit and the key-ring canary (M3.2.2);
 /// generation jobs, job audit and usage (M3.3); proposals, proposal items and job brief column (M3.4);
-/// apply/revert operations and items (M3.6).
+/// apply/revert operations and items (M3.6); OAuth foundation (M3.8B); business/brand intelligence tables (M3.9.1).
 /// </summary>
 public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
 {
@@ -20,6 +20,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string AiOAuthStep = "content-studio-ai-oauth-v1";
     public const string AiOAuthSecurityStep = "content-studio-ai-oauth-security-v1";
     public const string AiOAuthLifecycleStep = "content-studio-ai-oauth-lifecycle-v1";
+    public const string BusinessIntelligenceStep = "content-studio-business-intelligence-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -36,7 +37,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<CreateContentStudioApplyRevertTables>(ApplyRevertStep)
             .To<CreateContentStudioAiOAuthTables>(AiOAuthStep)
             .To<ApplyContentStudioAiOAuthSecurity>(AiOAuthSecurityStep)
-            .To<ApplyContentStudioAiOAuthLifecycle>(AiOAuthLifecycleStep);
+            .To<ApplyContentStudioAiOAuthLifecycle>(AiOAuthLifecycleStep)
+            .To<CreateContentStudioBusinessIntelligenceTables>(BusinessIntelligenceStep);
     }
 }
 
@@ -228,6 +230,34 @@ public sealed class ApplyContentStudioAiOAuthLifecycle : AsyncMigrationBase
             AddColumn<AiOAuthTransactionDto>(transactions, "expectedCredentialRevision");
         if (!ColumnExists(transactions, "expectedOAuthTokenRevision"))
             AddColumn<AiOAuthTransactionDto>(transactions, "expectedOAuthTokenRevision");
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateContentStudioBusinessIntelligenceTables : AsyncMigrationBase
+{
+    public CreateContentStudioBusinessIntelligenceTables(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(ContentStudioPersistenceConstants.BusinessProfileTableName))
+            Create.Table<BusinessProfileDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.BusinessSiteAssignmentTableName))
+            Create.Table<BusinessSiteAssignmentDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.BusinessCultureOverrideTableName))
+            Create.Table<BusinessCultureOverrideDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.BusinessAuditTableName))
+            Create.Table<BusinessAuditDto>().Do();
+
+        if (!TableExists(ContentStudioPersistenceConstants.KnowledgeSourceTableName))
+            Create.Table<KnowledgeSourceDto>().Do();
 
         return Task.CompletedTask;
     }

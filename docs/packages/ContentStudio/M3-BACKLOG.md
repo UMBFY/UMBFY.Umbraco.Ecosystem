@@ -10,11 +10,13 @@
 > for distribution + credential/egress design; OD-03 Accepted with **OpenAI-first prioritization** (Gemini/Ollama
 > deferred until the OpenAI E2E workflow is validated).
 > **2026-12-04 owner M3 generation architecture approval:** OD-06, OD-07, OD-08, OD-09, OD-10 and OD-13 are
-> **Accepted**. Remaining decision gates: OD-02, OD-11, OD-12, **OD-15**, **OD-16**. See
+> **Accepted**. Remaining decision gates: OD-02, OD-11, OD-12. See
 > [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) and [OWNER-DECISIONS.md](OWNER-DECISIONS.md).
 > **2026-12-05 M3.8 SIWC:** Feasibility assessment in
-> [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md); draft ADR-0021. Operational ChatGPT login **Needs decision**
-> (OpenAI commercial eligibility + OD-15/OD-16).
+> [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md); ADR-0021 principles Accepted with OD-15/OD-16. Operational
+> ChatGPT login still **Needs decision** (OpenAI commercial eligibility).
+> **2026-12-05 M3.9 BI:** OD-17/OD-18 Accepted; ADR-0022 Accepted for foundations. See
+> [M3.9-BUSINESS-INTELLIGENCE.md](M3.9-BUSINESS-INTELLIGENCE.md).
 
 **Target branch for every item:** `feature/ai-content-automation` (owner decision 2026-11-30; see
 [DELIVERY-PLAN.md](DELIVERY-PLAN.md)). Draft PRs only, reviewer `harikrishna43`; no merge, tag, publish or deploy.
@@ -44,7 +46,8 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 | M3.5 | Proposal review UI | CS-032 (part) | **Implemented** on `feature/content-studio-m3-5-ai-studio-3f00` (0.3.7) | OD-01, OD-08, OD-10 Accepted; OD-11 Proposed (rule-level); #398 |
 | M3.6 | Authorised draft application + revert | CS-032 (part), CS-030 (apply/revert/audit) | **Implemented** on `feature/content-studio-m3-6-apply-revert-3f00` (0.3.8) | OD-01, OD-07, OD-08, OD-10 Accepted; #399 |
 | M3.7 | AI Studio integrated validation | New (release evidence) | **Technical QA in progress / evidence on branch** (0.3.9 recovery fix); formal release **NOT READY** (OD-02/OD-11 + live gaps) | M3.1–M3.6; #400 |
-| M3.8 | Sign in with ChatGPT (official) | New (API key + ChatGPT plan usage) | **Needs decision** — PR A feasibility only | OD-15, OD-16; OpenAI commercial eligibility; ADR-0021 |
+| M3.8 | Sign in with ChatGPT (official) | New (API key + ChatGPT plan usage) | OAuth foundation shipped; operational login **Needs decision** | OD-15, OD-16 Accepted; OpenAI commercial eligibility |
+| M3.9 | Business & brand intelligence | New | **M3.9.1 in progress** — deterministic foundations | OD-17, OD-18 Accepted; ADR-0022 |
 | MA-001 | Marketing Automation foundation | New (separate product) | **Needs decision / not Ready** | OD-12 (and a separate Marketing ADR) |
 
 Suggested order (updated 2026-12-04): M3.2.3 OpenAI shipped → **PR A** validation/fixtures → **OD-06/07/08/09/10/13
@@ -415,6 +418,25 @@ per package** — not a single large provider integration. MA-001 independent (O
   Umbraco 17/18 + SQL Server/SQLite covered with fake OAuth/inference servers.
 - **Target branch:** `feature/ai-content-automation` (work branch
   `feature/content-studio-chatgpt-authentication-3f00`).
+
+## M3.9 Business & brand intelligence
+
+- **Status:** **M3.9.1 in progress** on `feature/content-studio-m3-9-1-business-profile-3f00`. OD-17/OD-18 Accepted.
+- **Objective:** Persist structured business/brand profiles, assign them to website roots, track knowledge provenance,
+  and later feed approved context into generation — without Starter Kit coupling, mandatory cloud, or ChatGPT login.
+- **PR split**
+  - **A / M3.9.1:** Domain contracts, schema 9, permissions, CRUD/assignment/culture/knowledge-registration APIs.
+  - **B / M3.9.2:** Native BI workspace UI + onboarding.
+  - **C / M3.9.3:** Deterministic website knowledge extraction.
+  - **D / M3.9.4:** AI-assisted discovery + human review.
+  - **E / M3.9.5:** Approved context builder + generation integration.
+  - **F / M3.9.6:** Live OpenAI pilot evidence.
+- **Out of scope (all M3.9):** Operational ChatGPT login; new AI providers; vector DB; unapproved crawling; autonomous
+  publish; full Block Grid generation; Shared promotion until a second consumer exists.
+- **Dependencies:** OD-17, OD-18; ADR-0022; existing OpenAI API-key path; schema 8 baseline.
+- **Architecture refs:** [M3.9-BUSINESS-INTELLIGENCE.md](M3.9-BUSINESS-INTELLIGENCE.md),
+  [ADR-0022](../../architecture/adr/0022-content-studio-business-brand-intelligence.md).
+- **Target branch:** `feature/ai-content-automation`.
 
 ## MA-001 Marketing Automation foundation
 

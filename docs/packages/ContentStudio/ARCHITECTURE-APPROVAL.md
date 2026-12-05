@@ -131,6 +131,21 @@ product; automatic publish; mandatory external queue/cloud inference; **OD-15** 
 **Authorised next for M3.8:** OAuth foundation (PR B) under OD-15/OD-16. Do **not** advertise ChatGPT login UI or
 claim commercial SIWC until OpenAI eligibility is confirmed.
 
+## M3.9 Business & brand intelligence (2026-12-05)
+
+| Item | Recommended | Owner status | Unlocks |
+| --- | --- | --- | --- |
+| OD-17 business/brand domain | Structured documents; multi-profile; site assignment; culture inheritance; revisions + audit | **Accepted** — 2026-12-05 M3.9 brief | M3.9.1 persistence/API |
+| OD-18 BI permissions | Named view/manage/discovery/review policies (OD-08) | **Accepted** — 2026-12-05 M3.9 brief | M3.9.1+ controllers |
+| ADR-0022 | Accept for deterministic foundations | **Accepted** — 2026-12-05 | Schema 9 |
+| Design [M3.9-BUSINESS-INTELLIGENCE.md](M3.9-BUSINESS-INTELLIGENCE.md) | Accept as delivery split + contracts | **Accepted (design)** | PR A–F sequencing |
+| Website extraction / AI discovery / context builder / BI UI | Later PRs B–E | **Authorised as sequence**; implement per PR | M3.9.2–M3.9.5 |
+| Operational ChatGPT login / new providers / vector / crawler | Out of scope | **Not authorised** | — |
+| OD-02 licence keys for BI | Still Proposed | **Not accepted** | Paid gating |
+
+**Authorised next for M3.9:** M3.9.1 deterministic foundations (schema 9, profile CRUD, assignment, culture overrides,
+named permissions). Keep ChatGPT advertising disabled; no mandatory cloud; no Starter Kit hardcoding.
+
 ## Explicit non-actions for *this* documentation approval PR
 
 - Documentation only — no M3.3 code, migrations, APIs or worker in this PR.

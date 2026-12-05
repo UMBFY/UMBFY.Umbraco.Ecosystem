@@ -8,6 +8,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Apply;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Composers;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
@@ -142,6 +143,19 @@ public sealed class ContentStudioComposerTests
             || d.ServiceType == typeof(GenerationJobWorker));
         Assert.DoesNotContain(services, d => d.ServiceType.Name.Contains("NotificationHandler", StringComparison.Ordinal));
         Assert.DoesNotContain(services, d => d.ServiceType.Name.Contains("RecurringBackgroundJob", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Compose_RegistersBusinessIntelligenceServices()
+    {
+        ServiceCollection services = Compose(times: 2);
+
+        Assert.Single(services, d => d.ServiceType == typeof(IBusinessProfileStore));
+        Assert.Single(services, d => d.ServiceType == typeof(IBusinessProfileService));
+        ServiceDescriptor store = Assert.Single(services, d => d.ServiceType == typeof(IBusinessProfileStore));
+        Assert.Equal(typeof(NPocoBusinessProfileStore), store.ImplementationType);
+        ServiceDescriptor service = Assert.Single(services, d => d.ServiceType == typeof(IBusinessProfileService));
+        Assert.Equal(typeof(BusinessProfileService), service.ImplementationType);
     }
 
     [Fact]

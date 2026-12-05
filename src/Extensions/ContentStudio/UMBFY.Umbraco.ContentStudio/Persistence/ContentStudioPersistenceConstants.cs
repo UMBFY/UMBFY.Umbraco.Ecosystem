@@ -8,9 +8,10 @@ public static class ContentStudioPersistenceConstants
     /// tables (M3.3); <c>4</c> = proposal and proposal-item tables plus job brief column (M3.4);
     /// <c>5</c> = apply/revert operation and item tables (M3.6); <c>6</c> = AI OAuth transaction table and
     /// connection <c>ownerUserKey</c> (M3.8B); <c>7</c> = OAuth refresh lease columns and OIDC transaction metadata;
-    /// <c>8</c> = OAuth reauthorization fencing revisions on transactions.
+    /// <c>8</c> = OAuth reauthorization fencing revisions on transactions; <c>9</c> = business profile, site
+    /// assignment, culture override, business audit and knowledge-source tables (M3.9.1).
     /// </summary>
-    public const string SchemaVersion = "8";
+    public const string SchemaVersion = "9";
 
     public const string MappingTableName = "umbfyContentStudioSemanticMapping";
     public const string GuidanceTableName = "umbfyContentStudioSemanticGuidance";
@@ -33,8 +34,20 @@ public static class ContentStudioPersistenceConstants
     public const string ApplyTableName = "umbfyContentStudioApply";
     public const string ApplyItemTableName = "umbfyContentStudioApplyItem";
 
+    public const string BusinessProfileTableName = "umbfyContentStudioBusinessProfile";
+    public const string BusinessSiteAssignmentTableName = "umbfyContentStudioBusinessSiteAssignment";
+    public const string BusinessCultureOverrideTableName = "umbfyContentStudioBusinessCultureOverride";
+    public const string BusinessAuditTableName = "umbfyContentStudioBusinessAudit";
+    public const string KnowledgeSourceTableName = "umbfyContentStudioKnowledgeSource";
+
     /// <summary>Maximum proposed value length stored on a proposal item (code-enforced; column is NVARCHARMAX).</summary>
     public const int MaxProposedValueLength = 100_000;
+
+    /// <summary>Maximum serialized business or brand document length.</summary>
+    public const int MaxBusinessDocumentLength = 100_000;
+
+    /// <summary>Maximum manual knowledge note length (not extraction payloads).</summary>
+    public const int MaxKnowledgeManualTextLength = 8_000;
 
     /// <summary>OD-07 default: applied before/after values retained for conflict-aware revert.</summary>
     public const int DefaultAppliedValueRetentionDays = 180;
