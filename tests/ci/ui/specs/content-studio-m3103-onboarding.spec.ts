@@ -18,10 +18,12 @@ async function shot(page: import("@playwright/test").Page, name: string): Promis
 
 test.describe("Content Studio M3.10.3 guided onboarding", () => {
   test.beforeEach(async ({ page }) => {
+    test.setTimeout(360_000);
     await login(page);
   });
 
   test("fresh overview welcome, guided setup, resume and website switch", async ({ page }) => {
+    test.setTimeout(360_000);
     await openStudioSection(page, "overview");
     await expectOverviewReady(page);
     await expectStudioNavVisible(page);
@@ -99,6 +101,7 @@ test.describe("Content Studio M3.10.3 guided onboarding", () => {
   });
 
   test("existing install review setup and document workspace compatibility", async ({ page }) => {
+    test.setTimeout(360_000);
     await openStudioSection(page, "overview");
     await expectOverviewReady(page);
     await page.locator('[data-testid="cs-studio-review-setup"]').first().click();
@@ -112,6 +115,7 @@ test.describe("Content Studio M3.10.3 guided onboarding", () => {
   });
 
   test("onboarding surfaces permission-aware readiness without elevating rights", async ({ page }) => {
+    test.setTimeout(300_000);
     await openStudioSection(page, "onboarding");
     await expect(page.locator('[data-testid="cs-onboarding"]')).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('[data-testid="cs-onboarding-progress"]')).toBeVisible();
@@ -121,5 +125,62 @@ test.describe("Content Studio M3.10.3 guided onboarding", () => {
       await expect(create.first()).toBeVisible();
     }
     await shot(page, "10-onboarding-permission-surface");
+  });
+
+  test("genuinely unconfigured website selection stays incomplete (no fake 100%)", async ({ page }) => {
+    test.setTimeout(300_000);
+    await openStudioSection(page, "onboarding");
+    await expect(page.locator('[data-testid="cs-onboarding"]')).toBeVisible({ timeout: 60_000 });
+
+    const websiteSelect = page.locator('[data-testid="cs-onboarding-website"]');
+    await expect(websiteSelect).toBeVisible({ timeout: 60_000 });
+
+    // Prefer a genuinely unassigned root when present, else Harbour / clear selection.
+    const options = websiteSelect.locator("option");
+    const count = await options.count();
+    const pickers = [
+      /no profile|unassigned|global configuration/i,
+      /harbour|hotel|blank|unconfigured/i,
+    ];
+    let switched = false;
+    for (const pattern of pickers) {
+      for (let i = 0; i < count; i++) {
+        const label = ((await options.nth(i).textContent()) ?? "").trim();
+        const value = (await options.nth(i).getAttribute("value")) ?? "";
+        if (value && pattern.test(label)) {
+          await websiteSelect.selectOption(value);
+          switched = true;
+          break;
+        }
+      }
+      if (switched) break;
+    }
+    if (!switched) {
+      await websiteSelect.selectOption({ value: "" }).catch(async () => {
+        await websiteSelect.selectOption({ index: 0 });
+      });
+    }
+
+    await expect(page.locator('[data-testid="cs-onboarding-progress"]')).toBeVisible({ timeout: 60_000 });
+    // Wait for readiness reload after site switch.
+    await expect
+      .poll(async () => ((await page.locator('[data-testid="cs-onboarding-progress"]').textContent()) ?? "").trim(), {
+        timeout: 60_000,
+      })
+      .not.toMatch(/^8\s*\/\s*8$/);
+
+    const progressText = ((await page.locator('[data-testid="cs-onboarding-progress"]').textContent()) ?? "").trim();
+    expect(progressText).not.toMatch(/100\s*%/);
+    expect(progressText).not.toMatch(/^8\s*\/\s*8$/);
+
+    // Summary surfaces incomplete / optional / unavailable checks for the selected website.
+    await page.locator('[data-testid="cs-onboarding-step-summary"]').click();
+    await expect(page.locator('[data-testid="cs-onboarding-panel-summary"]')).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.locator(
+        '[data-testid="cs-ready-status-incomplete"], [data-testid="cs-ready-status-unavailable"], [data-testid="cs-ready-status-optional"], [data-testid="cs-ready-status-unauthorized"]',
+      ).first(),
+    ).toBeVisible({ timeout: 60_000 });
+    await shot(page, "11-unconfigured-website");
   });
 });

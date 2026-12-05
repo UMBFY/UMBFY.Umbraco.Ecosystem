@@ -11,6 +11,10 @@
   knowledge, semantic mappings, summary). Overview entry points: welcome/Get Started, Resume Setup, Review Setup.
   Session presentation state only (no schema migration). Multi-site/culture aware; unresolved culture fails closed.
   Permission-aware actions; no ChatGPT login, no connection redesign, no translation, no auto generation/publish.
+- **M3.10.3 readiness corrections:** `coreComplete` requires every mandatory check Ready (unavailable/unauthorized/
+  loading never yield 100%). AI connection/consent reuse eligible-connection predicates (Available + credentials +
+  matched consent). Profile create/assign captures website/generation before async work. Real write-eligible mapping
+  counts and scoped knowledge source filters; consent/mappings permissions from authorization responses.
 - **PR #418 carry-forward:** Profile-shared knowledge edits preserve original empty site and original culture
   independently; website-shared (empty culture) still keeps empty culture. Scoped inventory filter verified on SQLite.
 - Package **0.3.23**; schema remains **13**.

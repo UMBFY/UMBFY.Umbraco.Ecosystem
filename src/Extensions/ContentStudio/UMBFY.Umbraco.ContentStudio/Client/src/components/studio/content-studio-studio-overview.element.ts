@@ -69,12 +69,12 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
 
   constructor() {
     super();
-    this._dismissedWelcome = !!readOnboardingSession().dismissedWelcome;
     this.consumeContext(CONTENT_STUDIO_STUDIO_CONTEXT, (ctx) => {
       if (!ctx) return;
       this.#studio = ctx;
       this.observe(ctx.snapshot, (snapshot) => {
         this._snapshot = snapshot;
+        this._dismissedWelcome = !!readOnboardingSession(snapshot.selectedSiteRootKey).dismissedWelcome;
         // Reload when site/culture/generation settle (not while the shell is still loading).
         if (snapshot.loading) return;
         const key = `${snapshot.generation}|${snapshot.selectedSiteRootKey ?? ""}|${snapshot.selectedCulture ?? ""}`;
@@ -207,20 +207,21 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
   }
 
   #onboardingHref(review = false): string {
-    if (review) writeOnboardingSession({ reviewMode: true });
-    else writeOnboardingSession({ reviewMode: false });
+    const site = this._snapshot?.selectedSiteRootKey;
+    if (review) writeOnboardingSession({ reviewMode: true }, site);
+    else writeOnboardingSession({ reviewMode: false }, site);
     return this.#hrefForAlias(CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS);
   }
 
   #dismissWelcome(): void {
     this._dismissedWelcome = true;
-    writeOnboardingSession({ dismissedWelcome: true });
+    writeOnboardingSession({ dismissedWelcome: true }, this._snapshot?.selectedSiteRootKey);
   }
 
-  #welcomeCandidate(): boolean {
+  #readinessReport() {
     const snap = this._snapshot;
-    if (!snap || snap.loading) return false;
-    const report = evaluateStudioReadiness({
+    if (!snap || snap.loading) return undefined;
+    return evaluateStudioReadiness({
       websitesFailed: snap.websitesFailed,
       culturesFailed: snap.culturesFailed,
       profilesFailed: snap.profilesFailed,
@@ -232,13 +233,20 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
       assignedProfile: snap.assignedProfile,
       knowledgeSourceCount: this._knowledgeCount ?? 0,
       knowledgeFailed: this._knowledgeFailed,
+      // Overview uses bootstrap aiReady only as a coarse signal; Setup evaluates operational eligibility.
       aiConnectionReady: snap.aiReady,
       providersInstalledCount: snap.aiReady ? 1 : 0,
     });
-    return report.welcomeCandidate && !this._dismissedWelcome;
+  }
+
+  #welcomeCandidate(): boolean {
+    const report = this.#readinessReport();
+    return !!report?.welcomeCandidate && !this._dismissedWelcome && !report.reviewCandidate;
   }
 
   #hasIncompleteSetup(): boolean {
+    const report = this.#readinessReport();
+    if (report?.reviewCandidate && report.coreComplete) return false;
     return this.#setupActions().length > 0;
   }
 

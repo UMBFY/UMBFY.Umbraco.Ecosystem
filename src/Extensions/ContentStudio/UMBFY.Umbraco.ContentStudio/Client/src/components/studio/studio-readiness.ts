@@ -43,11 +43,16 @@ export type StudioReadinessCheck = {
 };
 
 export type StudioReadinessProgress = {
-  /** Completed required checks among those that are applicable (evaluable). */
+  /** Completed required checks among those that are evaluable. */
   completed: number;
-  /** Required checks that are applicable (not loading / unavailable / unauthorized). */
+  /** Required checks that are evaluable (ready / incomplete / blocked / optional). */
   applicable: number;
-  /** completed / applicable, or 0 when applicable is 0. Never a fake “score”. */
+  /**
+   * Required checks that are still Loading / Unavailable / Unauthorized —
+   * these prevent claiming setup completion even when evaluable checks are ready.
+   */
+  unresolved: number;
+  /** completed / applicable when unresolved === 0 and applicable > 0; otherwise 0. */
   ratio: number;
 };
 
@@ -55,10 +60,15 @@ export type StudioReadinessReport = {
   checks: StudioReadinessCheck[];
   progress: StudioReadinessProgress;
   cultureSelection: CultureSelectionState;
-  /** True when every required applicable check is ready (optional may remain open). */
+  /**
+   * True only when every required check is Ready.
+   * Unavailable / unauthorized / loading mandatory checks never yield true.
+   */
   coreComplete: boolean;
-  /** True when no website/profile/AI/knowledge required work remains incomplete/blocked. */
+  /** Fresh-install welcome candidate (presentation only). */
   welcomeCandidate: boolean;
+  /** Existing configured install — prefer Review Setup over Get Started. */
+  reviewCandidate: boolean;
 };
 
 export type StudioReadinessInput = {
@@ -89,16 +99,25 @@ export type StudioReadinessInput = {
   knowledgeExtractionFailed?: boolean;
   providersInstalledCount?: number | null;
   providersFailed?: boolean;
-  /** Enabled + installed connection covering the selected website (or global). */
+  /**
+   * Operational AI connection for the selected website (eligible + credential-ready).
+   * Must not be inferred from enabled/providerInstalled alone.
+   */
   aiConnectionReady?: boolean;
   keyRingFailed?: boolean;
   credentialOperationsAllowed?: boolean | null;
   consentFailed?: boolean;
+  /** Consent matched to the eligible connection + website (not another connection). */
   consentActive?: boolean | null;
   canManageConsent?: boolean;
   mappingsFailed?: boolean;
+  /** Confirmed write-eligible mapping count (suggestions do not count). */
   mappingsConfirmedCount?: number | null;
+  mappingsSuggestedCount?: number | null;
+  mappingsInvalidCount?: number | null;
   canManageMappings?: boolean;
+  /** Extracted inventory had failed/stale rows for the scoped site/culture. */
+  knowledgeExtractionHasFailures?: boolean;
 };
 
 const TITLE: Record<StudioReadinessCheckId, string> = {
@@ -120,17 +139,24 @@ function bodyFor(id: StudioReadinessCheckId, status: StudioReadinessStatus): str
   return `contentStudio_ready_${id.replace(/-/g, "_")}_${status}`;
 }
 
+function isUnresolvedStatus(status: StudioReadinessStatus): boolean {
+  return status === "loading" || status === "unavailable" || status === "unauthorized";
+}
+
 function progressOf(checks: readonly StudioReadinessCheck[]): StudioReadinessProgress {
   const required = checks.filter((c) => c.requirement === "required");
-  const applicable = required.filter(
-    (c) => c.status !== "loading" && c.status !== "unavailable" && c.status !== "unauthorized",
-  );
+  const unresolved = required.filter((c) => isUnresolvedStatus(c.status)).length;
+  const applicable = required.filter((c) => !isUnresolvedStatus(c.status));
   const completed = applicable.filter((c) => c.status === "ready").length;
   const applicableCount = applicable.length;
+  // Never report a full ratio while mandatory checks are unresolved.
+  const ratio =
+    unresolved > 0 || applicableCount === 0 ? 0 : completed / applicableCount;
   return {
     completed,
     applicable: applicableCount,
-    ratio: applicableCount === 0 ? 0 : completed / applicableCount,
+    unresolved,
+    ratio,
   };
 }
 
@@ -166,10 +192,11 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     }));
     return {
       checks: loadingChecks,
-      progress: { completed: 0, applicable: 0, ratio: 0 },
+      progress: { completed: 0, applicable: 0, unresolved: loadingChecks.filter((c) => c.requirement === "required").length, ratio: 0 },
       cultureSelection: "unresolved",
       coreComplete: false,
       welcomeCandidate: false,
+      reviewCandidate: false,
     };
   }
 
@@ -291,6 +318,7 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     let status: StudioReadinessStatus;
     if (input.profilesFailed || input.knowledgeExtractionFailed) status = "unavailable";
     else if (!input.assignedProfile || (input.knowledgeSourceCount ?? 0) === 0) status = "incomplete";
+    else if (input.knowledgeExtractionHasFailures) status = "optional";
     else if ((input.knowledgeExtractedCount ?? 0) === 0) status = "optional";
     else status = "ready";
     checks.push({
@@ -375,14 +403,14 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     });
   }
 
-  // 12. Semantic mappings (optional until objectives need write-eligible maps)
+  // 12. Semantic mappings (optional — suggestions never count as confirmed)
   {
     let status: StudioReadinessStatus;
     if (input.mappingsFailed) status = "unavailable";
     else if (input.canManageMappings === false && (input.mappingsConfirmedCount ?? 0) === 0)
       status = "unauthorized";
-    else if ((input.mappingsConfirmedCount ?? 0) === 0) status = "optional";
-    else status = "ready";
+    else if ((input.mappingsConfirmedCount ?? 0) > 0) status = "ready";
+    else status = "optional"; // missing / suggested-only / invalid-only
     checks.push({
       id: "semantic-mappings",
       requirement: "optional",
@@ -395,15 +423,9 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
   }
 
   const progress = progressOf(checks);
-  const requiredIncomplete = checks.some(
-    (c) =>
-      c.requirement === "required" &&
-      (c.status === "incomplete" || c.status === "blocked"),
-  );
-  const coreComplete =
-    progress.applicable > 0 &&
-    progress.completed === progress.applicable &&
-    !requiredIncomplete;
+  const required = checks.filter((c) => c.requirement === "required");
+  // Every mandatory check must be Ready — unresolved/incomplete/blocked never complete setup.
+  const coreComplete = required.length > 0 && required.every((c) => c.status === "ready");
 
   const welcomeCandidate =
     !input.selectedSiteRootKey &&
@@ -411,16 +433,25 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     !input.aiConnectionReady &&
     (input.knowledgeSourceCount == null || input.knowledgeSourceCount === 0);
 
+  const reviewCandidate =
+    !!input.selectedSiteRootKey &&
+    !!input.assignedProfile &&
+    (input.aiConnectionReady === true || (input.knowledgeSourceCount ?? 0) > 0);
+
   return {
     checks,
     progress,
     cultureSelection,
     coreComplete,
     welcomeCandidate,
+    reviewCandidate,
   };
 }
 
 export function formatReadinessProgress(progress: StudioReadinessProgress): string {
+  if (progress.unresolved > 0) {
+    return `${progress.completed} / ${progress.applicable + progress.unresolved} (${progress.unresolved} unavailable)`;
+  }
   if (progress.applicable === 0) return "0 / 0";
   return `${progress.completed} / ${progress.applicable}`;
 }
@@ -429,6 +460,8 @@ export function formatReadinessProgress(progress: StudioReadinessProgress): stri
 export const CONTENT_STUDIO_ONBOARDING_SESSION_KEY = "umbfy.contentStudio.onboarding.session";
 
 export type OnboardingSessionState = {
+  /** Website the presentation state applies to (never configuration completion). */
+  siteRootKey?: string;
   /** User dismissed the welcome card without starting. */
   dismissedWelcome?: boolean;
   /** Last wizard step id the user was on (resume hint). */
@@ -439,9 +472,14 @@ export type OnboardingSessionState = {
   reviewMode?: boolean;
 };
 
-export function readOnboardingSession(): OnboardingSessionState {
+function sessionStorageKey(siteRootKey?: string): string {
+  const site = (siteRootKey ?? "").trim().toLowerCase() || "none";
+  return `${CONTENT_STUDIO_ONBOARDING_SESSION_KEY}:${site}`;
+}
+
+export function readOnboardingSession(siteRootKey?: string): OnboardingSessionState {
   try {
-    const raw = globalThis.sessionStorage?.getItem(CONTENT_STUDIO_ONBOARDING_SESSION_KEY);
+    const raw = globalThis.sessionStorage?.getItem(sessionStorageKey(siteRootKey));
     if (!raw) return {};
     const parsed = JSON.parse(raw) as OnboardingSessionState;
     return parsed && typeof parsed === "object" ? parsed : {};
@@ -450,10 +488,14 @@ export function readOnboardingSession(): OnboardingSessionState {
   }
 }
 
-export function writeOnboardingSession(patch: Partial<OnboardingSessionState>): OnboardingSessionState {
-  const next = { ...readOnboardingSession(), ...patch };
+export function writeOnboardingSession(
+  patch: Partial<OnboardingSessionState>,
+  siteRootKey?: string,
+): OnboardingSessionState {
+  const site = siteRootKey ?? patch.siteRootKey;
+  const next = { ...readOnboardingSession(site), ...patch, siteRootKey: site };
   try {
-    globalThis.sessionStorage?.setItem(CONTENT_STUDIO_ONBOARDING_SESSION_KEY, JSON.stringify(next));
+    globalThis.sessionStorage?.setItem(sessionStorageKey(site), JSON.stringify(next));
   } catch {
     // Ignore private mode / SSR.
   }
@@ -474,4 +516,32 @@ export type OnboardingStepId = (typeof ONBOARDING_STEP_IDS)[number];
 
 export function isOnboardingStepId(value: string | undefined): value is OnboardingStepId {
   return !!value && (ONBOARDING_STEP_IDS as readonly string[]).includes(value);
+}
+
+/** Capture website/culture/generation before async onboarding mutations. */
+export type OnboardingMutationScope = {
+  siteRootKey: string;
+  culture: string;
+  generation: number;
+};
+
+export function captureOnboardingMutationScope(input: {
+  selectedSiteRootKey?: string;
+  selectedCulture?: string;
+  generation: number;
+}): OnboardingMutationScope {
+  return {
+    siteRootKey: (input.selectedSiteRootKey ?? "").trim(),
+    culture: (input.selectedCulture ?? "").trim(),
+    generation: input.generation,
+  };
+}
+
+/** True when the captured scope still matches the current Studio selection generation. */
+export function isOnboardingMutationScopeCurrent(
+  captured: OnboardingMutationScope,
+  current: { selectedSiteRootKey?: string; generation: number },
+): boolean {
+  const site = (current.selectedSiteRootKey ?? "").trim();
+  return captured.generation === current.generation && captured.siteRootKey === site;
 }

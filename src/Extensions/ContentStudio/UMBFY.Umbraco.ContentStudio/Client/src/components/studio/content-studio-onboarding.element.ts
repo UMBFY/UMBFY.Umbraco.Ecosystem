@@ -31,20 +31,39 @@ import {
 import {
   fetchAiConsents,
   fetchAiKeyRingHealth,
+  type AiConsentView,
   type AiKeyRingHealth,
 } from "../../api/content-studio-ai-connections.api.js";
 import { fetchAiProviders } from "../../api/content-studio-ai-providers.api.js";
 import { fetchKnowledgeInventory } from "../../api/content-studio-knowledge-extraction.api.js";
+import { fetchContentStudioSchema } from "../../api/content-studio-intelligence.api.js";
+import { fetchEffectiveMappings } from "../../api/content-studio-mappings.api.js";
 import {
+  ContentStudioRequestError,
   requestErrorKind,
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
 } from "../../api/content-studio-http.js";
 import { CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL } from "../../modals/business-profile-create.modal.token.js";
-import { DestinationRequestGate, resolveCultureSelectionState } from "./studio-destination.shared.js";
 import {
+  DestinationRequestGate,
+  filterKnowledgeSourcesForStudioScope,
+  resolveCultureSelectionState,
+  studioCultureFilterFromSelection,
+} from "./studio-destination.shared.js";
+import {
+  hasActiveConsentForConnectionSite,
+  isAiConnectionOperationallyReady,
+  pickEligibleConnection,
+  countWriteEligibleMappings,
+  countSuggestedMappings,
+  countInvalidMappings,
+} from "./studio-ai-eligibility.js";
+import {
+  captureOnboardingMutationScope,
   evaluateStudioReadiness,
   formatReadinessProgress,
+  isOnboardingMutationScopeCurrent,
   isOnboardingStepId,
   ONBOARDING_STEP_IDS,
   readOnboardingSession,
@@ -86,17 +105,13 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
 
   constructor() {
     super();
-    const session = readOnboardingSession();
-    if (isOnboardingStepId(session.lastStepId)) this._step = session.lastStepId;
-    if (session.skippedStepIds?.length) this._skipped = new Set(session.skippedStepIds);
-    this._reviewMode = !!session.reviewMode;
-
     this.consumeContext(CONTENT_STUDIO_STUDIO_CONTEXT, (ctx) => {
       if (!ctx) return;
       this.#studio = ctx;
       this.observe(ctx.snapshot, (snapshot) => {
         this._snapshot = snapshot;
         if (snapshot.loading) return;
+        this.#hydrateSession(snapshot.selectedSiteRootKey);
         const key = `${snapshot.generation}|${snapshot.selectedSiteRootKey ?? ""}|${snapshot.selectedCulture ?? ""}`;
         if (key === this.#loadKey) return;
         this.#loadKey = key;
@@ -104,6 +119,19 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         void this.#reload();
       });
     });
+  }
+
+  #hydrateSession(siteRootKey?: string): void {
+    const session = readOnboardingSession(siteRootKey);
+    if (isOnboardingStepId(session.lastStepId)) this._step = session.lastStepId;
+    this._skipped = new Set(session.skippedStepIds ?? []);
+    this._reviewMode = !!session.reviewMode;
+  }
+
+  /** Force readiness re-evaluation after config mutations (even when generation is unchanged). */
+  #forceReload(): void {
+    this.#loadKey = "";
+    void this.#reload();
   }
 
   disconnectedCallback(): void {
@@ -132,6 +160,7 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
       const site = snap.selectedSiteRootKey;
       const cultureState = resolveCultureSelectionState(snap);
 
+      let consentsForbidden = false;
       const [profiles, providers, keyRing, consents] = await Promise.all([
         snap.profilesFailed
           ? Promise.resolve([] as BusinessProfileView[])
@@ -140,7 +169,13 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
           .then((response) => response)
           .catch(() => null),
         fetchAiKeyRingHealth(getConfig, signal).catch(() => null),
-        fetchAiConsents(getConfig, undefined, signal).catch(() => null),
+        fetchAiConsents(getConfig, undefined, signal).catch((error) => {
+          if (error instanceof ContentStudioRequestError && error.status === 403) {
+            consentsForbidden = true;
+            return [] as AiConsentView[];
+          }
+          return null;
+        }),
       ]);
       if (!isCurrent() || studio.getGeneration() !== generation) return;
 
@@ -167,17 +202,25 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
       let knowledgeFailed = false;
       let knowledgeExtractedCount: number | null = null;
       let knowledgeExtractionFailed = false;
+      let knowledgeExtractionHasFailures = false;
+      const cultureFilter = studioCultureFilterFromSelection(cultureState, snap.selectedCulture);
       if (profile?.id && site && cultureState !== "unresolved") {
         try {
           const sources = await fetchKnowledgeSources(profile.id, getConfig, signal);
           if (!isCurrent() || studio.getGeneration() !== generation) return;
-          knowledgeSourceCount = sources.length;
+          // Shared profiles: only count sources applicable to the selected website/culture.
+          knowledgeSourceCount = filterKnowledgeSourcesForStudioScope(
+            sources,
+            site,
+            snap.selectedCulture,
+            cultureFilter,
+          ).length;
           try {
             const inventory = await fetchKnowledgeInventory(
               profile.id,
               {
                 skip: 0,
-                take: 1,
+                take: 25,
                 siteRootKey: site,
                 culture: cultureState === "invariant" ? null : snap.selectedCulture ?? null,
                 cultureScoped: true,
@@ -187,6 +230,10 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
             );
             if (!isCurrent() || studio.getGeneration() !== generation) return;
             knowledgeExtractedCount = inventory.total;
+            knowledgeExtractionHasFailures = (inventory.items ?? []).some((item) => {
+              const status = String(item.extractionStatus ?? "").toLowerCase();
+              return status === "failed" || status === "stale" || status === "error";
+            });
           } catch {
             knowledgeExtractionFailed = true;
           }
@@ -195,39 +242,83 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         }
       }
 
-      // Mappings stay optional in onboarding; confirmation happens in Settings (no silent promote).
-      const mappingsConfirmedCount = 0;
-      const mappingsFailed = false;
+      let mappingsConfirmedCount: number | null = null;
+      let mappingsSuggestedCount: number | null = null;
+      let mappingsInvalidCount: number | null = null;
+      let mappingsFailed = false;
+      let canManageMappings = true;
+      if (site && cultureState !== "unresolved") {
+        try {
+          const schema = await fetchContentStudioSchema(getConfig, signal);
+          if (!isCurrent() || studio.getGeneration() !== generation) return;
+          const typeKey = schema.documentTypes?.[0]?.key;
+          if (typeKey) {
+            const effective = await fetchEffectiveMappings(
+              getConfig,
+              typeKey,
+              site,
+              cultureState === "invariant" ? undefined : snap.selectedCulture,
+              signal,
+            );
+            if (!isCurrent() || studio.getGeneration() !== generation) return;
+            const maps = effective.mappings ?? [];
+            mappingsConfirmedCount = countWriteEligibleMappings(maps);
+            mappingsSuggestedCount = countSuggestedMappings(maps);
+            mappingsInvalidCount = countInvalidMappings(maps);
+          } else {
+            mappingsConfirmedCount = 0;
+            mappingsSuggestedCount = 0;
+            mappingsInvalidCount = 0;
+          }
+        } catch (error) {
+          if (error instanceof ContentStudioRequestError && error.status === 403) {
+            canManageMappings = false;
+            mappingsConfirmedCount = 0;
+          } else {
+            mappingsFailed = true;
+          }
+        }
+      }
 
-      const siteKey = site?.toLowerCase() ?? "";
       const connections = snap.aiConnections ?? [];
       const aiConnectionReady =
-        !snap.aiConnectionsFailed &&
-        connections.some(
-          (c) =>
-            c.enabled &&
-            c.providerInstalled &&
-            (c.siteScopeKey === "00000000-0000-0000-0000-000000000000" ||
-              c.siteScopeKey?.toLowerCase() === siteKey ||
-              !siteKey),
-        );
+        !snap.aiConnectionsFailed && isAiConnectionOperationallyReady(connections, site);
+      const eligible = pickEligibleConnection(connections, site);
+
+      let canManageConsent = !consentsForbidden;
+      let consentFailed = consents === null;
+      let consentRows: AiConsentView[] | null = consents;
+
+      // Re-probe consent for the eligible connection when permitted.
+      if (eligible && !snap.aiConnectionsFailed && canManageConsent) {
+        try {
+          consentRows = await fetchAiConsents(getConfig, eligible.id, signal);
+          if (!isCurrent() || studio.getGeneration() !== generation) return;
+          consentFailed = false;
+        } catch (error) {
+          if (error instanceof ContentStudioRequestError && error.status === 403) {
+            canManageConsent = false;
+            consentFailed = false;
+            consentRows = [];
+          } else {
+            consentFailed = true;
+            consentRows = null;
+          }
+        }
+      }
 
       const activeConsent =
-        consents == null
-          ? null
-          : consents.some(
-              (c) =>
-                c.active &&
-                !c.revoked &&
-                (!siteKey ||
-                  c.siteRootKey?.toLowerCase() === siteKey ||
-                  c.siteRootKey === "00000000-0000-0000-0000-000000000000"),
-            );
+        !canManageConsent
+          ? false
+          : consentRows == null || !eligible
+            ? consentRows == null
+              ? null
+              : false
+            : hasActiveConsentForConnectionSite(consentRows, eligible.id, site);
 
       const providersFailed = providers === null;
       const providersInstalledCount = providers?.providers?.length ?? null;
       const keyRingFailed = keyRing === null;
-      const consentFailed = consents === null;
 
       this._report = evaluateStudioReadiness({
         websitesFailed: snap.websitesFailed,
@@ -251,6 +342,7 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         knowledgeFailed,
         knowledgeExtractedCount,
         knowledgeExtractionFailed,
+        knowledgeExtractionHasFailures,
         providersInstalledCount,
         providersFailed,
         aiConnectionReady,
@@ -258,10 +350,12 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         credentialOperationsAllowed: keyRing?.credentialOperationsAllowed ?? null,
         consentFailed,
         consentActive: activeConsent,
-        canManageConsent: true,
+        canManageConsent,
         mappingsFailed,
         mappingsConfirmedCount,
-        canManageMappings: true,
+        mappingsSuggestedCount,
+        mappingsInvalidCount,
+        canManageMappings,
       });
 
       if (!isCurrent() || studio.getGeneration() !== generation) return;
@@ -285,7 +379,10 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
 
   #persistStep(step: OnboardingStepId): void {
     this._step = step;
-    writeOnboardingSession({ lastStepId: step, skippedStepIds: [...this._skipped], reviewMode: this._reviewMode });
+    writeOnboardingSession(
+      { lastStepId: step, skippedStepIds: [...this._skipped], reviewMode: this._reviewMode },
+      this._snapshot?.selectedSiteRootKey,
+    );
   }
 
   #stepIndex(): number {
@@ -302,7 +399,10 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
     const optional = this._step === "brand-identity" || this._step === "semantic-mappings" || this._step === "website-knowledge";
     if (!optional && this._step !== "website-knowledge") return;
     this._skipped = new Set(this._skipped).add(this._step);
-    writeOnboardingSession({ skippedStepIds: [...this._skipped] });
+    writeOnboardingSession(
+      { skippedStepIds: [...this._skipped] },
+      this._snapshot?.selectedSiteRootKey,
+    );
     this.#go(1);
   }
 
@@ -318,6 +418,13 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
 
   async #createProfile(): Promise<void> {
     if (!this._snapshot?.capabilities.canManageBusinessProfiles || this._busy) return;
+    const scope = captureOnboardingMutationScope({
+      selectedSiteRootKey: this._snapshot.selectedSiteRootKey,
+      selectedCulture: this._snapshot.selectedCulture,
+      generation: this.#generation,
+    });
+    if (!scope.siteRootKey) return;
+
     let displayName = "";
     try {
       const value = await umbOpenModal(this, CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL, { data: {} });
@@ -326,7 +433,22 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
       return;
     }
     if (!displayName) return;
+
+    // Abort if the user switched website/culture while the modal was open.
+    const snapAfterModal = this._snapshot;
+    if (
+      !snapAfterModal ||
+      !isOnboardingMutationScopeCurrent(scope, {
+        selectedSiteRootKey: snapAfterModal.selectedSiteRootKey,
+        generation: this.#studio?.getGeneration() ?? this.#generation,
+      })
+    ) {
+      this._error = "failed";
+      return;
+    }
+
     this._busy = true;
+    let createdId: string | undefined;
     try {
       const created = await createBusinessProfile(
         {
@@ -337,16 +459,36 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         },
         () => this.#authConfig(),
       );
-      if (this._snapshot.selectedSiteRootKey) {
-        await assignBusinessProfileSite(
-          created.id,
-          { siteRootKey: this._snapshot.selectedSiteRootKey },
-          () => this.#authConfig(),
-        );
+      createdId = created.id;
+
+      const snapAfterCreate = this._snapshot;
+      if (
+        !snapAfterCreate ||
+        !isOnboardingMutationScopeCurrent(scope, {
+          selectedSiteRootKey: snapAfterCreate.selectedSiteRootKey,
+          generation: this.#studio?.getGeneration() ?? this.#generation,
+        })
+      ) {
+        // Profile exists but must not be assigned to a different website — leave unassigned.
+        await this.#studio?.refresh();
+        this.#forceReload();
+        return;
       }
+
+      await assignBusinessProfileSite(
+        created.id,
+        { siteRootKey: scope.siteRootKey },
+        () => this.#authConfig(),
+      );
       await this.#studio?.refresh();
+      this.#forceReload();
     } catch (error) {
       this._error = requestErrorKind(error);
+      // Partial create: refresh so the orphan draft is visible in Business & Brand.
+      if (createdId) {
+        await this.#studio?.refresh();
+        this.#forceReload();
+      }
     } finally {
       this._busy = false;
     }
@@ -354,12 +496,28 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
 
   async #assignExisting(ev: Event): Promise<void> {
     const profileId = (ev.target as HTMLSelectElement).value;
-    const site = this._snapshot?.selectedSiteRootKey;
-    if (!profileId || !site || !this._snapshot?.capabilities.canManageBusinessProfiles || this._busy) return;
+    if (!profileId || !this._snapshot?.capabilities.canManageBusinessProfiles || this._busy) return;
+    const scope = captureOnboardingMutationScope({
+      selectedSiteRootKey: this._snapshot.selectedSiteRootKey,
+      selectedCulture: this._snapshot.selectedCulture,
+      generation: this.#generation,
+    });
+    if (!scope.siteRootKey) return;
     this._busy = true;
     try {
-      await assignBusinessProfileSite(profileId, { siteRootKey: site }, () => this.#authConfig());
+      const snapNow = this._snapshot;
+      if (
+        !snapNow ||
+        !isOnboardingMutationScopeCurrent(scope, {
+          selectedSiteRootKey: snapNow.selectedSiteRootKey,
+          generation: this.#studio?.getGeneration() ?? this.#generation,
+        })
+      ) {
+        return;
+      }
+      await assignBusinessProfileSite(profileId, { siteRootKey: scope.siteRootKey }, () => this.#authConfig());
       await this.#studio?.refresh();
+      this.#forceReload();
     } catch (error) {
       this._error = requestErrorKind(error);
     } finally {
