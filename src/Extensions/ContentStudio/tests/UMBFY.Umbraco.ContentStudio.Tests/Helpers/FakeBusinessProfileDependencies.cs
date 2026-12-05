@@ -28,6 +28,8 @@ internal sealed class FakeCultureCatalog : IBusinessCultureCatalog
     };
 
     public HashSet<string> DeniedCultures { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Per-user culture denials keyed by principal key.</summary>
+    public Dictionary<Guid, HashSet<string>> UserDeniedCultures { get; } = new();
     public bool AllowAllCulturesSentinel { get; set; } = true;
     public Dictionary<Guid, HashSet<string>> SiteCultures { get; } = [];
 
@@ -60,6 +62,12 @@ internal sealed class FakeCultureCatalog : IBusinessCultureCatalog
         }
 
         if (DeniedCultures.Contains(culture))
+        {
+            throw new BusinessProfileForbiddenException($"Language permission is required for culture '{culture}'.");
+        }
+
+        if (UserDeniedCultures.TryGetValue(user.Key, out HashSet<string>? denied)
+            && denied.Contains(culture))
         {
             throw new BusinessProfileForbiddenException($"Language permission is required for culture '{culture}'.");
         }

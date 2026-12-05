@@ -65,8 +65,15 @@ public sealed class ContentStudioProposalsController : ManagementApiControllerBa
         if (user is null)
             return Unauthorized();
 
-        ProposalView? proposal = await _proposals.GetAuthorizedAsync(id, user, cancellationToken).ConfigureAwait(false);
-        return proposal is null ? NotFound() : Ok(proposal);
+        try
+        {
+            ProposalView? proposal = await _proposals.GetAuthorizedAsync(id, user, cancellationToken).ConfigureAwait(false);
+            return proposal is null ? NotFound() : Ok(proposal);
+        }
+        catch (ProposalReadForbiddenException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+        }
     }
 
     [HttpPost("{id:guid}/items/{itemId:guid}/accept")]

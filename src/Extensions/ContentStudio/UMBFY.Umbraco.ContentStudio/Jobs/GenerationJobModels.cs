@@ -64,6 +64,15 @@ public sealed class GenerationJobSubmitRequest
     public string? Brief { get; set; }
     /// <summary>Bound estimate confirmation (not a credential). Required when <see cref="GenerationJobEstimate.RequiresConfirmation"/>.</summary>
     public string? ConfirmationBound { get; set; }
+
+    /// <summary>When true, resolve Active business profile context when assigned and consented (default false for legacy clients).</summary>
+    public bool IncludeBusinessContext { get; set; }
+
+    public string? GenerationObjective { get; set; }
+
+    public IReadOnlyList<Guid>? ExcludedKnowledgeSourceIds { get; set; }
+
+    public string? AudienceHint { get; set; }
 }
 
 public sealed class GenerationJobEstimate

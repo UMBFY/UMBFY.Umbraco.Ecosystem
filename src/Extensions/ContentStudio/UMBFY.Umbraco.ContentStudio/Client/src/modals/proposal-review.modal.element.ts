@@ -349,6 +349,13 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
               <p class="warn" role="alert">${this.localize.term("contentStudio_proposalStale")}</p>
             </uui-box>`
           : nothing}
+        ${proposal.promptTemplateVersion?.includes("generation-v2")
+          ? html`<uui-box>
+              <p class="notice" role="note">
+                ${this.localize.term("contentStudio_proposalBusinessContextReview")}
+              </p>
+            </uui-box>`
+          : nothing}
         ${this._message ? html`<p class="message" role="status">${this._message}</p>` : nothing}
         <uui-box>
           <p class="notice" role="note">${this.localize.term("contentStudio_applyDraftOnlyWarning")}</p>

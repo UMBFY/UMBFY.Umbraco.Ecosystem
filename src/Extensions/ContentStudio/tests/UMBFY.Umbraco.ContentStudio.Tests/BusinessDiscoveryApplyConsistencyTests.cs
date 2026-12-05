@@ -498,6 +498,9 @@ public sealed class BusinessDiscoveryApplyConsistencyTests
                 new GenerationJobService(
                     jobs,
                     access,
+                    new StubGenerationContentReaderForJobs(null),
+                    new NullContextIntelligenceAssembler(),
+                    guard,
                     new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions { Enabled = true })),
                 new AiTestContext().Store,
                 new AiTestContext().Consent,

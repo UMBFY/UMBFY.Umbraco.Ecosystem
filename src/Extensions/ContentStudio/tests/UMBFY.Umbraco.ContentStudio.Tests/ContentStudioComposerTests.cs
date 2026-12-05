@@ -11,6 +11,7 @@ using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Composers;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Persistence;
@@ -131,6 +132,7 @@ public sealed class ContentStudioComposerTests
         Assert.Single(services, d => d.ServiceType == typeof(IContentStudioDraftWriter));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationPlanBuilder));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationContextAssembler));
+        Assert.Single(services, d => d.ServiceType == typeof(IContextIntelligenceAssembler));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationContentReader));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationWorkspaceService));
         ServiceDescriptor executor = Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobExecutor));

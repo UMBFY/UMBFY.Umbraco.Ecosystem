@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Generation;
@@ -29,6 +30,7 @@ public sealed class ProposalApplyService : IProposalApplyService
     private readonly IContentStudioDraftWriter _draftWriter;
     private readonly IContentHealthAssessmentService _health;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
+    private readonly IBusinessAwareProposalAuthorization _businessAwareAuth;
     private readonly ILogger<ProposalApplyService> _logger;
 
     public ProposalApplyService(
@@ -42,7 +44,8 @@ public sealed class ProposalApplyService : IProposalApplyService
         IContentStudioDraftWriter draftWriter,
         IContentHealthAssessmentService health,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
-        ILogger<ProposalApplyService> logger)
+        ILogger<ProposalApplyService> logger,
+        IBusinessAwareProposalAuthorization? businessAwareAuth = null)
     {
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _applies = applies ?? throw new ArgumentNullException(nameof(applies));
@@ -54,6 +57,7 @@ public sealed class ProposalApplyService : IProposalApplyService
         _draftWriter = draftWriter ?? throw new ArgumentNullException(nameof(draftWriter));
         _health = health ?? throw new ArgumentNullException(nameof(health));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _businessAwareAuth = businessAwareAuth ?? new NullBusinessAwareProposalAuthorization();
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -528,6 +532,27 @@ public sealed class ProposalApplyService : IProposalApplyService
         }
 
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        string? biAuthFailure = await _businessAwareAuth
+            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (biAuthFailure is not null)
+        {
+            canApply = false;
+            blocking ??= BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure);
+        }
+
+        string? biStale = await _businessAwareAuth
+            .EvaluateBusinessContextStaleReasonAsync(proposal, job, cancellationToken)
+            .ConfigureAwait(false);
+        if (biStale is not null)
+        {
+            conflicts.Add(new ApplyConflictView
+            {
+                Code = "business-context-stale",
+                Message = "Business context changed since generation; regenerate and re-review.",
+            });
+        }
+
         if (canApply && _options.CurrentValue.RequireFourEyes)
         {
             Guid requester = job?.RequestedByPrincipalKey ?? Guid.Empty;
@@ -582,6 +607,7 @@ public sealed class ProposalApplyService : IProposalApplyService
             SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
             int mappingRevision = await ResolveMappingRevisionAsync(proposal, content, cancellationToken)
                 .ConfigureAwait(false);
+            // Schema fingerprint and mapping revision are independent fences.
             if (mappingRevision != proposal.MappingRevision)
             {
                 conflicts.Add(new ApplyConflictView
@@ -590,14 +616,14 @@ public sealed class ProposalApplyService : IProposalApplyService
                     Message = "Semantic mapping revision changed; regenerate and re-review.",
                 });
             }
-            else if (!string.IsNullOrWhiteSpace(proposal.SchemaFingerprint)
-                     && !string.Equals(proposal.SchemaFingerprint, snapshot.Fingerprint, StringComparison.Ordinal)
-                     && mappingRevision != proposal.MappingRevision)
+
+            if (!string.IsNullOrWhiteSpace(proposal.SchemaFingerprint)
+                && !string.Equals(proposal.SchemaFingerprint, snapshot.Fingerprint, StringComparison.Ordinal))
             {
                 conflicts.Add(new ApplyConflictView
                 {
                     Code = "schema-fingerprint-mismatch",
-                    Message = "Schema fingerprint changed with mapping drift.",
+                    Message = "Document schema fingerprint changed; regenerate and re-review.",
                 });
             }
 

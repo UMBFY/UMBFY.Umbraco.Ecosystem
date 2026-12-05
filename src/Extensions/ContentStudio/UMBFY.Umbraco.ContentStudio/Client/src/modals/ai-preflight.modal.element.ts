@@ -39,6 +39,18 @@ export class ContentStudioAiPreflightModalElement extends UmbModalBaseElement<
                 <dt>${this.localize.term("contentStudio_aiPreflightProperties")}</dt>
                 <dd>${data.propertyLabels.join(", ") || "—"}</dd>
               </div>
+              ${data.businessProfileName
+                ? html`<div class="fact">
+                    <dt>${this.localize.term("contentStudio_aiStudioBusinessProfile")}</dt>
+                    <dd>${data.businessProfileName}</dd>
+                  </div>`
+                : nothing}
+              ${data.generationObjective
+                ? html`<div class="fact">
+                    <dt>${this.localize.term("contentStudio_aiStudioOperation")}</dt>
+                    <dd>${data.generationObjective}</dd>
+                  </div>`
+                : nothing}
               <div class="fact">
                 <dt>${this.localize.term("contentStudio_aiPreflightHost")}</dt>
                 <dd>${data.connectionHost}</dd>

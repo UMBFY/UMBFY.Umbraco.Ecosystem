@@ -17,6 +17,8 @@ import { pollGenerationJobUntilTerminal } from "../api/job-polling.js";
 import {
   fetchGenerationPlanPreview,
   fetchGenerationReadiness,
+  postContextPreflight,
+  type ContextIntelligencePreflightView,
   type GenerationPlanPreviewItem,
   type GenerationPlanPreviewView,
   type GenerationReadinessView,
@@ -41,8 +43,12 @@ const BRIEF_MAX = 4000;
 const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
 
 const OPERATION_OPTIONS: { value: GenerationWorkspaceOperation; term: string }[] = [
-  { value: "improve", term: "contentStudio_aiStudioOpImprove" },
-  { value: "generate", term: "contentStudio_aiStudioOpGenerate" },
+  { value: "improve-existing", term: "contentStudio_aiStudioOpImprove" },
+  { value: "generate-new-text", term: "contentStudio_aiStudioOpGenerate" },
+  { value: "rewrite-brand-voice", term: "contentStudio_aiStudioOpBrandVoice" },
+  { value: "improve-seo-title", term: "contentStudio_aiStudioOpSeoTitle" },
+  { value: "improve-seo-description", term: "contentStudio_aiStudioOpSeoDescription" },
+  { value: "improve-headings", term: "contentStudio_aiStudioOpHeadings" },
   { value: "seo", term: "contentStudio_aiStudioOpSeo" },
   { value: "social", term: "contentStudio_aiStudioOpSocial" },
   { value: "health-remediate", term: "contentStudio_aiStudioOpHealth" },
@@ -64,7 +70,10 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
   @state() private _readiness?: GenerationReadinessView;
   @state() private _plan?: GenerationPlanPreviewView;
   @state() private _connections: AiConnectionView[] = [];
-  @state() private _operation: GenerationWorkspaceOperation = "improve";
+  @state() private _operation: GenerationWorkspaceOperation = "improve-existing";
+  @state() private _contextPreflight?: ContextIntelligencePreflightView;
+  @state() private _includeBusinessContext = false;
+  @state() private _excludedKnowledgeSourceIds: string[] = [];
   @state() private _selectedRoles: string[] = [];
   @state() private _connectionId = "";
   @state() private _modelId = "";
@@ -161,6 +170,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
 
       if (readiness.documentSaved) {
         await this.#loadPlan(abort.signal);
+        await this.#refreshBusinessContextAvailability(abort.signal);
       }
     } catch (error) {
       if (abort.signal.aborted) return;
@@ -193,12 +203,45 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
     }
   }
 
+  async #refreshBusinessContextAvailability(signal?: AbortSignal): Promise<void> {
+    if (!this.#unique || !this._connectionId) {
+      this._includeBusinessContext = false;
+      this._contextPreflight = undefined;
+      return;
+    }
+    try {
+      const preflight = await postContextPreflight(
+        () => this.#authConfig(),
+        {
+          siteRootKey: this._siteRootKey,
+          contentKey: this.#unique,
+          culture: this._culture || undefined,
+          providerConnectionId: this._connectionId,
+          generationObjective: this._operation,
+          includeBusinessContext: true,
+          requestedRoles: this._selectedRoles.length ? this._selectedRoles : undefined,
+          excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
+            ? this._excludedKnowledgeSourceIds
+            : undefined,
+        },
+        signal,
+      );
+      this._contextPreflight = preflight;
+      this._includeBusinessContext =
+        preflight.businessContextAvailable && !preflight.blockers?.length && preflight.consentIncludesBusinessKnowledge;
+    } catch {
+      this._contextPreflight = undefined;
+      this._includeBusinessContext = false;
+    }
+  }
+
   async #onOperationChange(event: Event): Promise<void> {
     const select = event.target as HTMLSelectElement;
     this._operation = select.value as GenerationWorkspaceOperation;
     this._selectedRoles = [];
     try {
       await this.#loadPlan();
+      await this.#refreshBusinessContextAvailability();
     } catch {
       this._error = "failed";
     }
@@ -216,6 +259,12 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
 
   #connection(): AiConnectionView | undefined {
     return this._connections.find((c) => c.id === this._connectionId);
+  }
+
+  #knowledgeSourcesForExclusion(): string[] {
+    const pool =
+      this._contextPreflight?.availableKnowledge ?? this._contextPreflight?.selectedKnowledge ?? [];
+    return [...new Set(pool.map((k) => k.sourceId).filter(Boolean))];
   }
 
   #truncatePreview(value: string, max = 160): string {
@@ -296,8 +345,37 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         brief: this._brief.trim() || undefined,
       };
 
-      const estimate = await estimateGenerationJob(() => this.#authConfig(), requestBase);
+      if (this._includeBusinessContext) {
+        this._contextPreflight = await postContextPreflight(() => this.#authConfig(), {
+          siteRootKey: this._siteRootKey,
+          contentKey: this.#unique,
+          culture: this._culture || undefined,
+          providerConnectionId: connection.id,
+          generationObjective: this._operation,
+          includeBusinessContext: true,
+          requestedRoles: selected.map((i) => i.role),
+          excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
+            ? this._excludedKnowledgeSourceIds
+            : undefined,
+        });
+      }
+
+      const estimate = await estimateGenerationJob(() => this.#authConfig(), {
+        ...requestBase,
+        includeBusinessContext: this._includeBusinessContext,
+        generationObjective: this._operation,
+        excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
+          ? this._excludedKnowledgeSourceIds
+          : undefined,
+      });
       const modalManager = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
+      const categories = [
+        this.localize.term("contentStudio_aiPreflightCategoryMapped"),
+        this.localize.term("contentStudio_aiPreflightCategoryBrief"),
+      ];
+      if (this._includeBusinessContext) {
+        categories.push(this.localize.term("contentStudio_aiPreflightCategoryBusinessKnowledge"));
+      }
       const modal = modalManager?.open(this, CONTENT_STUDIO_AI_PREFLIGHT_MODAL, {
         data: {
           documentName: this._documentName,
@@ -306,11 +384,10 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
           connectionHost: connection.endpointHost,
           connectionName: connection.displayName,
           modelId: this._modelId || connection.modelId,
-          dataCategories: [
-            this.localize.term("contentStudio_aiPreflightCategoryMapped"),
-            this.localize.term("contentStudio_aiPreflightCategoryBrief"),
-          ],
-          estimatedUsage: estimate.estimatedUsage,
+          businessProfileName: this._contextPreflight?.businessProfileDisplayName ?? undefined,
+          generationObjective: this._operation,
+          dataCategories: categories,
+          estimatedUsage: estimate.estimatedUsage + (this._contextPreflight?.estimatedTokens ?? 0),
           requiresConfirmation: estimate.requiresConfirmation,
         },
       });
@@ -322,6 +399,11 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
         idempotencyKey: createJobIdempotencyKey(),
         estimatedUsage: estimate.estimatedUsage,
         confirmationBound: estimate.requiresConfirmation ? estimate.confirmationBound : undefined,
+        includeBusinessContext: this._includeBusinessContext,
+        generationObjective: this._operation,
+        excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
+          ? this._excludedKnowledgeSourceIds
+          : undefined,
       });
       this._job = job;
       await this.#poll(job.id);
@@ -547,6 +629,59 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
           </uui-form-layout-item>
         </uui-box>
 
+        <uui-box headline=${this.localize.term("contentStudio_aiStudioBusinessContext")}>
+          <p class="props-hint">
+            ${this._includeBusinessContext
+              ? this.localize.term("contentStudio_aiStudioBusinessContextOn")
+              : this.localize.term("contentStudio_aiStudioBusinessContextOff")}
+          </p>
+          ${this._contextPreflight?.businessProfileDisplayName
+            ? html`<p>
+                <strong>${this.localize.term("contentStudio_aiStudioBusinessProfile")}:</strong>
+                ${this._contextPreflight.businessProfileDisplayName}
+                ${this._contextPreflight.businessProfileStatus
+                  ? html` (${this._contextPreflight.businessProfileStatus})`
+                  : nothing}
+              </p>`
+            : nothing}
+          ${this.#knowledgeSourcesForExclusion().length
+            ? html`<div>
+                <p><strong>${this.localize.term("contentStudio_aiStudioKnowledgeExclusions")}</strong></p>
+                ${this.#knowledgeSourcesForExclusion().map(
+                  (sourceId) => html`<uui-checkbox
+                    .checked=${this._excludedKnowledgeSourceIds.includes(sourceId)}
+                    @change=${(e: Event) => {
+                      const checked = (e.target as HTMLInputElement).checked;
+                      this._excludedKnowledgeSourceIds = checked
+                        ? [...new Set([...this._excludedKnowledgeSourceIds, sourceId])]
+                        : this._excludedKnowledgeSourceIds.filter((id) => id !== sourceId);
+                      void this.#refreshBusinessContextAvailability();
+                    }}
+                    >${sourceId}</uui-checkbox
+                  >`,
+                )}
+              </div>`
+            : nothing}
+          ${this._includeBusinessContext && this._contextPreflight
+            ? html`<p>
+                ${this.localize.term("contentStudio_aiStudioKnowledgeItems")}:
+                ${String(
+                  (this._contextPreflight.transmittedKnowledge ?? this._contextPreflight.selectedKnowledge).length,
+                )}
+                /
+                ${String(
+                  (this._contextPreflight.availableKnowledge ?? this._contextPreflight.selectedKnowledge).length,
+                )}
+              </p>`
+            : nothing}
+          ${(this._contextPreflight?.warnings ?? []).map((w) => html`<p class="unsupported">${w}</p>`)}
+          ${this._contextPreflight?.blockers?.length
+            ? html`<p class="unsupported" role="alert">
+                ${this.localize.term("contentStudio_aiStudioContextStale")}
+              </p>`
+            : nothing}
+        </uui-box>
+
         <uui-box headline=${this.localize.term("contentStudio_aiStudioProperties")}>
           ${this.#renderPropertyPicker()}
           ${(this._plan?.unsupported ?? []).length
@@ -573,6 +708,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
               @change=${(e: Event) => {
                 this._connectionId = (e.target as HTMLSelectElement).value;
                 this._modelId = this.#connection()?.modelId ?? "";
+                void this.#refreshBusinessContextAvailability();
               }}
             ></uui-select>
           </uui-form-layout-item>

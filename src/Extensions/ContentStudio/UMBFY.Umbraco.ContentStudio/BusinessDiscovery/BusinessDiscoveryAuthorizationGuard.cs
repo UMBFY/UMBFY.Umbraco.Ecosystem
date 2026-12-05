@@ -3,6 +3,8 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
+using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core.Models.Membership;
@@ -40,7 +42,166 @@ public sealed class BusinessDiscoveryAuthorizationGuard
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-  /// <summary>Returns a failure code, or null when execution may proceed.</summary>
+    /// <summary>
+    /// Read/review/apply authorization for the <em>current</em> viewer against transmitted BI context.
+    /// Does not require outbound provider consent or Update on the target document.
+    /// </summary>
+    public async Task<string?> ValidateContextIntelligenceProposalAccessAsync(
+        GenerationJobDto job,
+        ContextIntelligenceJobContext context,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(user);
+
+        try
+        {
+            return await ValidateContextIntelligenceIdentityAsync(
+                    job,
+                    context,
+                    user,
+                    requireUpdateOnTarget: false,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning(
+                "Context intelligence proposal authorization failed for job {JobId} ({Code}).",
+                job.Id,
+                BusinessDiscoveryFailureCodes.AuthorizationUnavailable);
+            return BusinessDiscoveryFailureCodes.AuthorizationUnavailable;
+        }
+    }
+
+    /// <summary>Returns a failure code, or null when business-aware generation may proceed (outbound path).</summary>
+    public async Task<string?> ValidateContextIntelligenceExecutionAsync(
+        GenerationJobDto job,
+        ContextIntelligenceJobContext context,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(user);
+
+        try
+        {
+            string? identityFailure = await ValidateContextIntelligenceIdentityAsync(
+                    job,
+                    context,
+                    user,
+                    requireUpdateOnTarget: true,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (identityFailure is not null)
+                return identityFailure;
+
+            bool includeBrief = !string.IsNullOrWhiteSpace(job.BriefText);
+            return await ValidateConsentCategoriesAsync(job, includeBusinessKnowledge: true, includeBrief, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            _logger.LogWarning(
+                "Context intelligence execution authorization failed for job {JobId} ({Code}).",
+                job.Id,
+                BusinessDiscoveryFailureCodes.AuthorizationUnavailable);
+            return BusinessDiscoveryFailureCodes.AuthorizationUnavailable;
+        }
+    }
+
+    private async Task<string?> ValidateContextIntelligenceIdentityAsync(
+        GenerationJobDto job,
+        ContextIntelligenceJobContext context,
+        IUser user,
+        bool requireUpdateOnTarget,
+        CancellationToken cancellationToken)
+    {
+        BusinessProfileDto? profile = await _profiles.GetProfileAsync(context.ProfileId, cancellationToken).ConfigureAwait(false);
+        if (profile is null)
+            return BusinessDiscoveryFailureCodes.ProfileMissing;
+        if (string.Equals(profile.Status, BusinessProfileStatus.Archived, StringComparison.Ordinal))
+            return BusinessDiscoveryFailureCodes.ProfileArchived;
+        if (!BusinessProfileStatus.IsEligibleForAiContext(profile.Status))
+            return BusinessDiscoveryFailureCodes.ProfileNotEligible;
+
+        BusinessSiteAssignmentDto? assignment =
+            await _profiles.GetAssignmentBySiteAsync(job.SiteRootKey, cancellationToken).ConfigureAwait(false);
+        if (assignment is null || assignment.ProfileId != context.ProfileId)
+            return BusinessDiscoveryFailureCodes.WebsiteUnassigned;
+
+        try
+        {
+            await _websiteRoots.EnsureWebsiteRootAsync(job.SiteRootKey, cancellationToken).ConfigureAwait(false);
+        }
+        catch (BusinessProfileValidationException)
+        {
+            return BusinessDiscoveryFailureCodes.WebsiteRootInvalid;
+        }
+
+        if (!await _access.CanBrowseAsync(user, job.SiteRootKey, cancellationToken).ConfigureAwait(false))
+            return BusinessDiscoveryFailureCodes.BrowseDenied;
+        if (requireUpdateOnTarget
+            && !await _access.CanUpdateAsync(user, job.ContentKey, cancellationToken).ConfigureAwait(false))
+        {
+            return BusinessDiscoveryFailureCodes.BrowseDenied;
+        }
+
+        string culture = ResolveGenerationCulture(job, context);
+        try
+        {
+            if (!string.Equals(culture, ContentStudioPersistenceConstants.AllCulturesSentinel, StringComparison.Ordinal))
+            {
+                await _cultures.NormalizeConfiguredCultureAsync(culture, cancellationToken).ConfigureAwait(false);
+            }
+
+            await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
+        }
+        catch (BusinessProfileServiceException)
+        {
+            return BusinessDiscoveryFailureCodes.CultureUnauthorized;
+        }
+
+        return await ValidateContextKnowledgeSourcesAsync(context, user, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string ResolveGenerationCulture(GenerationJobDto job, ContextIntelligenceJobContext context)
+    {
+        if (!string.IsNullOrWhiteSpace(context.Culture))
+            return context.Culture.Trim();
+        if (!string.IsNullOrWhiteSpace(job.Culture))
+            return job.Culture.Trim();
+        return ContentStudioPersistenceConstants.AllCulturesSentinel;
+    }
+
+    /// <summary>Validate BI guard at job enqueue when business context is requested.</summary>
+    public Task<string?> ValidateContextIntelligenceSubmitAsync(
+        GenerationJobSubmitRequest request,
+        ContextIntelligenceJobContext context,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(user);
+
+        var job = new GenerationJobDto
+        {
+            Id = Guid.Empty,
+            SiteRootKey = request.SiteRootKey,
+            ContentKey = request.ContentKey,
+            Culture = request.Culture?.Trim() ?? ContentStudioPersistenceConstants.AllCulturesSentinel,
+            ProviderConnectionId = request.ProviderConnectionId,
+            BriefText = request.Brief ?? string.Empty,
+            JobContextJson = ContextIntelligenceJobContextJson.Serialize(context),
+        };
+        return ValidateContextIntelligenceExecutionAsync(job, context, user, cancellationToken);
+    }
+
+    /// <summary>Returns a failure code, or null when execution may proceed.</summary>
     public async Task<string?> ValidateExecutionAsync(
         GenerationJobDto job,
         BusinessDiscoveryJobContext context,
@@ -63,7 +224,8 @@ public sealed class BusinessDiscoveryAuthorizationGuard
             if (sourcesFailure is not null)
                 return sourcesFailure;
 
-            return await ValidateConsentCategoriesAsync(job, cancellationToken).ConfigureAwait(false);
+            return await ValidateConsentCategoriesAsync(job, includeBusinessKnowledge: true, includeBrief: false, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -171,6 +333,50 @@ public sealed class BusinessDiscoveryAuthorizationGuard
         return null;
     }
 
+    private async Task<string?> ValidateContextKnowledgeSourcesAsync(
+        ContextIntelligenceJobContext context,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<KnowledgeSourceDto> all =
+            await _profiles.ListKnowledgeSourcesAsync(context.ProfileId, cancellationToken).ConfigureAwait(false);
+        var byId = all.ToDictionary(s => s.Id);
+        HashSet<Guid> excluded = context.ExcludedKnowledgeSourceIds.ToHashSet();
+        IReadOnlyList<Guid> sourceIds = context.AuthorizedKnowledgeSourceIds.Length > 0
+            ? context.AuthorizedKnowledgeSourceIds
+            : context.KnowledgeSourceIds.Concat(context.ManualKnowledgeSourceIds).Distinct().ToArray();
+        foreach (Guid sourceId in sourceIds)
+        {
+            if (excluded.Contains(sourceId))
+                return BusinessDiscoveryFailureCodes.SourceMissing;
+            if (!byId.TryGetValue(sourceId, out KnowledgeSourceDto? source))
+                return BusinessDiscoveryFailureCodes.SourceMissing;
+
+            if (!await _access.CanBrowseAsync(user, source.SiteRootKey, cancellationToken).ConfigureAwait(false))
+                return BusinessDiscoveryFailureCodes.BrowseDenied;
+
+            if (source.ContentKey != Guid.Empty)
+            {
+                try
+                {
+                    await _knowledgeContent.EnsureContentScopedToSiteAsync(
+                            user,
+                            source.ContentKey,
+                            source.SiteRootKey,
+                            source.Culture,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (BusinessProfileServiceException)
+                {
+                    return BusinessDiscoveryFailureCodes.SourceInaccessible;
+                }
+            }
+        }
+
+        return null;
+    }
+
     private async Task<string?> ValidateKnowledgeSourcesAsync(
         BusinessDiscoveryJobContext context,
         IUser user,
@@ -211,6 +417,8 @@ public sealed class BusinessDiscoveryAuthorizationGuard
 
     private async Task<string?> ValidateConsentCategoriesAsync(
         GenerationJobDto job,
+        bool includeBusinessKnowledge,
+        bool includeBrief,
         CancellationToken cancellationToken)
     {
         if (!await _consent.HasValidConsentAsync(job.ProviderConnectionId, job.SiteRootKey, cancellationToken)
@@ -232,8 +440,15 @@ public sealed class BusinessDiscoveryAuthorizationGuard
             return BusinessDiscoveryFailureCodes.ConsentRequired;
 
         IReadOnlyList<string> categories = ParseCategories(row.DataCategoriesJson);
-        if (!categories.Contains(AiConsentDataCategory.BusinessKnowledgeText, StringComparer.Ordinal))
+        if (!categories.Contains(AiConsentDataCategory.MappedTextFields, StringComparer.Ordinal))
             return BusinessDiscoveryFailureCodes.ConsentCategoryMissing;
+        if (includeBrief && !categories.Contains(AiConsentDataCategory.BriefText, StringComparer.Ordinal))
+            return BusinessDiscoveryFailureCodes.ConsentCategoryMissing;
+        if (includeBusinessKnowledge
+            && !categories.Contains(AiConsentDataCategory.BusinessKnowledgeText, StringComparer.Ordinal))
+        {
+            return BusinessDiscoveryFailureCodes.ConsentCategoryMissing;
+        }
 
         return null;
     }

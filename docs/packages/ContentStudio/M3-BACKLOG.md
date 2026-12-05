@@ -430,7 +430,7 @@ per package** — not a single large provider integration. MA-001 independent (O
   - **B / M3.9.2:** Native BI workspace UI + onboarding.
   - **C / M3.9.3:** Deterministic website knowledge extraction.
   - **D / M3.9.4:** AI-assisted discovery + human review.
-  - **E / M3.9.5:** Approved context builder + generation integration.
+  - **E / M3.9.5:** Approved context builder + generation integration (**shipped** `0.3.20`).
   - **F / M3.9.6:** Live OpenAI pilot evidence.
 - **Out of scope (all M3.9):** Operational ChatGPT login; new AI providers; vector DB; unapproved crawling; autonomous
   publish; full Block Grid generation; Shared promotion until a second consumer exists.

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
@@ -19,6 +20,7 @@ public sealed class ProposalService : IProposalService
     private readonly IGenerationContentReader _contentReader;
     private readonly ISchemaDiscoveryService _schema;
     private readonly ISemanticMappingService _mappings;
+    private readonly IBusinessAwareProposalAuthorization _businessAwareAuth;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
 
     public ProposalService(
@@ -28,7 +30,8 @@ public sealed class ProposalService : IProposalService
         IGenerationContentReader contentReader,
         ISchemaDiscoveryService schema,
         ISemanticMappingService mappings,
-        IOptionsMonitor<ContentStudioAiJobsOptions> options)
+        IOptionsMonitor<ContentStudioAiJobsOptions> options,
+        IBusinessAwareProposalAuthorization? businessAwareAuth = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
@@ -36,6 +39,7 @@ public sealed class ProposalService : IProposalService
         _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
         _schema = schema ?? throw new ArgumentNullException(nameof(schema));
         _mappings = mappings ?? throw new ArgumentNullException(nameof(mappings));
+        _businessAwareAuth = businessAwareAuth ?? new NullBusinessAwareProposalAuthorization();
         _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
@@ -48,11 +52,19 @@ public sealed class ProposalService : IProposalService
         if (!await CanViewAsync(user, proposal, cancellationToken).ConfigureAwait(false))
             return null;
 
-        proposal = await DetectAndMarkStaleIfNeededAsync(proposal, cancellationToken).ConfigureAwait(false)
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        string? biAuthFailure = await _businessAwareAuth
+            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (biAuthFailure is not null)
+        {
+            throw new ProposalReadForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure));
+        }
+
+        proposal = await DetectAndMarkStaleIfNeededAsync(proposal, job, cancellationToken).ConfigureAwait(false)
             ?? proposal;
 
         IReadOnlyList<ProposalItemDto> items = await _store.ListItemsAsync(id, cancellationToken).ConfigureAwait(false);
-        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
         return ToView(proposal, items, job, canDecide: await CanDecideAsync(user, proposal, job, cancellationToken).ConfigureAwait(false));
     }
 
@@ -95,6 +107,13 @@ public sealed class ProposalService : IProposalService
         foreach (ProposalDto proposal in result.Items)
         {
             if (!await CanViewAsync(user, proposal, cancellationToken).ConfigureAwait(false))
+                continue;
+
+            GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+            string? biAuthFailure = await _businessAwareAuth
+                .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
+                .ConfigureAwait(false);
+            if (biAuthFailure is not null)
                 continue;
 
             IReadOnlyList<ProposalItemDto> items =
@@ -280,10 +299,16 @@ public sealed class ProposalService : IProposalService
         if (!await CanViewAsync(user, proposal, cancellationToken).ConfigureAwait(false))
             return null;
 
-        proposal = await DetectAndMarkStaleIfNeededAsync(proposal, cancellationToken).ConfigureAwait(false)
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        string? biAuthFailure = await _businessAwareAuth
+            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (biAuthFailure is not null)
+            throw new ProposalReadForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure));
+
+        proposal = await DetectAndMarkStaleIfNeededAsync(proposal, job, cancellationToken).ConfigureAwait(false)
             ?? proposal;
         IReadOnlyList<ProposalItemDto> items = await _store.ListItemsAsync(proposalId, cancellationToken).ConfigureAwait(false);
-        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
         return ToView(proposal, items, job, canDecide: await CanDecideAsync(user, proposal, job, cancellationToken).ConfigureAwait(false));
     }
 
@@ -343,7 +368,14 @@ public sealed class ProposalService : IProposalService
         if (proposal is null || !await CanViewAsync(user, proposal, cancellationToken).ConfigureAwait(false))
             throw new ProposalNotFoundException();
 
-        proposal = await DetectAndMarkStaleIfNeededAsync(proposal, cancellationToken).ConfigureAwait(false)
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        string? biAuthFailure = await _businessAwareAuth
+            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (biAuthFailure is not null)
+            throw new ProposalReadForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure));
+
+        proposal = await DetectAndMarkStaleIfNeededAsync(proposal, job, cancellationToken).ConfigureAwait(false)
             ?? proposal;
 
         if (proposal.State == ProposalStates.Stale && !allowStale)
@@ -353,7 +385,6 @@ public sealed class ProposalService : IProposalService
         if (proposal.Revision != expectedRevision)
             throw new ProposalConcurrencyException("The proposal was updated by another reviewer. Reload and try again.");
 
-        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
         if (!await CanDecideAsync(user, proposal, job, cancellationToken).ConfigureAwait(false))
             throw new ProposalDecisionForbiddenException("You do not have permission to record decisions on this proposal.");
 
@@ -402,12 +433,13 @@ public sealed class ProposalService : IProposalService
 
     private async Task<ProposalDto?> DetectAndMarkStaleIfNeededAsync(
         ProposalDto proposal,
+        GenerationJobDto? job,
         CancellationToken cancellationToken)
     {
         if (!ProposalStates.IsReviewable(proposal.State))
             return proposal;
 
-        string? reason = await EvaluateStaleReasonAsync(proposal, cancellationToken).ConfigureAwait(false);
+        string? reason = await EvaluateStaleReasonAsync(proposal, job, cancellationToken).ConfigureAwait(false);
         if (reason is null)
             return proposal;
 
@@ -431,8 +463,17 @@ public sealed class ProposalService : IProposalService
         return await _store.GetAsync(proposal.Id, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string?> EvaluateStaleReasonAsync(ProposalDto proposal, CancellationToken cancellationToken)
+    private async Task<string?> EvaluateStaleReasonAsync(
+        ProposalDto proposal,
+        GenerationJobDto? job,
+        CancellationToken cancellationToken)
     {
+        string? biStale = await _businessAwareAuth
+            .EvaluateBusinessContextStaleReasonAsync(proposal, job, cancellationToken)
+            .ConfigureAwait(false);
+        if (biStale is not null)
+            return biStale;
+
         GenerationContentSnapshot? content = await _contentReader
             .GetAsync(proposal.ContentKey, NullIfEmpty(proposal.Culture), cancellationToken)
             .ConfigureAwait(false);
@@ -446,14 +487,11 @@ public sealed class ProposalService : IProposalService
         }
 
         Discovery.Models.SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        // Schema and mapping fences are independent — either change can invalidate.
         if (!string.IsNullOrWhiteSpace(proposal.SchemaFingerprint)
             && !string.Equals(proposal.SchemaFingerprint, snapshot.Fingerprint, StringComparison.Ordinal))
         {
-            // Fingerprint alone is a cheap signal; confirm mapping revision still matches before marking stale.
-            int currentMappingRevision = await ResolveMappingRevisionAsync(proposal, content, cancellationToken)
-                .ConfigureAwait(false);
-            if (currentMappingRevision != proposal.MappingRevision)
-                return "schema-or-mapping-changed";
+            return "schema-fingerprint-mismatch";
         }
 
         int mappingRevision = await ResolveMappingRevisionAsync(proposal, content, cancellationToken).ConfigureAwait(false);

@@ -12,7 +12,7 @@ public static class GenerationJsonSchemaBuilder
     /// Derives a strict JSON Schema for structured generation: one string property per plan item (keyed by role),
     /// <c>additionalProperties: false</c>, and length bounds from the plan.
     /// </summary>
-    public static string Build(GenerationPlan plan)
+    public static string Build(GenerationPlan plan, bool businessAware = false)
     {
         ArgumentNullException.ThrowIfNull(plan);
         if (plan.Items.Count == 0)
@@ -30,6 +30,16 @@ public static class GenerationJsonSchemaBuilder
                 ["maxLength"] = max,
             };
             required.Add(item.Role);
+        }
+
+        if (businessAware)
+        {
+            properties["evidenceItemIds"] = new JsonObject
+            {
+                ["type"] = "array",
+                ["items"] = new JsonObject { ["type"] = "string", ["format"] = "uuid" },
+                ["maxItems"] = 32,
+            };
         }
 
         var schema = new JsonObject
