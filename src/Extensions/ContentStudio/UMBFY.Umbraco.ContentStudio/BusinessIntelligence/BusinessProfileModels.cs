@@ -159,6 +159,8 @@ public sealed class BusinessProfileCapabilitiesView
     public bool CanManageBusinessProfiles { get; init; }
     public bool CanManageBrandGuidelines { get; init; }
     public bool CanManageKnowledgeSources { get; init; }
+    public bool CanRunBusinessDiscovery { get; init; }
+    public bool CanReviewBusinessSuggestions { get; init; }
 }
 
 public sealed class BusinessProfileCreateRequest

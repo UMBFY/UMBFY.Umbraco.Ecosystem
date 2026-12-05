@@ -50,8 +50,12 @@ import {
   type BiKnowledgeNotifyDetail,
 } from "./content-studio-bi-knowledge.element.js";
 import "./content-studio-bi-knowledge.element.js";
+import {
+  type BiDiscoveryNotifyDetail,
+} from "./discovery/content-studio-bi-discovery.element.js";
+import "./discovery/content-studio-bi-discovery.element.js";
 
-type TabId = "overview" | "business" | "brand" | "knowledge";
+type TabId = "overview" | "business" | "brand" | "knowledge" | "discovery";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -92,6 +96,8 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
   @state() private _canManage = false;
   @state() private _canManageBrand = false;
   @state() private _canManageKnowledge = false;
+  @state() private _canRunDiscovery = false;
+  @state() private _canReviewDiscovery = false;
   @state() private _assignSiteKey = "";
   @state() private _languages: ContentStudioLanguage[] = [];
   @state() private _cultureCode = "";
@@ -166,10 +172,14 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
       this._canManage = !!caps.canManageBusinessProfiles;
       this._canManageBrand = !!caps.canManageBrandGuidelines;
       this._canManageKnowledge = !!caps.canManageKnowledgeSources;
+      this._canRunDiscovery = !!caps.canRunBusinessDiscovery;
+      this._canReviewDiscovery = !!caps.canReviewBusinessSuggestions;
     } catch {
       this._canManage = false;
       this._canManageBrand = false;
       this._canManageKnowledge = false;
+      this._canRunDiscovery = false;
+      this._canReviewDiscovery = false;
     }
   }
 
@@ -980,6 +990,31 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
     this._tab = tab;
   }
 
+  #onDiscoveryNotify(e: Event): void {
+    const detail = (e as CustomEvent<BiDiscoveryNotifyDetail>).detail;
+    if (!detail) return;
+    this._validationMessage = undefined;
+    this._message = undefined;
+    switch (detail.kind) {
+      case "message":
+        this._message = detail.text;
+        break;
+      case "validation":
+        this._validationMessage = detail.text;
+        break;
+      case "forbidden":
+        void this.#loadCapabilities();
+        this._message = detail.text ?? this.localize.term("contentStudio_biDiscoveryForbidden");
+        break;
+      case "conflict":
+        this._conflict = true;
+        break;
+      case "failed":
+        this._message = detail.text ?? this.localize.term("contentStudio_biFailed");
+        break;
+    }
+  }
+
   #onKnowledgeNotify(e: Event): void {
     const detail = (e as CustomEvent<BiKnowledgeNotifyDetail>).detail;
     if (!detail) return;
@@ -1033,6 +1068,9 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         ${this.#tabButton("business", "contentStudio_biTabBusiness")}
         ${this.#tabButton("brand", "contentStudio_biTabBrand")}
         ${this.#tabButton("knowledge", "contentStudio_biTabKnowledge")}
+        ${this._profile && (this._canRunDiscovery || this._canReviewDiscovery)
+          ? this.#tabButton("discovery", "contentStudio_biTabDiscovery")
+          : nothing}
       </uui-tab-group>
 
       ${this.#renderStatusBanner()} ${this.#renderBody()}
@@ -1160,9 +1198,35 @@ export class ContentStudioBusinessIntelligenceElement extends UmbLitElement {
         return this.#renderBusiness();
       case "brand":
         return this.#renderBrand();
+      case "knowledge":
+        return this.#renderKnowledgeTab();
+      case "discovery":
+        return this.#renderDiscoveryTab();
       default:
         return this.#renderKnowledgeTab();
     }
+  }
+
+  #discoveryCulture(): string {
+    return this._culturePreviewCode.trim() || this._cultureCode.trim() || this._languages[0]?.isoCode || "";
+  }
+
+  #renderDiscoveryTab() {
+    if (!this._profile) return nothing;
+    const siteRootKey = this._profile.assignments[0]?.siteRootKey ?? "";
+    return html`<umbfy-content-studio-bi-discovery
+      .profileId=${this._profile.id}
+      .profileRevision=${this._profile.revision}
+      .siteRootKey=${siteRootKey}
+      .culture=${this.#discoveryCulture()}
+      .canRun=${this._canRunDiscovery}
+      .canReview=${this._canReviewDiscovery}
+      .readonly=${this.#readonly}
+      .active=${this._tab === "discovery"}
+      .assignments=${this._profile.assignments}
+      .languages=${this._languages}
+      @umbfy-bi-discovery-notify=${(e: Event) => this.#onDiscoveryNotify(e)}
+    ></umbfy-content-studio-bi-discovery>`;
   }
 
   #renderKnowledgeTab() {
