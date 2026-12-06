@@ -190,6 +190,19 @@ export function studioCultureFilterFromSelection(
   return { kind: "culture", culture };
 }
 
+/**
+ * Maps Studio culture selection to list API cultureScoped query params
+ * (empty culture omitted; cultureScoped alone ⇒ invariant/blank-only).
+ */
+export function studioCultureListQuery(
+  filter: StudioCultureFilter,
+): { culture?: string; cultureScoped?: boolean } {
+  if (filter.kind === "invariant") return { cultureScoped: true };
+  if (filter.kind === "culture") return { culture: filter.culture, cultureScoped: true };
+  // unscoped: omit; unresolved callers should not fetch.
+  return {};
+}
+
 function cultureMatchesStudioFilter(
   sourceCulture: string | null | undefined,
   filter: StudioCultureFilter,

@@ -61,22 +61,22 @@ test.describe("Content Studio M3.10.2 dedicated destinations", () => {
     await shot(page, "06-settings");
 
     await page.goto(`${STUDIO_SECTION_PATH}/view/ai-workspace`);
-    await expect(page.locator('[data-testid="cs-interim-ai-workspace"]').first()).toBeVisible({
+    await expect(page.locator('[data-testid="cs-ai-workspace"]').first()).toBeVisible({
       timeout: 60_000,
     });
-    await shot(page, "07-interim-ai-workspace");
+    await shot(page, "07-ai-workspace");
 
     await page.goto(`${STUDIO_SECTION_PATH}/view/proposals`);
-    await expect(page.locator('[data-testid="cs-interim-proposals"]').first()).toBeVisible({
+    await expect(page.locator('[data-testid="cs-proposals-workspace"]').first()).toBeVisible({
       timeout: 60_000,
     });
-    await shot(page, "08-interim-proposals");
+    await shot(page, "08-proposals-workspace");
 
     await page.goto(`${STUDIO_SECTION_PATH}/view/activity`);
-    await expect(page.locator('[data-testid="cs-interim-activity"]').first()).toBeVisible({
+    await expect(page.locator('[data-testid="cs-activity-workspace"]').first()).toBeVisible({
       timeout: 60_000,
     });
-    await shot(page, "09-interim-activity");
+    await shot(page, "09-activity-workspace");
 
     // Website / culture switching must settle without stale hangs.
     await openStudioSection(page, "content-explorer");

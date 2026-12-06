@@ -133,7 +133,11 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
                 .GetEffectiveAsync(content.ContentTypeKey, siteRootKey, NullIfEmpty(culture), cancellationToken)
                 .ConfigureAwait(false);
             hasMappings = effective.Mappings.Any(m => m.IsWriteEligible);
-            mappingRevision = effective.Mappings.Count == 0 ? 0 : effective.Mappings.Max(m => m.Revision);
+            mappingRevision = EffectiveMappingFingerprint.ComputeRevision(
+                content.ContentTypeKey,
+                siteRootKey,
+                NullIfEmpty(culture),
+                effective.Mappings);
             if (!hasMappings)
                 issues.Add(Issue("mappings-missing", "No write-eligible semantic mappings for this document type.", "settings-mappings"));
         }
@@ -193,7 +197,11 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
         SemanticEffectiveMappingsResponse effective = await _mappings
             .GetEffectiveAsync(content.ContentTypeKey, request.SiteRootKey, NullIfEmpty(request.Culture), cancellationToken)
             .ConfigureAwait(false);
-        int mappingRevision = effective.Mappings.Count == 0 ? 0 : effective.Mappings.Max(m => m.Revision);
+        int mappingRevision = EffectiveMappingFingerprint.ComputeRevision(
+            content.ContentTypeKey,
+            request.SiteRootKey,
+            NullIfEmpty(request.Culture),
+            effective.Mappings);
 
         IReadOnlyList<string> roles = request.RequestedRoles is { Count: > 0 }
             ? request.RequestedRoles
@@ -263,7 +271,11 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
                 SemanticEffectiveMappingsResponse effective = await _mappings
                     .GetEffectiveAsync(content.ContentTypeKey, request.SiteRootKey, NullIfEmpty(request.Culture), cancellationToken)
                     .ConfigureAwait(false);
-                int mappingRevision = effective.Mappings.Count == 0 ? 0 : effective.Mappings.Max(m => m.Revision);
+                int mappingRevision = EffectiveMappingFingerprint.ComputeRevision(
+                    content.ContentTypeKey,
+                    request.SiteRootKey,
+                    NullIfEmpty(request.Culture),
+                    effective.Mappings);
                 IReadOnlyList<string> roles = request.RequestedRoles is { Count: > 0 }
                     ? request.RequestedRoles
                     : GenerationSupportedRoles.TextRoles;

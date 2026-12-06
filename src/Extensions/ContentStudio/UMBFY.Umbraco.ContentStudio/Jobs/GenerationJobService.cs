@@ -94,11 +94,33 @@ public sealed class GenerationJobService : IGenerationJobService
         IReadOnlyList<string> roles = NormalizeRoles(request.RequestedRoles);
         string promptVersion = GenerationPromptTemplates.Version;
         string jobContextJson = string.Empty;
+
+        // Authoritative content identity at submit — reject stale client fences when content is readable.
+        GenerationContentSnapshot? liveContent = await _contentReader
+            .GetAsync(request.ContentKey, NullIfEmpty(request.Culture), cancellationToken)
+            .ConfigureAwait(false);
+        string contentVersionId = request.ContentVersionId?.Trim() ?? string.Empty;
+        DateTime? contentUpdateUtc = request.ContentUpdateUtc;
+        if (liveContent is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(contentVersionId)
+                && !string.Equals(contentVersionId, liveContent.ContentVersionId, StringComparison.Ordinal))
+            {
+                throw new GenerationJobValidationException(
+                    "Content changed since the generation plan was prepared. Refresh the plan and confirm again.");
+            }
+
+            contentVersionId = liveContent.ContentVersionId ?? string.Empty;
+            contentUpdateUtc = liveContent.UpdateUtc ?? contentUpdateUtc;
+        }
+        else if (request.IncludeBusinessContext)
+        {
+            throw new GenerationJobValidationException("Save the document before requesting business context.");
+        }
+
         if (request.IncludeBusinessContext)
         {
-            GenerationContentSnapshot? content = await _contentReader
-                .GetAsync(request.ContentKey, NullIfEmpty(request.Culture), cancellationToken)
-                .ConfigureAwait(false)
+            GenerationContentSnapshot content = liveContent
                 ?? throw new GenerationJobValidationException("Save the document before requesting business context.");
 
             string objective = GenerationObjectives.Normalize(request.GenerationObjective);
@@ -168,8 +190,8 @@ public sealed class GenerationJobService : IGenerationJobService
             PromptTemplateVersion = promptVersion,
             JobContextJson = jobContextJson,
             BriefText = NormalizeBrief(request.Brief),
-            ContentVersionId = request.ContentVersionId?.Trim() ?? string.Empty,
-            ContentUpdateUtc = request.ContentUpdateUtc,
+            ContentVersionId = contentVersionId,
+            ContentUpdateUtc = contentUpdateUtc,
             SchemaFingerprint = request.SchemaFingerprint?.Trim() ?? string.Empty,
             MappingRevision = request.MappingRevision,
             IdempotencyKey = idempotencyKey,
@@ -200,7 +222,134 @@ public sealed class GenerationJobService : IGenerationJobService
         };
 
         GenerationJobCreateResult result = await _store.CreateAsync(job, audit, cancellationToken).ConfigureAwait(false);
+        if (!result.Created)
+        {
+            await AuthorizeIdempotentJobReplayAsync(result.Job, request, user, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         return ToView(result.Job);
+    }
+
+    /// <summary>
+    /// Idempotent CreateAsync hits must not disclose another principal's job or bypass current permissions.
+    /// Same-principal retries with matching full generation request identity are re-authorized and returned.
+    /// </summary>
+    private async Task AuthorizeIdempotentJobReplayAsync(
+        GenerationJobDto existing,
+        GenerationJobSubmitRequest request,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        // Different owner → hide existence (no job id / proposal id / metadata disclosure).
+        if (existing.RequestedByPrincipalKey != user.Key)
+            throw new GenerationJobNotFoundException();
+
+        if (!RequestIdentityMatchesPersistedJob(existing, request))
+        {
+            throw new GenerationJobValidationException(
+                "The idempotency key is already associated with a different generation request.");
+        }
+
+        // Re-check current Browse/Update against the persisted job target (permission may have been revoked).
+        var persistedIdentity = new GenerationJobSubmitRequest
+        {
+            SiteRootKey = existing.SiteRootKey,
+            ContentKey = existing.ContentKey,
+            Culture = string.IsNullOrEmpty(existing.Culture) ? null : existing.Culture,
+            ProviderConnectionId = existing.ProviderConnectionId == Guid.Empty
+                ? request.ProviderConnectionId
+                : existing.ProviderConnectionId,
+            ScopeKind = existing.ScopeKind,
+            JobType = existing.JobType,
+        };
+        await EnsureCanCreateAsync(user, persistedIdentity, cancellationToken).ConfigureAwait(false);
+
+        if (!await CanViewAsync(user, existing, cancellationToken).ConfigureAwait(false))
+            throw new GenerationJobNotFoundException();
+    }
+
+    /// <summary>
+    /// Compares the inbound submit request to the persisted job's generation identity.
+    /// Includes website/content/culture/operation plus provider, model, segment, roles, brief and BI settings.
+    /// </summary>
+    internal static bool RequestIdentityMatchesPersistedJob(
+        GenerationJobDto existing,
+        GenerationJobSubmitRequest request)
+    {
+        string requestCulture = request.Culture?.Trim() ?? ContentStudioPersistenceConstants.AllCulturesSentinel;
+        string requestSegment = request.Segment?.Trim() ?? string.Empty;
+        string requestScope = string.IsNullOrWhiteSpace(request.ScopeKind) ? "Improve" : request.ScopeKind.Trim();
+        string requestJobType = string.IsNullOrWhiteSpace(request.JobType) ? "generate-fields" : request.JobType.Trim();
+        string requestProviderId = request.ProviderId?.Trim() ?? string.Empty;
+        string requestModelId = request.ModelId?.Trim() ?? string.Empty;
+        string requestBrief = NormalizeBrief(request.Brief);
+        IReadOnlyList<string> requestRoles = NormalizeRoles(request.RequestedRoles);
+        IReadOnlyList<string> existingRoles = ParseRoles(existing.RequestedRolesJson);
+
+        if (existing.SiteRootKey != request.SiteRootKey
+            || existing.ContentKey != request.ContentKey
+            || !string.Equals(existing.Culture, requestCulture, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(existing.Segment, requestSegment, StringComparison.Ordinal)
+            || !string.Equals(existing.ScopeKind, requestScope, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(existing.JobType, requestJobType, StringComparison.OrdinalIgnoreCase)
+            || existing.ProviderConnectionId != request.ProviderConnectionId
+            || !string.Equals(existing.ProviderId, requestProviderId, StringComparison.Ordinal)
+            || !string.Equals(existing.ModelId, requestModelId, StringComparison.Ordinal)
+            || !string.Equals(existing.BriefText, requestBrief, StringComparison.Ordinal)
+            || !RolesEqual(existingRoles, requestRoles))
+        {
+            return false;
+        }
+
+        ContextIntelligenceJobContext? existingContext =
+            ContextIntelligenceJobContextJson.Deserialize(existing.JobContextJson);
+        bool existingIncludesBusiness = existingContext?.IncludeBusinessContext == true;
+        if (existingIncludesBusiness != request.IncludeBusinessContext)
+            return false;
+
+        if (!request.IncludeBusinessContext)
+            return true;
+
+        // Business-context jobs freeze objective / exclusions / audience into jobContextJson.
+        string requestObjective = GenerationObjectives.Normalize(request.GenerationObjective);
+        string existingObjective = GenerationObjectives.Normalize(existingContext?.GenerationObjective);
+        if (!string.Equals(existingObjective, requestObjective, StringComparison.Ordinal))
+            return false;
+
+        string? requestAudience = string.IsNullOrWhiteSpace(request.AudienceHint)
+            ? null
+            : request.AudienceHint.Trim();
+        string? existingAudience = string.IsNullOrWhiteSpace(existingContext?.AudienceHint)
+            ? null
+            : existingContext!.AudienceHint!.Trim();
+        if (!string.Equals(existingAudience, requestAudience, StringComparison.Ordinal))
+            return false;
+
+        Guid[] requestExcluded = (request.ExcludedKnowledgeSourceIds ?? [])
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .OrderBy(id => id)
+            .ToArray();
+        Guid[] existingExcluded = (existingContext?.ExcludedKnowledgeSourceIds ?? [])
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .OrderBy(id => id)
+            .ToArray();
+        return requestExcluded.SequenceEqual(existingExcluded);
+    }
+
+    private static bool RolesEqual(IReadOnlyList<string> left, IReadOnlyList<string> right)
+    {
+        if (left.Count != right.Count)
+            return false;
+        for (int i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i], right[i], StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+
+        return true;
     }
 
     public async Task<GenerationJobView?> GetAuthorizedAsync(
@@ -226,7 +375,9 @@ public sealed class GenerationJobService : IGenerationJobService
         string? state,
         int skip,
         int take,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? culture = null,
+        bool? cultureScoped = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         EnsureEnabled();
@@ -247,6 +398,10 @@ public sealed class GenerationJobService : IGenerationJobService
             return new GenerationJobListView { Items = [], Total = 0, Skip = skip, Take = take };
         }
 
+        // cultureScoped=true alone (culture omitted) means invariant/blank-only — mirrors knowledge/proposals.
+        bool scoped = cultureScoped == true
+            || (cultureScoped is null && culture is not null);
+
         // Scope history to the caller unless they browsed a specific site/document they can access.
         var query = new GenerationJobListQuery
         {
@@ -254,22 +409,30 @@ public sealed class GenerationJobService : IGenerationJobService
             ContentKey = contentKey,
             RequestedByPrincipalKey = siteRootKey is null && contentKey is null ? user.Key : null,
             State = state,
+            Culture = culture,
+            CultureScoped = scoped,
             Skip = skip,
             Take = take,
         };
 
         GenerationJobListResult result = await _store.ListAsync(query, cancellationToken).ConfigureAwait(false);
         List<GenerationJobView> views = [];
+        int dropped = 0;
         foreach (GenerationJobDto job in result.Items)
         {
             if (await CanViewAsync(user, job, cancellationToken).ConfigureAwait(false))
                 views.Add(ToView(job));
+            else
+                dropped++;
         }
+
+        // Adjust total when this page dropped unauthorized rows so UI pagination is not inflated.
+        int total = Math.Max(views.Count, result.Total - dropped);
 
         return new GenerationJobListView
         {
             Items = views,
-            Total = result.Total,
+            Total = total,
             Skip = skip,
             Take = take,
         };
@@ -451,10 +614,18 @@ public sealed class GenerationJobService : IGenerationJobService
             principalKey.ToString("N"),
             request.ContentKey.ToString("N"),
             request.SiteRootKey.ToString("N"),
+            request.Culture ?? string.Empty,
             estimatedTokens.ToString(),
             string.Join(',', NormalizeRoles(request.RequestedRoles)),
             request.ProviderConnectionId.ToString("N"),
-            request.IncludeBusinessContext.ToString());
+            request.ProviderId ?? string.Empty,
+            request.ModelId ?? string.Empty,
+            request.ContentVersionId ?? string.Empty,
+            request.SchemaFingerprint ?? string.Empty,
+            request.MappingRevision.ToString(),
+            request.IncludeBusinessContext.ToString(),
+            request.GenerationObjective ?? string.Empty,
+            string.Join(',', (request.ExcludedKnowledgeSourceIds ?? []).OrderBy(id => id)));
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }

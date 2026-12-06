@@ -86,32 +86,60 @@ export async function openProposalReview(page: Page): Promise<void> {
 }
 
 export async function acceptVisibleProposalItems(page: Page): Promise<void> {
-  const acceptRadios = page.locator(
-    "umbfy-content-studio-proposal-review-modal uui-radio[value='accept'], umbfy-content-studio-proposal-review-modal input[type='radio']",
-  );
-  const radioCount = await acceptRadios.count();
-  for (let i = 0; i < Math.min(radioCount, 5); i++) {
-    await acceptRadios.nth(i).click().catch(() => undefined);
+  const modal = page.locator("umbfy-content-studio-proposal-review-modal").first();
+  await expect(modal).toBeVisible({ timeout: 60_000 });
+
+  const acceptAll = modal.getByRole("button", { name: /accept all/i }).first();
+  if (await acceptAll.isVisible().catch(() => false)) {
+    await acceptAll.click();
+  } else {
+    const acceptRadios = modal.locator("uui-radio[value='accept'], input[type='radio'][value='accept']");
+    const radioCount = await acceptRadios.count();
+    for (let i = 0; i < Math.min(radioCount, 5); i++) {
+      await acceptRadios.nth(i).click({ force: true }).catch(() => undefined);
+    }
   }
-  const acceptButtons = page.getByRole("button", { name: /^accept$/i });
-  const count = await acceptButtons.count();
-  for (let i = 0; i < Math.min(count, 5); i++) {
-    await acceptButtons.nth(i).click().catch(() => undefined);
-  }
-  const acceptAll = page.getByRole("button", { name: /accept all/i });
-  if (await acceptAll.count()) {
-    await acceptAll.first().click().catch(() => undefined);
-  }
+
+  const apply = modal.getByRole("button", { name: /apply to draft/i }).first();
+  await expect(apply).toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(
+      async () => {
+        const disabled = await apply.getAttribute("disabled");
+        const aria = await apply.getAttribute("aria-disabled");
+        return disabled === null && aria !== "true";
+      },
+      { timeout: 90_000 },
+    )
+    .toBe(true);
 }
 
 export async function applyToDraft(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /apply to draft|apply/i }).first().click();
+  const modal = page.locator("umbfy-content-studio-proposal-review-modal").first();
+  await expect(modal).toBeVisible({ timeout: 60_000 });
+  const apply = modal.getByRole("button", { name: /apply to draft/i }).first();
+  await expect
+    .poll(
+      async () => {
+        const disabled = await apply.getAttribute("disabled");
+        const aria = await apply.getAttribute("aria-disabled");
+        return disabled === null && aria !== "true";
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(true);
+  await apply.click();
+
   const confirm = page.locator("umbfy-content-studio-apply-confirm-modal").first();
-  if (await confirm.isVisible().catch(() => false)) {
-    await confirm.getByRole("button", { name: /confirm|apply/i }).first().click();
-  }
-  await expect(page.getByText(/draft|applied|not publish|bookkeeping/i).first()).toBeVisible({
-    timeout: 60_000,
+  await expect(confirm).toBeVisible({ timeout: 60_000 });
+  await confirm.getByRole("button", { name: /apply to draft|confirm|apply/i }).first().click();
+
+  // Do not match the static "Draft only" warning — wait for the post-apply success/status message.
+  await expect(
+    modal.getByText(/Draft updated|bookkeeping incomplete|Apply failed|conflict/i).first(),
+  ).toBeVisible({ timeout: 90_000 });
+  await expect(modal.getByText(/Draft updated|bookkeeping incomplete/i).first()).toBeVisible({
+    timeout: 10_000,
   });
 }
 
@@ -138,10 +166,22 @@ export async function nativeEditSummary(page: Page, documentKey: string, value: 
 }
 
 export async function revertLastApply(page: Page): Promise<void> {
-  const revert = page.getByRole("button", { name: /revert/i }).first();
-  await expect(revert).toBeVisible({ timeout: 60_000 });
+  const modal = page.locator("umbfy-content-studio-proposal-review-modal").first();
+  await expect(modal).toBeVisible({ timeout: 60_000 });
+  const revert = modal.getByRole("button", { name: /revert/i }).first();
+  await expect
+    .poll(
+      async () => {
+        if (!(await revert.isVisible().catch(() => false))) return false;
+        const disabled = await revert.getAttribute("disabled");
+        const aria = await revert.getAttribute("aria-disabled");
+        return disabled === null && aria !== "true";
+      },
+      { timeout: 90_000 },
+    )
+    .toBe(true);
   await revert.click();
-  await expect(page.getByText(/reverted|partial|conflict|already/i).first()).toBeVisible({
+  await expect(modal.getByText(/reverted|partial|conflict|already/i).first()).toBeVisible({
     timeout: 60_000,
   });
 }

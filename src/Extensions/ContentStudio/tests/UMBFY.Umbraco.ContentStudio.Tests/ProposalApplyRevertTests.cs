@@ -193,6 +193,194 @@ public sealed class ProposalApplyRevertTests
     }
 
     [Fact]
+    public async Task Apply_IdempotentReplay_DifferentPrincipal_DoesNotDiscloseOutcome()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            "foreign-key",
+            harness.Reviewer);
+
+        var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110002") };
+        ApplyNotFoundException ex = await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision,
+                "foreign-key",
+                other));
+
+        Assert.DoesNotContain(first.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(first.ApplyId.ToString(), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_IdempotentReplay_PermissionRevoked_ThrowsForbidden()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            "revoke-key",
+            harness.Reviewer);
+
+        harness.Access.DeniedUpdate.Add(ContentKey);
+        await Assert.ThrowsAsync<ApplyForbiddenException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision,
+                "revoke-key",
+                harness.Reviewer));
+
+        Assert.Equal(first.ApplyId, first.ApplyId);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_ScopeReplay_AuthorizedForeignPrincipal_ConflictsWithoutOutcome()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+
+        // Same Browse scope as reviewer — authorized to learn a foreign apply claimed the revision.
+        var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110003") };
+        ApplyConflictException ex = await Assert.ThrowsAsync<ApplyConflictException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision,
+                null,
+                other));
+
+        Assert.Contains("another principal", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(first.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_ScopeReplay_UnauthorizedForeignPrincipal_ReturnsNotFound()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+
+        var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110005") };
+        harness.Access.UserDeniedSites[other.Key] = [ContentKey, SiteRoot];
+
+        ApplyNotFoundException ex = await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision,
+                null,
+                other));
+
+        Assert.DoesNotContain(first.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("another principal", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_SameKeyDifferentRequestIdentity_RejectsConflict()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            "shared-apply-key",
+            harness.Reviewer);
+
+        // Same key, different expected revision → conflicting request identity.
+        ApplyConflictException ex = await Assert.ThrowsAsync<ApplyConflictException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision + 1,
+                "shared-apply-key",
+                harness.Reviewer));
+
+        Assert.Contains("idempotency key", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(first.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Revert_IdempotentReplay_DifferentPrincipal_DoesNotDiscloseOutcome()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        harness.ContentReader.Values["pageTitle"] = "New heading";
+        harness.ContentReader.ContentVersionId = "v2";
+        harness.DraftWriter.NextVersionId = "v3";
+
+        ApplyOutcomeView reverted = await harness.Revert.RevertAsync(applied.ApplyId, "revert-key", harness.Reviewer);
+        var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110004") };
+
+        ApplyNotFoundException ex = await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Revert.RevertAsync(applied.ApplyId, "revert-key", other));
+
+        Assert.DoesNotContain(reverted.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(2, harness.DraftWriter.Calls.Count);
+    }
+
+    [Fact]
+    public async Task Revert_ScopeReplay_UnauthorizedForeignPrincipal_ReturnsNotFound()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        harness.ContentReader.Values["pageTitle"] = "New heading";
+        harness.ContentReader.ContentVersionId = "v2";
+        harness.DraftWriter.NextVersionId = "v3";
+
+        ApplyOutcomeView reverted = await harness.Revert.RevertAsync(applied.ApplyId, null, harness.Reviewer);
+        var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110006") };
+        harness.Access.UserDeniedSites[other.Key] = [ContentKey, SiteRoot];
+
+        ApplyNotFoundException ex = await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Revert.RevertAsync(applied.ApplyId, null, other));
+
+        Assert.DoesNotContain(reverted.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("another principal", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(2, harness.DraftWriter.Calls.Count);
+    }
+
+    [Fact]
+    public async Task Revert_PermissionRevoked_BlocksReplay()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        harness.ContentReader.Values["pageTitle"] = "New heading";
+        harness.ContentReader.ContentVersionId = "v2";
+        harness.DraftWriter.NextVersionId = "v3";
+
+        ApplyOutcomeView reverted = await harness.Revert.RevertAsync(applied.ApplyId, "revert-revoke", harness.Reviewer);
+        harness.Access.DeniedUpdate.Add(ContentKey);
+
+        await Assert.ThrowsAsync<ApplyForbiddenException>(() =>
+            harness.Revert.RevertAsync(applied.ApplyId, "revert-revoke", harness.Reviewer));
+
+        Assert.False(reverted.IdempotentReplay);
+        Assert.Equal(2, harness.DraftWriter.Calls.Count);
+    }
+
+    [Fact]
     public async Task Apply_ConcurrentSecondClaim_ReturnsExistingOrConflictsWithoutSecondSave()
     {
         Harness harness = await CreateReadyHarnessAsync();
@@ -555,7 +743,7 @@ public sealed class ProposalApplyRevertTests
                 PromptTemplateVersion = GenerationPromptTemplates.Version,
                 ContentVersionId = "v1",
                 SchemaFingerprint = "fp-1",
-                MappingRevision = 1,
+                MappingRevision = 0, // replaced with effective fingerprint below
                 IdempotencyKey = Guid.NewGuid().ToString("N"),
                 CorrelationId = Guid.NewGuid(),
                 CreatedUtc = DateTime.UtcNow,
@@ -564,6 +752,9 @@ public sealed class ProposalApplyRevertTests
                 ProposalId = proposalId,
                 LeaseOwner = string.Empty,
             };
+            Mappings = new StubMappings(mappingRevision);
+            int effectiveMappingRevision = Mappings.EffectiveRevision(ContentTypeKey, SiteRoot, "en");
+            job.MappingRevision = effectiveMappingRevision;
             Jobs.SeedRunning(job);
 
             AcceptedItem = new ProposalItemDto
@@ -634,7 +825,7 @@ public sealed class ProposalApplyRevertTests
                 Culture = "en",
                 ContentVersionId = "v1",
                 SchemaFingerprint = "fp-1",
-                MappingRevision = 1,
+                MappingRevision = effectiveMappingRevision,
                 PromptTemplateVersion = GenerationPromptTemplates.Version,
                 ProviderId = "fake",
                 ModelId = "fake-model",
@@ -651,7 +842,6 @@ public sealed class ProposalApplyRevertTests
                 AppliedValueRetentionDays = 180,
             });
 
-            Mappings = new StubMappings(mappingRevision);
             Decisions = new ProposalService(
                 Proposals,
                 Jobs,
@@ -824,7 +1014,43 @@ public sealed class ProposalApplyRevertTests
 
     private sealed class StubMappings(int revision) : ISemanticMappingService
     {
+        private static readonly Guid StableMappingId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+        private static readonly Guid StablePropertyTypeKey = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+
         public int Revision { get; set; } = revision;
+
+        public IReadOnlyList<SemanticMappingView> BuildMappings(
+            Guid contentTypeKey,
+            Guid siteRootKey,
+            string? culture) =>
+        [
+            new SemanticMappingView
+            {
+                Id = StableMappingId,
+                SiteRootKey = siteRootKey,
+                ScopeKind = "Site",
+                ContentTypeKey = contentTypeKey,
+                ContentTypeAlias = "home",
+                Culture = culture ?? string.Empty,
+                Role = SemanticRole.PageHeading,
+                Disposition = "Mapped",
+                PropertyTypeKey = StablePropertyTypeKey,
+                PropertyAlias = "pageTitle",
+                Source = "Explicit",
+                BindingFingerprint = "bind-1",
+                Status = "Valid",
+                Revision = Revision,
+                Confidence = "explicit",
+                IsWriteEligible = true,
+            },
+        ];
+
+        public int EffectiveRevision(Guid contentTypeKey, Guid siteRootKey, string? culture) =>
+            EffectiveMappingFingerprint.ComputeRevision(
+                contentTypeKey,
+                siteRootKey,
+                culture,
+                BuildMappings(contentTypeKey, siteRootKey, culture));
 
         public Task<SemanticEffectiveMappingsResponse> GetEffectiveAsync(
             Guid contentTypeKey,
@@ -838,27 +1064,7 @@ public sealed class ProposalApplyRevertTests
                 ContentTypeAlias = "home",
                 Culture = culture,
                 DriftCount = 0,
-                Mappings =
-                [
-                    new SemanticMappingView
-                    {
-                        Id = Guid.NewGuid(),
-                        SiteRootKey = siteRootKey,
-                        ScopeKind = "Site",
-                        ContentTypeKey = contentTypeKey,
-                        ContentTypeAlias = "home",
-                        Culture = culture ?? string.Empty,
-                        Role = SemanticRole.PageHeading,
-                        Disposition = "Mapped",
-                        PropertyAlias = "pageTitle",
-                        Source = "Explicit",
-                        BindingFingerprint = "bind-1",
-                        Status = "Valid",
-                        Revision = Revision,
-                        Confidence = "explicit",
-                        IsWriteEligible = true,
-                    },
-                ],
+                Mappings = BuildMappings(contentTypeKey, siteRootKey, culture),
             });
 
         public Task<IReadOnlyList<SemanticSuggestionView>> GetSuggestionsAsync(Guid contentTypeKey, CancellationToken cancellationToken = default) =>

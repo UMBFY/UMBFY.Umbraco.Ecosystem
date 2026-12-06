@@ -62,6 +62,34 @@ describe("content-studio-jobs.api", () => {
     expect(JSON.stringify(one)).not.toMatch(/sk-|prompt|credential/i);
   });
 
+  it("sends cultureScoped for invariant culture filter without dropping scope", async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      expect(String(url)).toContain("cultureScoped=true");
+      expect(String(url)).not.toContain("culture=");
+      return new Response(JSON.stringify({ items: [], total: 0, skip: 0, take: 20 }), { status: 200 });
+    });
+    await fetchGenerationJobs(
+      async () => ({ token: async () => "t" }),
+      { siteRootKey: job.siteRootKey, culture: "", cultureScoped: true },
+      undefined,
+      fetchImpl as unknown as typeof fetch,
+    );
+  });
+
+  it("sends culture and cultureScoped together for a selected culture", async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      expect(String(url)).toContain("culture=en-US");
+      expect(String(url)).toContain("cultureScoped=true");
+      return new Response(JSON.stringify({ items: [], total: 0, skip: 0, take: 20 }), { status: 200 });
+    });
+    await fetchGenerationJobs(
+      async () => ({ token: async () => "t" }),
+      { culture: "en-US", cultureScoped: true },
+      undefined,
+      fetchImpl as unknown as typeof fetch,
+    );
+  });
+
   it("estimates, submits and cancels with POST", async () => {
     const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
       expect(init?.method).toBe("POST");

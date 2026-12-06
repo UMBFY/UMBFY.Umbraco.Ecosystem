@@ -41,6 +41,8 @@ public sealed class ContentStudioProposalsController : ManagementApiControllerBa
         [FromQuery] Guid? siteRootKey = null,
         [FromQuery] Guid? contentKey = null,
         [FromQuery] string? state = null,
+        [FromQuery] string? culture = null,
+        [FromQuery] bool? cultureScoped = null,
         [FromQuery] int skip = 0,
         [FromQuery] int take = 20,
         CancellationToken cancellationToken = default)
@@ -50,7 +52,7 @@ public sealed class ContentStudioProposalsController : ManagementApiControllerBa
             return Unauthorized();
 
         ProposalListView list = await _proposals
-            .ListAuthorizedAsync(user, siteRootKey, contentKey, state, skip, take, cancellationToken)
+            .ListAuthorizedAsync(user, siteRootKey, contentKey, state, skip, take, cancellationToken, culture, cultureScoped)
             .ConfigureAwait(false);
         return Ok(list);
     }

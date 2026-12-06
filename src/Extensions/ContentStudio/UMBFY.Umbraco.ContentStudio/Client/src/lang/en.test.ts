@@ -52,6 +52,9 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("components/studio/content-studio-settings-workspace.element.ts"),
       ...termsUsedIn("components/studio/content-studio-content-explorer.element.ts"),
       ...termsUsedIn("components/studio/content-studio-health-workspace.element.ts"),
+      ...termsUsedIn("components/studio/content-studio-proposals-workspace.element.ts"),
+      ...termsUsedIn("components/studio/content-studio-proposals-workspace.helpers.ts"),
+      ...termsUsedIn("components/studio/content-studio-activity-workspace.element.ts"),
     ];
     expect(used.length).toBeGreaterThan(0);
     for (const key of used) {

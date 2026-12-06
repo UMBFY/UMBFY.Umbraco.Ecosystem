@@ -42,6 +42,9 @@ public sealed class GenerationPlanBuilder : IGenerationPlanBuilder
         ArgumentNullException.ThrowIfNull(requestedRoles);
 
         SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
+        // Always stamp live schema/mapping fences onto the plan. Callers may pass expected
+        // fingerprint/revision for comparison at submit/execute — never overwrite live reality.
+        string liveSchemaFingerprint = snapshot.Fingerprint?.Trim() ?? string.Empty;
         ContentTypeProfile? type = snapshot.DocumentTypes
             .Concat(snapshot.ElementTypes)
             .FirstOrDefault(t => t.Key == content.ContentTypeKey)
@@ -62,12 +65,21 @@ public sealed class GenerationPlanBuilder : IGenerationPlanBuilder
                 });
             }
 
-            return EmptyPlan(content, schemaFingerprint, mappingRevision, culture, unsupported);
+            return EmptyPlan(content, liveSchemaFingerprint, mappingRevision: 0, culture, unsupported);
         }
 
         SemanticEffectiveMappingsResponse effective = await _mappings
             .GetEffectiveAsync(type.Key, siteRootKey, culture, cancellationToken)
             .ConfigureAwait(false);
+        // Effective set fingerprint (not Max(revision)) so independent lower-revision edits drift the fence.
+        int liveMappingRevision = EffectiveMappingFingerprint.ComputeRevision(
+            type.Key,
+            siteRootKey,
+            culture,
+            effective.Mappings);
+        // Preserve unused parameters for API compatibility (expected fences validated by callers).
+        _ = schemaFingerprint;
+        _ = mappingRevision;
 
         IReadOnlyList<string> roles = requestedRoles.Count > 0
             ? requestedRoles
@@ -156,10 +168,8 @@ public sealed class GenerationPlanBuilder : IGenerationPlanBuilder
             Culture = culture?.Trim() ?? string.Empty,
             ContentVersionId = content.ContentVersionId,
             ContentUpdateUtc = content.UpdateUtc,
-            SchemaFingerprint = string.IsNullOrWhiteSpace(schemaFingerprint)
-                ? snapshot.Fingerprint
-                : schemaFingerprint.Trim(),
-            MappingRevision = mappingRevision,
+            SchemaFingerprint = liveSchemaFingerprint,
+            MappingRevision = liveMappingRevision,
             Items = items,
             Unsupported = unsupported,
         };

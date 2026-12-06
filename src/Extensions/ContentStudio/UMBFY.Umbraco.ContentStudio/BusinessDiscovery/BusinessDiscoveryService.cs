@@ -245,7 +245,10 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
         int skip,
         int take,
         IUser user,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? siteRootKey = null,
+        string? culture = null,
+        bool? cultureScoped = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         if (!await CanReviewAsync(profileId, user, cancellationToken).ConfigureAwait(false))
@@ -261,11 +264,30 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
 
         take = Math.Clamp(take <= 0 ? 20 : take, 1, 100);
         skip = Math.Max(0, skip);
+
+        if (siteRootKey is Guid site && site != Guid.Empty
+            && !await _access.CanBrowseAsync(user, site, cancellationToken).ConfigureAwait(false))
+        {
+            return new BusinessDiscoveryProposalListView
+            {
+                Items = [],
+                Total = 0,
+                Skip = skip,
+                Take = take,
+            };
+        }
+
+        bool scopedCulture = cultureScoped == true
+            || (cultureScoped is null && culture is not null);
+
         BusinessDiscoveryProposalListResult result = await _discovery.ListByProfileAsync(
                 new BusinessDiscoveryProposalListQuery
                 {
                     ProfileId = profileId,
                     State = string.IsNullOrWhiteSpace(state) ? null : state.Trim(),
+                    SiteRootKey = siteRootKey is Guid scoped && scoped != Guid.Empty ? scoped : null,
+                    Culture = culture,
+                    CultureScoped = scopedCulture,
                     Skip = skip,
                     Take = take,
                 },
@@ -275,6 +297,10 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
         var summaries = new List<BusinessDiscoveryProposalSummaryView>();
         foreach (BusinessDiscoveryProposalDto proposal in result.Items)
         {
+            // Defense in depth: never enumerate proposals for sites the user cannot browse.
+            if (!await _access.CanBrowseAsync(user, proposal.SiteRootKey, cancellationToken).ConfigureAwait(false))
+                continue;
+
             IReadOnlyList<BusinessDiscoveryItemDto> items =
                 await _discovery.ListItemsAsync(proposal.Id, cancellationToken).ConfigureAwait(false);
             summaries.Add(new BusinessDiscoveryProposalSummaryView

@@ -266,5 +266,29 @@ describe("content-studio-business-discovery.api", () => {
   it("builds proposal query strings consistently", () => {
     expect(buildBusinessDiscoveryProposalQuery({ skip: 0, take: 20 })).toBe("?skip=0&take=20");
     expect(buildBusinessDiscoveryProposalQuery({ state: "ReadyForReview" })).toContain("state=ReadyForReview");
+    expect(buildBusinessDiscoveryProposalQuery({ siteRootKey })).toContain(`siteRootKey=${siteRootKey}`);
+    expect(
+      buildBusinessDiscoveryProposalQuery({ culture: "", cultureScoped: true }),
+    ).toContain("cultureScoped=true");
+    expect(buildBusinessDiscoveryProposalQuery({ culture: "", cultureScoped: true })).not.toContain("culture=");
+    expect(
+      buildBusinessDiscoveryProposalQuery({ culture: "en-US", cultureScoped: true }),
+    ).toContain("culture=en-US");
+  });
+
+  it("lists proposals with cultureScoped query params", async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      expect(String(url)).toContain(`siteRootKey=${siteRootKey}`);
+      expect(String(url)).toContain("culture=en-US");
+      expect(String(url)).toContain("cultureScoped=true");
+      return jsonResponse({ items: [], total: 0, skip: 0, take: 20 });
+    });
+    await fetchBusinessDiscoveryProposals(
+      profileId,
+      { siteRootKey, culture: "en-US", cultureScoped: true },
+      auth,
+      undefined,
+      fetchImpl as unknown as typeof fetch,
+    );
   });
 });

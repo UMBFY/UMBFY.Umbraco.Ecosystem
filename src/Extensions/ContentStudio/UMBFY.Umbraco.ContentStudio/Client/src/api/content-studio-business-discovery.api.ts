@@ -134,6 +134,12 @@ export interface BusinessDiscoveryApplyRequest {
 
 export interface BusinessDiscoveryProposalQuery {
   state?: string | null;
+  /** Optional website filter applied before pagination. */
+  siteRootKey?: string | null;
+  /** Selected culture; empty string is omitted — use cultureScoped alone for invariant-only. */
+  culture?: string | null;
+  /** When true, apply culture before pagination (cultureScoped alone ⇒ invariant/blank-only). */
+  cultureScoped?: boolean | null;
   skip?: number;
   take?: number;
 }
@@ -183,6 +189,9 @@ export function isBulkAcceptEligibleSuggestion(
 export function buildBusinessDiscoveryProposalQuery(query: BusinessDiscoveryProposalQuery = {}): string {
   return appendQuery("", {
     state: query.state,
+    siteRootKey: query.siteRootKey,
+    culture: query.culture?.trim() || undefined,
+    cultureScoped: query.cultureScoped == null ? null : query.cultureScoped ? "true" : "false",
     skip: query.skip ?? 0,
     take: query.take ?? 20,
   });

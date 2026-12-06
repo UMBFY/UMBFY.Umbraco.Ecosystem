@@ -75,7 +75,9 @@ public sealed class ProposalService : IProposalService
         string? state,
         int skip,
         int take,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? culture = null,
+        bool? cultureScoped = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         take = Math.Clamp(take <= 0 ? 20 : take, 1, 100);
@@ -93,11 +95,17 @@ public sealed class ProposalService : IProposalService
             return new ProposalListView { Items = [], Total = 0, Skip = skip, Take = take };
         }
 
+        // cultureScoped=true alone (culture omitted) means invariant/blank-only — mirrors knowledge inventory.
+        bool scoped = cultureScoped == true
+            || (cultureScoped is null && culture is not null);
+
         var query = new ProposalListQuery
         {
             SiteRootKey = siteRootKey,
             ContentKey = contentKey,
             State = string.IsNullOrWhiteSpace(state) ? null : state,
+            Culture = culture,
+            CultureScoped = scoped,
             Skip = skip,
             Take = take,
         };
@@ -509,9 +517,11 @@ public sealed class ProposalService : IProposalService
         SemanticEffectiveMappingsResponse effective = await _mappings
             .GetEffectiveAsync(content.ContentTypeKey, proposal.SiteRootKey, NullIfEmpty(proposal.Culture), cancellationToken)
             .ConfigureAwait(false);
-        return effective.Mappings.Count == 0
-            ? 0
-            : effective.Mappings.Max(m => m.Revision);
+        return EffectiveMappingFingerprint.ComputeRevision(
+            content.ContentTypeKey,
+            proposal.SiteRootKey,
+            NullIfEmpty(proposal.Culture),
+            effective.Mappings);
     }
 
     private async Task<bool> CanViewAsync(IUser user, ProposalDto proposal, CancellationToken cancellationToken) =>

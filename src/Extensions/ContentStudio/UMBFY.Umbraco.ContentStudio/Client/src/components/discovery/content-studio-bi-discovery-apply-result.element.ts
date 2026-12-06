@@ -41,6 +41,19 @@ export class ContentStudioBiDiscoveryApplyResultElement extends UmbLitElement {
                     </li>`,
                   )}
               </ul>
+              <uui-button
+                look="secondary"
+                data-testid="cs-discovery-reconcile"
+                @click=${() =>
+                  this.dispatchEvent(
+                    new CustomEvent("umbfy-bi-discovery-reconcile", {
+                      detail: { proposalId: proposal.id, expectedRevision: proposal.revision },
+                      bubbles: true,
+                      composed: true,
+                    }),
+                  )}
+                >${this.localize.term("contentStudio_statusRetry")}</uui-button
+              >
             </section>`
           : nothing}
       </uui-box>

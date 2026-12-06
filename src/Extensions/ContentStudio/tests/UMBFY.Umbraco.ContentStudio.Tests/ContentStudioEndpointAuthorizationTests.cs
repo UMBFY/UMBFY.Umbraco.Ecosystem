@@ -327,7 +327,9 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
             string? state,
             int skip,
             int take,
-            CancellationToken cancellationToken = default) =>
+            CancellationToken cancellationToken = default,
+            string? culture = null,
+            bool? cultureScoped = null) =>
             Task.FromResult(new UMBFY.Umbraco.ContentStudio.Jobs.GenerationJobListView
             {
                 Items = [],

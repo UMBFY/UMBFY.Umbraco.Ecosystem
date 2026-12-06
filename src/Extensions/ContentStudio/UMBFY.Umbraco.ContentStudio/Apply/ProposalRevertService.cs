@@ -118,13 +118,20 @@ public sealed class ProposalRevertService : IProposalRevertService
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        string key = string.IsNullOrWhiteSpace(idempotencyKey)
-            ? $"revert:{applyId:N}"
-            : idempotencyKey.Trim();
+        string key = NormalizeIdempotencyKey(idempotencyKey, applyId, user.Key);
 
         ApplyOperationDto? existing = await _applies.GetByIdempotencyKeyAsync(key, cancellationToken).ConfigureAwait(false);
         if (existing is not null)
+        {
+            await AuthorizeIdempotentRevertReplayAsync(
+                    existing,
+                    applyId,
+                    user,
+                    allowForeignPrincipalConflict: false,
+                    cancellationToken)
+                .ConfigureAwait(false);
             return await ToOutcomeAsync(existing, idempotentReplay: true, cancellationToken).ConfigureAwait(false);
+        }
 
         ApplyOperationDto? byScope = await _applies
             .GetByScopeAsync(ApplyOperationKinds.Revert, applyId, 0, cancellationToken)
@@ -132,6 +139,13 @@ public sealed class ProposalRevertService : IProposalRevertService
         if (byScope is not null
             && byScope.Outcome is ApplyOutcomes.Successful or ApplyOutcomes.PartialSuccess or ApplyOutcomes.BookkeepingIncomplete)
         {
+            await AuthorizeIdempotentRevertReplayAsync(
+                    byScope,
+                    applyId,
+                    user,
+                    allowForeignPrincipalConflict: true,
+                    cancellationToken)
+                .ConfigureAwait(false);
             return await ToOutcomeAsync(byScope, idempotentReplay: true, cancellationToken).ConfigureAwait(false);
         }
 
@@ -258,7 +272,17 @@ public sealed class ProposalRevertService : IProposalRevertService
                 ?? await _applies.GetByScopeAsync(ApplyOperationKinds.Revert, source.Id, 0, cancellationToken)
                     .ConfigureAwait(false);
             if (raced is not null)
+            {
+                await AuthorizeIdempotentRevertReplayAsync(
+                        raced,
+                        source.Id,
+                        user,
+                        allowForeignPrincipalConflict: true,
+                        cancellationToken)
+                    .ConfigureAwait(false);
                 return await ToOutcomeAsync(raced, idempotentReplay: true, cancellationToken).ConfigureAwait(false);
+            }
+
             throw new ApplyConflictException("A concurrent revert claimed this apply.");
         }
 
@@ -613,6 +637,69 @@ public sealed class ProposalRevertService : IProposalRevertService
                 HasRetainedValues = op.ValuesRetained && (i.BeforeValue is not null || i.AfterValue is not null),
             }).ToArray(),
         };
+    }
+
+    /// <summary>
+    /// Idempotent revert lookups authorize the persisted revert before returning any outcome.
+    /// </summary>
+    private async Task AuthorizeIdempotentRevertReplayAsync(
+        ApplyOperationDto operation,
+        Guid sourceApplyId,
+        IUser user,
+        bool allowForeignPrincipalConflict,
+        CancellationToken cancellationToken)
+    {
+        // Authorize the persisted resource before any conflict/existence signal.
+        if (!await _access.CanBrowseAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false)
+            && !await _access.CanBrowseAsync(user, operation.SiteRootKey, cancellationToken).ConfigureAwait(false))
+        {
+            throw new ApplyNotFoundException();
+        }
+
+        if (operation.Kind != ApplyOperationKinds.Revert)
+        {
+            throw new ApplyConflictException(
+                "The idempotency key is already associated with a different revert request.");
+        }
+
+        if (operation.PrincipalKey != user.Key)
+        {
+            if (allowForeignPrincipalConflict)
+            {
+                throw new ApplyConflictException(
+                    "This apply was already reverted by another principal.");
+            }
+
+            throw new ApplyNotFoundException();
+        }
+
+        if (operation.ScopeKey != sourceApplyId
+            || (operation.LinkedOperationId != Guid.Empty && operation.LinkedOperationId != sourceApplyId))
+        {
+            throw new ApplyConflictException(
+                "The idempotency key is already associated with a different revert request.");
+        }
+
+        if (!await _access.CanUpdateAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false))
+            throw new ApplyForbiddenException("Native Update permission is required to revert.");
+
+        if (_options.CurrentValue.RequireFourEyes)
+        {
+            ProposalDto? proposal = await _proposals.GetAsync(operation.ProposalId, cancellationToken).ConfigureAwait(false);
+            GenerationJobDto? job = proposal is null
+                ? null
+                : await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+            Guid requester = job?.RequestedByPrincipalKey ?? Guid.Empty;
+            if (requester != Guid.Empty && requester == user.Key)
+                throw new ApplyForbiddenException("Four-eyes policy: the job requester cannot revert.");
+        }
+    }
+
+    internal static string NormalizeIdempotencyKey(string? key, Guid applyId, Guid principalKey)
+    {
+        if (!string.IsNullOrWhiteSpace(key))
+            return key.Trim();
+        return $"revert:{applyId:N}:{principalKey:N}";
     }
 
     private static ApplyItemDto CloneItem(ApplyItemDto item, string outcome) =>

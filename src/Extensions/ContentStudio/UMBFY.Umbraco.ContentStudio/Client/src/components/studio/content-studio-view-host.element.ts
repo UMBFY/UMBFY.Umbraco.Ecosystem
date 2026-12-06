@@ -6,7 +6,9 @@ import "./content-studio-content-explorer.element.js";
 import "./content-studio-health-workspace.element.js";
 import "./content-studio-knowledge-workspace.element.js";
 import "./content-studio-settings-workspace.element.js";
-import "./content-studio-interim-destination.element.js";
+import "./content-studio-ai-workspace.element.js";
+import "./content-studio-activity-workspace.element.js";
+import "./content-studio-proposals-workspace.element.js";
 import "../content-studio-business-intelligence.element.js";
 
 type HostMode =
@@ -20,7 +22,7 @@ type HostMode =
   | "settings";
 
 /**
- * Studio section destinations. Purpose-built screens for M3.10.2; interim hosts for M3.10.5 work.
+ * Studio section destinations. Purpose-built screens including M3.10.5 AI Workspace / Proposals / Activity.
  */
 @customElement("umbfy-content-studio-view-host")
 export class ContentStudioViewHostElement extends UmbLitElement {
@@ -90,25 +92,19 @@ export class ContentStudioViewHostElement extends UmbLitElement {
       case "ai-workspace":
         return html`
           <div class="host" data-testid="cs-view-ai-workspace">
-            <umbfy-content-studio-interim-destination
-              mode="ai-workspace"
-            ></umbfy-content-studio-interim-destination>
+            <umbfy-content-studio-ai-workspace></umbfy-content-studio-ai-workspace>
           </div>
         `;
       case "proposals":
         return html`
           <div class="host" data-testid="cs-view-proposals">
-            <umbfy-content-studio-interim-destination
-              mode="proposals"
-            ></umbfy-content-studio-interim-destination>
+            <umbfy-content-studio-proposals-workspace></umbfy-content-studio-proposals-workspace>
           </div>
         `;
       case "activity":
         return html`
           <div class="host" data-testid="cs-view-activity">
-            <umbfy-content-studio-interim-destination
-              mode="activity"
-            ></umbfy-content-studio-interim-destination>
+            <umbfy-content-studio-activity-workspace></umbfy-content-studio-activity-workspace>
           </div>
         `;
       default:

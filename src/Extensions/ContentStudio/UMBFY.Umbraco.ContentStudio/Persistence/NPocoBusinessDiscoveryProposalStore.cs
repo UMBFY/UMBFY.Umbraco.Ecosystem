@@ -62,9 +62,34 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
 
         if (!string.IsNullOrWhiteSpace(query.State))
         {
-            sql.Append(" AND state = @1");
-            countSql.Append(" AND state = @1");
+            sql.Append($" AND state = @{args.Count}");
+            countSql.Append($" AND state = @{args.Count}");
             args.Add(query.State.Trim());
+        }
+
+        if (query.SiteRootKey is Guid site && site != Guid.Empty)
+        {
+            sql.Append($" AND siteRootKey = @{args.Count}");
+            countSql.Append($" AND siteRootKey = @{args.Count}");
+            args.Add(site);
+        }
+
+        if (query.CultureScoped)
+        {
+            // Applied before pagination. Selected culture also includes blank/all-cultures sentinel rows.
+            var culture = (query.Culture ?? string.Empty).Trim();
+            if (culture.Length == 0)
+            {
+                sql.Append(" AND (culture IS NULL OR culture = '')");
+                countSql.Append(" AND (culture IS NULL OR culture = '')");
+            }
+            else
+            {
+                int i = args.Count;
+                sql.Append($" AND (culture = @{i} OR culture IS NULL OR culture = '')");
+                countSql.Append($" AND (culture = @{i} OR culture IS NULL OR culture = '')");
+                args.Add(culture);
+            }
         }
 
         sql.Append(" ORDER BY createdUtc DESC");

@@ -92,6 +92,15 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
                 q = q.Where(j => j.RequestedByPrincipalKey == principal);
             if (!string.IsNullOrWhiteSpace(query.State))
                 q = q.Where(j => j.State == query.State);
+            if (query.CultureScoped)
+            {
+                var culture = (query.Culture ?? string.Empty).Trim();
+                q = culture.Length == 0
+                    ? q.Where(j => string.IsNullOrWhiteSpace(j.Culture))
+                    : q.Where(j =>
+                        string.IsNullOrWhiteSpace(j.Culture)
+                        || string.Equals(j.Culture.Trim(), culture, StringComparison.OrdinalIgnoreCase));
+            }
 
             GenerationJobDto[] all = q.OrderByDescending(j => j.CreatedUtc).ToArray();
             int skip = Math.Max(0, query.Skip);

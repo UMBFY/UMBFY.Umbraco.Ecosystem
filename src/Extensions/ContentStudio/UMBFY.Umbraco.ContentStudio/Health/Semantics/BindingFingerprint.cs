@@ -47,7 +47,9 @@ public static class BindingFingerprint
 
     /// <summary>
     /// Mapping-set fence independent of the document-type schema fingerprint.
-    /// Changes when the mapping revision (or content type) changes even if schema fingerprint is unchanged.
+    /// <paramref name="mappingRevision"/> is the effective-mapping fingerprint packed as a positive Int32
+    /// (see <c>EffectiveMappingFingerprint.ComputeRevision</c>), not a raw Max(row.Revision).
+    /// Changes when the effective mapping set (or content type) changes even if schema fingerprint is unchanged.
     /// </summary>
     public static string ForMappingFence(Guid contentTypeKey, int mappingRevision) =>
         Hash($"mapping-fence|{contentTypeKey:N}|{mappingRevision}");

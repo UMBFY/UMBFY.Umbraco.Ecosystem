@@ -80,10 +80,10 @@ export interface ProposalDecisionRequest {
   itemId?: string;
 }
 
-function withQuery(path: string, query: Record<string, string | number | undefined>): string {
+function withQuery(path: string, query: Record<string, string | number | undefined | null>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (value === undefined || value === "") continue;
+    if (value === undefined || value === null || value === "") continue;
     params.set(key, String(value));
   }
   const qs = params.toString();
@@ -108,6 +108,10 @@ export async function fetchProposals(
     siteRootKey?: string;
     contentKey?: string;
     state?: string;
+    /** Selected culture; empty string is omitted — use cultureScoped alone for invariant-only. */
+    culture?: string | null;
+    /** When true, apply culture before pagination (cultureScoped alone ⇒ invariant/blank-only). */
+    cultureScoped?: boolean | null;
     skip?: number;
     take?: number;
   } = {},
@@ -119,6 +123,9 @@ export async function fetchProposals(
       siteRootKey: query.siteRootKey,
       contentKey: query.contentKey,
       state: query.state,
+      // Empty culture is omitted; cultureScoped=true alone means explicit invariant/shared-only.
+      culture: query.culture?.trim() || undefined,
+      cultureScoped: query.cultureScoped == null ? null : query.cultureScoped ? "true" : "false",
       skip: query.skip,
       take: query.take,
     }),

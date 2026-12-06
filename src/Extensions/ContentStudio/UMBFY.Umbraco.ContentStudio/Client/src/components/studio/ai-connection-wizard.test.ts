@@ -517,6 +517,26 @@ describe("ai-connection-wizard helpers", () => {
       }),
     ).toBe(false);
 
+    // Persisted Site B consent must never be treated as Site A's replaceable row.
+    expect(
+      canReplaceConsentForRequestedScope({
+        existingConsentSiteRootKey: "site-b",
+        requestedSiteRootKey: "site-a",
+      }),
+    ).toBe(false);
+    expect(
+      resolveConsentGrantConflict({
+        isRecognizedActiveConsentConflict: true,
+        consents: [siteB],
+        connectionId: "conn-1",
+        requestedSiteRootKey: "site-a",
+        installationWideScope: installationWide,
+        policyVersion: "v1",
+        dataCategories: ["mapped-text", "briefs"],
+        destinationHost: "api.example",
+      }).kind,
+    ).toBe("no-active-consent-for-scope");
+
     // Unrelated HTTP 409.
     expect(
       resolveConsentGrantConflict({
@@ -553,6 +573,51 @@ describe("ai-connection-wizard helpers", () => {
         consent: siteA,
       }),
     ).toBe(false);
+
+    // Missing expected destination host fails closed.
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        consent: siteA,
+      }),
+    ).toBe(false);
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "   ",
+        consent: siteA,
+      }),
+    ).toBe(false);
+
+    // Missing consent destination host fails closed.
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "api.example",
+        consent: { ...siteA, providerDestinationHost: undefined },
+      }),
+    ).toBe(false);
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "api.example",
+        consent: { ...siteA, providerDestinationHost: "" },
+      }),
+    ).toBe(false);
+
+    // Matching destinations still succeed.
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "api.example",
+        consent: siteA,
+      }),
+    ).toBe(true);
 
     // Other websites' consent rows stay untouched by exact-scope lookup.
     expect(
