@@ -107,6 +107,29 @@ async function managementPost(
   return managementRequest(page, "POST", apiPath, body);
 }
 
+async function managementPut(
+  page: Page,
+  apiPath: string,
+  body?: unknown,
+): Promise<{ status: number; json: unknown; text: string }> {
+  const token = await captureBearer(page);
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
+  const url = apiPath.startsWith("/") ? apiPath : `/${apiPath}`;
+  const response = await page.request.put(url, { headers, data: body });
+  const text = await response.text();
+  let json: unknown = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
+  }
+  return { status: response.status(), json, text };
+}
+
 async function selectSecondaryWebsite(page: Page): Promise<string> {
   const website = page.locator('[data-testid="cs-studio-website"]').first();
   await expect(website).toBeVisible({ timeout: 60_000 });
@@ -245,6 +268,228 @@ async function loginAs(page: Page, email: string, password: string): Promise<boo
   await page.locator('uui-button[type="submit"], button[type="submit"]').first().click();
   await page.waitForTimeout(5000);
   return !/login/.test(page.url());
+}
+
+async function setStudioSectionOnGroup(
+  page: Page,
+  groupAlias: string,
+  grant: boolean,
+): Promise<boolean> {
+  const token = await captureBearer(page);
+  const list = await page.request.get("/umbraco/management/api/v1/user-group?skip=0&take=100", {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+  if (!list.ok()) return false;
+  const payload = (await list.json()) as { items?: Array<{ id?: string; alias?: string }> };
+  const group = payload.items?.find((g) => g.alias === groupAlias);
+  if (!group?.id) return false;
+  const detail = await page.request.get(`/umbraco/management/api/v1/user-group/${group.id}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+  if (!detail.ok()) return false;
+  const body = (await detail.json()) as { sections?: string[]; [key: string]: unknown };
+  const sections = new Set((body.sections ?? []).filter(Boolean));
+  if (grant) sections.add("Umbfy.ContentStudio.Section");
+  else sections.delete("Umbfy.ContentStudio.Section");
+  const put = await page.request.put(`/umbraco/management/api/v1/user-group/${group.id}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    data: { ...body, sections: [...sections] },
+  });
+  return put.ok();
+}
+
+async function revokeStudioSectionFromGroup(page: Page, groupAlias: string): Promise<boolean> {
+  return setStudioSectionOnGroup(page, groupAlias, false);
+}
+
+type BusinessProfileSummary = {
+  id: string;
+  revision: number;
+  assignments?: Array<{ siteRootKey: string }>;
+  businessDocumentJson?: string;
+  companyName?: string;
+  description?: string;
+};
+
+async function resolveAssignedProfile(
+  page: Page,
+  siteRootKey: string,
+): Promise<BusinessProfileSummary> {
+  const profiles = await managementGet(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/business-profiles`,
+  );
+  expect(profiles.status).toBe(200);
+  const list = (profiles.json as BusinessProfileSummary[]) ?? [];
+  const profile = list.find((p) =>
+    p.assignments?.some((a) => a.siteRootKey.toLowerCase() === siteRootKey.toLowerCase()),
+  );
+  if (!profile) {
+    throw new Error(
+      `Pilot fixture required: business profile assigned to selected website ${siteRootKey}`,
+    );
+  }
+  const detail = await managementGet(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profile.id}`,
+  );
+  expect(detail.status).toBe(200);
+  return detail.json as BusinessProfileSummary;
+}
+
+async function alignCultureOverlayWithGlobal(
+  page: Page,
+  profileId: string,
+  culture: string,
+): Promise<void> {
+  if (!culture) return;
+  const profile = await managementGet(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileId}`,
+  );
+  expect(profile.status).toBe(200);
+  const body = profile.json as {
+    business?: unknown;
+    brand?: unknown;
+  };
+  const cultures = await managementGet(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileId}/cultures`,
+  );
+  expect(cultures.status).toBe(200);
+  const existing = (
+    (Array.isArray(cultures.json) ? cultures.json : []) as Array<{
+      culture?: string;
+      revision?: number;
+    }>
+  ).find((c) => (c.culture ?? "").toLowerCase() === culture.toLowerCase());
+  const write = await managementPut(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileId}/cultures`,
+    {
+      culture,
+      expectedRevision: existing?.revision,
+      business: body.business,
+      brand: body.brand,
+    },
+  );
+  expect(
+    [200, 201],
+    `culture overlay align failed: ${write.status} ${write.text.slice(0, 300)}`,
+  ).toContain(write.status);
+}
+
+async function startFreshDiscoveryProposal(
+  page: Page,
+  profileId: string,
+  siteRootKey: string,
+  culture: string,
+): Promise<{ id: string; revision: number; state: string; culture?: string | null; siteRootKey: string }> {
+  // Always start a fresh Fake AI discovery job. Existing ReadyForReview rows may already be
+  // freshness-stale after prior host activity; opening them marks State=Stale and blocks apply.
+  await alignCultureOverlayWithGlobal(page, profileId, culture);
+  const connections = await managementGet(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/ai/connections`,
+  );
+  expect(connections.status).toBe(200);
+  const connection = (
+    (connections.json as Array<{ id: string; providerId?: string; enabled?: boolean }>) ?? []
+  ).find(
+    (c) =>
+      c.enabled !== false &&
+      (c.providerId === "umbfy.contentstudio.ai.pilot-fake" || /pilot-fake/i.test(c.providerId ?? "")),
+  );
+  if (!connection?.id) {
+    throw new Error("Pilot fixture required: enabled Pilot Fake AI connection for Business Discovery");
+  }
+
+  const sources = await managementGet(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileId}/knowledge-sources`,
+  );
+  expect(sources.status).toBe(200);
+  const sourceIds = (
+    (sources.json as Array<{ id: string; status?: string; itemCount?: number }>) ?? []
+  )
+    .filter((s) => (s.itemCount ?? 0) > 0 || /Extract/i.test(s.status ?? ""))
+    .map((s) => s.id);
+  if (sourceIds.length === 0) {
+    throw new Error("Pilot fixture required: extracted knowledge sources for Business Discovery");
+  }
+
+  const profile = await managementGet(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileId}`,
+  );
+  expect(profile.status).toBe(200);
+  const revision = (profile.json as { revision: number }).revision;
+  const start = await managementPost(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileId}/discovery/start`,
+    {
+      profileId,
+      siteRootKey,
+      culture: culture || undefined,
+      scopes: ["company", "brand-identity", "seo-context", "contact"],
+      sourceIds,
+      providerConnectionId: connection.id,
+      includeCurrentDocuments: true,
+      expectedProfileRevision: revision,
+      consentAcknowledged: true,
+      idempotencyKey: `m3105-disc-${Date.now()}`,
+    },
+  );
+  expect([200, 201]).toContain(start.status);
+  const jobId = (start.json as { id?: string; jobId?: string }).id
+    ?? (start.json as { jobId?: string }).jobId;
+  expect(jobId).toBeTruthy();
+
+  let proposalId = "";
+  const deadline = Date.now() + 180_000;
+  while (Date.now() < deadline) {
+    const polled = await managementGet(
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileId}/discovery/jobs/${jobId}`,
+    );
+    expect(polled.status).toBe(200);
+    const job = polled.json as { state?: string; proposalId?: string };
+    if (["Completed", "Failed", "Cancelled"].includes(job.state ?? "")) {
+      proposalId = job.proposalId ?? "";
+      expect(job.state).toBe("Completed");
+      break;
+    }
+    await page.waitForTimeout(2000);
+  }
+  expect(proposalId).toMatch(/^[0-9a-f-]{36}$/i);
+
+  const detail = await managementGet(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profileId}/discovery/proposals/${proposalId}`,
+  );
+  expect(detail.status).toBe(200);
+  const body = detail.json as {
+    id: string;
+    revision: number;
+    state: string;
+    culture?: string | null;
+    siteRootKey: string;
+    suggestions?: Array<{
+      id: string;
+      fieldPath: string;
+      proposedValue?: string | null;
+      reviewStatus?: string;
+    }>;
+  };
+  expect(
+    body.state,
+    `fresh discovery proposal unexpected state ${body.state}`,
+  ).toBe("ReadyForReview");
+  return body;
 }
 
 async function confirmPreflight(page: Page): Promise<void> {
@@ -966,9 +1211,18 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
 
   test("restricted editor authorization cannot open Studio section", async ({ page, browser }) => {
     test.setTimeout(240_000);
-    await login(page);
     const email = process.env.CS_M396_EDITOR_USER || "editor@local.test";
     const password = process.env.CS_M396_EDITOR_PASSWORD || "Editor_Val!dation_P@ss1";
+    const groupAlias = process.env.CS_M396_EDITOR_GROUP || "m396RestrictedEditors";
+
+    await login(page);
+    await captureBearer(page);
+    const revoked = await revokeStudioSectionFromGroup(page, groupAlias);
+    if (!revoked) {
+      throw new Error(
+        `Pilot fixture required: revoke Studio section from restricted editor group ${groupAlias}`,
+      );
+    }
 
     const editorCtx = await browser.newContext({ ignoreHTTPSErrors: true });
     const editorPage = await editorCtx.newPage();
@@ -979,59 +1233,50 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
     }
     await editorPage.goto(`${STUDIO_SECTION_PATH}/view/overview`);
     await editorPage.waitForTimeout(3000);
-    const studioCount = await editorPage.locator("umbfy-content-studio-section").count();
-    // Either no Studio section, or Studio opens only when explicitly granted — both are authoritative.
-    if (studioCount > 0) {
-      await expect(editorPage.locator('[data-testid="cs-studio-toolbar"]').first()).toBeVisible({
-        timeout: 60_000,
-      });
-    } else {
-      expect(studioCount).toBe(0);
-    }
+    // Deep-link URL may remain, but Studio section must not mount without the grant.
+    expect(await editorPage.locator("umbfy-content-studio-section").count()).toBe(0);
     await shot(editorPage, "14-restricted-editor");
+
+    await editorPage.goto("/umbraco/section/content/dashboard/content-studio");
+    await editorPage.waitForTimeout(4000);
+    expect(/\/section\/content-studio\//.test(editorPage.url())).toBe(false);
     await editorCtx.close();
   });
 
-  test("business discovery proposals stay on the selected website profile scope", async ({
-    page
+  test("business discovery decide/apply persists against selected website profile and culture", async ({
+    page,
   }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(360_000);
     await login(page);
+    // Capture bearer before opening Discovery so later management calls do not reload the page.
+    await captureBearer(page);
     await page.goto(`${STUDIO_SECTION_PATH}/view/proposals`);
     await expect(page.locator('[data-testid="cs-proposals-workspace"]').first()).toBeVisible({
       timeout: 60_000,
     });
     await page.locator('[data-testid="cs-proposals-tab-discovery"]').click();
+    await expect(page.locator('[data-testid="cs-proposals-tab-discovery"]')).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    // Capture immutable Studio scope before any mutation.
     const siteRootKey = await readSelectedWebsiteKey(page);
     const culture = await readSelectedCulture(page);
-
-    // Resolve assigned profile from overview readiness / BI route when present.
-    const profiles = await managementGet(
-      page,
-      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles`,
-    );
-    expect(profiles.status).toBe(200);
-
-    const list = profiles.json as Array<{
-      id: string;
-      revision?: number;
-      assignments?: Array<{ siteRootKey: string }>;
-    }>;
-    const profile = (list ?? []).find((p) =>
-      p.assignments?.some((a) => a.siteRootKey.toLowerCase() === siteRootKey.toLowerCase()),
-    );
-    if (!profile) {
-      throw new Error(
-        `Pilot fixture required: business profile assigned to selected website ${siteRootKey}`,
-      );
-    }
+    const profile = await resolveAssignedProfile(page, siteRootKey);
+    const capturedScope = {
+      siteRootKey,
+      culture,
+      profileId: profile.id,
+      profileRevision: profile.revision,
+    };
 
     const cultureQuery = culture
       ? `&culture=${encodeURIComponent(culture)}&cultureScoped=true`
       : `&cultureScoped=true`;
     const discovery = await managementGet(
       page,
-      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${profile.id}/discovery/proposals?siteRootKey=${encodeURIComponent(siteRootKey)}${cultureQuery}&take=25`,
+      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${capturedScope.profileId}/discovery/proposals?siteRootKey=${encodeURIComponent(capturedScope.siteRootKey)}${cultureQuery}&take=25`,
     );
     expect(discovery.status).toBe(200);
     const body = discovery.json as {
@@ -1041,12 +1286,204 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
     expect(typeof body.total).toBe("number");
     for (const item of body.items ?? []) {
       expect(item.id).toBeTruthy();
-      expect(item.siteRootKey.toLowerCase()).toBe(siteRootKey.toLowerCase());
+      expect(item.siteRootKey.toLowerCase()).toBe(capturedScope.siteRootKey.toLowerCase());
       if (culture) {
         const itemCulture = (item.culture ?? "").trim();
         expect(!itemCulture || itemCulture.toLowerCase() === culture.toLowerCase()).toBe(true);
       } else {
         expect((item.culture ?? "").trim()).toBe("");
+      }
+    }
+
+    const summary = await startFreshDiscoveryProposal(
+      page,
+      capturedScope.profileId,
+      capturedScope.siteRootKey,
+      capturedScope.culture,
+    );
+    expect(summary.siteRootKey.toLowerCase()).toBe(capturedScope.siteRootKey.toLowerCase());
+    if (culture) {
+      expect((summary.culture ?? "").toLowerCase()).toBe(culture.toLowerCase());
+    }
+
+    // Decide + apply immediately while the fresh proposal remains reviewable.
+    // Extra GETs can mark proposals Stale via knowledge freshness — reuse the start payload.
+    expect(await readSelectedWebsiteKey(page)).toBe(capturedScope.siteRootKey);
+    expect((await readSelectedCulture(page)).toLowerCase()).toBe(capturedScope.culture.toLowerCase());
+
+    let proposal = summary as {
+      id: string;
+      revision: number;
+      state: string;
+      siteRootKey: string;
+      culture?: string | null;
+      suggestions?: Array<{
+        id: string;
+        fieldPath: string;
+        proposedValue?: string | null;
+        reviewStatus?: string;
+      }>;
+    };
+    expect(proposal.state).toBe("ReadyForReview");
+    expect(proposal.siteRootKey.toLowerCase()).toBe(capturedScope.siteRootKey.toLowerCase());
+
+    const marker = `M3105-BD-APPLY-${Date.now()}`;
+    const suggestions = proposal.suggestions ?? [];
+    const description = suggestions.find((s) => s.fieldPath === "business.company.description");
+    const tagline = suggestions.find((s) => s.fieldPath === "brand.identity.tagline");
+    if (!description?.id) {
+      throw new Error("Pilot fixture required: Business Discovery description suggestion");
+    }
+
+    const decisions = await managementPost(
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${capturedScope.profileId}/discovery/proposals/${proposal.id}/decisions`,
+      {
+        expectedRevision: proposal.revision,
+        decisions: [
+          { itemId: description.id, decision: "edit", editedValue: marker },
+          ...(tagline?.id ? [{ itemId: tagline.id, decision: "reject" as const }] : []),
+        ],
+      },
+    );
+    expect(
+      decisions.status,
+      `discovery decisions failed: ${decisions.status} ${decisions.text.slice(0, 400)}`,
+    ).toBe(200);
+    proposal = decisions.json as typeof proposal;
+    const edited = proposal.suggestions.find((s) => s.id === description.id);
+    expect(String(edited?.proposedValue ?? "")).toContain(marker);
+
+    const profileFresh = await managementGet(
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${capturedScope.profileId}`,
+    );
+    expect(profileFresh.status).toBe(200);
+    const profileRevision = (profileFresh.json as { revision: number }).revision;
+    const cultures = await managementGet(
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${capturedScope.profileId}/cultures`,
+    );
+    expect(cultures.status).toBe(200);
+    const cultureRow = (
+      (Array.isArray(cultures.json) ? cultures.json : []) as Array<{
+        culture?: string;
+        revision?: number;
+      }>
+    ).find((c) => (c.culture ?? "").toLowerCase() === capturedScope.culture.toLowerCase());
+
+    // Use the decisions response revision — avoid another proposal GET that may mark Stale.
+    expect(/ReadyForReview|PartiallyAccepted/i.test(proposal.state)).toBe(true);
+    expect(await readSelectedWebsiteKey(page)).toBe(capturedScope.siteRootKey);
+    expect((await readSelectedCulture(page)).toLowerCase()).toBe(capturedScope.culture.toLowerCase());
+
+    const apply = await managementPost(
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${capturedScope.profileId}/discovery/proposals/${proposal.id}/apply`,
+      {
+        expectedRevision: proposal.revision,
+        expectedProfileRevision: profileRevision,
+        expectedCultureOverrideRevision: cultureRow?.revision,
+        idempotencyKey: `m3105-bd-apply-${Date.now()}`,
+      },
+    );
+    expect(
+      apply.status,
+      `discovery apply failed: ${apply.status} ${apply.text.slice(0, 400)}`,
+    ).toBe(200);
+    const applied = apply.json as {
+      id: string;
+      state: string;
+      revision?: number;
+      siteRootKey: string;
+      culture?: string | null;
+    };
+    expect(applied.id.toLowerCase()).toBe(proposal.id.toLowerCase());
+    expect(applied.siteRootKey.toLowerCase()).toBe(capturedScope.siteRootKey.toLowerCase());
+    expect(/Applied|PartiallyApplied/i.test(applied.state)).toBe(true);
+    await shot(page, "16-discovery-applied");
+
+    // Persisted evidence on the intended profile + culture (culture-scoped apply writes the overlay).
+    const afterProfile = await managementGet(
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${capturedScope.profileId}`,
+    );
+    expect(afterProfile.status).toBe(200);
+    const afterBody = JSON.stringify(afterProfile.json);
+    let persistedMarker = afterBody.includes(marker);
+    if (culture) {
+      const afterCultures = await managementGet(
+        page,
+        `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${capturedScope.profileId}/cultures`,
+      );
+      expect(afterCultures.status).toBe(200);
+      const cultureRowAfter = (
+        (Array.isArray(afterCultures.json) ? afterCultures.json : []) as Array<{
+          culture?: string;
+          business?: unknown;
+          effectiveBusiness?: unknown;
+        }>
+      ).find((c) => (c.culture ?? "").toLowerCase() === culture.toLowerCase());
+      expect(cultureRowAfter, "applied culture overlay row required").toBeTruthy();
+      const cultureJson = JSON.stringify(cultureRowAfter);
+      persistedMarker = persistedMarker || cultureJson.includes(marker);
+      expect(cultureJson).toContain(marker);
+    } else {
+      expect(afterBody).toContain(marker);
+    }
+    expect(persistedMarker).toBe(true);
+
+    if (/PartiallyApplied/i.test(applied.state)) {
+      const reconcile = await managementPost(
+        page,
+        `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${capturedScope.profileId}/discovery/proposals/${proposal.id}/reconcile?expectedRevision=${encodeURIComponent(String(applied.revision ?? proposal.revision))}`,
+      );
+      expect([200, 409]).toContain(reconcile.status);
+    }
+
+    // UI: open the applied proposal in the unified workspace, then prove website switch clears it.
+    await page.locator('[data-testid="cs-proposals-tab-discovery"]').click();
+    await expect(page.locator('[data-testid="cs-proposals-tab-discovery"]')).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const discoveryState = page.locator('[data-testid="cs-proposals-workspace"] select').first();
+    if (await discoveryState.isVisible().catch(() => false)) {
+      await discoveryState.selectOption("Applied").catch(async () => {
+        await discoveryState.selectOption({ label: /Applied/i });
+      });
+    }
+    await expect(page.getByRole("heading", { name: /Business Discovery/i }).first()).toBeVisible({
+      timeout: 60_000,
+    });
+    const openBtn = page
+      .locator("umbfy-content-studio-proposals-workspace uui-box")
+      .filter({ hasText: /Business Discovery/i })
+      .locator("uui-button")
+      .filter({ hasText: /open|review/i })
+      .first();
+    await expect(openBtn).toBeVisible({ timeout: 60_000 });
+    await openBtn.click();
+    await expect(page.locator("umbfy-content-studio-bi-discovery-review").first()).toBeVisible({
+      timeout: 60_000,
+    });
+    await shot(page, "15-discovery-review-open");
+
+    const secondary = await selectSecondaryWebsite(page);
+    expect(secondary.toLowerCase()).not.toBe(capturedScope.siteRootKey.toLowerCase());
+    await expect(page.locator("umbfy-content-studio-bi-discovery-review")).toHaveCount(0);
+
+    // Stale responses must not replace another website's proposal list.
+    const otherProfile = await resolveAssignedProfile(page, secondary).catch(() => null);
+    if (otherProfile) {
+      const otherList = await managementGet(
+        page,
+        `/umbraco/management/api/v1/umbfy/content-studio/business-profiles/${otherProfile.id}/discovery/proposals?siteRootKey=${encodeURIComponent(secondary)}&cultureScoped=true&take=25`,
+      );
+      expect(otherList.status).toBe(200);
+      for (const item of ((otherList.json as { items?: Array<{ id: string; siteRootKey: string }> }).items ?? [])) {
+        expect(item.siteRootKey.toLowerCase()).toBe(secondary.toLowerCase());
+        expect(item.id.toLowerCase()).not.toBe(proposal.id.toLowerCase());
       }
     }
   });

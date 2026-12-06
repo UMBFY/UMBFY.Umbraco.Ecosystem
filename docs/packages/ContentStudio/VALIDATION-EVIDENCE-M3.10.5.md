@@ -26,12 +26,14 @@ Signed-in Chromium project `chromium-content-studio` against `https://127.0.0.1:
 | Failed | **0** |
 | Skipped | **0** |
 
-Final log: `/tmp/m3105-playwright-final.log` (2.0m on pilot host with fake AI). Screenshots under `docs/packages/ContentStudio/media/m3105/` and `/opt/cursor/artifacts/content-studio-m3105/screenshots/`.
+Final log: `/tmp/m3105-playwright-matrix-final.log` (**15 passed / 0 failed / 0 skipped**, 1.9m on pilot host with fake AI). Screenshots under `docs/packages/ContentStudio/media/m3105/` and `/opt/cursor/artifacts/content-studio-m3105/screenshots/`.
 
 Deterministic fixtures (no silent skips):
 
 - Missing consent: revoke primary active consent; assert secondary `consentRecorded=false`; restore grants in `finally`.
 - Missing mappings: delete write-eligible mappings, assert blocked, restore via `/mappings/promote`.
+- Restricted editor: revoke `Umbfy.ContentStudio.Section` from `m396RestrictedEditors`, assert `umbfy-content-studio-section` count is 0 (no soft pass when Studio mounts).
+- Business Discovery: fresh Fake AI discovery → decide (edit description marker) → apply against captured website/profile/culture → assert marker on culture overlay; website switch clears open review.
 - Apply/revert: accept-all → confirm apply → assert proposal `Applied`; revert UI; conflict via single-field document PUT + revert API `PartialSuccess`.
 - Management API assertions use `page.request` + cached bearer (never reload while a proposal modal is open).
 
@@ -54,11 +56,12 @@ Version remains **0.3.25**; schema remains **13**. No mapping-fingerprint persis
 | Culture filter before pagination | Proposal/Discovery/Job culture filter tests + Playwright isolation |
 | Activity error states + DestinationRequestGate | Activity helpers Vitest + workspace catch/finally + Playwright unauthorized/failed UI |
 | Generation mutation identity (roles, model, brief, exclusions, fingerprint, culture, scope) | AI Workspace `mutationStillValid` + busy-owner lifecycle |
-| Business Discovery mutation scope | Proposals workspace immutable identity + gate + reconcile; stale responses ignored |
+| Business Discovery mutation scope | Proposals workspace immutable identity + gate + reconcile; Playwright decide/apply + website-switch clear |
 | AI Workspace busy ownership | `#busyOwner` tokens on generate/cancel; superseded requests cannot clear newer busy |
 | Multi-site consent isolation | `AiTransmissionConsentTests` + Playwright revoke/restore + secondary `consentRecorded=false` |
+| Restricted editor (negative) | Playwright revoke Studio section → section count 0 (positive grant must not satisfy) |
 | Apply draft / published unchanged / revert / conflict | Playwright persisted proposal state + published variant check + revert API PartialSuccess |
-| Focused Playwright matrix | `content-studio-m3105-unified-ai-workspace.spec.ts` |
+| Focused Playwright matrix | `content-studio-m3105-unified-ai-workspace.spec.ts` — 15/0/0 |
 
 ## Independent security / QA
 
