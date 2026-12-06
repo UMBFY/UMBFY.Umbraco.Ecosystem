@@ -40,6 +40,98 @@ public sealed class KnowledgeExtractionServiceTests
     }
 
     [Fact]
+    public async Task Discover_RequiresLanguagePermission_BeforeReturningCultureScopedCandidates()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Cultures.DeniedCultures.Add("en-US");
+
+        await Assert.ThrowsAsync<KnowledgeExtractionForbiddenException>(() =>
+            fx.Service.DiscoverEligibleAsync(
+                fx.ProfileId,
+                new KnowledgeDiscoverRequest
+                {
+                    SiteRootKey = SiteA,
+                    Culture = "en-US",
+                    ContentKeys = [ContentA],
+                },
+                Manager()));
+    }
+
+    [Fact]
+    public async Task Preflight_RequiresLanguagePermission_WhenCultureRevoked()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Cultures.DeniedCultures.Add("en-US");
+
+        await Assert.ThrowsAsync<KnowledgeExtractionForbiddenException>(() =>
+            fx.Service.PreflightAsync(
+                fx.ProfileId,
+                new KnowledgeExtractionPreflightRequest
+                {
+                    SiteRootKey = SiteA,
+                    Culture = "en-US",
+                    SourceIds = [fx.SourceId],
+                },
+                Manager()));
+    }
+
+    [Fact]
+    public async Task ListInventory_RequiresLanguagePermission_ForExplicitCultureFilter()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Cultures.DeniedCultures.Add("en-US");
+
+        await Assert.ThrowsAsync<KnowledgeExtractionForbiddenException>(() =>
+            fx.Service.ListInventoryAsync(
+                fx.ProfileId,
+                new KnowledgeInventoryQuery { Culture = "en-US", Take = 10 },
+                Manager()));
+    }
+
+    [Fact]
+    public async Task ListInventory_QuietlyOmitsSourcesForDeniedCultures_WhenCultureNotFiltered()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Cultures.DeniedCultures.Add("en-US");
+
+        KnowledgeInventoryPage page = await fx.Service.ListInventoryAsync(
+            fx.ProfileId,
+            new KnowledgeInventoryQuery { Take = 10 },
+            Manager());
+
+        Assert.Empty(page.Items);
+        Assert.Equal(0, page.Total);
+    }
+
+    [Fact]
+    public async Task GetSourceDetail_RequiresLanguagePermission_ForSourceCulture()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Cultures.DeniedCultures.Add("en-US");
+
+        await Assert.ThrowsAsync<KnowledgeExtractionForbiddenException>(() =>
+            fx.Service.GetSourceDetailAsync(fx.SourceId, Manager()));
+    }
+
+    [Fact]
+    public async Task OmittedCulture_RequiresAllCulturesSentinelPermission()
+    {
+        Fixture fx = await CreateFixtureAsync();
+        fx.Cultures.AllowAllCulturesSentinel = false;
+
+        await Assert.ThrowsAsync<KnowledgeExtractionForbiddenException>(() =>
+            fx.Service.DiscoverEligibleAsync(
+                fx.ProfileId,
+                new KnowledgeDiscoverRequest
+                {
+                    SiteRootKey = SiteA,
+                    Culture = null,
+                    ContentKeys = [ContentA],
+                },
+                Manager()));
+    }
+
+    [Fact]
     public async Task ExecuteJob_ExtractsContentNode_PlainText()
     {
         Fixture fx = await CreateFixtureAsync();
@@ -692,6 +784,7 @@ public sealed class KnowledgeExtractionServiceTests
         InMemoryBusinessProfileStore Profiles,
         FakeAccessService Access,
         FakeUserResolver Users,
+        FakeCultureCatalog Cultures,
         Guid ProfileId,
         Guid SourceId);
 
@@ -770,7 +863,7 @@ public sealed class KnowledgeExtractionServiceTests
             new OptionsMonitorStub(new ContentStudioKnowledgeExtractionOptions()),
             logger ?? NullLogger<KnowledgeExtractionService>.Instance);
 
-        return new Fixture(service, kxStore, knowledge, reader, profiles, access, users, profile.Id, source.Id);
+        return new Fixture(service, kxStore, knowledge, reader, profiles, access, users, cultures, profile.Id, source.Id);
     }
 
     private sealed class FakeUserResolver : IKnowledgeExtractionUserResolver

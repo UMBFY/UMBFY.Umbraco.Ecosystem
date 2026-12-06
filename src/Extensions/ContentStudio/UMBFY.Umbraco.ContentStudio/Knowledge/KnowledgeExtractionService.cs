@@ -88,6 +88,7 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
             1,
             options.EffectiveMaxExtractionDescendants);
         string culture = await NormalizeCultureAsync(request.Culture, cancellationToken).ConfigureAwait(false);
+        await EnsureCultureAccessOrThrowAsync(user, culture, cancellationToken).ConfigureAwait(false);
 
         IReadOnlyList<KnowledgeSourceDto> existing = await _profiles.ListKnowledgeSourcesAsync(profileId, cancellationToken)
             .ConfigureAwait(false);
@@ -187,13 +188,16 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         var warnings = new List<string>();
         ContentStudioKnowledgeExtractionOptions options = _options.CurrentValue;
 
+        string culture = await NormalizeCultureAsync(request.Culture, cancellationToken).ConfigureAwait(false);
+        await EnsureCultureAccessOrThrowAsync(user, culture, cancellationToken).ConfigureAwait(false);
+
         IReadOnlyList<KnowledgeSourceDto> sources = await ResolveTargetSourcesAsync(
                 profileId,
                 request.SiteRootKey,
                 request.SourceIds,
                 request.ContentKeys,
                 user,
-                await NormalizeCultureAsync(request.Culture, cancellationToken).ConfigureAwait(false),
+                culture,
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -349,6 +353,7 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
             return null;
         if (!await _access.CanBrowseAsync(user, job.SiteRootKey, cancellationToken).ConfigureAwait(false))
             throw new KnowledgeExtractionForbiddenException("Browse permission is required on the job website root.");
+        await EnsureCultureAccessOrThrowAsync(user, job.Culture, cancellationToken).ConfigureAwait(false);
         return ToJobView(job);
     }
 
@@ -367,6 +372,7 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
             throw new KnowledgeExtractionNotFoundException("Extraction job was not found.");
         if (!await _access.CanBrowseAsync(user, existing.SiteRootKey, cancellationToken).ConfigureAwait(false))
             throw new KnowledgeExtractionForbiddenException("Browse permission is required on the job website root.");
+        await EnsureCultureAccessOrThrowAsync(user, existing.Culture, cancellationToken).ConfigureAwait(false);
 
         KnowledgeExtractionJobCancelResult result = await _store.TryCancelAsync(jobId, DateTime.UtcNow, cancellationToken)
             .ConfigureAwait(false);
@@ -398,6 +404,13 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         int take = Math.Clamp(query.Take <= 0 ? 25 : query.Take, 1, options.EffectiveMaxListPageSize);
         bool cultureScoped = query.CultureScoped == true
             || (query.CultureScoped is null && query.Culture is not null);
+        // Explicit culture filter requires language permission; omitted culture still filters sources by culture auth.
+        if (query.Culture is not null || cultureScoped)
+        {
+            string inventoryCulture = await NormalizeCultureAsync(query.Culture, cancellationToken).ConfigureAwait(false);
+            await EnsureCultureAccessOrThrowAsync(user, inventoryCulture, cancellationToken).ConfigureAwait(false);
+        }
+
         KnowledgeItemListResult page = await _store.ListItemsAsync(
                 new KnowledgeItemListQuery
                 {
@@ -443,6 +456,7 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
 
         if (!await _access.CanBrowseAsync(user, source.SiteRootKey, cancellationToken).ConfigureAwait(false))
             throw new KnowledgeExtractionForbiddenException("Browse permission is required on the knowledge source website root.");
+        await EnsureCultureAccessOrThrowAsync(user, source.Culture, cancellationToken).ConfigureAwait(false);
 
         KnowledgeSourceView view = await ToAuthorizedSourceViewAsync(user, source, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<KnowledgeItemDto> items = view.ContentAccessible
@@ -1267,6 +1281,9 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
             if (!await _access.CanBrowseAsync(user, source.SiteRootKey, cancellationToken).ConfigureAwait(false))
                 continue;
 
+            if (!await CanAccessCultureQuietAsync(user, source.Culture, cancellationToken).ConfigureAwait(false))
+                continue;
+
             if (source.ContentKey != Guid.Empty)
             {
                 try
@@ -1608,6 +1625,47 @@ public sealed class KnowledgeExtractionService : IKnowledgeExtractionService
         if (string.IsNullOrWhiteSpace(culture))
             return ContentStudioPersistenceConstants.AllCulturesSentinel;
         return await _cultures.NormalizeConfiguredCultureAsync(culture, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Omitted/empty culture maps to the all-cultures sentinel so invariant access cannot bypass language authorization.
+    /// </summary>
+    private async Task EnsureCultureAccessOrThrowAsync(IUser user, string? culture, CancellationToken cancellationToken)
+    {
+        string cultureKey = string.IsNullOrWhiteSpace(culture)
+            ? ContentStudioPersistenceConstants.AllCulturesSentinel
+            : culture.Trim();
+        try
+        {
+            if (!string.Equals(cultureKey, ContentStudioPersistenceConstants.AllCulturesSentinel, StringComparison.Ordinal))
+                cultureKey = await _cultures.NormalizeConfiguredCultureAsync(cultureKey, cancellationToken).ConfigureAwait(false);
+            await _cultures.EnsureUserMayAccessCultureAsync(user, cultureKey, cancellationToken).ConfigureAwait(false);
+        }
+        catch (BusinessProfileForbiddenException ex)
+        {
+            throw new KnowledgeExtractionForbiddenException(ex.Message);
+        }
+        catch (BusinessProfileValidationException ex)
+        {
+            throw new KnowledgeExtractionValidationException(ex.Message);
+        }
+    }
+
+    private async Task<bool> CanAccessCultureQuietAsync(IUser user, string? culture, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await EnsureCultureAccessOrThrowAsync(user, culture, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (KnowledgeExtractionForbiddenException)
+        {
+            return false;
+        }
+        catch (KnowledgeExtractionValidationException)
+        {
+            return false;
+        }
     }
 
     private static string DeriveIdempotencyKey(Guid profileId, Guid userKey, KnowledgeExtractionStartRequest request)
