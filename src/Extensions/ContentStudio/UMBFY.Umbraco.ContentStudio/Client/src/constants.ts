@@ -27,6 +27,7 @@ export const CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS = `${CONTENT_S
 
 /** Studio section views (grouped navigation). */
 export const CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Overview`;
+export const CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Onboarding`;
 export const CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.AiWorkspace`;
 export const CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.ContentExplorer`;
 export const CONTENT_STUDIO_VIEW_HEALTH_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Health`;
@@ -53,6 +54,13 @@ export const CONTENT_STUDIO_NAV_ITEMS: readonly ContentStudioNavItem[] = [
     pathname: "overview",
     labelKey: "contentStudio_navOverview",
     icon: "icon-home",
+    group: "workspace",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS,
+    pathname: "onboarding",
+    labelKey: "contentStudio_navOnboarding",
+    icon: "icon-list",
     group: "workspace",
   },
   {

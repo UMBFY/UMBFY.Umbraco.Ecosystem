@@ -26,6 +26,9 @@ These are dependency stages, not scheduled release dates; M6 can proceed in para
 | **M5 — Media workflow** | Safe image/alt-text improvements | Existing-media reuse and human-reviewed alt text first; optional generation/upload only after provenance, consent, licence, file validation, limits and review UX are tested | Stock library marketplace integration |
 | **M6 — Measured insights** | Connect search performance to pages | Opt-in connector, customer-owned credentials, aggregate landing page/search data, privacy/consent and retention controls, backfill/rate limits, graceful connector outages; show readiness vs observed performance separately | Identity tracking or guaranteed rankings |
 | **M7 — Assisted operations** | Bounded multi-page campaigns | Preview scope and budget, queue per-page draft proposals, scheduling with leases/idempotency, approvals and audit, export/reporting and package capability gates; owner-controlled release evidence | Unattended production publishing |
+| **M8 — Translation & Localization Studio** *(planned)* | Multilingual editorial workflows | Property/page translation, Block Grid translation, translation memory, glossary, bulk translation, change detection, approval workflows, multilingual SEO; builds on Studio culture fail-closed scoping | Automatic publish of translations; implementing translation inside earlier M3.10.x milestones |
+
+M3.10.x Studio UX milestones (Unified Studio, Dashboard consolidation, Guided onboarding, AI connection redesign, dedicated AI/Proposals/Activity destinations) sit inside M3 delivery on `feature/ai-content-automation` and do not implement M8.
 
 ## Definition of ready (a task agents may pick up)
 

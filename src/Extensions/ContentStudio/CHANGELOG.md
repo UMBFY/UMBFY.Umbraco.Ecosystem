@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### 0.3.23
+
+- **M3.10.3 Guided onboarding:** Deterministic Studio readiness evaluation (Ready / Incomplete / Optional /
+  Blocked / Unauthorized / Unavailable / Loading) derived from persisted configuration — failed API loads are never
+  treated as missing setup, and progress is completed/applicable required checks only (no invented percentages).
+  Guided Setup destination with resumable steps (website & languages, business profile, brand, AI connection,
+  knowledge, semantic mappings, summary). Overview entry points: welcome/Get Started, Resume Setup, Review Setup.
+  Session presentation state only (no schema migration). Multi-site/culture aware; unresolved culture fails closed.
+  Permission-aware actions; no ChatGPT login, no connection redesign, no translation, no auto generation/publish.
+- **M3.10.3 readiness corrections:** `coreComplete` requires every mandatory check Ready (unavailable/unauthorized/
+  loading never yield 100%). AI connection/consent reuse eligible-connection predicates (Available + credentials +
+  matched consent). Profile create/assign captures website/generation before async work. Real write-eligible mapping
+  counts and scoped knowledge source filters; consent/mappings permissions from authorization responses.
+- **M3.10.3 final readiness corrections:** Business-profile Ready requires an **Active** assignment (Draft needs
+  explicit activation; Archived blocked). Mapping readiness evaluates inventory document types for the selected
+  website/culture (bounded; not `schema.documentTypes[0]`). Consent covers required operation categories across any
+  operational eligible connection. Website switches without saved session reset wizard presentation. Configuration vs
+  operational AI readiness remain distinct.
+- **M3.10.3 activation scope safety:** Draft Activate captures website/culture/generation/profile/revision before the
+  confirm modal and refuses stale website switches, reassignment or revision changes. Unknown profile lifecycle status
+  never defaults to Active; partial vs complete mapping evaluation stays distinct; invalid saved steps reset to
+  Website & languages.
+- **PR #418 carry-forward:** Profile-shared knowledge edits preserve original empty site and original culture
+  independently; website-shared (empty culture) still keeps empty culture. Scoped inventory filter verified on SQLite.
+- Package **0.3.23**; schema remains **13**.
+
 ### 0.3.22
 
 - **M3.10.2 Dashboard consolidation:** Purpose-built Studio destinations for Content Explorer, Health & SEO,

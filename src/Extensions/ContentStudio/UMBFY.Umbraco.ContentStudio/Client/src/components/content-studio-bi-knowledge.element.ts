@@ -82,6 +82,8 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   @state() private _editingCultureSharedSource = false;
   /** Original site for an in-progress edit — do not rebind to another website. */
   #editingOriginalSiteRootKey = "";
+  #editingOriginalCulture: string | null = null;
+  #editingSharedProfileSource = false;
   @state() private _sourcesLoadFailed = false;
   @state() private _loading = false;
   @state() private _busy = false;
@@ -172,6 +174,8 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     this._editingKnowledgeRevision = undefined;
     this._editingCultureSharedSource = false;
     this.#editingOriginalSiteRootKey = "";
+    this.#editingOriginalCulture = null;
+    this.#editingSharedProfileSource = false;
     this._knowledgeForm = { ...EMPTY_KNOWLEDGE_FORM };
   }
 
@@ -722,6 +726,8 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     this._editingKnowledgeRevision = undefined;
     this._editingCultureSharedSource = false;
     this.#editingOriginalSiteRootKey = "";
+    this.#editingOriginalCulture = null;
+    this.#editingSharedProfileSource = false;
     const site =
       (this.lockScope ? this.preferredSiteRootKey.trim() : "") ||
       this._extractSiteRootKey ||
@@ -746,8 +752,11 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
     if (source.contentAccessible === false) return;
     this._editingKnowledgeId = source.id;
     this._editingKnowledgeRevision = source.revision;
-    this._editingCultureSharedSource = isWebsiteSharedKnowledgeSource(source) || isSharedProfileKnowledgeSource(source);
+    // Website-shared (site + empty culture) keeps empty culture. Profile-shared may keep a specific culture.
+    this._editingCultureSharedSource = isWebsiteSharedKnowledgeSource(source);
+    this.#editingSharedProfileSource = isSharedProfileKnowledgeSource(source);
     this.#editingOriginalSiteRootKey = (source.siteRootKey ?? "").trim();
+    this.#editingOriginalCulture = (source.culture ?? "").trim() || null;
     this._knowledgeForm = {
       sourceKind: source.sourceKind,
       contentKey: source.contentKey ?? "",
@@ -762,11 +771,21 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   async #saveKnowledge(): Promise<void> {
     if (!this.profileId || !this.canManage || this._busy || this.readonly) return;
     const form = this._knowledgeForm;
-    // Edits keep the original website binding; website-shared culture stays empty (not converted).
+    // Edits preserve original website independently; website-shared keeps empty culture;
+    // profile-shared keeps its own culture (not converted to the Studio selection).
     const siteRootKey = this._editingKnowledgeId
-      ? this.#editingOriginalSiteRootKey || form.siteRootKey.trim()
+      ? this.#editingSharedProfileSource
+        ? ""
+        : this.#editingOriginalSiteRootKey || form.siteRootKey.trim()
       : form.siteRootKey.trim();
-    const culture = this._editingCultureSharedSource ? null : form.culture.trim() || null;
+    let culture: string | null;
+    if (this._editingCultureSharedSource) {
+      culture = null;
+    } else if (this._editingKnowledgeId && this.#editingSharedProfileSource) {
+      culture = this.#editingOriginalCulture;
+    } else {
+      culture = form.culture.trim() || null;
+    }
     const payload = {
       sourceKind: form.sourceKind,
       contentKey: form.sourceKind === "ContentNode" ? form.contentKey.trim() || null : null,
@@ -776,7 +795,7 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
       manualText: form.sourceKind === "Manual" ? form.manualText : null,
       expectedRevision: this._editingKnowledgeRevision ?? null,
     };
-    if (!payload.siteRootKey) {
+    if (!payload.siteRootKey && !(this._editingKnowledgeId && this.#editingSharedProfileSource)) {
       this.#notify({ kind: "validation", text: this.localize.term("contentStudio_biKnowledgeSiteRequired") });
       return;
     }
@@ -842,9 +861,19 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
   }
 
   async #pickFormSiteRoot(): Promise<void> {
-    if (this._editingKnowledgeId && this.#editingOriginalSiteRootKey) {
-      this._knowledgeForm = { ...this._knowledgeForm, siteRootKey: this.#editingOriginalSiteRootKey };
-      return;
+    if (this._editingKnowledgeId) {
+      if (this.#editingSharedProfileSource) {
+        this._knowledgeForm = {
+          ...this._knowledgeForm,
+          siteRootKey: "",
+          culture: this.#editingOriginalCulture ?? "",
+        };
+        return;
+      }
+      if (this.#editingOriginalSiteRootKey) {
+        this._knowledgeForm = { ...this._knowledgeForm, siteRootKey: this.#editingOriginalSiteRootKey };
+        return;
+      }
     }
     if (this.lockScope) {
       const site = this.preferredSiteRootKey.trim();
@@ -934,8 +963,13 @@ export class ContentStudioBiKnowledgeElement extends UmbLitElement {
       case "umbfy-bi-knowledge-form-change": {
         const patch = { ...(detail?.patch as Partial<KnowledgeFormState>) };
         if (this._editingKnowledgeId) {
-          if (this.#editingOriginalSiteRootKey) patch.siteRootKey = this.#editingOriginalSiteRootKey;
-          if (this._editingCultureSharedSource) patch.culture = "";
+          if (this.#editingSharedProfileSource) {
+            patch.siteRootKey = "";
+            patch.culture = this.#editingOriginalCulture ?? "";
+          } else {
+            if (this.#editingOriginalSiteRootKey) patch.siteRootKey = this.#editingOriginalSiteRootKey;
+            if (this._editingCultureSharedSource) patch.culture = "";
+          }
         } else if (this.lockScope) {
           const site = this.preferredSiteRootKey.trim();
           if (site) patch.siteRootKey = site;
