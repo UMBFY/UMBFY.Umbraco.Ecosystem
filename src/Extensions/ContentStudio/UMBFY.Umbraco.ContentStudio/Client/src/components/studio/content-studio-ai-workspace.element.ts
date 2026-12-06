@@ -623,7 +623,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       );
       if (!mutationStillValid()) return;
       this._job = job;
-      await this.#poll(job.id);
+      await this.#poll(job.id, () => req.isCurrent() && mutationStillValid());
     } catch (error) {
       if (!req.isCurrent()) return;
       this._error = requestErrorKind(error);
@@ -633,10 +633,15 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     }
   }
 
-  async #poll(jobId: string): Promise<void> {
+  async #poll(jobId: string, isCurrent: () => boolean = () => true): Promise<void> {
     this.#pollAbort?.abort();
     const abort = new AbortController();
     this.#pollAbort = abort;
+    const scopeSignal = this.#studio?.createScopeSignal();
+    if (scopeSignal) {
+      if (scopeSignal.aborted) abort.abort();
+      else scopeSignal.addEventListener("abort", () => abort.abort(), { once: true });
+    }
     try {
       const terminal = await pollGenerationJobUntilTerminal(
         () => this.#authConfig(),
@@ -644,25 +649,31 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         {
           signal: abort.signal,
           onUpdate: (job) => {
+            if (!isCurrent() || abort.signal.aborted) return;
             this._job = job;
           },
         },
       );
+      if (!isCurrent() || abort.signal.aborted) return;
       this._job = terminal;
       if (terminal.state === "Completed" && terminal.proposalId && terminal.proposalId !== EMPTY_GUID) {
         await this.#openProposal(terminal.proposalId);
       }
     } catch (error) {
-      if ((error as Error)?.name === "AbortError") return;
+      if ((error as Error)?.name === "AbortError" || !isCurrent()) return;
       this._error = requestErrorKind(error);
     }
   }
 
   async #cancelJob(): Promise<void> {
     if (!this._job) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
     try {
-      this._job = await cancelGenerationJob(() => this.#authConfig(), this._job.id);
+      const cancelled = await cancelGenerationJob(() => this.#authConfig(), this._job.id, req.signal);
+      if (!req.isCurrent()) return;
+      this._job = cancelled;
     } catch (error) {
+      if (!req.isCurrent()) return;
       this._error = requestErrorKind(error);
     }
   }

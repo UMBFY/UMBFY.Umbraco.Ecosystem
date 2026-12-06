@@ -120,6 +120,30 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                 "No Valid text mappings were available for the requested roles.");
         }
 
+        // Fail closed for all jobs (including non-BI): content/schema/mapping must still match submit fences.
+        if (!string.IsNullOrWhiteSpace(job.ContentVersionId)
+            && !string.Equals(job.ContentVersionId.Trim(), content.ContentVersionId, StringComparison.Ordinal))
+        {
+            return Fail(
+                GenerationJobFailureKinds.SchemaChanged,
+                "Content version changed since the generation job was submitted.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(job.SchemaFingerprint)
+            && !string.Equals(job.SchemaFingerprint.Trim(), plan.SchemaFingerprint, StringComparison.Ordinal))
+        {
+            return Fail(
+                GenerationJobFailureKinds.SchemaChanged,
+                "Schema fingerprint changed since the generation job was submitted.");
+        }
+
+        if (job.MappingRevision > 0 && job.MappingRevision != plan.MappingRevision)
+        {
+            return Fail(
+                GenerationJobFailureKinds.SchemaChanged,
+                "Semantic mappings changed since the generation job was submitted.");
+        }
+
         IContentStudioAiProvider? provider = _providers.FindProvider(job.ProviderId);
         if (provider is null)
             return Fail(GenerationJobFailureKinds.CredentialRemoved, "AI provider package is not installed.");
@@ -362,10 +386,9 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                 ContentKey = job.ContentKey,
                 Culture = job.Culture,
                 Segment = job.Segment,
-                ContentVersionId = string.IsNullOrWhiteSpace(job.ContentVersionId)
-                    ? plan.ContentVersionId
-                    : job.ContentVersionId,
-                ContentUpdateUtc = job.ContentUpdateUtc ?? plan.ContentUpdateUtc,
+                // Stamp execute-time live fences — never prefer a possibly-stale job copy.
+                ContentVersionId = plan.ContentVersionId,
+                ContentUpdateUtc = plan.ContentUpdateUtc ?? job.ContentUpdateUtc,
                 SchemaFingerprint = plan.SchemaFingerprint,
                 MappingRevision = plan.MappingRevision,
                 PromptTemplateVersion = promptVersion,

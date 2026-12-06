@@ -37,7 +37,7 @@
 | Culture filter before pagination (generation jobs / Activity) | `GenerationJobListCultureFilterTests` + jobs API `cultureScoped` + Activity workspace |
 | Activity error states (empty/loading/unauthorized/failed/partial) | Activity section helpers Vitest + workspace gate-safe catch/finally; Playwright unauthorized probe |
 | DestinationRequestGate on async mutations | Activity cancel/load; AI Workspace preflight/submit |
-| Mutation identity before confirmation | AI Workspace captures immutable identity; invalidates on website/culture/plan/connection/model drift |
+| Mutation identity before confirmation | AI Workspace captures immutable identity + gate/poll abort; submit validates live content version; executor fails closed on content/schema/mapping drift for all jobs; confirmationBound includes fences/model/objective |
 | Multi-site consent isolation | `AiTransmissionConsentTests` revoke/conflict SiteA≠SiteB; wizard `canReplaceConsentForRequestedScope` |
 | Consent destination fail-closed | Retained Vitest in `ai-connection-wizard.test.ts` |
 | Focused Playwright matrix | `content-studio-m3105-unified-ai-workspace.spec.ts` (themes, blockers, website/culture switch, generation→proposal, apply/revert/conflict, isolation, activity, discovery scope, restricted editor) |

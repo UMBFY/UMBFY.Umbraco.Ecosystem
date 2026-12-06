@@ -86,6 +86,39 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
     }
 
     [Fact]
+    public async Task Execute_FailsClosed_WhenContentVersionDrifted()
+    {
+        var harness = new Harness(outputJson: ValidOutput());
+        harness.Job.ContentVersionId = "stale-version";
+        GenerationJobExecutionResult result = await harness.Executor.ExecuteAsync(harness.Job);
+        Assert.False(result.Succeeded);
+        Assert.Equal(GenerationJobFailureKinds.SchemaChanged, result.FailureKind);
+        Assert.Null(harness.Provider.LastStructuredRequest);
+    }
+
+    [Fact]
+    public async Task Execute_FailsClosed_WhenSchemaFingerprintDrifted()
+    {
+        var harness = new Harness(outputJson: ValidOutput());
+        harness.Job.SchemaFingerprint = "stale-fp";
+        GenerationJobExecutionResult result = await harness.Executor.ExecuteAsync(harness.Job);
+        Assert.False(result.Succeeded);
+        Assert.Equal(GenerationJobFailureKinds.SchemaChanged, result.FailureKind);
+        Assert.Null(harness.Provider.LastStructuredRequest);
+    }
+
+    [Fact]
+    public async Task Execute_FailsClosed_WhenMappingRevisionDrifted()
+    {
+        var harness = new Harness(outputJson: ValidOutput());
+        harness.Job.MappingRevision = 99;
+        GenerationJobExecutionResult result = await harness.Executor.ExecuteAsync(harness.Job);
+        Assert.False(result.Succeeded);
+        Assert.Equal(GenerationJobFailureKinds.SchemaChanged, result.FailureKind);
+        Assert.Null(harness.Provider.LastStructuredRequest);
+    }
+
+    [Fact]
     public async Task ContextAssembler_OnlyIncludesPlanFields()
     {
         var content = new GenerationContentSnapshot
@@ -184,8 +217,9 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
                 ProviderId = FakeStructuredProvider.Id,
                 ModelId = "fake-model",
                 PromptTemplateVersion = GenerationPromptTemplates.Version,
-                SchemaFingerprint = "fp",
-                MappingRevision = 3,
+                ContentVersionId = content.ContentVersionId,
+                SchemaFingerprint = "live-fp",
+                MappingRevision = 7,
                 IdempotencyKey = Guid.NewGuid().ToString("N"),
                 AttemptCount = 1,
                 MaxAttempts = 3,
@@ -255,6 +289,9 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
                 });
             }
 
+            // Live fences — ignore caller stamps so executor drift checks are meaningful.
+            _ = schemaFingerprint;
+            _ = mappingRevision;
             return Task.FromResult(new GenerationPlan
             {
                 ContentKey = content.ContentKey,
@@ -263,8 +300,8 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
                 Culture = culture ?? "en",
                 ContentVersionId = content.ContentVersionId,
                 ContentUpdateUtc = content.UpdateUtc,
-                SchemaFingerprint = schemaFingerprint ?? "fp",
-                MappingRevision = mappingRevision,
+                SchemaFingerprint = "live-fp",
+                MappingRevision = 7,
                 Items =
                 [
                     new GenerationPlanItem

@@ -94,11 +94,33 @@ public sealed class GenerationJobService : IGenerationJobService
         IReadOnlyList<string> roles = NormalizeRoles(request.RequestedRoles);
         string promptVersion = GenerationPromptTemplates.Version;
         string jobContextJson = string.Empty;
+
+        // Authoritative content identity at submit — reject stale client fences when content is readable.
+        GenerationContentSnapshot? liveContent = await _contentReader
+            .GetAsync(request.ContentKey, NullIfEmpty(request.Culture), cancellationToken)
+            .ConfigureAwait(false);
+        string contentVersionId = request.ContentVersionId?.Trim() ?? string.Empty;
+        DateTime? contentUpdateUtc = request.ContentUpdateUtc;
+        if (liveContent is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(contentVersionId)
+                && !string.Equals(contentVersionId, liveContent.ContentVersionId, StringComparison.Ordinal))
+            {
+                throw new GenerationJobValidationException(
+                    "Content changed since the generation plan was prepared. Refresh the plan and confirm again.");
+            }
+
+            contentVersionId = liveContent.ContentVersionId ?? string.Empty;
+            contentUpdateUtc = liveContent.UpdateUtc ?? contentUpdateUtc;
+        }
+        else if (request.IncludeBusinessContext)
+        {
+            throw new GenerationJobValidationException("Save the document before requesting business context.");
+        }
+
         if (request.IncludeBusinessContext)
         {
-            GenerationContentSnapshot? content = await _contentReader
-                .GetAsync(request.ContentKey, NullIfEmpty(request.Culture), cancellationToken)
-                .ConfigureAwait(false)
+            GenerationContentSnapshot content = liveContent
                 ?? throw new GenerationJobValidationException("Save the document before requesting business context.");
 
             string objective = GenerationObjectives.Normalize(request.GenerationObjective);
@@ -168,8 +190,8 @@ public sealed class GenerationJobService : IGenerationJobService
             PromptTemplateVersion = promptVersion,
             JobContextJson = jobContextJson,
             BriefText = NormalizeBrief(request.Brief),
-            ContentVersionId = request.ContentVersionId?.Trim() ?? string.Empty,
-            ContentUpdateUtc = request.ContentUpdateUtc,
+            ContentVersionId = contentVersionId,
+            ContentUpdateUtc = contentUpdateUtc,
             SchemaFingerprint = request.SchemaFingerprint?.Trim() ?? string.Empty,
             MappingRevision = request.MappingRevision,
             IdempotencyKey = idempotencyKey,
@@ -459,10 +481,18 @@ public sealed class GenerationJobService : IGenerationJobService
             principalKey.ToString("N"),
             request.ContentKey.ToString("N"),
             request.SiteRootKey.ToString("N"),
+            request.Culture ?? string.Empty,
             estimatedTokens.ToString(),
             string.Join(',', NormalizeRoles(request.RequestedRoles)),
             request.ProviderConnectionId.ToString("N"),
-            request.IncludeBusinessContext.ToString());
+            request.ProviderId ?? string.Empty,
+            request.ModelId ?? string.Empty,
+            request.ContentVersionId ?? string.Empty,
+            request.SchemaFingerprint ?? string.Empty,
+            request.MappingRevision.ToString(),
+            request.IncludeBusinessContext.ToString(),
+            request.GenerationObjective ?? string.Empty,
+            string.Join(',', (request.ExcludedKnowledgeSourceIds ?? []).OrderBy(id => id)));
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
