@@ -134,6 +134,8 @@ export interface BusinessDiscoveryApplyRequest {
 
 export interface BusinessDiscoveryProposalQuery {
   state?: string | null;
+  /** Optional website filter applied before pagination. */
+  siteRootKey?: string | null;
   skip?: number;
   take?: number;
 }
@@ -183,6 +185,7 @@ export function isBulkAcceptEligibleSuggestion(
 export function buildBusinessDiscoveryProposalQuery(query: BusinessDiscoveryProposalQuery = {}): string {
   return appendQuery("", {
     state: query.state,
+    siteRootKey: query.siteRootKey,
     skip: query.skip ?? 0,
     take: query.take ?? 20,
   });

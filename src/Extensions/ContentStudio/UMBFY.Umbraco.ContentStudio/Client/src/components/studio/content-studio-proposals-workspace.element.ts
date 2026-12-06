@@ -231,11 +231,20 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
     this._error = undefined;
 
     try {
+      const cultureFilter = this.#cultureFilter();
+      // cultureScoped before pagination. Invariant Studio selection omits culture and sets cultureScoped.
+      const cultureScoped =
+        cultureFilter.kind === "invariant" || cultureFilter.kind === "culture";
+      const cultureParam =
+        cultureFilter.kind === "culture" ? cultureFilter.culture : undefined;
+
       const page = await fetchProposals(
         () => this.#authConfig(),
         {
           siteRootKey: snap.selectedSiteRootKey,
           state: this._contentState,
+          culture: cultureParam,
+          cultureScoped,
           skip: this._contentSkip,
           take: STUDIO_PAGE_SIZE,
         },
@@ -244,9 +253,8 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
 
       if (!req.isCurrent()) return;
 
-      const filtered = filterProposalsByStudioCulture(page.items, this.#cultureFilter());
       const names = await resolveProposalContentNames(
-        filtered.map((p) => p.contentKey),
+        page.items.map((p) => p.contentKey),
         async (contentKey) => {
           const item = await fetchContentStudioInventoryItem(
             () => this.#authConfig(),
@@ -260,7 +268,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
 
       if (!req.isCurrent()) return;
 
-      this._contentPage = { ...page, items: filtered };
+      this._contentPage = page;
       this._contentNames = names;
       this._loading = false;
     } catch (error) {
@@ -305,6 +313,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
           profileId,
           {
             state: this._discoveryState,
+            siteRootKey,
             skip: this._discoverySkip,
             take: STUDIO_PAGE_SIZE,
           },
@@ -318,6 +327,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
 
       if (!req.isCurrent()) return;
 
+      // Defense in depth: keep site filter client-side; culture still client-filtered until API supports it.
       const siteScoped = page.items.filter((p) => p.siteRootKey === siteRootKey);
       const filtered = filterProposalsByStudioCulture(siteScoped, this.#cultureFilter());
 

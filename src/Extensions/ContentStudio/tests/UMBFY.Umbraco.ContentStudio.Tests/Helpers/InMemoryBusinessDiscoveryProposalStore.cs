@@ -79,12 +79,14 @@ internal sealed class InMemoryBusinessDiscoveryProposalStore : IBusinessDiscover
             IEnumerable<BusinessDiscoveryProposalDto> q = _proposals.Values.Where(p => p.ProfileId == query.ProfileId);
             if (!string.IsNullOrWhiteSpace(query.State))
                 q = q.Where(p => p.State == query.State);
-            BusinessDiscoveryProposalDto[] page = q.OrderByDescending(p => p.CreatedUtc)
+            if (query.SiteRootKey is Guid site && site != Guid.Empty)
+                q = q.Where(p => p.SiteRootKey == site);
+            BusinessDiscoveryProposalDto[] filtered = q.OrderByDescending(p => p.CreatedUtc).Select(Clone).ToArray();
+            BusinessDiscoveryProposalDto[] page = filtered
                 .Skip(Math.Max(0, query.Skip))
                 .Take(Math.Clamp(query.Take, 1, 100))
-                .Select(Clone)
                 .ToArray();
-            return Task.FromResult(new BusinessDiscoveryProposalListResult(page, page.Length));
+            return Task.FromResult(new BusinessDiscoveryProposalListResult(page, filtered.Length));
         }
     }
 

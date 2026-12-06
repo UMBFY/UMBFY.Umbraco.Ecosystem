@@ -55,12 +55,21 @@ internal sealed class InMemoryProposalStore : IProposalStore
                 q = q.Where(p => p.ContentKey == content);
             if (!string.IsNullOrWhiteSpace(query.State))
                 q = q.Where(p => p.State == query.State);
-            ProposalDto[] page = q.OrderByDescending(p => p.CreatedUtc)
+            if (query.CultureScoped)
+            {
+                var culture = (query.Culture ?? string.Empty).Trim();
+                q = culture.Length == 0
+                    ? q.Where(p => string.IsNullOrWhiteSpace(p.Culture))
+                    : q.Where(p =>
+                        string.IsNullOrWhiteSpace(p.Culture)
+                        || string.Equals(p.Culture.Trim(), culture, StringComparison.OrdinalIgnoreCase));
+            }
+            ProposalDto[] filtered = q.OrderByDescending(p => p.CreatedUtc).Select(Clone).ToArray();
+            ProposalDto[] page = filtered
                 .Skip(Math.Max(0, query.Skip))
                 .Take(Math.Clamp(query.Take, 1, 100))
-                .Select(Clone)
                 .ToArray();
-            return Task.FromResult(new ProposalListResult(page, page.Length));
+            return Task.FromResult(new ProposalListResult(page, filtered.Length));
         }
     }
 

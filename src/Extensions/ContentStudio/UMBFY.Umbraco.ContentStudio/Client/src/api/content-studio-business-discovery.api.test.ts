@@ -266,5 +266,6 @@ describe("content-studio-business-discovery.api", () => {
   it("builds proposal query strings consistently", () => {
     expect(buildBusinessDiscoveryProposalQuery({ skip: 0, take: 20 })).toBe("?skip=0&take=20");
     expect(buildBusinessDiscoveryProposalQuery({ state: "ReadyForReview" })).toContain("state=ReadyForReview");
+    expect(buildBusinessDiscoveryProposalQuery({ siteRootKey })).toContain(`siteRootKey=${siteRootKey}`);
   });
 });

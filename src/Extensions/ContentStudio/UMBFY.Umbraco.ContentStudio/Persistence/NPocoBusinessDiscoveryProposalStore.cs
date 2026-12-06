@@ -62,9 +62,16 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
 
         if (!string.IsNullOrWhiteSpace(query.State))
         {
-            sql.Append(" AND state = @1");
-            countSql.Append(" AND state = @1");
+            sql.Append($" AND state = @{args.Count}");
+            countSql.Append($" AND state = @{args.Count}");
             args.Add(query.State.Trim());
+        }
+
+        if (query.SiteRootKey is Guid site && site != Guid.Empty)
+        {
+            sql.Append($" AND siteRootKey = @{args.Count}");
+            countSql.Append($" AND siteRootKey = @{args.Count}");
+            args.Add(site);
         }
 
         sql.Append(" ORDER BY createdUtc DESC");

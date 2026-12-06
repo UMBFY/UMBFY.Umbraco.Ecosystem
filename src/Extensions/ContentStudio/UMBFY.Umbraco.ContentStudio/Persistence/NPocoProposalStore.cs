@@ -69,6 +69,21 @@ public sealed class NPocoProposalStore : IProposalStore
             Filter($" AND contentKey = @{args.Count}", content);
         if (!string.IsNullOrWhiteSpace(query.State))
             Filter($" AND state = @{args.Count}", query.State.Trim());
+        if (query.CultureScoped)
+        {
+            // Applied before pagination. Selected culture also includes blank/invariant rows.
+            var culture = (query.Culture ?? string.Empty).Trim();
+            if (culture.Length == 0)
+            {
+                Filter($" AND culture = @{args.Count}", string.Empty);
+            }
+            else
+            {
+                sql.Append($" AND (culture = @{args.Count} OR culture = '' OR culture IS NULL)");
+                countSql.Append($" AND (culture = @{args.Count} OR culture = '' OR culture IS NULL)");
+                args.Add(culture);
+            }
+        }
 
         sql.Append(" ORDER BY createdUtc DESC");
         int take = Math.Clamp(query.Take, 1, 100);

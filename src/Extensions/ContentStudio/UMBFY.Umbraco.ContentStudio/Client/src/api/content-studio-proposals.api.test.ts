@@ -95,6 +95,35 @@ describe("content-studio-proposals.api", () => {
     expect(one.items[0]?.canAccept).toBe(true);
   });
 
+  it("sends cultureScoped for invariant culture filter without dropping scope", async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      expect(String(url)).toContain("cultureScoped=true");
+      expect(String(url)).not.toMatch(/[?&]culture=/);
+      return new Response(JSON.stringify({ items: [], total: 0, skip: 0, take: 20 }), { status: 200 });
+    });
+    await fetchProposals(
+      async () => ({ token: async () => "t" }),
+      { siteRootKey: proposal.siteRootKey, culture: "", cultureScoped: true },
+      undefined,
+      fetchImpl as unknown as typeof fetch,
+    );
+    expect(fetchImpl).toHaveBeenCalled();
+  });
+
+  it("sends culture and cultureScoped together for a selected culture", async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      expect(String(url)).toContain("culture=en-US");
+      expect(String(url)).toContain("cultureScoped=true");
+      return new Response(JSON.stringify({ items: [], total: 0, skip: 0, take: 20 }), { status: 200 });
+    });
+    await fetchProposals(
+      async () => ({ token: async () => "t" }),
+      { culture: "en-US", cultureScoped: true },
+      undefined,
+      fetchImpl as unknown as typeof fetch,
+    );
+  });
+
   it("posts decision actions with expectedRevision", async () => {
     const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
       expect(init?.method).toBe("POST");

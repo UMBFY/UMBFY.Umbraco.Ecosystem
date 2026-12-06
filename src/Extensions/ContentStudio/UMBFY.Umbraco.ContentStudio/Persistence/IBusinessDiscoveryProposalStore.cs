@@ -69,6 +69,8 @@ public sealed class BusinessDiscoveryProposalListQuery
 {
     public required Guid ProfileId { get; init; }
     public string? State { get; init; }
+    /// <summary>Optional website filter applied before skip/take.</summary>
+    public Guid? SiteRootKey { get; init; }
     public int Skip { get; init; }
     public int Take { get; init; }
 }

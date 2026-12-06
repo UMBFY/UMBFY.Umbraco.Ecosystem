@@ -13,7 +13,9 @@ public interface IProposalService
         string? state,
         int skip,
         int take,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? culture = null,
+        bool? cultureScoped = null);
 
     Task<ProposalView> AcceptItemAsync(
         Guid proposalId,

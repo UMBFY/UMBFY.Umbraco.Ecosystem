@@ -172,14 +172,15 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
             ),
             fetchBusinessDiscoveryProposals(
               profile.id,
-              { take: 10 },
+              { siteRootKey, take: 10 },
               () => this.#authConfig(),
               req.signal,
             ).catch(() => ({ items: [], total: 0, skip: 0, take: 10 })),
           ]);
           if (!req.isCurrent()) return;
           this._sources = sources.filter((s) => s.siteRootKey === siteRootKey);
-          this._discovery = discovery.items;
+          // Defense in depth: never render discovery rows from another website.
+          this._discovery = discovery.items.filter((p) => p.siteRootKey === siteRootKey);
         }
       } catch {
         // Activity still useful without BI profile.
