@@ -1,7 +1,5 @@
 import { expect, type Page } from "@playwright/test";
 import {
-  expectStudioNavVisible,
-  openStudioSection,
   selectStudioCulture,
   selectStudioWebsite,
   STUDIO_SECTION_PATH,
@@ -210,8 +208,12 @@ export async function readDocumentPublishedState(
 }
 
 export async function ensureWebsiteSelected(page: Page): Promise<string> {
-  await openStudioSection(page);
-  await expectStudioNavVisible(page);
+  // Open Studio and select a website without the full destination-nav matrix
+  // (that matrix belongs in dedicated navigation regression, not every journey step).
+  await page.goto(`${STUDIO_SECTION_PATH}/view/overview`);
+  await expect(page.locator("umbfy-content-studio-section").first()).toBeVisible({
+    timeout: 60_000,
+  });
   const select = page.locator('[data-testid="cs-studio-website"]').first();
   await expect(select).toBeVisible({ timeout: 60_000 });
   const firstValue = await select.locator("option").nth(0).getAttribute("value");
