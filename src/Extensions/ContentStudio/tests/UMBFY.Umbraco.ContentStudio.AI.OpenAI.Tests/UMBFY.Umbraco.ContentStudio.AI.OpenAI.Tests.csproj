@@ -19,5 +19,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\UMBFY.Umbraco.ContentStudio.AI.OpenAI\UMBFY.Umbraco.ContentStudio.AI.OpenAI.csproj" />
+    <!-- HTTP contract tests exercise GenerationJsonSchemaBuilder output through the OpenAI adapter. -->
+    <ProjectReference Include="..\..\UMBFY.Umbraco.ContentStudio\UMBFY.Umbraco.ContentStudio.csproj" />
   </ItemGroup>
 </Project>

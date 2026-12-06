@@ -191,7 +191,7 @@ describe("Content Studio manifests", () => {
       extensions: Array<{ type: string; js: string }>;
     };
     expect(pkg.id).toBe("UMBFY.Umbraco.ContentStudio");
-    expect(pkg.version).toBe("0.3.26");
+    expect(pkg.version).toBe("0.3.27");
     expect(pkg.extensions).toEqual([
       expect.objectContaining({ type: "bundle", js: "/App_Plugins/UMBFY.ContentStudio/umbfy-content-studio.js" }),
     ]);

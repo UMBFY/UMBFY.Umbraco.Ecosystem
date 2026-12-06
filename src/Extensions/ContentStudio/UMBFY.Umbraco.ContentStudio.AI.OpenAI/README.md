@@ -13,8 +13,8 @@ Restart the site. Content Studio Settings → AI providers should list **OpenAI*
 
 ## Requirements
 
-- Content Studio **≥ 0.3.4** (secure connection manager from M3.2.2B).
-- AI.Abstractions **≥ 0.2.0** (contract **1.1** major-compatible).
+- Content Studio **≥ 0.3.27** for the strict structured-output hotfix (business-aware SEO).
+- AI.Abstractions **≥ 0.3.1** (contract **1.2** major-compatible; includes `AiProviderException`).
 - Deployment allowlist must include `api.openai.com`:
 
 ```json

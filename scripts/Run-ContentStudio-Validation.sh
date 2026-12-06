@@ -49,6 +49,16 @@ if [[ "$SKIP_PACK" != "1" ]]; then
     -c Release -o artifacts/packages/ContentStudio.AI.Abstractions
   run pack-openai dotnet pack src/Extensions/ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAI/UMBFY.Umbraco.ContentStudio.AI.OpenAI.csproj \
     -c Release -o artifacts/packages/ContentStudio.AI.OpenAI
+  # Keep AI.Abstractions nuspec deps on 0.3.1 (AiProviderException) for Content Studio + OpenAI.
+  CS_NUPKG=$(ls -1t artifacts/packages/ContentStudio/UMBFY.Umbraco.ContentStudio.*.nupkg 2>/dev/null | grep -v symbols | grep -v snupkg | head -1 || true)
+  OAI_NUPKG=$(ls -1t artifacts/packages/ContentStudio.AI.OpenAI/UMBFY.Umbraco.ContentStudio.AI.OpenAI.*.nupkg 2>/dev/null | grep -v symbols | grep -v snupkg | head -1 || true)
+  for pkg in "$CS_NUPKG" "$OAI_NUPKG"; do
+    [[ -n "$pkg" && -f "$pkg" ]] || continue
+    run "rewrite-$(basename "$pkg")" python3 "$ROOT/scripts/rewrite-nupkg-shared-range.py" \
+      --dep "UMBFY.Umbraco.ContentStudio.AI.Abstractions=0.3.1" \
+      '[1.1.0,2.0.0)' \
+      "$pkg"
+  done
 fi
 
 run cs18 dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Tests \

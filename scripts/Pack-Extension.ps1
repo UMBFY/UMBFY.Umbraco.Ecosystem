@@ -91,12 +91,20 @@ elseif ($nupkg.Name -notlike "$expectedPackageId.*.nupkg") {
 
 # ProjectReferences pack as minimum versions; rewrite Shared and Hub to the compatible public ranges.
 if (-not $isShared) {
-    Invoke-Native -FilePath 'python3' -ArgumentList @(
+    $rewriteArgs = @(
         (Join-Path $repo 'scripts/rewrite-nupkg-shared-range.py'),
-        '--dep', "UMBFY.Umbraco.Hub=$UmbfyHubDependencyRange",
-        $UmbfySharedDependencyRange,
-        $nupkg.FullName
-    ) -WorkingDirectory $repo
+        '--dep', "UMBFY.Umbraco.Hub=$UmbfyHubDependencyRange"
+    )
+    # Content Studio also ProjectReferences AI.Abstractions; keep that dependency on the Abstractions package
+    # version (not the Content Studio Version that -p:Version would cascade into the nuspec).
+    if ($Name -eq 'ContentStudio') {
+        $rewriteArgs += @(
+            '--dep',
+            "$UmbfyContentStudioAiAbstractionsPackageId=$UmbfyContentStudioAiAbstractionsDependencyVersion"
+        )
+    }
+    $rewriteArgs += @($UmbfySharedDependencyRange, $nupkg.FullName)
+    Invoke-Native -FilePath 'python3' -ArgumentList $rewriteArgs -WorkingDirectory $repo
 }
 
 Write-Host "PACKAGE: $($nupkg.FullName)"

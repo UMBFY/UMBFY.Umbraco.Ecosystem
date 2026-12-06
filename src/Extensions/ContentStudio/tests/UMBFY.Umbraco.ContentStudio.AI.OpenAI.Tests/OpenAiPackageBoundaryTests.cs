@@ -33,7 +33,7 @@ public sealed class OpenAiPackageBoundaryTests
             ?? doc.Descendants("VersionPrefix").Select(e => e.Value).FirstOrDefault();
 
         Assert.Equal("UMBFY.Umbraco.ContentStudio.AI.OpenAI", packageId);
-        Assert.Equal("0.1.0", version);
+        Assert.Equal("0.1.1", version);
 
         bool referencesCore = doc.Descendants("ProjectReference")
             .Select(e => (string?)e.Attribute("Include") ?? string.Empty)

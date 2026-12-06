@@ -9,11 +9,16 @@ internal sealed class FakeStructuredProvider : IContentStudioAiProvider, IAiStru
     public const string Id = "umbfy.test.structured";
 
     private readonly string _outputJson;
+    private readonly Exception? _throwOnGenerate;
+    private int _callCount;
 
-    public FakeStructuredProvider(string outputJson)
+    public FakeStructuredProvider(string outputJson, Exception? throwOnGenerate = null)
     {
         _outputJson = outputJson;
+        _throwOnGenerate = throwOnGenerate;
     }
+
+    public int CallCount => _callCount;
 
     public string ProviderId => Id;
 
@@ -46,8 +51,11 @@ internal sealed class FakeStructuredProvider : IContentStudioAiProvider, IAiStru
         AiStructuredGenerationRequest request,
         CancellationToken cancellationToken = default)
     {
+        _callCount++;
         LastStructuredRequest = request;
         cancellationToken.ThrowIfCancellationRequested();
+        if (_throwOnGenerate is not null)
+            throw _throwOnGenerate;
         return Task.FromResult(new AiStructuredGenerationResult(
             _outputJson,
             request.ModelId,

@@ -207,6 +207,27 @@ if (-not $SkipPack) {
             '-o', (Join-Path $repo 'artifacts/packages/ContentStudio.AI.OpenAI')
         ) -WorkingDirectory $repo
     }
+    # Keep AI.Abstractions nuspec deps on 0.3.1 even if a Version override cascaded during pack.
+    $null = Invoke-Logged 'rewrite-ai-abstractions-deps' {
+        $csNupkg = Get-ChildItem (Join-Path $repo 'artifacts/packages/ContentStudio') -Filter 'UMBFY.Umbraco.ContentStudio.*.nupkg' |
+            Where-Object { $_.Name -notlike '*.symbols*' -and $_.Name -notlike '*.snupkg' } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+        $openaiNupkg = Get-ChildItem (Join-Path $repo 'artifacts/packages/ContentStudio.AI.OpenAI') -Filter 'UMBFY.Umbraco.ContentStudio.AI.OpenAI.*.nupkg' |
+            Where-Object { $_.Name -notlike '*.symbols*' -and $_.Name -notlike '*.snupkg' } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+        $rewrite = Join-Path $repo 'scripts/rewrite-nupkg-shared-range.py'
+        foreach ($pkg in @($csNupkg, $openaiNupkg)) {
+            if (-not $pkg) { continue }
+            Invoke-Native -FilePath 'python3' -ArgumentList @(
+                $rewrite,
+                '--dep', "$UmbfyContentStudioAiAbstractionsPackageId=$UmbfyContentStudioAiAbstractionsDependencyVersion",
+                $UmbfySharedDependencyRange,
+                $pkg.FullName
+            ) -WorkingDirectory $repo
+        }
+    }
 }
 else {
     Add-Result -Name 'pack' -Status 'SKIPPED'

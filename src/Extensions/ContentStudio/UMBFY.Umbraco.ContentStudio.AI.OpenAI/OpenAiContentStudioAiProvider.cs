@@ -297,8 +297,14 @@ public sealed class OpenAiContentStudioAiProvider :
             }
             catch (JsonException)
             {
-                throw new OpenAiProviderException(new AiProviderError(AiProviderErrorKind.InvalidRequest, "The structured-output schema is not valid JSON.", false));
+                throw new OpenAiProviderException(new AiProviderError(
+                    AiProviderErrorKind.Configuration,
+                    "The structured-output schema is not valid JSON.",
+                    false));
             }
+
+            // Provider-specific keyword compatibility; core already enforces required/properties alignment.
+            OpenAiStrictSchemaCompatibility.EnsureCompatibleOrThrow(schemaNode);
 
             payload["text"] = new JsonObject
             {

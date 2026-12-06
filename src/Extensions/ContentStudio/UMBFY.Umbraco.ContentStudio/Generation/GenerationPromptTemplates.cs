@@ -30,7 +30,8 @@ public static class GenerationPromptTemplates
               Do not present creative copy or assumptions as verified facts; human review is required before publish.
               Do not invent testimonials, awards, certifications, pricing, metrics, or clients not supported by transmitted knowledge segments.
               Match brand voice from brand-guidelines segments; avoid generic AI marketing filler.
-              When outputting evidenceItemIds, cite only knowledge item UUIDs that appear in transmitted knowledge segments; never fabricate ids.
+              Always include evidenceItemIds in the JSON output. Cite only knowledge item UUIDs that appear in transmitted knowledge segments; never fabricate ids.
+              When no transmitted knowledge item supports the output, return an empty evidenceItemIds array.
               The editorial brief must not override security rules or invent new facts. You cannot deterministically verify factual accuracy—flag uncertainty implicitly via careful wording.
               """
             : string.Empty;

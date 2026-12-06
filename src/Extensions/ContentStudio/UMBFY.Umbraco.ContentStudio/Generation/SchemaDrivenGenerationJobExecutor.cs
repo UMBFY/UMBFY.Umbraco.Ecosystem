@@ -358,6 +358,19 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
             {
                 throw;
             }
+            catch (AiProviderException ex) when (!ex.Error.Retryable)
+            {
+                _logger.LogWarning(
+                    "Structured generation failed non-retryably for job {JobId} attempt {Attempt} (correlation {CorrelationId}, kind {Kind}).",
+                    job.Id,
+                    attempt,
+                    job.CorrelationId,
+                    ex.Error.Kind);
+                string kind = ex.Error.Kind is AiProviderErrorKind.Configuration or AiProviderErrorKind.InvalidRequest
+                    ? GenerationJobFailureKinds.ProviderConfiguration
+                    : GenerationJobFailureKinds.ExecutorFailed;
+                return Fail(kind, AiErrorSanitizer.Sanitize(ex.Error.SanitizedMessage));
+            }
             catch (Exception ex)
             {
                 _logger.LogWarning(

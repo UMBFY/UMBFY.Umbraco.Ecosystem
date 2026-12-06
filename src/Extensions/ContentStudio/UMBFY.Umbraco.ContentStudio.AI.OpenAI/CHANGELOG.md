@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
-- Package boundary + authentication-mode smoke tests for OpenAI E2E PR A validation (no behaviour change).
+- Depends on `UMBFY.Umbraco.ContentStudio.AI.Abstractions` **0.3.1** (`AiProviderException`).
+- OpenAI strict `json_schema` keyword preflight; map schema HTTP 400 to non-retryable
+  `Configuration` / `AiProviderException` (no identical-schema retry loops).
+- Provider contract version remains **1.2**.
 
 ## 0.1.0
 
