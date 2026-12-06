@@ -6,8 +6,10 @@ import {
   exportMappings,
   fetchEffectiveMappings,
   fetchMappingSuggestions,
+  isBulkPromotableSuggestion,
   previewImportMappings,
   promoteSuggestion,
+  promoteSuggestionsBulk,
   reconfirmMapping,
 } from "./content-studio-mappings.api.js";
 import { ContentStudioRequestError, type ContentStudioAuthConfig } from "./content-studio-http.js";
@@ -39,15 +41,36 @@ describe("content studio mappings API clients", () => {
     expect(fetchImpl.mock.calls[0][1]).toMatchObject({ method: "GET" });
   });
 
-  it("GETs suggestions for a content type", async () => {
+  it("GETs suggestions with site, culture and includeAlreadyDecided", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => new Response("[]", { status: 200 }));
-    await fetchMappingSuggestions(config(), "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", undefined, fetchImpl);
-    expect(String(fetchImpl.mock.calls[0][0])).toContain("/mappings/suggestions?");
+    await fetchMappingSuggestions(
+      config(),
+      "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      {
+        siteRootKey: "00000000-0000-0000-0000-000000000000",
+        culture: "en-GB",
+        includeAlreadyDecided: false,
+      },
+      undefined,
+      fetchImpl,
+    );
+    const url = String(fetchImpl.mock.calls[0][0]);
+    expect(url).toContain("/mappings/suggestions?");
+    expect(url).toContain("contentTypeKey=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    expect(url).toContain("siteRootKey=00000000-0000-0000-0000-000000000000");
+    expect(url).toContain("culture=en-GB");
+    expect(url).toContain("includeAlreadyDecided=false");
   });
 
-  it("POSTs create and promote payloads", async () => {
+  it("POSTs create, promote and promote/bulk payloads", async () => {
     const created = { id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", role: "seoTitle", revision: 1 };
-    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify(created), { status: 201 }));
+    const bulk = { created: [created], skipped: [], failures: [] };
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+      if (String(input).includes("/promote/bulk")) {
+        return new Response(JSON.stringify(bulk), { status: 200 });
+      }
+      return new Response(JSON.stringify(created), { status: 201 });
+    });
     const request = {
       siteRootKey: "00000000-0000-0000-0000-000000000000",
       scopeKind: "DocumentType",
@@ -63,6 +86,9 @@ describe("content studio mappings API clients", () => {
 
     await promoteSuggestion(config(), request, undefined, fetchImpl);
     expect(String(fetchImpl.mock.calls[1][0])).toContain("/mappings/promote");
+
+    await expect(promoteSuggestionsBulk(config(), { items: [request] }, undefined, fetchImpl)).resolves.toEqual(bulk);
+    expect(String(fetchImpl.mock.calls[2][0])).toContain("/mappings/promote/bulk");
   });
 
   it("DELETEs with expectedRevision and POSTs reconfirm", async () => {
@@ -111,5 +137,48 @@ describe("content studio mappings API clients", () => {
     await expect(fetchEffectiveMappings(config(), "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", undefined, undefined, undefined, fetchImpl)).rejects.toBeInstanceOf(
       ContentStudioRequestError,
     );
+  });
+
+  it("marks only undecided write-compatible suggestions as bulk-promotable", () => {
+    expect(
+      isBulkPromotableSuggestion({
+        role: "seoTitle",
+        propertyAlias: "metaTitle",
+        reason: "alias",
+        confidence: "strong",
+        strength: "strong",
+        generationWriteCompatible: true,
+        alreadyDecided: false,
+      }),
+    ).toBe(true);
+    expect(
+      isBulkPromotableSuggestion({
+        role: "seoTitle",
+        propertyAlias: "metaTitle",
+        reason: "alias",
+        confidence: "strong",
+        alreadyDecided: true,
+      }),
+    ).toBe(false);
+    expect(
+      isBulkPromotableSuggestion({
+        role: "robots",
+        propertyAlias: "robots",
+        reason: "alias",
+        confidence: "moderate",
+        generationWriteCompatible: false,
+      }),
+    ).toBe(false);
+    expect(
+      isBulkPromotableSuggestion({
+        role: "seoTitle",
+        propertyAlias: "metaTitle",
+        reason: "alias",
+        confidence: "ambiguous",
+        strength: "ambiguous",
+        generationWriteCompatible: true,
+        alreadyDecided: false,
+      }),
+    ).toBe(false);
   });
 });

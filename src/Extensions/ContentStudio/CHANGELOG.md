@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.3.26
+- M3.10.6 Final UX, Setup Intelligence and Runtime Validation: Content Mapping suggestions with
+  deterministic strength categories and bulk approval; composition-inherited mappings are not
+  write-eligible until approved on the consuming type; Data Protection Setup Assistant platform
+  guidance; simplified onboarding and AI Workspace clarity; current-language authorization on
+  generation/proposal/apply/revert paths. Schema remains **13**.
+
 ### 0.3.25
 
 - **M3.10.5 Unified AI Workspace, Proposals and Activity:** Replaces interim Studio destinations with

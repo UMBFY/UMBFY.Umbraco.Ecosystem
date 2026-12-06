@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Semantics;
@@ -22,6 +23,7 @@ public sealed class GenerationJobService : IGenerationJobService
     private readonly IGenerationContentReader _contentReader;
     private readonly IContextIntelligenceAssembler _contextIntelligence;
     private readonly BusinessDiscoveryAuthorizationGuard _authorization;
+    private readonly IBusinessCultureCatalog? _cultures;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
 
     public GenerationJobService(
@@ -30,7 +32,8 @@ public sealed class GenerationJobService : IGenerationJobService
         IGenerationContentReader contentReader,
         IContextIntelligenceAssembler contextIntelligence,
         BusinessDiscoveryAuthorizationGuard authorization,
-        IOptionsMonitor<ContentStudioAiJobsOptions> options)
+        IOptionsMonitor<ContentStudioAiJobsOptions> options,
+        IBusinessCultureCatalog? cultures = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _access = access ?? throw new ArgumentNullException(nameof(access));
@@ -38,6 +41,7 @@ public sealed class GenerationJobService : IGenerationJobService
         _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _cultures = cultures;
     }
 
     public async Task<GenerationJobEstimate> EstimateAsync(
@@ -495,6 +499,49 @@ public sealed class GenerationJobService : IGenerationJobService
             throw new GenerationJobValidationException("Browse permission is required on the site root.");
         if (!await _access.CanUpdateAsync(user, request.ContentKey, cancellationToken).ConfigureAwait(false))
             throw new GenerationJobValidationException("Update permission is required on the target document.");
+
+        await EnsureCultureAccessOrThrowAsync(user, request.Culture, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task EnsureCultureAccessOrThrowAsync(IUser user, string? culture, CancellationToken cancellationToken)
+    {
+        if (_cultures is null)
+            return;
+
+        string cultureKey = string.IsNullOrWhiteSpace(culture)
+            ? ContentStudioPersistenceConstants.AllCulturesSentinel
+            : culture.Trim();
+        try
+        {
+            await _cultures.EnsureUserMayAccessCultureAsync(user, cultureKey, cancellationToken).ConfigureAwait(false);
+        }
+        catch (BusinessProfileForbiddenException ex)
+        {
+            throw new GenerationJobValidationException(ex.Message);
+        }
+    }
+
+    private async Task<bool> UserMayAccessCultureAsync(IUser user, string? culture, CancellationToken cancellationToken)
+    {
+        if (_cultures is null)
+            return true;
+
+        string cultureKey = string.IsNullOrWhiteSpace(culture)
+            ? ContentStudioPersistenceConstants.AllCulturesSentinel
+            : culture.Trim();
+        try
+        {
+            await _cultures.EnsureUserMayAccessCultureAsync(user, cultureKey, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (BusinessProfileForbiddenException)
+        {
+            return false;
+        }
+        catch (BusinessProfileValidationException)
+        {
+            return false;
+        }
     }
 
     private async Task EnsureCapsAsync(
@@ -523,6 +570,9 @@ public sealed class GenerationJobService : IGenerationJobService
 
     private async Task<bool> CanViewAsync(IUser user, GenerationJobDto job, CancellationToken cancellationToken)
     {
+        if (!await UserMayAccessCultureAsync(user, job.Culture, cancellationToken).ConfigureAwait(false))
+            return false;
+
         if (job.RequestedByPrincipalKey == user.Key)
             return await _access.CanBrowseAsync(user, job.ContentKey, cancellationToken).ConfigureAwait(false)
                 || await _access.CanBrowseAsync(user, job.SiteRootKey, cancellationToken).ConfigureAwait(false);

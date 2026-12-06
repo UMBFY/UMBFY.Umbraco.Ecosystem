@@ -14,6 +14,18 @@ public interface ISemanticMappingService
         Guid contentTypeKey,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Content Mapping suggestions for a document type. When <paramref name="siteRootKey"/> is provided,
+    /// roles that already have an explicit or None decision in that scope are marked <c>AlreadyDecided</c>
+    /// and excluded from default bulk-approval eligibility.
+    /// </summary>
+    Task<IReadOnlyList<SemanticSuggestionView>> GetSuggestionsAsync(
+        Guid contentTypeKey,
+        Guid siteRootKey,
+        string? culture,
+        bool includeAlreadyDecided = false,
+        CancellationToken cancellationToken = default);
+
     Task<SemanticMappingView> CreateAsync(
         SemanticMappingWriteRequest request,
         Guid actorKey,
@@ -29,6 +41,14 @@ public interface ISemanticMappingService
 
     Task<SemanticMappingView> PromoteSuggestionAsync(
         SemanticMappingWriteRequest request,
+        Guid actorKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Promotes multiple suggestions. Existing approved / None decisions are skipped (never overwritten).
+    /// </summary>
+    Task<SemanticBulkPromoteResult> PromoteSuggestionsBulkAsync(
+        SemanticBulkPromoteRequest request,
         Guid actorKey,
         CancellationToken cancellationToken = default);
 

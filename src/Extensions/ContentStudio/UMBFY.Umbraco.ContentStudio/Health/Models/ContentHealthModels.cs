@@ -43,6 +43,22 @@ public static class SemanticMappingConfidence
     public const string Unmapped = "unmapped";
     /// <summary>Two composition-level mappings conflict; not resolved arbitrarily.</summary>
     public const string Ambiguous = "ambiguous";
+    /// <summary>
+    /// Mapping inherited from a composition onto a consuming type. Useful for health/read reuse;
+    /// never write-eligible until explicitly approved on the consuming type.
+    /// </summary>
+    public const string CompositionInherited = "compositionInherited";
+}
+
+/// <summary>
+/// Deterministic suggestion strength categories. Never statistical percentages.
+/// </summary>
+public static class SemanticSuggestionStrength
+{
+    public const string Strong = "strong";
+    public const string Moderate = "moderate";
+    public const string Weak = "weak";
+    public const string Ambiguous = "ambiguous";
 }
 
 /// <summary>Append-only semantic role ids. Never reuse or repurpose an id.</summary>

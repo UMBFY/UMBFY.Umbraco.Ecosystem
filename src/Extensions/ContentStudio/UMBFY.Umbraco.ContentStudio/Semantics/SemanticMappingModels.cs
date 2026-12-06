@@ -85,7 +85,76 @@ public sealed class SemanticSuggestionView
 
     public required string Reason { get; init; }
 
+    /// <summary>Legacy field: maps to suggestion strength category (never a percentage).</summary>
     public required string Confidence { get; init; }
+
+    /// <summary>Deterministic strength: strong | moderate | weak | ambiguous.</summary>
+    public string Strength { get; init; } = "moderate";
+
+    public string? PropertyName { get; init; }
+
+    public string? PropertyEditorAlias { get; init; }
+
+    public string? EditorKind { get; init; }
+
+    public bool GenerationWriteCompatible { get; init; } = true;
+
+    /// <summary>Ranked alternatives for the same role when more than one property matches.</summary>
+    public IReadOnlyList<SemanticSuggestionAlternativeView> Alternatives { get; init; } =
+        Array.Empty<SemanticSuggestionAlternativeView>();
+
+    /// <summary>True when an explicit or None decision already exists for this role in the requested scope.</summary>
+    public bool AlreadyDecided { get; init; }
+}
+
+public sealed class SemanticSuggestionAlternativeView
+{
+    public required string PropertyAlias { get; init; }
+
+    public string? PropertyName { get; init; }
+
+    public required string Strength { get; init; }
+
+    public required string Reason { get; init; }
+
+    public string? PropertyEditorAlias { get; init; }
+
+    public string? EditorKind { get; init; }
+
+    public bool GenerationWriteCompatible { get; init; }
+}
+
+public sealed class SemanticBulkPromoteRequest
+{
+    /// <summary>
+    /// When set, every item must target this content type (guards stale bulk payloads after type switch).
+    /// </summary>
+    public Guid? ExpectedContentTypeKey { get; init; }
+
+    public required IReadOnlyList<SemanticMappingWriteRequest> Items { get; init; }
+}
+
+public sealed class SemanticBulkPromoteResult
+{
+    public required IReadOnlyList<SemanticMappingView> Created { get; init; }
+
+    public required IReadOnlyList<SemanticBulkPromoteSkip> Skipped { get; init; }
+
+    public required IReadOnlyList<SemanticBulkPromoteFailure> Failures { get; init; }
+}
+
+public sealed class SemanticBulkPromoteSkip
+{
+    public required string Role { get; init; }
+
+    public required string Reason { get; init; }
+}
+
+public sealed class SemanticBulkPromoteFailure
+{
+    public required string Role { get; init; }
+
+    public required string Message { get; init; }
 }
 
 public sealed class SemanticGuidanceWriteRequest

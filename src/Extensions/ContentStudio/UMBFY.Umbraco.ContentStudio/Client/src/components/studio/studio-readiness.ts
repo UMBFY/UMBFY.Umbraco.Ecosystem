@@ -478,7 +478,7 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     });
   }
 
-  // 12. Semantic mappings (optional — suggestions never count as confirmed)
+  // 12. Content Mapping (optional — suggestions never count as confirmed)
   {
     let status: StudioReadinessStatus;
     let bodyKey: string;

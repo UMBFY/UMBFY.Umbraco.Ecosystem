@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.Jobs;
@@ -38,6 +39,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
     private readonly IContentStudioAiProviderRegistry _providers;
     private readonly IAiConnectionService _connections;
     private readonly IProposalStore _proposals;
+    private readonly IBusinessCultureCatalog? _cultures;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
     private readonly ILogger<SchemaDrivenGenerationJobExecutor> _logger;
 
@@ -54,7 +56,8 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
         IAiConnectionService connections,
         IProposalStore proposals,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
-        ILogger<SchemaDrivenGenerationJobExecutor> logger)
+        ILogger<SchemaDrivenGenerationJobExecutor> logger,
+        IBusinessCultureCatalog? cultures = null)
     {
         _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
         _planBuilder = planBuilder ?? throw new ArgumentNullException(nameof(planBuilder));
@@ -69,6 +72,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _cultures = cultures;
     }
 
     public async Task<GenerationJobExecutionResult> ExecuteAsync(
@@ -118,6 +122,36 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
             return Fail(
                 GenerationJobFailureKinds.BlockedByPolicy,
                 "No Valid text mappings were available for the requested roles.");
+        }
+
+        // Current-language authorization for every job (including non-BI). Document Update alone is insufficient.
+        if (_cultures is not null)
+        {
+            IUser? languagePrincipal = await _users.ResolveAsync(job.RequestedByPrincipalKey, cancellationToken)
+                .ConfigureAwait(false);
+            if (languagePrincipal is null)
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.RequesterUnavailable));
+            }
+
+            string cultureKey = string.IsNullOrWhiteSpace(job.Culture)
+                ? ContentStudioPersistenceConstants.AllCulturesSentinel
+                : job.Culture.Trim();
+            try
+            {
+                await _cultures.EnsureUserMayAccessCultureAsync(languagePrincipal, cultureKey, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (BusinessProfileForbiddenException ex)
+            {
+                return Fail(GenerationJobFailureKinds.BlockedByPolicy, ex.Message);
+            }
+            catch (BusinessProfileValidationException ex)
+            {
+                return Fail(GenerationJobFailureKinds.BlockedByPolicy, ex.Message);
+            }
         }
 
         // Fail closed for all jobs (including non-BI): content/schema/mapping must still match submit fences.
