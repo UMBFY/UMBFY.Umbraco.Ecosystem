@@ -519,6 +519,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       if (liveSnap.selectedSiteRootKey !== mutationIdentity.siteRootKey) return false;
       if ((liveSnap.selectedCulture ?? "") !== mutationIdentity.studioCulture) return false;
       if (liveSelected.key !== mutationIdentity.contentKey) return false;
+      if ((liveSelected.culture ?? "") !== mutationIdentity.culture) return false;
+      if (livePlan.scopeKind !== mutationIdentity.scopeKind) return false;
       if (this._operation !== mutationIdentity.operation) return false;
       if (livePlan.contentVersionId !== mutationIdentity.contentVersionId) return false;
       if (livePlan.schemaFingerprint !== mutationIdentity.schemaFingerprint) return false;

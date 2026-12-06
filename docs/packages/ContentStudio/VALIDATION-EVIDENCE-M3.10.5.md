@@ -2,7 +2,7 @@
 
 **Branch:** `feature/content-studio-m3-10-5-unified-ai-workspace-3f00`  
 **Package:** 0.3.25 · **Schema:** 13  
-**Host:** Pilot Umbraco 18 (`UMBFY_CI_BASE_URL`, `CONTENT_STUDIO_PILOT_FAKE_AI=1`)
+**Host:** Pilot Umbraco 18 (`UMBFY_CI_BASE_URL`, `CONTENT_STUDIO_PILOT_FAKE_AI=1`, `CONTENT_STUDIO_PILOT_REUSE_DB=1`)
 
 ## Commands run
 
@@ -11,9 +11,29 @@
 | Client Vitest | Pass — 224 |
 | `dotnet test` ContentStudio (Umbraco 18) | Pass — 695 |
 | `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — 695 |
-| OpenAI adapter tests | Pass — 18 |
-| Architecture tests | Pass — 71 |
-| Playwright `content-studio-m3105-unified-ai-workspace.spec.ts` | Host matrix executed on pilot; see run log for passed/failed/skipped |
+| OpenAI adapter tests | Pass — 18 (prior correction push) |
+| Architecture tests | Pass — 71 (prior correction push) |
+| Playwright `content-studio-m3105-unified-ai-workspace.spec.ts` | See matrix counts below |
+
+## Playwright pilot matrix (fake AI)
+
+Signed-in Chromium project `chromium-content-studio` against `https://127.0.0.1:44372`.
+
+| Metric | Count |
+| --- | --- |
+| Total | 15 |
+| Passed | **15** |
+| Failed | **0** |
+| Skipped | **0** |
+
+Final log: `/tmp/m3105-playwright-final.log` (2.0m on pilot host with fake AI). Screenshots under `docs/packages/ContentStudio/media/m3105/` and `/opt/cursor/artifacts/content-studio-m3105/screenshots/`.
+
+Deterministic fixtures (no silent skips):
+
+- Missing consent: revoke primary active consent; assert secondary `consentRecorded=false`; restore grants in `finally`.
+- Missing mappings: delete write-eligible mappings, assert blocked, restore via `/mappings/promote`.
+- Apply/revert: accept-all → confirm apply → assert proposal `Applied`; revert UI; conflict via single-field document PUT + revert API `PartialSuccess`.
+- Management API assertions use `page.request` + cached bearer (never reload while a proposal modal is open).
 
 ## Package dependency reconciliation
 
@@ -29,20 +49,23 @@ Version remains **0.3.25**; schema remains **13**. No mapping-fingerprint persis
 
 | AC / correction | Coverage |
 | --- | --- |
-| Effective mapping fingerprint (not Max revision) | `EffectiveMappingFingerprintTests` + plan/submit/apply/decision harnesses |
+| Effective mapping fingerprint (not Max revision) | `EffectiveMappingFingerprintTests` (lower-revision drift without Max change) + plan/submit/apply/decision harnesses |
+| Mapping drift at submit/execute/apply | `GenerationPlanBuilder`, `GenerationWorkspaceService`, `SchemaDrivenGenerationJobExecutor`, `ProposalService`/`ProposalApplyService` |
 | Culture filter before pagination | Proposal/Discovery/Job culture filter tests + Playwright isolation |
 | Activity error states + DestinationRequestGate | Activity helpers Vitest + workspace catch/finally + Playwright unauthorized/failed UI |
-| Generation mutation identity (roles, model, brief, exclusions, fingerprint) | AI Workspace `mutationStillValid` + busy-owner lifecycle |
-| Business Discovery mutation scope | Proposals workspace immutable identity + gate + reconcile |
-| Multi-site consent isolation | `AiTransmissionConsentTests` + Playwright secondary-site consent revoke fixture |
+| Generation mutation identity (roles, model, brief, exclusions, fingerprint, culture, scope) | AI Workspace `mutationStillValid` + busy-owner lifecycle |
+| Business Discovery mutation scope | Proposals workspace immutable identity + gate + reconcile; stale responses ignored |
+| AI Workspace busy ownership | `#busyOwner` tokens on generate/cancel; superseded requests cannot clear newer busy |
+| Multi-site consent isolation | `AiTransmissionConsentTests` + Playwright revoke/restore + secondary `consentRecorded=false` |
+| Apply draft / published unchanged / revert / conflict | Playwright persisted proposal state + published variant check + revert API PartialSuccess |
 | Focused Playwright matrix | `content-studio-m3105-unified-ai-workspace.spec.ts` |
 
 ## Independent security / QA
 
-Assign independent security-review and QA agents after this correction push. Do not mark the PR ready while mandatory host acceptance criteria remain unverified.
+Assign independent security-review and QA agents after this correction push. Do not mark the PR ready / merge while owner review is pending.
 
 ## Remaining risks / limitations
 
 - Effective `MappingRevision` values for newly created jobs/proposals are content-hash Int32 values; older Max(revision) rows fail closed on drift (safe).
-- Missing-mapping negative Playwright requires at least one inventory item without write-eligible mappings on the pilot fixture.
+- Revert with EligibleCount=0 (all applied fields manually changed) is forbidden by design; conflict fixture mutates a single field so PartialSuccess remains reachable.
 - PR remains **unmerged** until owner accepts residual host verification.
