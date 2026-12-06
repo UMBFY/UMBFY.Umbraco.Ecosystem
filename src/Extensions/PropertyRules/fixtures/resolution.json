@@ -1,0 +1,318 @@
+{
+  "$comment": "Whole rules resolved to per-property state. Mirrored by RuleEvaluator.Resolve (C#) and resolveRules (TS). Properties are addressed by alias; both suites hash an alias to the same deterministic GUID. See README.md.",
+  "cases": [
+    {
+      "name": "acceptance scenario: Display Link on",
+      "$comment": "The Journey Card case from the specification. displayLink true shows and requires link and linkTitle, and shows linkIcon as optional.",
+      "properties": { "displayLink": true, "link": null, "linkTitle": null, "linkIcon": null },
+      "rules": [
+        {
+          "name": "Display Link Configuration",
+          "enabled": true,
+          "priority": 100,
+          "condition": { "logic": "and", "conditions": [{ "propertyAlias": "displayLink", "operator": "isTrue", "values": [] }] },
+          "targets": [
+            {
+              "propertyAlias": "link",
+              "onMatch": { "visibility": "show", "validation": "required", "editability": "editable", "validationMessage": "Please select a link." },
+              "onMismatch": { "visibility": "hide", "validation": "optional", "editability": "disabled" }
+            },
+            {
+              "propertyAlias": "linkTitle",
+              "onMatch": { "visibility": "show", "validation": "required" },
+              "onMismatch": { "visibility": "hide", "validation": "optional" }
+            },
+            {
+              "propertyAlias": "linkIcon",
+              "onMatch": { "visibility": "show", "validation": "optional" },
+              "onMismatch": { "visibility": "hide", "validation": "optional" }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "link": { "hidden": false, "required": true, "writeDenied": false, "validationMessage": "Please select a link." },
+        "linkTitle": { "hidden": false, "required": true },
+        "linkIcon": { "hidden": false, "required": false }
+      }
+    },
+    {
+      "name": "acceptance scenario: Display Link off",
+      "$comment": "Same rule, condition false. Everything hides and the conditional requirement is cleared, including its message.",
+      "properties": { "displayLink": false, "link": "/kept/", "linkTitle": "Kept", "linkIcon": null },
+      "rules": [
+        {
+          "name": "Display Link Configuration",
+          "enabled": true,
+          "priority": 100,
+          "condition": { "logic": "and", "conditions": [{ "propertyAlias": "displayLink", "operator": "isTrue", "values": [] }] },
+          "targets": [
+            {
+              "propertyAlias": "link",
+              "onMatch": { "visibility": "show", "validation": "required", "validationMessage": "Please select a link." },
+              "onMismatch": { "visibility": "hide", "validation": "optional", "editability": "disabled" }
+            },
+            {
+              "propertyAlias": "linkTitle",
+              "onMatch": { "visibility": "show", "validation": "required" },
+              "onMismatch": { "visibility": "hide", "validation": "optional" }
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "link": { "hidden": true, "required": false, "writeDenied": true, "validationMessage": null },
+        "linkTitle": { "hidden": true, "required": false }
+      }
+    },
+    {
+      "name": "inverted condition: disableLink hides and disables",
+      "properties": { "disableLink": true, "link": "/kept/" },
+      "rules": [
+        {
+          "name": "Disable Link",
+          "enabled": true,
+          "priority": 100,
+          "condition": { "logic": "and", "conditions": [{ "propertyAlias": "disableLink", "operator": "isTrue", "values": [] }] },
+          "targets": [
+            {
+              "propertyAlias": "link",
+              "onMatch": { "visibility": "hide", "validation": "optional", "editability": "disabled" },
+              "onMismatch": { "visibility": "show", "validation": "required", "editability": "editable" }
+            }
+          ]
+        }
+      ],
+      "expect": { "link": { "hidden": true, "required": false, "writeDenied": true } }
+    },
+    {
+      "name": "empty and group matches, so an always-on rule is expressible",
+      "properties": { "note": null },
+      "rules": [
+        {
+          "name": "Always require note",
+          "enabled": true,
+          "priority": 0,
+          "condition": { "logic": "and", "conditions": [] },
+          "targets": [{ "propertyAlias": "note", "onMatch": { "validation": "required" }, "onMismatch": {} }]
+        }
+      ],
+      "expect": { "note": { "required": true } }
+    },
+    {
+      "name": "empty or group does not match, so a half-authored rule stays inert",
+      "properties": { "note": null },
+      "rules": [
+        {
+          "name": "Half authored",
+          "enabled": true,
+          "priority": 0,
+          "condition": { "logic": "or", "conditions": [] },
+          "targets": [
+            { "propertyAlias": "note", "onMatch": { "validation": "required" }, "onMismatch": { "validation": "optional" } }
+          ]
+        }
+      ],
+      "expect": { "note": { "required": false } }
+    },
+    {
+      "name": "or group: either condition is enough",
+      "properties": { "a": false, "b": true, "target": null },
+      "rules": [
+        {
+          "name": "A or B",
+          "enabled": true,
+          "priority": 0,
+          "condition": {
+            "logic": "or",
+            "conditions": [
+              { "propertyAlias": "a", "operator": "isTrue", "values": [] },
+              { "propertyAlias": "b", "operator": "isTrue", "values": [] }
+            ]
+          },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "visibility": "show" }, "onMismatch": { "visibility": "hide" } }]
+        }
+      ],
+      "expect": { "target": { "hidden": false } }
+    },
+    {
+      "name": "not group negates",
+      "properties": { "a": true, "target": null },
+      "rules": [
+        {
+          "name": "Not A",
+          "enabled": true,
+          "priority": 0,
+          "condition": { "logic": "not", "conditions": [{ "propertyAlias": "a", "operator": "isTrue", "values": [] }] },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "visibility": "show" }, "onMismatch": { "visibility": "hide" } }]
+        }
+      ],
+      "expect": { "target": { "hidden": true } }
+    },
+    {
+      "name": "nested groups: A and (B or C)",
+      "properties": { "a": true, "b": false, "c": true, "target": null },
+      "rules": [
+        {
+          "name": "Nested",
+          "enabled": true,
+          "priority": 0,
+          "condition": {
+            "logic": "and",
+            "conditions": [{ "propertyAlias": "a", "operator": "isTrue", "values": [] }],
+            "groups": [
+              {
+                "logic": "or",
+                "conditions": [
+                  { "propertyAlias": "b", "operator": "isTrue", "values": [] },
+                  { "propertyAlias": "c", "operator": "isTrue", "values": [] }
+                ]
+              }
+            ]
+          },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "visibility": "show" }, "onMismatch": { "visibility": "hide" } }]
+        }
+      ],
+      "expect": { "target": { "hidden": false } }
+    },
+    {
+      "name": "higher priority wins a conflict",
+      "$comment": "Lower priority is applied first, so the higher-priority rule overwrites it. Both target the same property and axis.",
+      "properties": { "flag": true, "target": null },
+      "rules": [
+        {
+          "name": "Low priority hides",
+          "enabled": true,
+          "priority": 10,
+          "condition": { "logic": "and", "conditions": [] },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "visibility": "hide" }, "onMismatch": {} }]
+        },
+        {
+          "name": "High priority shows",
+          "enabled": true,
+          "priority": 20,
+          "condition": { "logic": "and", "conditions": [] },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "visibility": "show" }, "onMismatch": {} }]
+        }
+      ],
+      "expect": { "target": { "hidden": false } }
+    },
+    {
+      "name": "disabled rules are not evaluated",
+      "properties": { "target": null },
+      "rules": [
+        {
+          "name": "Disabled",
+          "enabled": false,
+          "priority": 0,
+          "condition": { "logic": "and", "conditions": [] },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "visibility": "hide", "validation": "required" }, "onMismatch": {} }]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "name": "hidden and required is downgraded to hidden only",
+      "$comment": "An editor cannot fill in what they cannot see. Keeping both would produce a document nobody can publish, so the requirement is dropped and a conflict is flagged.",
+      "properties": { "target": null },
+      "rules": [
+        {
+          "name": "Contradictory",
+          "enabled": true,
+          "priority": 0,
+          "condition": { "logic": "and", "conditions": [] },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "visibility": "hide", "validation": "required" }, "onMismatch": {} }]
+        }
+      ],
+      "expect": { "target": { "hidden": true, "required": false, "hiddenAndRequiredConflict": true } }
+    },
+    {
+      "name": "hidden-and-required is settled after every rule, not per rule",
+      "$comment": "Rule one hides and requires; a higher-priority rule un-hides. The requirement must survive, because the property is visible by the time evaluation finishes.",
+      "properties": { "target": null },
+      "rules": [
+        {
+          "name": "Hide and require",
+          "enabled": true,
+          "priority": 10,
+          "condition": { "logic": "and", "conditions": [] },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "visibility": "hide", "validation": "required" }, "onMismatch": {} }]
+        },
+        {
+          "name": "Show again",
+          "enabled": true,
+          "priority": 20,
+          "condition": { "logic": "and", "conditions": [] },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "visibility": "show" }, "onMismatch": {} }]
+        }
+      ],
+      "expect": { "target": { "hidden": false, "required": true, "hiddenAndRequiredConflict": false } }
+    },
+    {
+      "name": "readOnly denies writing and reads as read-only",
+      "properties": { "target": "x" },
+      "rules": [
+        {
+          "name": "Read only",
+          "enabled": true,
+          "priority": 0,
+          "condition": { "logic": "and", "conditions": [] },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "editability": "readOnly" }, "onMismatch": {} }]
+        }
+      ],
+      "expect": { "target": { "writeDenied": true, "readOnly": true } }
+    },
+    {
+      "name": "noChange leaves a property untouched",
+      "$comment": "A target whose branch changes nothing produces no state at all, so the runtime adds no guard for it.",
+      "properties": { "target": "x" },
+      "rules": [
+        {
+          "name": "No op",
+          "enabled": true,
+          "priority": 0,
+          "condition": { "logic": "and", "conditions": [] },
+          "targets": [{ "propertyAlias": "target", "onMatch": {}, "onMismatch": {} }]
+        }
+      ],
+      "expect": {}
+    },
+    {
+      "name": "a missing source property evaluates as not matching",
+      "$comment": "A deleted source is reported as a diagnostic. Evaluation treats it as empty, so isTrue is false and the mismatch branch applies.",
+      "properties": { "target": "x" },
+      "rules": [
+        {
+          "name": "Missing source",
+          "enabled": true,
+          "priority": 0,
+          "condition": { "logic": "and", "conditions": [{ "propertyAlias": "goneAway", "operator": "isTrue", "values": [] }] },
+          "targets": [{ "propertyAlias": "target", "onMatch": { "visibility": "show" }, "onMismatch": { "visibility": "hide" } }]
+        }
+      ],
+      "expect": { "target": { "hidden": true } }
+    },
+    {
+      "name": "multiple sources: text and number together",
+      "properties": { "mode": "advanced", "count": 5, "target": null },
+      "rules": [
+        {
+          "name": "Advanced with enough items",
+          "enabled": true,
+          "priority": 0,
+          "condition": {
+            "logic": "and",
+            "conditions": [
+              { "propertyAlias": "mode", "operator": "equals", "values": ["advanced"] },
+              { "propertyAlias": "count", "operator": "greaterThanOrEqual", "values": ["5"] }
+            ]
+          },
+          "targets": [
+            { "propertyAlias": "target", "onMatch": { "visibility": "show", "validation": "required" }, "onMismatch": { "visibility": "hide" } }
+          ]
+        }
+      ],
+      "expect": { "target": { "hidden": false, "required": true } }
+    }
+  ]
+}

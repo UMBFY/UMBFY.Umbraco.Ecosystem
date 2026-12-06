@@ -26,6 +26,7 @@ where it came from and what enforces it.
 | [0016](0016-production-hosting-docker.md) | Hardened Linux Docker stack for production sites | Hosting |
 | [0017](0017-html-embed-opaque-origin.md) | Third-party widget code only in an opaque-origin sandboxed frame (HTML Embed) | Starter Kit |
 | [0018](0018-content-generation-schema-driven-byok.md) | Content generation: schema-driven, customer-held credentials, proposal-based | Repo, Shared, Starter Kit |
+| [0019](0019-property-rules-standalone-conditional-engine.md) | Property Rules: standalone, free conditional-behaviour engine on native property guards | Repo, Property Rules |
 
 ## Writing a new ADR
 
