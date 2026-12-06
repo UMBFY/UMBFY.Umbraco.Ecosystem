@@ -145,6 +145,11 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       websites: (this._snapshot?.websites ?? []).map((w) => ({ key: w.key, name: w.name })),
       selectedSiteRootKey: this._snapshot?.selectedSiteRootKey,
       generation: this.#studio?.getGeneration() ?? 0,
+      getLiveStudioScope: () => ({
+        selectedSiteRootKey:
+          this.#studio?.getSnapshot()?.selectedSiteRootKey ?? this._snapshot?.selectedSiteRootKey,
+        generation: this.#studio?.getGeneration() ?? 0,
+      }),
       allowInstallationWide: true,
     };
   }

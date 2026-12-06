@@ -432,8 +432,13 @@ public sealed class AiConnectionService : IAiConnectionService
                 "The provider package for this connection is not installed. Content Studio never switches to another provider.");
         }
 
-        if (!connection.Enabled)
+        // Setup may persist disabled connections until verification completes. Allow authentication
+        // verification and model discovery while disabled; never allow content transmission.
+        if (!connection.Enabled
+            && purpose is not (AiOutboundPurpose.ConnectionTest or AiOutboundPurpose.ModelDiscovery))
+        {
             throw new AiConnectionPolicyException(PolicyReason.ConnectionDisabled, "The connection is disabled.");
+        }
 
         if (connection.SiteScopeKey != ContentStudioPersistenceConstants.InstallationWideSentinel
             && connection.SiteScopeKey != siteRootKey)

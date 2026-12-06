@@ -3,10 +3,12 @@ import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
   createAiConnection,
+  deleteAiConnection,
   discoverAiModels,
   fetchAiConsentPolicy,
   grantAiConsent,
   replaceAiCredential,
+  setAiConnectionEnabled,
   testAiConnection,
   updateAiConnection,
   type AiConnectionTestResult,
@@ -21,19 +23,19 @@ import {
   type ContentStudioAuthConfig,
 } from "../api/content-studio-http.js";
 import {
-  captureWizardScope,
+  captureStudioSelection,
   defaultAuthenticationMode,
   defaultEndpointForProvider,
   evaluateConnectionReadiness,
   INSTALLATION_WIDE_SCOPE,
-  isWizardScopeCurrent,
+  isStudioSelectionCurrent,
   modelLooksStructuredCapable,
   previousWizardStep,
   sanitizeProviderMessage,
   usesSimplifiedCredentialForm,
   type AiAuthStrategy,
-  type AiConnectionWizardScope,
   type AiConnectionWizardStepId,
+  type StudioSelectionSnapshot,
 } from "../components/studio/ai-connection-wizard.js";
 import type {
   AiConnectionFormModalData,
@@ -66,8 +68,15 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   @state() private _consentCategories: string[] = [];
   @state() private _consentAck = false;
   @state() private _consentSaved = false;
-  @state() private _capturedScope?: AiConnectionWizardScope;
+  @state() private _studioGuard?: StudioSelectionSnapshot;
 
+  /** Connection was created in this wizard session (may be abandoned on cancel). */
+  #createdInSession = false;
+  /** Finish completed successfully — do not delete on close. */
+  #setupCompleted = false;
+  /** Preserve enabled flag from the connection being edited. */
+  #preserveEnabled = false;
+  #credentialsDirty = false;
   #verifyAbort?: AbortController;
 
   override connectedCallback(): void {
@@ -84,6 +93,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this._siteScopeKey = connection.siteScopeKey || INSTALLATION_WIDE_SCOPE;
       this._step = "credentials";
       this._authStrategy = "api-key";
+      this.#preserveEnabled = connection.enabled;
     } else {
       const first = this.data?.providers[0];
       if (first) {
@@ -97,8 +107,8 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
 
   override disconnectedCallback(): void {
     this.#verifyAbort?.abort();
-    // Never leave secrets in element state after close.
-    this._secret = "";
+    this.#clearSensitiveFrontendState();
+    void this.#abandonIncompleteCreate();
     super.disconnectedCallback();
   }
 
@@ -107,15 +117,18 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   }
 
   #applyProviderDefaults(provider: ContentStudioAiProviderDto): void {
+    this.#clearSensitiveFrontendState();
+    this.#invalidateVerificationAndConsent();
     this._authenticationMode = defaultAuthenticationMode(provider.providerId, provider.authenticationModes);
-    this._endpointBaseUrl = defaultEndpointForProvider(provider.providerId, this._endpointBaseUrl);
+    this._endpointBaseUrl = defaultEndpointForProvider(provider.providerId, "");
     const fields: Record<string, string> = {};
     for (const field of provider.configurationFields) {
       if (field.kind === "Password") continue; // secrets only via write-only _secret
-      fields[field.fieldId] = this._fieldValues[field.fieldId] ?? "";
+      fields[field.fieldId] = "";
     }
     this._fieldValues = fields;
     this._authStrategy = "api-key";
+    this.#credentialsDirty = true;
   }
 
   async #authConfig(): Promise<ContentStudioAuthConfig> {
@@ -148,23 +161,68 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     return this.localize.term("contentStudio_statusFailed");
   }
 
-  #currentGeneration(): number {
-    return this.data?.generation ?? 0;
+  #liveStudioSelection(): { selectedSiteRootKey?: string; generation: number } {
+    if (this.data?.getLiveStudioScope) {
+      return this.data.getLiveStudioScope();
+    }
+    return {
+      selectedSiteRootKey: this.data?.selectedSiteRootKey,
+      generation: this.data?.generation ?? 0,
+    };
   }
 
-  #captureCurrentScope(): AiConnectionWizardScope | undefined {
-    return captureWizardScope({
-      siteRootKey: this._siteScopeKey,
-      generation: this.#currentGeneration(),
-    });
+  #captureLiveStudioGuard(): StudioSelectionSnapshot | undefined {
+    return captureStudioSelection(this.#liveStudioSelection());
   }
 
-  #scopeStillCurrent(captured?: AiConnectionWizardScope): boolean {
+  #studioSelectionStillCurrent(captured?: StudioSelectionSnapshot): boolean {
     if (!captured) return true;
-    return isWizardScopeCurrent(captured, {
-      siteRootKey: this._siteScopeKey,
-      generation: this.#currentGeneration(),
-    });
+    return isStudioSelectionCurrent(captured, this.#liveStudioSelection());
+  }
+
+  #invalidateVerificationAndConsent(): void {
+    this._testResult = undefined;
+    this._models = undefined;
+    this._consentSaved = false;
+    this._consentAck = false;
+  }
+
+  #clearSensitiveFrontendState(): void {
+    this._secret = "";
+    this._replaceSecret = false;
+  }
+
+  #markCredentialsDirty(): void {
+    this.#credentialsDirty = true;
+    this.#invalidateVerificationAndConsent();
+  }
+
+  async #abandonIncompleteCreate(): Promise<void> {
+    if (!this.#createdInSession || this.#setupCompleted || !this._connection) return;
+    const connection = this._connection;
+    try {
+      if (connection.enabled) {
+        const disabled = await setAiConnectionEnabled(
+          () => this.#authConfig(),
+          connection.id,
+          false,
+          connection.revision,
+        );
+        this._connection = disabled;
+      }
+      await deleteAiConnection(() => this.#authConfig(), connection.id, this._connection.revision);
+      this._connection = undefined;
+      this.#createdInSession = false;
+    } catch {
+      // Best-effort cleanup; disabled orphans are safer than enabled ones.
+    }
+  }
+
+  async #cancel(): Promise<void> {
+    this.#verifyAbort?.abort();
+    await this.#abandonIncompleteCreate();
+    this.#clearSensitiveFrontendState();
+    this.modalContext?.reject();
   }
 
   async #goNext(): Promise<void> {
@@ -189,12 +247,16 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     }
 
     if (this._step === "verify") {
+      if (this._testResult?.healthy !== true) {
+        this._error = this.localize.term("contentStudio_aiWizardVerifyRequired");
+        return;
+      }
       if (!this._modelId.trim()) {
         this._error = this.localize.term("contentStudio_aiWizardModelRequired");
         return;
       }
       if (!(await this.#persistModelSelection())) return;
-      this._capturedScope = this.#captureCurrentScope();
+      this._studioGuard = this.#captureLiveStudioGuard();
       this._step = "scope";
       return;
     }
@@ -213,6 +275,9 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     }
 
     if (this._step === "review") {
+      if (!(await this.#enableOnFinish())) return;
+      this.#setupCompleted = true;
+      this.#clearSensitiveFrontendState();
       this.value = { saved: true, connectionId: this._connection?.id };
       this.modalContext?.submit();
     }
@@ -220,8 +285,15 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
 
   #goBack(): void {
     this._error = undefined;
+    // Provider is locked once a connection row exists — avoid UI/persisted mismatch.
+    if (this._step === "credentials" && this._connection) return;
     const prev = previousWizardStep(this._step);
     if (prev) this._step = prev;
+  }
+
+  #canGoBack(): boolean {
+    if (this._step === "credentials" && this._connection) return false;
+    return !!previousWizardStep(this._step);
   }
 
   async #ensureConnectionSaved(): Promise<boolean> {
@@ -238,6 +310,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       return false;
     }
 
+    const guard = this.#captureLiveStudioGuard();
     this._busy = true;
     try {
       const settings: Record<string, string> = {};
@@ -246,6 +319,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       }
 
       if (!this._connection) {
+        // Create disabled until verification + Finish enablement.
         const body: AiConnectionWriteRequest = {
           providerId: this._providerId,
           displayName: this._displayName.trim(),
@@ -254,23 +328,20 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
           authenticationMode: this._authenticationMode,
           settings,
           siteScopeKey: this._siteScopeKey,
-          enabled: true,
+          enabled: false,
           secret: this.#needsSecret() ? this._secret : undefined,
         };
         this._connection = await createAiConnection(() => this.#authConfig(), body);
-        this._secret = ""; // clear after write
-      } else if (this.data?.mode === "edit") {
-        const updated = await updateAiConnection(() => this.#authConfig(), this._connection.id, {
-          displayName: this._displayName.trim(),
-          endpointBaseUrl: this._endpointBaseUrl.trim(),
-          modelId: this._modelId.trim(),
-          authenticationMode: this._authenticationMode,
-          settings,
-          siteScopeKey: this._connection.siteScopeKey,
-          enabled: this._connection.enabled,
-          expectedRevision: this._connection.revision,
-        });
-        this._connection = updated;
+        if (!this.#studioSelectionStillCurrent(guard)) {
+          this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+          return false;
+        }
+        this.#createdInSession = true;
+        this.#clearSensitiveFrontendState();
+        this.#credentialsDirty = false;
+        this.#invalidateVerificationAndConsent();
+      } else {
+        // Credential replacement must succeed before unrelated configuration updates.
         if (this._replaceSecret && this.#needsSecret()) {
           if (!this._secret.trim()) {
             this._error = this.localize.term("contentStudio_aiConnectionSecretRequired");
@@ -280,9 +351,33 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
             secret: this._secret,
             expectedRevision: this._connection.revision,
           });
-          this._secret = "";
-          this._replaceSecret = false;
+          this.#clearSensitiveFrontendState();
+          this.#invalidateVerificationAndConsent();
         }
+
+        if (!this.#studioSelectionStillCurrent(guard)) {
+          this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+          return false;
+        }
+
+        const enabled = this.#preserveEnabled && this.data?.mode === "edit"
+          ? this._connection.enabled
+          : false;
+
+        this._connection = await updateAiConnection(() => this.#authConfig(), this._connection.id, {
+          displayName: this._displayName.trim(),
+          endpointBaseUrl: (this._endpointBaseUrl || this._connection.endpointBaseUrl).trim(),
+          modelId: this._modelId.trim() || this._connection.modelId,
+          authenticationMode: this._authenticationMode,
+          settings,
+          siteScopeKey: this._connection.siteScopeKey,
+          enabled,
+          expectedRevision: this._connection.revision,
+        });
+        if (this.#credentialsDirty) {
+          this.#invalidateVerificationAndConsent();
+        }
+        this.#credentialsDirty = false;
       }
       return true;
     } catch (error) {
@@ -299,6 +394,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     this.#verifyAbort = new AbortController();
     const signal = this.#verifyAbort.signal;
     const connectionId = this._connection.id;
+    const guard = this.#captureLiveStudioGuard();
     this._busy = true;
     this._error = undefined;
     this._testResult = undefined;
@@ -306,9 +402,21 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     try {
       this._testResult = await testAiConnection(() => this.#authConfig(), connectionId, signal);
       if (signal.aborted || this._connection?.id !== connectionId) return;
+      if (!this.#studioSelectionStillCurrent(guard)) {
+        this._testResult = undefined;
+        this._models = undefined;
+        this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+        return;
+      }
       if (this._testResult.healthy && this.#provider()?.capabilities.modelListing) {
         this._models = await discoverAiModels(() => this.#authConfig(), connectionId, signal);
         if (signal.aborted || this._connection?.id !== connectionId) return;
+        if (!this.#studioSelectionStillCurrent(guard)) {
+          this._testResult = undefined;
+          this._models = undefined;
+          this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+          return;
+        }
         if (!this._modelId && this._models.models[0]) {
           this._modelId = this._models.models[0].modelId;
         }
@@ -323,6 +431,11 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
 
   async #persistModelSelection(): Promise<boolean> {
     if (!this._connection) return false;
+    if (this._testResult?.healthy !== true) {
+      this._error = this.localize.term("contentStudio_aiWizardVerifyRequired");
+      return false;
+    }
+    const guard = this.#captureLiveStudioGuard();
     this._busy = true;
     try {
       this._connection = await updateAiConnection(() => this.#authConfig(), this._connection.id, {
@@ -335,6 +448,10 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         enabled: this._connection.enabled,
         expectedRevision: this._connection.revision,
       });
+      if (!this.#studioSelectionStillCurrent(guard)) {
+        this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+        return false;
+      }
       return true;
     } catch (error) {
       this._error = this.#errorMessage(error);
@@ -346,8 +463,8 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
 
   async #persistScope(): Promise<boolean> {
     if (!this._connection) return false;
-    const captured = this._capturedScope ?? this.#captureCurrentScope();
-    if (!this.#scopeStillCurrent(captured)) {
+    const guard = this._studioGuard ?? this.#captureLiveStudioGuard();
+    if (!this.#studioSelectionStillCurrent(guard)) {
       this._error = this.localize.term("contentStudio_aiWizardScopeStale");
       return false;
     }
@@ -363,7 +480,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         enabled: this._connection.enabled,
         expectedRevision: this._connection.revision,
       });
-      this._capturedScope = this.#captureCurrentScope();
+      this._studioGuard = this.#captureLiveStudioGuard();
       return true;
     } catch (error) {
       this._error = this.#errorMessage(error);
@@ -390,8 +507,8 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this._error = this.localize.term("contentStudio_aiConsentIncomplete");
       return false;
     }
-    const captured = this._capturedScope;
-    if (!this.#scopeStillCurrent(captured)) {
+    const guard = this._studioGuard ?? this.#captureLiveStudioGuard();
+    if (!this.#studioSelectionStillCurrent(guard)) {
       this._error = this.localize.term("contentStudio_aiWizardScopeStale");
       return false;
     }
@@ -404,7 +521,47 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         policyVersion: this._consentPolicy?.policyVersion,
         acknowledged: true,
       });
+      if (!this.#studioSelectionStillCurrent(guard)) {
+        this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+        this._consentSaved = false;
+        return false;
+      }
       this._consentSaved = true;
+      return true;
+    } catch (error) {
+      this._error = this.#errorMessage(error);
+      return false;
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  async #enableOnFinish(): Promise<boolean> {
+    if (!this._connection) return false;
+    const ready = this.#readiness();
+    if (!ready.authenticationVerified) {
+      this._error = this.localize.term("contentStudio_aiWizardVerifyRequired");
+      return false;
+    }
+    if (!ready.readyToEnable) {
+      this._error = this.localize.term("contentStudio_aiWizardReadyNo");
+      return false;
+    }
+    if (this._connection.enabled) return true;
+
+    const guard = this.#captureLiveStudioGuard();
+    this._busy = true;
+    try {
+      this._connection = await setAiConnectionEnabled(
+        () => this.#authConfig(),
+        this._connection.id,
+        true,
+        this._connection.revision,
+      );
+      if (!this.#studioSelectionStillCurrent(guard)) {
+        this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+        return false;
+      }
       return true;
     } catch (error) {
       this._error = this.#errorMessage(error);
@@ -445,11 +602,11 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
           ${this.#renderStep()}
         </div>
         <div slot="actions">
-          <uui-button look="secondary" @click=${() => this.modalContext?.reject()}
+          <uui-button look="secondary" data-testid="cs-ai-wizard-cancel" @click=${() => void this.#cancel()}
             >${this.localize.term("contentStudio_aiConnectionCancel")}</uui-button
           >
-          ${previousWizardStep(this._step)
-            ? html`<uui-button look="secondary" .disabled=${this._busy} @click=${() => this.#goBack()}
+          ${this.#canGoBack()
+            ? html`<uui-button look="secondary" data-testid="cs-ai-wizard-back" .disabled=${this._busy} @click=${() => this.#goBack()}
                 >${this.localize.term("contentStudio_aiWizardBack")}</uui-button
               >`
             : nothing}
@@ -510,7 +667,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   #renderProviderStep() {
     const providers = this.data?.providers ?? [];
     if (!providers.length) {
-      return html`<div class="empty" role="status">
+      return html`<div class="empty" role="status" data-testid="cs-ai-wizard-no-providers">
         <p>${this.localize.term("contentStudio_aiProvidersEmpty")}</p>
         <p class="meta">${this.localize.term("contentStudio_aiProvidersInstallHint")}</p>
       </div>`;
@@ -521,7 +678,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         <p class="meta">${this.localize.term("contentStudio_aiWizardProviderHelp")}</p>
         <div class="choices">
           ${providers.map(
-            (p) => html`<label class="choice ${this._providerId === p.providerId ? "selected" : ""}">
+            (p) => html`<label class="choice ${this._providerId === p.providerId ? "selected" : ""}" data-testid=${`cs-ai-wizard-provider-${p.providerId}`}>
               <input
                 type="radio"
                 name="provider"
@@ -561,7 +718,9 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
           </span>
         </label>
         ${account.map(
-          (opt) => html`<label class="choice ${this._authStrategy === "oauth-account" ? "selected" : ""} ${opt.operational ? "" : "disabled"}">
+          (opt) => html`<label
+            class="choice ${this._authStrategy === "oauth-account" ? "selected" : ""} ${opt.operational ? "" : "disabled"}"
+            data-testid="cs-ai-wizard-auth-oauth">
             <input
               type="radio"
               name="authStrategy"
@@ -586,15 +745,24 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     const provider = this.#provider();
     const simplified = this.#simplified();
     const advancedFields = (provider?.configurationFields ?? []).filter((f) => f.kind !== "Password");
+    const isTrustedLocal = this._authenticationMode === "TrustedLocalEndpoint";
     return html`
       <section data-testid="cs-ai-wizard-credentials">
         <h3>${this.localize.term("contentStudio_aiWizardStepCredentials")}</h3>
+        ${this._connection && !this._connection.enabled
+          ? html`<p class="warn" role="status" data-testid="cs-ai-wizard-pending">
+              ${this.localize.term("contentStudio_aiWizardPendingDisabled")}
+            </p>`
+          : nothing}
         <label>
           <span>${this.localize.term("contentStudio_aiConnectionName")}</span>
           <uui-input
             data-testid="cs-ai-wizard-name"
             .value=${this._displayName}
-            @input=${(e: Event) => (this._displayName = (e.target as HTMLInputElement).value)}
+            @input=${(e: Event) => {
+              this._displayName = (e.target as HTMLInputElement).value;
+              this.#markCredentialsDirty();
+            }}
             required></uui-input>
         </label>
 
@@ -603,30 +771,41 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
               <label>
                 <span>${this.localize.term("contentStudio_aiConnectionEndpoint")}</span>
                 <uui-input
+                  data-testid="cs-ai-wizard-endpoint"
                   .value=${this._endpointBaseUrl}
-                  @input=${(e: Event) => (this._endpointBaseUrl = (e.target as HTMLInputElement).value)}
+                  @input=${(e: Event) => {
+                    this._endpointBaseUrl = (e.target as HTMLInputElement).value;
+                    this.#markCredentialsDirty();
+                  }}
                   required></uui-input>
               </label>
-              <label>
-                <span>${this.localize.term("contentStudio_aiConnectionAuthMode")}</span>
-                <select
-                  .value=${this._authenticationMode}
-                  @change=${(e: Event) =>
-                    (this._authenticationMode = (e.target as HTMLSelectElement).value)}>
-                  ${(provider?.authenticationModes ?? ["ApiKeyHeader"]).map(
-                    (mode) => html`<option value=${mode}>${mode}</option>`,
-                  )}
-                </select>
-              </label>
+              ${!isTrustedLocal
+                ? html`<label>
+                    <span>${this.localize.term("contentStudio_aiConnectionAuthMode")}</span>
+                    <select
+                      .value=${this._authenticationMode}
+                      @change=${(e: Event) => {
+                        this._authenticationMode = (e.target as HTMLSelectElement).value;
+                        this.#markCredentialsDirty();
+                      }}>
+                      ${(provider?.authenticationModes ?? ["ApiKeyHeader"]).map(
+                        (mode) => html`<option value=${mode}>${mode}</option>`,
+                      )}
+                    </select>
+                  </label>`
+                : html`<p class="meta">${this.localize.term("contentStudio_aiWizardTrustedLocalHelp")}</p>`}
             `
           : html`<p class="meta">${this.localize.term("contentStudio_aiWizardOpenAiEndpointFixed")}</p>`}
 
-        ${this.data?.mode === "edit"
+        ${this.data?.mode === "edit" && this.#needsSecret()
           ? html`<label class="check">
               <uui-checkbox
+                data-testid="cs-ai-wizard-replace-secret"
                 .checked=${this._replaceSecret}
-                @change=${(e: Event) =>
-                  (this._replaceSecret = (e.target as HTMLInputElement).checked)}>
+                @change=${(e: Event) => {
+                  this._replaceSecret = (e.target as HTMLInputElement).checked;
+                  if (this._replaceSecret) this.#markCredentialsDirty();
+                }}>
                 ${this.localize.term("contentStudio_aiConnectionReplaceSecret")}
               </uui-checkbox>
             </label>`
@@ -640,12 +819,15 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                 type="password"
                 autocomplete="new-password"
                 .value=${this._secret}
-                @input=${(e: Event) => (this._secret = (e.target as HTMLInputElement).value)}
+                @input=${(e: Event) => {
+                  this._secret = (e.target as HTMLInputElement).value;
+                  this.#markCredentialsDirty();
+                }}
                 placeholder=${this.localize.term("contentStudio_aiConnectionSecretPlaceholder")}></uui-input>
               <span class="meta">${this.localize.term("contentStudio_aiConnectionSecretHelp")}</span>
             </label>`
-          : this.data?.mode === "edit"
-            ? html`<p class="meta">${this.localize.term("contentStudio_aiWizardCredentialPreserved")}</p>`
+          : this.data?.mode === "edit" && this.#needsSecret()
+            ? html`<p class="meta" data-testid="cs-ai-wizard-credential-preserved">${this.localize.term("contentStudio_aiWizardCredentialPreserved")}</p>`
             : nothing}
 
         ${advancedFields.length
@@ -667,6 +849,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                             ...this._fieldValues,
                             [field.fieldId]: (e.target as HTMLInputElement).value,
                           };
+                          this.#markCredentialsDirty();
                         }}></uui-input>
                       ${field.helpText ? html`<span class="meta">${field.helpText}</span>` : nothing}
                     </label>`,
@@ -680,6 +863,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
 
   #renderVerifyStep() {
     const models = this._models?.models ?? [];
+    const verified = this._testResult?.healthy === true;
     return html`
       <section data-testid="cs-ai-wizard-verify">
         <h3>${this.localize.term("contentStudio_aiWizardStepVerify")}</h3>
@@ -692,7 +876,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
           >${this.localize.term("contentStudio_aiConnectionTest")}</uui-button
         >
         ${this._testResult
-          ? html`<p class=${this._testResult.healthy ? "ok" : "warn"} role="status">
+          ? html`<p class=${this._testResult.healthy ? "ok" : "warn"} role="status" data-testid="cs-ai-wizard-verify-result">
               ${sanitizeProviderMessage(this._testResult.message) ||
               (this._testResult.healthy
                 ? this.localize.term("contentStudio_aiConnectionTestOk")
@@ -721,15 +905,16 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                 </select>
               </label>
             `
-          : this._testResult?.healthy
+          : verified
             ? html`<label>
                 <span>${this.localize.term("contentStudio_aiConnectionModel")}</span>
                 <uui-input
+                  data-testid="cs-ai-wizard-model-manual"
                   .value=${this._modelId}
                   @input=${(e: Event) => (this._modelId = (e.target as HTMLInputElement).value)}></uui-input>
                 <span class="meta">${this.localize.term("contentStudio_aiWizardManualModelHelp")}</span>
               </label>`
-            : nothing}
+            : html`<p class="meta">${this.localize.term("contentStudio_aiWizardManualModelBlocked")}</p>`}
       </section>
     `;
   }
@@ -747,8 +932,8 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
             data-testid="cs-ai-wizard-scope-select"
             .value=${this._siteScopeKey}
             @change=${(e: Event) => {
+              // Editable connection scope — does not invalidate Studio selection guard.
               this._siteScopeKey = (e.target as HTMLSelectElement).value;
-              this._capturedScope = this.#captureCurrentScope();
             }}>
             ${allowWide
               ? html`<option value=${INSTALLATION_WIDE_SCOPE}>
@@ -832,7 +1017,9 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         </ul>
         ${ready.operationallyAvailable
           ? html`<p class="ok">${this.localize.term("contentStudio_aiWizardReadyYes")}</p>`
-          : html`<p class="warn">${this.localize.term("contentStudio_aiWizardReadyNo")}</p>`}
+          : ready.readyToEnable
+            ? html`<p class="ok" data-testid="cs-ai-wizard-will-enable">${this.localize.term("contentStudio_aiWizardReadyWillEnable")}</p>`
+            : html`<p class="warn">${this.localize.term("contentStudio_aiWizardReadyNo")}</p>`}
       </section>
     `;
   }

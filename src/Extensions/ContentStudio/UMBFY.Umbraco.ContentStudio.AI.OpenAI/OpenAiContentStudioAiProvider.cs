@@ -50,7 +50,7 @@ public sealed class OpenAiContentStudioAiProvider :
             "Official OpenAI API (Responses + Models). Uses customer-owned API keys via Content Studio connections.",
             ContractVersion,
             // API key is operational today. OAuthAuthorizationCodePkce is declared for dual-auth discovery but
-            // Settings only advertises it as operational when product policy enables AdvertiseOAuthInSettings.
+            // Settings never makes Sign in with ChatGPT operational from foundation/advertise flags alone.
             [
                 AiAuthenticationMode.ApiKeyHeader,
                 AiAuthenticationMode.BearerToken,

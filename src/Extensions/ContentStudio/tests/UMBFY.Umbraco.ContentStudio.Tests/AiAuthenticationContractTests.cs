@@ -76,7 +76,7 @@ public sealed class AiAuthenticationContractTests
     }
 
     [Fact]
-    public void ProviderDto_AdvertisesOperationalOAuthOnlyWhenPolicyEnabled()
+    public void ProviderDto_DoesNotAdvertiseOperationalOAuthFromFoundationFlagsAlone()
     {
         var descriptor = new AiProviderDescriptor(
             "fake",
@@ -97,6 +97,6 @@ public sealed class AiAuthenticationContractTests
         Api.ContentStudioAiProviderDto dto = Api.ContentStudioAiProviderDto.From(descriptor, options);
         Assert.DoesNotContain("OAuthAuthorizationCodePkce", dto.AuthenticationModes);
         Assert.Contains(dto.AccountAuthorizationOptions, o =>
-            o.Mode == nameof(AiAuthenticationMode.OAuthAuthorizationCodePkce) && o.Operational);
+            o.Mode == nameof(AiAuthenticationMode.OAuthAuthorizationCodePkce) && !o.Operational);
     }
 }

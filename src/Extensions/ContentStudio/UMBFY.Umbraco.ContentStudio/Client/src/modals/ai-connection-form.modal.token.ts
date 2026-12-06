@@ -8,17 +8,29 @@ export type AiConnectionWebsiteOption = {
   name: string;
 };
 
+/** Live Studio selection for rejecting stale async wizard mutations. */
+export type AiConnectionLiveStudioScope = {
+  selectedSiteRootKey?: string;
+  generation: number;
+};
+
 export type AiConnectionFormModalData = {
   mode: "create" | "edit";
   providers: ContentStudioAiProviderDto[];
   connection?: AiConnectionView | null;
   keyRingAllowed: boolean;
-  /** Authorized website roots for scope selection. */
+  /** Authorized website roots for connection scope selection (editable; independent of Studio). */
   websites?: AiConnectionWebsiteOption[];
-  /** Current Studio website selection (captured into wizard scope). */
+  /** Initial Studio website selection (not used as connection scope lock). */
   selectedSiteRootKey?: string;
-  /** Studio selection generation for stale-scope rejection. */
+  /** Initial Studio selection generation (prefer getLiveStudioScope for async guards). */
   generation?: number;
+  /**
+   * Live callback: current Studio selection generation + selected site.
+   * Rejects stale async responses after website/context changes without blocking intentional
+   * connection-scope edits inside the wizard.
+   */
+  getLiveStudioScope?: () => AiConnectionLiveStudioScope;
   /** Allow installation-wide connections when product/authorization permits. */
   allowInstallationWide?: boolean;
 };

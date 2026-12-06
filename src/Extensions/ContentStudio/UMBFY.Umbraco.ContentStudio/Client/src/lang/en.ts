@@ -536,21 +536,29 @@ export default {
     aiOAuthNotAvailable:
       "Sign in with ChatGPT is not available until official commercial integration is authorised. Use an API key connection.",
     aiWizardOpenAiEndpointFixed: "Uses the official OpenAI API endpoint. Authentication header and endpoint URL are not required.",
+    aiWizardTrustedLocalHelp: "This provider uses a trusted local endpoint. No API key is stored.",
     aiWizardShowAdvanced: "Show advanced settings",
     aiWizardHideAdvanced: "Hide advanced settings",
     aiWizardCredentialPreserved: "Existing credentials are preserved unless you choose to replace them.",
+    aiWizardPendingDisabled:
+      "This connection stays disabled until authentication is verified and setup is finished.",
     aiWizardNameRequired: "Enter a connection name.",
     aiWizardVerifyHelp:
       "Verification checks authentication without running chargeable content generation. Model listing is separate from structured-output capability.",
+    aiWizardVerifyRequired:
+      "Successful authentication verification is required before continuing. Manual model ids cannot bypass a failed verification.",
     aiWizardModelDiscoveryNote:
       "Discovered models are listed below. Not every model supports the structured-output capabilities Content Studio needs.",
     aiWizardModelLimited: "limited capabilities",
-    aiWizardManualModelHelp: "Enter a model id manually when the provider permits it.",
+    aiWizardManualModelHelp: "Enter a model id manually when the provider permits it after successful verification.",
+    aiWizardManualModelBlocked:
+      "Manual model entry is available only after successful authentication verification.",
     aiWizardModelRequired: "Select or enter a model before continuing.",
     aiWizardScopeHelp: "Choose the authorised website this connection applies to, or installation-wide when permitted.",
     aiWizardWebsiteScope: "Website scope",
     aiWizardScopeInstallation: "Installation-wide",
-    aiWizardScopeStale: "Website selection changed while the wizard was open. Reconfirm scope before continuing.",
+    aiWizardScopeStale:
+      "Studio website or context changed while the wizard was open. Retry the current step before continuing.",
     aiWizardConsentCharges: "Provider usage charges are billed to the customer-owned provider account.",
     aiWizardReadyConfig: "Configuration saved",
     aiWizardReadyCredentials: "Credentials configured",
@@ -560,6 +568,7 @@ export default {
     aiWizardReadyConsent: "Transmission consent recorded",
     aiWizardReadyOperational: "Operationally available",
     aiWizardReadyYes: "This connection is ready for authorised AI operations.",
+    aiWizardReadyWillEnable: "Finish will enable this verified connection for authorised AI operations.",
     aiWizardReadyNo:
       "Configuration is incomplete or unverified. Model discovery alone does not make a connection operational.",
     dpReadinessTitle: "Data Protection readiness",

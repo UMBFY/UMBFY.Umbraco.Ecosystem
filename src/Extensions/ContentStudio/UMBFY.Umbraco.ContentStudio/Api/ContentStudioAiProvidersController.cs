@@ -62,8 +62,9 @@ public sealed record ContentStudioAiProvidersResponse(
 public sealed record ContentStudioAiProviderRejectionDto(string? ProviderId, string Reason);
 
 /// <summary>
-/// Account-authorization (OAuth/OIDC) option declared by a provider. Operational only when product policy enables
-/// advertising; otherwise Settings shows a disabled informational surface (never fake login).
+/// Account-authorization (OAuth/OIDC) option declared by a provider. Operational only when
+/// <see cref="AiAccountAuthorizationOperationalGate"/> is satisfied; otherwise Settings shows a disabled
+/// informational surface (never fake login). Foundation/advertise flags alone are insufficient.
 /// </summary>
 public sealed record ContentStudioAiAccountAuthorizationOptionDto(
     string Mode,
@@ -87,8 +88,6 @@ public sealed record ContentStudioAiProviderDto(
 
     public static ContentStudioAiProviderDto From(AiProviderDescriptor d, ContentStudioAiOptions options)
     {
-        bool oauthOperational = options.OAuthFoundationEnabled && options.AdvertiseOAuthInSettings;
-
         // Operational connection modes only — never advertise unimplemented OAuth as selectable API-key config.
         string[] operationalModes = d.AuthenticationModes
             .Where(AiImplementedAuthenticationModes.IsImplementedForConnectionConfiguration)
@@ -96,9 +95,9 @@ public sealed record ContentStudioAiProviderDto(
             .ToArray();
 
         List<ContentStudioAiAccountAuthorizationOptionDto> accountOptions = [];
-        if (d.AuthenticationModes.Contains(AiAuthenticationMode.OAuthAuthorizationCodePkce)
-            || d.Capabilities.OAuthAuthorizationCodePkce)
+        if (AiAccountAuthorizationOperationalGate.ProviderDeclaresOAuth(d))
         {
+            bool oauthOperational = AiAccountAuthorizationOperationalGate.IsOperationalInSettings(d, options);
             accountOptions.Add(new ContentStudioAiAccountAuthorizationOptionDto(
                 Mode: nameof(AiAuthenticationMode.OAuthAuthorizationCodePkce),
                 DisplayName: "Sign in with ChatGPT",
@@ -106,7 +105,7 @@ public sealed record ContentStudioAiProviderDto(
                 StatusLabel: oauthOperational ? "Available" : "Requires official authorization",
                 Explanation: oauthOperational
                     ? "Connect with an officially authorised account. Identity authorization is distinct from plan inference authorization; scopes are validated before inference."
-                    : "Official account authorization requires verified commercial integration and inference permissions. ChatGPT Plus or Pro does not automatically include OpenAI API usage. Use a customer-owned API key connection independently."));
+                    : "Official account authorization requires verified commercial integration, an implemented authorization adapter, and inference permissions. Foundation or advertise flags alone never enable Sign in with ChatGPT. ChatGPT Plus or Pro does not automatically include OpenAI API usage. Use a customer-owned API key connection independently."));
         }
 
         return new(

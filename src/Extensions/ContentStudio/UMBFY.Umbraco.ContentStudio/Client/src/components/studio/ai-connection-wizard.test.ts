@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   AI_CONNECTION_WIZARD_STEPS,
-  captureWizardScope,
+  captureStudioSelection,
   chatgptAccountAuthorizationOption,
   defaultAuthenticationMode,
   defaultEndpointForProvider,
   evaluateConnectionReadiness,
-  isWizardScopeCurrent,
+  isStudioSelectionCurrent,
   modelLooksStructuredCapable,
   nextWizardStep,
   OPENAI_OFFICIAL_BASE_URL,
@@ -31,11 +31,12 @@ describe("ai-connection-wizard helpers", () => {
     expect(previousWizardStep("provider")).toBeUndefined();
   });
 
-  it("captures and validates wizard website/generation scope", () => {
-    const captured = captureWizardScope({ siteRootKey: "site-a", generation: 3 });
-    expect(captured).toEqual({ siteRootKey: "site-a", generation: 3 });
-    expect(isWizardScopeCurrent(captured!, { siteRootKey: "site-a", generation: 3 })).toBe(true);
-    expect(isWizardScopeCurrent(captured!, { siteRootKey: "site-b", generation: 4 })).toBe(false);
+  it("rejects stale Studio selection independently of editable connection scope", () => {
+    const captured = captureStudioSelection({ selectedSiteRootKey: "site-a", generation: 3 });
+    expect(captured).toEqual({ selectedSiteRootKey: "site-a", generation: 3 });
+    expect(isStudioSelectionCurrent(captured!, { selectedSiteRootKey: "site-a", generation: 3 })).toBe(true);
+    expect(isStudioSelectionCurrent(captured!, { selectedSiteRootKey: "site-a", generation: 4 })).toBe(false);
+    expect(isStudioSelectionCurrent(captured!, { selectedSiteRootKey: "site-b", generation: 3 })).toBe(false);
   });
 
   it("does not treat model discovery alone as operational readiness", () => {
@@ -68,6 +69,58 @@ describe("ai-connection-wizard helpers", () => {
       providerInstalled: true,
     });
     expect(ready.operationallyAvailable).toBe(true);
+    expect(ready.readyToEnable).toBe(true);
+  });
+
+  it("does not allow manual model selection to bypass failed verification", () => {
+    const failed = evaluateConnectionReadiness({
+      connectionSaved: true,
+      credentialState: "Configured",
+      testHealthy: false,
+      modelsDiscovered: false,
+      modelId: "gpt-4.1-mini",
+      consentActive: true,
+      enabled: false,
+      keyRingAllowed: true,
+      providerInstalled: true,
+    });
+    expect(failed.authenticationVerified).toBe(false);
+    expect(failed.readyToEnable).toBe(false);
+    expect(failed.operationallyAvailable).toBe(false);
+    expect(failed.blockedReason).toBe("unverified");
+  });
+
+  it("marks verified incomplete setups as ready to enable but not operational until enabled", () => {
+    const pending = evaluateConnectionReadiness({
+      connectionSaved: true,
+      credentialState: "Configured",
+      testHealthy: true,
+      modelsDiscovered: true,
+      modelId: "pilot-fake-seo-v1",
+      consentActive: true,
+      enabled: false,
+      status: "Available",
+      keyRingAllowed: true,
+      providerInstalled: true,
+    });
+    expect(pending.readyToEnable).toBe(true);
+    expect(pending.operationallyAvailable).toBe(false);
+    expect(pending.blockedReason).toBe("disabled");
+  });
+
+  it("treats TrustedLocal NotRequired credentials as configured", () => {
+    const local = evaluateConnectionReadiness({
+      connectionSaved: true,
+      credentialState: "NotRequired",
+      testHealthy: true,
+      modelId: "pilot-fake-seo-v1",
+      consentActive: true,
+      enabled: true,
+      providerInstalled: true,
+      keyRingAllowed: true,
+    });
+    expect(local.credentialsConfigured).toBe(true);
+    expect(local.operationallyAvailable).toBe(true);
   });
 
   it("redacts secrets from provider messages", () => {
@@ -85,5 +138,6 @@ describe("ai-connection-wizard helpers", () => {
     expect(option.operational).toBe(false);
     expect(option.mode).toBe("OAuthAuthorizationCodePkce");
     expect(option.explanation.toLowerCase()).toContain("plus or pro");
+    expect(option.explanation.toLowerCase()).toContain("foundation");
   });
 });

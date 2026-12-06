@@ -278,20 +278,42 @@ public sealed class AiConnectionServiceTests
     }
 
     [Fact]
-    public async Task Resolve_RejectsDisabledAndOtherSiteConnections()
+    public async Task Resolve_RejectsOtherSiteAndBlocksTransmissionOnDisabledConnections()
     {
         var context = new AiTestContext();
         AiConnectionView scoped = await context.CreateApiKeyConnectionAsync("Scoped", AiTestContext.SiteA);
         AiConnectionView disabled = await context.CreateApiKeyConnectionAsync("Disabled");
-        await context.Connections.SetEnabledAsync(disabled.Id, false, disabled.Revision, AiTestContext.Actor);
+        disabled = await context.Connections.SetEnabledAsync(disabled.Id, false, disabled.Revision, AiTestContext.Actor);
 
         AiConnectionPolicyException site = await Assert.ThrowsAsync<AiConnectionPolicyException>(
             () => context.Connections.ResolveForOutboundAsync(scoped.Id, AiOutboundPurpose.ConnectionTest, AiTestContext.SiteB));
-        AiConnectionPolicyException off = await Assert.ThrowsAsync<AiConnectionPolicyException>(
-            () => context.Connections.ResolveForOutboundAsync(disabled.Id, AiOutboundPurpose.ConnectionTest, Guid.Empty));
-
         Assert.Equal(AiConnectionService.PolicyReason.SiteScopeMismatch, site.Reason);
+
+        // Verification / model discovery must work while the connection is still disabled during setup.
+        AiResolvedConnection testResolve = await context.Connections.ResolveForOutboundAsync(
+            disabled.Id, AiOutboundPurpose.ConnectionTest, Guid.Empty);
+        Assert.Equal(disabled.Id.ToString("D"), testResolve.ConnectionId);
+        AiResolvedConnection modelsResolve = await context.Connections.ResolveForOutboundAsync(
+            disabled.Id, AiOutboundPurpose.ModelDiscovery, Guid.Empty);
+        Assert.Equal(disabled.Id.ToString("D"), modelsResolve.ConnectionId);
+
+        AiConnectionPolicyException off = await Assert.ThrowsAsync<AiConnectionPolicyException>(
+            () => context.Connections.ResolveForOutboundAsync(disabled.Id, AiOutboundPurpose.ContentTransmission, Guid.Empty));
         Assert.Equal(AiConnectionService.PolicyReason.ConnectionDisabled, off.Reason);
+    }
+
+    [Fact]
+    public async Task TestAndDiscover_SucceedOnDisabledPendingConnections()
+    {
+        var context = new AiTestContext();
+        AiConnectionView view = await context.CreateApiKeyConnectionAsync("Pending");
+        view = await context.Connections.SetEnabledAsync(view.Id, false, view.Revision, AiTestContext.Actor);
+
+        AiConnectionTestResult test = await context.Connections.TestAsync(view.Id, AiTestContext.Actor);
+        Assert.True(test.Healthy);
+
+        AiModelDiscoveryResult models = await context.Connections.DiscoverModelsAsync(view.Id, AiTestContext.Actor);
+        Assert.NotEmpty(models.Models);
     }
 
     [Fact]

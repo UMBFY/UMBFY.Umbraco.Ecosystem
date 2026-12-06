@@ -8,8 +8,11 @@
   provider discovery, connection readiness, website scope, verification timestamps and permission-aware actions.
   Native multi-step connection wizard (provider → credentials → verify/models → scope → consent → review). OpenAI
   uses the official endpoint with a single masked API key (org/project under advanced). Dual authentication:
-  customer-owned API keys operational; Sign in with ChatGPT prepared but disabled until official authorization
-  (`AdvertiseOAuthInSettings`). Data Protection readiness explains attestation vs canary and never toggles
+  customer-owned API keys operational; Sign in with ChatGPT remains informational until official commercial
+  approval **and** an implemented OAuth adapter (foundation/advertise flags alone never enable account login).
+  Connections are created disabled and enabled only after successful verification and Finish. Live Studio
+  selection guards reject stale async wizard mutations while connection website scope stays independently
+  editable. Data Protection readiness explains attestation vs canary and never toggles
   `DurableKeyRingAttested` from the UI. Reuses existing credential storage, consent, preflight and OAuth foundation.
 - Package **0.3.24**; schema remains **13**.
 
