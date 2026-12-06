@@ -7,6 +7,7 @@ import "./content-studio-health-workspace.element.js";
 import "./content-studio-knowledge-workspace.element.js";
 import "./content-studio-settings-workspace.element.js";
 import "./content-studio-interim-destination.element.js";
+import "./content-studio-proposals-workspace.element.js";
 import "../content-studio-business-intelligence.element.js";
 
 type HostMode =
@@ -98,9 +99,7 @@ export class ContentStudioViewHostElement extends UmbLitElement {
       case "proposals":
         return html`
           <div class="host" data-testid="cs-view-proposals">
-            <umbfy-content-studio-interim-destination
-              mode="proposals"
-            ></umbfy-content-studio-interim-destination>
+            <umbfy-content-studio-proposals-workspace></umbfy-content-studio-proposals-workspace>
           </div>
         `;
       case "activity":
