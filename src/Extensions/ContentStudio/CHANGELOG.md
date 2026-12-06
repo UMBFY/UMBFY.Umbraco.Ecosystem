@@ -8,8 +8,8 @@
   (Hero / Introduction / Rich Content / Service Grid / FAQ / CTA / Testimonials / layout / generic)
   without Starter Kit alias hardcoding. Schema fingerprints + process-local catalogue cache; stale
   fingerprint rebuilds. Native Lit/UUI Component Explorer. No AI calls, no content writes, no
-  document-type creation, no publishing. Schema remains **13**. Reuses 0.3.27 strict structured-output
-  foundation for later M4 generation milestones.
+  document-type creation, no publishing. Schema remains **13**. Later M4 generation milestones must
+  reuse the 0.3.27 strict structured-output foundation (not invoked in M4.1).
 
 ### 0.3.27
 - **Hotfix — OpenAI strict structured output:** Business-aware generation schemas now list

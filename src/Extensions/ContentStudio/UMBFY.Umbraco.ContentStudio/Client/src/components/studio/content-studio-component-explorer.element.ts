@@ -235,9 +235,9 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
                     ${p.dataTypeName} (${p.editorKind})
                     ${p.gridColumns != null ? html`· ${p.gridColumns} columns` : nothing}
                     ${p.allowAtRoot === true ? html`· root` : nothing}
-                    ${p.allowInAreas === true ? html`· areas` : nothing}
+                    ${p.allowInAreas === true ? html`· may nest in areas` : nothing}
                     ${p.areaAliases.length
-                      ? html`· areas: ${p.areaAliases.join(", ")}`
+                      ? html`· accepted in: ${p.areaAliases.join(", ")}`
                       : nothing}
                   </li>
                 `,

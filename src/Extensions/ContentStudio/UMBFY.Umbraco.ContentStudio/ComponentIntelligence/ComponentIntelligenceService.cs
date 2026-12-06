@@ -151,33 +151,47 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         int ai = properties.Count(p => p.GenerationClass == PropertyGenerationClass.AiGeneratable);
         int unsupportedMandatory = properties.Count(p =>
             p.Mandatory && p.GenerationClass == PropertyGenerationClass.Unsupported);
+        int referenceAny = properties.Count(p =>
+            p.GenerationClass == PropertyGenerationClass.ReferenceSelectionRequired);
         int referenceMandatory = properties.Count(p =>
             p.Mandatory && p.GenerationClass == PropertyGenerationClass.ReferenceSelectionRequired);
+        int humanOrUnsupported = properties.Count(p =>
+            p.GenerationClass is PropertyGenerationClass.HumanInputRequired
+                or PropertyGenerationClass.Unsupported);
         int nested = properties.Count(p =>
             p.Kind is PropertyEditorKind.BlockGrid or PropertyEditorKind.BlockList);
+        bool onlyAiOrDeterministic = properties.All(p =>
+            p.GenerationClass is PropertyGenerationClass.AiGeneratable
+                or PropertyGenerationClass.DeterministicallyConfigurable);
 
         var notes = new List<string>();
         if (unsupportedMandatory > 0)
             notes.Add($"{unsupportedMandatory} mandatory unsupported editor(s) block automatic generation.");
-        if (referenceMandatory > 0)
-            notes.Add($"{referenceMandatory} mandatory reference field(s) require human selection.");
+        if (referenceAny > 0)
+            notes.Add($"{referenceAny} reference field(s) require human selection.");
         if (nested > 0)
             notes.Add("Nested Block Grid/List structure is catalogued; composition generation is a later M4 milestone.");
+        if (humanOrUnsupported > 0 && unsupportedMandatory == 0)
+            notes.Add($"{humanOrUnsupported} field(s) need human input or are unsupported.");
         if (ai == 0)
             notes.Add("No AI-generatable text properties.");
 
-        if (unsupportedMandatory > 0 || (ai == 0 && referenceMandatory > 0))
+        if (unsupportedMandatory > 0 || (ai == 0 && (referenceMandatory > 0 || !onlyAiOrDeterministic)))
             return (GenerationReadiness.NotReady, notes.ToArray());
-        if (ai > 0 && (referenceMandatory > 0 || nested > 0 || properties.Any(p =>
-                p.GenerationClass is PropertyGenerationClass.HumanInputRequired
-                    or PropertyGenerationClass.Unsupported)))
-            return (GenerationReadiness.Partial, notes.Count > 0 ? notes.ToArray() : ["Mix of AI-generatable and human/reference fields."]);
-        if (ai > 0)
+        if (ai > 0 && onlyAiOrDeterministic)
             return (GenerationReadiness.Ready, ["All discovered fields are AI-generatable or deterministically configurable."]);
+        if (ai > 0)
+            return (GenerationReadiness.Partial, notes.Count > 0 ? notes.ToArray() : ["Mix of AI-generatable and human/reference fields."]);
 
         return (GenerationReadiness.NotReady, notes.Count > 0 ? notes.ToArray() : ["No generatable fields."]);
     }
 
+    /// <summary>
+    /// Builds per-element placement from Block Grid/List configs: root/area flags from the
+    /// element's own block registration, and <see cref="ComponentPlacementConstraint.AreaAliases"/>
+    /// as the reverse index of parent areas that accept this element (not the element's nested areas).
+    /// Defined nested areas remain on <see cref="BlockTypeIntelligence.Areas"/>.
+    /// </summary>
     private static Dictionary<Guid, List<ComponentPlacementConstraint>> BuildPlacements(
         IReadOnlyList<BlockEditorProfile> editors)
     {
@@ -188,6 +202,14 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
             {
                 if (block.ContentElementTypeKey == Guid.Empty)
                     continue;
+
+                string[] acceptedInAreas = editor.Blocks
+                    .SelectMany(parent => parent.Areas.Select(area => (Parent: parent, Area: area)))
+                    .Where(pair => AreaAccepts(pair.Area, block))
+                    .Select(pair => pair.Area.Alias)
+                    .Where(alias => !string.IsNullOrWhiteSpace(alias))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
 
                 if (!map.TryGetValue(block.ContentElementTypeKey, out List<ComponentPlacementConstraint>? list))
                 {
@@ -202,7 +224,7 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                     EditorKind = editor.Kind,
                     AllowAtRoot = block.AllowAtRoot,
                     AllowInAreas = block.AllowInAreas,
-                    AreaAliases = block.Areas.Select(a => a.Alias).Where(a => !string.IsNullOrWhiteSpace(a)).ToArray(),
+                    AreaAliases = acceptedInAreas,
                     GridColumns = editor.GridColumns,
                     MinBlocks = editor.MinBlocks,
                     MaxBlocks = editor.MaxBlocks,
@@ -211,6 +233,21 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         }
 
         return map;
+    }
+
+    private static bool AreaAccepts(BlockAreaCapability area, BlockTypeCapability candidate)
+    {
+        if (area.AllowedElementTypeKeys.Count == 0 && area.AllowedElementTypeAliases.Count == 0)
+            return false; // empty specifiedAllowance → not an open allow-all in our discovery model
+
+        if (candidate.ContentElementTypeKey != Guid.Empty
+            && area.AllowedElementTypeKeys.Contains(candidate.ContentElementTypeKey))
+            return true;
+
+        return !string.IsNullOrWhiteSpace(candidate.ContentElementTypeAlias)
+            && area.AllowedElementTypeAliases.Contains(
+                candidate.ContentElementTypeAlias,
+                StringComparer.OrdinalIgnoreCase);
     }
 
     private static BlockEditorIntelligence MapBlockEditor(BlockEditorProfile editor) =>

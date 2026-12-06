@@ -123,6 +123,7 @@ public sealed class ComponentPlacementConstraint
 
     public bool? AllowInAreas { get; init; }
 
+    /// <summary>Parent area aliases that accept this element (reverse index). Not the element's own nested areas.</summary>
     public IReadOnlyList<string> AreaAliases { get; init; } = [];
 
     public int? GridColumns { get; init; }

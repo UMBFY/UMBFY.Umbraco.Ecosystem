@@ -367,17 +367,56 @@ public sealed class ComponentIntelligenceTests
         ComponentIntelligenceCatalogue catalogue = ComponentIntelligenceService.Build(snapshot);
         ComponentIntelligenceEntry hero = Assert.Single(catalogue.ElementTypes, e => e.Alias == "umbfySkHero");
         Assert.Equal(ComponentPurposeIds.Hero, hero.Purpose.PurposeId);
+        Assert.Equal(GenerationReadiness.Partial, hero.GenerationReadiness); // optional media/link refs
         Assert.NotEmpty(hero.Placement);
         Assert.False(hero.Placement[0].AllowInAreas);
-        Assert.Contains("main", hero.Placement[0].AreaAliases);
+        // Placement.AreaAliases = reverse index of parent areas that accept this element (not own nested areas).
+        Assert.Empty(hero.Placement[0].AreaAliases);
         BlockEditorIntelligence editor = Assert.Single(catalogue.BlockEditors);
         BlockTypeIntelligence heroBlock = Assert.Single(editor.Blocks, b => b.ContentElementTypeAlias == "umbfySkHero");
         Assert.Equal(settingsKey, heroBlock.SettingsElementTypeKey);
         Assert.Equal("umbfySkHeroSettings", heroBlock.SettingsElementTypeAlias);
-        Assert.NotEmpty(heroBlock.Areas);
-        Assert.Equal(ComponentPurposeIds.LayoutContainer,
-            Assert.Single(catalogue.ElementTypes, e => e.Alias == "umbfySkSection").Purpose.PurposeId);
+        Assert.Contains(heroBlock.Areas, a => a.Alias == "main"); // defined nested areas stay on the block
+        ComponentIntelligenceEntry section = Assert.Single(catalogue.ElementTypes, e => e.Alias == "umbfySkSection");
+        Assert.Equal(ComponentPurposeIds.LayoutContainer, section.Purpose.PurposeId);
+        Assert.Contains(section.Placement[0].AreaAliases, a => a.Equals("main", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(ComponentIntelligenceService.MaxCatalogueRecursionDepth, BlockEditorIntrospector.MaxAreaNestingDepth);
+    }
+
+    [Fact]
+    public void Catalogue_OptionalReferenceFields_ArePartialNotReady()
+    {
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-optional-ref",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes = [],
+            ElementTypes =
+            [
+                Element(
+                    "promoHero",
+                    "Promo hero",
+                    Prop("headline", PropertyEditorKind.ShortText, mandatory: true),
+                    Prop("image", PropertyEditorKind.MediaPicker),
+                    Prop("cta", PropertyEditorKind.MultiUrlPicker)),
+            ],
+            BlockEditors = [],
+            Coverage = new CapabilityCoverage
+            {
+                PropertyCount = 3,
+                SupportedCount = 3,
+                UnsupportedCount = 0,
+                UnknownCount = 0,
+            },
+        };
+
+        ComponentIntelligenceEntry entry = Assert.Single(ComponentIntelligenceService.Build(snapshot).ElementTypes);
+        Assert.Equal(GenerationReadiness.Partial, entry.GenerationReadiness);
+        Assert.Contains(entry.ReadinessNotes, n => n.Contains("reference", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(
+            entry.ReadinessNotes,
+            n => n.Contains("All discovered fields are AI-generatable", StringComparison.Ordinal));
     }
 
     [Fact]
