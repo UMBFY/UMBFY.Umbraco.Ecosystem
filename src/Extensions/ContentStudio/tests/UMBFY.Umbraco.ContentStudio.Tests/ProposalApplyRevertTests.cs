@@ -456,6 +456,23 @@ public sealed class ProposalApplyRevertTests
     }
 
     [Fact]
+    public async Task Reconcile_LanguageRevoked_ReturnsNotFound()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+
+        harness.Cultures.UserDeniedCultures[harness.Reviewer.Key] =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "en" };
+
+        await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Apply.ReconcileApplyBookkeepingAsync(applied.ApplyId, harness.Reviewer));
+    }
+
+    [Fact]
     public async Task Apply_ConcurrentSecondClaim_ReturnsExistingOrConflictsWithoutSecondSave()
     {
         Harness harness = await CreateReadyHarnessAsync();

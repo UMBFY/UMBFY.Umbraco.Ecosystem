@@ -25,9 +25,9 @@ Failing test:
 - `UMBFY.Ecosystem.Infrastructure.Tests.ProductionOpsTests.Sqlite_backup_copies_file_and_surfaces_verify_failure_for_invalid_db`
 
 **Cause:** Windows runner `IOException` — file in use by another process during backup/verify.  
-**Content Studio relation:** none — same run reported ContentStudio.Tests **713/713** (0.3.25) / **722/722** locally for 0.3.26.  
+**Content Studio relation:** none — same run reported ContentStudio.Tests **713/713** (0.3.25). Local 0.3.26 suite is **727/727** per channel after M3.10.6 language/mapping coverage.  
 **Action:** separate Infrastructure flake fix (retry / unique temp paths / dispose handles). Do **not** fold into Content Studio 0.3.26.
 
 ## Content Studio signal
 
-In the same CI runs that failed the jobs above, `UMBFY.Umbraco.ContentStudio.Tests` passed with zero failures. Local M3.10.6 validation: **722** U17 + **722** U18.
+In the same CI runs that failed the jobs above, `UMBFY.Umbraco.ContentStudio.Tests` passed with zero failures. Local M3.10.6 validation: **727** U17 + **727** U18.
