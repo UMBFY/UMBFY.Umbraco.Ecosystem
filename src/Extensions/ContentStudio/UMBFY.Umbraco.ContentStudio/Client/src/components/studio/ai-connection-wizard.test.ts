@@ -25,7 +25,13 @@ import {
   shouldDisableAfterCancelledEnable,
   shouldDisableBeforeSecurityEdit,
   shouldInvalidateConsent,
+  canReplaceConsentForRequestedScope,
+  consentMatchesAuthoritativeRequirements,
+  findExactActiveConsentForScope,
+  isActiveConsentAlreadyExistsConflict,
   matchingActiveConsent,
+  resolveConsentGrantConflict,
+  shouldAbortConsentMutation,
   shouldReconcileCancelledEnablement,
   shouldRestoreEnablementOnFinish,
   usesSimplifiedCredentialForm,
@@ -357,7 +363,7 @@ describe("ai-connection-wizard helpers", () => {
     ).toBe(false);
   });
 
-  it("matches active consent for idempotent wizard re-acknowledgement", () => {
+  it("matches active consent idempotently only for exact scope + authoritative policy/destination/categories", () => {
     const consents = [
       {
         connectionId: "conn-1",
@@ -365,13 +371,23 @@ describe("ai-connection-wizard helpers", () => {
         active: true,
         policyVersion: "v1",
         dataCategories: ["mapped-text", "briefs"],
+        providerDestinationHost: "127.0.0.1",
       },
       {
         connectionId: "conn-1",
         siteRootKey: "site-b",
-        active: false,
+        active: true,
         policyVersion: "v1",
-        dataCategories: ["mapped-text"],
+        dataCategories: ["mapped-text", "briefs"],
+        providerDestinationHost: "127.0.0.1",
+      },
+      {
+        connectionId: "conn-1",
+        siteRootKey: "00000000-0000-0000-0000-000000000000",
+        active: true,
+        policyVersion: "v1",
+        dataCategories: ["mapped-text", "briefs"],
+        providerDestinationHost: "127.0.0.1",
       },
     ];
     expect(
@@ -379,30 +395,237 @@ describe("ai-connection-wizard helpers", () => {
         consents,
         connectionId: "conn-1",
         siteRootKey: "site-a",
-        installationWideScope: "",
         policyVersion: "v1",
         dataCategories: ["briefs", "mapped-text"],
+        destinationHost: "127.0.0.1",
       })?.siteRootKey,
     ).toBe("site-a");
+    // Differing categories — not idempotent.
     expect(
       matchingActiveConsent({
         consents,
         connectionId: "conn-1",
         siteRootKey: "site-a",
-        installationWideScope: "",
         policyVersion: "v1",
         dataCategories: ["mapped-text"],
+        destinationHost: "127.0.0.1",
       }),
     ).toBeUndefined();
+    // Installation-wide must not satisfy a website-specific match.
     expect(
       matchingActiveConsent({
         consents,
         connectionId: "conn-1",
         siteRootKey: "site-z",
-        installationWideScope: "site-a",
         policyVersion: "v1",
         dataCategories: ["briefs", "mapped-text"],
+        destinationHost: "127.0.0.1",
+      }),
+    ).toBeUndefined();
+    // No policy loaded — never accept.
+    expect(
+      matchingActiveConsent({
+        consents,
+        connectionId: "conn-1",
+        siteRootKey: "site-a",
+        dataCategories: ["briefs", "mapped-text"],
+        destinationHost: "127.0.0.1",
+      }),
+    ).toBeUndefined();
+    // Other website's consent is preserved / not selected.
+    expect(
+      findExactActiveConsentForScope({
+        consents,
+        connectionId: "conn-1",
+        siteRootKey: "site-a",
       })?.siteRootKey,
     ).toBe("site-a");
+    expect(
+      canReplaceConsentForRequestedScope({
+        existingConsentSiteRootKey: "site-b",
+        requestedSiteRootKey: "site-a",
+      }),
+    ).toBe(false);
+  });
+
+  it("resolves consent grant conflicts without destructive revoke-then-grant", () => {
+    const installationWide = "00000000-0000-0000-0000-000000000000";
+    const siteA = {
+      connectionId: "conn-1",
+      siteRootKey: "site-a",
+      active: true,
+      policyVersion: "v1",
+      dataCategories: ["mapped-text"],
+      providerDestinationHost: "api.example",
+    };
+    const siteB = {
+      ...siteA,
+      siteRootKey: "site-b",
+      dataCategories: ["mapped-text", "briefs"],
+    };
+    const iw = {
+      ...siteA,
+      siteRootKey: installationWide,
+      dataCategories: ["mapped-text", "briefs"],
+    };
+
+    // Idempotent matching consent.
+    expect(
+      resolveConsentGrantConflict({
+        isRecognizedActiveConsentConflict: true,
+        consents: [siteA, siteB, iw],
+        connectionId: "conn-1",
+        requestedSiteRootKey: "site-a",
+        installationWideScope: installationWide,
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "api.example",
+      }),
+    ).toEqual({ kind: "accept-existing", consent: siteA });
+
+    // Existing same-scope consent with different categories — require explicit revoke, do not replace.
+    expect(
+      resolveConsentGrantConflict({
+        isRecognizedActiveConsentConflict: true,
+        consents: [siteA, siteB, iw],
+        connectionId: "conn-1",
+        requestedSiteRootKey: "site-a",
+        installationWideScope: installationWide,
+        policyVersion: "v1",
+        dataCategories: ["mapped-text", "briefs"],
+        destinationHost: "api.example",
+      }).kind,
+    ).toBe("existing-differs");
+
+    // Website grant must not treat installation-wide as replaceable.
+    expect(
+      resolveConsentGrantConflict({
+        isRecognizedActiveConsentConflict: true,
+        consents: [iw, siteB],
+        connectionId: "conn-1",
+        requestedSiteRootKey: "site-a",
+        installationWideScope: installationWide,
+        policyVersion: "v1",
+        dataCategories: ["mapped-text", "briefs"],
+        destinationHost: "api.example",
+      }),
+    ).toEqual({ kind: "installation-wide-not-replaceable", consent: iw });
+    expect(
+      canReplaceConsentForRequestedScope({
+        existingConsentSiteRootKey: installationWide,
+        requestedSiteRootKey: "site-a",
+      }),
+    ).toBe(false);
+
+    // Unrelated HTTP 409.
+    expect(
+      resolveConsentGrantConflict({
+        isRecognizedActiveConsentConflict: false,
+        consents: [siteA],
+        connectionId: "conn-1",
+        requestedSiteRootKey: "site-a",
+        installationWideScope: installationWide,
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "api.example",
+      }).kind,
+    ).toBe("unrelated-conflict");
+
+    // Replacement-style grant cannot proceed without a loaded policy.
+    expect(
+      resolveConsentGrantConflict({
+        isRecognizedActiveConsentConflict: true,
+        consents: [siteA],
+        connectionId: "conn-1",
+        requestedSiteRootKey: "site-a",
+        installationWideScope: installationWide,
+        dataCategories: ["mapped-text"],
+        destinationHost: "api.example",
+      }).kind,
+    ).toBe("policy-required");
+
+    // Destination mismatch fails authoritative validation.
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "other.example",
+        consent: siteA,
+      }),
+    ).toBe(false);
+
+    // Other websites' consent rows stay untouched by exact-scope lookup.
+    expect(
+      findExactActiveConsentForScope({
+        consents: [siteA, siteB, iw],
+        connectionId: "conn-1",
+        siteRootKey: "site-a",
+      }),
+    ).toEqual(siteA);
+  });
+
+  it("recognises only active-consent-already-exists 409 bodies", () => {
+    expect(
+      isActiveConsentAlreadyExistsConflict({
+        status: 409,
+        body: "An active consent already exists for this connection and site. Revoke it before recording a new one.",
+      }),
+    ).toBe(true);
+    expect(
+      isActiveConsentAlreadyExistsConflict({
+        status: 409,
+        validationMessage: "The consent was changed by another user or is no longer active.",
+      }),
+    ).toBe(false);
+    expect(
+      isActiveConsentAlreadyExistsConflict({
+        status: 500,
+        body: "An active consent already exists for this connection and site.",
+      }),
+    ).toBe(false);
+  });
+
+  it("aborts consent conflict resolution when cancelled or the Studio website switches", () => {
+    expect(
+      shouldAbortConsentMutation({
+        cancelledOrDisconnected: true,
+        parentStudioStillCurrent: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldAbortConsentMutation({
+        cancelledOrDisconnected: false,
+        parentStudioStillCurrent: false,
+      }),
+    ).toBe(true);
+    expect(
+      shouldAbortConsentMutation({
+        cancelledOrDisconnected: false,
+        parentStudioStillCurrent: true,
+      }),
+    ).toBe(false);
+
+    // Abort gate runs around conflict resolution; resolution itself never mutates other sites.
+    const installationWide = "00000000-0000-0000-0000-000000000000";
+    const siteB = {
+      connectionId: "conn-1",
+      siteRootKey: "site-b",
+      active: true,
+      policyVersion: "v1",
+      dataCategories: ["mapped-text"],
+      providerDestinationHost: "api.example",
+    };
+    const resolution = resolveConsentGrantConflict({
+      isRecognizedActiveConsentConflict: true,
+      consents: [siteB],
+      connectionId: "conn-1",
+      requestedSiteRootKey: "site-a",
+      installationWideScope: installationWide,
+      policyVersion: "v1",
+      dataCategories: ["mapped-text"],
+      destinationHost: "api.example",
+    });
+    expect(resolution.kind).toBe("no-active-consent-for-scope");
+    expect(siteB.active).toBe(true);
   });
 });

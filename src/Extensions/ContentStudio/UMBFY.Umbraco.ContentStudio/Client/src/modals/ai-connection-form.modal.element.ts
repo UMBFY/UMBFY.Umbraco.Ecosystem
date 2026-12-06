@@ -9,7 +9,6 @@ import {
   fetchAiConsents,
   grantAiConsent,
   replaceAiCredential,
-  revokeAiConsent,
   setAiConnectionEnabled,
   testAiConnection,
   updateAiConnection,
@@ -36,12 +35,15 @@ import {
   evaluateConnectionReadiness,
   finishIntentShouldEnable,
   INSTALLATION_WIDE_SCOPE,
+  isActiveConsentAlreadyExistsConflict,
   isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
   matchingActiveConsent,
   modelLooksStructuredCapable,
   previousWizardStep,
+  resolveConsentGrantConflict,
   resolveFinishEnablementIntent,
+  shouldAbortConsentMutation,
   sanitizeProviderMessage,
   settingsRecordChanged,
   shouldCleanupCreatedConnection,
@@ -740,17 +742,23 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       if (!this._consentCategories.length && this._consentPolicy.dataCategories.length) {
         this._consentCategories = this._consentPolicy.dataCategories.map((c) => c.id);
       }
-      // Hydrate session baselines from any active server consent so edit flows do not
-      // false-invalidate, and so re-ack can be idempotent when nothing security-sensitive changed.
+      // Hydrate session baselines from the exact-scope active consent only — never from
+      // installation-wide when the wizard is scoped to an individual website.
       if (this._connection && this.#consentedSiteScope === undefined) {
         const existing = await fetchAiConsents(() => this.#authConfig(), this._connection.id);
+        if (this.#cancelledOrDisconnected || !this.#parentStudioStillCurrent()) {
+          this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+          return;
+        }
         const active = matchingActiveConsent({
           consents: existing,
           connectionId: this._connection.id,
           siteRootKey: this._siteScopeKey,
-          installationWideScope: INSTALLATION_WIDE_SCOPE,
           policyVersion: this._consentPolicy.policyVersion,
-          dataCategories: this._consentCategories,
+          dataCategories: this._consentCategories.length
+            ? this._consentCategories
+            : this._consentPolicy.dataCategories.map((c) => c.id),
+          destinationHost: this._connection.endpointHost,
         });
         if (active) {
           this.#consentedSiteScope = active.siteRootKey;
@@ -773,6 +781,13 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     this.#consentedCategories = from ? [...from.dataCategories] : [...this._consentCategories];
   }
 
+  #consentSessionStillValid(): boolean {
+    return !shouldAbortConsentMutation({
+      cancelledOrDisconnected: this.#cancelledOrDisconnected,
+      parentStudioStillCurrent: this.#parentStudioStillCurrent(),
+    });
+  }
+
   async #saveConsent(): Promise<boolean> {
     if (!this._connection) return false;
     // uui-checkbox may visually check before Lit state catches up — trust the live control.
@@ -786,7 +801,11 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this._error = this.localize.term("contentStudio_aiConsentIncomplete");
       return false;
     }
-    if (!this.#parentStudioStillCurrent()) {
+    if (!this._consentPolicy?.policyVersion?.trim()) {
+      this._error = this.localize.term("contentStudio_aiConsentPolicyRequired");
+      return false;
+    }
+    if (!this.#consentSessionStillValid()) {
       this._error = this.localize.term("contentStudio_aiWizardScopeStale");
       return false;
     }
@@ -796,55 +815,78 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         connectionId: this._connection.id,
         siteRootKey: this._siteScopeKey,
         dataCategories: this._consentCategories,
-        policyVersion: this._consentPolicy?.policyVersion,
+        policyVersion: this._consentPolicy.policyVersion,
         acknowledged: true,
       };
 
       try {
         await grantAiConsent(() => this.#authConfig(), grantBody);
       } catch (error) {
-        // Idempotent re-ack: active consent already present for this connection/site.
-        // Matching categories/policy → accept. Differing categories → revoke then re-grant.
-        const conflict =
-          error instanceof ContentStudioRequestError && error.status === 409;
-        if (!conflict) throw error;
+        // Non-destructive conflict handling only — never auto-revoke.
+        if (
+          !(error instanceof ContentStudioRequestError) ||
+          !isActiveConsentAlreadyExistsConflict(error)
+        ) {
+          throw error;
+        }
+
+        if (!this.#consentSessionStillValid()) {
+          this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+          this._consentSaved = false;
+          return false;
+        }
 
         const existing = await fetchAiConsents(() => this.#authConfig(), this._connection.id);
-        const exact = matchingActiveConsent({
+        if (!this.#consentSessionStillValid()) {
+          this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+          this._consentSaved = false;
+          return false;
+        }
+
+        const resolution = resolveConsentGrantConflict({
+          isRecognizedActiveConsentConflict: true,
           consents: existing,
           connectionId: this._connection.id,
-          siteRootKey: this._siteScopeKey,
+          requestedSiteRootKey: this._siteScopeKey,
           installationWideScope: INSTALLATION_WIDE_SCOPE,
-          policyVersion: this._consentPolicy?.policyVersion,
+          policyVersion: this._consentPolicy.policyVersion,
           dataCategories: this._consentCategories,
+          destinationHost: this._connection.endpointHost,
         });
-        if (exact) {
-          if (this.#cancelledOrDisconnected || !this.#parentStudioStillCurrent()) {
+
+        if (resolution.kind === "accept-existing") {
+          if (!this.#consentSessionStillValid()) {
             this._error = this.localize.term("contentStudio_aiWizardScopeStale");
             this._consentSaved = false;
             return false;
           }
-          this.#markConsentSaved(exact);
+          this.#markConsentSaved(resolution.consent);
           return true;
         }
 
-        const activeSameSite = existing.find(
-          (c) =>
-            c.active &&
-            c.connectionId === this._connection!.id &&
-            (c.siteRootKey === this._siteScopeKey || c.siteRootKey === INSTALLATION_WIDE_SCOPE),
-        );
-        if (!activeSameSite) throw error;
+        if (resolution.kind === "existing-differs") {
+          this._error = this.localize.term("contentStudio_aiConsentConflictExists");
+          this._consentSaved = false;
+          return false;
+        }
 
-        await revokeAiConsent(
-          () => this.#authConfig(),
-          activeSameSite.id,
-          activeSameSite.revision,
-        );
-        await grantAiConsent(() => this.#authConfig(), grantBody);
+        if (resolution.kind === "installation-wide-not-replaceable") {
+          this._error = this.localize.term("contentStudio_aiConsentConflictInstallationWide");
+          this._consentSaved = false;
+          return false;
+        }
+
+        if (resolution.kind === "policy-required") {
+          this._error = this.localize.term("contentStudio_aiConsentPolicyRequired");
+          this._consentSaved = false;
+          return false;
+        }
+
+        // Unrelated 409 / missing row after recognized conflict message — surface original error.
+        throw error;
       }
 
-      if (this.#cancelledOrDisconnected || !this.#parentStudioStillCurrent()) {
+      if (!this.#consentSessionStillValid()) {
         this._error = this.localize.term("contentStudio_aiWizardScopeStale");
         this._consentSaved = false;
         return false;
@@ -853,6 +895,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       return true;
     } catch (error) {
       this._error = this.#errorMessage(error);
+      this._consentSaved = false;
       return false;
     } finally {
       this._busy = false;

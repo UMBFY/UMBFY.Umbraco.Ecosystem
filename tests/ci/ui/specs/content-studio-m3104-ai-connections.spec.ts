@@ -112,15 +112,12 @@ async function completeVerifyThroughReview(page: Page): Promise<void> {
 async function ackConsent(page: Page): Promise<void> {
   const ack = page.locator('[data-testid="cs-ai-wizard-consent-ack"]').first();
   await expect(ack).toBeVisible({ timeout: 15_000 });
+  // Real customer interaction — click only; do not force checked via evaluate.
   await ack.click();
-  await ack.evaluate((el) => {
-    const host = el as HTMLElement & { checked?: boolean };
-    host.checked = true;
-    host.setAttribute("checked", "");
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-  });
   await expect
-    .poll(async () => ack.evaluate((el) => !!(el as HTMLInputElement).checked || el.hasAttribute("checked")))
+    .poll(async () => ack.evaluate((el) => !!(el as HTMLInputElement).checked || el.hasAttribute("checked")), {
+      timeout: 10_000,
+    })
     .toBe(true);
 }
 
@@ -424,7 +421,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     const name = `M3104 security-edit ${Date.now()}`;
     const id = await createPilotConnectionThroughWizard(page, name, { finish: true });
     if (!id) {
-      test.skip(true, "Pilot Fake AI provider not registered or create id missing");
+      test.skip(true, "Pilot Fake AI provider not registered (CONTENT_STUDIO_PILOT_FAKE_AI)");
     }
     await expectConnectionState(page, id, { enabled: true });
 
@@ -471,7 +468,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     const enabledName = `M3104 preserve-enabled ${Date.now()}`;
     const enabledId = await createPilotConnectionThroughWizard(page, enabledName, { finish: true });
     if (!enabledId) {
-      test.skip(true, "Pilot Fake AI provider not registered or create id missing");
+      test.skip(true, "Pilot Fake AI provider not registered (CONTENT_STUDIO_PILOT_FAKE_AI)");
     }
     await expectConnectionState(page, enabledId, { enabled: true, displayName: enabledName });
     await shot(page, "23-enabled-after-create-finish");
@@ -506,7 +503,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     const baselineName = `M3104 baseline-keep ${Date.now()}`;
     const baselineId = await createPilotConnectionThroughWizard(page, baselineName, { finish: true });
     if (!baselineId) {
-      test.skip(true, "Pilot Fake AI provider not registered or create id missing");
+      test.skip(true, "Pilot Fake AI provider not registered (CONTENT_STUDIO_PILOT_FAKE_AI)");
     }
     await expectConnectionState(page, baselineId, { enabled: true });
 
@@ -575,7 +572,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     const name = `M3104 security-restore ${Date.now()}`;
     const id = await createPilotConnectionThroughWizard(page, name, { finish: true });
     if (!id) {
-      test.skip(true, "Pilot Fake AI provider not registered or create id missing");
+      test.skip(true, "Pilot Fake AI provider not registered (CONTENT_STUDIO_PILOT_FAKE_AI)");
     }
     await expectConnectionState(page, id, { enabled: true });
 
@@ -616,7 +613,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     const disabledName = `M3104 stay-disabled ${Date.now()}`;
     const disabledId = await createPilotConnectionThroughWizard(page, disabledName, { finish: true });
     if (!disabledId) {
-      test.skip(true, "Pilot Fake AI provider not registered or create id missing");
+      test.skip(true, "Pilot Fake AI provider not registered (CONTENT_STUDIO_PILOT_FAKE_AI)");
     }
     await expectConnectionState(page, disabledId, { enabled: true });
 
@@ -653,12 +650,11 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     await expect(page.locator('[data-testid="cs-ai-wizard-request-enable"]')).toBeVisible({ timeout: 30_000 });
     const enableOpt = page.locator('[data-testid="cs-ai-wizard-request-enable"] uui-checkbox').first();
     await enableOpt.click();
-    await enableOpt.evaluate((el) => {
-      const host = el as HTMLElement & { checked?: boolean };
-      host.checked = true;
-      host.setAttribute("checked", "");
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await expect
+      .poll(async () => enableOpt.evaluate((el) => !!(el as HTMLInputElement).checked || el.hasAttribute("checked")), {
+        timeout: 10_000,
+      })
+      .toBe(true);
     await continueWizard(page);
     await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, { timeout: 90_000 });
     await expectConnectionState(page, disabledId, { enabled: true });
@@ -769,6 +765,11 @@ async function editConnectionById(page: Page, connectionId: string): Promise<voi
   await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toBeVisible({ timeout: 30_000 });
 }
 
+/**
+ * Creates a Pilot Fake connection through the wizard.
+ * Returns "" only when the provider is unavailable (caller may skip).
+ * Throws when the provider is present but create/finish fails — never silent skip.
+ */
 async function createPilotConnectionThroughWizard(
   page: Page,
   name: string,
@@ -797,7 +798,9 @@ async function createPilotConnectionThroughWizard(
     await fillPilotCredentials(page, name);
     await continueWizard(page);
     await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 60_000 });
-    if (!createdId) return "";
+    if (!createdId) {
+      throw new Error(`Expected Pilot Fake create to return a connection id for "${name}"`);
+    }
     if (options.finish) {
       await completeVerifyThroughReview(page);
       await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, {

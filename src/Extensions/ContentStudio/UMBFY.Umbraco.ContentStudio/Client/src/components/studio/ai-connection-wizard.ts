@@ -447,8 +447,58 @@ export function consentCategoriesChanged(
 }
 
 /**
- * Find an active consent that already covers this connection/site with the same
- * policy version and category set — used for idempotent wizard re-acknowledgement.
+ * Active consent for the exact (connection, site) pair — never substitutes
+ * installation-wide consent for a website-specific scope (or vice versa).
+ */
+export function findExactActiveConsentForScope<T extends {
+  connectionId: string;
+  siteRootKey: string;
+  active: boolean;
+}>(input: {
+  consents: readonly T[];
+  connectionId: string;
+  siteRootKey: string;
+}): T | undefined {
+  return input.consents.find(
+    (consent) =>
+      consent.active &&
+      consent.connectionId === input.connectionId &&
+      consent.siteRootKey === input.siteRootKey,
+  );
+}
+
+/**
+ * Mirrors authoritative backend consent checks used by HasValidConsentAsync /
+ * GrantAsync: current policy version, destination host, and category set.
+ * Requires a loaded policy version — never accept a match without one.
+ */
+export function consentMatchesAuthoritativeRequirements(input: {
+  policyVersion?: string;
+  dataCategories: readonly string[];
+  destinationHost?: string;
+  consent: {
+    policyVersion: string;
+    dataCategories: readonly string[];
+    providerDestinationHost?: string;
+  };
+}): boolean {
+  const policyVersion = input.policyVersion?.trim();
+  if (!policyVersion) return false;
+  if (input.consent.policyVersion !== policyVersion) return false;
+
+  const expectedHost = input.destinationHost?.trim();
+  const consentHost = input.consent.providerDestinationHost?.trim();
+  if (expectedHost && consentHost && expectedHost.toLowerCase() !== consentHost.toLowerCase()) {
+    return false;
+  }
+
+  return !consentCategoriesChanged(input.dataCategories, [...input.consent.dataCategories]);
+}
+
+/**
+ * Idempotent match for wizard re-acknowledgement: exact site scope only, plus
+ * authoritative policy/destination/category checks. Installation-wide consent
+ * must not be treated as a match for a website-specific grant.
  */
 export function matchingActiveConsent<T extends {
   connectionId: string;
@@ -456,26 +506,127 @@ export function matchingActiveConsent<T extends {
   active: boolean;
   policyVersion: string;
   dataCategories: readonly string[];
+  providerDestinationHost?: string;
 }>(input: {
   consents: readonly T[];
   connectionId: string;
   siteRootKey: string;
+  policyVersion?: string;
+  dataCategories: readonly string[];
+  destinationHost?: string;
+}): T | undefined {
+  const exact = findExactActiveConsentForScope({
+    consents: input.consents,
+    connectionId: input.connectionId,
+    siteRootKey: input.siteRootKey,
+  });
+  if (!exact) return undefined;
+  if (
+    !consentMatchesAuthoritativeRequirements({
+      policyVersion: input.policyVersion,
+      dataCategories: input.dataCategories,
+      destinationHost: input.destinationHost,
+      consent: exact,
+    })
+  ) {
+    return undefined;
+  }
+  return exact;
+}
+
+/** True only when a 409 body indicates an active consent row already exists for the scope. */
+export function isActiveConsentAlreadyExistsConflict(error: {
+  status?: number;
+  body?: string;
+  validationMessage?: string;
+  message?: string;
+}): boolean {
+  if (error.status !== 409) return false;
+  const text = `${error.validationMessage ?? ""} ${error.body ?? ""} ${error.message ?? ""}`.toLowerCase();
+  return text.includes("active consent already exists");
+}
+
+/**
+ * Replacement/revoke is only safe for the exact authorized consent scope.
+ * Website edits must never treat installation-wide consent as replaceable.
+ */
+export function canReplaceConsentForRequestedScope(input: {
+  existingConsentSiteRootKey: string;
+  requestedSiteRootKey: string;
+}): boolean {
+  return input.existingConsentSiteRootKey === input.requestedSiteRootKey;
+}
+
+/** Abort consent mutations when the wizard was cancelled or the parent Studio switched. */
+export function shouldAbortConsentMutation(input: {
+  cancelledOrDisconnected: boolean;
+  parentStudioStillCurrent: boolean;
+}): boolean {
+  return input.cancelledOrDisconnected || !input.parentStudioStillCurrent;
+}
+
+export type ConsentGrantConflictResolution<T> =
+  | { kind: "accept-existing"; consent: T }
+  | { kind: "existing-differs"; consent: T }
+  | { kind: "installation-wide-not-replaceable"; consent: T }
+  | { kind: "unrelated-conflict" }
+  | { kind: "no-active-consent-for-scope" }
+  | { kind: "policy-required" };
+
+/**
+ * Non-destructive conflict resolution for wizard consent Continuations.
+ * Never revokes; callers surface existing-differs / installation-wide conflicts
+ * so operators use Consent management explicitly.
+ */
+export function resolveConsentGrantConflict<T extends {
+  connectionId: string;
+  siteRootKey: string;
+  active: boolean;
+  policyVersion: string;
+  dataCategories: readonly string[];
+  providerDestinationHost?: string;
+}>(input: {
+  isRecognizedActiveConsentConflict: boolean;
+  consents: readonly T[];
+  connectionId: string;
+  requestedSiteRootKey: string;
   installationWideScope: string;
   policyVersion?: string;
   dataCategories: readonly string[];
-}): T | undefined {
-  return input.consents.find((consent) => {
-    if (!consent.active || consent.connectionId !== input.connectionId) return false;
-    const siteOk =
-      consent.siteRootKey === input.siteRootKey ||
-      consent.siteRootKey === input.installationWideScope;
-    if (!siteOk) return false;
-    if (
-      input.policyVersion &&
-      consent.policyVersion !== input.policyVersion
-    ) {
-      return false;
-    }
-    return !consentCategoriesChanged(input.dataCategories, [...consent.dataCategories]);
+  destinationHost?: string;
+}): ConsentGrantConflictResolution<T> {
+  if (!input.isRecognizedActiveConsentConflict) return { kind: "unrelated-conflict" };
+  if (!input.policyVersion?.trim()) return { kind: "policy-required" };
+
+  const exact = findExactActiveConsentForScope({
+    consents: input.consents,
+    connectionId: input.connectionId,
+    siteRootKey: input.requestedSiteRootKey,
   });
+  if (exact) {
+    if (
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: input.policyVersion,
+        dataCategories: input.dataCategories,
+        destinationHost: input.destinationHost,
+        consent: exact,
+      })
+    ) {
+      return { kind: "accept-existing", consent: exact };
+    }
+    return { kind: "existing-differs", consent: exact };
+  }
+
+  if (input.requestedSiteRootKey !== input.installationWideScope) {
+    const installationWide = findExactActiveConsentForScope({
+      consents: input.consents,
+      connectionId: input.connectionId,
+      siteRootKey: input.installationWideScope,
+    });
+    if (installationWide) {
+      return { kind: "installation-wide-not-replaceable", consent: installationWide };
+    }
+  }
+
+  return { kind: "no-active-consent-for-scope" };
 }

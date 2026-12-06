@@ -620,6 +620,11 @@ export default {
     aiConsentActive: "Consent active",
     aiConsentMissing: "Consent not recorded",
     aiConsentIncomplete: "Select at least one data category and acknowledge the policy.",
+    aiConsentPolicyRequired: "Reload the consent policy before continuing.",
+    aiConsentConflictExists:
+      "An active consent already exists for this connection and website with different terms. Revoke it from Consent management before recording a new acknowledgement.",
+    aiConsentConflictInstallationWide:
+      "An installation-wide consent is already active for this connection and was not changed. Revoke it from Consent management if you need a different website-specific acknowledgement.",
     aiConsentDestination: "Destination host: %0%",
     aiConsentPolicyVersion: "Policy version: %0%",
     aiConsentCategories: "Permitted data categories",
