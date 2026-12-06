@@ -169,5 +169,16 @@ describe("content studio mappings API clients", () => {
         generationWriteCompatible: false,
       }),
     ).toBe(false);
+    expect(
+      isBulkPromotableSuggestion({
+        role: "seoTitle",
+        propertyAlias: "metaTitle",
+        reason: "alias",
+        confidence: "ambiguous",
+        strength: "ambiguous",
+        generationWriteCompatible: true,
+        alreadyDecided: false,
+      }),
+    ).toBe(false);
   });
 });

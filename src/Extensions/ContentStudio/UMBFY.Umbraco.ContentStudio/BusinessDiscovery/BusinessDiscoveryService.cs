@@ -576,6 +576,21 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
 
         int estimatedTokens = Math.Clamp(bundle.TotalChars / 4, 256, 32_000);
         string normalizedCulture = await NormalizeCultureAsync(request.Culture, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // Omitted culture normalizes to all-cultures; require language authorization either way.
+            await _cultures.EnsureUserMayAccessCultureAsync(user, normalizedCulture, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (BusinessProfileForbiddenException ex)
+        {
+            blockers.Add(ex.Message);
+        }
+        catch (BusinessProfileValidationException ex)
+        {
+            blockers.Add(ex.Message);
+        }
+
         string applyTarget = string.Equals(
             normalizedCulture,
             ContentStudioPersistenceConstants.AllCulturesSentinel,

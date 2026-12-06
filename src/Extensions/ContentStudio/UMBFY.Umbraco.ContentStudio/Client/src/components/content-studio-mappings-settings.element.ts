@@ -286,6 +286,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
     this._message = undefined;
     try {
       const result = await promoteSuggestionsBulk(() => this.#authConfig(), {
+        expectedContentTypeKey: type.key,
         items: eligible.map((s) => ({
           siteRootKey: EMPTY_GUID,
           scopeKind: type.isElement ? "ElementType" : "DocumentType",
@@ -447,6 +448,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
             : this.localize.term("contentStudio_mappingsBulkApprove")}
         </uui-button>
       </section>
+      <p class="meta">${this.localize.term("contentStudio_mappingsScopeInstallationWide")}</p>
       <p class="meta">${this.localize.term("contentStudio_mappingsBulkApproveHint")}</p>
 
       ${this._message ? html`<p class="meta" role="status">${this._message}</p>` : nothing}

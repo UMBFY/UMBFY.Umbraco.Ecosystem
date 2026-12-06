@@ -277,8 +277,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         string culture = !string.IsNullOrWhiteSpace(frozen.Culture) ? frozen.Culture.Trim() : plan.Culture;
         try
         {
-            if (!string.IsNullOrWhiteSpace(culture))
-                await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
+            await EnsureCultureAccessAsync(user, culture, cancellationToken).ConfigureAwait(false);
         }
         catch (BusinessProfileServiceException)
         {
@@ -516,8 +515,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         string culture = request.Culture;
         try
         {
-            if (!string.IsNullOrWhiteSpace(culture))
-                await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
+            await EnsureCultureAccessAsync(user, culture, cancellationToken).ConfigureAwait(false);
         }
         catch (BusinessProfileServiceException)
         {
@@ -744,8 +742,7 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
 
         try
         {
-            if (!string.IsNullOrWhiteSpace(culture))
-                await _cultures.EnsureUserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
+            await EnsureCultureAccessAsync(user, culture, cancellationToken).ConfigureAwait(false);
         }
         catch (BusinessProfileServiceException)
         {
@@ -753,6 +750,17 @@ public sealed class ContextIntelligenceAssembler : IContextIntelligenceAssembler
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Empty/omitted culture maps to the all-cultures sentinel so callers cannot bypass language checks by omission.
+    /// </summary>
+    private Task EnsureCultureAccessAsync(IUser user, string? culture, CancellationToken cancellationToken)
+    {
+        string cultureKey = string.IsNullOrWhiteSpace(culture)
+            ? ContentStudioPersistenceConstants.AllCulturesSentinel
+            : culture.Trim();
+        return _cultures.EnsureUserMayAccessCultureAsync(user, cultureKey, cancellationToken);
     }
 
     private async Task<Dictionary<Guid, string>> CaptureLiveContentVersionsAsync(

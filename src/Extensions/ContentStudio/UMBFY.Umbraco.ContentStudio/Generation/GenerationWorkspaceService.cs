@@ -4,9 +4,11 @@ using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Semantics;
 using Umbraco.Cms.Core.Models.Membership;
 
@@ -25,6 +27,7 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
     private readonly IAiKeyRingHealthService _keyRing;
     private readonly IContextIntelligenceAssembler _contextIntelligence;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _jobOptions;
+    private readonly IBusinessCultureCatalog? _cultures;
 
     public GenerationWorkspaceService(
         IContentStudioAccessService access,
@@ -37,7 +40,8 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
         IAiTransmissionConsentService consent,
         IAiKeyRingHealthService keyRing,
         IContextIntelligenceAssembler contextIntelligence,
-        IOptionsMonitor<ContentStudioAiJobsOptions> jobOptions)
+        IOptionsMonitor<ContentStudioAiJobsOptions> jobOptions,
+        IBusinessCultureCatalog? cultures = null)
     {
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
@@ -50,6 +54,7 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
         _keyRing = keyRing ?? throw new ArgumentNullException(nameof(keyRing));
         _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
         _jobOptions = jobOptions ?? throw new ArgumentNullException(nameof(jobOptions));
+        _cultures = cultures;
     }
 
     public async Task<GenerationReadinessView> GetReadinessAsync(
@@ -68,6 +73,7 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
             && await _access.CanUpdateAsync(user, contentKey, cancellationToken).ConfigureAwait(false);
         bool siteBrowse = siteRootKey != Guid.Empty
             && await _access.CanBrowseAsync(user, siteRootKey, cancellationToken).ConfigureAwait(false);
+        bool cultureAllowed = await UserMayAccessCultureAsync(user, culture, cancellationToken).ConfigureAwait(false);
 
         if (!canBrowse)
             issues.Add(Issue("permission-browse", "Browse permission is required on this document.", null));
@@ -75,6 +81,8 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
             issues.Add(Issue("permission-update", "Update permission is required to generate proposals.", null));
         if (!siteBrowse)
             issues.Add(Issue("permission-site", "Browse permission is required on the site root.", null));
+        if (!cultureAllowed)
+            issues.Add(Issue("permission-language", "Language permission is required for the selected culture.", null));
 
         bool jobsEnabled = _jobOptions.CurrentValue.Enabled;
         if (!jobsEnabled)
@@ -115,11 +123,16 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
                 issues.Add(Issue("consent-missing", "Transmission consent is required for this connection and site.", "settings-ai"));
         }
 
-        GenerationContentSnapshot? content = contentKey == Guid.Empty
-            ? null
-            : await _contentReader.GetAsync(contentKey, NullIfEmpty(culture), cancellationToken).ConfigureAwait(false);
+        // Never load culture-specific content without current language authorization.
+        GenerationContentSnapshot? content = null;
+        if (contentKey != Guid.Empty && cultureAllowed)
+        {
+            content = await _contentReader.GetAsync(contentKey, NullIfEmpty(culture), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         bool documentSaved = content is not null;
-        if (!documentSaved)
+        if (contentKey != Guid.Empty && cultureAllowed && !documentSaved)
             issues.Add(Issue("document-unsaved", "Save the document before generating. Content Studio never auto-saves.", "content-save"));
 
         string schemaFingerprint = string.Empty;
@@ -186,6 +199,7 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
             throw new GenerationJobValidationException("Browse permission is required on the target document.");
         if (!await _access.CanUpdateAsync(user, request.ContentKey, cancellationToken).ConfigureAwait(false))
             throw new GenerationJobValidationException("Update permission is required on the target document.");
+        await EnsureCultureAccessOrThrowAsync(user, request.Culture, cancellationToken).ConfigureAwait(false);
 
         GenerationContentSnapshot? content = await _contentReader
             .GetAsync(request.ContentKey, NullIfEmpty(request.Culture), cancellationToken)
@@ -259,6 +273,8 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
         if (request.SiteRootKey == Guid.Empty)
             throw new GenerationJobValidationException("siteRootKey is required.");
 
+        await EnsureCultureAccessOrThrowAsync(user, request.Culture, cancellationToken).ConfigureAwait(false);
+
         GenerationPlan? plan = null;
         if (await _access.CanBrowseAsync(user, request.ContentKey, cancellationToken).ConfigureAwait(false))
         {
@@ -307,5 +323,54 @@ public sealed class GenerationWorkspaceService : IGenerationWorkspaceService
             return value;
         const int max = 160;
         return value.Length <= max ? value : value[..max] + "…";
+    }
+
+    /// <summary>
+    /// Empty/omitted culture is treated as the all-cultures sentinel so invariant operations
+    /// cannot bypass language authorization by omitting the culture value.
+    /// </summary>
+    private async Task EnsureCultureAccessOrThrowAsync(IUser user, string? culture, CancellationToken cancellationToken)
+    {
+        if (_cultures is null)
+            return;
+
+        string cultureKey = string.IsNullOrWhiteSpace(culture)
+            ? ContentStudioPersistenceConstants.AllCulturesSentinel
+            : culture.Trim();
+        try
+        {
+            await _cultures.EnsureUserMayAccessCultureAsync(user, cultureKey, cancellationToken).ConfigureAwait(false);
+        }
+        catch (BusinessProfileForbiddenException ex)
+        {
+            throw new GenerationJobValidationException(ex.Message);
+        }
+        catch (BusinessProfileValidationException ex)
+        {
+            throw new GenerationJobValidationException(ex.Message);
+        }
+    }
+
+    private async Task<bool> UserMayAccessCultureAsync(IUser user, string? culture, CancellationToken cancellationToken)
+    {
+        if (_cultures is null)
+            return true;
+
+        string cultureKey = string.IsNullOrWhiteSpace(culture)
+            ? ContentStudioPersistenceConstants.AllCulturesSentinel
+            : culture.Trim();
+        try
+        {
+            await _cultures.EnsureUserMayAccessCultureAsync(user, cultureKey, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (BusinessProfileForbiddenException)
+        {
+            return false;
+        }
+        catch (BusinessProfileValidationException)
+        {
+            return false;
+        }
     }
 }

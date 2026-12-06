@@ -126,6 +126,11 @@ public sealed class SemanticSuggestionAlternativeView
 
 public sealed class SemanticBulkPromoteRequest
 {
+    /// <summary>
+    /// When set, every item must target this content type (guards stale bulk payloads after type switch).
+    /// </summary>
+    public Guid? ExpectedContentTypeKey { get; init; }
+
     public required IReadOnlyList<SemanticMappingWriteRequest> Items { get; init; }
 }
 

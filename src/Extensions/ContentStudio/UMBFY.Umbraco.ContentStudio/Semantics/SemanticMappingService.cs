@@ -78,22 +78,21 @@ public sealed class SemanticMappingService : ISemanticMappingService
         ContentTypeProfile type = RequireType(snapshot, contentTypeKey);
         IReadOnlyList<SemanticSuggestionSet> sets = _resolver.SuggestDetailed(type);
 
+        // Always consult stored decisions — including installation-wide (empty site) + invariant culture.
+        // Previously skipped when both were empty, which hid approved/None rows from AlreadyDecided.
         HashSet<string> decidedRoles = new(StringComparer.Ordinal);
-        if (siteRootKey != Guid.Empty || !string.IsNullOrWhiteSpace(culture))
+        IReadOnlyList<SemanticMappingDto> rows = await _store.ListMappingsAsync(cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        foreach (string role in SemanticRole.PropertyRoles)
         {
-            IReadOnlyList<SemanticMappingDto> rows = await _store.ListMappingsAsync(cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-            foreach (string role in SemanticRole.PropertyRoles)
+            SemanticPropertyMapping resolved = _resolver.Resolve(
+                type, role, siteRootKey, culture, compositionMappings: rows, typeMappings: rows);
+            if (resolved.Confidence is SemanticMappingConfidence.Explicit
+                or SemanticMappingConfidence.ExplicitNone)
             {
-                SemanticPropertyMapping resolved = _resolver.Resolve(
-                    type, role, siteRootKey, culture, compositionMappings: rows, typeMappings: rows);
-                if (resolved.Confidence is SemanticMappingConfidence.Explicit
-                    or SemanticMappingConfidence.ExplicitNone)
-                {
-                    // Only type-level decisions block suggestions; composition inheritance remains reviewable.
-                    if (!resolved.CompositionInherited)
-                        decidedRoles.Add(role);
-                }
+                // Only type-level decisions block suggestions; composition inheritance remains reviewable.
+                if (!resolved.CompositionInherited)
+                    decidedRoles.Add(role);
             }
         }
 
@@ -160,14 +159,45 @@ public sealed class SemanticMappingService : ISemanticMappingService
         if (request.Items is null || request.Items.Count == 0)
             throw new SemanticMappingValidationException("At least one suggestion is required for bulk approval.");
 
+        Guid? expectedType = request.ExpectedContentTypeKey;
+        if (expectedType is Guid expected && expected != Guid.Empty)
+        {
+            if (request.Items.Any(i => i.ContentTypeKey != expected))
+            {
+                throw new SemanticMappingValidationException(
+                    "Bulk approval content type does not match the selected document type. Reload suggestions and try again.");
+            }
+        }
+        else if (request.Items.Select(i => i.ContentTypeKey).Distinct().Count() > 1)
+        {
+            throw new SemanticMappingValidationException(
+                "Bulk approval cannot mix document types. Reload suggestions and try again.");
+        }
+
         List<SemanticMappingView> created = [];
         List<SemanticBulkPromoteSkip> skipped = [];
         List<SemanticBulkPromoteFailure> failures = [];
+
+        SchemaSnapshot snapshot = await _schema.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
 
         foreach (SemanticMappingWriteRequest item in request.Items)
         {
             try
             {
+                ContentTypeProfile type = RequireType(snapshot, item.ContentTypeKey);
+                SemanticSuggestionSet? set = _resolver.SuggestDetailed(type)
+                    .FirstOrDefault(s => string.Equals(s.Role, item.Role, StringComparison.Ordinal));
+                if (set is not null
+                    && string.Equals(set.Strength, SemanticSuggestionStrength.Ambiguous, StringComparison.OrdinalIgnoreCase))
+                {
+                    failures.Add(new SemanticBulkPromoteFailure
+                    {
+                        Role = item.Role ?? string.Empty,
+                        Message = "Ambiguous suggestions require an explicit property selection before approval.",
+                    });
+                    continue;
+                }
+
                 SemanticMappingView view = await PromoteSuggestionAsync(item, actorKey, cancellationToken)
                     .ConfigureAwait(false);
                 created.Add(view);

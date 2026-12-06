@@ -491,7 +491,9 @@ export default {
     mappingsDashboardLabel: "Content Mapping",
     mappingsTitle: "Content Mapping",
     mappingsTagline:
-      "Map content type properties to editorial roles. Explicit Content Mappings are required before generation can write; health may still use suggestions.",
+      "Map content type properties to editorial roles for this installation (all websites). Explicit Content Mappings are required before generation can write; health may still use suggestions. Website- or culture-specific overrides are applied when present at generation time.",
+    mappingsScopeInstallationWide:
+      "These decisions are installation-wide (empty website scope). Website-specific mappings, when present, take precedence for that site at generation time.",
     mappingsForbidden:
       "You don't have access to manage Content Mappings. Ask an administrator for access to the Settings section.",
     mappingsContentType: "Content type",

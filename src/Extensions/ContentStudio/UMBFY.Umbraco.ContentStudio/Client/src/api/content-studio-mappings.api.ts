@@ -92,6 +92,8 @@ export interface SemanticMappingWriteRequest {
 }
 
 export interface SemanticBulkPromoteRequest {
+  /** Guards stale bulk payloads after document-type switch. */
+  expectedContentTypeKey?: string | null;
   items: SemanticMappingWriteRequest[];
 }
 
@@ -331,10 +333,12 @@ export async function applyImportMappings(
   return result;
 }
 
-/** Eligible for bulk approve: not already decided, prefers generation-write-compatible. */
+/** Eligible for bulk approve: not already decided, unambiguous, generation-write-compatible. */
 export function isBulkPromotableSuggestion(suggestion: SemanticSuggestionView): boolean {
   if (suggestion.alreadyDecided) return false;
   if (!suggestion.propertyAlias?.trim()) return false;
   if (suggestion.generationWriteCompatible === false) return false;
+  const strength = (suggestion.strength ?? suggestion.confidence ?? "").toLowerCase();
+  if (strength === "ambiguous") return false;
   return true;
 }
