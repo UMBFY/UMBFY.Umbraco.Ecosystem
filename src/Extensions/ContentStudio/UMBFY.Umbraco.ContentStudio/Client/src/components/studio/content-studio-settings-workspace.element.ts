@@ -24,8 +24,7 @@ import {
   fetchAiKeyRingHealth,
   type AiKeyRingHealth,
 } from "../../api/content-studio-ai-connections.api.js";
-
-type SettingsTab = "ai" | "mappings" | "security" | "diagnostics";
+import { parseSettingsTabFromSearch, type SettingsTab } from "./settings-tabs.js";
 
 /**
  * Studio Settings destination: AI connections, mappings, consent guidance, and light diagnostics.
@@ -77,6 +76,14 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
     });
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    const fromQuery = parseSettingsTabFromSearch(globalThis.location?.search ?? "");
+    if (fromQuery) {
+      this.#selectTab(fromQuery, { syncUrl: false });
+    }
+  }
+
   override disconnectedCallback(): void {
     this.#gate.abort();
     super.disconnectedCallback();
@@ -116,13 +123,27 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
     }
   }
 
-  #selectTab(tab: SettingsTab): void {
+  #selectTab(tab: SettingsTab, options?: { syncUrl?: boolean }): void {
     this._tab = tab;
+    if (options?.syncUrl !== false) {
+      this.#syncTabQuery(tab);
+    }
     if (tab === "diagnostics" && !this._overview && !this._diagnosticsLoading) {
       void this.#loadDiagnostics();
     }
     if (tab === "security" && !this._keyRing && !this._securityLoading) {
       void this.#loadSecurity();
+    }
+  }
+
+  #syncTabQuery(tab: SettingsTab): void {
+    try {
+      const url = new URL(globalThis.location.href);
+      if (url.searchParams.get("tab") === tab) return;
+      url.searchParams.set("tab", tab);
+      globalThis.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      /* non-browser / opaque location */
     }
   }
 
