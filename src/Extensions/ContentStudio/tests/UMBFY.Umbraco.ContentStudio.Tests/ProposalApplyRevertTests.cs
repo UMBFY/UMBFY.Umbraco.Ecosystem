@@ -193,6 +193,143 @@ public sealed class ProposalApplyRevertTests
     }
 
     [Fact]
+    public async Task Apply_IdempotentReplay_DifferentPrincipal_DoesNotDiscloseOutcome()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            "foreign-key",
+            harness.Reviewer);
+
+        var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110002") };
+        ApplyNotFoundException ex = await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision,
+                "foreign-key",
+                other));
+
+        Assert.DoesNotContain(first.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(first.ApplyId.ToString(), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_IdempotentReplay_PermissionRevoked_ThrowsForbidden()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            "revoke-key",
+            harness.Reviewer);
+
+        harness.Access.DeniedUpdate.Add(ContentKey);
+        await Assert.ThrowsAsync<ApplyForbiddenException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision,
+                "revoke-key",
+                harness.Reviewer));
+
+        Assert.Equal(first.ApplyId, first.ApplyId);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_ScopeReplay_DifferentPrincipal_ConflictsWithoutOutcome()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+
+        var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110003") };
+        ApplyConflictException ex = await Assert.ThrowsAsync<ApplyConflictException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision,
+                null,
+                other));
+
+        Assert.Contains("another principal", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(first.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_SameKeyDifferentRequestIdentity_RejectsConflict()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            "shared-apply-key",
+            harness.Reviewer);
+
+        // Same key, different expected revision → conflicting request identity.
+        ApplyConflictException ex = await Assert.ThrowsAsync<ApplyConflictException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision + 1,
+                "shared-apply-key",
+                harness.Reviewer));
+
+        Assert.Contains("idempotency key", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(first.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Revert_IdempotentReplay_DifferentPrincipal_DoesNotDiscloseOutcome()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        harness.ContentReader.Values["pageTitle"] = "New heading";
+        harness.ContentReader.ContentVersionId = "v2";
+        harness.DraftWriter.NextVersionId = "v3";
+
+        ApplyOutcomeView reverted = await harness.Revert.RevertAsync(applied.ApplyId, "revert-key", harness.Reviewer);
+        var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110004") };
+
+        ApplyNotFoundException ex = await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Revert.RevertAsync(applied.ApplyId, "revert-key", other));
+
+        Assert.DoesNotContain(reverted.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(2, harness.DraftWriter.Calls.Count);
+    }
+
+    [Fact]
+    public async Task Revert_PermissionRevoked_BlocksReplay()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        harness.ContentReader.Values["pageTitle"] = "New heading";
+        harness.ContentReader.ContentVersionId = "v2";
+        harness.DraftWriter.NextVersionId = "v3";
+
+        ApplyOutcomeView reverted = await harness.Revert.RevertAsync(applied.ApplyId, "revert-revoke", harness.Reviewer);
+        harness.Access.DeniedUpdate.Add(ContentKey);
+
+        await Assert.ThrowsAsync<ApplyForbiddenException>(() =>
+            harness.Revert.RevertAsync(applied.ApplyId, "revert-revoke", harness.Reviewer));
+
+        Assert.False(reverted.IdempotentReplay);
+        Assert.Equal(2, harness.DraftWriter.Calls.Count);
+    }
+
+    [Fact]
     public async Task Apply_ConcurrentSecondClaim_ReturnsExistingOrConflictsWithoutSecondSave()
     {
         Harness harness = await CreateReadyHarnessAsync();

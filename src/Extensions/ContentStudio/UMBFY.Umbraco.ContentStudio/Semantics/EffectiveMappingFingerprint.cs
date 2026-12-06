@@ -10,10 +10,24 @@ namespace UMBFY.Umbraco.ContentStudio.Semantics;
 /// Stored as a positive Int32 so existing job/proposal columns and
 /// <see cref="Health.Semantics.BindingFingerprint.ForMappingFence"/> remain compatible without a schema migration.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Pre-0.3.25 rows may still store a legacy Max(row.Revision) integer. Those values are never reinterpreted as
+/// validated fingerprints. Drift checks compare the stored Int32 to the live
+/// <see cref="ComputeRevision"/> result; a Max(revision) stamp almost always mismatches and fails closed with an
+/// actionable refresh/regenerate message (plan refresh, proposal regenerate, or apply refusal).
+/// </para>
+/// <para>
+/// Do not migrate stored Max(revision) values in place — regenerate the job/proposal after upgrading so the
+/// fingerprint is computed from the current effective mapping set.
+/// </para>
+/// </remarks>
 public static class EffectiveMappingFingerprint
 {
     /// <summary>
     /// Returns 0 when there are no effective mappings; otherwise a stable positive Int32 derived from the set.
+    /// Zero is never treated as a validated fingerprint when a non-empty plan/proposal mapping set exists —
+    /// executors and apply gates fail closed rather than skipping drift detection.
     /// </summary>
     public static int ComputeRevision(
         Guid contentTypeKey,

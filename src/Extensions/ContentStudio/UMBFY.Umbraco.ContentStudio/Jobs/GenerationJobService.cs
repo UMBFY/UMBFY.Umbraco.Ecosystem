@@ -222,7 +222,59 @@ public sealed class GenerationJobService : IGenerationJobService
         };
 
         GenerationJobCreateResult result = await _store.CreateAsync(job, audit, cancellationToken).ConfigureAwait(false);
+        if (!result.Created)
+        {
+            await AuthorizeIdempotentJobReplayAsync(result.Job, request, user, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         return ToView(result.Job);
+    }
+
+    /// <summary>
+    /// Idempotent CreateAsync hits must not disclose another principal's job or bypass current permissions.
+    /// Same-principal retries with matching website/content/culture/operation are re-authorized and returned.
+    /// </summary>
+    private async Task AuthorizeIdempotentJobReplayAsync(
+        GenerationJobDto existing,
+        GenerationJobSubmitRequest request,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        // Different owner → hide existence (no job id / proposal id / metadata disclosure).
+        if (existing.RequestedByPrincipalKey != user.Key)
+            throw new GenerationJobNotFoundException();
+
+        string requestCulture = request.Culture?.Trim() ?? ContentStudioPersistenceConstants.AllCulturesSentinel;
+        string requestScope = string.IsNullOrWhiteSpace(request.ScopeKind) ? "Improve" : request.ScopeKind.Trim();
+        string requestJobType = string.IsNullOrWhiteSpace(request.JobType) ? "generate-fields" : request.JobType.Trim();
+
+        if (existing.SiteRootKey != request.SiteRootKey
+            || existing.ContentKey != request.ContentKey
+            || !string.Equals(existing.Culture, requestCulture, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(existing.ScopeKind, requestScope, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(existing.JobType, requestJobType, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new GenerationJobValidationException(
+                "The idempotency key is already associated with a different generation request.");
+        }
+
+        // Re-check current Browse/Update against the persisted job target (permission may have been revoked).
+        var persistedIdentity = new GenerationJobSubmitRequest
+        {
+            SiteRootKey = existing.SiteRootKey,
+            ContentKey = existing.ContentKey,
+            Culture = string.IsNullOrEmpty(existing.Culture) ? null : existing.Culture,
+            ProviderConnectionId = existing.ProviderConnectionId == Guid.Empty
+                ? request.ProviderConnectionId
+                : existing.ProviderConnectionId,
+            ScopeKind = existing.ScopeKind,
+            JobType = existing.JobType,
+        };
+        await EnsureCanCreateAsync(user, persistedIdentity, cancellationToken).ConfigureAwait(false);
+
+        if (!await CanViewAsync(user, existing, cancellationToken).ConfigureAwait(false))
+            throw new GenerationJobNotFoundException();
     }
 
     public async Task<GenerationJobView?> GetAuthorizedAsync(

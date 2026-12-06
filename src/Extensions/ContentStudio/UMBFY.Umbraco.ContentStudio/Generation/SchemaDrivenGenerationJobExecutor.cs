@@ -143,7 +143,7 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
         {
             return Fail(
                 GenerationJobFailureKinds.SchemaChanged,
-                "Semantic mappings changed since the generation job was submitted.");
+                "Semantic mappings changed since the generation job was submitted. Refresh the plan and regenerate.");
         }
 
         IContentStudioAiProvider? provider = _providers.FindProvider(job.ProviderId);

@@ -96,10 +96,21 @@ public sealed class ProposalApplyService : IProposalApplyService
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        string key = NormalizeIdempotencyKey(idempotencyKey, proposalId, expectedRevision);
+        string key = NormalizeIdempotencyKey(idempotencyKey, proposalId, expectedRevision, user.Key);
         ApplyOperationDto? existingByKey = await _applies.GetByIdempotencyKeyAsync(key, cancellationToken).ConfigureAwait(false);
         if (existingByKey is not null)
-            return await ToOutcomeAsync(existingByKey, idempotentReplay: true, user, cancellationToken).ConfigureAwait(false);
+        {
+            await AuthorizeIdempotentApplyReplayAsync(
+                    existingByKey,
+                    proposalId,
+                    expectedRevision,
+                    user,
+                    allowForeignPrincipalConflict: false,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return await ToOutcomeAsync(existingByKey, idempotentReplay: true, user, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         ApplyOperationDto? existingByScope = await _applies
             .GetByScopeAsync(ApplyOperationKinds.Apply, proposalId, expectedRevision, cancellationToken)
@@ -107,6 +118,14 @@ public sealed class ProposalApplyService : IProposalApplyService
         if (existingByScope is not null
             && existingByScope.Outcome is ApplyOutcomes.Successful or ApplyOutcomes.BookkeepingIncomplete)
         {
+            await AuthorizeIdempotentApplyReplayAsync(
+                    existingByScope,
+                    proposalId,
+                    expectedRevision,
+                    user,
+                    allowForeignPrincipalConflict: true,
+                    cancellationToken)
+                .ConfigureAwait(false);
             return await ToOutcomeAsync(existingByScope, idempotentReplay: true, user, cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -206,6 +225,14 @@ public sealed class ProposalApplyService : IProposalApplyService
                     .ConfigureAwait(false);
             if (raced is not null)
             {
+                await AuthorizeIdempotentApplyReplayAsync(
+                        raced,
+                        proposal.Id,
+                        proposal.Revision,
+                        user,
+                        allowForeignPrincipalConflict: true,
+                        cancellationToken)
+                    .ConfigureAwait(false);
                 return await ToOutcomeAsync(raced, idempotentReplay: true, user, cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -718,6 +745,80 @@ public sealed class ProposalApplyService : IProposalApplyService
         await _access.CanBrowseAsync(user, op.ContentKey, cancellationToken).ConfigureAwait(false)
         || await _access.CanBrowseAsync(user, op.SiteRootKey, cancellationToken).ConfigureAwait(false);
 
+    /// <summary>
+    /// Idempotent apply lookups must authorize the persisted operation before returning any outcome.
+    /// Same-principal matching scope is allowed; foreign principals and revoked permissions are rejected
+    /// without disclosing apply/proposal metadata.
+    /// </summary>
+    private async Task AuthorizeIdempotentApplyReplayAsync(
+        ApplyOperationDto operation,
+        Guid proposalId,
+        int expectedRevision,
+        IUser user,
+        bool allowForeignPrincipalConflict,
+        CancellationToken cancellationToken)
+    {
+        if (operation.Kind != ApplyOperationKinds.Apply)
+        {
+            throw new ApplyConflictException(
+                "The idempotency key is already associated with a different apply request.");
+        }
+
+        if (operation.PrincipalKey != user.Key)
+        {
+            // Key lookup: hide foreign operations. Scope/race: refuse without returning their outcome.
+            if (allowForeignPrincipalConflict)
+            {
+                throw new ApplyConflictException(
+                    "This proposal revision was already applied by another principal.");
+            }
+
+            throw new ApplyNotFoundException();
+        }
+
+        if (operation.ProposalId != proposalId
+            || operation.ProposalRevision != expectedRevision
+            || operation.ScopeKey != proposalId
+            || operation.ScopeRevision != expectedRevision)
+        {
+            throw new ApplyConflictException(
+                "The idempotency key is already associated with a different apply request.");
+        }
+
+        if (!await CanViewAsync(user, operation, cancellationToken).ConfigureAwait(false))
+            throw new ApplyNotFoundException();
+
+        // Current Update + business-aware proposal access (do not trust the original apply snapshot).
+        if (!await _access.CanUpdateAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false))
+            throw new ApplyForbiddenException("Native Update permission is required to apply.");
+
+        ProposalDto? proposal = await _proposals.GetAsync(operation.ProposalId, cancellationToken).ConfigureAwait(false);
+        if (proposal is null)
+            throw new ApplyNotFoundException();
+
+        if (proposal.ContentKey != operation.ContentKey
+            || proposal.SiteRootKey != operation.SiteRootKey
+            || !string.Equals(proposal.Culture, operation.Culture, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ApplyConflictException(
+                "The idempotency key is already associated with a different apply request.");
+        }
+
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        string? biAuthFailure = await _businessAwareAuth
+            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (biAuthFailure is not null)
+            throw new ApplyForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure));
+
+        if (_options.CurrentValue.RequireFourEyes)
+        {
+            Guid requester = job?.RequestedByPrincipalKey ?? Guid.Empty;
+            if (requester != Guid.Empty && requester == user.Key)
+                throw new ApplyForbiddenException("Four-eyes policy: the job requester cannot apply.");
+        }
+    }
+
     private async Task<ApplyOutcomeView> ToOutcomeAsync(
         ApplyOperationDto op,
         bool idempotentReplay,
@@ -782,11 +883,11 @@ public sealed class ProposalApplyService : IProposalApplyService
             effective.Mappings);
     }
 
-    internal static string NormalizeIdempotencyKey(string? key, Guid proposalId, int revision)
+    internal static string NormalizeIdempotencyKey(string? key, Guid proposalId, int revision, Guid principalKey)
     {
         if (!string.IsNullOrWhiteSpace(key))
             return key.Trim();
-        return $"apply:{proposalId:N}:{revision}";
+        return $"apply:{proposalId:N}:{revision}:{principalKey:N}";
     }
 
     private static ProposalItemDto CloneItem(ProposalItemDto source) =>

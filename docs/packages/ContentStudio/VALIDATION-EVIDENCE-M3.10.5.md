@@ -9,10 +9,11 @@
 | Check | Result |
 | --- | --- |
 | Client Vitest | Pass — 224 |
-| `dotnet test` ContentStudio (Umbraco 18) | Pass — 695 |
-| `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — 695 |
-| OpenAI adapter tests | Pass — 18 (prior correction push) |
-| Architecture tests | Pass — 71 (prior correction push) |
+| `dotnet test` ContentStudio (Umbraco 18) | Pass — **709** |
+| `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — **709** |
+| OpenAI adapter tests | Pass — 18 |
+| Architecture tests | Pass — 71 |
+| Pack + Validate-Package 0.3.25 | VALID (Hub/Shared ranges match) |
 | Playwright `content-studio-m3105-unified-ai-workspace.spec.ts` | See matrix counts below |
 
 ## Playwright pilot matrix (fake AI)
@@ -62,19 +63,23 @@ Version remains **0.3.25**; schema remains **13**. No mapping-fingerprint persis
 | Restricted editor (negative) | Playwright revoke Studio section → section count 0 (positive grant must not satisfy) |
 | Apply draft / published unchanged / revert / conflict | Playwright persisted proposal state + published variant check + revert API PartialSuccess |
 | Focused Playwright matrix | `content-studio-m3105-unified-ai-workspace.spec.ts` — 15/0/0 |
+| Job idempotency authorization | `IdempotencyAuthorizationTests` (same/different principal, revoke, cross-site/culture/op, concurrent) |
+| Apply/revert idempotency authorization | `ProposalApplyRevertTests` security Facts (foreign key, revoke, scope conflict, identity mismatch, revert) |
+| Legacy Max(revision) mapping stamps | Fail closed vs live fingerprint; regenerate message (no silent reinterpret) |
 
 ## Independent security / QA
 
 | Review | Verdict |
 | --- | --- |
-| Independent QA (acceptance corrections) | **PASS** — keep unmerged pending owner + security |
-| Independent security | **Findings** — High: job/proposal apply idempotency auth gaps (pre-existing pattern); Medium: MappingRevision==0 execute fail-open (**fixed** in follow-up: always compare fingerprint) |
+| Independent QA (acceptance corrections) | **PASS** — keep unmerged pending owner |
+| Independent security (idempotency authorization corrections) | **PASS** — both High findings resolved (job Submit + apply/revert replay auth); no residual Medium/High on those paths |
 
 Do not mark the PR ready / merge while owner review is pending.
 
 ## Remaining risks / limitations
 
-- Effective `MappingRevision` values for newly created jobs/proposals are content-hash Int32 values; older Max(revision) rows fail closed on drift (safe).
-- Job create / proposal apply idempotent replay still lacks principal re-authorization (security High) — track separately; discovery apply already scopes by principal.
+- Effective `MappingRevision` values for newly created jobs/proposals are content-hash Int32 values; older Max(revision) rows are **not** reinterpreted as fingerprints — they fail closed on drift with refresh/regenerate (documented in `M3.10.5-UNIFIED-AI-WORKSPACE.md` and `EffectiveMappingFingerprint` remarks).
+- Job create / proposal apply / revert idempotent replay now re-authorizes principal + scope identity + current permissions (`IdempotencyAuthorizationTests` + apply/revert security Facts).
 - Revert with EligibleCount=0 (all applied fields manually changed) is forbidden by design; conflict fixture mutates a single field so PartialSuccess remains reachable.
-- PR remains **unmerged** until owner accepts residual host verification.
+- PR remains **unmerged** until owner accepts residual host verification + final security review.
+- Starter Kit `starter-kit-cms-validation` CRLF/LF stylesheet and licensing asserts are unrelated to Content Studio (no StarterKit files in this PR diff).
