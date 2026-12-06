@@ -4,7 +4,7 @@
 **Package:** 0.3.26 · **Schema:** 13  
 **Baseline:** `54d134a265a0f7ed637dc85856b742dda5c953f1` (PR #421 merge)  
 **PR:** #422  
-**HEAD validated:** `fed2f1d9` (acceptance Playwright hardening on top of `d290be2f`)
+**HEAD validated:** `fa5c75f9` (acceptance Playwright hardening on top of `d290be2f`)
 
 ## Final acceptance matrix (this pass)
 
@@ -16,8 +16,8 @@
 | OpenAI adapter tests | Pass — **18** |
 | Architecture tests | Pass — **71** |
 | DP / credential / secret-leakage filters | Pass — **35** |
-| Pack + Validate-Package 0.3.26 | **VALID** — `artifacts/packages/ContentStudio/UMBFY.Umbraco.ContentStudio.0.3.26.nupkg` |
-| Running host dual version assert | Pass — frontend `umbraco-package.json` **0.3.26** + status API backend **0.3.26**; assembly informational `0.3.26+d290be2f…` |
+| Pack + Validate-Package 0.3.26 | **VALID** — nupkg commit **`fa5c75f9`**, DLL sha matches Release build (`0.3.26+fa5c75f9…`); re-packed after QA stale-nupkg finding |
+| Running host dual version assert | Pass — frontend `umbraco-package.json` **0.3.26** + status API backend **0.3.26**; assembly informational `0.3.26+fa5c75f9…` |
 | Playwright `content-studio-m3106-final-ux.spec.ts` | **Pass — 11 passed, 0 skipped** (`/tmp/cs-playwright-m3106-acceptance.log`, `PW3106_EXIT:0`) |
 | DP credential usability after restart | Pass — key-ring Healthy fingerprint `1ed738af224dfa91`, `credentialOperationsAllowed=true`, connection `/test` healthy before and after restart (`/tmp/cs-dp-restart-usability.json`) |
 | Real OpenAI inference | **Not run** — owner-authorized staging gate only; not claimed |
@@ -26,10 +26,11 @@
 
 | Path | Channel | Evidence |
 | --- | --- | --- |
-| **Source-host** clean install | Umbraco 18 (net10) | Fresh SQLite `/tmp/umbfy-cs-clean-0326b.sqlite.db`, keys `/tmp/umbfy-cs-clean-0326b-keys`, HTTPS `44382` — boot + `umbraco-package.json` **0.3.26** |
+| **Source-host** clean install | Umbraco **18** | Fresh SQLite `/tmp/umbfy-cs-clean-0326b.sqlite.db`, keys `/tmp/umbfy-cs-clean-0326b-keys`, HTTPS `44382` — boot + `umbraco-package.json` **0.3.26** |
+| **Source-host** clean install | Umbraco **17** | Fresh SQLite `/tmp/umbfy-cs-clean-u17.sqlite.db`, keys `/tmp/umbfy-cs-clean-u17-keys`, HTTPS `44383` — boot + `umbraco-package.json` **0.3.26** (DLL `0.3.26+fa5c75f9…`) |
 | **Source-host** upgrade / reused DB | Umbraco 18 | Pilot `/tmp/umbfy-cs-pilot-18.sqlite.db` reused across rebuilds (0.3.25→0.3.26 additive; schema **13**); status+frontend **0.3.26** |
-| **NuGet** pack + Validate-Package | n/a (package graph) | `Validate-Package.ps1 -Name ContentStudio` → **VALID** |
-| **NuGet** restore install | net10.0 (shared by U17/U18 package TFM) | Local feed `/tmp/cs-nuget-feed` restored `UMBFY.Umbraco.ContentStudio` **0.3.26** (+ AI.Abstractions 0.3.26, Hub 1.0.0, Shared 1.1.0) into disposable probe project (`/tmp/cs-nuget-install-u18`); DLL + App_Plugins static web assets present in nupkg/cache |
+| **NuGet** pack + Validate-Package | n/a (package graph) | Re-pack at HEAD + `Validate-Package.ps1 -Name ContentStudio` → **VALID** |
+| **NuGet** restore install | net10.0 (shared by U17/U18 package TFM) | Local feed `/tmp/cs-nuget-feed` restored `UMBFY.Umbraco.ContentStudio` **0.3.26** (`0.3.26+fa5c75f9…`) into disposable probe (`/tmp/cs-nuget-install-u18`) |
 
 Source-host validation exercises the running Umbraco Web ProjectReference host. NuGet validation proves the shipped nupkg restores and materializes assemblies/static assets; it is **not** the same as booting a customer site from NuGet alone.
 
@@ -58,6 +59,8 @@ Source-host validation exercises the running Umbraco Web ProjectReference host. 
 | Restart preserves **usability** (not fingerprint alone) | `/tmp/cs-dp-restart-usability.json` — fingerprint match **and** `credentialOperationsAllowed=true` **and** connection test `healthy=true` after restart |
 | Setup Assistant never enables attestation | Playwright DP test — `input[type=checkbox]` count **0** |
 
+Note: restart usability exercised Pilot Fake `/test` (no encrypted OpenAI secret). Key-ring canary decrypt + `credentialOperationsAllowed` remain the DP proof; encrypted OpenAI credential round-trip stays tied to the owner-authorized staging gate.
+
 ## Remaining release risks / unverified
 
 1. Real OpenAI content-quality evaluation remains owner-authorized and is **not** claimed as passed.
@@ -67,4 +70,4 @@ Source-host validation exercises the running Umbraco Web ProjectReference host. 
 ## Independent reviews
 
 - Security re-review (prior): Clear on M3.10.6 priority surfaces after Knowledge fix.
-- QA: re-run requested after this acceptance pass (Playwright 11/11; U17 747 on HEAD).
+- QA (https://cursor.com/agents/bc-382f9d14-be77-56eb-9261-5d18908bcc5f): **PASS WITH RISKS** — Medium findings closed in this follow-up (nupkg re-packed to `fa5c75f9`; U17 source-host clean install evidenced). Residual lows: Pilot Fake DP `/test` (not encrypted OpenAI secret); customer-template NuGet boot not claimed.
