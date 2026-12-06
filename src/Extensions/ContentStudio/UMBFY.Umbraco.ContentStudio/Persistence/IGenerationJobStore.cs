@@ -122,6 +122,13 @@ public sealed class GenerationJobListQuery
     public Guid? ContentKey { get; init; }
     public Guid? RequestedByPrincipalKey { get; init; }
     public string? State { get; init; }
+    /// <summary>
+    /// Optional culture filter applied before skip/take when <see cref="CultureScoped"/> is true.
+    /// Empty/null with scoped = invariant/blank rows only; non-empty = that culture plus blank/shared rows.
+    /// </summary>
+    public string? Culture { get; init; }
+    /// <summary>When true, apply <see cref="Culture"/> before pagination (including empty = invariant-only).</summary>
+    public bool CultureScoped { get; init; }
     public int Skip { get; init; }
     public int Take { get; init; } = 20;
 }

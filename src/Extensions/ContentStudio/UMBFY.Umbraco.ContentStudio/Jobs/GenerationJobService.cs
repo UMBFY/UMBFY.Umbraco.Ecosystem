@@ -226,7 +226,9 @@ public sealed class GenerationJobService : IGenerationJobService
         string? state,
         int skip,
         int take,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? culture = null,
+        bool? cultureScoped = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         EnsureEnabled();
@@ -247,6 +249,10 @@ public sealed class GenerationJobService : IGenerationJobService
             return new GenerationJobListView { Items = [], Total = 0, Skip = skip, Take = take };
         }
 
+        // cultureScoped=true alone (culture omitted) means invariant/blank-only — mirrors knowledge/proposals.
+        bool scoped = cultureScoped == true
+            || (cultureScoped is null && culture is not null);
+
         // Scope history to the caller unless they browsed a specific site/document they can access.
         var query = new GenerationJobListQuery
         {
@@ -254,6 +260,8 @@ public sealed class GenerationJobService : IGenerationJobService
             ContentKey = contentKey,
             RequestedByPrincipalKey = siteRootKey is null && contentKey is null ? user.Key : null,
             State = state,
+            Culture = culture,
+            CultureScoped = scoped,
             Skip = skip,
             Take = take,
         };

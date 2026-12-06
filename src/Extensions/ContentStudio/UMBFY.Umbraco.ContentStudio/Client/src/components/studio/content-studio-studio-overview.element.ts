@@ -36,6 +36,12 @@ import {
   readOnboardingSession,
   writeOnboardingSession,
 } from "./studio-readiness.js";
+import {
+  filterKnowledgeSourcesForStudioScope,
+  resolveCultureSelectionState,
+  studioCultureFilterFromSelection,
+  studioCultureListQuery,
+} from "./studio-destination.shared.js";
 
 @customElement("umbfy-content-studio-studio-overview")
 export class ContentStudioStudioOverviewElement extends UmbLitElement {
@@ -139,11 +145,26 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
         }
       }
 
-      if (snap?.assignedProfile?.id) {
+      const cultureFilter = studioCultureFilterFromSelection(
+        resolveCultureSelectionState({
+          culturesFailed: snap?.culturesFailed,
+          cultures: snap?.cultures,
+          selectedCulture: snap?.selectedCulture,
+        }),
+        snap?.selectedCulture,
+      );
+      const cultureQuery = studioCultureListQuery(cultureFilter);
+
+      if (snap?.assignedProfile?.id && snap.selectedSiteRootKey && cultureFilter.kind !== "unresolved") {
         try {
           const sources = await fetchKnowledgeSources(snap.assignedProfile.id, getConfig, signal);
           if (!signal?.aborted && studio?.getGeneration() === generation) {
-            this._knowledgeCount = sources.length;
+            this._knowledgeCount = filterKnowledgeSourcesForStudioScope(
+              sources,
+              snap.selectedSiteRootKey,
+              undefined,
+              cultureFilter,
+            ).length;
             this._knowledgeFailed = false;
           }
         } catch {
@@ -158,13 +179,24 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
       }
 
       try {
-        const jobs = await fetchGenerationJobs(
-          getConfig,
-          { take: 5, skip: 0, siteRootKey: snap?.selectedSiteRootKey },
-          signal,
-        );
-        if (!signal?.aborted && studio?.getGeneration() === generation) {
-          this._recentJobs = jobs.items?.length ?? 0;
+        if (cultureFilter.kind === "unresolved") {
+          if (!signal?.aborted && studio?.getGeneration() === generation) {
+            this._recentJobs = undefined;
+          }
+        } else {
+          const jobs = await fetchGenerationJobs(
+            getConfig,
+            {
+              take: 5,
+              skip: 0,
+              siteRootKey: snap?.selectedSiteRootKey,
+              ...cultureQuery,
+            },
+            signal,
+          );
+          if (!signal?.aborted && studio?.getGeneration() === generation) {
+            this._recentJobs = jobs.items?.length ?? 0;
+          }
         }
       } catch {
         if (!signal?.aborted && studio?.getGeneration() === generation) {

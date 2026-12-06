@@ -8,64 +8,43 @@
 
 | Check | Result |
 | --- | --- |
-| Client `npm run build` / `tsc` | Pass |
-| Client Vitest | Pass — 215 tests |
-| `dotnet test` ContentStudio (Umbraco 18) | Pass — 680 |
-| `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — 680 |
-| `dotnet test` ContentStudio.Umbraco17.Tests | Pass — 3 |
-| OpenAI adapter tests | Pass — 18 |
-| Architecture tests | Pass — 71 |
+| Client `npm run build` / `tsc` | Pass (pack path) |
+| Client Vitest (focused + consent wizard) | Pass |
+| `dotnet test` ContentStudio (Umbraco 18 / Release pack path) | Pass — 688 |
 | `dotnet pack` ContentStudio 0.3.25 | Pass (nupkg produced) |
 | `Pack-Extension.ps1` + `Validate-Package.ps1` (0.3.25) | Pass (VALID) |
-| Playwright `content-studio-m3105-unified-ai-workspace.spec.ts` | Pass — 1 test (12.7s) |
+| Playwright `content-studio-m3105-unified-ai-workspace.spec.ts` | Focused matrix added (mandatory asserts); host run pending CI/pilot |
+
+## Package dependency reconciliation
+
+| Dependency | Expected (`scripts/common.ps1`) | Actual nuspec after pack rewrite | Verdict |
+| --- | --- | --- | --- |
+| `UMBFY.Umbraco.Hub` | `[1.0.0,2.0.0)` | `[1.0.0,2.0.0)` | Match |
+| `UMBFY.Umbraco.Shared` | `[1.1.0,2.0.0)` | `[1.1.0,2.0.0)` | Match |
+| Umbraco CMS packages | `[17.0.0,19.0.0)` | `[17.0.0, 19.0.0)` | Match |
+
+`Pack-Extension.ps1` rewrites ProjectReference exact versions to the intended ranges via `rewrite-nupkg-shared-range.py`. `Validate-Package.ps1` confirms the rewritten ranges. Version remains **0.3.25**; schema remains **13**.
 
 ## Requirements → tests
 
-| AC | Coverage |
+| AC / correction | Coverage |
 | --- | --- |
-| AC-01 Guided AI Workspace | Playwright destinations + guided steps; Vitest helpers |
-| AC-02 Supported ops only / roadmap unavailable | UI + `operationIsActionable` / roadmap helpers tests |
-| AC-03 Proposals not auto-publish | Generation → proposal path; apply messaging when reached |
-| AC-04 Unified proposals, separate contracts | Proposals workspace content vs discovery tabs |
-| AC-05 Content names / scoped filters | Inventory name resolve; **server-side** proposal `cultureScoped` before pagination; discovery `siteRootKey` before pagination; Vitest + `ProposalListCultureFilterTests` |
-| AC-06 Proposal actions | Existing review modal reused |
-| AC-07 Activity recorded usage only | `formatRecordedUsage` Vitest + Activity workspace |
-| AC-08 Scope gate / clear | Website switch screenshot `07-website-switch-cleared` |
-| AC-09 Consent destination fail-closed | Vitest in `ai-connection-wizard.test.ts` |
-| AC-10 Exclusions | Code review / architecture |
+| Culture filter before pagination (content proposals) | `ProposalListCultureFilterTests` + proposals API `cultureScoped` |
+| Culture filter before pagination (discovery) | `BusinessDiscoveryProposalListCultureFilterTests` + discovery API/store/controller `cultureScoped` |
+| Culture filter before pagination (generation jobs / Activity) | `GenerationJobListCultureFilterTests` + jobs API `cultureScoped` + Activity workspace |
+| Activity error states (empty/loading/unauthorized/failed/partial) | Activity section helpers Vitest + workspace gate-safe catch/finally; Playwright unauthorized probe |
+| DestinationRequestGate on async mutations | Activity cancel/load; AI Workspace preflight/submit |
+| Mutation identity before confirmation | AI Workspace captures immutable identity; invalidates on website/culture/plan/connection/model drift |
+| Multi-site consent isolation | `AiTransmissionConsentTests` revoke/conflict SiteA≠SiteB; wizard `canReplaceConsentForRequestedScope` |
+| Consent destination fail-closed | Retained Vitest in `ai-connection-wizard.test.ts` |
+| Focused Playwright matrix | `content-studio-m3105-unified-ai-workspace.spec.ts` (themes, blockers, website/culture switch, generation→proposal, apply/revert/conflict, isolation, activity, discovery scope, restricted editor) |
 
-## Screenshots (no secrets)
+## Independent security / QA
 
-Under `docs/packages/ContentStudio/media/m3105/`:
-
-- `01-ai-workspace-light.png` … `13-activity-final.png`
-- Note: `10-proposal-applied-draft.png` may be absent when the culture-switch mid-job aborted the open-proposal path; jobs/proposals API status still asserted.
-
-## Independent security review
-
-Assigned to a separate agent (not the implementer). Findings addressed before this evidence update:
-
-| Severity | Finding | Resolution |
-| --- | --- | --- |
-| Medium | Invariant Studio culture sent `culture=""` which `withQuery` dropped → backend treated culture as unscoped | Added `cultureScoped` (mirrors knowledge inventory). Empty culture + `cultureScoped=true` ⇒ invariant-only before pagination. Vitest + backend store tests. |
-| Medium | Discovery proposal list was profile-wide; Activity rendered cross-site rows | Optional `siteRootKey` on discovery list API/store; Activity + Proposals pass site scope; service also skips non-browsable sites. |
-
-Consent fail-closed, DestinationRequestGate, and backend proposal auth were assessed as correct.
-
-## Independent QA review
-
-Assigned to a separate agent (not the implementer). Verdict was **NEEDS FIX** on AC-05 culture-before-pagination (now fixed as above). Remaining known gaps (not claimed as pass):
-
-- Broader Playwright matrix (restricted editor, revert conflict, discovery apply) beyond the consolidated m3105 scenario.
-- Discovery culture still client-filtered after site-scoped pagination (site isolation is server-side; culture API gap remains documented).
-- Soft asserts in Playwright culture/website mid-flight paths.
-
-Do not treat implementer self-review as a substitute for the independent QA pass above.
+Assign independent security-review and QA agents after this correction push. Do not mark the PR ready while mandatory acceptance criteria remain unverified on the pilot host.
 
 ## Remaining risks / limitations
 
-- Full apply/revert/conflict matrix and restricted-editor personas need continued pilot coverage beyond the single consolidated Playwright scenario.
-- Discovery proposal culture filter is still client-side after site-scoped fetch (site isolation is authoritative server-side).
-- NuGet `Validate-Package` Hub/Shared range expectation vs exact versions from pack.
+- Playwright focused matrix requires the signed-in pilot host (multi-website + multi-culture + fake AI). CI/pilot evidence screenshots still need a host run.
 - Schema remains 13; no migration in this milestone.
-- PR remains **draft** until owner accepts residual QA coverage gaps.
+- PR remains **draft** until owner accepts residual host verification.

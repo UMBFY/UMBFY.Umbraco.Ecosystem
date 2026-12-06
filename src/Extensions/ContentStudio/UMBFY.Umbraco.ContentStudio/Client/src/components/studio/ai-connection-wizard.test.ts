@@ -517,6 +517,26 @@ describe("ai-connection-wizard helpers", () => {
       }),
     ).toBe(false);
 
+    // Persisted Site B consent must never be treated as Site A's replaceable row.
+    expect(
+      canReplaceConsentForRequestedScope({
+        existingConsentSiteRootKey: "site-b",
+        requestedSiteRootKey: "site-a",
+      }),
+    ).toBe(false);
+    expect(
+      resolveConsentGrantConflict({
+        isRecognizedActiveConsentConflict: true,
+        consents: [siteB],
+        connectionId: "conn-1",
+        requestedSiteRootKey: "site-a",
+        installationWideScope: installationWide,
+        policyVersion: "v1",
+        dataCategories: ["mapped-text", "briefs"],
+        destinationHost: "api.example",
+      }).kind,
+    ).toBe("no-active-consent-for-scope");
+
     // Unrelated HTTP 409.
     expect(
       resolveConsentGrantConflict({

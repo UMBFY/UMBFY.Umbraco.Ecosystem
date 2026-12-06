@@ -41,6 +41,8 @@ public sealed class ContentStudioGenerationJobsController : ManagementApiControl
         [FromQuery] Guid? siteRootKey = null,
         [FromQuery] Guid? contentKey = null,
         [FromQuery] string? state = null,
+        [FromQuery] string? culture = null,
+        [FromQuery] bool? cultureScoped = null,
         [FromQuery] int skip = 0,
         [FromQuery] int take = 20,
         CancellationToken cancellationToken = default)
@@ -50,7 +52,8 @@ public sealed class ContentStudioGenerationJobsController : ManagementApiControl
             return Unauthorized();
 
         return await Execute(async () =>
-            Ok(await _jobs.ListAuthorizedAsync(user, siteRootKey, contentKey, state, skip, take, cancellationToken)
+            Ok(await _jobs.ListAuthorizedAsync(
+                    user, siteRootKey, contentKey, state, skip, take, cancellationToken, culture, cultureScoped)
                 .ConfigureAwait(false))).ConfigureAwait(false);
     }
 

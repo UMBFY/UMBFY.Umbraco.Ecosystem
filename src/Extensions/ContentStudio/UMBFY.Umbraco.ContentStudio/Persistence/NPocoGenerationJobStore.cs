@@ -84,6 +84,23 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
             Filter($" AND requestedByPrincipalKey = @{args.Count}", principal);
         if (!string.IsNullOrWhiteSpace(query.State))
             Filter($" AND state = @{args.Count}", query.State.Trim());
+        if (query.CultureScoped)
+        {
+            // Applied before pagination. Selected culture also includes blank/invariant rows.
+            var culture = (query.Culture ?? string.Empty).Trim();
+            if (culture.Length == 0)
+            {
+                sql.Append(" AND (culture IS NULL OR culture = '')");
+                countSql.Append(" AND (culture IS NULL OR culture = '')");
+            }
+            else
+            {
+                int i = args.Count;
+                sql.Append($" AND (culture = @{i} OR culture IS NULL OR culture = '')");
+                countSql.Append($" AND (culture = @{i} OR culture IS NULL OR culture = '')");
+                args.Add(culture);
+            }
+        }
 
         sql.Append(" ORDER BY createdUtc DESC");
         int take = Math.Clamp(query.Take, 1, 100);

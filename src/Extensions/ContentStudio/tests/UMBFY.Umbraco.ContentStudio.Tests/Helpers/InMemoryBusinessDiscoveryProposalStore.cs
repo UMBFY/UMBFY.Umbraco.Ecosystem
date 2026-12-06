@@ -19,6 +19,14 @@ internal sealed class InMemoryBusinessDiscoveryProposalStore : IBusinessDiscover
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
     }
 
+    /// <summary>Test helper: insert a proposal row without job bookkeeping.</summary>
+    public void Seed(BusinessDiscoveryProposalDto proposal)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+        lock (_gate)
+            _proposals[proposal.Id] = Clone(proposal);
+    }
+
     public Task<BusinessDiscoveryProposalDto?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         lock (_gate)
@@ -81,6 +89,15 @@ internal sealed class InMemoryBusinessDiscoveryProposalStore : IBusinessDiscover
                 q = q.Where(p => p.State == query.State);
             if (query.SiteRootKey is Guid site && site != Guid.Empty)
                 q = q.Where(p => p.SiteRootKey == site);
+            if (query.CultureScoped)
+            {
+                var culture = (query.Culture ?? string.Empty).Trim();
+                q = culture.Length == 0
+                    ? q.Where(p => string.IsNullOrWhiteSpace(p.Culture))
+                    : q.Where(p =>
+                        string.IsNullOrWhiteSpace(p.Culture)
+                        || string.Equals(p.Culture.Trim(), culture, StringComparison.OrdinalIgnoreCase));
+            }
             BusinessDiscoveryProposalDto[] filtered = q.OrderByDescending(p => p.CreatedUtc).Select(Clone).ToArray();
             BusinessDiscoveryProposalDto[] page = filtered
                 .Skip(Math.Max(0, query.Skip))

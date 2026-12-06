@@ -12,7 +12,6 @@ import {
   fetchKnowledgeSources,
   type KnowledgeSourceView,
 } from "../../api/content-studio-business-profiles.api.js";
-import { fetchContentStudioInventoryItem } from "../../api/content-studio-intelligence.api.js";
 import {
   cancelGenerationJob,
   fetchGenerationJobs,
@@ -31,17 +30,43 @@ import {
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import { CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL } from "../../modals/proposal-review.modal.token.js";
-import { DestinationRequestGate, STUDIO_PAGE_SIZE, studioScopeKey } from "./studio-destination.shared.js";
 import {
+  DestinationRequestGate,
+  STUDIO_PAGE_SIZE,
+  filterKnowledgeSourcesForStudioScope,
+  isSharedProfileKnowledgeSource,
+  isWebsiteSharedKnowledgeSource,
+  resolveCultureSelectionState,
+  studioCultureFilterFromSelection,
+  studioCultureListQuery,
+  studioScopeKey,
+  type StudioCultureFilter,
+} from "./studio-destination.shared.js";
+import {
+  InventoryItemNameCache,
+  activityIsPartiallyAvailable,
+  activitySectionFromError,
+  activitySectionFromItems,
   formatRecordedUsage,
   isValidProposalId,
-  resolveContentDisplayName,
-} from "./content-studio-ai-workspace.helpers.js";
+  type ActivitySectionStatus,
+} from "./content-studio-activity-workspace.helpers.js";
+import { resolveContentDisplayName } from "./content-studio-ai-workspace.helpers.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
   forbidden: "contentStudio_statusForbidden",
   failed: "contentStudio_statusFailed",
+};
+
+const SECTION_ERROR_TERMS: Record<
+  Extract<ActivitySectionStatus["kind"], "unauthorized" | "forbidden" | "failed" | "unavailable">,
+  string
+> = {
+  unauthorized: "contentStudio_statusUnauthorized",
+  forbidden: "contentStudio_statusForbidden",
+  failed: "contentStudio_activitySectionFailed",
+  unavailable: "contentStudio_activitySectionUnavailable",
 };
 
 const JOB_STATE_TERMS: Record<string, string> = {
@@ -56,18 +81,22 @@ const JOB_STATE_TERMS: Record<string, string> = {
 export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   @state() private _snapshot?: StudioSnapshot;
   @state() private _loading = true;
-  @state() private _error?: ContentStudioRequestErrorKind;
   @state() private _jobState = "";
   @state() private _skip = 0;
   @state() private _jobs?: GenerationJobListView;
   @state() private _contentNames: Record<string, string> = {};
   @state() private _sources: KnowledgeSourceView[] = [];
   @state() private _discovery: BusinessDiscoveryProposalSummaryView[] = [];
+  @state() private _jobsStatus: ActivitySectionStatus = { kind: "idle" };
+  @state() private _knowledgeStatus: ActivitySectionStatus = { kind: "idle" };
+  @state() private _discoveryStatus: ActivitySectionStatus = { kind: "idle" };
   @state() private _busyId?: string;
+  @state() private _cancelError?: ContentStudioRequestErrorKind;
 
   #loadKey = "";
   #studio?: ContentStudioStudioContext;
   #gate = new DestinationRequestGate();
+  #names = new InventoryItemNameCache();
 
   constructor() {
     super();
@@ -96,10 +125,14 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   #clearScopeResults(): void {
     this._jobs = undefined;
     this._contentNames = {};
+    this.#names.clear();
     this._sources = [];
     this._discovery = [];
-    this._error = undefined;
+    this._jobsStatus = { kind: "idle" };
+    this._knowledgeStatus = { kind: "idle" };
+    this._discoveryStatus = { kind: "idle" };
     this._busyId = undefined;
+    this._cancelError = undefined;
   }
 
   async #authConfig(): Promise<ContentStudioAuthConfig> {
@@ -113,18 +146,47 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
     };
   }
 
+  #cultureFilter(): StudioCultureFilter {
+    const snap = this._snapshot;
+    return studioCultureFilterFromSelection(
+      resolveCultureSelectionState({
+        culturesFailed: snap?.culturesFailed,
+        cultures: snap?.cultures,
+        selectedCulture: snap?.selectedCulture,
+      }),
+      snap?.selectedCulture,
+    );
+  }
+
   async #load(): Promise<void> {
     const snap = this._snapshot;
     const req = this.#gate.begin(this.#studio?.createScopeSignal());
     if (snap?.websitesFailed || !snap?.selectedSiteRootKey) {
+      if (!req.isCurrent()) return;
       this.#clearScopeResults();
       this._loading = false;
       return;
     }
 
+    const cultureFilter = this.#cultureFilter();
+    if (cultureFilter.kind === "unresolved") {
+      if (!req.isCurrent()) return;
+      this.#clearScopeResults();
+      this._jobsStatus = { kind: "unavailable" };
+      this._knowledgeStatus = { kind: "unavailable" };
+      this._discoveryStatus = { kind: "unavailable" };
+      this._loading = false;
+      return;
+    }
+
     this._loading = true;
-    this._error = undefined;
+    this._cancelError = undefined;
+    this._jobsStatus = { kind: "loading" };
+    this._knowledgeStatus = { kind: "loading" };
+    this._discoveryStatus = { kind: "loading" };
+
     const siteRootKey = snap.selectedSiteRootKey;
+    const cultureQuery = studioCultureListQuery(cultureFilter);
 
     try {
       const jobs = await fetchGenerationJobs(
@@ -132,6 +194,7 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
         {
           siteRootKey,
           state: this._jobState || undefined,
+          ...cultureQuery,
           skip: this._skip,
           take: STUDIO_PAGE_SIZE,
         },
@@ -139,73 +202,108 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
       );
       if (!req.isCurrent()) return;
       this._jobs = jobs;
+      this._jobsStatus = activitySectionFromItems(jobs.items.length);
 
-      const names: Record<string, string> = { ...this._contentNames };
-      await Promise.all(
-        jobs.items.map(async (job) => {
-          if (!job.contentKey || names[job.contentKey]) return;
+      await this.#names.resolveMissing(
+        jobs.items.map((j) => j.contentKey),
+        () => this.#authConfig(),
+        cultureFilter.kind === "culture" ? cultureFilter.culture : undefined,
+        req.signal,
+        () => req.isCurrent(),
+      );
+      if (!req.isCurrent()) return;
+      this._contentNames = this.#names.snapshot();
+    } catch (error) {
+      if (!req.isCurrent()) return;
+      this._jobs = undefined;
+      this._jobsStatus = activitySectionFromError(requestErrorKind(error));
+    }
+
+    try {
+      const profiles = await fetchBusinessProfiles(() => this.#authConfig(), req.signal);
+      if (!req.isCurrent()) return;
+      const profile = profiles.find((p) => p.assignments?.some((a) => a.siteRootKey === siteRootKey));
+      if (!profile) {
+        if (!req.isCurrent()) return;
+        this._sources = [];
+        this._discovery = [];
+        this._knowledgeStatus = { kind: "empty" };
+        this._discoveryStatus = { kind: "empty" };
+      } else {
+        const knowledgePromise = (async (): Promise<void> => {
           try {
-            const inventory = await fetchContentStudioInventoryItem(
+            const sources = await fetchKnowledgeSources(profile.id, () => this.#authConfig(), req.signal);
+            if (!req.isCurrent()) return;
+            // Knowledge list API is profile-scoped; apply authoritative Studio site+culture filter client-side
+            // and label shared (profile / website-invariant) rows distinctly from culture-specific rows.
+            const scoped = filterKnowledgeSourcesForStudioScope(
+              sources,
+              siteRootKey,
+              undefined,
+              cultureFilter,
+            );
+            this._sources = scoped;
+            this._knowledgeStatus = activitySectionFromItems(scoped.length);
+          } catch (error) {
+            if (!req.isCurrent()) return;
+            this._sources = [];
+            this._knowledgeStatus = activitySectionFromError(requestErrorKind(error));
+          }
+        })();
+
+        const discoveryPromise = (async (): Promise<void> => {
+          try {
+            const discovery = await fetchBusinessDiscoveryProposals(
+              profile.id,
+              {
+                siteRootKey,
+                ...cultureQuery,
+                take: 10,
+              },
               () => this.#authConfig(),
-              job.contentKey,
-              job.culture || undefined,
               req.signal,
             );
             if (!req.isCurrent()) return;
-            names[job.contentKey] = inventory.name;
-          } catch {
-            // GUID fallback when unauthorized.
+            // Defense in depth: never render discovery rows from another website.
+            const items = discovery.items.filter((p) => p.siteRootKey === siteRootKey);
+            this._discovery = items;
+            this._discoveryStatus = activitySectionFromItems(items.length);
+          } catch (error) {
+            if (!req.isCurrent()) return;
+            this._discovery = [];
+            this._discoveryStatus = activitySectionFromError(requestErrorKind(error));
           }
-        }),
-      );
-      if (!req.isCurrent()) return;
-      this._contentNames = names;
+        })();
 
-      try {
-        const profiles = await fetchBusinessProfiles(() => this.#authConfig(), req.signal);
-        if (!req.isCurrent()) return;
-        const profile = profiles.find((p) => p.assignments?.some((a) => a.siteRootKey === siteRootKey));
-        if (profile) {
-          const [sources, discovery] = await Promise.all([
-            fetchKnowledgeSources(profile.id, () => this.#authConfig(), req.signal).catch(
-              () => [] as KnowledgeSourceView[],
-            ),
-            fetchBusinessDiscoveryProposals(
-              profile.id,
-              { siteRootKey, take: 10 },
-              () => this.#authConfig(),
-              req.signal,
-            ).catch(() => ({ items: [], total: 0, skip: 0, take: 10 })),
-          ]);
-          if (!req.isCurrent()) return;
-          this._sources = sources.filter((s) => s.siteRootKey === siteRootKey);
-          // Defense in depth: never render discovery rows from another website.
-          this._discovery = discovery.items.filter((p) => p.siteRootKey === siteRootKey);
-        }
-      } catch {
-        // Activity still useful without BI profile.
-        this._sources = [];
-        this._discovery = [];
+        await Promise.all([knowledgePromise, discoveryPromise]);
       }
-
-      this._loading = false;
     } catch (error) {
       if (!req.isCurrent()) return;
-      this._error = requestErrorKind(error);
-      this._jobs = undefined;
+      this._sources = [];
+      this._discovery = [];
+      const status = activitySectionFromError(requestErrorKind(error));
+      this._knowledgeStatus = status;
+      this._discoveryStatus = status;
+    } finally {
+      if (!req.isCurrent()) return;
       this._loading = false;
     }
   }
 
   async #cancel(job: GenerationJobView): Promise<void> {
     if (!isCancellableJobState(job.state, job.cancelRequested)) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
     this._busyId = job.id;
+    this._cancelError = undefined;
     try {
-      await cancelGenerationJob(() => this.#authConfig(), job.id);
+      await cancelGenerationJob(() => this.#authConfig(), job.id, req.signal);
+      if (!req.isCurrent()) return;
+      this._busyId = undefined;
+      // #load begins a new gate; clear busy before so a superseded cancel cannot leave the button stuck.
       await this.#load();
     } catch (error) {
-      this._error = requestErrorKind(error);
-    } finally {
+      if (!req.isCurrent()) return;
+      this._cancelError = requestErrorKind(error);
       this._busyId = undefined;
     }
   }
@@ -238,6 +336,43 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
     return term ? this.localize.term(term) : state;
   }
 
+  #sourceScopeHint(source: KnowledgeSourceView): string | undefined {
+    if (isSharedProfileKnowledgeSource(source)) {
+      return this.localize.term("contentStudio_knowledgeScopeProfileShared");
+    }
+    if (isWebsiteSharedKnowledgeSource(source)) {
+      return this.localize.term("contentStudio_knowledgeScopeWebsiteShared");
+    }
+    return undefined;
+  }
+
+  #renderSectionStatus(status: ActivitySectionStatus, emptyTerm: string) {
+    if (status.kind === "loading") {
+      return html`<div class="status" data-testid="cs-activity-section-loading"><uui-loader></uui-loader></div>`;
+    }
+    if (status.kind === "empty") {
+      return html`<p class="empty" data-testid="cs-activity-section-empty">${this.localize.term(emptyTerm)}</p>`;
+    }
+    if (
+      status.kind === "unauthorized" ||
+      status.kind === "forbidden" ||
+      status.kind === "failed" ||
+      status.kind === "unavailable"
+    ) {
+      return html`
+        <div class="status" role="alert" data-testid=${`cs-activity-section-${status.kind}`}>
+          <span>${this.localize.term(SECTION_ERROR_TERMS[status.kind])}</span>
+          ${status.kind !== "unavailable"
+            ? html`<uui-button look="secondary" @click=${() => void this.#load()}
+                >${this.localize.term("contentStudio_statusRetry")}</uui-button
+              >`
+            : nothing}
+        </div>
+      `;
+    }
+    return nothing;
+  }
+
   override render() {
     return html`
       <div class="page" data-testid="cs-activity-workspace">
@@ -251,24 +386,38 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   }
 
   #renderBody() {
-    if (this._snapshot?.loading || (this._loading && !this._jobs && !this._error)) {
-      return html`<div class="status"><uui-loader></uui-loader></div>`;
+    if (this._snapshot?.loading || (this._loading && this._jobsStatus.kind === "idle")) {
+      return html`<div class="status" data-testid="cs-activity-loading"><uui-loader></uui-loader></div>`;
     }
     if (this._snapshot?.websitesFailed || !this._snapshot?.selectedSiteRootKey) {
-      return html`<uui-box><p>${this.localize.term("contentStudio_activityNeedsWebsite")}</p></uui-box>`;
+      return html`<uui-box data-testid="cs-activity-needs-website"
+        ><p>${this.localize.term("contentStudio_activityNeedsWebsite")}</p></uui-box
+      >`;
     }
-    if (this._error) {
-      return html`
-        <div class="status" role="alert">
-          <span>${this.localize.term(ERROR_TERMS[this._error])}</span>
-          <uui-button look="secondary" @click=${() => void this.#load()}
-            >${this.localize.term("contentStudio_statusRetry")}</uui-button
-          >
-        </div>
-      `;
+    if (this.#cultureFilter().kind === "unresolved") {
+      return html`<uui-box data-testid="cs-activity-needs-culture"
+        ><p>${this.localize.term("contentStudio_activityNeedsCulture")}</p></uui-box
+      >`;
     }
 
+    const partial = activityIsPartiallyAvailable(
+      this._jobsStatus,
+      this._knowledgeStatus,
+      this._discoveryStatus,
+    );
+
     return html`
+      ${partial
+        ? html`<div class="banner" role="status" data-testid="cs-activity-partial">
+            ${this.localize.term("contentStudio_activityPartialAvailable")}
+          </div>`
+        : nothing}
+      ${this._cancelError
+        ? html`<div class="status" role="alert" data-testid="cs-activity-cancel-error">
+            <span>${this.localize.term(ERROR_TERMS[this._cancelError])}</span>
+          </div>`
+        : nothing}
+
       <div class="filters">
         <label>
           <span>${this.localize.term("contentStudio_aiStudioJobStatus")}</span>
@@ -291,10 +440,9 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
       </div>
 
       <uui-box headline=${this.localize.term("contentStudio_activityGenerationJobs")}>
-        ${!this._jobs?.items.length
-          ? html`<p class="empty">${this.localize.term("contentStudio_activityNoJobs")}</p>`
-          : html`
-              <table class="table">
+        ${this._jobsStatus.kind === "ready" && this._jobs
+          ? html`
+              <table class="table" data-testid="cs-activity-jobs-table">
                 <thead>
                   <tr>
                     <th scope="col">${this.localize.term("contentStudio_proposalsContentName")}</th>
@@ -308,36 +456,43 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
                   ${this._jobs.items.map((job) => this.#renderJobRow(job))}
                 </tbody>
               </table>
-            `}
+            `
+          : this.#renderSectionStatus(this._jobsStatus, "contentStudio_activityNoJobs")}
       </uui-box>
 
       <uui-box headline=${this.localize.term("contentStudio_activityKnowledge")}>
-        ${!this._sources.length
-          ? html`<p class="empty">${this.localize.term("contentStudio_activityNoKnowledge")}</p>`
-          : html`<ul class="list">
+        ${this._knowledgeStatus.kind === "ready"
+          ? html`<ul class="list" data-testid="cs-activity-knowledge-list">
               ${this._sources.map(
                 (s) => html`<li data-testid=${`cs-activity-source-${s.id}`}>
                   <strong>${s.displayLabel || s.id}</strong>
+                  ${this.#sourceScopeHint(s)
+                    ? html`<span class="scope" data-testid="cs-activity-source-scope"
+                        >${this.#sourceScopeHint(s)}</span
+                      >`
+                    : nothing}
                   <span class="meta">${s.status}${s.extractedUtc ? ` · ${s.extractedUtc}` : ""}</span>
                   ${s.lastError ? html`<span class="failure">${s.lastError}</span>` : nothing}
                 </li>`,
               )}
-            </ul>`}
+            </ul>`
+          : this.#renderSectionStatus(this._knowledgeStatus, "contentStudio_activityNoKnowledge")}
       </uui-box>
 
       <uui-box headline=${this.localize.term("contentStudio_activityDiscovery")}>
-        ${!this._discovery.length
-          ? html`<p class="empty">${this.localize.term("contentStudio_biDiscoveryNoProposals")}</p>`
-          : html`<ul class="list">
+        ${this._discoveryStatus.kind === "ready"
+          ? html`<ul class="list" data-testid="cs-activity-discovery-list">
               ${this._discovery.map(
-                (p) => html`<li>
+                (p) => html`<li data-testid=${`cs-activity-discovery-${p.id}`}>
                   <strong>${p.state}</strong>
                   <span class="meta"
-                    >${p.culture || "—"} · ${p.itemCount} · ${p.createdUtc}</span
+                    >${p.culture || this.localize.term("contentStudio_knowledgeScopeWebsiteShared")} ·
+                    ${p.itemCount} · ${p.createdUtc}</span
                   >
                 </li>`,
               )}
-            </ul>`}
+            </ul>`
+          : this.#renderSectionStatus(this._discoveryStatus, "contentStudio_activityNoDiscovery")}
       </uui-box>
     `;
   }
@@ -349,6 +504,9 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
       <td>
         ${this.#jobStateLabel(job.state)}
         ${job.failureMessage ? html`<div class="failure">${job.failureMessage}</div>` : nothing}
+        ${job.culture
+          ? html`<div class="meta">${job.culture}</div>`
+          : html`<div class="meta">${this.localize.term("contentStudio_knowledgeScopeWebsiteShared")}</div>`}
       </td>
       <td>
         <div>${job.providerId || "—"}</div>
@@ -391,8 +549,15 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
       }
       .header p,
       .meta,
-      .empty {
+      .empty,
+      .scope {
         color: var(--uui-color-text-alt);
+      }
+      .banner {
+        padding: var(--uui-size-space-3) var(--uui-size-space-4);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-surface-alt);
       }
       .filters,
       .status,

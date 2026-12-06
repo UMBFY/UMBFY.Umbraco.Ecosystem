@@ -13,6 +13,7 @@ import {
   resolveCultureSelectionState,
   resolveDocumentWorkspaceVariant,
   studioCultureFilterFromSelection,
+  studioCultureListQuery,
 } from "./studio-destination.shared.js";
 
 function delay<T>(ms: number, value: T, signal?: AbortSignal): Promise<T> {
@@ -292,6 +293,24 @@ describe("filterKnowledgeSourcesForStudioScope", () => {
     ).toEqual(["s3", "s5"]);
     expect(studioCultureFilterFromSelection("unresolved")).toEqual({ kind: "unresolved" });
     expect(studioCultureFilterFromSelection("invariant")).toEqual({ kind: "invariant" });
+  });
+});
+
+describe("studioCultureListQuery", () => {
+  it("maps invariant to cultureScoped alone", () => {
+    expect(studioCultureListQuery({ kind: "invariant" })).toEqual({ cultureScoped: true });
+  });
+
+  it("maps selected culture to culture + cultureScoped", () => {
+    expect(studioCultureListQuery({ kind: "culture", culture: "en-US" })).toEqual({
+      culture: "en-US",
+      cultureScoped: true,
+    });
+  });
+
+  it("omits params for unscoped and unresolved callers", () => {
+    expect(studioCultureListQuery({ kind: "unscoped" })).toEqual({});
+    expect(studioCultureListQuery({ kind: "unresolved" })).toEqual({});
   });
 });
 

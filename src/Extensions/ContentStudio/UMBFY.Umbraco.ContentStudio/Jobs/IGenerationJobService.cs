@@ -26,7 +26,9 @@ public interface IGenerationJobService
         string? state,
         int skip,
         int take,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? culture = null,
+        bool? cultureScoped = null);
 
     Task<GenerationJobView> CancelAsync(
         Guid id,

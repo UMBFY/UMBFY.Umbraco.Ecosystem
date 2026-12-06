@@ -296,6 +296,8 @@ export default {
     activityWorkspaceTagline:
       "Generation jobs, knowledge extraction and recorded usage for the selected website.",
     activityNeedsWebsite: "Select a website in the Studio toolbar to load activity.",
+    activityNeedsCulture:
+      "Select a culture in the Studio toolbar before loading culture-scoped activity.",
     activityGenerationJobs: "Generation jobs",
     activityKnowledge: "Knowledge extraction",
     activityDiscovery: "Business discovery",
@@ -307,6 +309,10 @@ export default {
     activityNoJobs: "No generation jobs match the current filters.",
     activityNoKnowledge: "No knowledge sources are registered for this website.",
     activityNoDiscovery: "No business discovery proposals match this website and culture.",
+    activitySectionFailed: "This activity section could not be loaded.",
+    activitySectionUnavailable: "This activity section is unavailable for the current Studio selection.",
+    activityPartialAvailable:
+      "Some activity sections could not be loaded. Available sections are shown below.",
     settingsWorkspaceTitle: "Settings",
     settingsAiSection: "AI Connections",
     settingsMappingsSection: "Semantic Mappings",

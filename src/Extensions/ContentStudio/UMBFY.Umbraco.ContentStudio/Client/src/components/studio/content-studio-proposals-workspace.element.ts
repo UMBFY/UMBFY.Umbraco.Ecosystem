@@ -47,7 +47,6 @@ import "../discovery/content-studio-bi-discovery-apply-result.element.js";
 import {
   contentProposalStateTermKey,
   filterContentProposalsBySearch,
-  filterProposalsByStudioCulture,
   proposalContentDisplayName,
   resolveProposalContentNames,
 } from "./content-studio-proposals-workspace.helpers.js";
@@ -56,6 +55,7 @@ import {
   STUDIO_PAGE_SIZE,
   resolveCultureSelectionState,
   studioCultureFilterFromSelection,
+  studioCultureListQuery,
   studioScopeKey,
 } from "./studio-destination.shared.js";
 
@@ -231,20 +231,14 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
     this._error = undefined;
 
     try {
-      const cultureFilter = this.#cultureFilter();
-      // cultureScoped before pagination. Invariant Studio selection omits culture and sets cultureScoped.
-      const cultureScoped =
-        cultureFilter.kind === "invariant" || cultureFilter.kind === "culture";
-      const cultureParam =
-        cultureFilter.kind === "culture" ? cultureFilter.culture : undefined;
+      const cultureQuery = studioCultureListQuery(this.#cultureFilter());
 
       const page = await fetchProposals(
         () => this.#authConfig(),
         {
           siteRootKey: snap.selectedSiteRootKey,
           state: this._contentState,
-          culture: cultureParam,
-          cultureScoped,
+          ...cultureQuery,
           skip: this._contentSkip,
           take: STUDIO_PAGE_SIZE,
         },
@@ -308,12 +302,14 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
     const siteRootKey = snap.selectedSiteRootKey;
 
     try {
+      const cultureQuery = studioCultureListQuery(this.#cultureFilter());
       const [page, sources] = await Promise.all([
         fetchBusinessDiscoveryProposals(
           profileId,
           {
             state: this._discoveryState,
             siteRootKey,
+            ...cultureQuery,
             skip: this._discoverySkip,
             take: STUDIO_PAGE_SIZE,
           },
@@ -327,12 +323,11 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
 
       if (!req.isCurrent()) return;
 
-      // Defense in depth: keep site filter client-side; culture still client-filtered until API supports it.
+      // Defense in depth: never render discovery rows from another website.
       const siteScoped = page.items.filter((p) => p.siteRootKey === siteRootKey);
-      const filtered = filterProposalsByStudioCulture(siteScoped, this.#cultureFilter());
 
       this._discoveryPage = {
-        items: filtered,
+        items: siteScoped,
         total: page.total,
         skip: page.skip,
         take: page.take,

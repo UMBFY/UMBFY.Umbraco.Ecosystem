@@ -70,6 +70,48 @@ public sealed class AiTransmissionConsentTests
     }
 
     [Fact]
+    public async Task Revoke_SiteA_DoesNotModify_ActiveConsent_For_SiteB()
+    {
+        var context = new AiTestContext();
+        AiConnectionView view = await context.CreateApiKeyConnectionAsync();
+        AiConsentView siteA = await context.GrantConsentAsync(view.Id, AiTestContext.SiteA);
+        AiConsentView siteB = await context.GrantConsentAsync(view.Id, AiTestContext.SiteB);
+
+        AiConsentView revokedA = await context.Consent.RevokeAsync(siteA.Id, siteA.Revision, AiTestContext.Actor);
+
+        Assert.False(revokedA.Active);
+        Assert.False(await context.Consent.HasValidConsentAsync(view.Id, AiTestContext.SiteA));
+        Assert.True(await context.Consent.HasValidConsentAsync(view.Id, AiTestContext.SiteB));
+
+        AiConsentView stillB = Assert.Single(
+            await context.Consent.ListAsync(view.Id, null),
+            c => c.Id == siteB.Id);
+        Assert.True(stillB.Active);
+        Assert.Equal(siteB.Revision, stillB.Revision);
+        Assert.Equal(AiTestContext.SiteB, stillB.SiteRootKey);
+        Assert.Equal(siteB.DataCategories, stillB.DataCategories);
+    }
+
+    [Fact]
+    public async Task GrantConflict_On_SiteA_DoesNotInvalidate_SiteB_Consent()
+    {
+        var context = new AiTestContext();
+        AiConnectionView view = await context.CreateApiKeyConnectionAsync();
+        await context.GrantConsentAsync(view.Id, AiTestContext.SiteA);
+        AiConsentView siteB = await context.GrantConsentAsync(view.Id, AiTestContext.SiteB);
+
+        await Assert.ThrowsAsync<AiConnectionConcurrencyException>(
+            () => context.GrantConsentAsync(view.Id, AiTestContext.SiteA));
+
+        Assert.True(await context.Consent.HasValidConsentAsync(view.Id, AiTestContext.SiteB));
+        AiConsentView stillB = Assert.Single(
+            await context.Consent.ListAsync(view.Id, null),
+            c => c.Id == siteB.Id);
+        Assert.True(stillB.Active);
+        Assert.Equal(siteB.Revision, stillB.Revision);
+    }
+
+    [Fact]
     public async Task InstallationWideConsent_CoversEverySite()
     {
         var context = new AiTestContext();

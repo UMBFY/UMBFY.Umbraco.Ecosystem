@@ -38,7 +38,9 @@ public interface IBusinessDiscoveryService
         int take,
         IUser user,
         CancellationToken cancellationToken = default,
-        Guid? siteRootKey = null);
+        Guid? siteRootKey = null,
+        string? culture = null,
+        bool? cultureScoped = null);
 
     Task<BusinessDiscoveryProposalView?> GetProposalAsync(
         Guid profileId,

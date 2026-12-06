@@ -98,11 +98,14 @@ public sealed class ContentStudioBusinessDiscoveryController : ManagementApiCont
         Guid profileId,
         [FromQuery] string? state = null,
         [FromQuery] Guid? siteRootKey = null,
+        [FromQuery] string? culture = null,
+        [FromQuery] bool? cultureScoped = null,
         [FromQuery] int skip = 0,
         [FromQuery] int take = 20,
         CancellationToken cancellationToken = default) =>
         Execute(async user =>
-            Ok(await _discovery.ListProposalsAsync(profileId, state, skip, take, user, cancellationToken, siteRootKey)
+            Ok(await _discovery.ListProposalsAsync(
+                    profileId, state, skip, take, user, cancellationToken, siteRootKey, culture, cultureScoped)
                 .ConfigureAwait(false)));
 
     [HttpGet("{profileId:guid}/discovery/proposals/{id:guid}")]

@@ -246,7 +246,9 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
         int take,
         IUser user,
         CancellationToken cancellationToken = default,
-        Guid? siteRootKey = null)
+        Guid? siteRootKey = null,
+        string? culture = null,
+        bool? cultureScoped = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         if (!await CanReviewAsync(profileId, user, cancellationToken).ConfigureAwait(false))
@@ -275,12 +277,17 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             };
         }
 
+        bool scopedCulture = cultureScoped == true
+            || (cultureScoped is null && culture is not null);
+
         BusinessDiscoveryProposalListResult result = await _discovery.ListByProfileAsync(
                 new BusinessDiscoveryProposalListQuery
                 {
                     ProfileId = profileId,
                     State = string.IsNullOrWhiteSpace(state) ? null : state.Trim(),
                     SiteRootKey = siteRootKey is Guid scoped && scoped != Guid.Empty ? scoped : null,
+                    Culture = culture,
+                    CultureScoped = scopedCulture,
                     Skip = skip,
                     Take = take,
                 },

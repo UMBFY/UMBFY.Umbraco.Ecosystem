@@ -477,54 +477,109 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       return;
     }
 
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
     this._busy = true;
+    this._error = undefined;
+
+    // Immutable mutation identity captured before estimate/confirmation — any later drift invalidates submit.
+    const culture = selected.culture ?? snap.selectedCulture ?? "";
+    const mutationIdentity = {
+      siteRootKey: snap.selectedSiteRootKey,
+      contentKey: selected.key,
+      culture,
+      studioCulture: snap.selectedCulture ?? "",
+      scopeKind: this._plan.scopeKind,
+      operation: this._operation,
+      requestedRoles: selectedItems.map((i) => i.role),
+      providerConnectionId: connection.id,
+      providerId: connection.providerId,
+      modelId: this._modelId || connection.modelId,
+      contentVersionId: this._plan.contentVersionId,
+      schemaFingerprint: this._plan.schemaFingerprint,
+      mappingRevision: this._plan.mappingRevision,
+      includeBusinessContext: this._includeBusinessContext,
+      excludedKnowledgeSourceIds: [...this._excludedKnowledgeSourceIds],
+      brief: this._brief.trim(),
+      studioGeneration: snap.generation,
+    };
+
+    const mutationStillValid = (): boolean => {
+      const liveSnap = this._snapshot;
+      const liveSelected = this._selected;
+      const livePlan = this._plan;
+      const liveConnection = this.#connection();
+      if (!req.isCurrent() || !liveSnap || !liveSelected || !livePlan || !liveConnection) return false;
+      if (liveSnap.generation !== mutationIdentity.studioGeneration) return false;
+      if (liveSnap.selectedSiteRootKey !== mutationIdentity.siteRootKey) return false;
+      if ((liveSnap.selectedCulture ?? "") !== mutationIdentity.studioCulture) return false;
+      if (liveSelected.key !== mutationIdentity.contentKey) return false;
+      if (this._operation !== mutationIdentity.operation) return false;
+      if (livePlan.contentVersionId !== mutationIdentity.contentVersionId) return false;
+      if (livePlan.schemaFingerprint !== mutationIdentity.schemaFingerprint) return false;
+      if (livePlan.mappingRevision !== mutationIdentity.mappingRevision) return false;
+      if (liveConnection.id !== mutationIdentity.providerConnectionId) return false;
+      if ((this._modelId || liveConnection.modelId) !== mutationIdentity.modelId) return false;
+      if (this._includeBusinessContext !== mutationIdentity.includeBusinessContext) return false;
+      return true;
+    };
+
     try {
-      const culture = selected.culture ?? snap.selectedCulture ?? "";
       const requestBase = {
-        siteRootKey: snap.selectedSiteRootKey,
-        contentKey: selected.key,
-        culture: culture || undefined,
-        scopeKind: this._plan.scopeKind,
-        requestedRoles: selectedItems.map((i) => i.role),
-        providerConnectionId: connection.id,
-        providerId: connection.providerId,
-        modelId: this._modelId || connection.modelId,
-        contentVersionId: this._plan.contentVersionId,
-        schemaFingerprint: this._plan.schemaFingerprint,
-        mappingRevision: this._plan.mappingRevision,
-        brief: this._brief.trim() || undefined,
+        siteRootKey: mutationIdentity.siteRootKey,
+        contentKey: mutationIdentity.contentKey,
+        culture: mutationIdentity.culture || undefined,
+        scopeKind: mutationIdentity.scopeKind,
+        requestedRoles: mutationIdentity.requestedRoles,
+        providerConnectionId: mutationIdentity.providerConnectionId,
+        providerId: mutationIdentity.providerId,
+        modelId: mutationIdentity.modelId,
+        contentVersionId: mutationIdentity.contentVersionId,
+        schemaFingerprint: mutationIdentity.schemaFingerprint,
+        mappingRevision: mutationIdentity.mappingRevision,
+        brief: mutationIdentity.brief || undefined,
       };
 
-      if (this._includeBusinessContext) {
-        this._contextPreflight = await postContextPreflight(() => this.#authConfig(), {
-          siteRootKey: snap.selectedSiteRootKey,
-          contentKey: selected.key,
-          culture: culture || undefined,
-          providerConnectionId: connection.id,
-          generationObjective: this._operation,
-          includeBusinessContext: true,
-          requestedRoles: selectedItems.map((i) => i.role),
-          excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
-            ? this._excludedKnowledgeSourceIds
-            : undefined,
-        });
+      if (mutationIdentity.includeBusinessContext) {
+        const preflight = await postContextPreflight(
+          () => this.#authConfig(),
+          {
+            siteRootKey: mutationIdentity.siteRootKey,
+            contentKey: mutationIdentity.contentKey,
+            culture: mutationIdentity.culture || undefined,
+            providerConnectionId: mutationIdentity.providerConnectionId,
+            generationObjective: mutationIdentity.operation,
+            includeBusinessContext: true,
+            requestedRoles: mutationIdentity.requestedRoles,
+            excludedKnowledgeSourceIds: mutationIdentity.excludedKnowledgeSourceIds.length
+              ? mutationIdentity.excludedKnowledgeSourceIds
+              : undefined,
+          },
+          req.signal,
+        );
+        if (!mutationStillValid()) return;
+        this._contextPreflight = preflight;
       }
 
-      const estimate = await estimateGenerationJob(() => this.#authConfig(), {
-        ...requestBase,
-        includeBusinessContext: this._includeBusinessContext,
-        generationObjective: this._operation,
-        excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
-          ? this._excludedKnowledgeSourceIds
-          : undefined,
-      });
+      const estimate = await estimateGenerationJob(
+        () => this.#authConfig(),
+        {
+          ...requestBase,
+          includeBusinessContext: mutationIdentity.includeBusinessContext,
+          generationObjective: mutationIdentity.operation,
+          excludedKnowledgeSourceIds: mutationIdentity.excludedKnowledgeSourceIds.length
+            ? mutationIdentity.excludedKnowledgeSourceIds
+            : undefined,
+        },
+        req.signal,
+      );
+      if (!mutationStillValid()) return;
 
       const modalManager = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
       const categories = [
         this.localize.term("contentStudio_aiPreflightCategoryMapped"),
         this.localize.term("contentStudio_aiPreflightCategoryBrief"),
       ];
-      if (this._includeBusinessContext) {
+      if (mutationIdentity.includeBusinessContext) {
         categories.push(this.localize.term("contentStudio_aiPreflightCategoryBusinessKnowledge"));
       }
 
@@ -535,37 +590,45 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       const modal = modalManager?.open(this, CONTENT_STUDIO_AI_PREFLIGHT_MODAL, {
         data: {
           documentName: selected.name,
-          culture,
+          culture: mutationIdentity.culture,
           propertyLabels: selectedItems.map((i) => `${i.role} (${i.propertyAlias})`),
           connectionHost: connection.endpointHost,
           connectionName: connection.displayName,
-          modelId: this._modelId || connection.modelId,
+          modelId: mutationIdentity.modelId,
           businessProfileName: this._contextPreflight?.businessProfileDisplayName ?? undefined,
-          generationObjective: this._operation,
+          generationObjective: mutationIdentity.operation,
           dataCategories: categories,
           estimatedUsage,
           requiresConfirmation: estimate.requiresConfirmation,
         },
       });
       const result = await modal?.onSubmit().catch(() => undefined);
+      if (!mutationStillValid()) return;
       if (!result?.confirmed) return;
 
-      const job = await submitGenerationJob(() => this.#authConfig(), {
-        ...requestBase,
-        idempotencyKey: createJobIdempotencyKey(),
-        estimatedUsage: estimate.estimatedUsage,
-        confirmationBound: estimate.requiresConfirmation ? estimate.confirmationBound : undefined,
-        includeBusinessContext: this._includeBusinessContext,
-        generationObjective: this._operation,
-        excludedKnowledgeSourceIds: this._excludedKnowledgeSourceIds.length
-          ? this._excludedKnowledgeSourceIds
-          : undefined,
-      });
+      const job = await submitGenerationJob(
+        () => this.#authConfig(),
+        {
+          ...requestBase,
+          idempotencyKey: createJobIdempotencyKey(),
+          estimatedUsage: estimate.estimatedUsage,
+          confirmationBound: estimate.requiresConfirmation ? estimate.confirmationBound : undefined,
+          includeBusinessContext: mutationIdentity.includeBusinessContext,
+          generationObjective: mutationIdentity.operation,
+          excludedKnowledgeSourceIds: mutationIdentity.excludedKnowledgeSourceIds.length
+            ? mutationIdentity.excludedKnowledgeSourceIds
+            : undefined,
+        },
+        req.signal,
+      );
+      if (!mutationStillValid()) return;
       this._job = job;
       await this.#poll(job.id);
     } catch (error) {
+      if (!req.isCurrent()) return;
       this._error = requestErrorKind(error);
     } finally {
+      if (!req.isCurrent()) return;
       this._busy = false;
     }
   }
