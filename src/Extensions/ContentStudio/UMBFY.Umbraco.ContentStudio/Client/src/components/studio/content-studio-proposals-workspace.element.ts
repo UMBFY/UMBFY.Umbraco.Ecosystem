@@ -567,6 +567,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
       <div class="kind-switch" role="tablist" aria-label=${this.localize.term("contentStudio_proposalsTypeFilter")}>
         <uui-button
           role="tab"
+          data-testid="cs-proposals-tab-content"
           look=${this._kind === "content" ? "primary" : "secondary"}
           aria-selected=${this._kind === "content" ? "true" : "false"}
           @click=${() => this.#onKindChange("content")}
@@ -574,6 +575,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
         >
         <uui-button
           role="tab"
+          data-testid="cs-proposals-tab-discovery"
           look=${this._kind === "discovery" ? "primary" : "secondary"}
           aria-selected=${this._kind === "discovery" ? "true" : "false"}
           @click=${() => this.#onKindChange("discovery")}

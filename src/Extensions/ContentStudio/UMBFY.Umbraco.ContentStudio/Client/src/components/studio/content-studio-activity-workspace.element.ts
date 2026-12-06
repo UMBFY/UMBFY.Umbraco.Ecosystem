@@ -10,7 +10,6 @@ import {
 import {
   fetchBusinessProfiles,
   fetchKnowledgeSources,
-  type BusinessProfileView,
   type KnowledgeSourceView,
 } from "../../api/content-studio-business-profiles.api.js";
 import { fetchContentStudioInventoryItem } from "../../api/content-studio-intelligence.api.js";
@@ -64,7 +63,6 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   @state() private _contentNames: Record<string, string> = {};
   @state() private _sources: KnowledgeSourceView[] = [];
   @state() private _discovery: BusinessDiscoveryProposalSummaryView[] = [];
-  @state() private _profile?: BusinessProfileView;
   @state() private _busyId?: string;
 
   #loadKey = "";
@@ -100,7 +98,6 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
     this._contentNames = {};
     this._sources = [];
     this._discovery = [];
-    this._profile = undefined;
     this._error = undefined;
     this._busyId = undefined;
   }
@@ -168,7 +165,6 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
         const profiles = await fetchBusinessProfiles(() => this.#authConfig(), req.signal);
         if (!req.isCurrent()) return;
         const profile = profiles.find((p) => p.assignments?.some((a) => a.siteRootKey === siteRootKey));
-        this._profile = profile;
         if (profile) {
           const [sources, discovery] = await Promise.all([
             fetchKnowledgeSources(profile.id, () => this.#authConfig(), req.signal).catch(

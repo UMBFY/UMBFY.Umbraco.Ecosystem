@@ -486,11 +486,11 @@ export function consentMatchesAuthoritativeRequirements(input: {
   if (!policyVersion) return false;
   if (input.consent.policyVersion !== policyVersion) return false;
 
+  // Fail closed: destination host is required on both sides for authoritative match.
   const expectedHost = input.destinationHost?.trim();
   const consentHost = input.consent.providerDestinationHost?.trim();
-  if (expectedHost && consentHost && expectedHost.toLowerCase() !== consentHost.toLowerCase()) {
-    return false;
-  }
+  if (!expectedHost || !consentHost) return false;
+  if (expectedHost.toLowerCase() !== consentHost.toLowerCase()) return false;
 
   return !consentCategoriesChanged(input.dataCategories, [...input.consent.dataCategories]);
 }

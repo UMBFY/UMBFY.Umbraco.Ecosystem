@@ -554,6 +554,51 @@ describe("ai-connection-wizard helpers", () => {
       }),
     ).toBe(false);
 
+    // Missing expected destination host fails closed.
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        consent: siteA,
+      }),
+    ).toBe(false);
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "   ",
+        consent: siteA,
+      }),
+    ).toBe(false);
+
+    // Missing consent destination host fails closed.
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "api.example",
+        consent: { ...siteA, providerDestinationHost: undefined },
+      }),
+    ).toBe(false);
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "api.example",
+        consent: { ...siteA, providerDestinationHost: "" },
+      }),
+    ).toBe(false);
+
+    // Matching destinations still succeed.
+    expect(
+      consentMatchesAuthoritativeRequirements({
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+        destinationHost: "api.example",
+        consent: siteA,
+      }),
+    ).toBe(true);
+
     // Other websites' consent rows stay untouched by exact-scope lookup.
     expect(
       findExactActiveConsentForScope({

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.3.25
+
+- **M3.10.5 Unified AI Workspace, Proposals and Activity:** Replaces interim Studio destinations with
+  purpose-built AI Workspace (guided content → operation → context → preflight → generate → proposal),
+  unified Proposals (content AI + Business Discovery, separate mutation contracts), and Activity & Usage
+  (generation jobs, discovery/knowledge activity, recorded usage only). Shared Studio website/culture
+  scoping via `DestinationRequestGate`. Consent authoritative match fails closed when destination host
+  is missing. Package **0.3.25**; schema remains **13**.
+
 ### 0.3.24
 
 - **M3.10.4 Simplified AI connections & security setup:** Studio Settings AI Connections dashboard with

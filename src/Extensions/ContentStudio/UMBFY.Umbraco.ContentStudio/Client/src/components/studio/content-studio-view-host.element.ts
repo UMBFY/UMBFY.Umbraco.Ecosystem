@@ -6,8 +6,8 @@ import "./content-studio-content-explorer.element.js";
 import "./content-studio-health-workspace.element.js";
 import "./content-studio-knowledge-workspace.element.js";
 import "./content-studio-settings-workspace.element.js";
+import "./content-studio-ai-workspace.element.js";
 import "./content-studio-activity-workspace.element.js";
-import "./content-studio-interim-destination.element.js";
 import "./content-studio-proposals-workspace.element.js";
 import "../content-studio-business-intelligence.element.js";
 
@@ -92,9 +92,7 @@ export class ContentStudioViewHostElement extends UmbLitElement {
       case "ai-workspace":
         return html`
           <div class="host" data-testid="cs-view-ai-workspace">
-            <umbfy-content-studio-interim-destination
-              mode="ai-workspace"
-            ></umbfy-content-studio-interim-destination>
+            <umbfy-content-studio-ai-workspace></umbfy-content-studio-ai-workspace>
           </div>
         `;
       case "proposals":

@@ -160,6 +160,7 @@ export function resolveContentDisplayName(
   if (names instanceof Map) {
     return names.get(contentKey)?.trim() || contentKey;
   }
-  const resolved = names[contentKey]?.trim();
+  const record = names as Readonly<Record<string, string>>;
+  const resolved = record[contentKey]?.trim();
   return resolved || contentKey;
 }
