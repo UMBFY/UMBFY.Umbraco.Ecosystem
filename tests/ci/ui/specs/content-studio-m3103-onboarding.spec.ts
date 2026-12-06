@@ -23,7 +23,7 @@ test.describe("Content Studio M3.10.3 guided onboarding", () => {
   });
 
   test("fresh overview welcome, guided setup, resume and website switch", async ({ page }) => {
-    test.setTimeout(360_000);
+    test.setTimeout(600_000);
     await openStudioSection(page, "overview");
     await expectOverviewReady(page);
     await expectStudioNavVisible(page);

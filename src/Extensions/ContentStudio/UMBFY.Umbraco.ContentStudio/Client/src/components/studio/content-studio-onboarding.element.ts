@@ -69,9 +69,11 @@ import {
   selectRelevantDocumentTypeKeys,
 } from "./studio-ai-eligibility.js";
 import {
+  captureOnboardingActivationScope,
   captureOnboardingMutationScope,
   evaluateStudioReadiness,
   formatReadinessProgress,
+  isOnboardingActivationScopeCurrent,
   isOnboardingMutationScopeCurrent,
   ONBOARDING_STEP_IDS,
   resolveOnboardingPresentationForSite,
@@ -577,9 +579,22 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
 
   /** Explicit activation only — never automatic when creating/assigning Draft profiles. */
   async #activateAssignedProfile(): Promise<void> {
-    const profile = this._snapshot?.assignedProfile;
-    if (!profile || !this._snapshot?.capabilities.canManageBusinessProfiles || this._busy) return;
+    const snap = this._snapshot;
+    const profile = snap?.assignedProfile;
+    if (!profile || !snap?.capabilities.canManageBusinessProfiles || this._busy) return;
     if (normalizeBusinessProfileStatus(profile.status) !== "Draft") return;
+
+    // Capture intended website/culture/generation/profile/revision BEFORE the confirmation modal.
+    const activation = captureOnboardingActivationScope({
+      selectedSiteRootKey: snap.selectedSiteRootKey,
+      selectedCulture: snap.selectedCulture,
+      generation: this.#generation,
+      profileId: profile.id,
+      expectedRevision: profile.revision,
+      displayName: profile.displayName,
+    });
+    if (!activation) return;
+    const businessDocument = profile.business;
 
     try {
       await umbOpenModal(this, UMB_CONFIRM_MODAL, {
@@ -594,32 +609,34 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
       return;
     }
 
-    const scope = captureOnboardingMutationScope({
-      selectedSiteRootKey: this._snapshot.selectedSiteRootKey,
-      selectedCulture: this._snapshot.selectedCulture,
-      generation: this.#generation,
-    });
-    if (!scope.siteRootKey) return;
-
     this._busy = true;
     try {
       const snapNow = this._snapshot;
       if (
-        !snapNow?.assignedProfile ||
-        !isOnboardingMutationScopeCurrent(scope, {
+        !snapNow ||
+        !isOnboardingActivationScopeCurrent(activation, {
           selectedSiteRootKey: snapNow.selectedSiteRootKey,
+          selectedCulture: snapNow.selectedCulture,
           generation: this.#studio?.getGeneration() ?? this.#generation,
+          assignedProfileId: snapNow.assignedProfile?.id,
+          assignedProfileRevision: snapNow.assignedProfile?.revision,
+          assignedProfileStatus: snapNow.assignedProfile?.status,
+          canManageBusinessProfiles: snapNow.capabilities.canManageBusinessProfiles,
         })
       ) {
+        // Website/culture switched, profile reassigned, revision changed, or rights/lifecycle no longer Draft.
+        this._error = "failed";
         return;
       }
+
+      // Activate only the originally confirmed profile — never a later snapshot's assignment.
       await updateBusinessProfile(
-        snapNow.assignedProfile.id,
+        activation.profileId,
         {
-          displayName: snapNow.assignedProfile.displayName,
+          displayName: activation.displayName || snapNow.assignedProfile!.displayName,
           status: "Active",
-          business: snapNow.assignedProfile.business,
-          expectedRevision: snapNow.assignedProfile.revision,
+          business: businessDocument,
+          expectedRevision: activation.expectedRevision,
         },
         () => this.#authConfig(),
       );

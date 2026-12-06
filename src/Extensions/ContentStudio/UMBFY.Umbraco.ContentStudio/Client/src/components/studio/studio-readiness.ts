@@ -261,39 +261,40 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     });
   }
 
-  // 3. Business profile assignment — Active required (Draft/Archived/missing never Ready).
+  // 3. Business profile assignment — Active required (Draft/Archived/missing/unknown never Ready).
   {
-    const profileStatus = (
-      input.assignedProfileStatus ??
-      input.assignedProfile?.status ??
-      (input.assignedProfile ? "Active" : "missing")
-    )
-      .toString()
-      .trim();
-    const normalized = profileStatus.toLowerCase();
+    const rawStatus = (input.assignedProfileStatus ?? input.assignedProfile?.status ?? "").toString().trim();
+    const normalized = rawStatus.toLowerCase();
+    // Unknown/missing lifecycle status must never default to Active.
+    const effectiveStatus =
+      !input.assignedProfile || normalized === "" || normalized === "missing"
+        ? "missing"
+        : normalized === "active" || normalized === "draft" || normalized === "archived"
+          ? normalized
+          : "unknown";
     let status: StudioReadinessStatus;
     let bodyKey: string;
     if (input.profilesFailed || input.capabilitiesFailed) {
       status = "unavailable";
       bodyKey = bodyFor("business-profile", status);
-    } else if (input.canManageBusinessProfiles === false && (!input.assignedProfile || normalized !== "active")) {
+    } else if (input.canManageBusinessProfiles === false && (!input.assignedProfile || effectiveStatus !== "active")) {
       status = "unauthorized";
       bodyKey = bodyFor("business-profile", status);
-    } else if (!input.assignedProfile || normalized === "missing" || normalized === "") {
+    } else if (effectiveStatus === "missing") {
       status = "incomplete";
       bodyKey = bodyFor("business-profile", status);
-    } else if (normalized === "draft") {
+    } else if (effectiveStatus === "draft") {
       status = "incomplete";
       bodyKey = "contentStudio_ready_business_profile_draft";
-    } else if (normalized === "archived") {
+    } else if (effectiveStatus === "archived") {
       status = "blocked";
       bodyKey = "contentStudio_ready_business_profile_archived";
-    } else if (normalized === "active") {
+    } else if (effectiveStatus === "active") {
       status = "ready";
       bodyKey = bodyFor("business-profile", status);
     } else {
       status = "incomplete";
-      bodyKey = bodyFor("business-profile", status);
+      bodyKey = "contentStudio_ready_business_profile_unknown_status";
     }
     checks.push({
       id: "business-profile",
@@ -487,12 +488,16 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     } else if (input.canManageMappings === false && (input.mappingsConfirmedCount ?? 0) === 0) {
       status = "unauthorized";
       bodyKey = bodyFor("semantic-mappings", status);
-    } else if (input.mappingsEvaluationIncomplete && (input.mappingsConfirmedCount ?? 0) === 0) {
-      status = "optional";
-      bodyKey = "contentStudio_ready_semantic_mappings_incomplete_eval";
+    } else if ((input.mappingsConfirmedCount ?? 0) > 0 && input.mappingsEvaluationIncomplete) {
+      // Partial sample found write-eligible mappings — distinct from a complete evaluation.
+      status = "ready";
+      bodyKey = "contentStudio_ready_semantic_mappings_partial_eval";
     } else if ((input.mappingsConfirmedCount ?? 0) > 0) {
       status = "ready";
       bodyKey = bodyFor("semantic-mappings", status);
+    } else if (input.mappingsEvaluationIncomplete) {
+      status = "optional";
+      bodyKey = "contentStudio_ready_semantic_mappings_incomplete_eval";
     } else {
       status = "optional"; // missing / suggested-only / invalid-only / no relevant types yet
       bodyKey = bodyFor("semantic-mappings", status);
@@ -515,10 +520,7 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
 
   const profileIsActive =
     (input.assignedProfileStatus ?? input.assignedProfile?.status ?? "").toString().trim().toLowerCase() ===
-      "active" ||
-    (!!input.assignedProfile &&
-      !input.assignedProfileStatus &&
-      !input.assignedProfile.status);
+    "active";
 
   const welcomeCandidate =
     !input.selectedSiteRootKey &&
@@ -618,7 +620,7 @@ export function isOnboardingStepId(value: string | undefined): value is Onboardi
  */
 export function resolveOnboardingPresentationForSite(
   siteRootKey: string | undefined,
-  previous?: { step?: OnboardingStepId; skippedStepIds?: string[]; reviewMode?: boolean },
+  _previous?: { step?: OnboardingStepId; skippedStepIds?: string[]; reviewMode?: boolean },
 ): { step: OnboardingStepId; skippedStepIds: string[]; reviewMode: boolean; hasSavedSession: boolean } {
   const session = readOnboardingSession(siteRootKey);
   const hasSavedSession =
@@ -635,7 +637,8 @@ export function resolveOnboardingPresentationForSite(
     };
   }
   return {
-    step: isOnboardingStepId(session.lastStepId) ? session.lastStepId : previous?.step ?? "website-languages",
+    // Invalid/missing lastStepId must not inherit another website's presentation step.
+    step: isOnboardingStepId(session.lastStepId) ? session.lastStepId : "website-languages",
     skippedStepIds: session.skippedStepIds ?? [],
     reviewMode: !!session.reviewMode,
     hasSavedSession: true,
@@ -668,4 +671,66 @@ export function isOnboardingMutationScopeCurrent(
 ): boolean {
   const site = (current.selectedSiteRootKey ?? "").trim();
   return captured.generation === current.generation && captured.siteRootKey === site;
+}
+
+/**
+ * Capture activation intent before the confirmation modal.
+ * Activation must use these values — never a later snapshot's profile.
+ */
+export type OnboardingActivationScope = OnboardingMutationScope & {
+  profileId: string;
+  expectedRevision: number;
+  displayName: string;
+};
+
+export function captureOnboardingActivationScope(input: {
+  selectedSiteRootKey?: string;
+  selectedCulture?: string;
+  generation: number;
+  profileId?: string;
+  expectedRevision?: number;
+  displayName?: string;
+}): OnboardingActivationScope | undefined {
+  const siteRootKey = (input.selectedSiteRootKey ?? "").trim();
+  const profileId = (input.profileId ?? "").trim();
+  const expectedRevision = input.expectedRevision;
+  if (!siteRootKey || !profileId || expectedRevision == null || !Number.isFinite(expectedRevision)) {
+    return undefined;
+  }
+  return {
+    siteRootKey,
+    culture: (input.selectedCulture ?? "").trim(),
+    generation: input.generation,
+    profileId,
+    expectedRevision,
+    displayName: (input.displayName ?? "").trim(),
+  };
+}
+
+/** True when site/culture/generation and the originally confirmed profile identity/revision remain current. */
+export function isOnboardingActivationScopeCurrent(
+  captured: OnboardingActivationScope,
+  current: {
+    selectedSiteRootKey?: string;
+    selectedCulture?: string;
+    generation: number;
+    assignedProfileId?: string;
+    assignedProfileRevision?: number;
+    assignedProfileStatus?: string;
+    canManageBusinessProfiles?: boolean;
+  },
+): boolean {
+  if (
+    !isOnboardingMutationScopeCurrent(captured, {
+      selectedSiteRootKey: current.selectedSiteRootKey,
+      generation: current.generation,
+    })
+  ) {
+    return false;
+  }
+  if ((current.selectedCulture ?? "").trim() !== captured.culture) return false;
+  if (current.canManageBusinessProfiles !== true) return false;
+  if ((current.assignedProfileId ?? "").trim() !== captured.profileId) return false;
+  if (current.assignedProfileRevision !== captured.expectedRevision) return false;
+  return (current.assignedProfileStatus ?? "").trim().toLowerCase() === "draft";
 }

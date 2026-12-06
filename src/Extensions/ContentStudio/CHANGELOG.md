@@ -20,6 +20,10 @@
   website/culture (bounded; not `schema.documentTypes[0]`). Consent covers required operation categories across any
   operational eligible connection. Website switches without saved session reset wizard presentation. Configuration vs
   operational AI readiness remain distinct.
+- **M3.10.3 activation scope safety:** Draft Activate captures website/culture/generation/profile/revision before the
+  confirm modal and refuses stale website switches, reassignment or revision changes. Unknown profile lifecycle status
+  never defaults to Active; partial vs complete mapping evaluation stays distinct; invalid saved steps reset to
+  Website & languages.
 - **PR #418 carry-forward:** Profile-shared knowledge edits preserve original empty site and original culture
   independently; website-shared (empty culture) still keeps empty culture. Scoped inventory filter verified on SQLite.
 - Package **0.3.23**; schema remains **13**.

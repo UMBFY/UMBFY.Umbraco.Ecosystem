@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  captureOnboardingActivationScope,
   captureOnboardingMutationScope,
   evaluateStudioReadiness,
   formatReadinessProgress,
+  isOnboardingActivationScopeCurrent,
   isOnboardingMutationScopeCurrent,
   ONBOARDING_STEP_IDS,
   resolveOnboardingPresentationForSite,
@@ -47,7 +49,8 @@ describe("evaluateStudioReadiness", () => {
       websitesCount: 1,
       selectedSiteRootKey: "site-a",
       culturesCount: 0,
-      assignedProfile: { id: "p1" },
+      assignedProfile: { id: "p1", status: "Active" },
+      assignedProfileStatus: "Active",
       knowledgeSourceCount: 2,
       providersInstalledCount: 1,
       aiConnectionReady: true,
@@ -67,7 +70,8 @@ describe("evaluateStudioReadiness", () => {
       websitesCount: 1,
       selectedSiteRootKey: "site-a",
       culturesCount: 0,
-      assignedProfile: { id: "p1" },
+      assignedProfile: { id: "p1", status: "Active" },
+      assignedProfileStatus: "Active",
       knowledgeSourceCount: 1,
       providersInstalledCount: 1,
       aiConnectionReady: false,
@@ -158,6 +162,54 @@ describe("evaluateStudioReadiness", () => {
     });
     expect(report.checks.find((c) => c.id === "business-profile")?.status).toBe("blocked");
     expect(report.coreComplete).toBe(false);
+  });
+
+  it("does not default unknown or missing profile lifecycle status to Active", () => {
+    const missingStatus = evaluateStudioReadiness({
+      websitesCount: 1,
+      selectedSiteRootKey: "site-a",
+      culturesCount: 0,
+      assignedProfile: { id: "p-unknown" },
+    });
+    expect(missingStatus.checks.find((c) => c.id === "business-profile")?.status).toBe("incomplete");
+    expect(missingStatus.checks.find((c) => c.id === "business-profile")?.bodyKey).toBe(
+      "contentStudio_ready_business_profile_incomplete",
+    );
+    expect(missingStatus.coreComplete).toBe(false);
+    expect(missingStatus.reviewCandidate).toBe(false);
+
+    const weird = evaluateStudioReadiness({
+      websitesCount: 1,
+      selectedSiteRootKey: "site-a",
+      culturesCount: 0,
+      assignedProfile: { id: "p-weird", status: "PendingReview" },
+      assignedProfileStatus: "PendingReview",
+    });
+    expect(weird.checks.find((c) => c.id === "business-profile")?.status).toBe("incomplete");
+    expect(weird.checks.find((c) => c.id === "business-profile")?.bodyKey).toContain("unknown_status");
+    expect(weird.coreComplete).toBe(false);
+  });
+
+  it("distinguishes partial mapping evaluation from complete evaluation", () => {
+    const partial = evaluateStudioReadiness({
+      websitesCount: 1,
+      selectedSiteRootKey: "site-a",
+      culturesCount: 0,
+      mappingsConfirmedCount: 2,
+      mappingsEvaluationIncomplete: true,
+    });
+    expect(partial.checks.find((c) => c.id === "semantic-mappings")?.status).toBe("ready");
+    expect(partial.checks.find((c) => c.id === "semantic-mappings")?.bodyKey).toContain("partial_eval");
+
+    const complete = evaluateStudioReadiness({
+      websitesCount: 1,
+      selectedSiteRootKey: "site-a",
+      culturesCount: 0,
+      mappingsConfirmedCount: 2,
+      mappingsEvaluationIncomplete: false,
+    });
+    expect(complete.checks.find((c) => c.id === "semantic-mappings")?.status).toBe("ready");
+    expect(complete.checks.find((c) => c.id === "semantic-mappings")?.bodyKey).not.toContain("partial_eval");
   });
 
   it("keeps configured-but-not-operational AI distinct from ready", () => {
@@ -302,6 +354,124 @@ describe("onboarding mutation scope", () => {
   });
 });
 
+describe("onboarding activation scope", () => {
+  it("rejects activation after website switch during confirmation", async () => {
+    const captured = captureOnboardingActivationScope({
+      selectedSiteRootKey: "site-a",
+      selectedCulture: "en-US",
+      generation: 2,
+      profileId: "profile-1",
+      expectedRevision: 4,
+      displayName: "Pilot Draft",
+    });
+    expect(captured).toBeDefined();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(
+      isOnboardingActivationScopeCurrent(captured!, {
+        selectedSiteRootKey: "site-b",
+        selectedCulture: "en-US",
+        generation: 3,
+        assignedProfileId: "profile-1",
+        assignedProfileRevision: 4,
+        assignedProfileStatus: "Draft",
+        canManageBusinessProfiles: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects activation after culture switch during confirmation", async () => {
+    const captured = captureOnboardingActivationScope({
+      selectedSiteRootKey: "site-a",
+      selectedCulture: "en-US",
+      generation: 2,
+      profileId: "profile-1",
+      expectedRevision: 4,
+      displayName: "Pilot Draft",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(
+      isOnboardingActivationScopeCurrent(captured!, {
+        selectedSiteRootKey: "site-a",
+        selectedCulture: "en-GB",
+        generation: 2,
+        assignedProfileId: "profile-1",
+        assignedProfileRevision: 4,
+        assignedProfileStatus: "Draft",
+        canManageBusinessProfiles: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects activation after profile reassignment during confirmation", async () => {
+    const captured = captureOnboardingActivationScope({
+      selectedSiteRootKey: "site-a",
+      selectedCulture: "en-US",
+      generation: 2,
+      profileId: "profile-1",
+      expectedRevision: 4,
+      displayName: "Pilot Draft",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(
+      isOnboardingActivationScopeCurrent(captured!, {
+        selectedSiteRootKey: "site-a",
+        selectedCulture: "en-US",
+        generation: 2,
+        assignedProfileId: "profile-2",
+        assignedProfileRevision: 1,
+        assignedProfileStatus: "Draft",
+        canManageBusinessProfiles: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects activation after revision change during confirmation", async () => {
+    const captured = captureOnboardingActivationScope({
+      selectedSiteRootKey: "site-a",
+      selectedCulture: "en-US",
+      generation: 2,
+      profileId: "profile-1",
+      expectedRevision: 4,
+      displayName: "Pilot Draft",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(
+      isOnboardingActivationScopeCurrent(captured!, {
+        selectedSiteRootKey: "site-a",
+        selectedCulture: "en-US",
+        generation: 2,
+        assignedProfileId: "profile-1",
+        assignedProfileRevision: 5,
+        assignedProfileStatus: "Draft",
+        canManageBusinessProfiles: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("allows activation only when scope, Draft status, rights and revision remain unchanged", async () => {
+    const captured = captureOnboardingActivationScope({
+      selectedSiteRootKey: "site-a",
+      selectedCulture: "en-US",
+      generation: 2,
+      profileId: "profile-1",
+      expectedRevision: 4,
+      displayName: "Pilot Draft",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(
+      isOnboardingActivationScopeCurrent(captured!, {
+        selectedSiteRootKey: "site-a",
+        selectedCulture: "en-US",
+        generation: 2,
+        assignedProfileId: "profile-1",
+        assignedProfileRevision: 4,
+        assignedProfileStatus: "Draft",
+        canManageBusinessProfiles: true,
+      }),
+    ).toBe(true);
+  });
+});
+
 describe("shared profile readiness signals", () => {
   it("treats scoped zero knowledge as incomplete even when another website may have sources", () => {
     // Caller must pass filterKnowledgeSourcesForStudioScope counts — never another site's inventory.
@@ -347,5 +517,16 @@ describe("website-specific onboarding resume", () => {
     expect(forSiteA.hasSavedSession).toBe(true);
     expect(forSiteA.step).toBe("summary");
     expect(forSiteA.skippedStepIds).toEqual(["brand-identity"]);
+  });
+
+  it("defaults to website-languages when saved session has no valid step (never inherits another site)", () => {
+    writeOnboardingSession({ dismissedWelcome: true, lastStepId: "not-a-real-step" }, "site-c");
+    const resolved = resolveOnboardingPresentationForSite("site-c", {
+      step: "summary",
+      skippedStepIds: ["brand-identity"],
+      reviewMode: true,
+    });
+    expect(resolved.hasSavedSession).toBe(true);
+    expect(resolved.step).toBe("website-languages");
   });
 });

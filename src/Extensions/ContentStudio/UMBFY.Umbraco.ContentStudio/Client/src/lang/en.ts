@@ -161,6 +161,8 @@ export default {
       "A Draft profile is assigned. Activate it explicitly before setup is complete — Content Studio never activates automatically.",
     ready_business_profile_archived:
       "The assigned profile is Archived. Assign an Active profile instead.",
+    ready_business_profile_unknown_status:
+      "The assigned profile lifecycle status is unknown. Confirm an Active profile before setup is complete.",
     ready_business_profile_unauthorized: "You are not authorized to manage business profiles.",
     ready_business_profile_unavailable: "Business profiles could not be loaded.",
     ready_business_profile_loading: "Loading business profiles…",
@@ -211,6 +213,8 @@ export default {
     ready_consent_unavailable: "Consent records could not be loaded.",
     ready_consent_loading: "Loading consent…",
     ready_semantic_mappings_ready: "Confirmed write-eligible mappings are available for document types used on this website.",
+    ready_semantic_mappings_partial_eval:
+      "Write-eligible mappings were found in a bounded sample — full website evaluation was not completed.",
     ready_semantic_mappings_optional: "Review and confirm semantic mappings when ready (optional).",
     ready_semantic_mappings_incomplete_eval:
       "Mapping evaluation for relevant document types could not be completed safely.",
