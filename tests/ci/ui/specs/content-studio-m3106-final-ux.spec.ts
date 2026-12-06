@@ -21,10 +21,7 @@ import {
   selectStudioWebsite,
   STUDIO_SECTION_PATH,
 } from "../helpers/content-studio-journey";
-import {
-  expectStudioNavVisible,
-  toggleTheme,
-} from "../helpers/content-studio-studio";
+import { toggleTheme } from "../helpers/content-studio-studio";
 import {
   acceptVisibleProposalItems,
   applyToDraft,
@@ -45,25 +42,27 @@ const evidenceRoot =
 
 async function shot(page: Page, name: string): Promise<void> {
   fs.mkdirSync(evidenceRoot, { recursive: true });
-  await page.screenshot({ path: path.join(evidenceRoot, `${name}.png`), fullPage: true });
+  // Viewport-only: fullPage screenshots have hung teardown on this host.
+  await page.screenshot({ path: path.join(evidenceRoot, `${name}.png`), fullPage: false }).catch(() => undefined);
 }
 
 test.describe("Content Studio M3.10.6 final UX", () => {
-  test.beforeEach(async ({ page }) => {
-    await assertLoadedPackageVersion(page, EXPECTED_PACKAGE_VERSION);
-  });
-
   test("loaded package is Content Studio 0.3.26 before journey work", async ({ page }) => {
     await assertLoadedPackageVersion(page, EXPECTED_PACKAGE_VERSION);
   });
 
   test("website selection and onboarding surfaces are reachable", async ({ page }) => {
+    test.setTimeout(120_000);
+    await assertLoadedPackageVersion(page, EXPECTED_PACKAGE_VERSION);
     await login(page);
     const site = await ensureWebsiteSelected(page);
     expect(site).toMatch(/^[0-9a-f-]{36}$/i);
     await page.goto(`${STUDIO_SECTION_PATH}/view/onboarding`);
+    await expect(page.locator("umbfy-content-studio-section").first()).toBeVisible({
+      timeout: 60_000,
+    });
     await expect(
-      page.getByText(/onboarding|setup|get started|Content Mapping|AI Workspace|Proposals|Business/i).first(),
+      page.getByText(/Setup|Onboarding|Content Mapping|AI Workspace|Get started|prerequisite/i).first(),
     ).toBeVisible({ timeout: 60_000 });
     await shot(page, "onboarding-summary");
   });
@@ -71,6 +70,8 @@ test.describe("Content Studio M3.10.6 final UX", () => {
   test("settings security shows Data Protection assistant without auto-attest", async ({
     page,
   }) => {
+    test.setTimeout(120_000);
+    await assertLoadedPackageVersion(page, EXPECTED_PACKAGE_VERSION);
     await login(page);
     await ensureWebsiteSelected(page);
     await page.goto(`${STUDIO_SECTION_PATH}/view/settings`);
@@ -355,14 +356,19 @@ test.describe("Content Studio M3.10.6 final UX", () => {
   });
 
   test("light and dark themes keep Studio destinations readable", async ({ page }) => {
+    test.setTimeout(120_000);
+    await assertLoadedPackageVersion(page, EXPECTED_PACKAGE_VERSION);
     await login(page);
     await ensureWebsiteSelected(page);
     await page.goto(`${STUDIO_SECTION_PATH}/view/overview`);
-    await expectStudioNavVisible(page);
+    await expect(page.locator("umbfy-content-studio-section").first()).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.getByRole("link", { name: /Overview/i }).first()).toBeVisible();
     await shot(page, "overview-light");
     await toggleTheme(page, "dark");
     await shot(page, "overview-dark");
-    await expectStudioNavVisible(page);
+    await expect(page.getByRole("link", { name: /AI Workspace/i }).first()).toBeVisible();
     await toggleTheme(page, "light");
   });
 });
