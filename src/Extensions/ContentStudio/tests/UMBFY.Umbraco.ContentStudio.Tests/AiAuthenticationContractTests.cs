@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using Xunit;
 
@@ -69,5 +70,33 @@ public sealed class AiAuthenticationContractTests
         Assert.Equal(["ApiKeyHeader"], dto.AuthenticationModes);
         Assert.DoesNotContain("OAuthAuthorizationCodePkce", dto.AuthenticationModes);
         Assert.DoesNotContain("ManagedIdentity", dto.AuthenticationModes);
+        // Dual-auth informational option is present but not operational by default.
+        Assert.Contains(dto.AccountAuthorizationOptions, o =>
+            o.Mode == nameof(AiAuthenticationMode.OAuthAuthorizationCodePkce) && !o.Operational);
+    }
+
+    [Fact]
+    public void ProviderDto_AdvertisesOperationalOAuthOnlyWhenPolicyEnabled()
+    {
+        var descriptor = new AiProviderDescriptor(
+            "fake",
+            "Fake",
+            "Test",
+            "1.1",
+            [AiAuthenticationMode.ApiKeyHeader, AiAuthenticationMode.OAuthAuthorizationCodePkce],
+            new AiProviderCapabilities(
+                true, false, AiStructuredOutputMode.Unsupported, false, true, false, false, false, false, true,
+                OAuthAuthorizationCodePkce: true),
+            []);
+
+        var options = new ContentStudioAiOptions
+        {
+            OAuthFoundationEnabled = true,
+            AdvertiseOAuthInSettings = true,
+        };
+        Api.ContentStudioAiProviderDto dto = Api.ContentStudioAiProviderDto.From(descriptor, options);
+        Assert.DoesNotContain("OAuthAuthorizationCodePkce", dto.AuthenticationModes);
+        Assert.Contains(dto.AccountAuthorizationOptions, o =>
+            o.Mode == nameof(AiAuthenticationMode.OAuthAuthorizationCodePkce) && o.Operational);
     }
 }

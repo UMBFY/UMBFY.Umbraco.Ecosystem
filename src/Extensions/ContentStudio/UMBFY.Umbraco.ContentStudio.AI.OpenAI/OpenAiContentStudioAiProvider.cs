@@ -49,7 +49,13 @@ public sealed class OpenAiContentStudioAiProvider :
             OpenAiProviderConstants.DisplayName,
             "Official OpenAI API (Responses + Models). Uses customer-owned API keys via Content Studio connections.",
             ContractVersion,
-            [AiAuthenticationMode.ApiKeyHeader, AiAuthenticationMode.BearerToken],
+            // API key is operational today. OAuthAuthorizationCodePkce is declared for dual-auth discovery but
+            // Settings only advertises it as operational when product policy enables AdvertiseOAuthInSettings.
+            [
+                AiAuthenticationMode.ApiKeyHeader,
+                AiAuthenticationMode.BearerToken,
+                AiAuthenticationMode.OAuthAuthorizationCodePkce,
+            ],
             new AiProviderCapabilities(
                 TextGeneration: true,
                 StructuredOutput: true,
@@ -60,7 +66,9 @@ public sealed class OpenAiContentStudioAiProvider :
                 CostEstimation: false,
                 ImageGeneration: false,
                 VisionAnalysis: false,
-                Cancellation: true),
+                Cancellation: true,
+                OAuthAuthorizationCodePkce: true,
+                UnattendedSubscriptionInference: false),
             [
                 new AiConfigurationFieldDescriptor(
                     OpenAiProviderConstants.ApiKeyFieldId,

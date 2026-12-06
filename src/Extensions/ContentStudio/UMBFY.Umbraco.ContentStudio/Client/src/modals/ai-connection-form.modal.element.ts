@@ -3,55 +3,103 @@ import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
   createAiConnection,
+  discoverAiModels,
+  fetchAiConsentPolicy,
+  grantAiConsent,
   replaceAiCredential,
+  testAiConnection,
   updateAiConnection,
+  type AiConnectionTestResult,
+  type AiConnectionView,
   type AiConnectionWriteRequest,
+  type AiConsentPolicyView,
+  type AiModelDiscoveryResult,
 } from "../api/content-studio-ai-connections.api.js";
 import type { ContentStudioAiProviderDto } from "../api/content-studio-ai-providers.api.js";
 import {
   requestErrorKind,
   type ContentStudioAuthConfig,
 } from "../api/content-studio-http.js";
+import {
+  captureWizardScope,
+  defaultAuthenticationMode,
+  defaultEndpointForProvider,
+  evaluateConnectionReadiness,
+  INSTALLATION_WIDE_SCOPE,
+  isWizardScopeCurrent,
+  modelLooksStructuredCapable,
+  previousWizardStep,
+  sanitizeProviderMessage,
+  usesSimplifiedCredentialForm,
+  type AiAuthStrategy,
+  type AiConnectionWizardScope,
+  type AiConnectionWizardStepId,
+} from "../components/studio/ai-connection-wizard.js";
 import type {
   AiConnectionFormModalData,
   AiConnectionFormModalValue,
 } from "./ai-connection-form.modal.token.js";
-
-const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
 
 @customElement("umbfy-content-studio-ai-connection-form-modal")
 export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseElement<
   AiConnectionFormModalData,
   AiConnectionFormModalValue
 > {
+  @state() private _step: AiConnectionWizardStepId = "provider";
   @state() private _providerId = "";
+  @state() private _authStrategy: AiAuthStrategy = "api-key";
   @state() private _displayName = "";
   @state() private _endpointBaseUrl = "";
   @state() private _modelId = "";
   @state() private _authenticationMode = "ApiKeyHeader";
   @state() private _secret = "";
   @state() private _replaceSecret = false;
+  @state() private _showAdvanced = false;
   @state() private _fieldValues: Record<string, string> = {};
-  @state() private _saving = false;
+  @state() private _siteScopeKey = INSTALLATION_WIDE_SCOPE;
+  @state() private _busy = false;
   @state() private _error?: string;
+  @state() private _connection?: AiConnectionView;
+  @state() private _testResult?: AiConnectionTestResult;
+  @state() private _models?: AiModelDiscoveryResult;
+  @state() private _consentPolicy?: AiConsentPolicyView;
+  @state() private _consentCategories: string[] = [];
+  @state() private _consentAck = false;
+  @state() private _consentSaved = false;
+  @state() private _capturedScope?: AiConnectionWizardScope;
+
+  #verifyAbort?: AbortController;
 
   override connectedCallback(): void {
     super.connectedCallback();
     const connection = this.data?.connection;
     if (connection) {
+      this._connection = connection;
       this._providerId = connection.providerId;
       this._displayName = connection.displayName;
       this._endpointBaseUrl = connection.endpointBaseUrl;
       this._modelId = connection.modelId;
       this._authenticationMode = connection.authenticationMode;
       this._fieldValues = { ...connection.settings };
+      this._siteScopeKey = connection.siteScopeKey || INSTALLATION_WIDE_SCOPE;
+      this._step = "credentials";
+      this._authStrategy = "api-key";
     } else {
       const first = this.data?.providers[0];
       if (first) {
         this._providerId = first.providerId;
         this.#applyProviderDefaults(first);
       }
+      const selected = (this.data?.selectedSiteRootKey ?? "").trim();
+      this._siteScopeKey = selected || INSTALLATION_WIDE_SCOPE;
     }
+  }
+
+  override disconnectedCallback(): void {
+    this.#verifyAbort?.abort();
+    // Never leave secrets in element state after close.
+    this._secret = "";
+    super.disconnectedCallback();
   }
 
   #provider(): ContentStudioAiProviderDto | undefined {
@@ -59,13 +107,15 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   }
 
   #applyProviderDefaults(provider: ContentStudioAiProviderDto): void {
-    const modes = provider.authenticationModes.filter((m) => m !== "None");
-    this._authenticationMode = modes[0] ?? "None";
+    this._authenticationMode = defaultAuthenticationMode(provider.providerId, provider.authenticationModes);
+    this._endpointBaseUrl = defaultEndpointForProvider(provider.providerId, this._endpointBaseUrl);
     const fields: Record<string, string> = {};
     for (const field of provider.configurationFields) {
+      if (field.kind === "Password") continue; // secrets only via write-only _secret
       fields[field.fieldId] = this._fieldValues[field.fieldId] ?? "";
     }
     this._fieldValues = fields;
+    this._authStrategy = "api-key";
   }
 
   async #authConfig(): Promise<ContentStudioAuthConfig> {
@@ -79,218 +129,779 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   }
 
   #needsSecret(): boolean {
-    return this._authenticationMode === "ApiKeyHeader" || this._authenticationMode === "BearerToken";
+    return this._authStrategy === "api-key" &&
+      (this._authenticationMode === "ApiKeyHeader" || this._authenticationMode === "BearerToken");
   }
 
-  async #save(): Promise<void> {
-    if (this._saving) return;
-    this._saving = true;
+  #simplified(): boolean {
+    return usesSimplifiedCredentialForm(this._providerId);
+  }
+
+  #accountOptions() {
+    return this.#provider()?.accountAuthorizationOptions ?? [];
+  }
+
+  #errorMessage(error: unknown): string {
+    const kind = requestErrorKind(error);
+    if (kind === "forbidden") return this.localize.term("contentStudio_aiConnectionsForbidden");
+    if (kind === "unauthorized") return this.localize.term("contentStudio_statusUnauthorized");
+    return this.localize.term("contentStudio_statusFailed");
+  }
+
+  #currentGeneration(): number {
+    return this.data?.generation ?? 0;
+  }
+
+  #captureCurrentScope(): AiConnectionWizardScope | undefined {
+    return captureWizardScope({
+      siteRootKey: this._siteScopeKey,
+      generation: this.#currentGeneration(),
+    });
+  }
+
+  #scopeStillCurrent(captured?: AiConnectionWizardScope): boolean {
+    if (!captured) return true;
+    return isWizardScopeCurrent(captured, {
+      siteRootKey: this._siteScopeKey,
+      generation: this.#currentGeneration(),
+    });
+  }
+
+  async #goNext(): Promise<void> {
     this._error = undefined;
+    if (this._authStrategy === "oauth-account") {
+      const option = this.#accountOptions().find((o) => o.mode === "OAuthAuthorizationCodePkce");
+      if (!option?.operational) {
+        this._error = this.localize.term("contentStudio_aiOAuthNotAvailable");
+        return;
+      }
+    }
+
+    if (this._step === "provider") {
+      this._step = "credentials";
+      return;
+    }
+
+    if (this._step === "credentials") {
+      if (!(await this.#ensureConnectionSaved())) return;
+      this._step = "verify";
+      return;
+    }
+
+    if (this._step === "verify") {
+      if (!this._modelId.trim()) {
+        this._error = this.localize.term("contentStudio_aiWizardModelRequired");
+        return;
+      }
+      if (!(await this.#persistModelSelection())) return;
+      this._capturedScope = this.#captureCurrentScope();
+      this._step = "scope";
+      return;
+    }
+
+    if (this._step === "scope") {
+      if (!(await this.#persistScope())) return;
+      await this.#loadConsentPolicy();
+      this._step = "consent";
+      return;
+    }
+
+    if (this._step === "consent") {
+      if (!(await this.#saveConsent())) return;
+      this._step = "review";
+      return;
+    }
+
+    if (this._step === "review") {
+      this.value = { saved: true, connectionId: this._connection?.id };
+      this.modalContext?.submit();
+    }
+  }
+
+  #goBack(): void {
+    this._error = undefined;
+    const prev = previousWizardStep(this._step);
+    if (prev) this._step = prev;
+  }
+
+  async #ensureConnectionSaved(): Promise<boolean> {
+    if (!this._displayName.trim()) {
+      this._error = this.localize.term("contentStudio_aiWizardNameRequired");
+      return false;
+    }
+    if (this.#needsSecret() && !this._connection && !this._secret.trim()) {
+      this._error = this.localize.term("contentStudio_aiConnectionSecretRequired");
+      return false;
+    }
+    if (this.#needsSecret() && !this.data?.keyRingAllowed && (!this._connection || this._replaceSecret)) {
+      this._error = this.localize.term("contentStudio_aiKeyRingBlocked");
+      return false;
+    }
+
+    this._busy = true;
     try {
       const settings: Record<string, string> = {};
       for (const [key, value] of Object.entries(this._fieldValues)) {
         if (value.trim()) settings[key] = value.trim();
       }
 
-      if (this.data?.mode === "create") {
-        if (this.#needsSecret() && !this._secret.trim()) {
-          this._error = this.localize.term("contentStudio_aiConnectionSecretRequired");
-          return;
-        }
-        if (this.#needsSecret() && !this.data.keyRingAllowed) {
-          this._error = this.localize.term("contentStudio_aiKeyRingBlocked");
-          return;
-        }
+      if (!this._connection) {
         const body: AiConnectionWriteRequest = {
           providerId: this._providerId,
           displayName: this._displayName.trim(),
-          endpointBaseUrl: this._endpointBaseUrl.trim(),
+          endpointBaseUrl: (this._endpointBaseUrl || defaultEndpointForProvider(this._providerId)).trim(),
           modelId: this._modelId.trim(),
           authenticationMode: this._authenticationMode,
           settings,
-          siteScopeKey: EMPTY_GUID,
+          siteScopeKey: this._siteScopeKey,
           enabled: true,
           secret: this.#needsSecret() ? this._secret : undefined,
         };
-        await createAiConnection(() => this.#authConfig(), body);
-      } else if (this.data?.connection) {
-        const connection = this.data.connection;
-        const updated = await updateAiConnection(() => this.#authConfig(), connection.id, {
+        this._connection = await createAiConnection(() => this.#authConfig(), body);
+        this._secret = ""; // clear after write
+      } else if (this.data?.mode === "edit") {
+        const updated = await updateAiConnection(() => this.#authConfig(), this._connection.id, {
           displayName: this._displayName.trim(),
           endpointBaseUrl: this._endpointBaseUrl.trim(),
           modelId: this._modelId.trim(),
           authenticationMode: this._authenticationMode,
           settings,
-          siteScopeKey: connection.siteScopeKey,
-          enabled: connection.enabled,
-          expectedRevision: connection.revision,
+          siteScopeKey: this._connection.siteScopeKey,
+          enabled: this._connection.enabled,
+          expectedRevision: this._connection.revision,
         });
-
+        this._connection = updated;
         if (this._replaceSecret && this.#needsSecret()) {
           if (!this._secret.trim()) {
             this._error = this.localize.term("contentStudio_aiConnectionSecretRequired");
-            return;
+            return false;
           }
-          if (!this.data.keyRingAllowed) {
-            this._error = this.localize.term("contentStudio_aiKeyRingBlocked");
-            return;
-          }
-          await replaceAiCredential(() => this.#authConfig(), connection.id, {
+          this._connection = await replaceAiCredential(() => this.#authConfig(), this._connection.id, {
             secret: this._secret,
-            expectedRevision: updated.revision,
+            expectedRevision: this._connection.revision,
           });
+          this._secret = "";
+          this._replaceSecret = false;
         }
       }
-
-      this.value = { saved: true };
-      this.modalContext?.submit();
+      return true;
     } catch (error) {
-      const kind = requestErrorKind(error);
-      this._error =
-        kind === "forbidden"
-          ? this.localize.term("contentStudio_aiConnectionsForbidden")
-          : this.localize.term("contentStudio_statusFailed");
+      this._error = this.#errorMessage(error);
+      return false;
     } finally {
-      this._saving = false;
+      this._busy = false;
     }
   }
 
+  async #runVerify(): Promise<void> {
+    if (!this._connection || this._busy) return;
+    this.#verifyAbort?.abort();
+    this.#verifyAbort = new AbortController();
+    const signal = this.#verifyAbort.signal;
+    const connectionId = this._connection.id;
+    this._busy = true;
+    this._error = undefined;
+    this._testResult = undefined;
+    this._models = undefined;
+    try {
+      this._testResult = await testAiConnection(() => this.#authConfig(), connectionId, signal);
+      if (signal.aborted || this._connection?.id !== connectionId) return;
+      if (this._testResult.healthy && this.#provider()?.capabilities.modelListing) {
+        this._models = await discoverAiModels(() => this.#authConfig(), connectionId, signal);
+        if (signal.aborted || this._connection?.id !== connectionId) return;
+        if (!this._modelId && this._models.models[0]) {
+          this._modelId = this._models.models[0].modelId;
+        }
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      this._error = this.#errorMessage(error);
+    } finally {
+      if (!signal.aborted) this._busy = false;
+    }
+  }
+
+  async #persistModelSelection(): Promise<boolean> {
+    if (!this._connection) return false;
+    this._busy = true;
+    try {
+      this._connection = await updateAiConnection(() => this.#authConfig(), this._connection.id, {
+        displayName: this._displayName.trim(),
+        endpointBaseUrl: this._connection.endpointBaseUrl,
+        modelId: this._modelId.trim(),
+        authenticationMode: this._connection.authenticationMode,
+        settings: this._connection.settings,
+        siteScopeKey: this._connection.siteScopeKey,
+        enabled: this._connection.enabled,
+        expectedRevision: this._connection.revision,
+      });
+      return true;
+    } catch (error) {
+      this._error = this.#errorMessage(error);
+      return false;
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  async #persistScope(): Promise<boolean> {
+    if (!this._connection) return false;
+    const captured = this._capturedScope ?? this.#captureCurrentScope();
+    if (!this.#scopeStillCurrent(captured)) {
+      this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+      return false;
+    }
+    this._busy = true;
+    try {
+      this._connection = await updateAiConnection(() => this.#authConfig(), this._connection.id, {
+        displayName: this._displayName.trim(),
+        endpointBaseUrl: this._connection.endpointBaseUrl,
+        modelId: this._connection.modelId,
+        authenticationMode: this._connection.authenticationMode,
+        settings: this._connection.settings,
+        siteScopeKey: this._siteScopeKey,
+        enabled: this._connection.enabled,
+        expectedRevision: this._connection.revision,
+      });
+      this._capturedScope = this.#captureCurrentScope();
+      return true;
+    } catch (error) {
+      this._error = this.#errorMessage(error);
+      return false;
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  async #loadConsentPolicy(): Promise<void> {
+    try {
+      this._consentPolicy = await fetchAiConsentPolicy(() => this.#authConfig());
+      if (!this._consentCategories.length && this._consentPolicy.dataCategories.length) {
+        this._consentCategories = this._consentPolicy.dataCategories.map((c) => c.id);
+      }
+    } catch (error) {
+      this._error = this.#errorMessage(error);
+    }
+  }
+
+  async #saveConsent(): Promise<boolean> {
+    if (!this._connection) return false;
+    if (!this._consentAck || !this._consentCategories.length) {
+      this._error = this.localize.term("contentStudio_aiConsentIncomplete");
+      return false;
+    }
+    const captured = this._capturedScope;
+    if (!this.#scopeStillCurrent(captured)) {
+      this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+      return false;
+    }
+    this._busy = true;
+    try {
+      await grantAiConsent(() => this.#authConfig(), {
+        connectionId: this._connection.id,
+        siteRootKey: this._siteScopeKey,
+        dataCategories: this._consentCategories,
+        policyVersion: this._consentPolicy?.policyVersion,
+        acknowledged: true,
+      });
+      this._consentSaved = true;
+      return true;
+    } catch (error) {
+      this._error = this.#errorMessage(error);
+      return false;
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  #readiness() {
+    return evaluateConnectionReadiness({
+      connectionSaved: !!this._connection,
+      credentialState: this._connection?.credentialState,
+      testHealthy: this._testResult?.healthy,
+      modelsDiscovered: (this._models?.models.length ?? 0) > 0,
+      modelId: this._modelId || this._connection?.modelId,
+      consentActive: this._consentSaved,
+      enabled: this._connection?.enabled,
+      status: this._connection?.status,
+      keyRingAllowed: this.data?.keyRingAllowed,
+      providerInstalled: this._connection?.providerInstalled ?? true,
+    });
+  }
+
   override render() {
-    const provider = this.#provider();
     const editing = this.data?.mode === "edit";
+    const headline = editing
+      ? this.localize.term("contentStudio_aiConnectionEdit")
+      : this.localize.term("contentStudio_aiWizardTitle");
     return html`
-      <umb-body-layout headline=${editing
-        ? this.localize.term("contentStudio_aiConnectionEdit")
-        : this.localize.term("contentStudio_aiConnectionAdd")}>
-        <div slot="header"></div>
-        <div class="form">
+      <umb-body-layout headline=${headline} data-testid="cs-ai-connection-wizard">
+        <div class="wizard">
+          ${this.#renderStepper()}
           ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
           ${!this.data?.keyRingAllowed && this.#needsSecret()
             ? html`<p class="warn" role="status">${this.localize.term("contentStudio_aiKeyRingBlocked")}</p>`
             : nothing}
-
-          ${editing
-            ? html`<label>
-                  <span>${this.localize.term("contentStudio_aiConnectionProvider")}</span>
-                  <strong>${provider?.displayName ?? this._providerId}</strong>
-                </label>`
-            : html`<label>
-                  <span>${this.localize.term("contentStudio_aiConnectionProvider")}</span>
-                  <select
-                    .value=${this._providerId}
-                    @change=${(e: Event) => {
-                      const value = (e.target as HTMLSelectElement).value;
-                      this._providerId = value;
-                      const next = this.data?.providers.find((p) => p.providerId === value);
-                      if (next) this.#applyProviderDefaults(next);
-                    }}>
-                    ${this.data?.providers.map(
-                      (p) => html`<option value=${p.providerId}>${p.displayName}</option>`,
-                    )}
-                  </select>
-                </label>`}
-
-          <label>
-            <span>${this.localize.term("contentStudio_aiConnectionName")}</span>
-            <uui-input
-              .value=${this._displayName}
-              @input=${(e: Event) => (this._displayName = (e.target as HTMLInputElement).value)}
-              required></uui-input>
-          </label>
-
-          <label>
-            <span>${this.localize.term("contentStudio_aiConnectionEndpoint")}</span>
-            <uui-input
-              .value=${this._endpointBaseUrl}
-              @input=${(e: Event) => (this._endpointBaseUrl = (e.target as HTMLInputElement).value)}
-              placeholder="https://api.example.com/v1"
-              required></uui-input>
-          </label>
-
-          <label>
-            <span>${this.localize.term("contentStudio_aiConnectionAuthMode")}</span>
-            <select
-              .value=${this._authenticationMode}
-              @change=${(e: Event) =>
-                (this._authenticationMode = (e.target as HTMLSelectElement).value)}>
-              ${(provider?.authenticationModes ?? ["ApiKeyHeader"]).map(
-                (mode) => html`<option value=${mode}>${mode}</option>`,
-              )}
-            </select>
-          </label>
-
-          <label>
-            <span>${this.localize.term("contentStudio_aiConnectionModel")}</span>
-            <uui-input
-              .value=${this._modelId}
-              @input=${(e: Event) => (this._modelId = (e.target as HTMLInputElement).value)}></uui-input>
-          </label>
-
-          ${provider?.configurationFields.map(
-            (field) => html`<label>
-              <span>${field.label}${field.required ? " *" : ""}</span>
-              <uui-input
-                .value=${this._fieldValues[field.fieldId] ?? ""}
-                .placeholder=${field.placeholder ?? ""}
-                @input=${(e: Event) => {
-                  this._fieldValues = {
-                    ...this._fieldValues,
-                    [field.fieldId]: (e.target as HTMLInputElement).value,
-                  };
-                }}></uui-input>
-              ${field.helpText ? html`<span class="meta">${field.helpText}</span>` : nothing}
-            </label>`,
-          )}
-
-          ${this.#needsSecret()
-            ? html`
-                ${editing
-                  ? html`<label class="check">
-                      <uui-checkbox
-                        .checked=${this._replaceSecret}
-                        @change=${(e: Event) =>
-                          (this._replaceSecret = (e.target as HTMLInputElement).checked)}>
-                        ${this.localize.term("contentStudio_aiConnectionReplaceSecret")}
-                      </uui-checkbox>
-                    </label>`
-                  : nothing}
-                ${!editing || this._replaceSecret
-                  ? html`<label>
-                      <span>${this.localize.term("contentStudio_aiConnectionSecret")}</span>
-                      <uui-input
-                        type="password"
-                        autocomplete="new-password"
-                        .value=${this._secret}
-                        @input=${(e: Event) => (this._secret = (e.target as HTMLInputElement).value)}
-                        placeholder=${this.localize.term("contentStudio_aiConnectionSecretPlaceholder")}></uui-input>
-                      <span class="meta">${this.localize.term("contentStudio_aiConnectionSecretHelp")}</span>
-                    </label>`
-                  : nothing}
-              `
-            : nothing}
+          ${this.#renderStep()}
         </div>
-
         <div slot="actions">
           <uui-button look="secondary" @click=${() => this.modalContext?.reject()}
             >${this.localize.term("contentStudio_aiConnectionCancel")}</uui-button
           >
-          <uui-button look="primary" color="positive" .state=${this._saving ? "waiting" : undefined} @click=${() => void this.#save()}
-            >${this.localize.term("contentStudio_aiConnectionSave")}</uui-button
+          ${previousWizardStep(this._step)
+            ? html`<uui-button look="secondary" .disabled=${this._busy} @click=${() => this.#goBack()}
+                >${this.localize.term("contentStudio_aiWizardBack")}</uui-button
+              >`
+            : nothing}
+          <uui-button
+            look="primary"
+            color="positive"
+            data-testid="cs-ai-wizard-next"
+            .state=${this._busy ? "waiting" : undefined}
+            @click=${() => void this.#goNext()}
+            >${this._step === "review"
+              ? this.localize.term("contentStudio_aiWizardDone")
+              : this.localize.term("contentStudio_aiWizardNext")}</uui-button
           >
         </div>
       </umb-body-layout>
     `;
   }
 
+  #renderStepper() {
+    const labels: Record<AiConnectionWizardStepId, string> = {
+      provider: this.localize.term("contentStudio_aiWizardStepProvider"),
+      credentials: this.localize.term("contentStudio_aiWizardStepCredentials"),
+      verify: this.localize.term("contentStudio_aiWizardStepVerify"),
+      scope: this.localize.term("contentStudio_aiWizardStepScope"),
+      consent: this.localize.term("contentStudio_aiWizardStepConsent"),
+      review: this.localize.term("contentStudio_aiWizardStepReview"),
+    };
+    return html`<ol class="steps" aria-label=${this.localize.term("contentStudio_aiWizardTitle")}>
+      ${(Object.keys(labels) as AiConnectionWizardStepId[]).map((id, index) => {
+        const active = id === this._step;
+        return html`<li class=${active ? "active" : ""}>
+          <span class="num">${index + 1}</span>
+          <span>${labels[id]}</span>
+        </li>`;
+      })}
+    </ol>`;
+  }
+
+  #renderStep() {
+    switch (this._step) {
+      case "provider":
+        return this.#renderProviderStep();
+      case "credentials":
+        return this.#renderCredentialsStep();
+      case "verify":
+        return this.#renderVerifyStep();
+      case "scope":
+        return this.#renderScopeStep();
+      case "consent":
+        return this.#renderConsentStep();
+      case "review":
+        return this.#renderReviewStep();
+      default:
+        return nothing;
+    }
+  }
+
+  #renderProviderStep() {
+    const providers = this.data?.providers ?? [];
+    if (!providers.length) {
+      return html`<div class="empty" role="status">
+        <p>${this.localize.term("contentStudio_aiProvidersEmpty")}</p>
+        <p class="meta">${this.localize.term("contentStudio_aiProvidersInstallHint")}</p>
+      </div>`;
+    }
+    return html`
+      <section data-testid="cs-ai-wizard-provider">
+        <h3>${this.localize.term("contentStudio_aiWizardStepProvider")}</h3>
+        <p class="meta">${this.localize.term("contentStudio_aiWizardProviderHelp")}</p>
+        <div class="choices">
+          ${providers.map(
+            (p) => html`<label class="choice ${this._providerId === p.providerId ? "selected" : ""}">
+              <input
+                type="radio"
+                name="provider"
+                .checked=${this._providerId === p.providerId}
+                @change=${() => {
+                  this._providerId = p.providerId;
+                  this.#applyProviderDefaults(p);
+                }}
+              />
+              <span>
+                <strong>${p.displayName}</strong>
+                <span class="meta">${p.description}</span>
+              </span>
+            </label>`,
+          )}
+        </div>
+        ${this.#renderAuthStrategies()}
+      </section>
+    `;
+  }
+
+  #renderAuthStrategies() {
+    const account = this.#accountOptions();
+    return html`
+      <h4>${this.localize.term("contentStudio_aiWizardAuthStrategy")}</h4>
+      <div class="choices">
+        <label class="choice ${this._authStrategy === "api-key" ? "selected" : ""}">
+          <input
+            type="radio"
+            name="authStrategy"
+            .checked=${this._authStrategy === "api-key"}
+            @change=${() => (this._authStrategy = "api-key")}
+          />
+          <span>
+            <strong>${this.localize.term("contentStudio_aiWizardAuthApiKey")}</strong>
+            <span class="meta">${this.localize.term("contentStudio_aiWizardAuthApiKeyHelp")}</span>
+          </span>
+        </label>
+        ${account.map(
+          (opt) => html`<label class="choice ${this._authStrategy === "oauth-account" ? "selected" : ""} ${opt.operational ? "" : "disabled"}">
+            <input
+              type="radio"
+              name="authStrategy"
+              .checked=${this._authStrategy === "oauth-account"}
+              .disabled=${!opt.operational}
+              @change=${() => {
+                if (opt.operational) this._authStrategy = "oauth-account";
+              }}
+            />
+            <span>
+              <strong>${opt.displayName}</strong>
+              <span class="badge">${opt.statusLabel}</span>
+              <span class="meta">${opt.explanation}</span>
+            </span>
+          </label>`,
+        )}
+      </div>
+    `;
+  }
+
+  #renderCredentialsStep() {
+    const provider = this.#provider();
+    const simplified = this.#simplified();
+    const advancedFields = (provider?.configurationFields ?? []).filter((f) => f.kind !== "Password");
+    return html`
+      <section data-testid="cs-ai-wizard-credentials">
+        <h3>${this.localize.term("contentStudio_aiWizardStepCredentials")}</h3>
+        <label>
+          <span>${this.localize.term("contentStudio_aiConnectionName")}</span>
+          <uui-input
+            data-testid="cs-ai-wizard-name"
+            .value=${this._displayName}
+            @input=${(e: Event) => (this._displayName = (e.target as HTMLInputElement).value)}
+            required></uui-input>
+        </label>
+
+        ${!simplified
+          ? html`
+              <label>
+                <span>${this.localize.term("contentStudio_aiConnectionEndpoint")}</span>
+                <uui-input
+                  .value=${this._endpointBaseUrl}
+                  @input=${(e: Event) => (this._endpointBaseUrl = (e.target as HTMLInputElement).value)}
+                  required></uui-input>
+              </label>
+              <label>
+                <span>${this.localize.term("contentStudio_aiConnectionAuthMode")}</span>
+                <select
+                  .value=${this._authenticationMode}
+                  @change=${(e: Event) =>
+                    (this._authenticationMode = (e.target as HTMLSelectElement).value)}>
+                  ${(provider?.authenticationModes ?? ["ApiKeyHeader"]).map(
+                    (mode) => html`<option value=${mode}>${mode}</option>`,
+                  )}
+                </select>
+              </label>
+            `
+          : html`<p class="meta">${this.localize.term("contentStudio_aiWizardOpenAiEndpointFixed")}</p>`}
+
+        ${this.data?.mode === "edit"
+          ? html`<label class="check">
+              <uui-checkbox
+                .checked=${this._replaceSecret}
+                @change=${(e: Event) =>
+                  (this._replaceSecret = (e.target as HTMLInputElement).checked)}>
+                ${this.localize.term("contentStudio_aiConnectionReplaceSecret")}
+              </uui-checkbox>
+            </label>`
+          : nothing}
+
+        ${this.#needsSecret() && (this.data?.mode !== "edit" || this._replaceSecret)
+          ? html`<label>
+              <span>${this.localize.term("contentStudio_aiConnectionSecret")}</span>
+              <uui-input
+                data-testid="cs-ai-wizard-secret"
+                type="password"
+                autocomplete="new-password"
+                .value=${this._secret}
+                @input=${(e: Event) => (this._secret = (e.target as HTMLInputElement).value)}
+                placeholder=${this.localize.term("contentStudio_aiConnectionSecretPlaceholder")}></uui-input>
+              <span class="meta">${this.localize.term("contentStudio_aiConnectionSecretHelp")}</span>
+            </label>`
+          : this.data?.mode === "edit"
+            ? html`<p class="meta">${this.localize.term("contentStudio_aiWizardCredentialPreserved")}</p>`
+            : nothing}
+
+        ${advancedFields.length
+          ? html`
+              <uui-button look="secondary" @click=${() => (this._showAdvanced = !this._showAdvanced)}
+                >${this._showAdvanced
+                  ? this.localize.term("contentStudio_aiWizardHideAdvanced")
+                  : this.localize.term("contentStudio_aiWizardShowAdvanced")}</uui-button
+              >
+              ${this._showAdvanced
+                ? advancedFields.map(
+                    (field) => html`<label>
+                      <span>${field.label}${field.required ? " *" : ""}</span>
+                      <uui-input
+                        .value=${this._fieldValues[field.fieldId] ?? ""}
+                        .placeholder=${field.placeholder ?? ""}
+                        @input=${(e: Event) => {
+                          this._fieldValues = {
+                            ...this._fieldValues,
+                            [field.fieldId]: (e.target as HTMLInputElement).value,
+                          };
+                        }}></uui-input>
+                      ${field.helpText ? html`<span class="meta">${field.helpText}</span>` : nothing}
+                    </label>`,
+                  )
+                : nothing}
+            `
+          : nothing}
+      </section>
+    `;
+  }
+
+  #renderVerifyStep() {
+    const models = this._models?.models ?? [];
+    return html`
+      <section data-testid="cs-ai-wizard-verify">
+        <h3>${this.localize.term("contentStudio_aiWizardStepVerify")}</h3>
+        <p class="meta">${this.localize.term("contentStudio_aiWizardVerifyHelp")}</p>
+        <uui-button
+          look="primary"
+          data-testid="cs-ai-wizard-run-verify"
+          .state=${this._busy ? "waiting" : undefined}
+          @click=${() => void this.#runVerify()}
+          >${this.localize.term("contentStudio_aiConnectionTest")}</uui-button
+        >
+        ${this._testResult
+          ? html`<p class=${this._testResult.healthy ? "ok" : "warn"} role="status">
+              ${sanitizeProviderMessage(this._testResult.message) ||
+              (this._testResult.healthy
+                ? this.localize.term("contentStudio_aiConnectionTestOk")
+                : this.localize.term("contentStudio_aiConnectionTestFailed"))}
+              ${this._testResult.testedUtc
+                ? html`<span class="meta"> · ${this._testResult.testedUtc}</span>`
+                : nothing}
+            </p>`
+          : nothing}
+        ${models.length
+          ? html`
+              <p class="meta">${this.localize.term("contentStudio_aiWizardModelDiscoveryNote")}</p>
+              <label>
+                <span>${this.localize.term("contentStudio_aiConnectionModel")}</span>
+                <select
+                  data-testid="cs-ai-wizard-model"
+                  .value=${this._modelId}
+                  @change=${(e: Event) => (this._modelId = (e.target as HTMLSelectElement).value)}>
+                  ${models.map(
+                    (m) => html`<option value=${m.modelId}>
+                      ${m.displayName}${modelLooksStructuredCapable(m.capabilityTags)
+                        ? ""
+                        : ` (${this.localize.term("contentStudio_aiWizardModelLimited")})`}
+                    </option>`,
+                  )}
+                </select>
+              </label>
+            `
+          : this._testResult?.healthy
+            ? html`<label>
+                <span>${this.localize.term("contentStudio_aiConnectionModel")}</span>
+                <uui-input
+                  .value=${this._modelId}
+                  @input=${(e: Event) => (this._modelId = (e.target as HTMLInputElement).value)}></uui-input>
+                <span class="meta">${this.localize.term("contentStudio_aiWizardManualModelHelp")}</span>
+              </label>`
+            : nothing}
+      </section>
+    `;
+  }
+
+  #renderScopeStep() {
+    const websites = this.data?.websites ?? [];
+    const allowWide = this.data?.allowInstallationWide !== false;
+    return html`
+      <section data-testid="cs-ai-wizard-scope">
+        <h3>${this.localize.term("contentStudio_aiWizardStepScope")}</h3>
+        <p class="meta">${this.localize.term("contentStudio_aiWizardScopeHelp")}</p>
+        <label>
+          <span>${this.localize.term("contentStudio_aiWizardWebsiteScope")}</span>
+          <select
+            data-testid="cs-ai-wizard-scope-select"
+            .value=${this._siteScopeKey}
+            @change=${(e: Event) => {
+              this._siteScopeKey = (e.target as HTMLSelectElement).value;
+              this._capturedScope = this.#captureCurrentScope();
+            }}>
+            ${allowWide
+              ? html`<option value=${INSTALLATION_WIDE_SCOPE}>
+                  ${this.localize.term("contentStudio_aiWizardScopeInstallation")}
+                </option>`
+              : nothing}
+            ${websites.map(
+              (w) => html`<option value=${w.key}>${w.name || w.key}</option>`,
+            )}
+          </select>
+        </label>
+      </section>
+    `;
+  }
+
+  #renderConsentStep() {
+    const policy = this._consentPolicy;
+    return html`
+      <section data-testid="cs-ai-wizard-consent">
+        <h3>${this.localize.term("contentStudio_aiWizardStepConsent")}</h3>
+        ${!policy
+          ? html`<uui-loader></uui-loader>`
+          : html`
+              <h4>${policy.title}</h4>
+              ${policy.paragraphs.map((p) => html`<p>${p}</p>`)}
+              <p class="meta">${this.localize.term("contentStudio_aiConsentDestination", this._connection?.endpointHost ?? "")}</p>
+              <p class="meta">${this.localize.term("contentStudio_aiWizardConsentCharges")}</p>
+              <fieldset>
+                <legend>${this.localize.term("contentStudio_aiConsentCategories")}</legend>
+                ${policy.dataCategories.map(
+                  (cat) => html`<label class="check">
+                    <uui-checkbox
+                      .checked=${this._consentCategories.includes(cat.id)}
+                      @change=${(e: Event) => {
+                        const checked = (e.target as HTMLInputElement).checked;
+                        this._consentCategories = checked
+                          ? [...new Set([...this._consentCategories, cat.id])]
+                          : this._consentCategories.filter((id) => id !== cat.id);
+                      }}
+                      >${cat.label}</uui-checkbox
+                    >
+                  </label>`,
+                )}
+              </fieldset>
+              ${policy.neverSent?.length
+                ? html`<p class="meta">${this.localize.term("contentStudio_aiConsentNeverSent")} ${policy.neverSent.join(", ")}</p>`
+                : nothing}
+              <label class="check">
+                <uui-checkbox
+                  data-testid="cs-ai-wizard-consent-ack"
+                  .checked=${this._consentAck}
+                  @change=${(e: Event) => (this._consentAck = (e.target as HTMLInputElement).checked)}
+                  >${policy.acknowledgement}</uui-checkbox
+                >
+              </label>
+            `}
+      </section>
+    `;
+  }
+
+  #renderReviewStep() {
+    const ready = this.#readiness();
+    const rows: Array<[string, boolean]> = [
+      [this.localize.term("contentStudio_aiWizardReadyConfig"), ready.configurationSaved],
+      [this.localize.term("contentStudio_aiWizardReadyCredentials"), ready.credentialsConfigured],
+      [this.localize.term("contentStudio_aiWizardReadyVerified"), ready.authenticationVerified],
+      [this.localize.term("contentStudio_aiWizardReadyModels"), ready.modelDiscoverySucceeded],
+      [this.localize.term("contentStudio_aiWizardReadyModelSelected"), ready.modelSelected],
+      [this.localize.term("contentStudio_aiWizardReadyConsent"), ready.consentRecorded],
+      [this.localize.term("contentStudio_aiWizardReadyOperational"), ready.operationallyAvailable],
+    ];
+    return html`
+      <section data-testid="cs-ai-wizard-review">
+        <h3>${this.localize.term("contentStudio_aiWizardStepReview")}</h3>
+        <ul class="readiness">
+          ${rows.map(
+            ([label, ok]) => html`<li class=${ok ? "ok" : "warn"}>
+              <strong>${ok ? "✓" : "•"}</strong> ${label}
+            </li>`,
+          )}
+        </ul>
+        ${ready.operationallyAvailable
+          ? html`<p class="ok">${this.localize.term("contentStudio_aiWizardReadyYes")}</p>`
+          : html`<p class="warn">${this.localize.term("contentStudio_aiWizardReadyNo")}</p>`}
+      </section>
+    `;
+  }
+
   static override styles = css`
-    .form {
+    .wizard {
       display: grid;
       gap: var(--uui-size-space-4);
       padding: var(--uui-size-space-5);
     }
+    .steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-3);
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .steps li {
+      display: flex;
+      gap: var(--uui-size-space-2);
+      align-items: center;
+      color: var(--uui-color-text-alt);
+      font-size: var(--uui-font-size-small);
+    }
+    .steps li.active {
+      color: var(--uui-color-text);
+      font-weight: 600;
+    }
+    .num {
+      display: inline-flex;
+      width: 1.4rem;
+      height: 1.4rem;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      border: 1px solid var(--uui-color-border);
+    }
+    section {
+      display: grid;
+      gap: var(--uui-size-space-3);
+    }
     label {
       display: grid;
       gap: var(--uui-size-space-1);
+    }
+    .choices {
+      display: grid;
+      gap: var(--uui-size-space-3);
+    }
+    .choice {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: var(--uui-size-space-3);
+      padding: var(--uui-size-space-3);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+    }
+    .choice.selected {
+      border-color: var(--uui-color-focus);
+    }
+    .choice.disabled {
+      opacity: 0.75;
+    }
+    .badge {
+      display: inline-block;
+      margin-left: var(--uui-size-space-2);
+      font-size: var(--uui-font-size-small);
+      color: var(--uui-color-text-alt);
     }
     .check {
       display: block;
@@ -299,9 +910,19 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       color: var(--uui-color-text-alt);
       font-size: var(--uui-font-size-small);
     }
+    .readiness {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: var(--uui-size-space-2);
+    }
     .error,
     .warn {
       color: var(--uui-color-danger);
+    }
+    .ok {
+      color: var(--uui-color-positive);
     }
   `;
 }
