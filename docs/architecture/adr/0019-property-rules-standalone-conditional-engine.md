@@ -48,29 +48,72 @@ package's dependency range stays `[17.0.0,19.0.0)` per ADR-0003):
 | --- | --- | --- |
 | Hide a property | `propertyViewGuard.addRule({ permitted: false, propertyType, variantId, datasetVariantId })` | `UmbVariantPropertyGuardManager` |
 | Make read-only / disabled | `propertyWriteGuard.addRule(...)` | same |
-| Observe a source value | `propertyValueByAlias(alias, variantId)` | `UmbElementPropertyDataOwner` |
+| Observe a source value | the owner's `values` observable; `propertyValueByAlias(alias, variantId)` for a single property | `UmbElementPropertyDataOwner` |
 | Conditional required message | `validation.messages.addMessage(type, path, body, key)` / `removeMessageByKey` | `UmbValidationMessagesManager` |
 | Hook code into a workspace | `type: 'workspaceContext'` manifest + `Umb.Condition.WorkspaceAlias` | `ManifestWorkspaceContext` |
+| Property value JSON path | `UmbDataPathPropertyValueQuery({ alias, culture, segment })` | `@umbraco-cms/backoffice/validation` |
 
-The guard managers are **deny-based**: the fallback is permitted, and a rule with
-`permitted: false` denies. So "hide" adds a rule and "show" removes it. The engine
-therefore *cannot* reveal a property that Umbraco itself hides (permissions,
-read-only variants) — correct behaviour, and recorded as a documented limitation.
+**We only ever deny, and we only ever remove our own denials.** Reading
+`UmbVariantPropertyGuardManager.#resolvePermission` settles the semantics: a matching
+rule with `permitted: false` wins outright, otherwise a matching `permitted: true`
+wins, otherwise the manager's own fallback decides. The fallback is *not* fixed —
+`UmbContentDetailWorkspaceBase` and `UmbBlockElementManager` call
+`fallbackToPermitted()`, but Umbraco's own document property-value user-permission
+workspace context calls `fallbackToNotPermitted()` and then permits individual
+properties.
 
-### D3. One runtime abstraction for documents and blocks: `UmbElementPropertyDataOwner`
+So:
 
-The decisive finding. `UmbElementPropertyDataOwner` is implemented by **both**
-`UmbContentWorkspaceContext` (documents, media, members) and
-`UmbBlockElementManager` (Block List, Block Grid, nested blocks, block settings).
-Both expose their own `propertyViewGuard`, `propertyWriteGuard`,
-`propertyValueByAlias` and `structure`.
+- "Hide" adds a rule with `permitted: false`.
+- "Show" **removes our own rule** and never adds `permitted: true`. A permit would
+  override a `fallbackToNotPermitted()` set by another extension, which would hand an
+  editor a property their user permissions deny. This is a security constraint, not a
+  stylistic one.
+- Nothing calls `clearRules()`: the managers are shared with Umbraco core and with any
+  other package, so our rules carry a `umbfyPropertyRules:` unique and are added and
+  removed one at a time.
 
-The runtime controller is written once against that interface. Per-block-instance
-isolation is then a property of the platform rather than of our bookkeeping: each
-block instance owns a separate `UmbBlockElementManager`, so two Journey Cards on the
-same page cannot share conditional state. Culture isolation comes from the
-`variantId` / `datasetVariantId` on each guard rule and from the JSON-path of each
-validation message.
+It follows that the engine *cannot* reveal a property Umbraco itself hides — correct
+behaviour, and recorded as a documented limitation.
+
+Rule matching compares `variantId` and `datasetVariantId` **by culture only**; segment
+is ignored by the guard manager. A rule with no `propertyType` matches every property,
+so we always set it.
+
+### D3. One runtime abstraction for documents and blocks
+
+`UmbElementPropertyDataOwner` is implemented by **both** `UmbContentWorkspaceContext`
+(documents, media, members) and `UmbBlockElementManager` (Block List, Block Grid,
+nested blocks, block settings). It gives us `structure`, `values`,
+`propertyValueByAlias` and `getPropertyValue` from one shape.
+
+One correction to an earlier reading, recorded because the difference matters:
+`propertyViewGuard` and `propertyWriteGuard` are **not** declared on
+`UmbElementPropertyDataOwner`. That interface declares only `readOnlyGuard`. Each of
+the two concrete types declares its own `propertyViewGuard` / `propertyWriteGuard`
+pair — `UmbContentWorkspaceContext` adds them to the interface it extends, and
+`UmbBlockElementManager` declares them as fields. Both pairs are
+`UmbVariantPropertyGuardManager`, so a small local interface (`PropertyRuleDataOwner`)
+unifies them structurally, and the runtime controller is still written once. But we
+depend on two concrete declarations, not on one published interface, which is the
+narrower and more accurate statement of the risk in D-Risks below.
+
+Per-block-instance isolation is a property of the platform rather than of our
+bookkeeping. Umbraco instantiates `workspaceContext` extensions once per workspace;
+`workspace.element.ts` does so for the document workspace and the block editing modal,
+and `inline-list-block`, `block-grid-block-inline` and `inline-single-block` each do so
+explicitly against their own host. So two Journey Cards on one page get two runtimes
+over two `UmbBlockElementManager` instances and cannot share conditional state.
+
+Culture isolation comes from the `variantId` / `datasetVariantId` on each guard rule
+and from the JSON path of each validation message.
+
+**Verified platform limitation.** An inline-edited block inside a Rich Text Editor
+(`block-rte-entry-inline.element.ts`) establishes no block workspace context and runs
+no `workspaceContext` extensions, so rules are not applied there. Umbraco's own
+document property-value user permissions have the same gap. Opening the block in its
+editing modal does apply the rules, and the server enforces every conditional
+requirement on publish regardless (D7).
 
 ### D4. Structured rule data, never executable expressions
 

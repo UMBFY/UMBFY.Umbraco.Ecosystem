@@ -4,8 +4,9 @@
  * `umbraco-package.json` points at.
  */
 
+import { manifests as languageManifests } from "./lang/manifests.js";
 import { manifests as runtimeManifests } from "./runtime/manifests.js";
 
-export const manifests: Array<UmbExtensionManifest> = [...runtimeManifests];
+export const manifests: Array<UmbExtensionManifest> = [...languageManifests, ...runtimeManifests];
 
 export default manifests;

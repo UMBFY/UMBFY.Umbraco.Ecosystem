@@ -20,6 +20,7 @@
  */
 
 import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
+import { UmbLocalizationController } from "@umbraco-cms/backoffice/localization-api";
 import { UmbDataPathPropertyValueQuery } from "@umbraco-cms/backoffice/validation";
 import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
 import type { Observable } from "@umbraco-cms/backoffice/external/rxjs";
@@ -35,7 +36,7 @@ import {
 import { getRulesForContentType } from "../api/rule-repository.js";
 import type { UmbfyApiConfigurationProvider } from "../api/http.js";
 import { normalizeValue } from "../evaluation/normalize.js";
-import { observedProperties, resolveRules, type PropertyValueLookup } from "../evaluation/resolve.js";
+import { relevantProperties, resolveRules, type PropertyValueLookup } from "../evaluation/resolve.js";
 import type { PropertyReference, PropertyRule, ResolvedPropertyState } from "../evaluation/types.js";
 
 /** One property value row, as an owner's `values` observable emits them. */
@@ -83,6 +84,13 @@ export interface PropertyRuleOwnerContext {
   /** Supplies the Management API configuration. */
   readonly configuration: UmbfyApiConfigurationProvider;
 
+  /**
+   * Loads the rules for a set of content type keys. Defaults to the Management API
+   * repository; injectable so the runtime's guard and validation behaviour can be tested
+   * without a server, and so a future caller can supply an already-loaded set.
+   */
+  readonly loadRules?: (contentTypeKeys: readonly string[]) => Promise<readonly PropertyRule[]>;
+
   /** A label for diagnostics. Never carries a content value. */
   readonly scopeLabel: string;
 }
@@ -119,12 +127,37 @@ export class UmbfyPropertyRuleOwnerRuntime extends UmbControllerBase {
   #appliedGuardUniques = new Set<string>();
   #appliedMessageKeys = new Set<string>();
 
-  /** Last observed values of the properties any rule reads, for incremental re-evaluation. */
+  /**
+   * Last seen values of the properties that can change the outcome: every condition source
+   * and every conditionally-required target. Used to skip re-evaluation entirely when an
+   * unrelated property changed.
+   */
   #observedSnapshot = new Map<string, unknown>();
+
+  #markReady!: () => void;
+
+  /**
+   * Localizes a message before it is handed to the validation controller. Umbraco does not
+   * reliably localize a message body — its own hint manager does not render the body at all
+   * — so an untranslated key would reach the editor verbatim. Resolving it here also means
+   * an administrator's own message is passed through unchanged, because `string()` only
+   * substitutes a value that starts with `#`.
+   */
+  #localize: UmbLocalizationController;
+
+  /**
+   * Resolves once the first rule load has been applied. The editor does not wait on this —
+   * properties stay as Umbraco configured them until the rules arrive — but a test can.
+   */
+  readonly ready: Promise<void>;
 
   constructor(host: UmbControllerHost, context: PropertyRuleOwnerContext) {
     super(host);
     this.#context = context;
+    this.#localize = new UmbLocalizationController(this);
+    this.ready = new Promise<void>((resolve) => {
+      this.#markReady = resolve;
+    });
 
     this.observe(
       context.owner.structure.contentTypeUniques,
@@ -192,21 +225,29 @@ export class UmbfyPropertyRuleOwnerRuntime extends UmbControllerBase {
 
     this.#contentTypeKeys = [...uniques];
 
-    const sets = await Promise.all(
-      this.#contentTypeKeys.map((key) =>
-        getRulesForContentType(this.#context.configuration, key, {
-          onError: (error) => this.#reportLoadFailure(error),
-        }),
-      ),
-    );
+    const load =
+      this.#context.loadRules
+      ?? (async (keys: readonly string[]) => {
+        const sets = await Promise.all(
+          keys.map((key) =>
+            getRulesForContentType(this.#context.configuration, key, {
+              onError: (error) => this.#reportLoadFailure(error),
+            }),
+          ),
+        );
+        return sets.flat();
+      });
+
+    const rules = await load(this.#contentTypeKeys);
 
     // A later emission may have superseded this load while it was in flight.
     if (!sameKeys(this.#contentTypeKeys, uniques)) {
       return;
     }
 
-    this.#rules = sets.flat();
+    this.#rules = rules;
     this.#reevaluate({ force: true });
+    this.#markReady();
   }
 
   #reportLoadFailure(error: unknown): void {
@@ -231,8 +272,8 @@ export class UmbfyPropertyRuleOwnerRuntime extends UmbControllerBase {
       return;
     }
 
-    const observed = observedProperties(this.#rules);
-    const snapshot = this.#snapshotObserved(observed);
+    const relevant = relevantProperties(this.#rules);
+    const snapshot = this.#snapshotObserved(relevant);
 
     if (options.force !== true && sameSnapshot(this.#observedSnapshot, snapshot)) {
       return;
@@ -357,12 +398,11 @@ export class UmbfyPropertyRuleOwnerRuntime extends UmbControllerBase {
       segment: meta.variesBySegment ? propertyVariantId.segment : null,
     })}].value`;
 
-    controller.messages.addMessage(
-      UMBFY_PROPERTY_RULES_VALIDATION_TYPE,
-      path,
+    const body = this.#localize.string(
       state.validationMessage ?? "#umbfyPropertyRules_conditionalRequired",
-      key,
     );
+
+    controller.messages.addMessage(UMBFY_PROPERTY_RULES_VALIDATION_TYPE, path, body, key);
     keepMessages.add(key);
   }
 

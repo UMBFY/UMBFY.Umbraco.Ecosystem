@@ -248,6 +248,35 @@ function apply(
   return next;
 }
 
+/**
+ * The property keys whose values can change what the runtime should apply: every condition
+ * source, plus every target that a rule can make conditionally required.
+ *
+ * A target has to be included even though no condition reads it, because whether its
+ * requirement is *met* depends on its own value. Watching only the sources would leave a
+ * "please select a link" message on screen after the editor selected a link.
+ */
+export function relevantProperties(rules: readonly PropertyRule[]): Set<string> {
+  const relevant = observedProperties(rules);
+
+  for (const rule of rules) {
+    if (!rule.enabled) {
+      continue;
+    }
+
+    for (const target of rule.targets) {
+      if (
+        (target.onMatch.validation ?? "noChange") === "required"
+        || (target.onMismatch.validation ?? "noChange") === "required"
+      ) {
+        relevant.add(target.property.propertyKey);
+      }
+    }
+  }
+
+  return relevant;
+}
+
 /** The set of property keys any of these rules observes, for incremental re-evaluation. */
 export function observedProperties(rules: readonly PropertyRule[]): Set<string> {
   const observed = new Set<string>();

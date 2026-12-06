@@ -47,6 +47,7 @@
     <ProjectReference Include="..\..\Extensions\ContentGuard\UMBFY.Umbraco.ContentGuard\UMBFY.Umbraco.ContentGuard.csproj" />
     <ProjectReference Include="..\..\Extensions\EnvironmentManager\UMBFY.Umbraco.EnvironmentManager\UMBFY.Umbraco.EnvironmentManager.csproj" />
     <ProjectReference Include="..\..\Extensions\StarterKit\UMBFY.Umbraco.StarterKit\UMBFY.Umbraco.StarterKit.csproj" />
+    <ProjectReference Include="..\..\Extensions\PropertyRules\UMBFY.Umbraco.PropertyRules\UMBFY.Umbraco.PropertyRules.csproj" />
   </ItemGroup>
 
   <ItemGroup>
