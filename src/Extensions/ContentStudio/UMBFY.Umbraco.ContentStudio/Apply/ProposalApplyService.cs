@@ -775,9 +775,11 @@ public sealed class ProposalApplyService : IProposalApplyService
         SemanticEffectiveMappingsResponse effective = await _mappings
             .GetEffectiveAsync(content.ContentTypeKey, proposal.SiteRootKey, NullIfEmpty(proposal.Culture), cancellationToken)
             .ConfigureAwait(false);
-        return effective.Mappings.Count == 0
-            ? 0
-            : effective.Mappings.Max(m => m.Revision);
+        return EffectiveMappingFingerprint.ComputeRevision(
+            content.ContentTypeKey,
+            proposal.SiteRootKey,
+            NullIfEmpty(proposal.Culture),
+            effective.Mappings);
     }
 
     internal static string NormalizeIdempotencyKey(string? key, Guid proposalId, int revision)

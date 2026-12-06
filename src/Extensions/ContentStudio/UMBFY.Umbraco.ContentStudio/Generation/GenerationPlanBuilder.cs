@@ -71,7 +71,12 @@ public sealed class GenerationPlanBuilder : IGenerationPlanBuilder
         SemanticEffectiveMappingsResponse effective = await _mappings
             .GetEffectiveAsync(type.Key, siteRootKey, culture, cancellationToken)
             .ConfigureAwait(false);
-        int liveMappingRevision = effective.Mappings.Count == 0 ? 0 : effective.Mappings.Max(m => m.Revision);
+        // Effective set fingerprint (not Max(revision)) so independent lower-revision edits drift the fence.
+        int liveMappingRevision = EffectiveMappingFingerprint.ComputeRevision(
+            type.Key,
+            siteRootKey,
+            culture,
+            effective.Mappings);
         // Preserve unused parameters for API compatibility (expected fences validated by callers).
         _ = schemaFingerprint;
         _ = mappingRevision;

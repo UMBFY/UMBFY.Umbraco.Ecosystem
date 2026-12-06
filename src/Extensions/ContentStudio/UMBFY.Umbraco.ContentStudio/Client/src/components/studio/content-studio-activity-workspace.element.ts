@@ -304,7 +304,8 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
     } catch (error) {
       if (!req.isCurrent()) return;
       this._cancelError = requestErrorKind(error);
-      this._busyId = undefined;
+    } finally {
+      if (this._busyId === job.id) this._busyId = undefined;
     }
   }
 

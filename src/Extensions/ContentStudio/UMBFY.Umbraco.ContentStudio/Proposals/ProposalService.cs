@@ -517,9 +517,11 @@ public sealed class ProposalService : IProposalService
         SemanticEffectiveMappingsResponse effective = await _mappings
             .GetEffectiveAsync(content.ContentTypeKey, proposal.SiteRootKey, NullIfEmpty(proposal.Culture), cancellationToken)
             .ConfigureAwait(false);
-        return effective.Mappings.Count == 0
-            ? 0
-            : effective.Mappings.Max(m => m.Revision);
+        return EffectiveMappingFingerprint.ComputeRevision(
+            content.ContentTypeKey,
+            proposal.SiteRootKey,
+            NullIfEmpty(proposal.Culture),
+            effective.Mappings);
     }
 
     private async Task<bool> CanViewAsync(IUser user, ProposalDto proposal, CancellationToken cancellationToken) =>

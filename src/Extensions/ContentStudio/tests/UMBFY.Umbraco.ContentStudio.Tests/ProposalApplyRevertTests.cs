@@ -555,7 +555,7 @@ public sealed class ProposalApplyRevertTests
                 PromptTemplateVersion = GenerationPromptTemplates.Version,
                 ContentVersionId = "v1",
                 SchemaFingerprint = "fp-1",
-                MappingRevision = 1,
+                MappingRevision = 0, // replaced with effective fingerprint below
                 IdempotencyKey = Guid.NewGuid().ToString("N"),
                 CorrelationId = Guid.NewGuid(),
                 CreatedUtc = DateTime.UtcNow,
@@ -564,6 +564,9 @@ public sealed class ProposalApplyRevertTests
                 ProposalId = proposalId,
                 LeaseOwner = string.Empty,
             };
+            Mappings = new StubMappings(mappingRevision);
+            int effectiveMappingRevision = Mappings.EffectiveRevision(ContentTypeKey, SiteRoot, "en");
+            job.MappingRevision = effectiveMappingRevision;
             Jobs.SeedRunning(job);
 
             AcceptedItem = new ProposalItemDto
@@ -634,7 +637,7 @@ public sealed class ProposalApplyRevertTests
                 Culture = "en",
                 ContentVersionId = "v1",
                 SchemaFingerprint = "fp-1",
-                MappingRevision = 1,
+                MappingRevision = effectiveMappingRevision,
                 PromptTemplateVersion = GenerationPromptTemplates.Version,
                 ProviderId = "fake",
                 ModelId = "fake-model",
@@ -651,7 +654,6 @@ public sealed class ProposalApplyRevertTests
                 AppliedValueRetentionDays = 180,
             });
 
-            Mappings = new StubMappings(mappingRevision);
             Decisions = new ProposalService(
                 Proposals,
                 Jobs,
@@ -824,7 +826,43 @@ public sealed class ProposalApplyRevertTests
 
     private sealed class StubMappings(int revision) : ISemanticMappingService
     {
+        private static readonly Guid StableMappingId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+        private static readonly Guid StablePropertyTypeKey = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+
         public int Revision { get; set; } = revision;
+
+        public IReadOnlyList<SemanticMappingView> BuildMappings(
+            Guid contentTypeKey,
+            Guid siteRootKey,
+            string? culture) =>
+        [
+            new SemanticMappingView
+            {
+                Id = StableMappingId,
+                SiteRootKey = siteRootKey,
+                ScopeKind = "Site",
+                ContentTypeKey = contentTypeKey,
+                ContentTypeAlias = "home",
+                Culture = culture ?? string.Empty,
+                Role = SemanticRole.PageHeading,
+                Disposition = "Mapped",
+                PropertyTypeKey = StablePropertyTypeKey,
+                PropertyAlias = "pageTitle",
+                Source = "Explicit",
+                BindingFingerprint = "bind-1",
+                Status = "Valid",
+                Revision = Revision,
+                Confidence = "explicit",
+                IsWriteEligible = true,
+            },
+        ];
+
+        public int EffectiveRevision(Guid contentTypeKey, Guid siteRootKey, string? culture) =>
+            EffectiveMappingFingerprint.ComputeRevision(
+                contentTypeKey,
+                siteRootKey,
+                culture,
+                BuildMappings(contentTypeKey, siteRootKey, culture));
 
         public Task<SemanticEffectiveMappingsResponse> GetEffectiveAsync(
             Guid contentTypeKey,
@@ -838,27 +876,7 @@ public sealed class ProposalApplyRevertTests
                 ContentTypeAlias = "home",
                 Culture = culture,
                 DriftCount = 0,
-                Mappings =
-                [
-                    new SemanticMappingView
-                    {
-                        Id = Guid.NewGuid(),
-                        SiteRootKey = siteRootKey,
-                        ScopeKind = "Site",
-                        ContentTypeKey = contentTypeKey,
-                        ContentTypeAlias = "home",
-                        Culture = culture ?? string.Empty,
-                        Role = SemanticRole.PageHeading,
-                        Disposition = "Mapped",
-                        PropertyAlias = "pageTitle",
-                        Source = "Explicit",
-                        BindingFingerprint = "bind-1",
-                        Status = "Valid",
-                        Revision = Revision,
-                        Confidence = "explicit",
-                        IsWriteEligible = true,
-                    },
-                ],
+                Mappings = BuildMappings(contentTypeKey, siteRootKey, culture),
             });
 
         public Task<IReadOnlyList<SemanticSuggestionView>> GetSuggestionsAsync(Guid contentTypeKey, CancellationToken cancellationToken = default) =>

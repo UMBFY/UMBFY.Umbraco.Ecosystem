@@ -9,6 +9,7 @@ import {
   applyBusinessDiscoveryDecisions,
   fetchBusinessDiscoveryProposal,
   fetchBusinessDiscoveryProposals,
+  reconcileBusinessDiscoveryApply,
   isBulkAcceptEligibleSuggestion,
   type BusinessDiscoveryProposalSummaryView,
   type BusinessDiscoveryProposalView,
@@ -61,6 +62,18 @@ import {
 
 type ProposalKind = "content" | "discovery";
 
+type DiscoveryMutationIdentity = {
+  siteRootKey: string;
+  studioCulture: string;
+  studioGeneration: number;
+  profileId: string;
+  profileRevision: number;
+  proposalId: string;
+  proposalRevision: number;
+  proposalSiteRootKey: string;
+  proposalCulture: string;
+};
+
 const CONTENT_STATES = [
   "ReadyForReview",
   "PartiallyAccepted",
@@ -93,6 +106,9 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
 
   @state()
   private _busy = false;
+
+  /** Monotonic owner for _busy so superseded discovery mutations cannot clear a newer one. */
+  #busyOwner = 0;
 
   @state()
   private _contentState = "ReadyForReview";
@@ -168,6 +184,8 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
   }
 
   #clearScopeResults(): void {
+    this.#busyOwner += 1;
+    this._busy = false;
     this._error = undefined;
     this._contentPage = undefined;
     this._discoveryPage = undefined;
@@ -177,6 +195,41 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
     this._discoveryApplyResult = undefined;
     this._discoverySources = [];
     this._documentLabels = {};
+  }
+
+  #captureDiscoveryMutationScope(proposal: BusinessDiscoveryProposalView): DiscoveryMutationIdentity | undefined {
+    const snap = this._snapshot;
+    const profile = snap?.assignedProfile;
+    if (!snap?.selectedSiteRootKey || !profile) return undefined;
+    return {
+      siteRootKey: snap.selectedSiteRootKey,
+      studioCulture: snap.selectedCulture ?? "",
+      studioGeneration: snap.generation,
+      profileId: profile.id,
+      profileRevision: profile.revision,
+      proposalId: proposal.id,
+      proposalRevision: proposal.revision,
+      proposalSiteRootKey: proposal.siteRootKey,
+      proposalCulture: proposal.culture ?? "",
+    };
+  }
+
+  #discoveryMutationStillValid(
+    req: { isCurrent: () => boolean },
+    identity: DiscoveryMutationIdentity,
+  ): boolean {
+    const snap = this._snapshot;
+    const profile = snap?.assignedProfile;
+    if (!req.isCurrent() || !snap || !profile) return false;
+    if (snap.generation !== identity.studioGeneration) return false;
+    if (snap.selectedSiteRootKey !== identity.siteRootKey) return false;
+    if ((snap.selectedCulture ?? "") !== identity.studioCulture) return false;
+    if (profile.id !== identity.profileId) return false;
+    if (profile.revision !== identity.profileRevision) return false;
+    const open = this._discoveryProposal;
+    if (!open || open.id !== identity.proposalId) return false;
+    if (open.siteRootKey !== identity.proposalSiteRootKey) return false;
+    return true;
   }
 
   async #authConfig(): Promise<ContentStudioAuthConfig> {
@@ -389,20 +442,39 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
   }
 
   async #openDiscoveryProposal(proposalId: string): Promise<void> {
-    const profile = this._snapshot?.assignedProfile;
-    if (!profile || !this.#canReviewDiscovery()) return;
+    const snap = this._snapshot;
+    const profile = snap?.assignedProfile;
+    if (!profile || !snap?.selectedSiteRootKey || !this.#canReviewDiscovery()) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    const busyToken = ++this.#busyOwner;
+    const siteRootKey = snap.selectedSiteRootKey;
+    const studioGeneration = snap.generation;
+    const profileId = profile.id;
     this._busy = true;
     try {
-      const proposal = await fetchBusinessDiscoveryProposal(profile.id, proposalId, () =>
-        this.#authConfig(),
+      const proposal = await fetchBusinessDiscoveryProposal(
+        profileId,
+        proposalId,
+        () => this.#authConfig(),
+        req.signal,
       );
+      if (!req.isCurrent()) return;
+      if (this._snapshot?.generation !== studioGeneration) return;
+      if (this._snapshot?.selectedSiteRootKey !== siteRootKey) return;
+      if (this._snapshot?.assignedProfile?.id !== profileId) return;
+      // Never surface a proposal that belongs to another website into the current Studio scope.
+      if (proposal.siteRootKey !== siteRootKey) {
+        this._error = "failed";
+        return;
+      }
       this._discoveryProposal = proposal;
       this._discoveryLocalDecisions = {};
       if (proposal.state === "Applied") this._discoveryApplyResult = proposal;
     } catch (e) {
+      if (!req.isCurrent()) return;
       this.#handleDiscoveryError(e);
     } finally {
-      this._busy = false;
+      if (this.#busyOwner === busyToken) this._busy = false;
     }
   }
 
@@ -437,29 +509,38 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
   }
 
   async #saveDiscoveryDecisions(): Promise<void> {
-    const profile = this._snapshot?.assignedProfile;
     const proposal = this._discoveryProposal;
-    if (!profile || !proposal?.canDecide || this._busy) return;
+    if (!proposal?.canDecide || this._busy) return;
+    const identity = this.#captureDiscoveryMutationScope(proposal);
+    if (!identity) return;
     const decisions = Object.entries(this._discoveryLocalDecisions).map(([itemId, d]) => ({
       itemId,
       decision: d.decision,
       editedValue: d.decision === "edit" ? d.editedValue : undefined,
     }));
     if (!decisions.length) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    const busyToken = ++this.#busyOwner;
     this._busy = true;
     try {
-      this._discoveryProposal = await applyBusinessDiscoveryDecisions(
-        profile.id,
-        proposal.id,
-        { expectedRevision: proposal.revision, decisions },
+      if (!this.#discoveryMutationStillValid(req, identity)) return;
+      const updated = await applyBusinessDiscoveryDecisions(
+        identity.profileId,
+        identity.proposalId,
+        { expectedRevision: identity.proposalRevision, decisions },
         () => this.#authConfig(),
+        req.signal,
       );
+      if (!this.#discoveryMutationStillValid(req, identity)) return;
+      if (updated.siteRootKey !== identity.siteRootKey) return;
+      this._discoveryProposal = updated;
       this._discoveryLocalDecisions = {};
       await this.#loadDiscovery();
     } catch (e) {
+      if (!req.isCurrent()) return;
       this.#handleDiscoveryError(e);
     } finally {
-      this._busy = false;
+      if (this.#busyOwner === busyToken) this._busy = false;
     }
   }
 
@@ -476,9 +557,10 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
   }
 
   async #applyDiscoveryAccepted(): Promise<void> {
-    const profile = this._snapshot?.assignedProfile;
     const proposal = this._discoveryProposal;
-    if (!profile || !proposal?.canDecide || this._busy) return;
+    if (!proposal?.canDecide || this._busy) return;
+    const identity = this.#captureDiscoveryMutationScope(proposal);
+    if (!identity) return;
     const ok = await this.#confirm(
       this.localize.term("contentStudio_biDiscoveryApplyTitle"),
       this.localize.term("contentStudio_biDiscoveryApplyBody"),
@@ -486,21 +568,32 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
       "warning",
     );
     if (!ok) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    const busyToken = ++this.#busyOwner;
     this._busy = true;
     try {
+      // Re-validate after confirmation — Studio website/culture/profile must not have drifted.
+      if (!this.#discoveryMutationStillValid(req, identity)) return;
       const applied = await applyAcceptedBusinessDiscovery(
-        profile.id,
-        proposal.id,
-        { expectedRevision: proposal.revision, expectedProfileRevision: profile.revision },
+        identity.profileId,
+        identity.proposalId,
+        {
+          expectedRevision: identity.proposalRevision,
+          expectedProfileRevision: identity.profileRevision,
+        },
         () => this.#authConfig(),
+        req.signal,
       );
+      if (!this.#discoveryMutationStillValid(req, identity)) return;
+      if (applied.siteRootKey !== identity.siteRootKey) return;
       this._discoveryProposal = applied;
       this._discoveryApplyResult = applied;
       await this.#loadDiscovery();
     } catch (e) {
+      if (!req.isCurrent()) return;
       this.#handleDiscoveryError(e);
     } finally {
-      this._busy = false;
+      if (this.#busyOwner === busyToken) this._busy = false;
     }
   }
 
@@ -543,6 +636,39 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
       case "umbfy-bi-discovery-apply":
         void this.#applyDiscoveryAccepted();
         break;
+      case "umbfy-bi-discovery-reconcile":
+        void this.#reconcileDiscoveryApply();
+        break;
+    }
+  }
+
+  async #reconcileDiscoveryApply(): Promise<void> {
+    const proposal = this._discoveryProposal ?? this._discoveryApplyResult;
+    if (!proposal || this._busy) return;
+    const identity = this.#captureDiscoveryMutationScope(proposal);
+    if (!identity) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    const busyToken = ++this.#busyOwner;
+    this._busy = true;
+    try {
+      if (!this.#discoveryMutationStillValid(req, identity)) return;
+      const reconciled = await reconcileBusinessDiscoveryApply(
+        identity.profileId,
+        identity.proposalId,
+        identity.proposalRevision,
+        () => this.#authConfig(),
+        req.signal,
+      );
+      if (!this.#discoveryMutationStillValid(req, identity)) return;
+      if (reconciled.siteRootKey !== identity.siteRootKey) return;
+      this._discoveryProposal = reconciled;
+      this._discoveryApplyResult = reconciled;
+      await this.#loadDiscovery();
+    } catch (e) {
+      if (!req.isCurrent()) return;
+      this.#handleDiscoveryError(e);
+    } finally {
+      if (this.#busyOwner === busyToken) this._busy = false;
     }
   }
 
@@ -757,6 +883,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
         @umbfy-bi-discovery-bulk-accept=${this.#onDiscoveryChildEvent}
         @umbfy-bi-discovery-save-decisions=${this.#onDiscoveryChildEvent}
         @umbfy-bi-discovery-apply=${this.#onDiscoveryChildEvent}
+        @umbfy-bi-discovery-reconcile=${this.#onDiscoveryChildEvent}
       >
         <div class="filters">
           <label>

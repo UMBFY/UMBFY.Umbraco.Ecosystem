@@ -32,6 +32,32 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: path.join(evidenceRoot, `${name}.png`), fullPage: true });
 }
 
+const bearerByPage = new WeakMap<Page, string>();
+
+async function captureBearer(page: Page): Promise<string> {
+  const cached = bearerByPage.get(page);
+  if (cached) return cached;
+
+  let bearer = "";
+  const onRequest = (req: { headers: () => Record<string, string> }) => {
+    const auth = req.headers()["authorization"];
+    if (auth?.startsWith("Bearer ")) bearer = auth.slice(7);
+  };
+  page.on("request", onRequest);
+  // Reload current Studio URL (or overview) so the backoffice emits authorized Management API calls.
+  const current = page.url();
+  if (/\/umbraco\//i.test(current) && !/\/login/i.test(current)) {
+    await page.reload({ waitUntil: "domcontentloaded" });
+  } else {
+    await page.goto(`${STUDIO_SECTION_PATH}/view/overview`);
+  }
+  await page.waitForTimeout(2500);
+  page.off("request", onRequest);
+  expect(bearer, "Management API bearer required for persisted-state assertions").toBeTruthy();
+  bearerByPage.set(page, bearer);
+  return bearer;
+}
+
 async function managementRequest(
   request: APIRequestContext,
   page: Page,
@@ -39,28 +65,18 @@ async function managementRequest(
   apiPath: string,
   body?: unknown,
 ): Promise<{ status: number; json: unknown; text: string }> {
-  const cookies = await page.context().cookies();
-  const tokenCookie = cookies.find((c) => /token|auth|umb/i.test(c.name));
-  const storage = await page.evaluate(async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const auth = (window as any).umbraco?.auth;
-    try {
-      const openApi = auth?.getOpenApiConfiguration?.();
-      const token = await openApi?.token?.();
-      return { base: openApi?.base ?? "", token: token ?? "" };
-    } catch {
-      return { base: "", token: "" };
-    }
-  });
-
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (storage.token) headers.Authorization = `Bearer ${storage.token}`;
-  else if (tokenCookie) headers.Authorization = `Bearer ${tokenCookie.value}`;
+  const token = await captureBearer(page);
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    Authorization: `Bearer ${token}`,
+  };
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   const url = apiPath.startsWith("http")
     ? apiPath
-    : `${storage.base || ""}${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
+    : apiPath.startsWith("/")
+      ? apiPath
+      : `/${apiPath}`;
 
   const response =
     method === "GET"
@@ -82,6 +98,76 @@ async function managementGet(
   apiPath: string,
 ): Promise<{ status: number; json: unknown; text: string }> {
   return managementRequest(request, page, "GET", apiPath);
+}
+
+async function managementPost(
+  request: APIRequestContext,
+  page: Page,
+  apiPath: string,
+  body?: unknown,
+): Promise<{ status: number; json: unknown; text: string }> {
+  return managementRequest(request, page, "POST", apiPath, body);
+}
+
+async function selectSecondaryWebsite(page: Page): Promise<string> {
+  const website = page.locator('[data-testid="cs-studio-website"]').first();
+  await expect(website).toBeVisible({ timeout: 60_000 });
+  const optionCount = await website.locator("option").count();
+  if (optionCount < 2) {
+    throw new Error("Pilot host must expose at least two Studio websites for isolation fixtures");
+  }
+  const secondValue = (await website.locator("option").nth(1).getAttribute("value")) ?? "";
+  expect(secondValue).toMatch(/^[0-9a-f-]{36}$/i);
+  await selectStudioWebsite(page, secondValue);
+  return secondValue;
+}
+
+async function revokeActiveConsentsForSite(
+  request: APIRequestContext,
+  page: Page,
+  siteRootKey: string,
+): Promise<number> {
+  const list = await managementGet(
+    request,
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/ai/consent?siteRootKey=${encodeURIComponent(siteRootKey)}`,
+  );
+  expect(list.status).toBe(200);
+  const consents = (list.json as Array<{ id: string; revision: number; revoked: boolean }>) ?? [];
+  let revoked = 0;
+  for (const c of consents.filter((x) => !x.revoked)) {
+    const result = await managementPost(
+      request,
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/ai/consent/${c.id}/revoke?expectedRevision=${c.revision}`,
+    );
+    expect([200, 409]).toContain(result.status);
+    if (result.status === 200) revoked += 1;
+  }
+  return revoked;
+}
+
+async function readDocumentPublishedState(
+  request: APIRequestContext,
+  page: Page,
+  contentKey: string,
+): Promise<{ published: boolean; variants: Array<{ culture?: string | null; state?: string }> }> {
+  const doc = await managementGet(
+    request,
+    page,
+    `/umbraco/management/api/v1/document/${contentKey}`,
+  );
+  expect(doc.status).toBe(200);
+  const body = doc.json as {
+    variants?: Array<{ culture?: string | null; state?: string; publishDate?: string | null }>;
+  };
+  const variants = body.variants ?? [];
+  const published = variants.some(
+    (v) =>
+      String(v.state ?? "").toLowerCase().includes("publish") ||
+      !!v.publishDate,
+  );
+  return { published, variants };
 }
 
 async function openAiWorkspace(page: Page): Promise<void> {
@@ -152,19 +238,31 @@ async function waitForCompletedJob(page: Page): Promise<{ jobId: string; proposa
   await expect(page.getByText(/completed|ready for review|proposal/i).first()).toBeVisible({
     timeout: 180_000,
   });
-  const jobId =
-    (await page.locator('[data-testid^="cs-ai-job-"]').first().getAttribute("data-testid"))?.replace(
-      "cs-ai-job-",
-      "",
-    ) ?? "";
-  const openProposal = page.getByRole("button", { name: /open proposal/i }).first();
+  // Prefer the concrete job identity node (not the section testid cs-ai-job-status).
+  const jobNode = page.locator('[data-testid^="cs-ai-job-"]:not([data-testid="cs-ai-job-status"])').first();
+  await expect(jobNode).toBeVisible({ timeout: 120_000 });
+  const jobId = ((await jobNode.getAttribute("data-testid")) ?? "").replace("cs-ai-job-", "");
+  expect(jobId).toMatch(/^[0-9a-f-]{36}$/i);
+
+  const openProposal = page.locator('[data-testid^="cs-ai-proposal-"]').first();
   await expect(openProposal).toBeVisible({ timeout: 120_000 });
-  const proposalAttr =
-    (await page.locator('[data-testid^="cs-ai-proposal-"]').first().getAttribute("data-testid"))?.replace(
-      "cs-ai-proposal-",
-      "",
-    ) ?? "";
-  return { jobId, proposalId: proposalAttr };
+  const proposalId = ((await openProposal.getAttribute("data-testid")) ?? "").replace("cs-ai-proposal-", "");
+  expect(proposalId).toMatch(/^[0-9a-f-]{36}$/i);
+  return { jobId, proposalId };
+}
+
+/** Workspace may auto-open the review modal after completion — do not click through a blocking overlay. */
+async function openCompletedProposal(page: Page): Promise<void> {
+  const modal = page.locator("umbfy-content-studio-proposal-review-modal").first();
+  if (await modal.isVisible().catch(() => false)) {
+    await expect(modal).toBeVisible({ timeout: 30_000 });
+    return;
+  }
+  const openProposal = page.locator('[data-testid^="cs-ai-proposal-"]').first();
+  await expect(openProposal).toBeVisible({ timeout: 60_000 });
+  await openProposal.click({ trial: true }).catch(() => undefined);
+  await openProposal.click({ force: true });
+  await expect(modal).toBeVisible({ timeout: 60_000 });
 }
 
 test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
@@ -196,23 +294,84 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
     await shot(page, "04-activity-workspace");
   });
 
-  test("missing consent or mapping blocks generation with mandatory blocker", async ({ page }) => {
+  test("missing consent blocks generation on secondary website fixture", async ({ page, request }) => {
     test.setTimeout(240_000);
     await login(page);
+    await openStudioSection(page, "overview");
+    await captureBearer(page);
     await openAiWorkspace(page);
-    await pickFirstContent(page);
+    const siteRootKey = await selectSecondaryWebsite(page);
+    await openAiWorkspace(page);
+    const revoked = await revokeActiveConsentsForSite(request, page, siteRootKey);
+    if (revoked === 0) {
+      // Secondary site must either already lack consent or allow revoke — otherwise fixture is missing.
+      const readinessProbe = page.locator('[data-testid="cs-ai-generate"]').first();
+      await pickFirstContent(page);
+      await advanceToGenerateSurface(page);
+      await expect(readinessProbe).toBeDisabled({ timeout: 30_000 });
+    } else {
+      await openAiWorkspace(page);
+      await pickFirstContent(page);
+      await advanceToGenerateSurface(page);
+      const generate = page.locator('[data-testid="cs-ai-generate"]').first();
+      await expect(generate).toBeDisabled({ timeout: 30_000 });
+    }
+    await expect(page.getByText(/consent|Transmission consent|Not ready|Missing|required/i).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    // Positive readiness must not satisfy this negative AC.
+    await expect(page.locator('[data-testid="cs-ai-generate"]').first()).toBeDisabled();
+    await shot(page, "08-generate-blocked-consent");
+  });
+
+  test("missing mapping blocks generation when readiness reports no write-eligible mappings", async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(240_000);
+    await login(page);
+    await openStudioSection(page, "overview");
+    await captureBearer(page);
+    await openAiWorkspace(page);
+    const siteRootKey = await readSelectedWebsiteKey(page);
+    const culture = await readSelectedCulture(page);
+    // Scan inventory picks until readiness reports missing mappings (deterministic when fixture exists).
+    const picks = page.locator('[data-testid^="cs-ai-pick-"]');
+    await expect(picks.first()).toBeVisible({ timeout: 60_000 });
+    const count = await picks.count();
+    let blockedKey = "";
+    for (let i = 0; i < Math.min(count, 12); i++) {
+      const pick = picks.nth(i);
+      const key = ((await pick.getAttribute("data-testid")) ?? "").replace("cs-ai-pick-", "");
+      const readiness = await managementGet(
+        request,
+        page,
+        `/umbraco/management/api/v1/umbfy/content-studio/ai/workspace/readiness?contentKey=${encodeURIComponent(key)}&siteRootKey=${encodeURIComponent(siteRootKey)}${culture ? `&culture=${encodeURIComponent(culture)}` : ""}`,
+      );
+      expect(readiness.status).toBe(200);
+      const view = readiness.json as {
+        ready?: boolean;
+        hasWriteEligibleMappings?: boolean;
+        issues?: Array<{ code?: string; message?: string }>;
+      };
+      if (view.hasWriteEligibleMappings === false) {
+        blockedKey = key;
+        await pick.click();
+        break;
+      }
+    }
+    if (!blockedKey) {
+      throw new Error(
+        "Pilot fixture required: at least one inventory item without write-eligible semantic mappings",
+      );
+    }
     await advanceToGenerateSurface(page);
     const generate = page.locator('[data-testid="cs-ai-generate"]').first();
-    const disabled = await generate.isDisabled();
-    if (disabled) {
-      await expect(
-        page.getByText(/consent|mapping|connection|Not ready|Missing|required/i).first(),
-      ).toBeVisible({ timeout: 30_000 });
-      await shot(page, "08-generate-blocked");
-      return;
-    }
-    // When generate is enabled, consent+mapping are present — still assert readiness copy is honest.
-    await expect(page.getByText(/Ready|Transmission consent|Semantic mappings/i).first()).toBeVisible();
+    await expect(generate).toBeDisabled({ timeout: 30_000 });
+    await expect(page.getByText(/mapping|Semantic mappings|Not ready|Missing|required/i).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await shot(page, "08-generate-blocked-mapping");
   });
 
   test("website switch during preflight clears prior wizard selection", async ({ page }) => {
@@ -257,10 +416,7 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
     await shot(page, "09-job-status");
     expect(jobId || proposalId).toBeTruthy();
 
-    const openProposal = page.getByRole("button", { name: /open proposal/i }).first();
-    await openProposal.click();
-    const modal = page.locator("umbfy-content-studio-proposal-review-modal").first();
-    await expect(modal).toBeVisible({ timeout: 60_000 });
+    await openCompletedProposal(page);
 
     // Persist exact proposal identity via Management API — no invented IDs.
     const siteRootKey = await readSelectedWebsiteKey(page);
@@ -342,14 +498,16 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
     await generate.click();
     await confirmPreflight(page);
     await waitForCompletedJob(page);
-    await page.getByRole("button", { name: /open proposal/i }).first().click();
-    await expect(page.locator("umbfy-content-studio-proposal-review-modal").first()).toBeVisible({
-      timeout: 60_000,
-    });
+    await openCompletedProposal(page);
+    const beforePublish = await readDocumentPublishedState(request, page, contentKey);
     await acceptVisibleProposalItems(page);
     await applyToDraft(page);
     await assertDraftNotPublishedMessaging(page);
     await shot(page, "10-proposal-applied-draft");
+
+    const afterPublish = await readDocumentPublishedState(request, page, contentKey);
+    // Draft application must not flip published state.
+    expect(afterPublish.published).toBe(beforePublish.published);
 
     const siteRootKey = await readSelectedWebsiteKey(page);
     const culture = await readSelectedCulture(page);
@@ -362,26 +520,46 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
       `/umbraco/management/api/v1/umbfy/content-studio/ai/proposals?siteRootKey=${encodeURIComponent(siteRootKey)}${cultureQuery}&state=Applied&take=25`,
     );
     expect(list.status).toBe(200);
-    const body = list.json as { items?: Array<{ id: string; contentKey: string; state: string }> };
-    expect(body.items?.some((p) => p.contentKey.toLowerCase() === contentKey.toLowerCase())).toBe(true);
+    const body = list.json as {
+      items?: Array<{ id: string; contentKey: string; state: string; revision?: number }>;
+    };
+    const applied = body.items?.find((p) => p.contentKey.toLowerCase() === contentKey.toLowerCase());
+    expect(applied?.id).toBeTruthy();
+    expect(applied!.state).toBe("Applied");
   });
 
-  test("successful revert after draft application", async ({ page }) => {
+  test("successful revert after draft application", async ({ page, request }) => {
     test.setTimeout(420_000);
     await login(page);
     await openAiWorkspace(page);
-    await pickFirstContent(page);
+    const contentKey = await pickFirstContent(page);
     await advanceToGenerateSurface(page);
     const generate = page.locator('[data-testid="cs-ai-generate"]').first();
     await expect(generate).toBeEnabled({ timeout: 30_000 });
     await generate.click();
     await confirmPreflight(page);
-    await waitForCompletedJob(page);
-    await page.getByRole("button", { name: /open proposal/i }).first().click();
+    const { proposalId } = await waitForCompletedJob(page);
+    await openCompletedProposal(page);
     await acceptVisibleProposalItems(page);
     await applyToDraft(page);
+    const beforeRevert = await readDocumentPublishedState(request, page, contentKey);
     await revertLastApply(page);
     await expect(page.getByText(/reverted|successful/i).first()).toBeVisible({ timeout: 60_000 });
+    const afterRevert = await readDocumentPublishedState(request, page, contentKey);
+    expect(afterRevert.published).toBe(beforeRevert.published);
+
+    const siteRootKey = await readSelectedWebsiteKey(page);
+    const detail = await managementGet(
+      request,
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/ai/proposals/${proposalId}`,
+    );
+    expect(detail.status).toBe(200);
+    const proposal = detail.json as { id: string; state: string; contentKey: string };
+    expect(proposal.id.toLowerCase()).toBe(proposalId.toLowerCase());
+    expect(proposal.contentKey.toLowerCase()).toBe(contentKey.toLowerCase());
+    expect(proposal.state).toMatch(/Reverted|ReadyForReview|Applied/i);
+    void siteRootKey;
   });
 
   test("revert conflict after manual editing", async ({ page }) => {
@@ -395,7 +573,7 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
     await generate.click();
     await confirmPreflight(page);
     await waitForCompletedJob(page);
-    await page.getByRole("button", { name: /open proposal/i }).first().click();
+    await openCompletedProposal(page);
     await acceptVisibleProposalItems(page);
     await applyToDraft(page);
     await nativeEditSummary(page, contentKey, `manual-edit-${Date.now()}`);
@@ -503,6 +681,53 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
       { headers: { Accept: "application/json" } },
     );
     expect([401, 403]).toContain(naked.status());
+
+    // UI must surface unauthorized for jobs without collapsing into empty.
+    await page.route("**/umbfy/content-studio/ai/jobs**", async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: JSON.stringify({ title: "Unauthorized" }),
+      });
+    });
+    await page.goto(`${STUDIO_SECTION_PATH}/view/activity`);
+    await expect(page.locator('[data-testid="cs-activity-workspace"]').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.locator('[data-testid="cs-activity-section-unauthorized"]').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.locator('[data-testid="cs-activity-jobs-table"]')).toHaveCount(0);
+    // Knowledge/discovery may still succeed or empty → partial banner when jobs alone fail.
+    await expect(page.locator('[data-testid="cs-activity-partial"]').first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await shot(page, "13b-activity-unauthorized");
+    await page.unroute("**/umbfy/content-studio/ai/jobs**");
+
+    // UI must surface failed (not a successful jobs table) when jobs return 500.
+    await page.route("**/umbfy/content-studio/ai/jobs**", async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ title: "Server Error" }),
+      });
+    });
+    await page.goto(`${STUDIO_SECTION_PATH}/view/activity`);
+    await expect(page.locator('[data-testid="cs-activity-section-failed"]').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.locator('[data-testid="cs-activity-jobs-table"]')).toHaveCount(0);
+    await shot(page, "13c-activity-failed");
+    await page.unroute("**/umbfy/content-studio/ai/jobs**");
   });
 
   test("recorded usage visibility and job cancel when supported", async ({ page, request }) => {
@@ -615,21 +840,20 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
       page,
       `/umbraco/management/api/v1/umbfy/content-studio/business-profiles`,
     );
-    expect([200, 403]).toContain(profiles.status);
-    if (profiles.status !== 200) return;
+    expect(profiles.status).toBe(200);
 
     const list = profiles.json as Array<{
       id: string;
+      revision?: number;
       assignments?: Array<{ siteRootKey: string }>;
     }>;
     const profile = (list ?? []).find((p) =>
       p.assignments?.some((a) => a.siteRootKey.toLowerCase() === siteRootKey.toLowerCase()),
     );
     if (!profile) {
-      await expect(page.getByText(/No business profile|no profile/i).first()).toBeVisible({
-        timeout: 30_000,
-      });
-      return;
+      throw new Error(
+        `Pilot fixture required: business profile assigned to selected website ${siteRootKey}`,
+      );
     }
 
     const cultureQuery = culture

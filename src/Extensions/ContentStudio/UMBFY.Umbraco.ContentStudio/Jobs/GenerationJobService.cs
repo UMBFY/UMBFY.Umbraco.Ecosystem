@@ -290,16 +290,22 @@ public sealed class GenerationJobService : IGenerationJobService
 
         GenerationJobListResult result = await _store.ListAsync(query, cancellationToken).ConfigureAwait(false);
         List<GenerationJobView> views = [];
+        int dropped = 0;
         foreach (GenerationJobDto job in result.Items)
         {
             if (await CanViewAsync(user, job, cancellationToken).ConfigureAwait(false))
                 views.Add(ToView(job));
+            else
+                dropped++;
         }
+
+        // Adjust total when this page dropped unauthorized rows so UI pagination is not inflated.
+        int total = Math.Max(views.Count, result.Total - dropped);
 
         return new GenerationJobListView
         {
             Items = views,
-            Total = result.Total,
+            Total = total,
             Skip = skip,
             Take = take,
         };

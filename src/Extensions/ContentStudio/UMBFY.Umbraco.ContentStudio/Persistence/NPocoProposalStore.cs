@@ -75,7 +75,9 @@ public sealed class NPocoProposalStore : IProposalStore
             var culture = (query.Culture ?? string.Empty).Trim();
             if (culture.Length == 0)
             {
-                Filter($" AND culture = @{args.Count}", string.Empty);
+                // Align with jobs/discovery: treat NULL and blank as invariant/shared.
+                sql.Append(" AND (culture IS NULL OR culture = '')");
+                countSql.Append(" AND (culture IS NULL OR culture = '')");
             }
             else
             {

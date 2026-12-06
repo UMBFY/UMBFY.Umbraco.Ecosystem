@@ -423,6 +423,11 @@ public sealed class ContextIntelligenceHardeningTests
             ExpiresUtc = DateTime.UtcNow.AddDays(30),
         };
         jobs.SeedRunning(job);
+        var mappings = new StubMappingsForProposal(1);
+        int effectiveMappingRevision = mappings.EffectiveRevision(
+            TestContentTypeKey,
+            context.SiteRootKey,
+            "en-US");
         var proposal = new ProposalDto
         {
             Id = proposalId,
@@ -434,7 +439,7 @@ public sealed class ContextIntelligenceHardeningTests
             Culture = "en-US",
             ContentVersionId = "v1",
             SchemaFingerprint = "fp",
-            MappingRevision = 1,
+            MappingRevision = effectiveMappingRevision,
             PromptTemplateVersion = GenerationPromptTemplates.BusinessAwareVersion,
             ProviderId = "fake",
             ModelId = "fake",
@@ -462,7 +467,7 @@ public sealed class ContextIntelligenceHardeningTests
             new FakeAccessService { SettingsSection = true },
             contentReader,
             new StubSchemaForProposal("fp"),
-            new StubMappingsForProposal(1),
+            mappings,
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions()),
             biAuth);
         ProposalView? view = await service.GetAuthorizedAsync(proposalId, new FakeUser { Key = job.RequestedByPrincipalKey });
@@ -495,6 +500,8 @@ public sealed class ContextIntelligenceHardeningTests
             UpdatedUtc = DateTime.UtcNow,
             ExpiresUtc = DateTime.UtcNow.AddDays(30),
         };
+        var mappings = new StubMappingsForProposal(1);
+        int effectiveMappingRevision = mappings.EffectiveRevision(TestContentTypeKey, site, "en");
         var proposal = new ProposalDto
         {
             Id = Guid.NewGuid(),
@@ -506,7 +513,7 @@ public sealed class ContextIntelligenceHardeningTests
             Culture = "en",
             ContentVersionId = "v1",
             SchemaFingerprint = "fp",
-            MappingRevision = 1,
+            MappingRevision = effectiveMappingRevision,
             PromptTemplateVersion = GenerationPromptTemplates.BusinessAwareVersion,
             ProviderId = "fake",
             ModelId = "fake",
@@ -543,7 +550,7 @@ public sealed class ContextIntelligenceHardeningTests
             access,
             contentReader,
             new StubSchemaForProposal("fp"),
-            new StubMappingsForProposal(1),
+            mappings,
             draftWriter,
             new FakeHealth(),
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions { AppliedValueRetentionDays = 180 }),
@@ -1140,7 +1147,7 @@ public sealed class ContextIntelligenceHardeningTests
             Task.FromResult<GenerationContentSnapshot?>(new GenerationContentSnapshot
             {
                 ContentKey = contentKey,
-                ContentTypeKey = Guid.NewGuid(),
+                ContentTypeKey = TestContentTypeKey,
                 ContentTypeAlias = "page",
                 ContentVersionId = "v1",
                 IsExcluded = false,
@@ -1170,6 +1177,42 @@ public sealed class ContextIntelligenceHardeningTests
 
     private sealed class StubMappingsForProposal(int revision) : ISemanticMappingService
     {
+        private static readonly Guid StableMappingId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+        private static readonly Guid StablePropertyTypeKey = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+
+        public IReadOnlyList<SemanticMappingView> BuildMappings(
+            Guid contentTypeKey,
+            Guid siteRootKey,
+            string? culture) =>
+        [
+            new SemanticMappingView
+            {
+                Id = StableMappingId,
+                SiteRootKey = siteRootKey,
+                ScopeKind = "Site",
+                ContentTypeKey = contentTypeKey,
+                ContentTypeAlias = "page",
+                Culture = culture ?? string.Empty,
+                Role = SemanticRole.PageHeading,
+                Disposition = "Mapped",
+                PropertyAlias = "pageTitle",
+                PropertyTypeKey = StablePropertyTypeKey,
+                Source = "Explicit",
+                BindingFingerprint = "bind-1",
+                Status = "Valid",
+                Revision = revision,
+                Confidence = "explicit",
+                IsWriteEligible = true,
+            },
+        ];
+
+        public int EffectiveRevision(Guid contentTypeKey, Guid siteRootKey, string? culture) =>
+            EffectiveMappingFingerprint.ComputeRevision(
+                contentTypeKey,
+                siteRootKey,
+                culture,
+                BuildMappings(contentTypeKey, siteRootKey, culture));
+
         public Task<SemanticEffectiveMappingsResponse> GetEffectiveAsync(
             Guid contentTypeKey,
             Guid siteRootKey,
@@ -1182,28 +1225,7 @@ public sealed class ContextIntelligenceHardeningTests
                 ContentTypeAlias = "page",
                 Culture = culture ?? string.Empty,
                 DriftCount = 0,
-                Mappings =
-                [
-                    new SemanticMappingView
-                    {
-                        Id = Guid.NewGuid(),
-                        SiteRootKey = siteRootKey,
-                        ScopeKind = "Site",
-                        ContentTypeKey = contentTypeKey,
-                        ContentTypeAlias = "page",
-                        Culture = culture ?? string.Empty,
-                        Role = SemanticRole.PageHeading,
-                        Disposition = "Mapped",
-                        PropertyAlias = "pageTitle",
-                        PropertyTypeKey = Guid.NewGuid(),
-                        Source = "Explicit",
-                        BindingFingerprint = "bind-1",
-                        Status = "Valid",
-                        Revision = revision,
-                        Confidence = "explicit",
-                        IsWriteEligible = true,
-                    },
-                ],
+                Mappings = BuildMappings(contentTypeKey, siteRootKey, culture),
             });
 
         public Task<IReadOnlyList<SemanticSuggestionView>> GetSuggestionsAsync(Guid contentTypeKey, CancellationToken cancellationToken = default) =>
@@ -1248,7 +1270,7 @@ public sealed class ContextIntelligenceHardeningTests
             Task.FromResult<GenerationContentSnapshot?>(new GenerationContentSnapshot
             {
                 ContentKey = contentKey,
-                ContentTypeKey = Guid.NewGuid(),
+                ContentTypeKey = TestContentTypeKey,
                 ContentTypeAlias = "page",
                 ContentVersionId = VersionId,
                 IsExcluded = false,

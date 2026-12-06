@@ -144,6 +144,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   @state()
   private _busy = false;
 
+  /** Monotonic owner for _busy so superseded/cancelled requests cannot clear a newer operation. */
+  #busyOwner = 0;
   #loadKey = "";
   #studio?: ContentStudioStudioContext;
   #gate = new DestinationRequestGate();
@@ -173,10 +175,13 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   }
 
   #clearScopeResults(): void {
+    this.#busyOwner += 1;
+    this._busy = false;
     this._step = "select";
     this._inventory = undefined;
     this._inventorySearch = "";
     this._inventorySkip = 0;
+    this._inventoryLoading = false;
     this._selected = undefined;
     this._readiness = undefined;
     this._plan = undefined;
@@ -250,12 +255,12 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       );
       if (!req.isCurrent()) return;
       this._inventory = page;
-      this._inventoryLoading = false;
     } catch (error) {
       if (!req.isCurrent()) return;
       this._error = requestErrorKind(error);
       this._inventory = undefined;
-      this._inventoryLoading = false;
+    } finally {
+      if (req.isCurrent()) this._inventoryLoading = false;
     }
   }
 
@@ -478,6 +483,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     }
 
     const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    const busyToken = ++this.#busyOwner;
     this._busy = true;
     this._error = undefined;
 
@@ -518,8 +524,19 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       if (livePlan.schemaFingerprint !== mutationIdentity.schemaFingerprint) return false;
       if (livePlan.mappingRevision !== mutationIdentity.mappingRevision) return false;
       if (liveConnection.id !== mutationIdentity.providerConnectionId) return false;
+      if (liveConnection.providerId !== mutationIdentity.providerId) return false;
       if ((this._modelId || liveConnection.modelId) !== mutationIdentity.modelId) return false;
       if (this._includeBusinessContext !== mutationIdentity.includeBusinessContext) return false;
+      if (this._brief.trim() !== mutationIdentity.brief) return false;
+      const liveRoles = this.#selectedItems()
+        .map((i) => i.role)
+        .slice()
+        .sort();
+      const capturedRoles = [...mutationIdentity.requestedRoles].slice().sort();
+      if (liveRoles.join("\0") !== capturedRoles.join("\0")) return false;
+      const liveExclusions = [...this._excludedKnowledgeSourceIds].slice().sort();
+      const capturedExclusions = [...mutationIdentity.excludedKnowledgeSourceIds].slice().sort();
+      if (liveExclusions.join("\0") !== capturedExclusions.join("\0")) return false;
       return true;
     };
 
@@ -628,8 +645,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       if (!req.isCurrent()) return;
       this._error = requestErrorKind(error);
     } finally {
-      if (!req.isCurrent()) return;
-      this._busy = false;
+      // Only the owning generation request may clear busy — never a superseded/cancelled one.
+      if (this.#busyOwner === busyToken) this._busy = false;
     }
   }
 
@@ -667,14 +684,20 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
 
   async #cancelJob(): Promise<void> {
     if (!this._job) return;
+    const jobId = this._job.id;
     const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    const busyToken = ++this.#busyOwner;
+    this._busy = true;
+    this.#pollAbort?.abort();
     try {
-      const cancelled = await cancelGenerationJob(() => this.#authConfig(), this._job.id, req.signal);
+      const cancelled = await cancelGenerationJob(() => this.#authConfig(), jobId, req.signal);
       if (!req.isCurrent()) return;
       this._job = cancelled;
     } catch (error) {
       if (!req.isCurrent()) return;
       this._error = requestErrorKind(error);
+    } finally {
+      if (this.#busyOwner === busyToken) this._busy = false;
     }
   }
 
@@ -1158,7 +1181,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     const cancellable = isCancellableJobState(job.state, job.cancelRequested);
     return html`
       <uui-box headline=${this.localize.term("contentStudio_aiStudioJobStatus")} data-testid="cs-ai-job-status">
-        <div class="job" aria-live="polite">
+        <div class="job" aria-live="polite" data-testid=${`cs-ai-job-${job.id}`}>
           <uui-tag look="secondary" color=${this.#jobStateColor(job.state)}
             >${this.#jobStateLabel(job.state)}</uui-tag
           >
@@ -1170,9 +1193,12 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
                 >`
               : nothing}
             ${job.state === "Completed" && job.proposalId && job.proposalId !== EMPTY_GUID
-              ? html`<uui-button look="primary" @click=${() => void this.#openProposal(job.proposalId)}
-                  >${this.localize.term("contentStudio_aiStudioOpenProposal")}</uui-button
-                >`
+              ? html`<uui-button
+                    look="primary"
+                    data-testid=${`cs-ai-proposal-${job.proposalId}`}
+                    @click=${() => void this.#openProposal(job.proposalId)}
+                    >${this.localize.term("contentStudio_aiStudioOpenProposal")}</uui-button
+                  >`
               : nothing}
           </div>
         </div>
