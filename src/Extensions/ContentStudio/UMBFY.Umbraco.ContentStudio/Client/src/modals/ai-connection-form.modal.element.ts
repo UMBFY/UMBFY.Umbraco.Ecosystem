@@ -24,18 +24,26 @@ import {
 } from "../api/content-studio-http.js";
 import {
   captureStudioSelection,
+  claimCreatedConnectionOwnership,
   defaultAuthenticationMode,
   defaultEndpointForProvider,
   evaluateConnectionReadiness,
   INSTALLATION_WIDE_SCOPE,
+  isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
   modelLooksStructuredCapable,
   previousWizardStep,
   sanitizeProviderMessage,
+  settingsRecordChanged,
+  shouldCleanupCreatedConnection,
+  shouldDisableBeforeSecurityEdit,
+  shouldInvalidateConsent,
+  shouldRestoreEnablementOnFinish,
   usesSimplifiedCredentialForm,
   type AiAuthStrategy,
   type AiConnectionWizardStepId,
   type StudioSelectionSnapshot,
+  type WizardCreatedOwnership,
 } from "../components/studio/ai-connection-wizard.js";
 import type {
   AiConnectionFormModalData,
@@ -68,19 +76,31 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   @state() private _consentCategories: string[] = [];
   @state() private _consentAck = false;
   @state() private _consentSaved = false;
-  @state() private _studioGuard?: StudioSelectionSnapshot;
+  @state() private _lifecycleNote?: string;
 
-  /** Connection was created in this wizard session (may be abandoned on cancel). */
-  #createdInSession = false;
-  /** Finish completed successfully — do not delete on close. */
+  /** Parent Studio selection captured once at open — never silently replaced. */
+  #parentStudioGuard?: StudioSelectionSnapshot;
+  #ownership?: WizardCreatedOwnership;
   #setupCompleted = false;
-  /** Preserve enabled flag from the connection being edited. */
-  #preserveEnabled = false;
-  #credentialsDirty = false;
+  #cancelledOrDisconnected = false;
+  #cleanupInFlight = false;
+  #alreadyCleaned = false;
+  #cleanupFailed = false;
+  /** Enabled at edit open — may restore only after verified security edit. */
+  #wasEnabledAtEditOpen = false;
+  #disabledForSecurityEdit = false;
+  #baselineEndpoint = "";
+  #baselineAuthMode = "";
+  #baselineSettings: Record<string, string> = {};
+  #baselineSiteScope = INSTALLATION_WIDE_SCOPE;
+  #consentedSiteScope?: string;
+  #consentedPolicyVersion?: string;
+  #securityDirty = false;
   #verifyAbort?: AbortController;
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#parentStudioGuard = captureStudioSelection(this.#liveStudioSelection());
     const connection = this.data?.connection;
     if (connection) {
       this._connection = connection;
@@ -93,7 +113,11 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this._siteScopeKey = connection.siteScopeKey || INSTALLATION_WIDE_SCOPE;
       this._step = "credentials";
       this._authStrategy = "api-key";
-      this.#preserveEnabled = connection.enabled;
+      this.#wasEnabledAtEditOpen = connection.enabled;
+      this.#baselineEndpoint = connection.endpointBaseUrl;
+      this.#baselineAuthMode = connection.authenticationMode;
+      this.#baselineSettings = { ...connection.settings };
+      this.#baselineSiteScope = connection.siteScopeKey || INSTALLATION_WIDE_SCOPE;
     } else {
       const first = this.data?.providers[0];
       if (first) {
@@ -102,13 +126,15 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       }
       const selected = (this.data?.selectedSiteRootKey ?? "").trim();
       this._siteScopeKey = selected || INSTALLATION_WIDE_SCOPE;
+      this.#baselineSiteScope = this._siteScopeKey;
     }
   }
 
   override disconnectedCallback(): void {
+    this.#cancelledOrDisconnected = true;
     this.#verifyAbort?.abort();
     this.#clearSensitiveFrontendState();
-    void this.#abandonIncompleteCreate();
+    void this.#cleanupOwnedCreateIfNeeded();
     super.disconnectedCallback();
   }
 
@@ -128,7 +154,10 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     }
     this._fieldValues = fields;
     this._authStrategy = "api-key";
-    this.#credentialsDirty = true;
+    this.#securityDirty = true;
+    this.#baselineEndpoint = this._endpointBaseUrl;
+    this.#baselineAuthMode = this._authenticationMode;
+    this.#baselineSettings = {};
   }
 
   async #authConfig(): Promise<ContentStudioAuthConfig> {
@@ -171,13 +200,10 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     };
   }
 
-  #captureLiveStudioGuard(): StudioSelectionSnapshot | undefined {
-    return captureStudioSelection(this.#liveStudioSelection());
-  }
-
-  #studioSelectionStillCurrent(captured?: StudioSelectionSnapshot): boolean {
-    if (!captured) return true;
-    return isStudioSelectionCurrent(captured, this.#liveStudioSelection());
+  /** Validates the original parent Studio guard against the live Studio selection. */
+  #parentStudioStillCurrent(): boolean {
+    if (!this.#parentStudioGuard) return true;
+    return isStudioSelectionCurrent(this.#parentStudioGuard, this.#liveStudioSelection());
   }
 
   #invalidateVerificationAndConsent(): void {
@@ -185,6 +211,8 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     this._models = undefined;
     this._consentSaved = false;
     this._consentAck = false;
+    this.#consentedSiteScope = undefined;
+    this.#consentedPolicyVersion = undefined;
   }
 
   #clearSensitiveFrontendState(): void {
@@ -192,36 +220,72 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     this._replaceSecret = false;
   }
 
-  #markCredentialsDirty(): void {
-    this.#credentialsDirty = true;
+  #markSecurityDirty(): void {
+    this.#securityDirty = true;
     this.#invalidateVerificationAndConsent();
   }
 
-  async #abandonIncompleteCreate(): Promise<void> {
-    if (!this.#createdInSession || this.#setupCompleted || !this._connection) return;
-    const connection = this._connection;
+  #invalidateConsentOnly(): void {
+    this._consentSaved = false;
+    this._consentAck = false;
+    this.#consentedSiteScope = undefined;
+    this.#consentedPolicyVersion = undefined;
+  }
+
+  async #cleanupOwnedCreateIfNeeded(): Promise<boolean> {
+    const studioGuardStale = !this.#parentStudioStillCurrent();
+    if (
+      !shouldCleanupCreatedConnection({
+        ownership: this.#ownership,
+        setupCompleted: this.#setupCompleted,
+        alreadyCleaned: this.#alreadyCleaned,
+        cancelledOrDisconnected: this.#cancelledOrDisconnected,
+        studioGuardStale,
+      })
+    ) {
+      return this.#alreadyCleaned;
+    }
+    if (this.#cleanupInFlight) return false;
+
+    this.#cleanupInFlight = true;
+    const ownership = this.#ownership!;
     try {
-      if (connection.enabled) {
+      let revision = this._connection?.revision ?? ownership.revision;
+      if (this._connection?.enabled) {
         const disabled = await setAiConnectionEnabled(
           () => this.#authConfig(),
-          connection.id,
+          ownership.connectionId,
           false,
-          connection.revision,
+          revision,
         );
         this._connection = disabled;
+        revision = disabled.revision;
       }
-      await deleteAiConnection(() => this.#authConfig(), connection.id, this._connection.revision);
+      await deleteAiConnection(() => this.#authConfig(), ownership.connectionId, revision);
+      this.#alreadyCleaned = true;
+      this.#ownership = undefined;
       this._connection = undefined;
-      this.#createdInSession = false;
+      this.#cleanupFailed = false;
+      return true;
     } catch {
-      // Best-effort cleanup; disabled orphans are safer than enabled ones.
+      this.#cleanupFailed = true;
+      // Disabled orphans are safer than enabled ones. Operators can delete from Settings › AI.
+      this._lifecycleNote = this.localize.term("contentStudio_aiWizardCleanupFailed");
+      return false;
+    } finally {
+      this.#cleanupInFlight = false;
     }
   }
 
   async #cancel(): Promise<void> {
+    this.#cancelledOrDisconnected = true;
     this.#verifyAbort?.abort();
-    await this.#abandonIncompleteCreate();
+    await this.#cleanupOwnedCreateIfNeeded();
     this.#clearSensitiveFrontendState();
+    // Security edits that already replaced credentials cannot restore the prior secret.
+    if (this.#disabledForSecurityEdit && this._connection && !this._connection.enabled) {
+      this._lifecycleNote = this.localize.term("contentStudio_aiWizardEditCancelLeftDisabled");
+    }
     this.modalContext?.reject();
   }
 
@@ -256,7 +320,6 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         return;
       }
       if (!(await this.#persistModelSelection())) return;
-      this._studioGuard = this.#captureLiveStudioGuard();
       this._step = "scope";
       return;
     }
@@ -309,8 +372,11 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this._error = this.localize.term("contentStudio_aiKeyRingBlocked");
       return false;
     }
+    if (!this.#parentStudioStillCurrent()) {
+      this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+      return false;
+    }
 
-    const guard = this.#captureLiveStudioGuard();
     this._busy = true;
     try {
       const settings: Record<string, string> = {};
@@ -331,17 +397,50 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
           enabled: false,
           secret: this.#needsSecret() ? this._secret : undefined,
         };
-        this._connection = await createAiConnection(() => this.#authConfig(), body);
-        if (!this.#studioSelectionStillCurrent(guard)) {
+        const created = await createAiConnection(() => this.#authConfig(), body);
+        // Claim ownership immediately before post-create stale/cancel checks.
+        this._connection = created;
+        this.#ownership = claimCreatedConnectionOwnership(created);
+        this.#clearSensitiveFrontendState();
+        this.#securityDirty = false;
+        this.#invalidateVerificationAndConsent();
+
+        if (this.#cancelledOrDisconnected || !this.#parentStudioStillCurrent()) {
+          await this.#cleanupOwnedCreateIfNeeded();
           this._error = this.localize.term("contentStudio_aiWizardScopeStale");
           return false;
         }
-        this.#createdInSession = true;
-        this.#clearSensitiveFrontendState();
-        this.#credentialsDirty = false;
-        this.#invalidateVerificationAndConsent();
       } else {
+        const endpointChanged =
+          (this._endpointBaseUrl || this._connection.endpointBaseUrl).trim() !==
+          (this.#baselineEndpoint || this._connection.endpointBaseUrl).trim();
+        const authenticationModeChanged = this._authenticationMode !== this.#baselineAuthMode;
+        const settingsChanged = settingsRecordChanged(settings, this.#baselineSettings);
+        const securitySensitive = isSecuritySensitiveConnectionChange({
+          replaceSecret: this._replaceSecret && this.#needsSecret(),
+          endpointChanged,
+          authenticationModeChanged,
+          settingsChanged,
+        });
+
+        if (
+          shouldDisableBeforeSecurityEdit({
+            currentlyEnabled: this._connection.enabled,
+            securitySensitive,
+          })
+        ) {
+          this._connection = await setAiConnectionEnabled(
+            () => this.#authConfig(),
+            this._connection.id,
+            false,
+            this._connection.revision,
+          );
+          this.#disabledForSecurityEdit = true;
+          this._lifecycleNote = this.localize.term("contentStudio_aiWizardDisabledForSecurityEdit");
+        }
+
         // Credential replacement must succeed before unrelated configuration updates.
+        // Prior secrets are not recoverable after replace — never claim silent rollback.
         if (this._replaceSecret && this.#needsSecret()) {
           if (!this._secret.trim()) {
             this._error = this.localize.term("contentStudio_aiConnectionSecretRequired");
@@ -355,14 +454,17 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
           this.#invalidateVerificationAndConsent();
         }
 
-        if (!this.#studioSelectionStillCurrent(guard)) {
+        if (this.#cancelledOrDisconnected || !this.#parentStudioStillCurrent()) {
           this._error = this.localize.term("contentStudio_aiWizardScopeStale");
           return false;
         }
 
-        const enabled = this.#preserveEnabled && this.data?.mode === "edit"
-          ? this._connection.enabled
-          : false;
+        // Metadata-only edits preserve enablement; security edits stay disabled until Finish.
+        const enabled = securitySensitive || this.#disabledForSecurityEdit
+          ? false
+          : this.data?.mode === "edit"
+            ? this._connection.enabled
+            : false;
 
         this._connection = await updateAiConnection(() => this.#authConfig(), this._connection.id, {
           displayName: this._displayName.trim(),
@@ -374,10 +476,20 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
           enabled,
           expectedRevision: this._connection.revision,
         });
-        if (this.#credentialsDirty) {
+
+        if (securitySensitive || this.#securityDirty) {
           this.#invalidateVerificationAndConsent();
         }
-        this.#credentialsDirty = false;
+        this.#securityDirty = false;
+        this.#baselineEndpoint = this._connection.endpointBaseUrl;
+        this.#baselineAuthMode = this._connection.authenticationMode;
+        this.#baselineSettings = { ...this._connection.settings };
+      }
+
+      if (!this.#parentStudioStillCurrent()) {
+        this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+        if (this.#ownership) await this.#cleanupOwnedCreateIfNeeded();
+        return false;
       }
       return true;
     } catch (error) {
@@ -390,11 +502,14 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
 
   async #runVerify(): Promise<void> {
     if (!this._connection || this._busy) return;
+    if (!this.#parentStudioStillCurrent()) {
+      this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+      return;
+    }
     this.#verifyAbort?.abort();
     this.#verifyAbort = new AbortController();
     const signal = this.#verifyAbort.signal;
     const connectionId = this._connection.id;
-    const guard = this.#captureLiveStudioGuard();
     this._busy = true;
     this._error = undefined;
     this._testResult = undefined;
@@ -402,7 +517,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     try {
       this._testResult = await testAiConnection(() => this.#authConfig(), connectionId, signal);
       if (signal.aborted || this._connection?.id !== connectionId) return;
-      if (!this.#studioSelectionStillCurrent(guard)) {
+      if (!this.#parentStudioStillCurrent()) {
         this._testResult = undefined;
         this._models = undefined;
         this._error = this.localize.term("contentStudio_aiWizardScopeStale");
@@ -411,7 +526,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       if (this._testResult.healthy && this.#provider()?.capabilities.modelListing) {
         this._models = await discoverAiModels(() => this.#authConfig(), connectionId, signal);
         if (signal.aborted || this._connection?.id !== connectionId) return;
-        if (!this.#studioSelectionStillCurrent(guard)) {
+        if (!this.#parentStudioStillCurrent()) {
           this._testResult = undefined;
           this._models = undefined;
           this._error = this.localize.term("contentStudio_aiWizardScopeStale");
@@ -435,7 +550,10 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this._error = this.localize.term("contentStudio_aiWizardVerifyRequired");
       return false;
     }
-    const guard = this.#captureLiveStudioGuard();
+    if (!this.#parentStudioStillCurrent()) {
+      this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+      return false;
+    }
     this._busy = true;
     try {
       this._connection = await updateAiConnection(() => this.#authConfig(), this._connection.id, {
@@ -448,7 +566,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         enabled: this._connection.enabled,
         expectedRevision: this._connection.revision,
       });
-      if (!this.#studioSelectionStillCurrent(guard)) {
+      if (!this.#parentStudioStillCurrent()) {
         this._error = this.localize.term("contentStudio_aiWizardScopeStale");
         return false;
       }
@@ -463,10 +581,18 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
 
   async #persistScope(): Promise<boolean> {
     if (!this._connection) return false;
-    const guard = this._studioGuard ?? this.#captureLiveStudioGuard();
-    if (!this.#studioSelectionStillCurrent(guard)) {
+    if (!this.#parentStudioStillCurrent()) {
       this._error = this.localize.term("contentStudio_aiWizardScopeStale");
       return false;
+    }
+    const previousScope = this.#baselineSiteScope;
+    const scopeChanged = this._siteScopeKey !== previousScope;
+    if (
+      shouldInvalidateConsent({
+        siteScopeChanged: scopeChanged || this._siteScopeKey !== this.#consentedSiteScope,
+      })
+    ) {
+      this.#invalidateConsentOnly();
     }
     this._busy = true;
     try {
@@ -480,7 +606,12 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         enabled: this._connection.enabled,
         expectedRevision: this._connection.revision,
       });
-      this._studioGuard = this.#captureLiveStudioGuard();
+      // Never replace the original parent Studio guard with the live selection here.
+      if (!this.#parentStudioStillCurrent()) {
+        this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+        return false;
+      }
+      this.#baselineSiteScope = this._siteScopeKey;
       return true;
     } catch (error) {
       this._error = this.#errorMessage(error);
@@ -493,6 +624,15 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   async #loadConsentPolicy(): Promise<void> {
     try {
       this._consentPolicy = await fetchAiConsentPolicy(() => this.#authConfig());
+      if (
+        shouldInvalidateConsent({
+          policyVersionChanged:
+            !!this.#consentedPolicyVersion &&
+            this.#consentedPolicyVersion !== this._consentPolicy.policyVersion,
+        })
+      ) {
+        this.#invalidateConsentOnly();
+      }
       if (!this._consentCategories.length && this._consentPolicy.dataCategories.length) {
         this._consentCategories = this._consentPolicy.dataCategories.map((c) => c.id);
       }
@@ -507,8 +647,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this._error = this.localize.term("contentStudio_aiConsentIncomplete");
       return false;
     }
-    const guard = this._studioGuard ?? this.#captureLiveStudioGuard();
-    if (!this.#studioSelectionStillCurrent(guard)) {
+    if (!this.#parentStudioStillCurrent()) {
       this._error = this.localize.term("contentStudio_aiWizardScopeStale");
       return false;
     }
@@ -521,12 +660,14 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         policyVersion: this._consentPolicy?.policyVersion,
         acknowledged: true,
       });
-      if (!this.#studioSelectionStillCurrent(guard)) {
+      if (!this.#parentStudioStillCurrent()) {
         this._error = this.localize.term("contentStudio_aiWizardScopeStale");
         this._consentSaved = false;
         return false;
       }
       this._consentSaved = true;
+      this.#consentedSiteScope = this._siteScopeKey;
+      this.#consentedPolicyVersion = this._consentPolicy?.policyVersion;
       return true;
     } catch (error) {
       this._error = this.#errorMessage(error);
@@ -543,13 +684,30 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this._error = this.localize.term("contentStudio_aiWizardVerifyRequired");
       return false;
     }
-    if (!ready.readyToEnable) {
+    if (!ready.readyToEnable && !this._connection.enabled) {
       this._error = this.localize.term("contentStudio_aiWizardReadyNo");
+      return false;
+    }
+    if (!this.#parentStudioStillCurrent()) {
+      this._error = this.localize.term("contentStudio_aiWizardScopeStale");
       return false;
     }
     if (this._connection.enabled) return true;
 
-    const guard = this.#captureLiveStudioGuard();
+    // Metadata-only edits of enabled connections never reach here (still enabled).
+    // Create Finish and security-edit restore enable only when readiness is complete.
+    const restoreAfterSecurityEdit = shouldRestoreEnablementOnFinish({
+      wasEnabledAtEditOpen: this.#wasEnabledAtEditOpen,
+      disabledForSecurityEdit: this.#disabledForSecurityEdit,
+      authenticationVerified: ready.authenticationVerified,
+      consentRecorded: ready.consentRecorded,
+    });
+    const createOrCompleteSetup = !!this.#ownership || this.data?.mode === "create" || !this.#wasEnabledAtEditOpen;
+    if (!restoreAfterSecurityEdit && !createOrCompleteSetup) {
+      this._error = this.localize.term("contentStudio_aiWizardReadyNo");
+      return false;
+    }
+
     this._busy = true;
     try {
       this._connection = await setAiConnectionEnabled(
@@ -558,10 +716,11 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         true,
         this._connection.revision,
       );
-      if (!this.#studioSelectionStillCurrent(guard)) {
+      if (!this.#parentStudioStillCurrent()) {
         this._error = this.localize.term("contentStudio_aiWizardScopeStale");
         return false;
       }
+      this.#disabledForSecurityEdit = false;
       return true;
     } catch (error) {
       this._error = this.#errorMessage(error);
@@ -596,6 +755,14 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         <div class="wizard">
           ${this.#renderStepper()}
           ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
+          ${this._lifecycleNote
+            ? html`<p class="warn" role="status" data-testid="cs-ai-wizard-lifecycle-note">${this._lifecycleNote}</p>`
+            : nothing}
+          ${this.#cleanupFailed
+            ? html`<p class="warn" role="status" data-testid="cs-ai-wizard-cleanup-failed">
+                ${this.localize.term("contentStudio_aiWizardCleanupFailed")}
+              </p>`
+            : nothing}
           ${!this.data?.keyRingAllowed && this.#needsSecret()
             ? html`<p class="warn" role="status">${this.localize.term("contentStudio_aiKeyRingBlocked")}</p>`
             : nothing}
@@ -761,7 +928,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
             .value=${this._displayName}
             @input=${(e: Event) => {
               this._displayName = (e.target as HTMLInputElement).value;
-              this.#markCredentialsDirty();
+              // Display name is metadata-only — do not invalidate verification/consent.
             }}
             required></uui-input>
         </label>
@@ -775,7 +942,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                   .value=${this._endpointBaseUrl}
                   @input=${(e: Event) => {
                     this._endpointBaseUrl = (e.target as HTMLInputElement).value;
-                    this.#markCredentialsDirty();
+                    this.#markSecurityDirty();
                   }}
                   required></uui-input>
               </label>
@@ -786,7 +953,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                       .value=${this._authenticationMode}
                       @change=${(e: Event) => {
                         this._authenticationMode = (e.target as HTMLSelectElement).value;
-                        this.#markCredentialsDirty();
+                        this.#markSecurityDirty();
                       }}>
                       ${(provider?.authenticationModes ?? ["ApiKeyHeader"]).map(
                         (mode) => html`<option value=${mode}>${mode}</option>`,
@@ -804,7 +971,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                 .checked=${this._replaceSecret}
                 @change=${(e: Event) => {
                   this._replaceSecret = (e.target as HTMLInputElement).checked;
-                  if (this._replaceSecret) this.#markCredentialsDirty();
+                  if (this._replaceSecret) this.#markSecurityDirty();
                 }}>
                 ${this.localize.term("contentStudio_aiConnectionReplaceSecret")}
               </uui-checkbox>
@@ -821,7 +988,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                 .value=${this._secret}
                 @input=${(e: Event) => {
                   this._secret = (e.target as HTMLInputElement).value;
-                  this.#markCredentialsDirty();
+                  this.#markSecurityDirty();
                 }}
                 placeholder=${this.localize.term("contentStudio_aiConnectionSecretPlaceholder")}></uui-input>
               <span class="meta">${this.localize.term("contentStudio_aiConnectionSecretHelp")}</span>
@@ -849,7 +1016,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                             ...this._fieldValues,
                             [field.fieldId]: (e.target as HTMLInputElement).value,
                           };
-                          this.#markCredentialsDirty();
+                          this.#markSecurityDirty();
                         }}></uui-input>
                       ${field.helpText ? html`<span class="meta">${field.helpText}</span>` : nothing}
                     </label>`,
@@ -932,8 +1099,15 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
             data-testid="cs-ai-wizard-scope-select"
             .value=${this._siteScopeKey}
             @change=${(e: Event) => {
-              // Editable connection scope — does not invalidate Studio selection guard.
+              // Editable connection scope — independent of parent Studio guard.
               this._siteScopeKey = (e.target as HTMLSelectElement).value;
+              if (
+                shouldInvalidateConsent({
+                  siteScopeChanged: this._siteScopeKey !== this.#consentedSiteScope,
+                })
+              ) {
+                this.#invalidateConsentOnly();
+              }
             }}>
             ${allowWide
               ? html`<option value=${INSTALLATION_WIDE_SCOPE}>
@@ -972,6 +1146,10 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                         this._consentCategories = checked
                           ? [...new Set([...this._consentCategories, cat.id])]
                           : this._consentCategories.filter((id) => id !== cat.id);
+                        if (shouldInvalidateConsent({ categoriesChanged: true })) {
+                          this._consentSaved = false;
+                          this.#consentedSiteScope = undefined;
+                        }
                       }}
                       >${cat.label}</uui-checkbox
                     >
@@ -985,7 +1163,13 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                 <uui-checkbox
                   data-testid="cs-ai-wizard-consent-ack"
                   .checked=${this._consentAck}
-                  @change=${(e: Event) => (this._consentAck = (e.target as HTMLInputElement).checked)}
+                  @change=${(e: Event) => {
+                    this._consentAck = (e.target as HTMLInputElement).checked;
+                    if (!this._consentAck) {
+                      this._consentSaved = false;
+                      this.#consentedSiteScope = undefined;
+                    }
+                  }}
                   >${policy.acknowledgement}</uui-checkbox
                 >
               </label>

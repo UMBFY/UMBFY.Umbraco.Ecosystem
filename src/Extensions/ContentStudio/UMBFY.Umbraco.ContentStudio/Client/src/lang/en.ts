@@ -542,6 +542,12 @@ export default {
     aiWizardCredentialPreserved: "Existing credentials are preserved unless you choose to replace them.",
     aiWizardPendingDisabled:
       "This connection stays disabled until authentication is verified and setup is finished.",
+    aiWizardDisabledForSecurityEdit:
+      "This connection was disabled because credentials or security-sensitive settings changed. It stays disabled until verification and consent succeed. Prior secrets cannot be restored after replacement.",
+    aiWizardEditCancelLeftDisabled:
+      "Security-sensitive changes were already applied. The connection remains disabled until you verify it again — previous credentials cannot be rolled back.",
+    aiWizardCleanupFailed:
+      "Automatic cleanup of an incomplete connection failed. A disabled orphan may remain in Settings › AI — delete it there. Protected credential records are removed with the connection when deletion succeeds.",
     aiWizardNameRequired: "Enter a connection name.",
     aiWizardVerifyHelp:
       "Verification checks authentication without running chargeable content generation. Model listing is separate from structured-output capability.",

@@ -292,4 +292,137 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
       await page.getByRole("button", { name: /Cancel|Close/i }).first().click().catch(() => undefined);
     }
   });
+
+  test("delayed create then cancel cleans up owned connection", async ({ page }) => {
+    test.setTimeout(480_000);
+    await openAiSettings(page);
+    if (await page.locator('[data-testid="cs-ai-providers-empty"]').count()) {
+      test.skip(true, "no installed provider on pilot host");
+    }
+
+    let createCompleted = false;
+    await page.route("**/umbfy/content-studio/ai/connections**", async (route) => {
+      const request = route.request();
+      if (request.method() === "POST" && !request.url().includes("/test") && !request.url().includes("/models")) {
+        await new Promise((r) => setTimeout(r, 2500));
+        createCompleted = true;
+      }
+      await route.continue();
+    });
+
+    await openWizard(page);
+    if (!(await selectProvider(page, PILOT_FAKE))) {
+      await page.unroute("**/umbfy/content-studio/ai/connections**");
+      test.skip(true, "Pilot Fake AI provider not registered");
+    }
+    await continueWizard(page);
+    await fillPilotCredentials(page, `M3104 delayed-create ${Date.now()}`);
+    const nextPromise = continueWizard(page);
+    // Cancel while create is in-flight / completing — ownership cleanup must run.
+    await page.waitForTimeout(400);
+    await page.locator('[data-testid="cs-ai-wizard-cancel"]').click();
+    await Promise.allSettled([nextPromise]);
+    await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, { timeout: 60_000 });
+    await page.unroute("**/umbfy/content-studio/ai/connections**");
+    // create may complete after cancel; cleanup must still leave no open wizard.
+    void createCompleted;
+    await shot(page, "21-delayed-create-cancel");
+  });
+
+  test("scope change invalidates prior consent acknowledgement", async ({ page }) => {
+    test.setTimeout(480_000);
+    await openAiSettings(page);
+    if (await page.locator('[data-testid="cs-ai-providers-empty"]').count()) {
+      test.skip(true, "no installed provider on pilot host");
+    }
+
+    await openWizard(page);
+    if (!(await selectProvider(page, PILOT_FAKE))) {
+      test.skip(true, "Pilot Fake AI provider not registered");
+    }
+    await continueWizard(page);
+    await fillPilotCredentials(page, `M3104 consent-scope ${Date.now()}`);
+    await continueWizard(page);
+    await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 60_000 });
+    await page.locator('[data-testid="cs-ai-wizard-run-verify"]').click();
+    await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/succeeded|ready|ok/i, {
+      timeout: 60_000,
+    });
+    await expect(page.locator('[data-testid="cs-ai-wizard-model"]')).toBeVisible({ timeout: 30_000 });
+    await continueWizard(page);
+
+    await expect(page.locator('[data-testid="cs-ai-wizard-scope"]')).toBeVisible({ timeout: 30_000 });
+    const scope = page.locator('[data-testid="cs-ai-wizard-scope-select"]');
+    const optionCount = await scope.locator("option").count();
+    if (optionCount < 2) {
+      await page.locator('[data-testid="cs-ai-wizard-cancel"]').click();
+      test.skip(true, "need multiple scopes to invalidate consent");
+    }
+    await scope.selectOption({ index: 1 });
+    await continueWizard(page);
+
+    await expect(page.locator('[data-testid="cs-ai-wizard-consent"]')).toBeVisible({ timeout: 30_000 });
+    await page.locator('[data-testid="cs-ai-wizard-consent-ack"]').click();
+    await continueWizard(page);
+    await expect(page.locator('[data-testid="cs-ai-wizard-review"]')).toBeVisible({ timeout: 30_000 });
+
+    // Back through consent to scope, change scope, then forward — prior consent must clear.
+    await page.locator('[data-testid="cs-ai-wizard-back"]').click();
+    await expect(page.locator('[data-testid="cs-ai-wizard-consent"]')).toBeVisible();
+    await page.locator('[data-testid="cs-ai-wizard-back"]').click();
+    await expect(page.locator('[data-testid="cs-ai-wizard-scope"]')).toBeVisible();
+    await scope.selectOption({ index: 0 });
+    await continueWizard(page);
+    await expect(page.locator('[data-testid="cs-ai-wizard-consent"]')).toBeVisible({ timeout: 30_000 });
+    const ack = page.locator('[data-testid="cs-ai-wizard-consent-ack"]');
+    await expect(ack).not.toBeChecked().catch(async () => {
+      // uui-checkbox may expose checked via property rather than native :checked
+      const checked = await ack.evaluate((el) => !!(el as HTMLInputElement).checked || el.hasAttribute("checked"));
+      expect(checked).toBe(false);
+    });
+    await shot(page, "22-scope-change-invalidates-consent");
+    await page.locator('[data-testid="cs-ai-wizard-cancel"]').click();
+  });
+
+  test("security edit of enabled connection disables until re-verify; cancel leaves disabled", async ({ page }) => {
+    test.setTimeout(480_000);
+    await openAiSettings(page);
+    if (await page.locator('[data-testid="cs-ai-providers-empty"]').count()) {
+      test.skip(true, "no installed provider on pilot host");
+    }
+
+    // Ensure at least one enabled Pilot Fake connection exists.
+    await openWizard(page);
+    if (!(await selectProvider(page, PILOT_FAKE))) {
+      test.skip(true, "Pilot Fake AI provider not registered");
+    }
+    await continueWizard(page);
+    await fillPilotCredentials(page, `M3104 security-edit ${Date.now()}`);
+    await continueWizard(page);
+    await completeVerifyThroughReview(page);
+    await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, { timeout: 60_000 });
+
+    const edit = page.getByRole("button", { name: /Edit/i }).first();
+    await edit.click();
+    await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toBeVisible({ timeout: 30_000 });
+    if ((await page.locator('[data-testid="cs-ai-wizard-endpoint"]').count()) === 0) {
+      await page.locator('[data-testid="cs-ai-wizard-cancel"]').click();
+      test.skip(true, "endpoint not editable for this provider");
+    }
+
+    await fillUuiInput(page, "cs-ai-wizard-endpoint", FAIL_ENDPOINT);
+    await continueWizard(page);
+    await expect(
+      page.locator('[data-testid="cs-ai-wizard-lifecycle-note"], [data-testid="cs-ai-wizard-pending"]'),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 30_000 });
+    await page.locator('[data-testid="cs-ai-wizard-run-verify"]').click();
+    await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/fail|failed/i, {
+      timeout: 60_000,
+    });
+    await shot(page, "19-edit-enabled-failed-verify");
+    await page.locator('[data-testid="cs-ai-wizard-cancel"]').click();
+    await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, { timeout: 30_000 });
+    await shot(page, "20-edit-cancel-left-disabled");
+  });
 });

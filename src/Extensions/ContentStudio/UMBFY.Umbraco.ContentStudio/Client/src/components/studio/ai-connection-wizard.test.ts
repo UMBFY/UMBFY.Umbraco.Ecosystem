@@ -3,9 +3,12 @@ import {
   AI_CONNECTION_WIZARD_STEPS,
   captureStudioSelection,
   chatgptAccountAuthorizationOption,
+  claimCreatedConnectionOwnership,
   defaultAuthenticationMode,
   defaultEndpointForProvider,
   evaluateConnectionReadiness,
+  isMetadataOnlyConnectionChange,
+  isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
   modelLooksStructuredCapable,
   nextWizardStep,
@@ -13,6 +16,11 @@ import {
   OPENAI_PROVIDER_ID,
   previousWizardStep,
   sanitizeProviderMessage,
+  settingsRecordChanged,
+  shouldCleanupCreatedConnection,
+  shouldDisableBeforeSecurityEdit,
+  shouldInvalidateConsent,
+  shouldRestoreEnablementOnFinish,
   usesSimplifiedCredentialForm,
 } from "./ai-connection-wizard.js";
 
@@ -139,5 +147,96 @@ describe("ai-connection-wizard helpers", () => {
     expect(option.mode).toBe("OAuthAuthorizationCodePkce");
     expect(option.explanation.toLowerCase()).toContain("plus or pro");
     expect(option.explanation.toLowerCase()).toContain("foundation");
+  });
+
+  it("claims create ownership immediately and cleans up after cancel or stale Studio", () => {
+    const ownership = claimCreatedConnectionOwnership({ id: "c1", revision: 2 });
+    expect(ownership).toEqual({ connectionId: "c1", revision: 2 });
+    expect(
+      shouldCleanupCreatedConnection({
+        ownership,
+        setupCompleted: false,
+        alreadyCleaned: false,
+        cancelledOrDisconnected: true,
+        studioGuardStale: false,
+      }),
+    ).toBe(true);
+    expect(
+      shouldCleanupCreatedConnection({
+        ownership,
+        setupCompleted: false,
+        alreadyCleaned: false,
+        cancelledOrDisconnected: false,
+        studioGuardStale: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldCleanupCreatedConnection({
+        ownership,
+        setupCompleted: true,
+        alreadyCleaned: false,
+        cancelledOrDisconnected: true,
+        studioGuardStale: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldCleanupCreatedConnection({
+        ownership,
+        setupCompleted: false,
+        alreadyCleaned: true,
+        cancelledOrDisconnected: true,
+        studioGuardStale: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("disables enabled connections before security-sensitive edits and restores only after verify+consent", () => {
+    expect(
+      isSecuritySensitiveConnectionChange({ replaceSecret: true }),
+    ).toBe(true);
+    expect(
+      isSecuritySensitiveConnectionChange({ endpointChanged: true }),
+    ).toBe(true);
+    expect(
+      isMetadataOnlyConnectionChange({
+        displayNameChanged: true,
+        securitySensitive: false,
+        siteScopeChanged: false,
+      }),
+    ).toBe(true);
+    expect(
+      shouldDisableBeforeSecurityEdit({ currentlyEnabled: true, securitySensitive: true }),
+    ).toBe(true);
+    expect(
+      shouldDisableBeforeSecurityEdit({ currentlyEnabled: true, securitySensitive: false }),
+    ).toBe(false);
+    expect(
+      shouldRestoreEnablementOnFinish({
+        wasEnabledAtEditOpen: true,
+        disabledForSecurityEdit: true,
+        authenticationVerified: true,
+        consentRecorded: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldRestoreEnablementOnFinish({
+        wasEnabledAtEditOpen: true,
+        disabledForSecurityEdit: true,
+        authenticationVerified: false,
+        consentRecorded: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("invalidates consent when scope, destination, auth, categories or policy change", () => {
+    expect(shouldInvalidateConsent({ siteScopeChanged: true })).toBe(true);
+    expect(shouldInvalidateConsent({ endpointChanged: true })).toBe(true);
+    expect(shouldInvalidateConsent({ authenticationModeChanged: true })).toBe(true);
+    expect(shouldInvalidateConsent({ categoriesChanged: true })).toBe(true);
+    expect(shouldInvalidateConsent({ policyVersionChanged: true })).toBe(true);
+    expect(shouldInvalidateConsent({ replaceSecret: true })).toBe(true);
+    expect(shouldInvalidateConsent({})).toBe(false);
+    expect(settingsRecordChanged({ region: "eu" }, { region: "us" })).toBe(true);
+    expect(settingsRecordChanged({ region: "eu" }, { region: "eu" })).toBe(false);
   });
 });

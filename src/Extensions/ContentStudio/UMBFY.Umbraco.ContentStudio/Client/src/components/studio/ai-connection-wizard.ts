@@ -247,3 +247,109 @@ export function chatgptAccountAuthorizationOption(operational: boolean): AiAccou
       : "Official Sign in with ChatGPT requires verified commercial integration, an implemented authorization adapter, and inference permissions. Foundation or advertise flags alone never enable account login. ChatGPT Plus or Pro does not automatically include OpenAI API usage. API key connections remain available independently.",
   };
 }
+
+/** Ownership claimed immediately when create returns — before post-create stale checks. */
+export type WizardCreatedOwnership = {
+  connectionId: string;
+  revision: number;
+};
+
+export function claimCreatedConnectionOwnership(connection: {
+  id: string;
+  revision: number;
+}): WizardCreatedOwnership {
+  return { connectionId: connection.id, revision: connection.revision };
+}
+
+/** True when a session-created connection must be deleted (cancel/disconnect or stale Studio). */
+export function shouldCleanupCreatedConnection(input: {
+  ownership: WizardCreatedOwnership | undefined;
+  setupCompleted: boolean;
+  alreadyCleaned: boolean;
+  cancelledOrDisconnected: boolean;
+  studioGuardStale: boolean;
+}): boolean {
+  if (!input.ownership || input.setupCompleted || input.alreadyCleaned) return false;
+  return input.cancelledOrDisconnected || input.studioGuardStale;
+}
+
+/** Security-sensitive edits that must not leave an enabled connection operational unverified. */
+export function isSecuritySensitiveConnectionChange(input: {
+  replaceSecret?: boolean;
+  endpointChanged?: boolean;
+  authenticationModeChanged?: boolean;
+  settingsChanged?: boolean;
+}): boolean {
+  return !!(
+    input.replaceSecret ||
+    input.endpointChanged ||
+    input.authenticationModeChanged ||
+    input.settingsChanged
+  );
+}
+
+export function shouldDisableBeforeSecurityEdit(input: {
+  currentlyEnabled: boolean;
+  securitySensitive: boolean;
+}): boolean {
+  return input.currentlyEnabled && input.securitySensitive;
+}
+
+/** Display-name-only (and similar) changes preserve existing enablement. */
+export function isMetadataOnlyConnectionChange(input: {
+  displayNameChanged: boolean;
+  securitySensitive: boolean;
+  siteScopeChanged: boolean;
+}): boolean {
+  return input.displayNameChanged && !input.securitySensitive && !input.siteScopeChanged;
+}
+
+export function shouldInvalidateConsent(input: {
+  siteScopeChanged?: boolean;
+  endpointChanged?: boolean;
+  authenticationModeChanged?: boolean;
+  categoriesChanged?: boolean;
+  policyVersionChanged?: boolean;
+  replaceSecret?: boolean;
+}): boolean {
+  return !!(
+    input.siteScopeChanged ||
+    input.endpointChanged ||
+    input.authenticationModeChanged ||
+    input.categoriesChanged ||
+    input.policyVersionChanged ||
+    input.replaceSecret
+  );
+}
+
+export function settingsRecordChanged(
+  current: Record<string, string> | undefined,
+  baseline: Record<string, string> | undefined,
+): boolean {
+  const a = current ?? {};
+  const b = baseline ?? {};
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const key of keys) {
+    if ((a[key] ?? "").trim() !== (b[key] ?? "").trim()) return true;
+  }
+  return false;
+}
+
+/**
+ * Re-enable after Finish only when the connection was enabled at edit open and we temporarily
+ * disabled it for a security-sensitive change that has now been verified.
+ * Never claims credential rollback — old secrets are not recoverable after replace.
+ */
+export function shouldRestoreEnablementOnFinish(input: {
+  wasEnabledAtEditOpen: boolean;
+  disabledForSecurityEdit: boolean;
+  authenticationVerified: boolean;
+  consentRecorded: boolean;
+}): boolean {
+  return (
+    input.wasEnabledAtEditOpen &&
+    input.disabledForSecurityEdit &&
+    input.authenticationVerified &&
+    input.consentRecorded
+  );
+}
