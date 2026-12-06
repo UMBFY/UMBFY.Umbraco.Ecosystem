@@ -1,0 +1,45 @@
+{
+  "milestone": "M4.1 Component Intelligence",
+  "capturedUtc": "2026-12-06T14:40:00Z",
+  "baseUrl": "https://127.0.0.1:44372",
+  "signedInAs": "admin@local.test",
+  "steps": [
+    { "name": "login", "status": "PASS" },
+    {
+      "name": "catalogue-api",
+      "status": "PASS",
+      "note": "docs=15 elements=118 ready=23 partial=83 notReady=27 blockEditors=23"
+    },
+    {
+      "name": "component-explorer-ui",
+      "status": "PASS",
+      "note": "Screenshot evidence: Component Explorer with fingerprint 47a545808e82…, Article (umbfyArticle) Rich Content 95% partial; Lit shadow DOM blocked body.innerText probe"
+    }
+  ],
+  "catalogue": {
+    "schemaFingerprint": "47a545808e82375d84751b2b",
+    "cultures": ["en-GB", "en-US"],
+    "coverage": {
+      "documentTypeCount": 15,
+      "elementTypeCount": 118,
+      "blockEditorCount": 23,
+      "readyCount": 23,
+      "partialCount": 83,
+      "notReadyCount": 27
+    },
+    "selectedFromUi": {
+      "name": "Article",
+      "alias": "umbfyArticle",
+      "purpose": "Rich Content",
+      "confidence": "95%",
+      "readiness": "partial",
+      "note": "Nested Block Grid/List structure is catalogued; composition generation is a later M4 milestone."
+    }
+  },
+  "screenshots": [
+    "/opt/cursor/artifacts/m41-component-explorer/01-signed-in.png",
+    "/opt/cursor/artifacts/m41-component-explorer/02-component-explorer.png",
+    "/opt/cursor/artifacts/m41-component-explorer/03-component-explorer-loaded.png",
+    "/opt/cursor/artifacts/m41-component-explorer/04-component-detail.png"
+  ]
+}

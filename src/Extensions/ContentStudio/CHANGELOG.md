@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 0.4.0
+- **M4.1 Component Intelligence Engine (read-only):** Normalized catalogue of document/element
+  types, Block Grid/List placement, property generation classes, deterministic purpose suggestions
+  (Hero / Introduction / Rich Content / Service Grid / FAQ / CTA / Testimonials / layout / generic)
+  without Starter Kit alias hardcoding. Schema fingerprints + process-local catalogue cache; stale
+  fingerprint rebuilds. Native Lit/UUI Component Explorer. No AI calls, no content writes, no
+  document-type creation, no publishing. Schema remains **13**. Reuses 0.3.27 strict structured-output
+  foundation for later M4 generation milestones.
+
 ### 0.3.27
 - **Hotfix — OpenAI strict structured output:** Business-aware generation schemas now list
   `evidenceItemIds` in `required` (OpenAI strict `json_schema` rejects properties omitted from

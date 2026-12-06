@@ -13,6 +13,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Api;
+using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Health;
@@ -39,6 +40,7 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
         "/umbraco/management/api/v1/umbfy/content-studio/status",
         "/umbraco/management/api/v1/umbfy/content-studio/overview",
         "/umbraco/management/api/v1/umbfy/content-studio/schema",
+        "/umbraco/management/api/v1/umbfy/content-studio/component-intelligence",
         "/umbraco/management/api/v1/umbfy/content-studio/inventory",
         "/umbraco/management/api/v1/umbfy/content-studio/health/summary",
         "/umbraco/management/api/v1/umbfy/content-studio/health",
@@ -57,6 +59,7 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
                 {
                     services.AddSingleton<IContentStudioModule, ContentStudioModule>();
                     services.AddSingleton<ISchemaDiscoveryService, FakeSchemaDiscoveryService>();
+                    services.AddSingleton<IComponentIntelligenceService, FakeComponentIntelligenceService>();
                     services.AddSingleton<IContentInventoryService, FakeContentInventoryService>();
                     services.AddSingleton<IContentHealthAssessmentService, FakeContentHealthAssessmentService>();
                     services.AddSingleton<IBackOfficeSecurityAccessor, FakeBackOfficeSecurityAccessor>();
@@ -127,6 +130,7 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
 
     [Theory]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/schema")]
+    [InlineData("/umbraco/management/api/v1/umbfy/content-studio/component-intelligence")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/overview")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/inventory")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/health/summary")]
@@ -224,6 +228,30 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
                     UnknownCount = 0,
                 },
             });
+    }
+
+    private sealed class FakeComponentIntelligenceService : IComponentIntelligenceService
+    {
+        public Task<ComponentIntelligenceCatalogue> GetCatalogueAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ComponentIntelligenceCatalogue
+            {
+                SchemaFingerprint = "test",
+                GeneratedUtc = DateTimeOffset.UtcNow,
+                Coverage = new ComponentIntelligenceCoverage
+                {
+                    DocumentTypeCount = 0,
+                    ElementTypeCount = 0,
+                    BlockEditorCount = 0,
+                    ReadyCount = 0,
+                    PartialCount = 0,
+                    NotReadyCount = 0,
+                },
+            });
+
+        public Task<ComponentIntelligenceEntry?> GetEntryAsync(
+            Guid contentTypeKey,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<ComponentIntelligenceEntry?>(null);
     }
 
     private sealed class FakeContentInventoryService : IContentInventoryService
