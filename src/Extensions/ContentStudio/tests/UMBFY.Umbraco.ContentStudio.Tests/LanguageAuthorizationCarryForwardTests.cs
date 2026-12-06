@@ -1,8 +1,4 @@
-using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.Jobs;
-using UMBFY.Umbraco.ContentStudio.Persistence;
-using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
-using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
 using Umbraco.Cms.Core.Models.Membership;
 using Xunit;
@@ -38,17 +34,13 @@ public sealed class LanguageAuthorizationCarryForwardTests
     [Fact]
     public async Task Job_IdempotentReplay_LanguageRevoked_BlocksWithoutSecondJob()
     {
-        (GenerationJobService service, FakeCultureCatalog cultures) = CreateJobService();
-        var storeField = typeof(GenerationJobService)
-            .GetField("_store", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        // Use CreateJobServiceWithStore for counting.
-        (GenerationJobService svc, InMemoryGenerationJobStore store, FakeCultureCatalog cultures2) = CreateJobServiceWithStore();
+        (GenerationJobService svc, InMemoryGenerationJobStore store, FakeCultureCatalog cultures) = CreateJobServiceWithStore();
         IUser user = new FakeUser { Key = Actor };
         GenerationJobSubmitRequest request = BaseRequest("lang-replay");
         request.Culture = "da-DK";
 
         GenerationJobView created = await svc.SubmitAsync(request, user);
-        cultures2.UserDeniedCultures[Actor] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "da-DK" };
+        cultures.UserDeniedCultures[Actor] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "da-DK" };
 
         await Assert.ThrowsAsync<GenerationJobValidationException>(() => svc.SubmitAsync(request, user));
         Assert.Equal(1, await store.CountByStateAsync(GenerationJobStates.Queued));
@@ -86,27 +78,7 @@ public sealed class LanguageAuthorizationCarryForwardTests
 
     private static (GenerationJobService service, FakeCultureCatalog cultures) CreateJobService()
     {
-        (_, _, FakeCultureCatalog cultures) = CreateJobServiceWithStore();
-        // Recreate to return service + cultures; callers needing store use WithStore.
-        var store = new InMemoryGenerationJobStore();
-        var access = new FakeAccessService();
-        var profiles = new InMemoryBusinessProfileStore();
-        cultures = new FakeCultureCatalog { AllowAllCulturesSentinel = true };
-        var service = new GenerationJobService(
-            store,
-            access,
-            new StubGenerationContentReaderForJobs(null),
-            new NullContextIntelligenceAssembler(),
-            BusinessDiscoveryGuardFactory.Create(profiles, access),
-            new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions
-            {
-                Enabled = true,
-                MaxQueuedJobs = 100,
-                MaxRunningJobs = 10,
-                MaxAttempts = 3,
-                RetentionDaysTerminalJobs = 30,
-            }),
-            cultures);
+        (GenerationJobService service, _, FakeCultureCatalog cultures) = CreateJobServiceWithStore();
         return (service, cultures);
     }
 

@@ -180,7 +180,7 @@ public sealed class SemanticMappingService : ISemanticMappingService
                 // Never overwrite approved / None decisions.
                 skipped.Add(new SemanticBulkPromoteSkip
                 {
-                    Role = item.Role,
+                    Role = item.Role ?? string.Empty,
                     Reason = "An approved mapping or explicit None decision already exists for this role.",
                 });
             }

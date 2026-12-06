@@ -238,6 +238,58 @@ public sealed class ProposalApplyRevertTests
     }
 
     [Fact]
+    public async Task Apply_LanguageRevoked_ReturnsNotFound_WithoutDraftWrite()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        harness.Cultures.UserDeniedCultures[harness.Reviewer.Key] =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "en" };
+
+        await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision,
+                "lang-denied",
+                harness.Reviewer));
+
+        Assert.Empty(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_IdempotentReplay_LanguageRevoked_ReturnsNotFound()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            "lang-replay",
+            harness.Reviewer);
+
+        harness.Cultures.UserDeniedCultures[harness.Reviewer.Key] =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "en" };
+
+        await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision,
+                "lang-replay",
+                harness.Reviewer));
+
+        Assert.Single(harness.DraftWriter.Calls);
+        Assert.NotEqual(Guid.Empty, first.ApplyId);
+    }
+
+    [Fact]
+    public async Task Proposal_GetAuthorized_LanguageRevoked_ReturnsNull()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        harness.Cultures.UserDeniedCultures[harness.Reviewer.Key] =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "en" };
+
+        ProposalView? viewed = await harness.Decisions.GetAuthorizedAsync(harness.Proposal.Id, harness.Reviewer);
+        Assert.Null(viewed);
+    }
+
+    [Fact]
     public async Task Apply_ScopeReplay_AuthorizedForeignPrincipal_ConflictsWithoutOutcome()
     {
         Harness harness = await CreateReadyHarnessAsync();
@@ -378,6 +430,29 @@ public sealed class ProposalApplyRevertTests
 
         Assert.False(reverted.IdempotentReplay);
         Assert.Equal(2, harness.DraftWriter.Calls.Count);
+    }
+
+    [Fact]
+    public async Task Revert_LanguageRevoked_ReturnsNotFound_WithoutDraftWrite()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        harness.ContentReader.Values["pageTitle"] = "New heading";
+        harness.ContentReader.ContentVersionId = "v2";
+        harness.DraftWriter.NextVersionId = "v3";
+
+        int writesBefore = harness.DraftWriter.Calls.Count;
+        harness.Cultures.UserDeniedCultures[harness.Reviewer.Key] =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "en" };
+
+        await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Revert.RevertAsync(applied.ApplyId, "lang-revert", harness.Reviewer));
+
+        Assert.Equal(writesBefore, harness.DraftWriter.Calls.Count);
     }
 
     [Fact]
@@ -842,6 +917,9 @@ public sealed class ProposalApplyRevertTests
                 AppliedValueRetentionDays = 180,
             });
 
+            Cultures = new FakeCultureCatalog { AllowAllCulturesSentinel = true };
+            Cultures.Cultures["en"] = "en";
+
             Decisions = new ProposalService(
                 Proposals,
                 Jobs,
@@ -849,7 +927,8 @@ public sealed class ProposalApplyRevertTests
                 ContentReader,
                 new StubSchema("fp-1"),
                 Mappings,
-                options);
+                options,
+                cultures: Cultures);
 
             Apply = new ProposalApplyService(
                 Proposals,
@@ -862,7 +941,8 @@ public sealed class ProposalApplyRevertTests
                 DraftWriter,
                 Health,
                 options,
-                NullLogger<ProposalApplyService>.Instance);
+                NullLogger<ProposalApplyService>.Instance,
+                cultures: Cultures);
 
             Revert = new ProposalRevertService(
                 Applies,
@@ -873,7 +953,8 @@ public sealed class ProposalApplyRevertTests
                 DraftWriter,
                 Health,
                 options,
-                NullLogger<ProposalRevertService>.Instance);
+                NullLogger<ProposalRevertService>.Instance,
+                cultures: Cultures);
 
             _ = OtherSite;
         }
@@ -882,6 +963,7 @@ public sealed class ProposalApplyRevertTests
         public InMemoryProposalStore Proposals { get; }
         public InMemoryApplyStore Applies { get; }
         public FakeAccessService Access { get; }
+        public FakeCultureCatalog Cultures { get; }
         public FakeUser Reviewer { get; }
         public FakeUser RequesterUser { get; }
         public FakeDraftWriter DraftWriter { get; }
