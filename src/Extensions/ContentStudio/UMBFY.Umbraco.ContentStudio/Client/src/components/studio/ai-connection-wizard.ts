@@ -409,11 +409,29 @@ export function shouldDeleteAfterCancelledEnable(input: {
   return input.hasSessionCreateOwnership && !input.setupCompleted;
 }
 
+/**
+ * Only reverse enablement when THIS wizard session enabled the connection during Finish.
+ * An already-enabled connection must never be treated as enabled-by-this-finish.
+ */
 export function shouldDisableAfterCancelledEnable(input: {
   hasSessionCreateOwnership: boolean;
   enabledByThisFinish: boolean;
 }): boolean {
   return !input.hasSessionCreateOwnership && input.enabledByThisFinish;
+}
+
+/**
+ * Cancellation reconciliation runs only for unfinished cancelled/stale sessions.
+ * Successfully completed setups must never be touched on disconnect.
+ */
+export function shouldReconcileCancelledEnablement(input: {
+  hasConnection: boolean;
+  setupCompleted: boolean;
+  cancelledOrDisconnected: boolean;
+  studioGuardStale: boolean;
+}): boolean {
+  if (!input.hasConnection || input.setupCompleted) return false;
+  return input.cancelledOrDisconnected || input.studioGuardStale;
 }
 
 /** Categories arrays differ regardless of order. */
@@ -426,4 +444,38 @@ export function consentCategoriesChanged(
   const a = [...current].map((c) => c.trim()).filter(Boolean).sort();
   const b = [...baseline].map((c) => c.trim()).filter(Boolean).sort();
   return a.some((value, index) => value !== b[index]);
+}
+
+/**
+ * Find an active consent that already covers this connection/site with the same
+ * policy version and category set — used for idempotent wizard re-acknowledgement.
+ */
+export function matchingActiveConsent<T extends {
+  connectionId: string;
+  siteRootKey: string;
+  active: boolean;
+  policyVersion: string;
+  dataCategories: readonly string[];
+}>(input: {
+  consents: readonly T[];
+  connectionId: string;
+  siteRootKey: string;
+  installationWideScope: string;
+  policyVersion?: string;
+  dataCategories: readonly string[];
+}): T | undefined {
+  return input.consents.find((consent) => {
+    if (!consent.active || consent.connectionId !== input.connectionId) return false;
+    const siteOk =
+      consent.siteRootKey === input.siteRootKey ||
+      consent.siteRootKey === input.installationWideScope;
+    if (!siteOk) return false;
+    if (
+      input.policyVersion &&
+      consent.policyVersion !== input.policyVersion
+    ) {
+      return false;
+    }
+    return !consentCategoriesChanged(input.dataCategories, [...consent.dataCategories]);
+  });
 }

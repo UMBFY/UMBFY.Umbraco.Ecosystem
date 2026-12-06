@@ -6,8 +6,10 @@ import {
   deleteAiConnection,
   discoverAiModels,
   fetchAiConsentPolicy,
+  fetchAiConsents,
   grantAiConsent,
   replaceAiCredential,
+  revokeAiConsent,
   setAiConnectionEnabled,
   testAiConnection,
   updateAiConnection,
@@ -15,10 +17,13 @@ import {
   type AiConnectionView,
   type AiConnectionWriteRequest,
   type AiConsentPolicyView,
+  type AiConsentView,
   type AiModelDiscoveryResult,
 } from "../api/content-studio-ai-connections.api.js";
 import type { ContentStudioAiProviderDto } from "../api/content-studio-ai-providers.api.js";
 import {
+  ContentStudioRequestError,
+  formatContentStudioValidationError,
   requestErrorKind,
   type ContentStudioAuthConfig,
 } from "../api/content-studio-http.js";
@@ -33,6 +38,7 @@ import {
   INSTALLATION_WIDE_SCOPE,
   isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
+  matchingActiveConsent,
   modelLooksStructuredCapable,
   previousWizardStep,
   resolveFinishEnablementIntent,
@@ -43,6 +49,7 @@ import {
   shouldDisableAfterCancelledEnable,
   shouldDisableBeforeSecurityEdit,
   shouldInvalidateConsent,
+  shouldReconcileCancelledEnablement,
   usesSimplifiedCredentialForm,
   wizardStepIndex,
   type AiAuthStrategy,
@@ -142,6 +149,8 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   }
 
   override disconnectedCallback(): void {
+    // Successful Finish already set #setupCompleted — do not reverse enablement on disconnect.
+    const setupAlreadyCompleted = this.#setupCompleted;
     this.#cancelledOrDisconnected = true;
     this.#verifyAbort?.abort();
     this.#clearSensitiveFrontendState();
@@ -152,6 +161,10 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         } catch {
           /* enablement errors handled in #runEnableOnFinish */
         }
+      }
+      if (setupAlreadyCompleted || this.#setupCompleted) {
+        // Completed setup: never disable/delete on modal disconnect.
+        return;
       }
       await this.#reconcileCancelledEnablement();
       await this.#cleanupOwnedCreateIfNeeded();
@@ -208,6 +221,8 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     const kind = requestErrorKind(error);
     if (kind === "forbidden") return this.localize.term("contentStudio_aiConnectionsForbidden");
     if (kind === "unauthorized") return this.localize.term("contentStudio_statusUnauthorized");
+    const detail = formatContentStudioValidationError(error, "");
+    if (detail) return detail;
     return this.localize.term("contentStudio_statusFailed");
   }
 
@@ -300,10 +315,25 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     }
   }
 
-  /** Revert a late Finish enablement when the wizard was cancelled mid-flight. */
+  /**
+   * Revert a late Finish enablement when the wizard was cancelled mid-flight.
+   * Never touches successfully completed setups or connections that were already enabled
+   * before this wizard opened.
+   */
   async #reconcileCancelledEnablement(): Promise<void> {
-    if (!this._connection) return;
+    const studioGuardStale = !this.#parentStudioStillCurrent();
+    if (
+      !shouldReconcileCancelledEnablement({
+        hasConnection: !!this._connection,
+        setupCompleted: this.#setupCompleted,
+        cancelledOrDisconnected: this.#cancelledOrDisconnected,
+        studioGuardStale,
+      })
+    ) {
+      return;
+    }
 
+    // Owned unfinished creates are cleaned up separately (delete path).
     if (
       shouldDeleteAfterCancelledEnable({
         hasSessionCreateOwnership: !!this.#ownership,
@@ -314,18 +344,19 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       return;
     }
 
+    // Only reverse enablement that THIS Finish call just applied — never pre-existing enabled state.
     if (
       shouldDisableAfterCancelledEnable({
         hasSessionCreateOwnership: !!this.#ownership,
-        enabledByThisFinish: this.#enabledByThisFinish || !!this._connection.enabled,
+        enabledByThisFinish: this.#enabledByThisFinish,
       })
     ) {
       try {
         this._connection = await setAiConnectionEnabled(
           () => this.#authConfig(),
-          this._connection.id,
+          this._connection!.id,
           false,
-          this._connection.revision,
+          this._connection!.revision,
         );
         this.#enabledByThisFinish = false;
       } catch {
@@ -656,9 +687,13 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     }
     const previousScope = this.#baselineSiteScope;
     const scopeChanged = this._siteScopeKey !== previousScope;
+    // Only compare against a known consented scope — undefined means "not recorded in this
+    // session yet", not "scope diverged". Hydration from the server fills the baseline.
+    const consentedScopeChanged =
+      this.#consentedSiteScope !== undefined && this._siteScopeKey !== this.#consentedSiteScope;
     if (
       shouldInvalidateConsent({
-        siteScopeChanged: scopeChanged || this._siteScopeKey !== this.#consentedSiteScope,
+        siteScopeChanged: scopeChanged || consentedScopeChanged,
       })
     ) {
       this.#invalidateConsentOnly();
@@ -705,13 +740,48 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       if (!this._consentCategories.length && this._consentPolicy.dataCategories.length) {
         this._consentCategories = this._consentPolicy.dataCategories.map((c) => c.id);
       }
+      // Hydrate session baselines from any active server consent so edit flows do not
+      // false-invalidate, and so re-ack can be idempotent when nothing security-sensitive changed.
+      if (this._connection && this.#consentedSiteScope === undefined) {
+        const existing = await fetchAiConsents(() => this.#authConfig(), this._connection.id);
+        const active = matchingActiveConsent({
+          consents: existing,
+          connectionId: this._connection.id,
+          siteRootKey: this._siteScopeKey,
+          installationWideScope: INSTALLATION_WIDE_SCOPE,
+          policyVersion: this._consentPolicy.policyVersion,
+          dataCategories: this._consentCategories,
+        });
+        if (active) {
+          this.#consentedSiteScope = active.siteRootKey;
+          this.#consentedPolicyVersion = active.policyVersion;
+          this.#consentedCategories = [...active.dataCategories];
+          if (!this._consentCategories.length) {
+            this._consentCategories = [...active.dataCategories];
+          }
+        }
+      }
     } catch (error) {
       this._error = this.#errorMessage(error);
     }
   }
 
+  #markConsentSaved(from?: AiConsentView): void {
+    this._consentSaved = true;
+    this.#consentedSiteScope = from?.siteRootKey ?? this._siteScopeKey;
+    this.#consentedPolicyVersion = from?.policyVersion ?? this._consentPolicy?.policyVersion;
+    this.#consentedCategories = from ? [...from.dataCategories] : [...this._consentCategories];
+  }
+
   async #saveConsent(): Promise<boolean> {
     if (!this._connection) return false;
+    // uui-checkbox may visually check before Lit state catches up — trust the live control.
+    if (!this._consentAck) {
+      const ack = this.renderRoot?.querySelector(
+        '[data-testid="cs-ai-wizard-consent-ack"]',
+      ) as (HTMLInputElement & { checked?: boolean }) | null;
+      this._consentAck = !!(ack?.checked ?? ack?.hasAttribute("checked"));
+    }
     if (!this._consentAck || !this._consentCategories.length) {
       this._error = this.localize.term("contentStudio_aiConsentIncomplete");
       return false;
@@ -722,22 +792,64 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     }
     this._busy = true;
     try {
-      await grantAiConsent(() => this.#authConfig(), {
+      const grantBody = {
         connectionId: this._connection.id,
         siteRootKey: this._siteScopeKey,
         dataCategories: this._consentCategories,
         policyVersion: this._consentPolicy?.policyVersion,
         acknowledged: true,
-      });
+      };
+
+      try {
+        await grantAiConsent(() => this.#authConfig(), grantBody);
+      } catch (error) {
+        // Idempotent re-ack: active consent already present for this connection/site.
+        // Matching categories/policy → accept. Differing categories → revoke then re-grant.
+        const conflict =
+          error instanceof ContentStudioRequestError && error.status === 409;
+        if (!conflict) throw error;
+
+        const existing = await fetchAiConsents(() => this.#authConfig(), this._connection.id);
+        const exact = matchingActiveConsent({
+          consents: existing,
+          connectionId: this._connection.id,
+          siteRootKey: this._siteScopeKey,
+          installationWideScope: INSTALLATION_WIDE_SCOPE,
+          policyVersion: this._consentPolicy?.policyVersion,
+          dataCategories: this._consentCategories,
+        });
+        if (exact) {
+          if (this.#cancelledOrDisconnected || !this.#parentStudioStillCurrent()) {
+            this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+            this._consentSaved = false;
+            return false;
+          }
+          this.#markConsentSaved(exact);
+          return true;
+        }
+
+        const activeSameSite = existing.find(
+          (c) =>
+            c.active &&
+            c.connectionId === this._connection!.id &&
+            (c.siteRootKey === this._siteScopeKey || c.siteRootKey === INSTALLATION_WIDE_SCOPE),
+        );
+        if (!activeSameSite) throw error;
+
+        await revokeAiConsent(
+          () => this.#authConfig(),
+          activeSameSite.id,
+          activeSameSite.revision,
+        );
+        await grantAiConsent(() => this.#authConfig(), grantBody);
+      }
+
       if (this.#cancelledOrDisconnected || !this.#parentStudioStillCurrent()) {
         this._error = this.localize.term("contentStudio_aiWizardScopeStale");
         this._consentSaved = false;
         return false;
       }
-      this._consentSaved = true;
-      this.#consentedSiteScope = this._siteScopeKey;
-      this.#consentedPolicyVersion = this._consentPolicy?.policyVersion;
-      this.#consentedCategories = [...this._consentCategories];
+      this.#markConsentSaved();
       return true;
     } catch (error) {
       this._error = this.#errorMessage(error);
@@ -1282,7 +1394,8 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                   data-testid="cs-ai-wizard-consent-ack"
                   .checked=${this._consentAck}
                   @change=${(e: Event) => {
-                    this._consentAck = (e.target as HTMLInputElement).checked;
+                    const target = e.target as HTMLInputElement & { checked?: boolean };
+                    this._consentAck = !!(target.checked ?? target.hasAttribute("checked"));
                     if (!this._consentAck) {
                       this._consentSaved = false;
                     }

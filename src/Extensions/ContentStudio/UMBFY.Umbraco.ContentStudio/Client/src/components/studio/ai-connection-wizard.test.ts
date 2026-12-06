@@ -25,6 +25,8 @@ import {
   shouldDisableAfterCancelledEnable,
   shouldDisableBeforeSecurityEdit,
   shouldInvalidateConsent,
+  matchingActiveConsent,
+  shouldReconcileCancelledEnablement,
   shouldRestoreEnablementOnFinish,
   usesSimplifiedCredentialForm,
 } from "./ai-connection-wizard.js";
@@ -322,5 +324,85 @@ describe("ai-connection-wizard helpers", () => {
         enabledByThisFinish: true,
       }),
     ).toBe(false);
+    // Already-enabled connections are NOT enabledByThisFinish — never reverse them.
+    expect(
+      shouldDisableAfterCancelledEnable({
+        hasSessionCreateOwnership: false,
+        enabledByThisFinish: false,
+      }),
+    ).toBe(false);
+    expect(
+      shouldReconcileCancelledEnablement({
+        hasConnection: true,
+        setupCompleted: true,
+        cancelledOrDisconnected: true,
+        studioGuardStale: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldReconcileCancelledEnablement({
+        hasConnection: true,
+        setupCompleted: false,
+        cancelledOrDisconnected: true,
+        studioGuardStale: false,
+      }),
+    ).toBe(true);
+    expect(
+      shouldReconcileCancelledEnablement({
+        hasConnection: true,
+        setupCompleted: false,
+        cancelledOrDisconnected: false,
+        studioGuardStale: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("matches active consent for idempotent wizard re-acknowledgement", () => {
+    const consents = [
+      {
+        connectionId: "conn-1",
+        siteRootKey: "site-a",
+        active: true,
+        policyVersion: "v1",
+        dataCategories: ["mapped-text", "briefs"],
+      },
+      {
+        connectionId: "conn-1",
+        siteRootKey: "site-b",
+        active: false,
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+      },
+    ];
+    expect(
+      matchingActiveConsent({
+        consents,
+        connectionId: "conn-1",
+        siteRootKey: "site-a",
+        installationWideScope: "",
+        policyVersion: "v1",
+        dataCategories: ["briefs", "mapped-text"],
+      })?.siteRootKey,
+    ).toBe("site-a");
+    expect(
+      matchingActiveConsent({
+        consents,
+        connectionId: "conn-1",
+        siteRootKey: "site-a",
+        installationWideScope: "",
+        policyVersion: "v1",
+        dataCategories: ["mapped-text"],
+      }),
+    ).toBeUndefined();
+    expect(
+      matchingActiveConsent({
+        consents,
+        connectionId: "conn-1",
+        siteRootKey: "site-z",
+        installationWideScope: "site-a",
+        policyVersion: "v1",
+        dataCategories: ["briefs", "mapped-text"],
+      })?.siteRootKey,
+    ).toBe("site-a");
   });
 });

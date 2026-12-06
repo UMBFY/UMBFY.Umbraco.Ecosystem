@@ -397,7 +397,12 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     const consent = this.#activeConsent(connection.id);
     const busy = this._busyId === connection.id;
     const verifiedAt = this._lastVerified[connection.id];
-    return html`<li class="connection-card" data-testid="cs-ai-connection-row">
+    return html`<li
+      class="connection-card"
+      data-testid="cs-ai-connection-row"
+      data-connection-id=${connection.id}
+      data-connection-name=${connection.displayName}
+      data-connection-enabled=${connection.enabled ? "true" : "false"}>
       <div class="connection-head">
         <div class="connection-title">
           <strong>${connection.displayName}</strong>
@@ -429,10 +434,20 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       </p>
       ${connection.statusReason ? html`<p class="status-warn">${connection.statusReason}</p>` : nothing}
       <div class="actions">
-        <uui-button look="secondary" .disabled=${busy} @click=${() => void this.#editConnection(connection)}
+        <uui-button
+          look="secondary"
+          data-testid="cs-ai-connection-edit"
+          data-connection-id=${connection.id}
+          .disabled=${busy}
+          @click=${() => void this.#editConnection(connection)}
           >${this.localize.term("contentStudio_aiConnectionEdit")}</uui-button
         >
-        <uui-button look="secondary" .disabled=${busy} @click=${() => void this.#toggleEnabled(connection)}
+        <uui-button
+          look="secondary"
+          data-testid="cs-ai-connection-toggle-enabled"
+          data-connection-id=${connection.id}
+          .disabled=${busy}
+          @click=${() => void this.#toggleEnabled(connection)}
           >${connection.enabled
             ? this.localize.term("contentStudio_aiConnectionDisable")
             : this.localize.term("contentStudio_aiConnectionEnable")}</uui-button
