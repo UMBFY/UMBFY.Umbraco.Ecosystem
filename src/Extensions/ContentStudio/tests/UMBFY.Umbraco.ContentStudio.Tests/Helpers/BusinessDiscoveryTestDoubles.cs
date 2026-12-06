@@ -80,14 +80,16 @@ internal static class BusinessDiscoveryGuardFactory
         IBusinessProfileStore profiles,
         IContentStudioAccessService? access = null,
         InMemoryAiConnectionStore? connections = null,
-        FakeKnowledgeContentValidator? knowledgeContent = null)
+        FakeKnowledgeContentValidator? knowledgeContent = null,
+        FakeCultureCatalog? cultures = null,
+        FakeWebsiteRootValidator? websiteRoots = null)
     {
         var store = connections ?? new InMemoryAiConnectionStore();
         return new BusinessDiscoveryAuthorizationGuard(
             profiles,
             access ?? new FakeAccessService { SettingsSection = true },
-            new FakeCultureCatalog { AllowAllCulturesSentinel = true },
-            new FakeWebsiteRootValidator(),
+            cultures ?? new FakeCultureCatalog { AllowAllCulturesSentinel = true },
+            websiteRoots ?? new FakeWebsiteRootValidator(),
             knowledgeContent ?? new FakeKnowledgeContentValidator(),
             new PermissiveConsent(),
             store,

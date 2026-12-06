@@ -295,11 +295,19 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             .ConfigureAwait(false);
 
         var summaries = new List<BusinessDiscoveryProposalSummaryView>();
+        int dropped = 0;
         foreach (BusinessDiscoveryProposalDto proposal in result.Items)
         {
-            // Defense in depth: never enumerate proposals for sites the user cannot browse.
-            if (!await _access.CanBrowseAsync(user, proposal.SiteRootKey, cancellationToken).ConfigureAwait(false))
+            // Defense in depth: never enumerate proposals for sites or cultures the user cannot access.
+            // Omitted/blank proposal culture maps to the all-cultures sentinel inside ValidateProposalAccessAsync.
+            string? accessFailure = await _authorization
+                .ValidateProposalAccessAsync(proposal, context: null, user, cancellationToken)
+                .ConfigureAwait(false);
+            if (accessFailure is not null)
+            {
+                dropped++;
                 continue;
+            }
 
             IReadOnlyList<BusinessDiscoveryItemDto> items =
                 await _discovery.ListItemsAsync(proposal.Id, cancellationToken).ConfigureAwait(false);
@@ -317,10 +325,12 @@ public sealed class BusinessDiscoveryService : IBusinessDiscoveryService
             });
         }
 
+        // Adjust total when this page dropped unauthorized rows so UI pagination is not inflated.
+        int total = Math.Max(summaries.Count, result.Total - dropped);
         return new BusinessDiscoveryProposalListView
         {
             Items = summaries,
-            Total = result.Total,
+            Total = total,
             Skip = skip,
             Take = take,
         };

@@ -12,9 +12,10 @@
 | Client `npm run build` | Pass |
 | Client `npm run lint` | Pass (`--max-warnings=0`) — `LINT_EXIT:0` |
 | Client Vitest | Pass — **227** (`Test Files 31 passed`) |
-| `dotnet test` ContentStudio (Umbraco 18) | Pass — **746** (includes knowledge culture Facts) |
-| `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — **746** (includes knowledge culture Facts) |
+| `dotnet test` ContentStudio (Umbraco 18) | Pass — **747** (includes Discovery list culture Fact) |
+| `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — prior **746**; same suite +1 Fact on HEAD (U18 revalidated at **747**) |
 | Knowledge culture authorization Facts (U17/U18) | Pass — Discover/Preflight/ListInventory/GetSourceDetail/omitted-sentinel |
+| Discovery `ListProposalsAsync` culture quiet-filter Fact | Pass — `ListProposalsAsync_QuietlyOmitsRowsForDeniedCultures_IncludingBlankInvariant` |
 | OpenAI adapter tests | Pass — **18** |
 | Architecture tests (full suite, not ContentStudio-filtered) | Pass — **71** |
 | DP / credential / secret-leakage filters | Pass — **35** (`AiKeyRingHealthTests`, `AiCredentialProtectionTests`, `SecretLeakageTests`) |
@@ -50,6 +51,7 @@ M3.10.5 restricted-editor authorization test **passed** (15/15) using its own fi
 | Workspace culture auth (`GetReadiness` / `PreviewPlan` / `ContextPreflight`) | `GenerationWorkspaceService` + `GenerationWorkspaceCultureAuthorizationTests` (U17/U18) |
 | Omitted culture → all-cultures sentinel | Workspace + `ContextIntelligenceAssembler` + Business Discovery preflight |
 | Knowledge extraction culture gates | `KnowledgeExtractionService` Discover/Preflight/Start/ListInventory/GetJob/Cancel/GetSourceDetail + quiet source filtering + Facts |
+| Discovery list culture authorization | `BusinessDiscoveryService.ListProposalsAsync` uses `ValidateProposalAccessAsync` (blank → all-cultures sentinel); denied cultures quietly omitted |
 | Mapping installation-wide AlreadyDecided | `SemanticMappingService.GetSuggestionsAsync` always loads decisions; `ContentMappingScopeDecisionTests` |
 | Bulk no-overwrite / ExpectedContentTypeKey / ambiguous | `PromoteSuggestionsBulkAsync` + bulk/scope tests + client `isBulkPromotableSuggestion` |
 | Composition remains reviewable | Scope test + existing `ContentMappingSuggestionTests` |
@@ -79,9 +81,11 @@ Schema version remains **13**. Upgrade from 0.3.25 → 0.3.26 is additive (API/U
 1. Restricted-section Playwright on M3.10.6 skipped without `UMBFY_CI_EDITOR_EMAIL` / `UMBFY_CI_EDITOR_PASSWORD` (covered by M3.10.5 suite on this host).
 2. Real OpenAI content-quality evaluation remains owner-authorized and is **not** claimed as passed.
 3. Known CI baseline failures (Starter Kit CRLF asserts; Infrastructure SQLite backup file lock) remain outside Content Studio — see `CI-BASELINE-M3.10.6.md`.
-4. Independent security review reported residual Medium on Knowledge culture gates — **fixed in this branch** with Facts; re-review requested after push.
+4. Independent security re-review (post Knowledge fix): **Clear** — no Medium+ on M3.10.6 priority surfaces.
+5. Discovery proposal list culture quiet-filter closed after residual audit (`ListProposalsAsync` + Fact).
+6. GitHub `starter-kit-cms-validation` on this branch still fails on Windows CRLF string asserts (environmental baseline; unrelated to Content Studio) — see `CI-BASELINE-M3.10.6.md`.
 
 ## Independent reviews
 
-- Security review: https://cursor.com/agents/bc-76445a63-a1d9-578e-ba24-60921543a2dc — prior Medium on Knowledge culture; corrected; re-request after push.
-- QA review: https://cursor.com/agents/bc-0ea9c2c9-04f0-5386-ae4a-f4de6a9cb528 — earlier incomplete Playwright; now 9/10 (+1 skip) and M3.10.5 15/15; re-request after push.
+- Security re-review: https://cursor.com/agents/bc-2a7c79d1-b0a2-5996-a0f3-78385c9feee8 — **Clear** (Knowledge Medium accepted fixed; no new Medium+).
+- QA re-review: https://cursor.com/agents/bc-668632ef-5bfc-56d2-9089-53be81cb30eb — **PASS WITH RISKS** (Playwright 9/1 skip + M3.10.5 15/15; keep draft; editor-creds skip + real OpenAI unverified).
