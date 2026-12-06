@@ -649,6 +649,13 @@ public sealed class ProposalRevertService : IProposalRevertService
         bool allowForeignPrincipalConflict,
         CancellationToken cancellationToken)
     {
+        // Authorize the persisted resource before any conflict/existence signal.
+        if (!await _access.CanBrowseAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false)
+            && !await _access.CanBrowseAsync(user, operation.SiteRootKey, cancellationToken).ConfigureAwait(false))
+        {
+            throw new ApplyNotFoundException();
+        }
+
         if (operation.Kind != ApplyOperationKinds.Revert)
         {
             throw new ApplyConflictException(
@@ -671,12 +678,6 @@ public sealed class ProposalRevertService : IProposalRevertService
         {
             throw new ApplyConflictException(
                 "The idempotency key is already associated with a different revert request.");
-        }
-
-        if (!await _access.CanBrowseAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false)
-            && !await _access.CanBrowseAsync(user, operation.SiteRootKey, cancellationToken).ConfigureAwait(false))
-        {
-            throw new ApplyNotFoundException();
         }
 
         if (!await _access.CanUpdateAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false))

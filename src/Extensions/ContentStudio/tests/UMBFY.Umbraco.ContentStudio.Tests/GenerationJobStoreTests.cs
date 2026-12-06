@@ -214,6 +214,9 @@ public sealed class GenerationJobStoreTests
             SiteRootKey = Site,
             ContentKey = Content,
             ProviderConnectionId = Connection,
+            ProviderId = "umbfy.test.fake",
+            ModelId = "fake-1",
+            RequestedRoles = ["title"],
             IdempotencyKey = "svc-1",
             EstimatedUsage = 100,
         }, user);

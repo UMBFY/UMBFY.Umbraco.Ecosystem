@@ -238,7 +238,7 @@ public sealed class ProposalApplyRevertTests
     }
 
     [Fact]
-    public async Task Apply_ScopeReplay_DifferentPrincipal_ConflictsWithoutOutcome()
+    public async Task Apply_ScopeReplay_AuthorizedForeignPrincipal_ConflictsWithoutOutcome()
     {
         Harness harness = await CreateReadyHarnessAsync();
         ApplyOutcomeView first = await harness.Apply.ApplyAsync(
@@ -247,6 +247,7 @@ public sealed class ProposalApplyRevertTests
             null,
             harness.Reviewer);
 
+        // Same Browse scope as reviewer — authorized to learn a foreign apply claimed the revision.
         var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110003") };
         ApplyConflictException ex = await Assert.ThrowsAsync<ApplyConflictException>(() =>
             harness.Apply.ApplyAsync(
@@ -257,6 +258,31 @@ public sealed class ProposalApplyRevertTests
 
         Assert.Contains("another principal", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(first.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(harness.DraftWriter.Calls);
+    }
+
+    [Fact]
+    public async Task Apply_ScopeReplay_UnauthorizedForeignPrincipal_ReturnsNotFound()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView first = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+
+        var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110005") };
+        harness.Access.UserDeniedSites[other.Key] = [ContentKey, SiteRoot];
+
+        ApplyNotFoundException ex = await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Apply.ApplyAsync(
+                harness.Proposal.Id,
+                harness.Proposal.Revision,
+                null,
+                other));
+
+        Assert.DoesNotContain(first.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("another principal", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Single(harness.DraftWriter.Calls);
     }
 
@@ -303,6 +329,31 @@ public sealed class ProposalApplyRevertTests
             harness.Revert.RevertAsync(applied.ApplyId, "revert-key", other));
 
         Assert.DoesNotContain(reverted.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(2, harness.DraftWriter.Calls.Count);
+    }
+
+    [Fact]
+    public async Task Revert_ScopeReplay_UnauthorizedForeignPrincipal_ReturnsNotFound()
+    {
+        Harness harness = await CreateReadyHarnessAsync();
+        ApplyOutcomeView applied = await harness.Apply.ApplyAsync(
+            harness.Proposal.Id,
+            harness.Proposal.Revision,
+            null,
+            harness.Reviewer);
+        harness.ContentReader.Values["pageTitle"] = "New heading";
+        harness.ContentReader.ContentVersionId = "v2";
+        harness.DraftWriter.NextVersionId = "v3";
+
+        ApplyOutcomeView reverted = await harness.Revert.RevertAsync(applied.ApplyId, null, harness.Reviewer);
+        var other = new FakeUser { Key = Guid.Parse("11111111-1111-1111-1111-111111110006") };
+        harness.Access.UserDeniedSites[other.Key] = [ContentKey, SiteRoot];
+
+        ApplyNotFoundException ex = await Assert.ThrowsAsync<ApplyNotFoundException>(() =>
+            harness.Revert.RevertAsync(applied.ApplyId, null, other));
+
+        Assert.DoesNotContain(reverted.ApplyId.ToString("N"), ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("another principal", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(2, harness.DraftWriter.Calls.Count);
     }
 

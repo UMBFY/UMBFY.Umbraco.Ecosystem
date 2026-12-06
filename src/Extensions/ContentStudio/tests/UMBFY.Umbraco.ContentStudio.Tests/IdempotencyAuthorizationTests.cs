@@ -123,6 +123,53 @@ public sealed class IdempotencyAuthorizationTests
     }
 
     [Fact]
+    public async Task Job_SameKeyDifferentProviderOrModel_RejectsConflictingIdentity()
+    {
+        (GenerationJobService service, InMemoryGenerationJobStore store, _) = CreateJobService();
+        IUser user = new FakeUser { Key = Actor };
+        await service.SubmitAsync(BaseRequest("provider-key"), user);
+
+        GenerationJobSubmitRequest otherModel = BaseRequest("provider-key");
+        otherModel.ModelId = "fake-2";
+        await Assert.ThrowsAsync<GenerationJobValidationException>(() => service.SubmitAsync(otherModel, user));
+
+        GenerationJobSubmitRequest otherProvider = BaseRequest("provider-key");
+        otherProvider.ProviderId = "umbfy.test.other";
+        await Assert.ThrowsAsync<GenerationJobValidationException>(() => service.SubmitAsync(otherProvider, user));
+
+        Assert.Equal(1, await store.CountByStateAsync(GenerationJobStates.Queued));
+    }
+
+    [Fact]
+    public async Task Job_SameKeyDifferentRolesBriefOrSegment_RejectsConflictingIdentity()
+    {
+        (GenerationJobService service, InMemoryGenerationJobStore store, _) = CreateJobService();
+        IUser user = new FakeUser { Key = Actor };
+        GenerationJobSubmitRequest first = BaseRequest("settings-key");
+        first.Brief = "Original brief";
+        first.Segment = "desktop";
+        await service.SubmitAsync(first, user);
+
+        GenerationJobSubmitRequest otherRoles = BaseRequest("settings-key");
+        otherRoles.Brief = "Original brief";
+        otherRoles.Segment = "desktop";
+        otherRoles.RequestedRoles = ["title", "seoTitle"];
+        await Assert.ThrowsAsync<GenerationJobValidationException>(() => service.SubmitAsync(otherRoles, user));
+
+        GenerationJobSubmitRequest otherBrief = BaseRequest("settings-key");
+        otherBrief.Brief = "Changed brief";
+        otherBrief.Segment = "desktop";
+        await Assert.ThrowsAsync<GenerationJobValidationException>(() => service.SubmitAsync(otherBrief, user));
+
+        GenerationJobSubmitRequest otherSegment = BaseRequest("settings-key");
+        otherSegment.Brief = "Original brief";
+        otherSegment.Segment = "mobile";
+        await Assert.ThrowsAsync<GenerationJobValidationException>(() => service.SubmitAsync(otherSegment, user));
+
+        Assert.Equal(1, await store.CountByStateAsync(GenerationJobStates.Queued));
+    }
+
+    [Fact]
     public async Task Job_ConcurrentDuplicateSubmission_SinglePersistedJob()
     {
         (GenerationJobService service, InMemoryGenerationJobStore store, _) = CreateJobService();

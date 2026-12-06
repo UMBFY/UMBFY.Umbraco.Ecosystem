@@ -9,8 +9,8 @@
 | Check | Result |
 | --- | --- |
 | Client Vitest | Pass — 224 |
-| `dotnet test` ContentStudio (Umbraco 18) | Pass — **709** |
-| `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — **709** |
+| `dotnet test` ContentStudio (Umbraco 18) | Pass — **713** |
+| `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — **713** |
 | OpenAI adapter tests | Pass — 18 |
 | Architecture tests | Pass — 71 |
 | Pack + Validate-Package 0.3.25 | VALID (Hub/Shared ranges match) |
@@ -63,8 +63,9 @@ Version remains **0.3.25**; schema remains **13**. No mapping-fingerprint persis
 | Restricted editor (negative) | Playwright revoke Studio section → section count 0 (positive grant must not satisfy) |
 | Apply draft / published unchanged / revert / conflict | Playwright persisted proposal state + published variant check + revert API PartialSuccess |
 | Focused Playwright matrix | `content-studio-m3105-unified-ai-workspace.spec.ts` — 15/0/0 |
-| Job idempotency authorization | `IdempotencyAuthorizationTests` (same/different principal, revoke, cross-site/culture/op, concurrent) |
-| Apply/revert idempotency authorization | `ProposalApplyRevertTests` security Facts (foreign key, revoke, scope conflict, identity mismatch, revert) |
+| Job idempotency authorization | `IdempotencyAuthorizationTests` (principal, revoke, cross-site/culture/op, provider/model/roles/brief/segment, concurrent) |
+| Apply/revert idempotency authorization | `ProposalApplyRevertTests` (foreign key, revoke, authorized foreign scope conflict, **unauthorized foreign scope → NotFound**, identity mismatch, revert) |
+| Reconcile auth consistency | Browse + BI `ValidateProposalReadAsync` + Update before reconcile mutation |
 | Legacy Max(revision) mapping stamps | Fail closed vs live fingerprint; regenerate message (no silent reinterpret) |
 
 ## Independent security / QA

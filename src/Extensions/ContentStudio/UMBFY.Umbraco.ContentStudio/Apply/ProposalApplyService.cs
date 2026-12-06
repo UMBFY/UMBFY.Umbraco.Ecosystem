@@ -418,6 +418,19 @@ public sealed class ProposalApplyService : IProposalApplyService
         if (operation.Kind != ApplyOperationKinds.Apply)
             throw new ApplyValidationException("Only apply operations can reconcile bookkeeping.");
 
+        ProposalDto? reconcileProposal = await _proposals.GetAsync(operation.ProposalId, cancellationToken)
+            .ConfigureAwait(false);
+        if (reconcileProposal is null)
+            throw new ApplyNotFoundException();
+
+        GenerationJobDto? reconcileJob = await _jobs.GetAsync(reconcileProposal.JobId, cancellationToken)
+            .ConfigureAwait(false);
+        string? reconcileBiFailure = await _businessAwareAuth
+            .ValidateProposalReadAsync(reconcileProposal, reconcileJob, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (reconcileBiFailure is not null)
+            throw new ApplyNotFoundException();
+
         if (!await _access.CanUpdateAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false))
             throw new ApplyForbiddenException("Native Update permission is required to reconcile apply bookkeeping.");
 
@@ -458,8 +471,7 @@ public sealed class ProposalApplyService : IProposalApplyService
             }
         }
 
-        ProposalDto proposal = await _proposals.GetAsync(operation.ProposalId, cancellationToken).ConfigureAwait(false)
-            ?? throw new ApplyNotFoundException();
+        ProposalDto proposal = reconcileProposal;
 
         IReadOnlyList<ProposalItemDto> proposalItems = await _proposals
             .ListItemsAsync(proposal.Id, cancellationToken)
@@ -747,8 +759,8 @@ public sealed class ProposalApplyService : IProposalApplyService
 
     /// <summary>
     /// Idempotent apply lookups must authorize the persisted operation before returning any outcome.
-    /// Same-principal matching scope is allowed; foreign principals and revoked permissions are rejected
-    /// without disclosing apply/proposal metadata.
+    /// Unauthorized callers always receive <see cref="ApplyNotFoundException"/> (no existence disclosure).
+    /// Authorized foreign-principal collisions may conflict only after Browse + business-aware checks succeed.
     /// </summary>
     private async Task AuthorizeIdempotentApplyReplayAsync(
         ApplyOperationDto operation,
@@ -758,6 +770,21 @@ public sealed class ProposalApplyService : IProposalApplyService
         bool allowForeignPrincipalConflict,
         CancellationToken cancellationToken)
     {
+        // Authorize the persisted resource before any conflict/existence signal.
+        if (!await CanViewAsync(user, operation, cancellationToken).ConfigureAwait(false))
+            throw new ApplyNotFoundException();
+
+        ProposalDto? proposal = await _proposals.GetAsync(operation.ProposalId, cancellationToken).ConfigureAwait(false);
+        if (proposal is null)
+            throw new ApplyNotFoundException();
+
+        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        string? biAuthFailure = await _businessAwareAuth
+            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (biAuthFailure is not null)
+            throw new ApplyNotFoundException();
+
         if (operation.Kind != ApplyOperationKinds.Apply)
         {
             throw new ApplyConflictException(
@@ -766,7 +793,8 @@ public sealed class ProposalApplyService : IProposalApplyService
 
         if (operation.PrincipalKey != user.Key)
         {
-            // Key lookup: hide foreign operations. Scope/race: refuse without returning their outcome.
+            // Scope/race: authorized callers may learn a foreign apply claimed the scope.
+            // Unauthorized callers already returned NotFound above.
             if (allowForeignPrincipalConflict)
             {
                 throw new ApplyConflictException(
@@ -785,31 +813,19 @@ public sealed class ProposalApplyService : IProposalApplyService
                 "The idempotency key is already associated with a different apply request.");
         }
 
-        if (!await CanViewAsync(user, operation, cancellationToken).ConfigureAwait(false))
-            throw new ApplyNotFoundException();
-
-        // Current Update + business-aware proposal access (do not trust the original apply snapshot).
-        if (!await _access.CanUpdateAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false))
-            throw new ApplyForbiddenException("Native Update permission is required to apply.");
-
-        ProposalDto? proposal = await _proposals.GetAsync(operation.ProposalId, cancellationToken).ConfigureAwait(false);
-        if (proposal is null)
-            throw new ApplyNotFoundException();
-
+        // Culture / website identity must still match the requested proposal and persisted operation.
         if (proposal.ContentKey != operation.ContentKey
             || proposal.SiteRootKey != operation.SiteRootKey
-            || !string.Equals(proposal.Culture, operation.Culture, StringComparison.OrdinalIgnoreCase))
+            || !string.Equals(proposal.Culture, operation.Culture, StringComparison.OrdinalIgnoreCase)
+            || proposal.Id != proposalId)
         {
             throw new ApplyConflictException(
                 "The idempotency key is already associated with a different apply request.");
         }
 
-        GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
-        string? biAuthFailure = await _businessAwareAuth
-            .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
-            .ConfigureAwait(false);
-        if (biAuthFailure is not null)
-            throw new ApplyForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(biAuthFailure));
+        // Current Update + four-eyes (do not trust the original apply snapshot).
+        if (!await _access.CanUpdateAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false))
+            throw new ApplyForbiddenException("Native Update permission is required to apply.");
 
         if (_options.CurrentValue.RequireFourEyes)
         {

@@ -233,7 +233,7 @@ public sealed class GenerationJobService : IGenerationJobService
 
     /// <summary>
     /// Idempotent CreateAsync hits must not disclose another principal's job or bypass current permissions.
-    /// Same-principal retries with matching website/content/culture/operation are re-authorized and returned.
+    /// Same-principal retries with matching full generation request identity are re-authorized and returned.
     /// </summary>
     private async Task AuthorizeIdempotentJobReplayAsync(
         GenerationJobDto existing,
@@ -245,15 +245,7 @@ public sealed class GenerationJobService : IGenerationJobService
         if (existing.RequestedByPrincipalKey != user.Key)
             throw new GenerationJobNotFoundException();
 
-        string requestCulture = request.Culture?.Trim() ?? ContentStudioPersistenceConstants.AllCulturesSentinel;
-        string requestScope = string.IsNullOrWhiteSpace(request.ScopeKind) ? "Improve" : request.ScopeKind.Trim();
-        string requestJobType = string.IsNullOrWhiteSpace(request.JobType) ? "generate-fields" : request.JobType.Trim();
-
-        if (existing.SiteRootKey != request.SiteRootKey
-            || existing.ContentKey != request.ContentKey
-            || !string.Equals(existing.Culture, requestCulture, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(existing.ScopeKind, requestScope, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(existing.JobType, requestJobType, StringComparison.OrdinalIgnoreCase))
+        if (!RequestIdentityMatchesPersistedJob(existing, request))
         {
             throw new GenerationJobValidationException(
                 "The idempotency key is already associated with a different generation request.");
@@ -275,6 +267,89 @@ public sealed class GenerationJobService : IGenerationJobService
 
         if (!await CanViewAsync(user, existing, cancellationToken).ConfigureAwait(false))
             throw new GenerationJobNotFoundException();
+    }
+
+    /// <summary>
+    /// Compares the inbound submit request to the persisted job's generation identity.
+    /// Includes website/content/culture/operation plus provider, model, segment, roles, brief and BI settings.
+    /// </summary>
+    internal static bool RequestIdentityMatchesPersistedJob(
+        GenerationJobDto existing,
+        GenerationJobSubmitRequest request)
+    {
+        string requestCulture = request.Culture?.Trim() ?? ContentStudioPersistenceConstants.AllCulturesSentinel;
+        string requestSegment = request.Segment?.Trim() ?? string.Empty;
+        string requestScope = string.IsNullOrWhiteSpace(request.ScopeKind) ? "Improve" : request.ScopeKind.Trim();
+        string requestJobType = string.IsNullOrWhiteSpace(request.JobType) ? "generate-fields" : request.JobType.Trim();
+        string requestProviderId = request.ProviderId?.Trim() ?? string.Empty;
+        string requestModelId = request.ModelId?.Trim() ?? string.Empty;
+        string requestBrief = NormalizeBrief(request.Brief);
+        IReadOnlyList<string> requestRoles = NormalizeRoles(request.RequestedRoles);
+        IReadOnlyList<string> existingRoles = ParseRoles(existing.RequestedRolesJson);
+
+        if (existing.SiteRootKey != request.SiteRootKey
+            || existing.ContentKey != request.ContentKey
+            || !string.Equals(existing.Culture, requestCulture, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(existing.Segment, requestSegment, StringComparison.Ordinal)
+            || !string.Equals(existing.ScopeKind, requestScope, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(existing.JobType, requestJobType, StringComparison.OrdinalIgnoreCase)
+            || existing.ProviderConnectionId != request.ProviderConnectionId
+            || !string.Equals(existing.ProviderId, requestProviderId, StringComparison.Ordinal)
+            || !string.Equals(existing.ModelId, requestModelId, StringComparison.Ordinal)
+            || !string.Equals(existing.BriefText, requestBrief, StringComparison.Ordinal)
+            || !RolesEqual(existingRoles, requestRoles))
+        {
+            return false;
+        }
+
+        ContextIntelligenceJobContext? existingContext =
+            ContextIntelligenceJobContextJson.Deserialize(existing.JobContextJson);
+        bool existingIncludesBusiness = existingContext?.IncludeBusinessContext == true;
+        if (existingIncludesBusiness != request.IncludeBusinessContext)
+            return false;
+
+        if (!request.IncludeBusinessContext)
+            return true;
+
+        // Business-context jobs freeze objective / exclusions / audience into jobContextJson.
+        string requestObjective = GenerationObjectives.Normalize(request.GenerationObjective);
+        string existingObjective = GenerationObjectives.Normalize(existingContext?.GenerationObjective);
+        if (!string.Equals(existingObjective, requestObjective, StringComparison.Ordinal))
+            return false;
+
+        string? requestAudience = string.IsNullOrWhiteSpace(request.AudienceHint)
+            ? null
+            : request.AudienceHint.Trim();
+        string? existingAudience = string.IsNullOrWhiteSpace(existingContext?.AudienceHint)
+            ? null
+            : existingContext!.AudienceHint!.Trim();
+        if (!string.Equals(existingAudience, requestAudience, StringComparison.Ordinal))
+            return false;
+
+        Guid[] requestExcluded = (request.ExcludedKnowledgeSourceIds ?? [])
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .OrderBy(id => id)
+            .ToArray();
+        Guid[] existingExcluded = (existingContext?.ExcludedKnowledgeSourceIds ?? [])
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .OrderBy(id => id)
+            .ToArray();
+        return requestExcluded.SequenceEqual(existingExcluded);
+    }
+
+    private static bool RolesEqual(IReadOnlyList<string> left, IReadOnlyList<string> right)
+    {
+        if (left.Count != right.Count)
+            return false;
+        for (int i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i], right[i], StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+
+        return true;
     }
 
     public async Task<GenerationJobView?> GetAuthorizedAsync(
