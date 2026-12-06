@@ -397,32 +397,37 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     const consent = this.#activeConsent(connection.id);
     const busy = this._busyId === connection.id;
     const verifiedAt = this._lastVerified[connection.id];
-    return html`<li data-testid="cs-ai-connection-row">
-      <div class="row">
-        <div>
+    return html`<li class="connection-card" data-testid="cs-ai-connection-row">
+      <div class="connection-head">
+        <div class="connection-title">
           <strong>${connection.displayName}</strong>
-          <span class="meta"
-            >${connection.providerDisplayName ?? connection.providerId} · ${connection.status} ·
-            ${connection.credentialState}
-            ${connection.oauthStatus ? ` · OAuth ${connection.oauthStatus}` : ""}</span
-          >
-          <p class="meta">
-            ${this.localize.term("contentStudio_aiConnectionModel")}: ${connection.modelId || "—"}
-            · ${this.localize.term("contentStudio_aiWizardWebsiteScope")}: ${this.#scopeLabel(connection.siteScopeKey)}
-            · ${connection.enabled
+          <span class="meta">${connection.providerDisplayName ?? connection.providerId}</span>
+        </div>
+        <div class="chips" aria-label=${connection.displayName}>
+          <span class="chip ${connection.enabled ? "chip-on" : "chip-off"}"
+            >${connection.enabled
               ? this.localize.term("contentStudio_aiConnectionEnable")
-              : this.localize.term("contentStudio_aiConnectionDisable")}
-            · ${consent
+              : this.localize.term("contentStudio_aiConnectionDisable")}</span
+          >
+          <span class="chip">${connection.status}</span>
+          <span class="chip">${connection.credentialState}</span>
+          <span class="chip ${consent ? "chip-on" : ""}"
+            >${consent
               ? this.localize.term("contentStudio_aiConsentActive")
-              : this.localize.term("contentStudio_aiConsentMissing")}
-            ${verifiedAt ? ` · ${this.localize.term("contentStudio_aiConnectionLastVerified", verifiedAt)}` : ""}
-            ${!connection.providerInstalled
-              ? ` · ${this.localize.term("contentStudio_aiConnectionProviderMissing")}`
-              : ""}
-          </p>
-          ${connection.statusReason ? html`<p class="warn">${connection.statusReason}</p>` : nothing}
+              : this.localize.term("contentStudio_aiConsentMissing")}</span
+          >
+          ${connection.oauthStatus ? html`<span class="chip">OAuth ${connection.oauthStatus}</span>` : nothing}
+          ${!connection.providerInstalled
+            ? html`<span class="chip chip-warn">${this.localize.term("contentStudio_aiConnectionProviderMissing")}</span>`
+            : nothing}
         </div>
       </div>
+      <p class="meta details">
+        ${this.localize.term("contentStudio_aiConnectionModel")}: ${connection.modelId || "—"}
+        · ${this.localize.term("contentStudio_aiWizardWebsiteScope")}: ${this.#scopeLabel(connection.siteScopeKey)}
+        ${verifiedAt ? ` · ${this.localize.term("contentStudio_aiConnectionLastVerified", verifiedAt)}` : ""}
+      </p>
+      ${connection.statusReason ? html`<p class="status-warn">${connection.statusReason}</p>` : nothing}
       <div class="actions">
         <uui-button look="secondary" .disabled=${busy} @click=${() => void this.#editConnection(connection)}
           >${this.localize.term("contentStudio_aiConnectionEdit")}</uui-button
@@ -467,7 +472,8 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     }
     .meta {
       color: var(--uui-color-text-alt);
-      font-size: var(--uui-font-size-small);
+      font-size: var(--uui-type-small-size, var(--uui-font-size-small));
+      margin: 0;
     }
     .empty {
       padding: var(--uui-size-space-5) 0;
@@ -479,9 +485,55 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       display: grid;
       gap: var(--uui-size-space-4);
     }
-    .list li {
+    .list > li:not(.connection-card) {
       border-top: 1px solid var(--uui-color-divider);
       padding-top: var(--uui-size-space-3);
+    }
+    .connection-card {
+      display: grid;
+      gap: var(--uui-size-space-3);
+      padding: var(--uui-size-space-4);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+    }
+    .connection-head {
+      display: grid;
+      gap: var(--uui-size-space-2);
+    }
+    .connection-title {
+      display: grid;
+      gap: var(--uui-size-space-1);
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-2);
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 var(--uui-size-space-2);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      font-size: var(--uui-type-small-size, var(--uui-font-size-small));
+      color: var(--uui-color-text-alt);
+      background: var(--uui-color-surface-alt, transparent);
+      line-height: 1.6;
+    }
+    .chip-on {
+      color: var(--uui-color-positive);
+      border-color: var(--uui-color-positive);
+    }
+    .chip-off {
+      color: var(--uui-color-text-alt);
+    }
+    .chip-warn {
+      color: var(--uui-color-warning-standalone, var(--uui-color-warning));
+      border-color: var(--uui-color-warning-standalone, var(--uui-color-warning));
+    }
+    .details {
+      line-height: 1.45;
     }
     .row {
       display: flex;
@@ -493,15 +545,22 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       display: flex;
       flex-wrap: wrap;
       gap: var(--uui-size-space-2);
-      margin-top: var(--uui-size-space-2);
+      padding-top: var(--uui-size-space-2);
+      border-top: 1px solid var(--uui-color-divider);
     }
     .models {
       list-style: none;
       padding: 0;
     }
     .error,
-    .warn {
+    .warn,
+    .status-warn {
       color: var(--uui-color-danger);
+      margin: 0;
+    }
+    .status-warn {
+      color: var(--uui-color-warning-standalone, var(--uui-color-warning));
+      font-size: var(--uui-type-small-size, var(--uui-font-size-small));
     }
     .ok {
       color: var(--uui-color-positive);

@@ -25,21 +25,26 @@ import {
 import {
   captureStudioSelection,
   claimCreatedConnectionOwnership,
+  consentCategoriesChanged,
   defaultAuthenticationMode,
   defaultEndpointForProvider,
   evaluateConnectionReadiness,
+  finishIntentShouldEnable,
   INSTALLATION_WIDE_SCOPE,
   isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
   modelLooksStructuredCapable,
   previousWizardStep,
+  resolveFinishEnablementIntent,
   sanitizeProviderMessage,
   settingsRecordChanged,
   shouldCleanupCreatedConnection,
+  shouldDeleteAfterCancelledEnable,
+  shouldDisableAfterCancelledEnable,
   shouldDisableBeforeSecurityEdit,
   shouldInvalidateConsent,
-  shouldRestoreEnablementOnFinish,
   usesSimplifiedCredentialForm,
+  wizardStepIndex,
   type AiAuthStrategy,
   type AiConnectionWizardStepId,
   type StudioSelectionSnapshot,
@@ -77,6 +82,8 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   @state() private _consentAck = false;
   @state() private _consentSaved = false;
   @state() private _lifecycleNote?: string;
+  /** Explicit user request to enable an intentionally disabled connection on Finish. */
+  @state() private _requestEnableOnFinish = false;
 
   /** Parent Studio selection captured once at open — never silently replaced. */
   #parentStudioGuard?: StudioSelectionSnapshot;
@@ -95,8 +102,12 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   #baselineSiteScope = INSTALLATION_WIDE_SCOPE;
   #consentedSiteScope?: string;
   #consentedPolicyVersion?: string;
+  #consentedCategories?: string[];
   #securityDirty = false;
   #verifyAbort?: AbortController;
+  /** Serialises Finish enablement with cancel/cleanup so they cannot race unsafely. */
+  #enableInFlight?: Promise<boolean>;
+  #enabledByThisFinish = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -134,7 +145,17 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     this.#cancelledOrDisconnected = true;
     this.#verifyAbort?.abort();
     this.#clearSensitiveFrontendState();
-    void this.#cleanupOwnedCreateIfNeeded();
+    void (async () => {
+      if (this.#enableInFlight) {
+        try {
+          await this.#enableInFlight;
+        } catch {
+          /* enablement errors handled in #runEnableOnFinish */
+        }
+      }
+      await this.#reconcileCancelledEnablement();
+      await this.#cleanupOwnedCreateIfNeeded();
+    })();
     super.disconnectedCallback();
   }
 
@@ -209,10 +230,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   #invalidateVerificationAndConsent(): void {
     this._testResult = undefined;
     this._models = undefined;
-    this._consentSaved = false;
-    this._consentAck = false;
-    this.#consentedSiteScope = undefined;
-    this.#consentedPolicyVersion = undefined;
+    this.#invalidateConsentOnly();
   }
 
   #clearSensitiveFrontendState(): void {
@@ -230,9 +248,11 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     this._consentAck = false;
     this.#consentedSiteScope = undefined;
     this.#consentedPolicyVersion = undefined;
+    this.#consentedCategories = undefined;
   }
 
   async #cleanupOwnedCreateIfNeeded(): Promise<boolean> {
+    // Never delete existing connections — only session-created unfinished ownership rows.
     const studioGuardStale = !this.#parentStudioStillCurrent();
     if (
       !shouldCleanupCreatedConnection({
@@ -245,13 +265,14 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     ) {
       return this.#alreadyCleaned;
     }
-    if (this.#cleanupInFlight) return false;
+    if (this.#cleanupInFlight) return this.#alreadyCleaned;
 
     this.#cleanupInFlight = true;
     const ownership = this.#ownership!;
     try {
+      // Prefer the latest persisted revision (e.g. after a late enable response).
       let revision = this._connection?.revision ?? ownership.revision;
-      if (this._connection?.enabled) {
+      if (this._connection?.enabled || this.#enabledByThisFinish) {
         const disabled = await setAiConnectionEnabled(
           () => this.#authConfig(),
           ownership.connectionId,
@@ -260,6 +281,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         );
         this._connection = disabled;
         revision = disabled.revision;
+        this.#enabledByThisFinish = false;
       }
       await deleteAiConnection(() => this.#authConfig(), ownership.connectionId, revision);
       this.#alreadyCleaned = true;
@@ -271,15 +293,61 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this.#cleanupFailed = true;
       // Disabled orphans are safer than enabled ones. Operators can delete from Settings › AI.
       this._lifecycleNote = this.localize.term("contentStudio_aiWizardCleanupFailed");
+      this._error = this.localize.term("contentStudio_aiWizardCleanupFailed");
       return false;
     } finally {
       this.#cleanupInFlight = false;
     }
   }
 
+  /** Revert a late Finish enablement when the wizard was cancelled mid-flight. */
+  async #reconcileCancelledEnablement(): Promise<void> {
+    if (!this._connection) return;
+
+    if (
+      shouldDeleteAfterCancelledEnable({
+        hasSessionCreateOwnership: !!this.#ownership,
+        setupCompleted: this.#setupCompleted,
+      })
+    ) {
+      await this.#cleanupOwnedCreateIfNeeded();
+      return;
+    }
+
+    if (
+      shouldDisableAfterCancelledEnable({
+        hasSessionCreateOwnership: !!this.#ownership,
+        enabledByThisFinish: this.#enabledByThisFinish || !!this._connection.enabled,
+      })
+    ) {
+      try {
+        this._connection = await setAiConnectionEnabled(
+          () => this.#authConfig(),
+          this._connection.id,
+          false,
+          this._connection.revision,
+        );
+        this.#enabledByThisFinish = false;
+      } catch {
+        this.#cleanupFailed = true;
+        this._lifecycleNote = this.localize.term("contentStudio_aiWizardCleanupFailed");
+        this._error = this.localize.term("contentStudio_aiWizardCleanupFailed");
+      }
+    }
+  }
+
   async #cancel(): Promise<void> {
     this.#cancelledOrDisconnected = true;
     this.#verifyAbort?.abort();
+    // Wait for in-flight Finish enablement so cleanup can use the persisted revision.
+    if (this.#enableInFlight) {
+      try {
+        await this.#enableInFlight;
+      } catch {
+        // Enablement errors are handled inside #enableOnFinish.
+      }
+    }
+    await this.#reconcileCancelledEnablement();
     await this.#cleanupOwnedCreateIfNeeded();
     this.#clearSensitiveFrontendState();
     // Security edits that already replaced credentials cannot restore the prior secret.
@@ -339,6 +407,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
 
     if (this._step === "review") {
       if (!(await this.#enableOnFinish())) return;
+      if (this.#cancelledOrDisconnected) return;
       this.#setupCompleted = true;
       this.#clearSensitiveFrontendState();
       this.value = { saved: true, connectionId: this._connection?.id };
@@ -660,7 +729,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         policyVersion: this._consentPolicy?.policyVersion,
         acknowledged: true,
       });
-      if (!this.#parentStudioStillCurrent()) {
+      if (this.#cancelledOrDisconnected || !this.#parentStudioStillCurrent()) {
         this._error = this.localize.term("contentStudio_aiWizardScopeStale");
         this._consentSaved = false;
         return false;
@@ -668,6 +737,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this._consentSaved = true;
       this.#consentedSiteScope = this._siteScopeKey;
       this.#consentedPolicyVersion = this._consentPolicy?.policyVersion;
+      this.#consentedCategories = [...this._consentCategories];
       return true;
     } catch (error) {
       this._error = this.#errorMessage(error);
@@ -677,49 +747,90 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     }
   }
 
+  #finishIntent() {
+    const ready = this.#readiness();
+    return resolveFinishEnablementIntent({
+      currentlyEnabled: !!this._connection?.enabled,
+      isSessionCreate: !!this.#ownership || this.data?.mode === "create",
+      wasEnabledAtEditOpen: this.#wasEnabledAtEditOpen,
+      disabledForSecurityEdit: this.#disabledForSecurityEdit,
+      authenticationVerified: ready.authenticationVerified,
+      consentRecorded: ready.consentRecorded,
+      explicitEnableRequested: this._requestEnableOnFinish,
+    });
+  }
+
   async #enableOnFinish(): Promise<boolean> {
+    if (this.#enableInFlight) return this.#enableInFlight;
+    const run = this.#runEnableOnFinish();
+    this.#enableInFlight = run;
+    try {
+      return await run;
+    } finally {
+      if (this.#enableInFlight === run) this.#enableInFlight = undefined;
+    }
+  }
+
+  async #runEnableOnFinish(): Promise<boolean> {
     if (!this._connection) return false;
+    if (this.#cancelledOrDisconnected) {
+      this._error = this.localize.term("contentStudio_aiWizardCancelledBeforeFinish");
+      return false;
+    }
+
     const ready = this.#readiness();
     if (!ready.authenticationVerified) {
       this._error = this.localize.term("contentStudio_aiWizardVerifyRequired");
-      return false;
-    }
-    if (!ready.readyToEnable && !this._connection.enabled) {
-      this._error = this.localize.term("contentStudio_aiWizardReadyNo");
       return false;
     }
     if (!this.#parentStudioStillCurrent()) {
       this._error = this.localize.term("contentStudio_aiWizardScopeStale");
       return false;
     }
-    if (this._connection.enabled) return true;
 
-    // Metadata-only edits of enabled connections never reach here (still enabled).
-    // Create Finish and security-edit restore enable only when readiness is complete.
-    const restoreAfterSecurityEdit = shouldRestoreEnablementOnFinish({
-      wasEnabledAtEditOpen: this.#wasEnabledAtEditOpen,
-      disabledForSecurityEdit: this.#disabledForSecurityEdit,
-      authenticationVerified: ready.authenticationVerified,
-      consentRecorded: ready.consentRecorded,
-    });
-    const createOrCompleteSetup = !!this.#ownership || this.data?.mode === "create" || !this.#wasEnabledAtEditOpen;
-    if (!restoreAfterSecurityEdit && !createOrCompleteSetup) {
+    const intent = this.#finishIntent();
+    if (intent === "skip-already-enabled") return true;
+
+    if (intent === "preserve-disabled") {
+      // Intentionally disabled connections stay disabled unless explicitly requested.
+      return true;
+    }
+
+    if (!finishIntentShouldEnable(intent)) {
+      this._error = this.localize.term("contentStudio_aiWizardReadyNo");
+      return false;
+    }
+
+    if (!ready.readyToEnable && !this._connection.enabled) {
       this._error = this.localize.term("contentStudio_aiWizardReadyNo");
       return false;
     }
 
     this._busy = true;
     try {
-      this._connection = await setAiConnectionEnabled(
+      if (this.#cancelledOrDisconnected) {
+        this._error = this.localize.term("contentStudio_aiWizardCancelledBeforeFinish");
+        return false;
+      }
+
+      const enabled = await setAiConnectionEnabled(
         () => this.#authConfig(),
         this._connection.id,
         true,
         this._connection.revision,
       );
-      if (!this.#parentStudioStillCurrent()) {
-        this._error = this.localize.term("contentStudio_aiWizardScopeStale");
+      // Always reconcile with the persisted revision from the enable response.
+      this._connection = enabled;
+      this.#enabledByThisFinish = true;
+
+      if (this.#cancelledOrDisconnected || !this.#parentStudioStillCurrent()) {
+        await this.#reconcileCancelledEnablement();
+        this._error = this.#cancelledOrDisconnected
+          ? this.localize.term("contentStudio_aiWizardCancelledBeforeFinish")
+          : this.localize.term("contentStudio_aiWizardScopeStale");
         return false;
       }
+
       this.#disabledForSecurityEdit = false;
       return true;
     } catch (error) {
@@ -754,17 +865,17 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       <umb-body-layout headline=${headline} data-testid="cs-ai-connection-wizard">
         <div class="wizard">
           ${this.#renderStepper()}
-          ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
+          ${this._error ? html`<p class="banner danger" role="alert">${this._error}</p>` : nothing}
           ${this._lifecycleNote
-            ? html`<p class="warn" role="status" data-testid="cs-ai-wizard-lifecycle-note">${this._lifecycleNote}</p>`
+            ? html`<p class="banner warn" role="status" data-testid="cs-ai-wizard-lifecycle-note">${this._lifecycleNote}</p>`
             : nothing}
           ${this.#cleanupFailed
-            ? html`<p class="warn" role="status" data-testid="cs-ai-wizard-cleanup-failed">
+            ? html`<p class="banner danger" role="status" data-testid="cs-ai-wizard-cleanup-failed">
                 ${this.localize.term("contentStudio_aiWizardCleanupFailed")}
               </p>`
             : nothing}
           ${!this.data?.keyRingAllowed && this.#needsSecret()
-            ? html`<p class="warn" role="status">${this.localize.term("contentStudio_aiKeyRingBlocked")}</p>`
+            ? html`<p class="banner warn" role="status">${this.localize.term("contentStudio_aiKeyRingBlocked")}</p>`
             : nothing}
           ${this.#renderStep()}
         </div>
@@ -801,12 +912,15 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       consent: this.localize.term("contentStudio_aiWizardStepConsent"),
       review: this.localize.term("contentStudio_aiWizardStepReview"),
     };
+    const current = wizardStepIndex(this._step);
     return html`<ol class="steps" aria-label=${this.localize.term("contentStudio_aiWizardTitle")}>
       ${(Object.keys(labels) as AiConnectionWizardStepId[]).map((id, index) => {
         const active = id === this._step;
-        return html`<li class=${active ? "active" : ""}>
-          <span class="num">${index + 1}</span>
-          <span>${labels[id]}</span>
+        const done = index < current;
+        const state = active ? "active" : done ? "done" : "upcoming";
+        return html`<li class=${state} aria-current=${active ? "step" : "false"}>
+          <span class="num" aria-hidden="true">${done ? "✓" : index + 1}</span>
+          <span class="step-label">${labels[id]}</span>
         </li>`;
       })}
     </ol>`;
@@ -917,7 +1031,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       <section data-testid="cs-ai-wizard-credentials">
         <h3>${this.localize.term("contentStudio_aiWizardStepCredentials")}</h3>
         ${this._connection && !this._connection.enabled
-          ? html`<p class="warn" role="status" data-testid="cs-ai-wizard-pending">
+          ? html`<p class="banner info" role="status" data-testid="cs-ai-wizard-pending">
               ${this.localize.term("contentStudio_aiWizardPendingDisabled")}
             </p>`
           : nothing}
@@ -1043,7 +1157,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
           >${this.localize.term("contentStudio_aiConnectionTest")}</uui-button
         >
         ${this._testResult
-          ? html`<p class=${this._testResult.healthy ? "ok" : "warn"} role="status" data-testid="cs-ai-wizard-verify-result">
+          ? html`<p class=${this._testResult.healthy ? "status-ok" : "status-warn"} role="status" data-testid="cs-ai-wizard-verify-result">
               ${sanitizeProviderMessage(this._testResult.message) ||
               (this._testResult.healthy
                 ? this.localize.term("contentStudio_aiConnectionTestOk")
@@ -1143,12 +1257,16 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                       .checked=${this._consentCategories.includes(cat.id)}
                       @change=${(e: Event) => {
                         const checked = (e.target as HTMLInputElement).checked;
-                        this._consentCategories = checked
+                        const next = checked
                           ? [...new Set([...this._consentCategories, cat.id])]
                           : this._consentCategories.filter((id) => id !== cat.id);
-                        if (shouldInvalidateConsent({ categoriesChanged: true })) {
-                          this._consentSaved = false;
-                          this.#consentedSiteScope = undefined;
+                        this._consentCategories = next;
+                        if (
+                          shouldInvalidateConsent({
+                            categoriesChanged: consentCategoriesChanged(next, this.#consentedCategories),
+                          })
+                        ) {
+                          this.#invalidateConsentOnly();
                         }
                       }}
                       >${cat.label}</uui-checkbox
@@ -1159,7 +1277,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
               ${policy.neverSent?.length
                 ? html`<p class="meta">${this.localize.term("contentStudio_aiConsentNeverSent")} ${policy.neverSent.join(", ")}</p>`
                 : nothing}
-              <label class="check">
+              <label class="check ack">
                 <uui-checkbox
                   data-testid="cs-ai-wizard-consent-ack"
                   .checked=${this._consentAck}
@@ -1167,12 +1285,14 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                     this._consentAck = (e.target as HTMLInputElement).checked;
                     if (!this._consentAck) {
                       this._consentSaved = false;
-                      this.#consentedSiteScope = undefined;
                     }
                   }}
                   >${policy.acknowledgement}</uui-checkbox
                 >
               </label>
+              ${!this._consentAck && this._consentCategories.length
+                ? html`<p class="note" role="status">${this.localize.term("contentStudio_aiWizardConsentAckRequired")}</p>`
+                : nothing}
             `}
       </section>
     `;
@@ -1180,6 +1300,12 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
 
   #renderReviewStep() {
     const ready = this.#readiness();
+    const intent = this.#finishIntent();
+    const showExplicitEnable =
+      this.data?.mode === "edit" &&
+      !this.#ownership &&
+      !this.#wasEnabledAtEditOpen &&
+      !this._connection?.enabled;
     const rows: Array<[string, boolean]> = [
       [this.localize.term("contentStudio_aiWizardReadyConfig"), ready.configurationSaved],
       [this.localize.term("contentStudio_aiWizardReadyCredentials"), ready.credentialsConfigured],
@@ -1189,21 +1315,43 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       [this.localize.term("contentStudio_aiWizardReadyConsent"), ready.consentRecorded],
       [this.localize.term("contentStudio_aiWizardReadyOperational"), ready.operationallyAvailable],
     ];
+
+    let outcome = html`<p class="status-warn">${this.localize.term("contentStudio_aiWizardReadyNo")}</p>`;
+    if (intent === "preserve-disabled") {
+      outcome = html`<p class="status-info" data-testid="cs-ai-wizard-stay-disabled">${this.localize.term("contentStudio_aiWizardStayDisabled")}</p>`;
+    } else if (intent === "skip-already-enabled" && ready.operationallyAvailable) {
+      outcome = html`<p class="status-ok">${this.localize.term("contentStudio_aiWizardReadyYes")}</p>`;
+    } else if (finishIntentShouldEnable(intent) && ready.readyToEnable) {
+      outcome = html`<p class="status-ok" data-testid="cs-ai-wizard-will-enable">${this.localize.term("contentStudio_aiWizardReadyWillEnable")}</p>`;
+    }
+
     return html`
       <section data-testid="cs-ai-wizard-review">
         <h3>${this.localize.term("contentStudio_aiWizardStepReview")}</h3>
-        <ul class="readiness">
+        <p class="meta">${this.localize.term("contentStudio_aiWizardReviewHelp")}</p>
+        <ul class="readiness" role="list">
           ${rows.map(
-            ([label, ok]) => html`<li class=${ok ? "ok" : "warn"}>
-              <strong>${ok ? "✓" : "•"}</strong> ${label}
+            ([label, ok]) => html`<li class=${ok ? "ok" : "pending"}>
+              <span class="ready-mark" aria-hidden="true">${ok ? "✓" : "–"}</span>
+              <span>${label}</span>
             </li>`,
           )}
         </ul>
-        ${ready.operationallyAvailable
-          ? html`<p class="ok">${this.localize.term("contentStudio_aiWizardReadyYes")}</p>`
-          : ready.readyToEnable
-            ? html`<p class="ok" data-testid="cs-ai-wizard-will-enable">${this.localize.term("contentStudio_aiWizardReadyWillEnable")}</p>`
-            : html`<p class="warn">${this.localize.term("contentStudio_aiWizardReadyNo")}</p>`}
+        ${showExplicitEnable
+          ? html`<div class="enable-opt" data-testid="cs-ai-wizard-request-enable">
+              <label class="check">
+                <uui-checkbox
+                  .checked=${this._requestEnableOnFinish}
+                  @change=${(e: Event) => {
+                    this._requestEnableOnFinish = (e.target as HTMLInputElement).checked;
+                  }}
+                  >${this.localize.term("contentStudio_aiWizardRequestEnable")}</uui-checkbox
+                >
+              </label>
+              <p class="meta">${this.localize.term("contentStudio_aiWizardRequestEnableHelp")}</p>
+            </div>`
+          : nothing}
+        ${outcome}
       </section>
     `;
   }
@@ -1211,40 +1359,71 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   static override styles = css`
     .wizard {
       display: grid;
-      gap: var(--uui-size-space-4);
+      gap: var(--uui-size-space-5);
       padding: var(--uui-size-space-5);
+      max-width: 44rem;
     }
     .steps {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--uui-size-space-3);
+      gap: var(--uui-size-space-2) var(--uui-size-space-4);
       list-style: none;
-      padding: 0;
+      padding: var(--uui-size-space-3) 0 var(--uui-size-space-4);
       margin: 0;
+      border-bottom: 1px solid var(--uui-color-border);
     }
     .steps li {
       display: flex;
       gap: var(--uui-size-space-2);
       align-items: center;
       color: var(--uui-color-text-alt);
-      font-size: var(--uui-font-size-small);
+      font-size: var(--uui-type-small-size);
+      line-height: 1.3;
     }
     .steps li.active {
       color: var(--uui-color-text);
       font-weight: 600;
     }
+    .steps li.done {
+      color: var(--uui-color-text);
+    }
+    .steps li.upcoming .step-label {
+      opacity: 0.85;
+    }
     .num {
       display: inline-flex;
-      width: 1.4rem;
-      height: 1.4rem;
+      width: 1.5rem;
+      height: 1.5rem;
+      flex: 0 0 auto;
       align-items: center;
       justify-content: center;
       border-radius: 50%;
       border: 1px solid var(--uui-color-border);
+      background: var(--uui-color-surface);
+      font-size: var(--uui-type-small-size);
+    }
+    .steps li.active .num {
+      border-color: var(--uui-color-current);
+      background: var(--uui-color-current);
+      color: var(--uui-color-current-contrast, #fff);
+    }
+    .steps li.done .num {
+      border-color: var(--uui-color-positive);
+      color: var(--uui-color-positive);
     }
     section {
       display: grid;
-      gap: var(--uui-size-space-3);
+      gap: var(--uui-size-space-4);
+    }
+    section > h3 {
+      margin: 0;
+      font-size: var(--uui-type-h5-size, 1.1rem);
+      font-weight: 600;
+    }
+    section > h4 {
+      margin: var(--uui-size-space-2) 0 0;
+      font-size: var(--uui-type-default-size);
+      font-weight: 600;
     }
     label {
       display: grid;
@@ -1258,42 +1437,136 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       display: grid;
       grid-template-columns: auto 1fr;
       gap: var(--uui-size-space-3);
-      padding: var(--uui-size-space-3);
+      align-items: start;
+      padding: var(--uui-size-space-4);
       border: 1px solid var(--uui-color-border);
       border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+      cursor: pointer;
+    }
+    .choice:hover {
+      border-color: var(--uui-color-border-standalone);
     }
     .choice.selected {
-      border-color: var(--uui-color-focus);
+      border-color: var(--uui-color-current);
+      box-shadow: inset 0 0 0 1px var(--uui-color-current);
     }
     .choice.disabled {
-      opacity: 0.75;
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+    .choice strong {
+      display: block;
+      margin-bottom: var(--uui-size-space-1);
     }
     .badge {
       display: inline-block;
-      margin-left: var(--uui-size-space-2);
-      font-size: var(--uui-font-size-small);
+      margin: 0 0 var(--uui-size-space-1);
+      padding: 0 var(--uui-size-space-2);
+      border-radius: var(--uui-border-radius);
+      border: 1px solid var(--uui-color-border);
+      font-size: var(--uui-type-small-size);
       color: var(--uui-color-text-alt);
+      background: var(--uui-color-surface-alt, transparent);
     }
     .check {
       display: block;
     }
-    .meta {
+    .check.ack {
+      margin-top: var(--uui-size-space-2);
+      padding-top: var(--uui-size-space-3);
+      border-top: 1px solid var(--uui-color-border);
+    }
+    .enable-opt {
+      display: grid;
+      gap: var(--uui-size-space-1);
+      padding: var(--uui-size-space-4);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface-alt, var(--uui-color-surface));
+    }
+    .meta,
+    .note {
       color: var(--uui-color-text-alt);
-      font-size: var(--uui-font-size-small);
+      font-size: var(--uui-type-small-size);
+      margin: 0;
     }
     .readiness {
       list-style: none;
-      padding: 0;
+      padding: var(--uui-size-space-3);
+      margin: 0;
+      display: grid;
+      gap: var(--uui-size-space-2);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+    }
+    .readiness li {
+      display: grid;
+      grid-template-columns: 1.25rem 1fr;
+      gap: var(--uui-size-space-2);
+      align-items: start;
+    }
+    .readiness li.ok {
+      color: var(--uui-color-text);
+    }
+    .readiness li.pending {
+      color: var(--uui-color-text-alt);
+    }
+    .ready-mark {
+      font-weight: 600;
+      color: var(--uui-color-positive);
+    }
+    .readiness li.pending .ready-mark {
+      color: var(--uui-color-text-alt);
+    }
+    .banner {
+      margin: 0;
+      padding: var(--uui-size-space-3) var(--uui-size-space-4);
+      border-radius: var(--uui-border-radius);
+      border: 1px solid var(--uui-color-border);
+      font-size: var(--uui-type-small-size);
+      line-height: 1.4;
+    }
+    .banner.danger {
+      color: var(--uui-color-danger);
+      border-color: var(--uui-color-danger-standalone, var(--uui-color-danger));
+      background: var(--uui-color-danger-emphasis, transparent);
+    }
+    .banner.warn {
+      color: var(--uui-color-warning-standalone, var(--uui-color-warning));
+      border-color: var(--uui-color-warning-standalone, var(--uui-color-warning));
+      background: var(--uui-color-warning-emphasis, transparent);
+    }
+    .banner.info {
+      color: var(--uui-color-text);
+      border-color: var(--uui-color-border-standalone, var(--uui-color-border));
+      background: var(--uui-color-surface-alt, transparent);
+    }
+    .status-ok {
+      margin: 0;
+      color: var(--uui-color-positive);
+      font-weight: 600;
+    }
+    .status-warn {
+      margin: 0;
+      color: var(--uui-color-warning-standalone, var(--uui-color-warning));
+    }
+    .status-info {
+      margin: 0;
+      color: var(--uui-color-text-alt);
+    }
+    fieldset {
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      padding: var(--uui-size-space-3) var(--uui-size-space-4);
       margin: 0;
       display: grid;
       gap: var(--uui-size-space-2);
     }
-    .error,
-    .warn {
-      color: var(--uui-color-danger);
-    }
-    .ok {
-      color: var(--uui-color-positive);
+    legend {
+      padding: 0 var(--uui-size-space-1);
+      font-weight: 600;
     }
   `;
 }

@@ -4,9 +4,11 @@ import {
   captureStudioSelection,
   chatgptAccountAuthorizationOption,
   claimCreatedConnectionOwnership,
+  consentCategoriesChanged,
   defaultAuthenticationMode,
   defaultEndpointForProvider,
   evaluateConnectionReadiness,
+  finishIntentShouldEnable,
   isMetadataOnlyConnectionChange,
   isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
@@ -15,9 +17,12 @@ import {
   OPENAI_OFFICIAL_BASE_URL,
   OPENAI_PROVIDER_ID,
   previousWizardStep,
+  resolveFinishEnablementIntent,
   sanitizeProviderMessage,
   settingsRecordChanged,
   shouldCleanupCreatedConnection,
+  shouldDeleteAfterCancelledEnable,
+  shouldDisableAfterCancelledEnable,
   shouldDisableBeforeSecurityEdit,
   shouldInvalidateConsent,
   shouldRestoreEnablementOnFinish,
@@ -238,5 +243,84 @@ describe("ai-connection-wizard helpers", () => {
     expect(shouldInvalidateConsent({})).toBe(false);
     expect(settingsRecordChanged({ region: "eu" }, { region: "us" })).toBe(true);
     expect(settingsRecordChanged({ region: "eu" }, { region: "eu" })).toBe(false);
+    expect(consentCategoriesChanged(["a", "b"], ["b", "a"])).toBe(false);
+    expect(consentCategoriesChanged(["a"], ["a", "b"])).toBe(true);
+    expect(consentCategoriesChanged(["a"], undefined)).toBe(true);
+  });
+
+  it("preserves intentionally disabled connections unless create, restore, or explicit enable", () => {
+    expect(
+      resolveFinishEnablementIntent({
+        currentlyEnabled: false,
+        isSessionCreate: true,
+        wasEnabledAtEditOpen: false,
+        disabledForSecurityEdit: false,
+        authenticationVerified: true,
+        consentRecorded: true,
+        explicitEnableRequested: false,
+      }),
+    ).toBe("enable-new-connection");
+    expect(
+      resolveFinishEnablementIntent({
+        currentlyEnabled: false,
+        isSessionCreate: false,
+        wasEnabledAtEditOpen: true,
+        disabledForSecurityEdit: true,
+        authenticationVerified: true,
+        consentRecorded: true,
+        explicitEnableRequested: false,
+      }),
+    ).toBe("restore-after-security-edit");
+    expect(
+      resolveFinishEnablementIntent({
+        currentlyEnabled: false,
+        isSessionCreate: false,
+        wasEnabledAtEditOpen: false,
+        disabledForSecurityEdit: false,
+        authenticationVerified: true,
+        consentRecorded: true,
+        explicitEnableRequested: false,
+      }),
+    ).toBe("preserve-disabled");
+    expect(
+      resolveFinishEnablementIntent({
+        currentlyEnabled: false,
+        isSessionCreate: false,
+        wasEnabledAtEditOpen: false,
+        disabledForSecurityEdit: false,
+        authenticationVerified: true,
+        consentRecorded: true,
+        explicitEnableRequested: true,
+      }),
+    ).toBe("enable-explicit-request");
+    expect(finishIntentShouldEnable("preserve-disabled")).toBe(false);
+    expect(finishIntentShouldEnable("enable-new-connection")).toBe(true);
+  });
+
+  it("reconciles cancelled Finish enablement without deleting existing connections", () => {
+    expect(
+      shouldDeleteAfterCancelledEnable({
+        hasSessionCreateOwnership: true,
+        setupCompleted: false,
+      }),
+    ).toBe(true);
+    expect(
+      shouldDeleteAfterCancelledEnable({
+        hasSessionCreateOwnership: false,
+        setupCompleted: false,
+      }),
+    ).toBe(false);
+    expect(
+      shouldDisableAfterCancelledEnable({
+        hasSessionCreateOwnership: false,
+        enabledByThisFinish: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldDisableAfterCancelledEnable({
+        hasSessionCreateOwnership: true,
+        enabledByThisFinish: true,
+      }),
+    ).toBe(false);
   });
 });

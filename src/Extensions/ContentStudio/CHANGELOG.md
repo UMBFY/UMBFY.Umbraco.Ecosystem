@@ -12,11 +12,14 @@
   approval **and** an implemented OAuth adapter (foundation/advertise flags alone never enable account login).
   Connections are created disabled and enabled only after successful verification and Finish. Live Studio
   selection guards reject stale async wizard mutations while connection website scope stays independently
-  editable. Create ownership is claimed immediately; cancel/stale cleanup deletes pending connections
-  (credentials included) without duplicate requests. Security-sensitive edits of enabled connections disable
-  first and never claim credential rollback. Consent invalidates on scope/destination/auth/category/policy
-  changes. Data Protection readiness explains attestation vs canary and never toggles
-  `DurableKeyRingAttested` from the UI. Reuses existing credential storage, consent, preflight and OAuth foundation.
+  editable.   Create ownership is claimed immediately; cancel/stale cleanup deletes pending connections
+  (credentials included) without duplicate requests. Finish enablement cannot race with cancel — late enables
+  reconcile by revision; cancelled creates are cleaned up and existing connections are never deleted.
+  Security-sensitive edits of enabled connections disable first and never claim credential rollback.
+  Intentionally disabled connections stay disabled unless enablement is explicit. Consent invalidates on
+  scope/destination/auth/category/policy changes (category edits clear acknowledgement). Data Protection
+  readiness explains attestation vs canary and never toggles `DurableKeyRingAttested` from the UI. Reuses
+  existing credential storage, consent, preflight and OAuth foundation.
 - Package **0.3.24**; schema remains **13**.
 
 ### 0.3.23

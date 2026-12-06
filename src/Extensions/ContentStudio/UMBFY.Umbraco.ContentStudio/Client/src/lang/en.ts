@@ -548,6 +548,17 @@ export default {
       "Security-sensitive changes were already applied. The connection remains disabled until you verify it again — previous credentials cannot be rolled back.",
     aiWizardCleanupFailed:
       "Automatic cleanup of an incomplete connection failed. A disabled orphan may remain in Settings › AI — delete it there. Protected credential records are removed with the connection when deletion succeeds.",
+    aiWizardCancelledBeforeFinish:
+      "Setup was cancelled before enablement completed. Newly created unfinished connections are cleaned up; existing connections are not deleted.",
+    aiWizardConsentAckRequired:
+      "Acknowledge the revised consent selection before continuing.",
+    aiWizardReviewHelp:
+      "Confirm readiness before finishing. Enablement only happens when this setup requires it or you explicitly request it.",
+    aiWizardRequestEnable: "Enable this connection when I finish",
+    aiWizardRequestEnableHelp:
+      "This connection is currently disabled. Leave unchecked to keep it disabled after saving.",
+    aiWizardStayDisabled:
+      "Finish will save your changes and keep this connection disabled.",
     aiWizardNameRequired: "Enter a connection name.",
     aiWizardVerifyHelp:
       "Verification checks authentication without running chargeable content generation. Model listing is separate from structured-output capability.",

@@ -353,3 +353,77 @@ export function shouldRestoreEnablementOnFinish(input: {
     input.consentRecorded
   );
 }
+
+export type FinishEnablementIntent =
+  | "skip-already-enabled"
+  | "enable-new-connection"
+  | "restore-after-security-edit"
+  | "enable-explicit-request"
+  | "preserve-disabled";
+
+/**
+ * Decide whether Finish should enable the connection.
+ * Intentionally disabled connections stay disabled unless the user explicitly requests enablement.
+ */
+export function resolveFinishEnablementIntent(input: {
+  currentlyEnabled: boolean;
+  isSessionCreate: boolean;
+  wasEnabledAtEditOpen: boolean;
+  disabledForSecurityEdit: boolean;
+  authenticationVerified: boolean;
+  consentRecorded: boolean;
+  explicitEnableRequested: boolean;
+}): FinishEnablementIntent {
+  if (input.currentlyEnabled) return "skip-already-enabled";
+  if (
+    shouldRestoreEnablementOnFinish({
+      wasEnabledAtEditOpen: input.wasEnabledAtEditOpen,
+      disabledForSecurityEdit: input.disabledForSecurityEdit,
+      authenticationVerified: input.authenticationVerified,
+      consentRecorded: input.consentRecorded,
+    })
+  ) {
+    return "restore-after-security-edit";
+  }
+  if (input.isSessionCreate) return "enable-new-connection";
+  if (input.explicitEnableRequested) return "enable-explicit-request";
+  return "preserve-disabled";
+}
+
+export function finishIntentShouldEnable(intent: FinishEnablementIntent): boolean {
+  return (
+    intent === "enable-new-connection" ||
+    intent === "restore-after-security-edit" ||
+    intent === "enable-explicit-request"
+  );
+}
+
+/**
+ * After a cancelled Finish enablement, owned session creates must be cleaned up (delete).
+ * Existing connections must never be deleted — only re-disabled when we just enabled them.
+ */
+export function shouldDeleteAfterCancelledEnable(input: {
+  hasSessionCreateOwnership: boolean;
+  setupCompleted: boolean;
+}): boolean {
+  return input.hasSessionCreateOwnership && !input.setupCompleted;
+}
+
+export function shouldDisableAfterCancelledEnable(input: {
+  hasSessionCreateOwnership: boolean;
+  enabledByThisFinish: boolean;
+}): boolean {
+  return !input.hasSessionCreateOwnership && input.enabledByThisFinish;
+}
+
+/** Categories arrays differ regardless of order. */
+export function consentCategoriesChanged(
+  current: readonly string[],
+  baseline: readonly string[] | undefined,
+): boolean {
+  if (!baseline) return current.length > 0;
+  if (current.length !== baseline.length) return true;
+  const a = [...current].map((c) => c.trim()).filter(Boolean).sort();
+  const b = [...baseline].map((c) => c.trim()).filter(Boolean).sort();
+  return a.some((value, index) => value !== b[index]);
+}
