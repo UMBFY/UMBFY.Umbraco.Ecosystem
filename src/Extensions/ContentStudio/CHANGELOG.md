@@ -15,6 +15,11 @@
   loading never yield 100%). AI connection/consent reuse eligible-connection predicates (Available + credentials +
   matched consent). Profile create/assign captures website/generation before async work. Real write-eligible mapping
   counts and scoped knowledge source filters; consent/mappings permissions from authorization responses.
+- **M3.10.3 final readiness corrections:** Business-profile Ready requires an **Active** assignment (Draft needs
+  explicit activation; Archived blocked). Mapping readiness evaluates inventory document types for the selected
+  website/culture (bounded; not `schema.documentTypes[0]`). Consent covers required operation categories across any
+  operational eligible connection. Website switches without saved session reset wizard presentation. Configuration vs
+  operational AI readiness remain distinct.
 - **PR #418 carry-forward:** Profile-shared knowledge edits preserve original empty site and original culture
   independently; website-shared (empty culture) still keeps empty culture. Scoped inventory filter verified on SQLite.
 - Package **0.3.23**; schema remains **13**.

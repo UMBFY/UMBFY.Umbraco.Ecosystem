@@ -2,7 +2,7 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
-import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { umbOpenModal, UMB_CONFIRM_MODAL } from "@umbraco-cms/backoffice/modal";
 import {
   CONTENT_STUDIO_SECTION_PATH,
   CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
@@ -26,6 +26,7 @@ import {
   fetchBusinessProfiles,
   fetchKnowledgeSources,
   profileCompleteness,
+  updateBusinessProfile,
   type BusinessProfileView,
 } from "../../api/content-studio-business-profiles.api.js";
 import {
@@ -36,7 +37,10 @@ import {
 } from "../../api/content-studio-ai-connections.api.js";
 import { fetchAiProviders } from "../../api/content-studio-ai-providers.api.js";
 import { fetchKnowledgeInventory } from "../../api/content-studio-knowledge-extraction.api.js";
-import { fetchContentStudioSchema } from "../../api/content-studio-intelligence.api.js";
+import {
+  fetchContentStudioInventory,
+  fetchContentStudioSchema,
+} from "../../api/content-studio-intelligence.api.js";
 import { fetchEffectiveMappings } from "../../api/content-studio-mappings.api.js";
 import {
   ContentStudioRequestError,
@@ -52,21 +56,25 @@ import {
   studioCultureFilterFromSelection,
 } from "./studio-destination.shared.js";
 import {
-  hasActiveConsentForConnectionSite,
-  isAiConnectionOperationallyReady,
-  pickEligibleConnection,
-  countWriteEligibleMappings,
-  countSuggestedMappings,
   countInvalidMappings,
+  countSuggestedMappings,
+  countWriteEligibleMappings,
+  hasOperationalConsentForAnyEligibleConnection,
+  isAiConnectionConfigured,
+  isAiConnectionOperationallyReady,
+  normalizeBusinessProfileStatus,
+  ONBOARDING_CONSENT_CATEGORIES_BASELINE,
+  ONBOARDING_INVENTORY_SAMPLE_TAKE,
+  ONBOARDING_MAPPING_TYPE_LIMIT,
+  selectRelevantDocumentTypeKeys,
 } from "./studio-ai-eligibility.js";
 import {
   captureOnboardingMutationScope,
   evaluateStudioReadiness,
   formatReadinessProgress,
   isOnboardingMutationScopeCurrent,
-  isOnboardingStepId,
   ONBOARDING_STEP_IDS,
-  readOnboardingSession,
+  resolveOnboardingPresentationForSite,
   writeOnboardingSession,
   type OnboardingStepId,
   type StudioReadinessCheck,
@@ -122,10 +130,15 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
   }
 
   #hydrateSession(siteRootKey?: string): void {
-    const session = readOnboardingSession(siteRootKey);
-    if (isOnboardingStepId(session.lastStepId)) this._step = session.lastStepId;
-    this._skipped = new Set(session.skippedStepIds ?? []);
-    this._reviewMode = !!session.reviewMode;
+    // Website without saved presentation state must reset — never carry another site's wizard step.
+    const presentation = resolveOnboardingPresentationForSite(siteRootKey, {
+      step: this._step,
+      skippedStepIds: [...this._skipped],
+      reviewMode: this._reviewMode,
+    });
+    this._step = presentation.step;
+    this._skipped = new Set(presentation.skippedStepIds);
+    this._reviewMode = presentation.reviewMode;
   }
 
   /** Force readiness re-evaluation after config mutations (even when generation is unchanged). */
@@ -246,29 +259,58 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
       let mappingsSuggestedCount: number | null = null;
       let mappingsInvalidCount: number | null = null;
       let mappingsFailed = false;
-      let canManageMappings = true;
+      let mappingsEvaluationIncomplete = false;
+      // Do not infer mutation rights from a successful read — only mark false on explicit 403.
+      let canManageMappings: boolean | undefined = undefined;
       if (site && cultureState !== "unresolved") {
         try {
-          const schema = await fetchContentStudioSchema(getConfig, signal);
-          if (!isCurrent() || studio.getGeneration() !== generation) return;
-          const typeKey = schema.documentTypes?.[0]?.key;
-          if (typeKey) {
-            const effective = await fetchEffectiveMappings(
+          const [schema, inventory] = await Promise.all([
+            fetchContentStudioSchema(getConfig, signal),
+            fetchContentStudioInventory(
               getConfig,
-              typeKey,
-              site,
-              cultureState === "invariant" ? undefined : snap.selectedCulture,
+              {
+                skip: 0,
+                take: ONBOARDING_INVENTORY_SAMPLE_TAKE,
+                siteRootKey: site,
+                culture: cultureState === "invariant" ? undefined : snap.selectedCulture,
+              },
               signal,
-            );
-            if (!isCurrent() || studio.getGeneration() !== generation) return;
-            const maps = effective.mappings ?? [];
-            mappingsConfirmedCount = countWriteEligibleMappings(maps);
-            mappingsSuggestedCount = countSuggestedMappings(maps);
-            mappingsInvalidCount = countInvalidMappings(maps);
-          } else {
+            ),
+          ]);
+          if (!isCurrent() || studio.getGeneration() !== generation) return;
+          const aliases = (inventory.items ?? []).map((item) => item.documentTypeAlias);
+          const relevant = selectRelevantDocumentTypeKeys({
+            schemaDocumentTypes: schema.documentTypes ?? [],
+            inventoryAliases: aliases,
+            limit: ONBOARDING_MAPPING_TYPE_LIMIT,
+          });
+          mappingsEvaluationIncomplete =
+            relevant.truncated || inventory.truncated === true || inventory.total > (inventory.items?.length ?? 0);
+          if (relevant.keys.length === 0) {
             mappingsConfirmedCount = 0;
             mappingsSuggestedCount = 0;
             mappingsInvalidCount = 0;
+          } else {
+            let confirmed = 0;
+            let suggested = 0;
+            let invalid = 0;
+            for (const typeKey of relevant.keys) {
+              const effective = await fetchEffectiveMappings(
+                getConfig,
+                typeKey,
+                site,
+                cultureState === "invariant" ? undefined : snap.selectedCulture,
+                signal,
+              );
+              if (!isCurrent() || studio.getGeneration() !== generation) return;
+              const maps = effective.mappings ?? [];
+              confirmed += countWriteEligibleMappings(maps);
+              suggested += countSuggestedMappings(maps);
+              invalid += countInvalidMappings(maps);
+            }
+            mappingsConfirmedCount = confirmed;
+            mappingsSuggestedCount = suggested;
+            mappingsInvalidCount = invalid;
           }
         } catch (error) {
           if (error instanceof ContentStudioRequestError && error.status === 403) {
@@ -281,19 +323,23 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
       }
 
       const connections = snap.aiConnections ?? [];
+      const aiConnectionConfigured =
+        !snap.aiConnectionsFailed && isAiConnectionConfigured(connections, site);
       const aiConnectionReady =
         !snap.aiConnectionsFailed && isAiConnectionOperationallyReady(connections, site);
-      const eligible = pickEligibleConnection(connections, site);
 
-      let canManageConsent = !consentsForbidden;
+      let canManageConsent: boolean | undefined = consentsForbidden ? false : undefined;
       let consentFailed = consents === null;
       let consentRows: AiConsentView[] | null = consents;
 
-      // Re-probe consent for the eligible connection when permitted.
-      if (eligible && !snap.aiConnectionsFailed && canManageConsent) {
+      // Load connection-scoped consents for all operational eligible connections (not only the first).
+      if (aiConnectionReady && !snap.aiConnectionsFailed && canManageConsent !== false) {
         try {
-          consentRows = await fetchAiConsents(getConfig, eligible.id, signal);
-          if (!isCurrent() || studio.getGeneration() !== generation) return;
+          // Broad list already loaded; keep it. A 403 on the list marks manage denied.
+          if (consentRows == null) {
+            consentRows = await fetchAiConsents(getConfig, undefined, signal);
+            if (!isCurrent() || studio.getGeneration() !== generation) return;
+          }
           consentFailed = false;
         } catch (error) {
           if (error instanceof ContentStudioRequestError && error.status === 403) {
@@ -308,17 +354,19 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
       }
 
       const activeConsent =
-        !canManageConsent
-          ? false
-          : consentRows == null || !eligible
-            ? consentRows == null
-              ? null
-              : false
-            : hasActiveConsentForConnectionSite(consentRows, eligible.id, site);
+        consentRows == null
+          ? null
+          : hasOperationalConsentForAnyEligibleConnection(
+              connections,
+              consentRows,
+              site,
+              ONBOARDING_CONSENT_CATEGORIES_BASELINE,
+            );
 
       const providersFailed = providers === null;
       const providersInstalledCount = providers?.providers?.length ?? null;
       const keyRingFailed = keyRing === null;
+      const assignedStatus = normalizeBusinessProfileStatus(snap.assignedProfile?.status);
 
       this._report = evaluateStudioReadiness({
         websitesFailed: snap.websitesFailed,
@@ -331,6 +379,7 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         culturesCount: snap.cultures.length,
         selectedCulture: snap.selectedCulture,
         assignedProfile: snap.assignedProfile,
+        assignedProfileStatus: assignedStatus,
         canManageBusinessProfiles: snap.capabilities.canManageBusinessProfiles,
         canManageBrandGuidelines: snap.capabilities.canManageBrandGuidelines,
         canManageKnowledgeSources: snap.capabilities.canManageKnowledgeSources,
@@ -345,6 +394,7 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         knowledgeExtractionHasFailures,
         providersInstalledCount,
         providersFailed,
+        aiConnectionConfigured,
         aiConnectionReady,
         keyRingFailed,
         credentialOperationsAllowed: keyRing?.credentialOperationsAllowed ?? null,
@@ -355,9 +405,9 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         mappingsConfirmedCount,
         mappingsSuggestedCount,
         mappingsInvalidCount,
+        mappingsEvaluationIncomplete,
         canManageMappings,
       });
-
       if (!isCurrent() || studio.getGeneration() !== generation) return;
       this._loadingExtras = false;
     } catch (error) {
@@ -516,6 +566,63 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         return;
       }
       await assignBusinessProfileSite(profileId, { siteRootKey: scope.siteRootKey }, () => this.#authConfig());
+      await this.#studio?.refresh();
+      this.#forceReload();
+    } catch (error) {
+      this._error = requestErrorKind(error);
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  /** Explicit activation only — never automatic when creating/assigning Draft profiles. */
+  async #activateAssignedProfile(): Promise<void> {
+    const profile = this._snapshot?.assignedProfile;
+    if (!profile || !this._snapshot?.capabilities.canManageBusinessProfiles || this._busy) return;
+    if (normalizeBusinessProfileStatus(profile.status) !== "Draft") return;
+
+    try {
+      await umbOpenModal(this, UMB_CONFIRM_MODAL, {
+        data: {
+          headline: this.localize.term("contentStudio_biActivate"),
+          content: this.localize.term("contentStudio_onboardingActivateConfirm"),
+          confirmLabel: this.localize.term("contentStudio_biActivate"),
+          color: "warning",
+        },
+      });
+    } catch {
+      return;
+    }
+
+    const scope = captureOnboardingMutationScope({
+      selectedSiteRootKey: this._snapshot.selectedSiteRootKey,
+      selectedCulture: this._snapshot.selectedCulture,
+      generation: this.#generation,
+    });
+    if (!scope.siteRootKey) return;
+
+    this._busy = true;
+    try {
+      const snapNow = this._snapshot;
+      if (
+        !snapNow?.assignedProfile ||
+        !isOnboardingMutationScopeCurrent(scope, {
+          selectedSiteRootKey: snapNow.selectedSiteRootKey,
+          generation: this.#studio?.getGeneration() ?? this.#generation,
+        })
+      ) {
+        return;
+      }
+      await updateBusinessProfile(
+        snapNow.assignedProfile.id,
+        {
+          displayName: snapNow.assignedProfile.displayName,
+          status: "Active",
+          business: snapNow.assignedProfile.business,
+          expectedRevision: snapNow.assignedProfile.revision,
+        },
+        () => this.#authConfig(),
+      );
       await this.#studio?.refresh();
       this.#forceReload();
     } catch (error) {
@@ -703,6 +810,7 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
   #renderProfileStep(snap: StudioSnapshot) {
     const check = this.#check("business-profile");
     const canManage = snap.capabilities.canManageBusinessProfiles;
+    const status = normalizeBusinessProfileStatus(snap.assignedProfile?.status);
     return html`
       <div data-testid="cs-onboarding-panel-profile">
         <h2>${this.localize.term(this.#stepTitleKey("business-profile"))}</h2>
@@ -714,11 +822,31 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
               <p>
                 <strong>${this.localize.term("contentStudio_studioBusinessProfile")}:</strong>
                 ${snap.assignedProfile?.displayName ?? this.localize.term("contentStudio_studioProfileMissing")}
+                ${snap.assignedProfile
+                  ? html`<span class="muted" data-testid="cs-onboarding-profile-status"> (${status})</span>`
+                  : nothing}
               </p>
+              ${status === "Draft" && canManage
+                ? html`
+                    <p class="warn" data-testid="cs-onboarding-profile-draft-hint">
+                      ${this.localize.term("contentStudio_onboardingProfileDraftHint")}
+                    </p>
+                    <uui-button
+                      look="primary"
+                      data-testid="cs-onboarding-activate-profile"
+                      ?disabled=${this._busy}
+                      @click=${() => void this.#activateAssignedProfile()}
+                      >${this.localize.term("contentStudio_biActivate")}</uui-button
+                    >
+                  `
+                : nothing}
+              ${status === "Archived"
+                ? html`<p class="warn">${this.localize.term("contentStudio_onboardingProfileArchivedHint")}</p>`
+                : nothing}
               ${canManage
                 ? html`
                     <div class="row">
-                      <uui-button look="primary" data-testid="cs-onboarding-create-profile" ?disabled=${this._busy} @click=${() => void this.#createProfile()}
+                      <uui-button look="secondary" data-testid="cs-onboarding-create-profile" ?disabled=${this._busy} @click=${() => void this.#createProfile()}
                         >${this.localize.term("contentStudio_onboardingCreateProfile")}</uui-button
                       >
                       <label class="field grow">
@@ -727,7 +855,7 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
                           <option value="">${this.localize.term("contentStudio_onboardingSelectProfile")}</option>
                           ${this._profiles
                             .filter((p) => p.status !== "Archived")
-                            .map((p) => html`<option value=${p.id}>${p.displayName}</option>`)}
+                            .map((p) => html`<option value=${p.id}>${p.displayName} (${p.status})</option>`)}
                         </select>
                       </label>
                     </div>
@@ -739,7 +867,6 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
       </div>
     `;
   }
-
   #renderBrandStep(snap: StudioSnapshot) {
     const check = this.#check("brand-guidelines");
     return html`

@@ -88,6 +88,12 @@ export default {
       "AI Business Discovery stays available in Business & Brand when connection, consent and permissions are ready.",
     onboardingOpenBusiness: "Open Business & Brand",
     onboardingProfileUnauthorized: "You can view readiness, but you do not have permission to manage business profiles.",
+    onboardingProfileDraftHint:
+      "This assigned profile is still Draft. Activate it when the business facts are ready — activation is never automatic.",
+    onboardingProfileArchivedHint:
+      "This assigned profile is Archived and cannot be used for completed setup. Assign a different Active profile.",
+    onboardingActivateConfirm:
+      "Activate this business profile for the selected website? Content Studio will not activate profiles automatically.",
     onboardingBrandBody:
       "Configure company name, logo, colors, typography, audience, tone, terminology and approved business information in Business & Brand. Optional fields can be skipped.",
     onboardingBrandCompany: "Company name and approved business information",
@@ -151,6 +157,10 @@ export default {
     ready_culture_loading: "Loading languages…",
     ready_business_profile_ready: "An active business profile is assigned to this website.",
     ready_business_profile_incomplete: "Create or assign a business profile for this website.",
+    ready_business_profile_draft:
+      "A Draft profile is assigned. Activate it explicitly before setup is complete — Content Studio never activates automatically.",
+    ready_business_profile_archived:
+      "The assigned profile is Archived. Assign an Active profile instead.",
     ready_business_profile_unauthorized: "You are not authorized to manage business profiles.",
     ready_business_profile_unavailable: "Business profiles could not be loaded.",
     ready_business_profile_loading: "Loading business profiles…",
@@ -179,8 +189,10 @@ export default {
     ready_ai_providers_blocked: "No AI provider packages are installed on this site.",
     ready_ai_providers_unavailable: "Installed providers could not be listed.",
     ready_ai_providers_loading: "Loading AI providers…",
-    ready_ai_connection_ready: "An enabled connection covers the selected website.",
+    ready_ai_connection_ready: "An operational AI connection (Available + credentials) covers the selected website.",
     ready_ai_connection_incomplete: "Create or enable an AI connection for this website.",
+    ready_ai_connection_configured_not_operational:
+      "A connection is configured for this website, but it is not yet Available with usable credentials.",
     ready_ai_connection_blocked: "Install an AI provider before creating a connection.",
     ready_ai_connection_unavailable: "AI connections could not be loaded.",
     ready_ai_connection_loading: "Loading AI connections…",
@@ -190,13 +202,18 @@ export default {
       "Credential operations are blocked until operations confirm Data Protection readiness.",
     ready_credentials_data_protection_unavailable: "Key-ring health could not be loaded.",
     ready_credentials_data_protection_loading: "Loading Data Protection status…",
-    ready_consent_ready: "Active transmission consent is recorded for this website.",
+    ready_consent_ready:
+      "Active transmission consent covering required data categories is recorded for an operational connection on this website.",
     ready_consent_incomplete: "Record transmission consent for the AI connection and website.",
+    ready_consent_categories_incomplete:
+      "Consent exists but does not cover the data categories required for the intended AI operation.",
     ready_consent_unauthorized: "You are not authorized to manage consent.",
     ready_consent_unavailable: "Consent records could not be loaded.",
     ready_consent_loading: "Loading consent…",
-    ready_semantic_mappings_ready: "Confirmed semantic mappings are available.",
+    ready_semantic_mappings_ready: "Confirmed write-eligible mappings are available for document types used on this website.",
     ready_semantic_mappings_optional: "Review and confirm semantic mappings when ready (optional).",
+    ready_semantic_mappings_incomplete_eval:
+      "Mapping evaluation for relevant document types could not be completed safely.",
     ready_semantic_mappings_unauthorized: "You are not authorized to manage mappings.",
     ready_semantic_mappings_unavailable: "Semantic mappings could not be loaded.",
     ready_semantic_mappings_loading: "Loading semantic mappings…",

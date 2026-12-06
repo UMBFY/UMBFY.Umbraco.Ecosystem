@@ -82,7 +82,9 @@ export type StudioReadinessInput = {
   selectedSiteRootKey?: string;
   culturesCount?: number;
   selectedCulture?: string;
-  assignedProfile?: { id: string } | null;
+  assignedProfile?: { id: string; status?: string } | null;
+  /** Draft | Active | Archived | missing — Active required for business-profile Ready. */
+  assignedProfileStatus?: "Draft" | "Active" | "Archived" | "missing" | string | null;
   canManageBusinessProfiles?: boolean;
   canManageBrandGuidelines?: boolean;
   canManageKnowledgeSources?: boolean;
@@ -100,6 +102,11 @@ export type StudioReadinessInput = {
   providersInstalledCount?: number | null;
   providersFailed?: boolean;
   /**
+   * Configuration AI connection (enabled + installed + site scope).
+   * Distinct from operational readiness (Available + credentials).
+   */
+  aiConnectionConfigured?: boolean;
+  /**
    * Operational AI connection for the selected website (eligible + credential-ready).
    * Must not be inferred from enabled/providerInstalled alone.
    */
@@ -107,14 +114,27 @@ export type StudioReadinessInput = {
   keyRingFailed?: boolean;
   credentialOperationsAllowed?: boolean | null;
   consentFailed?: boolean;
-  /** Consent matched to the eligible connection + website (not another connection). */
+  /**
+   * Consent matched to an operational eligible connection + website with required categories
+   * for the intended operation (not merely another connection or empty categories).
+   */
   consentActive?: boolean | null;
+  /**
+   * Explicit manage rights. Do not treat successful reads as proof of mutation rights —
+   * leave undefined when unknown; set false only when authorization denies manage.
+   */
   canManageConsent?: boolean;
   mappingsFailed?: boolean;
   /** Confirmed write-eligible mapping count (suggestions do not count). */
   mappingsConfirmedCount?: number | null;
   mappingsSuggestedCount?: number | null;
   mappingsInvalidCount?: number | null;
+  /** Evaluation could not finish for all relevant document types (bounded sample truncated / partial). */
+  mappingsEvaluationIncomplete?: boolean;
+  /**
+   * Explicit manage rights. Do not treat successful reads as proof of mutation rights —
+   * leave undefined when unknown; set false only when authorization denies manage.
+   */
   canManageMappings?: boolean;
   /** Extracted inventory had failed/stale rows for the scoped site/culture. */
   knowledgeExtractionHasFailures?: boolean;
@@ -241,19 +261,46 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     });
   }
 
-  // 3. Business profile assignment
+  // 3. Business profile assignment — Active required (Draft/Archived/missing never Ready).
   {
+    const profileStatus = (
+      input.assignedProfileStatus ??
+      input.assignedProfile?.status ??
+      (input.assignedProfile ? "Active" : "missing")
+    )
+      .toString()
+      .trim();
+    const normalized = profileStatus.toLowerCase();
     let status: StudioReadinessStatus;
-    if (input.profilesFailed || input.capabilitiesFailed) status = "unavailable";
-    else if (input.canManageBusinessProfiles === false && !input.assignedProfile) status = "unauthorized";
-    else if (!input.assignedProfile) status = "incomplete";
-    else status = "ready";
+    let bodyKey: string;
+    if (input.profilesFailed || input.capabilitiesFailed) {
+      status = "unavailable";
+      bodyKey = bodyFor("business-profile", status);
+    } else if (input.canManageBusinessProfiles === false && (!input.assignedProfile || normalized !== "active")) {
+      status = "unauthorized";
+      bodyKey = bodyFor("business-profile", status);
+    } else if (!input.assignedProfile || normalized === "missing" || normalized === "") {
+      status = "incomplete";
+      bodyKey = bodyFor("business-profile", status);
+    } else if (normalized === "draft") {
+      status = "incomplete";
+      bodyKey = "contentStudio_ready_business_profile_draft";
+    } else if (normalized === "archived") {
+      status = "blocked";
+      bodyKey = "contentStudio_ready_business_profile_archived";
+    } else if (normalized === "active") {
+      status = "ready";
+      bodyKey = bodyFor("business-profile", status);
+    } else {
+      status = "incomplete";
+      bodyKey = bodyFor("business-profile", status);
+    }
     checks.push({
       id: "business-profile",
       requirement: "required",
       status,
       titleKey: TITLE["business-profile"],
-      bodyKey: bodyFor("business-profile", status),
+      bodyKey,
       hrefPath: "business-brand",
     });
   }
@@ -348,19 +395,34 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     });
   }
 
-  // 9. AI connection for website
+  // 9. AI connection for website — configuration vs operational kept distinct.
   {
+    const configured = input.aiConnectionConfigured ?? input.aiConnectionReady;
+    const operational = input.aiConnectionReady === true;
     let status: StudioReadinessStatus;
-    if (input.aiConnectionsFailed) status = "unavailable";
-    else if ((input.providersInstalledCount ?? 0) === 0) status = "blocked";
-    else if (!input.aiConnectionReady) status = "incomplete";
-    else status = "ready";
+    let bodyKey: string;
+    if (input.aiConnectionsFailed) {
+      status = "unavailable";
+      bodyKey = bodyFor("ai-connection", status);
+    } else if ((input.providersInstalledCount ?? 0) === 0) {
+      status = "blocked";
+      bodyKey = bodyFor("ai-connection", status);
+    } else if (!configured) {
+      status = "incomplete";
+      bodyKey = bodyFor("ai-connection", status);
+    } else if (!operational) {
+      status = "incomplete";
+      bodyKey = "contentStudio_ready_ai_connection_configured_not_operational";
+    } else {
+      status = "ready";
+      bodyKey = bodyFor("ai-connection", status);
+    }
     checks.push({
       id: "ai-connection",
       requirement: "required",
       status,
       titleKey: TITLE["ai-connection"],
-      bodyKey: bodyFor("ai-connection", status),
+      bodyKey,
       hrefPath: "settings",
       settingsTab: "ai",
     });
@@ -384,20 +446,32 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     });
   }
 
-  // 11. Consent
+  // 11. Consent — operational connection + categories for intended operation.
   {
     let status: StudioReadinessStatus;
-    if (input.consentFailed || input.aiConnectionsFailed) status = "unavailable";
-    else if (!input.aiConnectionReady) status = "incomplete";
-    else if (input.canManageConsent === false && input.consentActive !== true) status = "unauthorized";
-    else if (input.consentActive !== true) status = "incomplete";
-    else status = "ready";
+    let bodyKey: string;
+    if (input.consentFailed || input.aiConnectionsFailed) {
+      status = "unavailable";
+      bodyKey = bodyFor("consent", status);
+    } else if (!input.aiConnectionReady) {
+      status = "incomplete";
+      bodyKey = bodyFor("consent", status);
+    } else if (input.canManageConsent === false && input.consentActive !== true) {
+      status = "unauthorized";
+      bodyKey = bodyFor("consent", status);
+    } else if (input.consentActive !== true) {
+      status = "incomplete";
+      bodyKey = "contentStudio_ready_consent_categories_incomplete";
+    } else {
+      status = "ready";
+      bodyKey = bodyFor("consent", status);
+    }
     checks.push({
       id: "consent",
       requirement: "required",
       status,
       titleKey: TITLE.consent,
-      bodyKey: bodyFor("consent", status),
+      bodyKey,
       hrefPath: "settings",
       settingsTab: "security",
     });
@@ -406,17 +480,29 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
   // 12. Semantic mappings (optional — suggestions never count as confirmed)
   {
     let status: StudioReadinessStatus;
-    if (input.mappingsFailed) status = "unavailable";
-    else if (input.canManageMappings === false && (input.mappingsConfirmedCount ?? 0) === 0)
+    let bodyKey: string;
+    if (input.mappingsFailed) {
+      status = "unavailable";
+      bodyKey = bodyFor("semantic-mappings", status);
+    } else if (input.canManageMappings === false && (input.mappingsConfirmedCount ?? 0) === 0) {
       status = "unauthorized";
-    else if ((input.mappingsConfirmedCount ?? 0) > 0) status = "ready";
-    else status = "optional"; // missing / suggested-only / invalid-only
+      bodyKey = bodyFor("semantic-mappings", status);
+    } else if (input.mappingsEvaluationIncomplete && (input.mappingsConfirmedCount ?? 0) === 0) {
+      status = "optional";
+      bodyKey = "contentStudio_ready_semantic_mappings_incomplete_eval";
+    } else if ((input.mappingsConfirmedCount ?? 0) > 0) {
+      status = "ready";
+      bodyKey = bodyFor("semantic-mappings", status);
+    } else {
+      status = "optional"; // missing / suggested-only / invalid-only / no relevant types yet
+      bodyKey = bodyFor("semantic-mappings", status);
+    }
     checks.push({
       id: "semantic-mappings",
       requirement: "optional",
       status,
       titleKey: TITLE["semantic-mappings"],
-      bodyKey: bodyFor("semantic-mappings", status),
+      bodyKey,
       hrefPath: "settings",
       settingsTab: "mappings",
     });
@@ -427,6 +513,13 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
   // Every mandatory check must be Ready — unresolved/incomplete/blocked never complete setup.
   const coreComplete = required.length > 0 && required.every((c) => c.status === "ready");
 
+  const profileIsActive =
+    (input.assignedProfileStatus ?? input.assignedProfile?.status ?? "").toString().trim().toLowerCase() ===
+      "active" ||
+    (!!input.assignedProfile &&
+      !input.assignedProfileStatus &&
+      !input.assignedProfile.status);
+
   const welcomeCandidate =
     !input.selectedSiteRootKey &&
     !input.assignedProfile &&
@@ -436,6 +529,7 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
   const reviewCandidate =
     !!input.selectedSiteRootKey &&
     !!input.assignedProfile &&
+    profileIsActive &&
     (input.aiConnectionReady === true || (input.knowledgeSourceCount ?? 0) > 0);
 
   return {
@@ -516,6 +610,36 @@ export type OnboardingStepId = (typeof ONBOARDING_STEP_IDS)[number];
 
 export function isOnboardingStepId(value: string | undefined): value is OnboardingStepId {
   return !!value && (ONBOARDING_STEP_IDS as readonly string[]).includes(value);
+}
+
+/**
+ * Presentation resume for a website. When the target site has no saved session,
+ * reset to the initial website-languages step (never carry another site's wizard state).
+ */
+export function resolveOnboardingPresentationForSite(
+  siteRootKey: string | undefined,
+  previous?: { step?: OnboardingStepId; skippedStepIds?: string[]; reviewMode?: boolean },
+): { step: OnboardingStepId; skippedStepIds: string[]; reviewMode: boolean; hasSavedSession: boolean } {
+  const session = readOnboardingSession(siteRootKey);
+  const hasSavedSession =
+    isOnboardingStepId(session.lastStepId) ||
+    (session.skippedStepIds?.length ?? 0) > 0 ||
+    session.reviewMode === true ||
+    session.dismissedWelcome === true;
+  if (!hasSavedSession) {
+    return {
+      step: "website-languages",
+      skippedStepIds: [],
+      reviewMode: false,
+      hasSavedSession: false,
+    };
+  }
+  return {
+    step: isOnboardingStepId(session.lastStepId) ? session.lastStepId : previous?.step ?? "website-languages",
+    skippedStepIds: session.skippedStepIds ?? [],
+    reviewMode: !!session.reviewMode,
+    hasSavedSession: true,
+  };
 }
 
 /** Capture website/culture/generation before async onboarding mutations. */

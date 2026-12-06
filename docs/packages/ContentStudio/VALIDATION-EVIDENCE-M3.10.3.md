@@ -1,8 +1,8 @@
 # Content Studio — M3.10.3 validation evidence
 
-> Captured **2026-12-06 00:30 IST (Asia/Calcutta)** on `feature/content-studio-m3-10-3-guided-onboarding-3f00`
+> Captured **2026-12-06 06:01 IST (Asia/Calcutta)** on `feature/content-studio-m3-10-3-guided-onboarding-3f00`
 > against disposable Umbraco **18** pilot host (`CONTENT_STUDIO_PILOT_FAKE_AI=1`). **No** calls to `api.openai.com`.
-> Package **0.3.23** / schema **13**. Includes readiness-correction regression evidence.
+> Package **0.3.23** / schema **13**. Includes final readiness-correction regression evidence.
 
 Statuses: **PASS**, **FAIL**, **BLOCKED**, **NOT RUN**.
 
@@ -20,29 +20,29 @@ Statuses: **PASS**, **FAIL**, **BLOCKED**, **NOT RUN**.
 | Check | Result | Detail |
 | --- | --- | --- |
 | Client build + tsc | **PASS** | |
-| Vitest | **PASS** | **160** passed (readiness + AI eligibility + destination scope) |
-| ContentStudio.Tests U18 | **PASS** | **671** (includes SQLite scoped inventory) |
+| Vitest | **PASS** | **167** passed |
+| ContentStudio.Tests U18 | **PASS** | **671** (prior on this branch; client-only final corrections) |
 | ContentStudio.Tests U17 | **PASS** | **671** |
-| Architecture tests | **PASS** | **71** (prior baseline; client-only corrections) |
+| Architecture tests | **PASS** | **71** |
 | NuGet pack + `Validate-Package.ps1` 0.3.23 | **PASS** | prior pack on this branch |
 | SQL Server / multi-node / real OpenAI | **BLOCKED** / **NOT RUN** | outstanding infrastructure gate |
 
-### Readiness correction regressions (Vitest)
+### Final readiness correction regressions (Vitest)
 
 | Scenario | Result |
 | --- | --- |
-| Mandatory checks unavailable ⇒ `coreComplete=false`, ratio `0` | **PASS** |
-| Unverified AI connection / missing consent ⇒ incomplete | **PASS** |
-| Consent belonging to another connection rejected | **PASS** |
-| Website switch during delayed profile create rejected | **PASS** |
-| Same website/generation refresh stays in scope | **PASS** |
-| Write-eligible mappings counted; suggestions ignored | **PASS** |
-| Shared-profile knowledge counted only for selected site | **PASS** |
-| Restricted manage rights ⇒ unauthorized (not elevated) | **PASS** |
+| Draft assigned profile ⇒ incomplete; `coreComplete=false` | **PASS** |
+| Archived assigned profile ⇒ blocked | **PASS** |
+| Relevant document types beyond `schema[0]` (bounded) | **PASS** |
+| Multiple eligible AI connections; later consent wins | **PASS** |
+| Operation-specific consent missing required categories | **PASS** |
+| Configured-but-not-operational AI connection stays incomplete | **PASS** |
+| Website switch without saved session resets to website-languages | **PASS** |
+| Mandatory unavailable / mutation scope / scoped knowledge (prior) | **PASS** |
 
 ## B. Signed-in Playwright
 
-Spec: `content-studio-m3103-onboarding.spec.ts` — **4** scenarios.
+Spec: `content-studio-m3103-onboarding.spec.ts` — **4** scenarios (prior run on this branch).
 
 | Scenario | Result | Evidence |
 | --- | --- | --- |
@@ -51,19 +51,13 @@ Spec: `content-studio-m3103-onboarding.spec.ts` — **4** scenarios.
 | Permission-aware onboarding surface | **PASS** | `10` |
 | Unconfigured / no-profile website stays incomplete (no fake 100%) | **PASS** | `11` |
 
-Observed on pilot: configured site reports **8 / 8** required Ready (AI + consent operational); Global Configuration / Harbour scopes report incomplete progress (e.g. **4 / 8**) without claiming completion.
-
 ## C. Delivered
 
-- Deterministic readiness engine (Ready / Incomplete / Optional / Blocked / Unauthorized / Unavailable / Loading)
-- `coreComplete` only when every mandatory check is Ready; unresolved mandatory checks never yield 100%
-- AI eligibility + consent reuse (`studio-ai-eligibility.ts`); scoped knowledge + write-eligible mappings; real consent/mappings permissions
-- Mutation scope capture for profile create/assign; same-scope force refresh
-- Guided Setup destination (7 steps), Overview Get Started / Resume / Review
-- Session presentation only (site-scoped; no schema migration)
-- PR #418 carry-forward: profile-shared culture preservation; SQLite scoped inventory proof
-- M8 Translation & Localization Studio recorded as planned (not implemented)
-- Package **0.3.23**, schema **13**
+- Deterministic readiness engine with Active-only business profile completion and explicit Draft activation
+- Inventory-scoped semantic mapping evaluation (bounded; never `documentTypes[0]` alone)
+- Multi-connection consent with required operation categories; configuration vs operational AI split
+- Per-website session resume reset when no presentation state exists
+- Package **0.3.23**, schema **13**; M8 Translation & Localization Studio remains roadmap-only
 
 ## D. Exclusions verified
 

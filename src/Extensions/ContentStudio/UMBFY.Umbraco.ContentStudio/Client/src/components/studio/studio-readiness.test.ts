@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   captureOnboardingMutationScope,
   evaluateStudioReadiness,
   formatReadinessProgress,
   isOnboardingMutationScopeCurrent,
   ONBOARDING_STEP_IDS,
+  resolveOnboardingPresentationForSite,
+  writeOnboardingSession,
 } from "./studio-readiness.js";
 
 describe("evaluateStudioReadiness", () => {
@@ -104,12 +106,14 @@ describe("evaluateStudioReadiness", () => {
       selectedSiteRootKey: "site-a",
       culturesCount: 1,
       selectedCulture: "en-US",
-      assignedProfile: { id: "p1" },
+      assignedProfile: { id: "p1", status: "Active" },
+      assignedProfileStatus: "Active",
       businessInfoMissing: ["Mission"],
       brandMissing: ["Logo"],
       knowledgeSourceCount: 1,
       knowledgeExtractedCount: 0,
       providersInstalledCount: 1,
+      aiConnectionConfigured: true,
       aiConnectionReady: true,
       credentialOperationsAllowed: true,
       consentActive: true,
@@ -122,6 +126,51 @@ describe("evaluateStudioReadiness", () => {
     expect(report.progress.completed).toBe(report.progress.applicable);
     expect(report.coreComplete).toBe(true);
     expect(report.reviewCandidate).toBe(true);
+  });
+
+  it("does not complete readiness for a Draft assigned profile", () => {
+    const report = evaluateStudioReadiness({
+      websitesCount: 1,
+      selectedSiteRootKey: "site-a",
+      culturesCount: 0,
+      assignedProfile: { id: "p-draft", status: "Draft" },
+      assignedProfileStatus: "Draft",
+      knowledgeSourceCount: 1,
+      providersInstalledCount: 1,
+      aiConnectionConfigured: true,
+      aiConnectionReady: true,
+      credentialOperationsAllowed: true,
+      consentActive: true,
+    });
+    expect(report.checks.find((c) => c.id === "business-profile")?.status).toBe("incomplete");
+    expect(report.checks.find((c) => c.id === "business-profile")?.bodyKey).toContain("draft");
+    expect(report.coreComplete).toBe(false);
+    expect(report.reviewCandidate).toBe(false);
+  });
+
+  it("blocks Archived assigned profiles", () => {
+    const report = evaluateStudioReadiness({
+      websitesCount: 1,
+      selectedSiteRootKey: "site-a",
+      culturesCount: 0,
+      assignedProfile: { id: "p-arch", status: "Archived" },
+      assignedProfileStatus: "Archived",
+    });
+    expect(report.checks.find((c) => c.id === "business-profile")?.status).toBe("blocked");
+    expect(report.coreComplete).toBe(false);
+  });
+
+  it("keeps configured-but-not-operational AI distinct from ready", () => {
+    const report = evaluateStudioReadiness({
+      websitesCount: 1,
+      selectedSiteRootKey: "site-a",
+      culturesCount: 0,
+      providersInstalledCount: 1,
+      aiConnectionConfigured: true,
+      aiConnectionReady: false,
+    });
+    expect(report.checks.find((c) => c.id === "ai-connection")?.status).toBe("incomplete");
+    expect(report.checks.find((c) => c.id === "ai-connection")?.bodyKey).toContain("configured_not_operational");
   });
 
   it("marks existing confirmed write-eligible mappings as ready", () => {
@@ -260,7 +309,8 @@ describe("shared profile readiness signals", () => {
       websitesCount: 2,
       selectedSiteRootKey: "site-b",
       culturesCount: 0,
-      assignedProfile: { id: "shared-profile" },
+      assignedProfile: { id: "shared-profile", status: "Active" },
+      assignedProfileStatus: "Active",
       knowledgeSourceCount: 0,
       providersInstalledCount: 1,
       aiConnectionReady: true,
@@ -269,5 +319,33 @@ describe("shared profile readiness signals", () => {
     });
     expect(report.checks.find((c) => c.id === "knowledge-sources")?.status).toBe("incomplete");
     expect(report.coreComplete).toBe(false);
+  });
+});
+
+describe("website-specific onboarding resume", () => {
+  afterEach(() => {
+    try {
+      globalThis.sessionStorage?.clear();
+    } catch {
+      // ignore
+    }
+  });
+
+  it("resets to website-languages when the target website has no saved session", () => {
+    writeOnboardingSession({ lastStepId: "summary", skippedStepIds: ["brand-identity"] }, "site-a");
+    const forSiteB = resolveOnboardingPresentationForSite("site-b", {
+      step: "summary",
+      skippedStepIds: ["brand-identity"],
+      reviewMode: true,
+    });
+    expect(forSiteB.hasSavedSession).toBe(false);
+    expect(forSiteB.step).toBe("website-languages");
+    expect(forSiteB.skippedStepIds).toEqual([]);
+    expect(forSiteB.reviewMode).toBe(false);
+
+    const forSiteA = resolveOnboardingPresentationForSite("site-a");
+    expect(forSiteA.hasSavedSession).toBe(true);
+    expect(forSiteA.step).toBe("summary");
+    expect(forSiteA.skippedStepIds).toEqual(["brand-identity"]);
   });
 });
