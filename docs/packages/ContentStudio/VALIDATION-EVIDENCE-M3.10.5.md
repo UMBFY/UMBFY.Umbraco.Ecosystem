@@ -9,8 +9,11 @@
 | Check | Result |
 | --- | --- |
 | Client `npm run build` / `tsc` | Pass (pack path) |
-| Client Vitest (focused + consent wizard) | Pass |
+| Client Vitest | Pass — 224 |
 | `dotnet test` ContentStudio (Umbraco 18 / Release pack path) | Pass — 688 |
+| `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — 688 |
+| OpenAI adapter tests | Pass — 18 |
+| Architecture tests | Pass — 71 |
 | `dotnet pack` ContentStudio 0.3.25 | Pass (nupkg produced) |
 | `Pack-Extension.ps1` + `Validate-Package.ps1` (0.3.25) | Pass (VALID) |
 | Playwright `content-studio-m3105-unified-ai-workspace.spec.ts` | Focused matrix added (mandatory asserts); host run pending CI/pilot |
