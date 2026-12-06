@@ -285,8 +285,8 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
       this._knowledgeStatus = status;
       this._discoveryStatus = status;
     } finally {
-      if (!req.isCurrent()) return;
-      this._loading = false;
+      // Avoid return-in-finally (eslint no-unsafe-finally); only clear loading for the current request.
+      if (req.isCurrent()) this._loading = false;
     }
   }
 
