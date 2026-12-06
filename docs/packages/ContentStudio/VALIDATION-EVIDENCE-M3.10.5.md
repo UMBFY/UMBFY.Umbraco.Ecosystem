@@ -83,4 +83,4 @@ Do not mark the PR ready / merge while owner review is pending.
 - Job create / proposal apply / revert idempotent replay now re-authorizes principal + scope identity + current permissions (`IdempotencyAuthorizationTests` + apply/revert security Facts).
 - Revert with EligibleCount=0 (all applied fields manually changed) is forbidden by design; conflict fixture mutates a single field so PartialSuccess remains reachable.
 - PR remains **unmerged** until owner accepts residual host verification + final security review.
-- Starter Kit `starter-kit-cms-validation` CRLF/LF stylesheet and licensing asserts are unrelated to Content Studio (no StarterKit files in this PR diff).
+- CI `c53d80b1` (run 47628453488): ContentStudio.Tests **713/0** in `ci`; job red from Infrastructure `ProductionOpsTests.Sqlite_backup` file-lock + the same 5 Starter Kit stylesheet/sitemap/licensing CRLF asserts (also fail `starter-kit-cms-validation`). No Content Studio regression.
