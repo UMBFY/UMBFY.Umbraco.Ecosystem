@@ -3,89 +3,68 @@
 **Branch:** `feature/content-studio-m3-10-6-final-ux-validation-3f00`  
 **Package:** 0.3.26 · **Schema:** 13  
 **Baseline:** `54d134a265a0f7ed637dc85856b742dda5c953f1` (PR #421 merge)  
-**PR:** #422 (draft until mandatory validation completes)
+**PR:** #422  
+**HEAD validated:** `d290be2f6f85abed991b14d3d2a856437ee4cdcf` (+ acceptance Playwright hardening commits on this branch)
 
-## Commands run (PR #422 corrections)
+## Final acceptance matrix (this pass)
 
 | Check | Result |
 | --- | --- |
-| Client `npm run build` | Pass |
-| Client `npm run lint` | Pass (`--max-warnings=0`) — `LINT_EXIT:0` |
 | Client Vitest | Pass — **227** (`Test Files 31 passed`) |
-| `dotnet test` ContentStudio (Umbraco 18) | Pass — **747** (includes Discovery list culture Fact) |
-| `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — prior **746**; same suite +1 Fact on HEAD (U18 revalidated at **747**) |
-| Knowledge culture authorization Facts (U17/U18) | Pass — Discover/Preflight/ListInventory/GetSourceDetail/omitted-sentinel |
-| Discovery `ListProposalsAsync` culture quiet-filter Fact | Pass — `ListProposalsAsync_QuietlyOmitsRowsForDeniedCultures_IncludingBlankInvariant` |
+| `dotnet test` ContentStudio (Umbraco 18) | Pass — **747** |
+| `dotnet test` ContentStudio `-p:UmbracoChannel=17` | Pass — **747** on exact HEAD (not the prior 746 revision) |
 | OpenAI adapter tests | Pass — **18** |
-| Architecture tests (full suite, not ContentStudio-filtered) | Pass — **71** |
-| DP / credential / secret-leakage filters | Pass — **35** (`AiKeyRingHealthTests`, `AiCredentialProtectionTests`, `SecretLeakageTests`) |
+| Architecture tests | Pass — **71** |
+| DP / credential / secret-leakage filters | Pass — **35** |
 | Pack + Validate-Package 0.3.26 | **VALID** — `artifacts/packages/ContentStudio/UMBFY.Umbraco.ContentStudio.0.3.26.nupkg` |
-| Host package assert before Playwright | Pass — `umbraco-package.json` **0.3.26** on pilot `https://127.0.0.1:44372` |
-| Clean install host (fresh SQLite `/tmp/umbfy-cs-clean-0326.sqlite.db`, ports 44382/39839) | Pass — boot + package **0.3.26** (keys under `/tmp/umbfy-cs-clean-0326-keys`; pilot keys untouched) |
-| Upgrade path | Pass — reused pilot SQLite `/tmp/umbfy-cs-pilot-18.sqlite.db` (0.3.25→0.3.26 additive; schema **13**) |
-| Playwright `content-studio-m3106-final-ux.spec.ts` | **Pass — 9 passed, 1 skipped** (`/tmp/cs-playwright-m3106-solo.log`, `PW3106_EXIT:0`) |
-| Playwright `content-studio-m3105-unified-ai-workspace.spec.ts` | **Pass — 15 passed** (`/tmp/cs-playwright-m3105-solo.log`, `PW3105_EXIT:0`) |
-| Real OpenAI inference | **Not run** — owner-authorized only; not claimed |
+| Running host dual version assert | Pass — frontend `umbraco-package.json` **0.3.26** + status API backend **0.3.26**; assembly informational `0.3.26+d290be2f…` |
+| Playwright `content-studio-m3106-final-ux.spec.ts` | **Pass — 11 passed, 0 skipped** (`/tmp/cs-playwright-m3106-acceptance.log`, `PW3106_EXIT:0`) |
+| DP credential usability after restart | Pass — key-ring Healthy fingerprint `1ed738af224dfa91`, `credentialOperationsAllowed=true`, connection `/test` healthy before and after restart (`/tmp/cs-dp-restart-usability.json`) |
+| Real OpenAI inference | **Not run** — owner-authorized staging gate only; not claimed |
 
-### Playwright M3.10.6 detail
+### Source-host vs NuGet installation (distinguished)
+
+| Path | Channel | Evidence |
+| --- | --- | --- |
+| **Source-host** clean install | Umbraco 18 (net10) | Fresh SQLite `/tmp/umbfy-cs-clean-0326b.sqlite.db`, keys `/tmp/umbfy-cs-clean-0326b-keys`, HTTPS `44382` — boot + `umbraco-package.json` **0.3.26** |
+| **Source-host** upgrade / reused DB | Umbraco 18 | Pilot `/tmp/umbfy-cs-pilot-18.sqlite.db` reused across rebuilds (0.3.25→0.3.26 additive; schema **13**); status+frontend **0.3.26** |
+| **NuGet** pack + Validate-Package | n/a (package graph) | `Validate-Package.ps1 -Name ContentStudio` → **VALID** |
+| **NuGet** restore install | net10.0 (shared by U17/U18 package TFM) | Local feed `/tmp/cs-nuget-feed` restored `UMBFY.Umbraco.ContentStudio` **0.3.26** (+ AI.Abstractions 0.3.26, Hub 1.0.0, Shared 1.1.0) into disposable probe project (`/tmp/cs-nuget-install-u18`); DLL + App_Plugins static web assets present in nupkg/cache |
+
+Source-host validation exercises the running Umbraco Web ProjectReference host. NuGet validation proves the shipped nupkg restores and materializes assemblies/static assets; it is **not** the same as booting a customer site from NuGet alone.
+
+## Playwright M3.10.6 detail (11/11)
 
 | Test | Result |
 | --- | --- |
-| Loaded package 0.3.26 gate | Pass |
-| Website selection + onboarding | Pass |
+| Loaded package 0.3.26 (frontend + backend status) | Pass |
+| Website selection + onboarding (+ two-site fixtures) | Pass |
 | DP Setup Assistant (no auto-attest; no secrets) | Pass |
-| Content Mapping review / bulk / AlreadyDecided | Pass |
+| Content Mapping review / bulk / AlreadyDecided (+ eligible/approved/None/ambiguous fixtures) | Pass |
 | AI connections + consent endpoints | Pass |
-| Fake AI generate → apply → successful revert | Pass (persisted proposal; published unchanged) |
-| Website + culture switch clears selection | Pass |
-| Draft apply leaves published unchanged | Pass |
-| Restricted-section editor | **Skipped** — `UMBFY_CI_EDITOR_*` unset on this host |
+| Fake AI generate → apply → revert with exact draft/published/unrelated property asserts | Pass |
+| Website + culture switch clears selection (hard-fail two sites + multiple cultures) | Pass |
+| Draft apply leaves published property values unchanged | Pass |
+| Restricted-section editor (CS_M396 fixtures; no skip) | Pass |
+| Restricted-language editor (en-GB denied; Studio revoke; document access retained) | Pass |
 | Light/dark Studio destinations | Pass |
 
-M3.10.5 restricted-editor authorization test **passed** (15/15) using its own fixture path.
+## Data Protection runtime
 
-## PR #422 correction coverage
-
-| Correction | Evidence |
+| Scenario | Result |
 | --- | --- |
-| Workspace culture auth (`GetReadiness` / `PreviewPlan` / `ContextPreflight`) | `GenerationWorkspaceService` + `GenerationWorkspaceCultureAuthorizationTests` (U17/U18) |
-| Omitted culture → all-cultures sentinel | Workspace + `ContextIntelligenceAssembler` + Business Discovery preflight |
-| Knowledge extraction culture gates | `KnowledgeExtractionService` Discover/Preflight/Start/ListInventory/GetJob/Cancel/GetSourceDetail + quiet source filtering + Facts |
-| Discovery list culture authorization | `BusinessDiscoveryService.ListProposalsAsync` uses `ValidateProposalAccessAsync` (blank → all-cultures sentinel); denied cultures quietly omitted |
-| Mapping installation-wide AlreadyDecided | `SemanticMappingService.GetSuggestionsAsync` always loads decisions; `ContentMappingScopeDecisionTests` |
-| Bulk no-overwrite / ExpectedContentTypeKey / ambiguous | `PromoteSuggestionsBulkAsync` + bulk/scope tests + client `isBulkPromotableSuggestion` |
-| Composition remains reviewable | Scope test + existing `ContentMappingSuggestionTests` |
-| Installation-wide scope messaging | `mappingsScopeInstallationWide` / tagline in `en.ts` + settings UI |
-| DP Setup Assistant never auto-attests | Playwright DP test + disposable NotAttested host UI (0 checkboxes) |
-| Restricted-language editor | Unit carry-forward + workspace/knowledge culture Facts; Playwright restricted-section skipped without editor creds |
-
-## Data Protection runtime (disposable hosts; pilot keys untouched)
-
-| Scenario | Host | Result |
-| --- | --- | --- |
-| NotAttested blocks credentials | `https://127.0.0.1:44392` keys `/tmp/umbfy-cs-dp-notattested-keys`, `DurableKeyRingAttested=false` | UI **NotAttested**; credential ops **Blocked**; no attestation checkbox |
-| Healthy allows credentials | Pilot `44372` attested durable keys `/tmp/umbfy-cs-pilot-keys` | API `state=Healthy`, `credentialOperationsAllowed=true`; UI Healthy; no checkbox |
-| Application restart preserves credential accessibility | Pilot reused after rebuild/restart with same keys path | Healthy fingerprint retained (`1ed738af224dfa91`) |
-| CanaryUnreadable fails closed | Disposable `44393` keys A → canary write → restart keys B, same SQLite | See `/tmp/cs-dp-canary-run.log` (pilot canary row not deleted) |
-| Setup Assistant never enables attestation | Playwright + NotAttested/Healthy UI probes | `input[type=checkbox]` count **0** |
-| No secrets in diagnostics | Playwright DP test asserts | No `sk-…`, api_key, or PEM material in readiness text |
-
-Unit coverage remains authoritative for NotAttested/CanaryUnreadable fail-closed credential APIs (`AiKeyRingHealthTests`).
-
-## Package upgrade
-
-Schema version remains **13**. Upgrade from 0.3.25 → 0.3.26 is additive (API/UI/authorization). No package migration step. Clean install and reused-DB upgrade both loaded **0.3.26**.
+| NotAttested / CanaryUnreadable fail-closed | Prior disposable hosts + unit Facts |
+| Healthy allows credentials | Pilot attested keys `/tmp/umbfy-cs-pilot-keys` |
+| Restart preserves **usability** (not fingerprint alone) | `/tmp/cs-dp-restart-usability.json` — fingerprint match **and** `credentialOperationsAllowed=true` **and** connection test `healthy=true` after restart |
+| Setup Assistant never enables attestation | Playwright DP test — `input[type=checkbox]` count **0** |
 
 ## Remaining release risks / unverified
 
-1. Restricted-section Playwright on M3.10.6 skipped without `UMBFY_CI_EDITOR_EMAIL` / `UMBFY_CI_EDITOR_PASSWORD` (covered by M3.10.5 suite on this host).
-2. Real OpenAI content-quality evaluation remains owner-authorized and is **not** claimed as passed.
-3. Known CI baseline failures (Starter Kit CRLF asserts; Infrastructure SQLite backup file lock) remain outside Content Studio — see `CI-BASELINE-M3.10.6.md`.
-4. Independent security re-review (post Knowledge fix): **Clear** — no Medium+ on M3.10.6 priority surfaces.
-5. Discovery proposal list culture quiet-filter closed after residual audit (`ListProposalsAsync` + Fact).
-6. GitHub `starter-kit-cms-validation` on this branch still fails on Windows CRLF string asserts (environmental baseline; unrelated to Content Studio) — see `CI-BASELINE-M3.10.6.md`.
+1. Real OpenAI content-quality evaluation remains owner-authorized and is **not** claimed as passed.
+2. Known CI baseline failures (Starter Kit CRLF asserts; Infrastructure SQLite backup file lock) remain outside Content Studio — see `CI-BASELINE-M3.10.6.md`.
+3. Full customer-site NuGet install boot on a fresh Umbraco 17/18 template is not claimed beyond package restore + Validate-Package + source-host boots above.
 
 ## Independent reviews
 
-- Security re-review: https://cursor.com/agents/bc-2a7c79d1-b0a2-5996-a0f3-78385c9feee8 — **Clear** (Knowledge Medium accepted fixed; no new Medium+).
-- QA re-review: https://cursor.com/agents/bc-668632ef-5bfc-56d2-9089-53be81cb30eb — **PASS WITH RISKS** (Playwright 9/1 skip + M3.10.5 15/15; keep draft; editor-creds skip + real OpenAI unverified).
+- Security re-review (prior): Clear on M3.10.6 priority surfaces after Knowledge fix.
+- QA: re-run requested after this acceptance pass (Playwright 11/11; U17 747 on HEAD).
