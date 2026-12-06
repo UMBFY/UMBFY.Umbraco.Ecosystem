@@ -19,8 +19,12 @@ import {
 import { DestinationRequestGate, studioScopeKey } from "./studio-destination.shared.js";
 import "../content-studio-ai-providers.element.js";
 import "../content-studio-mappings-settings.element.js";
-
-type SettingsTab = "ai" | "mappings" | "security" | "diagnostics";
+import "./content-studio-data-protection-readiness.element.js";
+import {
+  fetchAiKeyRingHealth,
+  type AiKeyRingHealth,
+} from "../../api/content-studio-ai-connections.api.js";
+import { parseSettingsTabFromSearch, type SettingsTab } from "./settings-tabs.js";
 
 /**
  * Studio Settings destination: AI connections, mappings, consent guidance, and light diagnostics.
@@ -41,6 +45,12 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
 
   @state()
   private _diagnosticsError?: ContentStudioRequestErrorKind;
+
+  @state()
+  private _keyRing?: AiKeyRingHealth;
+
+  @state()
+  private _securityLoading = false;
 
   #studio?: ContentStudioStudioContext;
   #loadKey = "";
@@ -64,6 +74,14 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
         }
       });
     });
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    const fromQuery = parseSettingsTabFromSearch(globalThis.location?.search ?? "");
+    if (fromQuery) {
+      this.#selectTab(fromQuery, { syncUrl: false });
+    }
   }
 
   override disconnectedCallback(): void {
@@ -105,10 +123,43 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
     }
   }
 
-  #selectTab(tab: SettingsTab): void {
+  #selectTab(tab: SettingsTab, options?: { syncUrl?: boolean }): void {
     this._tab = tab;
+    if (options?.syncUrl !== false) {
+      this.#syncTabQuery(tab);
+    }
     if (tab === "diagnostics" && !this._overview && !this._diagnosticsLoading) {
       void this.#loadDiagnostics();
+    }
+    if (tab === "security" && !this._keyRing && !this._securityLoading) {
+      void this.#loadSecurity();
+    }
+  }
+
+  #syncTabQuery(tab: SettingsTab): void {
+    try {
+      const url = new URL(globalThis.location.href);
+      if (url.searchParams.get("tab") === tab) return;
+      url.searchParams.set("tab", tab);
+      globalThis.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      /* non-browser / opaque location */
+    }
+  }
+
+  async #loadSecurity(): Promise<void> {
+    const studio = this.#studio;
+    const req = this.#gate.begin(studio?.createScopeSignal());
+    this._securityLoading = true;
+    try {
+      const health = await fetchAiKeyRingHealth(() => this.#authConfig(), req.signal);
+      if (!req.isCurrent()) return;
+      this._keyRing = health;
+    } catch {
+      if (!req.isCurrent()) return;
+      this._keyRing = undefined;
+    } finally {
+      if (req.isCurrent()) this._securityLoading = false;
     }
   }
 
@@ -156,13 +207,20 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
   }
 
   #renderSecurity() {
+    if (this._securityLoading && !this._keyRing) {
+      return html`<uui-loader></uui-loader>`;
+    }
     return html`
-      <uui-box headline=${this.localize.term("contentStudio_settingsSecuritySection")}>
-        <p>${this.localize.term("contentStudio_settingsSecurityHelp")}</p>
-        <uui-button look="secondary" @click=${() => this.#selectTab("ai")}
-          >${this.localize.term("contentStudio_settingsAiSection")}</uui-button
-        >
-      </uui-box>
+      <div class="security">
+        <umbfy-content-studio-data-protection-readiness
+          .health=${this._keyRing}></umbfy-content-studio-data-protection-readiness>
+        <uui-box headline=${this.localize.term("contentStudio_settingsSecuritySection")}>
+          <p>${this.localize.term("contentStudio_settingsSecurityHelp")}</p>
+          <uui-button look="secondary" @click=${() => this.#selectTab("ai")}
+            >${this.localize.term("contentStudio_settingsAiSection")}</uui-button
+          >
+        </uui-box>
+      </div>
     `;
   }
 
@@ -243,6 +301,11 @@ export class ContentStudioSettingsWorkspaceElement extends UmbLitElement {
 
       .tabs {
         margin-bottom: var(--uui-size-space-2);
+      }
+
+      .security {
+        display: grid;
+        gap: var(--uui-size-space-5);
       }
 
       .diagnostics {

@@ -26,8 +26,15 @@ import {
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
 } from "../api/content-studio-http.js";
+import {
+  CONTENT_STUDIO_STUDIO_CONTEXT,
+  type ContentStudioStudioContext,
+  type StudioSnapshot,
+} from "../context/content-studio-studio.context.js";
 import { CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL } from "../modals/ai-connection-form.modal.token.js";
 import { CONTENT_STUDIO_AI_CONSENT_MODAL } from "../modals/ai-consent.modal.token.js";
+import { INSTALLATION_WIDE_SCOPE } from "./studio/ai-connection-wizard.js";
+import "./studio/content-studio-data-protection-readiness.element.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -36,7 +43,7 @@ const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
 };
 
 /**
- * Settings dashboard: installed AI providers plus secure connection, credential and consent management.
+ * Settings › AI Connections: installed providers, connections, consent and Data Protection readiness.
  */
 @customElement("umbfy-content-studio-ai-providers")
 export class ContentStudioAiProvidersElement extends UmbLitElement {
@@ -50,6 +57,21 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
   @state() private _message?: string;
   @state() private _testResult?: AiConnectionTestResult;
   @state() private _models?: AiModelDiscoveryResult;
+  @state() private _lastVerified: Record<string, string> = {};
+  @state() private _snapshot?: StudioSnapshot;
+
+  #studio?: ContentStudioStudioContext;
+
+  constructor() {
+    super();
+    this.consumeContext(CONTENT_STUDIO_STUDIO_CONTEXT, (ctx) => {
+      if (!ctx) return;
+      this.#studio = ctx;
+      this.observe(ctx.snapshot, (snapshot) => {
+        this._snapshot = snapshot;
+      });
+    });
+  }
 
   override connectedCallback() {
     super.connectedCallback();
@@ -94,6 +116,15 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     return this._consents.find((c) => c.connectionId === connectionId && c.active);
   }
 
+  #scopeLabel(siteScopeKey: string): string {
+    const key = (siteScopeKey ?? "").trim().toLowerCase();
+    if (!key || key === INSTALLATION_WIDE_SCOPE) {
+      return this.localize.term("contentStudio_aiWizardScopeInstallation");
+    }
+    const website = this._snapshot?.websites.find((w) => w.key.toLowerCase() === key);
+    return website?.name || siteScopeKey;
+  }
+
   async #confirm(headline: string, content: string, confirmLabel: string, color: "danger" | "warning" = "danger") {
     try {
       await umbOpenModal(this, UMB_CONFIRM_MODAL, {
@@ -105,19 +136,34 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     }
   }
 
+  #modalData(mode: "create" | "edit", connection?: AiConnectionView) {
+    return {
+      mode,
+      providers: this._providers?.providers ?? [],
+      connection,
+      keyRingAllowed: this._keyRing?.credentialOperationsAllowed === true,
+      websites: (this._snapshot?.websites ?? []).map((w) => ({ key: w.key, name: w.name })),
+      selectedSiteRootKey: this._snapshot?.selectedSiteRootKey,
+      generation: this.#studio?.getGeneration() ?? 0,
+      getLiveStudioScope: () => ({
+        selectedSiteRootKey:
+          this.#studio?.getSnapshot()?.selectedSiteRootKey ?? this._snapshot?.selectedSiteRootKey,
+        generation: this.#studio?.getGeneration() ?? 0,
+      }),
+      allowInstallationWide: true,
+    };
+  }
+
   async #addConnection() {
     if (!this._providers?.providers.length) return;
     try {
       const result = await umbOpenModal(this, CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL, {
-        data: {
-          mode: "create",
-          providers: this._providers.providers,
-          keyRingAllowed: this._keyRing?.credentialOperationsAllowed === true,
-        },
+        data: this.#modalData("create"),
       });
       if (result?.saved) {
         this._message = this.localize.term("contentStudio_aiConnectionSaved");
         await this.#load();
+        await this.#studio?.refresh();
       }
     } catch {
       /* cancelled */
@@ -128,16 +174,12 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     if (!this._providers?.providers.length) return;
     try {
       const result = await umbOpenModal(this, CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL, {
-        data: {
-          mode: "edit",
-          providers: this._providers.providers,
-          connection,
-          keyRingAllowed: this._keyRing?.credentialOperationsAllowed === true,
-        },
+        data: this.#modalData("edit", connection),
       });
       if (result?.saved) {
         this._message = this.localize.term("contentStudio_aiConnectionSaved");
         await this.#load();
+        await this.#studio?.refresh();
       }
     } catch {
       /* cancelled */
@@ -152,6 +194,7 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       if (result?.saved) {
         this._message = this.localize.term("contentStudio_aiConsentSaved");
         await this.#load();
+        await this.#studio?.refresh();
       }
     } catch {
       /* cancelled */
@@ -180,6 +223,7 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
         ? this.localize.term("contentStudio_aiConnectionEnabled")
         : this.localize.term("contentStudio_aiConnectionDisabled");
       await this.#load();
+      await this.#studio?.refresh();
     } catch (e) {
       this._error = requestErrorKind(e);
     } finally {
@@ -199,6 +243,7 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       await deleteAiConnection(() => this.#authConfig(), connection.id, connection.revision);
       this._message = this.localize.term("contentStudio_aiConnectionDeleted");
       await this.#load();
+      await this.#studio?.refresh();
     } catch (e) {
       this._error = requestErrorKind(e);
     } finally {
@@ -218,6 +263,7 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       await deleteAiCredential(() => this.#authConfig(), connection.id, connection.revision);
       this._message = this.localize.term("contentStudio_aiCredentialDeleted");
       await this.#load();
+      await this.#studio?.refresh();
     } catch (e) {
       this._error = requestErrorKind(e);
     } finally {
@@ -231,6 +277,9 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     this._models = undefined;
     try {
       this._testResult = await testAiConnection(() => this.#authConfig(), connection.id);
+      if (this._testResult.testedUtc) {
+        this._lastVerified = { ...this._lastVerified, [connection.id]: this._testResult.testedUtc };
+      }
       this._message = this._testResult.healthy
         ? this.localize.term("contentStudio_aiConnectionTestOk")
         : this.localize.term("contentStudio_aiConnectionTestFailed");
@@ -259,29 +308,34 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
 
   override render() {
     return html`
-      <uui-box headline=${this.localize.term("contentStudio_aiProvidersTitle")}>
-        <p class="meta">${this.localize.term("contentStudio_aiProvidersIntro")}</p>
-        ${this._loading
-          ? html`<p role="status">${this.localize.term("contentStudio_statusLoading")}</p>`
+      <div class="page" data-testid="cs-ai-connections-dashboard">
+        <uui-box headline=${this.localize.term("contentStudio_aiConnectionsDashboardTitle")}>
+          <p class="meta">${this.localize.term("contentStudio_aiConnectionsDashboardIntro")}</p>
+          ${this._loading
+            ? html`<p role="status">${this.localize.term("contentStudio_statusLoading")}</p>`
+            : nothing}
+          ${this._error
+            ? html`<p class="error" role="alert">${this.localize.term(ERROR_TERMS[this._error])}</p>
+                <uui-button look="secondary" @click=${() => void this.#load()}
+                  >${this.localize.term("contentStudio_statusRetry")}</uui-button
+                >`
+            : nothing}
+          ${this._message ? html`<p class="ok" role="status">${this._message}</p>` : nothing}
+          ${!this._loading && !this._error && this._providers ? this.#renderBody() : nothing}
+        </uui-box>
+        ${this._keyRing
+          ? html`<umbfy-content-studio-data-protection-readiness
+              .health=${this._keyRing}></umbfy-content-studio-data-protection-readiness>`
           : nothing}
-        ${this._error
-          ? html`<p class="error" role="alert">${this.localize.term(ERROR_TERMS[this._error])}</p>
-              <uui-button look="secondary" @click=${() => void this.#load()}
-                >${this.localize.term("contentStudio_statusRetry")}</uui-button
-              >`
-          : nothing}
-        ${this._message ? html`<p class="ok" role="status">${this._message}</p>` : nothing}
-        ${!this._loading && !this._error && this._providers ? this.#renderBody() : nothing}
-      </uui-box>
+      </div>
     `;
   }
 
   #renderBody() {
     const data = this._providers!;
     return html`
-      ${this.#renderKeyRing()}
       ${data.providers.length === 0
-        ? html`<div class="empty" role="status">
+        ? html`<div class="empty" role="status" data-testid="cs-ai-providers-empty">
             <p>${this.localize.term("contentStudio_aiProvidersEmpty")}</p>
             <p class="meta">${data.installHint ?? this.localize.term("contentStudio_aiProvidersInstallHint")}</p>
           </div>`
@@ -290,10 +344,14 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
               <h3>${this.localize.term("contentStudio_aiProvidersInstalled")}</h3>
               <ul class="list">
                 ${data.providers.map(
-                  (p) => html`<li>
+                  (p) => html`<li data-testid="cs-ai-provider-row">
                     <strong>${p.displayName}</strong>
-                    <span class="meta">${p.providerId} · contract ${p.contractVersion}</span>
-                    <p>${p.description}</p>
+                    <span class="meta">${p.description}</span>
+                    ${(p.accountAuthorizationOptions ?? []).map(
+                      (opt) => html`<p class="meta">
+                        ${opt.displayName}: <em>${opt.statusLabel}</em> — ${opt.explanation}
+                      </p>`,
+                    )}
                   </li>`,
                 )}
               </ul>
@@ -302,7 +360,10 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
             <section>
               <div class="row">
                 <h3>${this.localize.term("contentStudio_aiConnectionsTitle")}</h3>
-                <uui-button look="primary" @click=${() => void this.#addConnection()}
+                <uui-button
+                  look="primary"
+                  data-testid="cs-ai-connection-add"
+                  @click=${() => void this.#addConnection()}
                   >${this.localize.term("contentStudio_aiConnectionAdd")}</uui-button
                 >
               </div>
@@ -331,47 +392,62 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     `;
   }
 
-  #renderKeyRing() {
-    if (!this._keyRing) return nothing;
-    const allowed = this._keyRing.credentialOperationsAllowed;
-    return html`<p class=${allowed ? "ok" : "warn"} role="status">
-      ${allowed
-        ? this.localize.term("contentStudio_aiKeyRingHealthy")
-        : this.localize.term("contentStudio_aiKeyRingBlocked")}
-      <span class="meta">${this._keyRing.message}</span>
-    </p>`;
-  }
-
   #renderConnection(connection: AiConnectionView, data: ContentStudioAiProvidersResponse) {
     const provider = data.providers.find((p) => p.providerId === connection.providerId);
     const consent = this.#activeConsent(connection.id);
     const busy = this._busyId === connection.id;
-    return html`<li>
-      <div class="row">
-        <div>
+    const verifiedAt = this._lastVerified[connection.id];
+    return html`<li
+      class="connection-card"
+      data-testid="cs-ai-connection-row"
+      data-connection-id=${connection.id}
+      data-connection-name=${connection.displayName}
+      data-connection-enabled=${connection.enabled ? "true" : "false"}>
+      <div class="connection-head">
+        <div class="connection-title">
           <strong>${connection.displayName}</strong>
-          <span class="meta"
-            >${connection.providerDisplayName ?? connection.providerId} · ${connection.status} ·
-            ${connection.credentialState}</span
+          <span class="meta">${connection.providerDisplayName ?? connection.providerId}</span>
+        </div>
+        <div class="chips" aria-label=${connection.displayName}>
+          <span class="chip ${connection.enabled ? "chip-on" : "chip-off"}"
+            >${connection.enabled
+              ? this.localize.term("contentStudio_aiConnectionEnable")
+              : this.localize.term("contentStudio_aiConnectionDisable")}</span
           >
-          <p class="meta">
-            ${connection.endpointHost || connection.endpointBaseUrl}
-            ${connection.modelId ? ` · ${connection.modelId}` : ""}
-            ${!connection.providerInstalled
-              ? ` · ${this.localize.term("contentStudio_aiConnectionProviderMissing")}`
-              : ""}
-            ${consent
-              ? ` · ${this.localize.term("contentStudio_aiConsentActive")}`
-              : ` · ${this.localize.term("contentStudio_aiConsentMissing")}`}
-          </p>
-          ${connection.statusReason ? html`<p class="warn">${connection.statusReason}</p>` : nothing}
+          <span class="chip">${connection.status}</span>
+          <span class="chip">${connection.credentialState}</span>
+          <span class="chip ${consent ? "chip-on" : ""}"
+            >${consent
+              ? this.localize.term("contentStudio_aiConsentActive")
+              : this.localize.term("contentStudio_aiConsentMissing")}</span
+          >
+          ${connection.oauthStatus ? html`<span class="chip">OAuth ${connection.oauthStatus}</span>` : nothing}
+          ${!connection.providerInstalled
+            ? html`<span class="chip chip-warn">${this.localize.term("contentStudio_aiConnectionProviderMissing")}</span>`
+            : nothing}
         </div>
       </div>
+      <p class="meta details">
+        ${this.localize.term("contentStudio_aiConnectionModel")}: ${connection.modelId || "—"}
+        · ${this.localize.term("contentStudio_aiWizardWebsiteScope")}: ${this.#scopeLabel(connection.siteScopeKey)}
+        ${verifiedAt ? ` · ${this.localize.term("contentStudio_aiConnectionLastVerified", verifiedAt)}` : ""}
+      </p>
+      ${connection.statusReason ? html`<p class="status-warn">${connection.statusReason}</p>` : nothing}
       <div class="actions">
-        <uui-button look="secondary" .disabled=${busy} @click=${() => void this.#editConnection(connection)}
+        <uui-button
+          look="secondary"
+          data-testid="cs-ai-connection-edit"
+          data-connection-id=${connection.id}
+          .disabled=${busy}
+          @click=${() => void this.#editConnection(connection)}
           >${this.localize.term("contentStudio_aiConnectionEdit")}</uui-button
         >
-        <uui-button look="secondary" .disabled=${busy} @click=${() => void this.#toggleEnabled(connection)}
+        <uui-button
+          look="secondary"
+          data-testid="cs-ai-connection-toggle-enabled"
+          data-connection-id=${connection.id}
+          .disabled=${busy}
+          @click=${() => void this.#toggleEnabled(connection)}
           >${connection.enabled
             ? this.localize.term("contentStudio_aiConnectionDisable")
             : this.localize.term("contentStudio_aiConnectionEnable")}</uui-button
@@ -404,11 +480,15 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
   static override styles = css`
     :host {
       display: block;
-      padding: var(--uui-size-layout-1);
+    }
+    .page {
+      display: grid;
+      gap: var(--uui-size-layout-1);
     }
     .meta {
       color: var(--uui-color-text-alt);
-      font-size: var(--uui-font-size-small);
+      font-size: var(--uui-type-small-size, var(--uui-font-size-small));
+      margin: 0;
     }
     .empty {
       padding: var(--uui-size-space-5) 0;
@@ -420,9 +500,55 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       display: grid;
       gap: var(--uui-size-space-4);
     }
-    .list li {
+    .list > li:not(.connection-card) {
       border-top: 1px solid var(--uui-color-divider);
       padding-top: var(--uui-size-space-3);
+    }
+    .connection-card {
+      display: grid;
+      gap: var(--uui-size-space-3);
+      padding: var(--uui-size-space-4);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      background: var(--uui-color-surface);
+    }
+    .connection-head {
+      display: grid;
+      gap: var(--uui-size-space-2);
+    }
+    .connection-title {
+      display: grid;
+      gap: var(--uui-size-space-1);
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--uui-size-space-2);
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 var(--uui-size-space-2);
+      border: 1px solid var(--uui-color-border);
+      border-radius: var(--uui-border-radius);
+      font-size: var(--uui-type-small-size, var(--uui-font-size-small));
+      color: var(--uui-color-text-alt);
+      background: var(--uui-color-surface-alt, transparent);
+      line-height: 1.6;
+    }
+    .chip-on {
+      color: var(--uui-color-positive);
+      border-color: var(--uui-color-positive);
+    }
+    .chip-off {
+      color: var(--uui-color-text-alt);
+    }
+    .chip-warn {
+      color: var(--uui-color-warning-standalone, var(--uui-color-warning));
+      border-color: var(--uui-color-warning-standalone, var(--uui-color-warning));
+    }
+    .details {
+      line-height: 1.45;
     }
     .row {
       display: flex;
@@ -434,15 +560,22 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       display: flex;
       flex-wrap: wrap;
       gap: var(--uui-size-space-2);
-      margin-top: var(--uui-size-space-2);
+      padding-top: var(--uui-size-space-2);
+      border-top: 1px solid var(--uui-color-divider);
     }
     .models {
       list-style: none;
       padding: 0;
     }
     .error,
-    .warn {
+    .warn,
+    .status-warn {
       color: var(--uui-color-danger);
+      margin: 0;
+    }
+    .status-warn {
+      color: var(--uui-color-warning-standalone, var(--uui-color-warning));
+      font-size: var(--uui-type-small-size, var(--uui-font-size-small));
     }
     .ok {
       color: var(--uui-color-positive);

@@ -10,11 +10,20 @@ import {
 export type { ContentStudioAuthConfig, ContentStudioRequestErrorKind as ContentStudioAiProvidersErrorKind };
 export { ContentStudioRequestError, requestErrorKind as aiProvidersErrorKind };
 
+export interface ContentStudioAiAccountAuthorizationOption {
+  mode: string;
+  displayName: string;
+  operational: boolean;
+  statusLabel: string;
+  explanation: string;
+}
+
 export interface ContentStudioAiProviderDto {
   providerId: string;
   displayName: string;
   description: string;
   contractVersion: string;
+  /** Operational connection modes only (API key / bearer / trusted local). */
   authenticationModes: string[];
   capabilities: {
     textGeneration: boolean;
@@ -27,6 +36,7 @@ export interface ContentStudioAiProviderDto {
     imageGeneration: boolean;
     visionAnalysis: boolean;
     cancellation: boolean;
+    oauthAuthorizationCodePkce?: boolean;
   };
   configurationFields: Array<{
     fieldId: string;
@@ -36,12 +46,16 @@ export interface ContentStudioAiProviderDto {
     helpText?: string | null;
     placeholder?: string | null;
   }>;
+  /** Dual-auth account options (may be informational/disabled until product policy enables them). */
+  accountAuthorizationOptions?: ContentStudioAiAccountAuthorizationOption[];
 }
 
 export interface ContentStudioAiProvidersResponse {
   providers: ContentStudioAiProviderDto[];
   rejected: Array<{ providerId?: string | null; reason: string }>;
   installHint?: string | null;
+  oauthFoundationEnabled?: boolean;
+  advertiseOAuthInSettings?: boolean;
 }
 
 export async function fetchAiProviders(

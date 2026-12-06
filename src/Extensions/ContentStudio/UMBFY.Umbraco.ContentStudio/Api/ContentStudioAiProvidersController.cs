@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Authorization;
@@ -19,10 +20,14 @@ namespace UMBFY.Umbraco.ContentStudio.Api;
 public sealed class ContentStudioAiProvidersController : ManagementApiControllerBase
 {
     private readonly IContentStudioAiProviderRegistry _registry;
+    private readonly IOptionsMonitor<ContentStudioAiOptions> _options;
 
-    public ContentStudioAiProvidersController(IContentStudioAiProviderRegistry registry)
+    public ContentStudioAiProvidersController(
+        IContentStudioAiProviderRegistry registry,
+        IOptionsMonitor<ContentStudioAiOptions> options)
     {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _options = options ?? throw new ArgumentNullException(nameof(options));
     }
 
     [HttpGet]
@@ -32,24 +37,41 @@ public sealed class ContentStudioAiProvidersController : ManagementApiController
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public IActionResult Get()
     {
+        ContentStudioAiOptions options = _options.CurrentValue;
         IReadOnlyList<AiProviderDescriptor> available = _registry.GetAvailableProviders();
         IReadOnlyList<ContentStudioAiProviderRejection> rejected = _registry.GetRejectedProviders();
 
         return Ok(new ContentStudioAiProvidersResponse(
-            Providers: available.Select(ContentStudioAiProviderDto.From).ToArray(),
+            Providers: available.Select(d => ContentStudioAiProviderDto.From(d, options)).ToArray(),
             Rejected: rejected.Select(r => new ContentStudioAiProviderRejectionDto(r.ProviderId, r.Reason)).ToArray(),
             InstallHint: available.Count == 0
                 ? "Install a Content Studio AI provider NuGet package (for example UMBFY.Umbraco.ContentStudio.AI.OpenAI) and restart the site."
-                : null));
+                : null,
+            OAuthFoundationEnabled: options.OAuthFoundationEnabled,
+            AdvertiseOAuthInSettings: options.AdvertiseOAuthInSettings));
     }
 }
 
 public sealed record ContentStudioAiProvidersResponse(
     IReadOnlyList<ContentStudioAiProviderDto> Providers,
     IReadOnlyList<ContentStudioAiProviderRejectionDto> Rejected,
-    string? InstallHint);
+    string? InstallHint,
+    bool OAuthFoundationEnabled = false,
+    bool AdvertiseOAuthInSettings = false);
 
 public sealed record ContentStudioAiProviderRejectionDto(string? ProviderId, string Reason);
+
+/// <summary>
+/// Account-authorization (OAuth/OIDC) option declared by a provider. Operational only when
+/// <see cref="AiAccountAuthorizationOperationalGate"/> is satisfied; otherwise Settings shows a disabled
+/// informational surface (never fake login). Foundation/advertise flags alone are insufficient.
+/// </summary>
+public sealed record ContentStudioAiAccountAuthorizationOptionDto(
+    string Mode,
+    string DisplayName,
+    bool Operational,
+    string StatusLabel,
+    string Explanation);
 
 public sealed record ContentStudioAiProviderDto(
     string ProviderId,
@@ -58,38 +80,63 @@ public sealed record ContentStudioAiProviderDto(
     string ContractVersion,
     IReadOnlyList<string> AuthenticationModes,
     ContentStudioAiCapabilitiesDto Capabilities,
-    IReadOnlyList<ContentStudioAiConfigurationFieldDto> ConfigurationFields)
+    IReadOnlyList<ContentStudioAiConfigurationFieldDto> ConfigurationFields,
+    IReadOnlyList<ContentStudioAiAccountAuthorizationOptionDto> AccountAuthorizationOptions)
 {
-    public static ContentStudioAiProviderDto From(AiProviderDescriptor d) => new(
-        d.ProviderId,
-        d.DisplayName,
-        d.Description,
-        d.ContractVersion,
-        // Never advertise unimplemented OAuth/enterprise modes in Settings (M3.2.2 gate).
-        d.AuthenticationModes
+    public static ContentStudioAiProviderDto From(AiProviderDescriptor d) =>
+        From(d, new ContentStudioAiOptions());
+
+    public static ContentStudioAiProviderDto From(AiProviderDescriptor d, ContentStudioAiOptions options)
+    {
+        // Operational connection modes only — never advertise unimplemented OAuth as selectable API-key config.
+        string[] operationalModes = d.AuthenticationModes
             .Where(AiImplementedAuthenticationModes.IsImplementedForConnectionConfiguration)
             .Select(m => m.ToString())
-            .ToArray(),
-        new ContentStudioAiCapabilitiesDto(
-            d.Capabilities.TextGeneration,
-            d.Capabilities.StructuredOutput,
-            d.Capabilities.StructuredOutputMode.ToString(),
-            d.Capabilities.ModelListing,
-            d.Capabilities.ConnectionTesting,
-            d.Capabilities.UsageReporting,
-            d.Capabilities.CostEstimation,
-            d.Capabilities.ImageGeneration,
-            d.Capabilities.VisionAnalysis,
-            d.Capabilities.Cancellation),
-        d.ConfigurationFields.Select(f => new ContentStudioAiConfigurationFieldDto(
-            f.FieldId,
-            f.Label,
-            f.Kind.ToString(),
-            f.Required,
-            f.HelpText,
-            f.Placeholder,
-            f.Options?.Select(o => new ContentStudioAiConfigurationOptionDto(o.Value, o.Label)).ToArray()
-                ?? Array.Empty<ContentStudioAiConfigurationOptionDto>())).ToArray());
+            .ToArray();
+
+        List<ContentStudioAiAccountAuthorizationOptionDto> accountOptions = [];
+        if (AiAccountAuthorizationOperationalGate.ProviderDeclaresOAuth(d))
+        {
+            bool oauthOperational = AiAccountAuthorizationOperationalGate.IsOperationalInSettings(d, options);
+            accountOptions.Add(new ContentStudioAiAccountAuthorizationOptionDto(
+                Mode: nameof(AiAuthenticationMode.OAuthAuthorizationCodePkce),
+                DisplayName: "Sign in with ChatGPT",
+                Operational: oauthOperational,
+                StatusLabel: oauthOperational ? "Available" : "Requires official authorization",
+                Explanation: oauthOperational
+                    ? "Connect with an officially authorised account. Identity authorization is distinct from plan inference authorization; scopes are validated before inference."
+                    : "Official account authorization requires verified commercial integration, an implemented authorization adapter, and inference permissions. Foundation or advertise flags alone never enable Sign in with ChatGPT. ChatGPT Plus or Pro does not automatically include OpenAI API usage. Use a customer-owned API key connection independently."));
+        }
+
+        return new(
+            d.ProviderId,
+            d.DisplayName,
+            d.Description,
+            d.ContractVersion,
+            operationalModes,
+            new ContentStudioAiCapabilitiesDto(
+                d.Capabilities.TextGeneration,
+                d.Capabilities.StructuredOutput,
+                d.Capabilities.StructuredOutputMode.ToString(),
+                d.Capabilities.ModelListing,
+                d.Capabilities.ConnectionTesting,
+                d.Capabilities.UsageReporting,
+                d.Capabilities.CostEstimation,
+                d.Capabilities.ImageGeneration,
+                d.Capabilities.VisionAnalysis,
+                d.Capabilities.Cancellation,
+                d.Capabilities.OAuthAuthorizationCodePkce),
+            d.ConfigurationFields.Select(f => new ContentStudioAiConfigurationFieldDto(
+                f.FieldId,
+                f.Label,
+                f.Kind.ToString(),
+                f.Required,
+                f.HelpText,
+                f.Placeholder,
+                f.Options?.Select(o => new ContentStudioAiConfigurationOptionDto(o.Value, o.Label)).ToArray()
+                    ?? Array.Empty<ContentStudioAiConfigurationOptionDto>())).ToArray(),
+            accountOptions);
+    }
 }
 
 public sealed record ContentStudioAiCapabilitiesDto(
@@ -102,7 +149,8 @@ public sealed record ContentStudioAiCapabilitiesDto(
     bool CostEstimation,
     bool ImageGeneration,
     bool VisionAnalysis,
-    bool Cancellation);
+    bool Cancellation,
+    bool OAuthAuthorizationCodePkce = false);
 
 public sealed record ContentStudioAiConfigurationFieldDto(
     string FieldId,

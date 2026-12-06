@@ -86,11 +86,26 @@ public sealed class PilotFakeAiProvider :
                 Cancellation: true),
             []);
 
+    /// <summary>
+    /// Endpoint path/query marker that forces an unhealthy verification result for signed-in E2E
+    /// (no outbound call). Use only on disposable pilot hosts.
+    /// </summary>
+    public const string FailVerifyMarker = "fail-verify";
+
     public Task<AiProviderHealthResult> TestConnectionAsync(
         AiResolvedConnection connection,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (!string.IsNullOrWhiteSpace(connection.Endpoint)
+            && connection.Endpoint.Contains(FailVerifyMarker, StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.FromResult(new AiProviderHealthResult(
+                false,
+                "Pilot forced verification failure (no outbound call).",
+                AiProviderErrorKind.Authentication));
+        }
+
         return Task.FromResult(new AiProviderHealthResult(
             true,
             "Pilot fake AI is ready (no outbound call)."));

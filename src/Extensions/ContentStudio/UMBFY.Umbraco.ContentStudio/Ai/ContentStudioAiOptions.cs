@@ -50,6 +50,12 @@ public sealed class ContentStudioAiOptions
     /// <summary>When false, Settings DTOs must not list OAuth modes (default).</summary>
     public bool AdvertiseOAuthInSettings { get; set; }
 
+    /// <summary>
+    /// Product gate: official commercial account-authorization integration is implemented and approved for Settings.
+    /// Foundation/advertise flags alone never make Sign in with ChatGPT operational.
+    /// </summary>
+    public bool OfficialAccountAuthorizationApproved { get; set; }
+
     /// <summary>Permits <c>http://127.0.0.1</c> redirect URIs for integration tests.</summary>
     public bool AllowLoopbackOAuthRedirects { get; set; }
 

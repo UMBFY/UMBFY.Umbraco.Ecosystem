@@ -24,7 +24,9 @@ public sealed class OpenAiProviderTests
         Assert.Equal(OpenAiProviderConstants.ProviderId, descriptor.ProviderId);
         Assert.Contains(AiAuthenticationMode.ApiKeyHeader, descriptor.AuthenticationModes);
         Assert.Contains(AiAuthenticationMode.BearerToken, descriptor.AuthenticationModes);
-        Assert.DoesNotContain(AiAuthenticationMode.OAuthAuthorizationCodePkce, descriptor.AuthenticationModes);
+        // Dual-auth discovery: OAuth is declared on the descriptor; Settings DTO keeps it non-operational until policy.
+        Assert.Contains(AiAuthenticationMode.OAuthAuthorizationCodePkce, descriptor.AuthenticationModes);
+        Assert.True(descriptor.Capabilities.OAuthAuthorizationCodePkce);
         Assert.True(descriptor.Capabilities.TextGeneration);
         Assert.True(descriptor.Capabilities.StructuredOutput);
         Assert.Equal(AiStructuredOutputMode.NativeJsonSchema, descriptor.Capabilities.StructuredOutputMode);

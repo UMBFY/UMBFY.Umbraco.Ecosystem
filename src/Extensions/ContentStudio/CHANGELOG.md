@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### 0.3.24
+
+- **M3.10.4 Simplified AI connections & security setup:** Studio Settings AI Connections dashboard with
+  provider discovery, connection readiness, website scope, verification timestamps and permission-aware actions.
+  Native multi-step connection wizard (provider → credentials → verify/models → scope → consent → review). OpenAI
+  uses the official endpoint with a single masked API key (org/project under advanced). Dual authentication:
+  customer-owned API keys operational; Sign in with ChatGPT remains informational until official commercial
+  approval **and** an implemented OAuth adapter (foundation/advertise flags alone never enable account login).
+  Connections are created disabled and enabled only after successful verification and Finish. Live Studio
+  selection guards reject stale async wizard mutations while connection website scope stays independently
+  editable.   Create ownership is claimed immediately; cancel/stale cleanup deletes pending connections
+  (credentials included) without duplicate requests. Finish enablement cannot race with cancel — late enables
+  reconcile by revision; cancelled creates are cleaned up and existing connections are never deleted.
+  Security-sensitive edits of enabled connections disable first and never claim credential rollback.
+  Intentionally disabled connections stay disabled unless enablement is explicit. Consent invalidates on
+  scope/destination/auth/category/policy changes (category edits clear acknowledgement). Data Protection
+  readiness explains attestation vs canary and never toggles `DurableKeyRingAttested` from the UI. Reuses
+  existing credential storage, consent, preflight and OAuth foundation.
+- Package **0.3.24**; schema remains **13**.
+
 ### 0.3.23
 
 - **M3.10.3 Guided onboarding:** Deterministic Studio readiness evaluation (Ready / Incomplete / Optional /

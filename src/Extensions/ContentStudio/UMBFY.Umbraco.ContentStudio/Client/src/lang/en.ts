@@ -108,7 +108,8 @@ export default {
       "Reuse the existing AI Connections screens. Content Studio shows installed providers, website-scoped connection readiness, credential and Data Protection guidance. Credentials are never displayed.",
     onboardingKeyRingBlocked:
       "Credential operations are blocked until Data Protection key-ring readiness is confirmed by operations. Content Studio never auto-attests readiness.",
-    onboardingAiNoChatgpt: "Operational ChatGPT login is not part of this setup. Connection wizard redesign ships later.",
+    onboardingAiNoChatgpt:
+      "Sign in with ChatGPT remains unavailable until official authorization is approved. Use a customer-owned API key connection from Settings › AI.",
     onboardingOpenSettingsAi: "Open AI Connections",
     onboardingKnowledgeBody:
       "Register authorized website content or manual knowledge, then run deterministic extraction. Extraction stays separate from external AI processing.",
@@ -468,6 +469,9 @@ export default {
     aiProvidersRejected: "%0% registered provider(s) were skipped because they failed validation.",
     aiProvidersInstalled: "Installed providers",
     aiProvidersNoCredentials: "Credential storage and connection testing are not available in this release.",
+    aiConnectionsDashboardTitle: "AI connections",
+    aiConnectionsDashboardIntro:
+      "Discover installed providers, configure customer-owned credentials, verify access, choose models, set website scope and record transmission consent. Secrets are never displayed after save.",
     aiConnectionsTitle: "Connections",
     aiConnectionsEmpty: "No connections are configured yet. Add a connection for an installed provider.",
     aiConnectionsForbidden:
@@ -483,21 +487,22 @@ export default {
     aiConnectionEnable: "Enable",
     aiConnectionDisable: "Disable",
     aiConnectionDelete: "Delete",
-    aiConnectionTest: "Test connection",
-    aiConnectionTestOk: "Connection test succeeded.",
-    aiConnectionTestFailed: "Connection test failed.",
+    aiConnectionTest: "Verify credentials",
+    aiConnectionTestOk: "Credential verification succeeded.",
+    aiConnectionTestFailed: "Credential verification failed.",
     aiConnectionModels: "Discover models",
     aiConnectionModelsFound: "Found %0% model(s).",
+    aiConnectionLastVerified: "Last verified %0%",
     aiConnectionProvider: "Provider",
-    aiConnectionName: "Display name",
+    aiConnectionName: "Connection name",
     aiConnectionEndpoint: "Endpoint base URL",
     aiConnectionAuthMode: "Authentication",
-    aiConnectionModel: "Model id",
-    aiConnectionSecret: "Credential",
-    aiConnectionSecretPlaceholder: "Paste a new credential (write-only)",
-    aiConnectionSecretHelp: "The credential is never shown again after you save it.",
-    aiConnectionSecretRequired: "A credential is required for this authentication mode.",
-    aiConnectionReplaceSecret: "Replace credential",
+    aiConnectionModel: "Model",
+    aiConnectionSecret: "API key",
+    aiConnectionSecretPlaceholder: "Paste a new API key (write-only)",
+    aiConnectionSecretHelp: "The API key is never shown again after you save it.",
+    aiConnectionSecretRequired: "An API key is required for this authentication mode.",
+    aiConnectionReplaceSecret: "Replace API key",
     aiConnectionProviderMissing: "Provider package not installed",
     aiConnectionEnableConfirmTitle: "Enable connection?",
     aiConnectionEnableConfirm: "Enable this connection so authorised AI features can use it.",
@@ -514,6 +519,99 @@ export default {
     aiKeyRingHealthy: "Data Protection key ring is ready for credentials.",
     aiKeyRingBlocked:
       "Credential operations are blocked until a durable Data Protection key ring is attested and healthy.",
+    aiWizardTitle: "Set up AI connection",
+    aiWizardBack: "Back",
+    aiWizardNext: "Continue",
+    aiWizardDone: "Done",
+    aiWizardStepProvider: "Provider",
+    aiWizardStepCredentials: "Credentials",
+    aiWizardStepVerify: "Verify & models",
+    aiWizardStepScope: "Website scope",
+    aiWizardStepConsent: "Consent",
+    aiWizardStepReview: "Review",
+    aiWizardProviderHelp: "Choose an installed provider. Future provider packages appear here automatically when registered.",
+    aiWizardAuthStrategy: "Authentication method",
+    aiWizardAuthApiKey: "Customer-owned API key",
+    aiWizardAuthApiKeyHelp: "Store a write-only API key with Data Protection. Preferred operational path for OpenAI today.",
+    aiOAuthNotAvailable:
+      "Sign in with ChatGPT is not available until official commercial integration is authorised. Use an API key connection.",
+    aiWizardOpenAiEndpointFixed: "Uses the official OpenAI API endpoint. Authentication header and endpoint URL are not required.",
+    aiWizardTrustedLocalHelp: "This provider uses a trusted local endpoint. No API key is stored.",
+    aiWizardShowAdvanced: "Show advanced settings",
+    aiWizardHideAdvanced: "Hide advanced settings",
+    aiWizardCredentialPreserved: "Existing credentials are preserved unless you choose to replace them.",
+    aiWizardPendingDisabled:
+      "This connection stays disabled until authentication is verified and setup is finished.",
+    aiWizardDisabledForSecurityEdit:
+      "This connection was disabled because credentials or security-sensitive settings changed. It stays disabled until verification and consent succeed. Prior secrets cannot be restored after replacement.",
+    aiWizardEditCancelLeftDisabled:
+      "Security-sensitive changes were already applied. The connection remains disabled until you verify it again — previous credentials cannot be rolled back.",
+    aiWizardCleanupFailed:
+      "Automatic cleanup of an incomplete connection failed. A disabled orphan may remain in Settings › AI — delete it there. Protected credential records are removed with the connection when deletion succeeds.",
+    aiWizardCancelledBeforeFinish:
+      "Setup was cancelled before enablement completed. Newly created unfinished connections are cleaned up; existing connections are not deleted.",
+    aiWizardConsentAckRequired:
+      "Acknowledge the revised consent selection before continuing.",
+    aiWizardReviewHelp:
+      "Confirm readiness before finishing. Enablement only happens when this setup requires it or you explicitly request it.",
+    aiWizardRequestEnable: "Enable this connection when I finish",
+    aiWizardRequestEnableHelp:
+      "This connection is currently disabled. Leave unchecked to keep it disabled after saving.",
+    aiWizardStayDisabled:
+      "Finish will save your changes and keep this connection disabled.",
+    aiWizardNameRequired: "Enter a connection name.",
+    aiWizardVerifyHelp:
+      "Verification checks authentication without running chargeable content generation. Model listing is separate from structured-output capability.",
+    aiWizardVerifyRequired:
+      "Successful authentication verification is required before continuing. Manual model ids cannot bypass a failed verification.",
+    aiWizardModelDiscoveryNote:
+      "Discovered models are listed below. Not every model supports the structured-output capabilities Content Studio needs.",
+    aiWizardModelLimited: "limited capabilities",
+    aiWizardManualModelHelp: "Enter a model id manually when the provider permits it after successful verification.",
+    aiWizardManualModelBlocked:
+      "Manual model entry is available only after successful authentication verification.",
+    aiWizardModelRequired: "Select or enter a model before continuing.",
+    aiWizardScopeHelp: "Choose the authorised website this connection applies to, or installation-wide when permitted.",
+    aiWizardWebsiteScope: "Website scope",
+    aiWizardScopeInstallation: "Installation-wide",
+    aiWizardScopeStale:
+      "Studio website or context changed while the wizard was open. Retry the current step before continuing.",
+    aiWizardConsentCharges: "Provider usage charges are billed to the customer-owned provider account.",
+    aiWizardReadyConfig: "Configuration saved",
+    aiWizardReadyCredentials: "Credentials configured",
+    aiWizardReadyVerified: "Provider authentication verified",
+    aiWizardReadyModels: "Model discovery succeeded",
+    aiWizardReadyModelSelected: "Model selected",
+    aiWizardReadyConsent: "Transmission consent recorded",
+    aiWizardReadyOperational: "Operationally available",
+    aiWizardReadyYes: "This connection is ready for authorised AI operations.",
+    aiWizardReadyWillEnable: "Finish will enable this verified connection for authorised AI operations.",
+    aiWizardReadyNo:
+      "Configuration is incomplete or unverified. Model discovery alone does not make a connection operational.",
+    dpReadinessTitle: "Data Protection readiness",
+    dpReadinessIntro:
+      "Persistent ASP.NET Core Data Protection keys are required before Content Studio can store or use AI credentials.",
+    dpReadinessState: "Key-ring state",
+    dpReadinessCredentialOps: "Credential operations",
+    dpReadinessOpsAllowed: "Allowed",
+    dpReadinessOpsBlocked: "Blocked",
+    dpReadinessDetail: "Detail",
+    dpReadinessFingerprint: "Fingerprint",
+    dpReadinessWhyTitle: "Why this matters",
+    dpReadinessWhyBody:
+      "Without a durable key ring shared by every node with the same application name, encrypted credentials cannot be decrypted after recycle or across a farm.",
+    dpReadinessDistinguishTitle: "Configuration vs attestation vs canary",
+    dpReadinessDistinguishConfig: "Configuration: persist the Data Protection key ring to durable storage.",
+    dpReadinessDistinguishAttest:
+      "Attestation: operations sets UMBFY:ContentStudio:Ai:DurableKeyRingAttested after verifying persistence (never from this UI).",
+    dpReadinessDistinguishCanary: "Canary: this node must successfully round-trip a protected value before credential writes.",
+    dpReadinessNoCheckbox:
+      "There is no checkbox here that enables DurableKeyRingAttested. A UI toggle cannot bypass operational verification.",
+    dpReadinessGuidanceTitle: "Copyable settings guidance",
+    dpReadinessGuidanceBody:
+      "Single-node installs need persistent key storage. Multi-node installs must share the same key ring and ApplicationName. Example attestation settings (set only after operators verify storage):",
+    dpReadinessCopy: "Copy example",
+    dpReadinessCopied: "Copied",
     aiConsentTitle: "Transmission consent",
     aiConsentManage: "Consent",
     aiConsentGrant: "Record consent",
@@ -522,6 +620,11 @@ export default {
     aiConsentActive: "Consent active",
     aiConsentMissing: "Consent not recorded",
     aiConsentIncomplete: "Select at least one data category and acknowledge the policy.",
+    aiConsentPolicyRequired: "Reload the consent policy before continuing.",
+    aiConsentConflictExists:
+      "An active consent already exists for this connection and website with different terms. Revoke it from Consent management before recording a new acknowledgement.",
+    aiConsentConflictInstallationWide:
+      "An installation-wide consent is already active for this connection and was not changed. Revoke it from Consent management if you need a different website-specific acknowledgement.",
     aiConsentDestination: "Destination host: %0%",
     aiConsentPolicyVersion: "Policy version: %0%",
     aiConsentCategories: "Permitted data categories",

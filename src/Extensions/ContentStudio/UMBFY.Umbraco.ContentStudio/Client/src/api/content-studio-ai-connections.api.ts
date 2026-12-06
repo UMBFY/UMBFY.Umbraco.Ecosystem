@@ -32,6 +32,9 @@ export interface AiConnectionView {
   status: string;
   statusReason?: string | null;
   siteScopeKey: string;
+  ownerUserKey?: string;
+  oauthStatus?: string | null;
+  planUsageAuthorized?: boolean | null;
   revision: number;
   createdUtc: string;
   createdBy: string;

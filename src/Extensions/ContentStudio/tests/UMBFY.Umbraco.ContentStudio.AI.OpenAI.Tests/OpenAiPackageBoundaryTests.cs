@@ -55,9 +55,11 @@ public sealed class OpenAiPackageBoundaryTests
         AiProviderDescriptor descriptor = provider.GetDescriptor();
         Assert.All(descriptor.AuthenticationModes, mode =>
             Assert.True(
-                mode is AiAuthenticationMode.ApiKeyHeader or AiAuthenticationMode.BearerToken,
+                mode is AiAuthenticationMode.ApiKeyHeader
+                    or AiAuthenticationMode.BearerToken
+                    or AiAuthenticationMode.OAuthAuthorizationCodePkce,
                 $"Unexpected mode {mode}"));
-        Assert.DoesNotContain(AiAuthenticationMode.OAuthAuthorizationCodePkce, descriptor.AuthenticationModes);
+        Assert.Contains(AiAuthenticationMode.OAuthAuthorizationCodePkce, descriptor.AuthenticationModes);
         Assert.DoesNotContain(AiAuthenticationMode.ManagedIdentity, descriptor.AuthenticationModes);
     }
 
