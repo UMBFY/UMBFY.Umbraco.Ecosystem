@@ -4,7 +4,7 @@
 **Package:** 0.3.26 · **Schema:** 13  
 **Baseline:** `54d134a265a0f7ed637dc85856b742dda5c953f1` (PR #421 merge)  
 **PR:** #422  
-**HEAD validated:** `517b2bc7` (acceptance Playwright hardening on top of `d290be2f`)
+**HEAD validated:** `fed2f1d9` (acceptance Playwright hardening on top of `d290be2f`)
 
 ## Final acceptance matrix (this pass)
 
