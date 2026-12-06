@@ -781,9 +781,20 @@ test.describe("Content Studio M3.10.5 Unified AI Workspace", () => {
     await expect(page.locator('[data-testid="cs-ai-workspace"]').first()).toBeVisible({
       timeout: 60_000,
     });
-    await expect(page.locator('[data-testid="cs-ai-continue-operation"]').first()).toBeHidden({
-      timeout: 30_000,
-    });
+    // Continue remains in the select-step DOM but must be disabled once selection is cleared.
+    const continueBtn = page.locator('[data-testid="cs-ai-continue-operation"]').first();
+    await expect(continueBtn).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(
+        async () => {
+          const disabled = await continueBtn.getAttribute("disabled");
+          const aria = await continueBtn.getAttribute("aria-disabled");
+          return disabled !== null || aria === "true";
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+    await expect(page.locator('[data-testid^="cs-ai-pick-"][aria-selected="true"]')).toHaveCount(0);
     await shot(page, "07-website-switch-cleared");
   });
 

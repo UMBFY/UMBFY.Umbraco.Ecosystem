@@ -100,12 +100,105 @@ export async function openAiWorkspace(page: Page): Promise<void> {
 }
 
 export async function pickFirstContent(page: Page): Promise<string> {
+  const preferredKey = process.env.UMBFY_CI_DOCUMENT_KEY?.trim();
+  if (preferredKey) {
+    const preferred = page.locator(`[data-testid="cs-ai-pick-${preferredKey}"]`).first();
+    if (await preferred.isVisible().catch(() => false)) {
+      await preferred.click();
+      return preferredKey;
+    }
+  }
   const pick = page.locator('[data-testid^="cs-ai-pick-"]').first();
   await expect(pick).toBeVisible({ timeout: 60_000 });
   const contentKey = ((await pick.getAttribute("data-testid")) ?? "").replace("cs-ai-pick-", "");
   expect(contentKey).toMatch(/^[0-9a-f-]{36}$/i);
   await pick.click();
   return contentKey;
+}
+
+const DEFAULT_CONSENT_CATEGORIES = [
+  "mapped-text-fields",
+  "brief-text",
+  "semantic-guidance",
+  "media-alt-text-and-filenames",
+  "business-knowledge-text",
+];
+
+/** Ensure active transmission consent exists for enabled Pilot Fake connections on the site. */
+export async function ensureTransmissionConsent(page: Page, siteRootKey: string): Promise<void> {
+  await captureBearer(page);
+  const connections = await managementGet(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/ai/connections`,
+  );
+  expect(connections.status).toBe(200);
+  const enabledFake = (
+    (connections.json as Array<{
+      id: string;
+      providerId?: string;
+      enabled?: boolean;
+      displayName?: string;
+    }>) ?? []
+  ).filter(
+    (c) =>
+      c.enabled !== false &&
+      (c.providerId === "umbfy.contentstudio.ai.pilot-fake" || /pilot-fake/i.test(c.providerId ?? "")),
+  );
+  expect(enabledFake.length, "Enabled Pilot Fake AI connection required").toBeGreaterThan(0);
+
+  // Prefer the canonical Pilot Fake AI connection, then any remaining enabled fakes the UI may pick.
+  const preferred = [
+    ...enabledFake.filter((c) => /^Pilot Fake AI$/i.test(c.displayName ?? "")),
+    ...enabledFake,
+  ].filter((c, i, arr) => arr.findIndex((x) => x.id === c.id) === i);
+
+  const consentList = await managementGet(
+    page,
+    `/umbraco/management/api/v1/umbfy/content-studio/ai/consent?siteRootKey=${encodeURIComponent(siteRootKey)}`,
+  );
+  expect(consentList.status).toBe(200);
+  const activeByConnection = new Set(
+    (
+      (consentList.json as Array<{ connectionId: string; revoked?: boolean; active?: boolean }>) ?? []
+    )
+      .filter((c) => c.revoked !== true && c.active !== false)
+      .map((c) => c.connectionId),
+  );
+
+  // Heal every enabled Fake connection that lacks active consent so whichever the UI
+  // auto-selects first remains generation-ready after negative consent tests.
+  for (const connection of preferred) {
+    if (activeByConnection.has(connection.id)) continue;
+    const grant = await managementPost(page, `/umbraco/management/api/v1/umbfy/content-studio/ai/consent`, {
+      connectionId: connection.id,
+      siteRootKey,
+      dataCategories: DEFAULT_CONSENT_CATEGORIES,
+      policyVersion: "content-studio-transmission-consent-v1",
+      acknowledged: true,
+    });
+    expect([200, 201, 409]).toContain(grant.status);
+  }
+}
+
+/** Content selection cleared after website/culture switch (Continue stays in DOM, disabled). */
+export async function expectAiSelectionCleared(page: Page): Promise<void> {
+  const continueBtn = page.locator('[data-testid="cs-ai-continue-operation"]').first();
+  await expect(continueBtn).toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(
+      async () => {
+        const disabled = await continueBtn.getAttribute("disabled");
+        const aria = await continueBtn.getAttribute("aria-disabled");
+        return disabled !== null || aria === "true";
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  await expect(page.locator(".selected-summary").first()).toBeHidden({ timeout: 10_000 }).catch(
+    () => undefined,
+  );
+  const selected = page.locator('[data-testid^="cs-ai-pick-"][aria-selected="true"]');
+  await expect(selected).toHaveCount(0);
 }
 
 export async function advanceToGenerateSurface(page: Page): Promise<void> {
@@ -216,10 +309,10 @@ export async function ensureWebsiteSelected(page: Page): Promise<string> {
   });
   const select = page.locator('[data-testid="cs-studio-website"]').first();
   await expect(select).toBeVisible({ timeout: 60_000 });
-  const firstValue = await select.locator("option").nth(0).getAttribute("value");
-  expect(firstValue).toBeTruthy();
-  await selectStudioWebsite(page, firstValue!);
-  return firstValue!;
+  const hint = process.env.UMBFY_CI_SITE_HINT?.trim() || "UMBFY";
+  const selected = await selectStudioWebsite(page, hint);
+  expect(selected).toMatch(/^[0-9a-f-]{36}$/i);
+  return selected;
 }
 
 export async function runGenerateApplyRevertJourney(page: Page): Promise<{
@@ -230,6 +323,9 @@ export async function runGenerateApplyRevertJourney(page: Page): Promise<{
 }> {
   await openAiWorkspace(page);
   await captureBearer(page);
+  const siteRootKey = await readSelectedWebsiteKey(page);
+  await ensureTransmissionConsent(page, siteRootKey);
+  await openAiWorkspace(page);
   const contentKey = await pickFirstContent(page);
   const before = await readDocumentPublishedState(page, contentKey);
   await openAiWorkspace(page);

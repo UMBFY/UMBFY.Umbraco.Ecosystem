@@ -5,7 +5,9 @@ import { login } from "../helpers/backoffice";
 import {
   assertLoadedPackageVersion,
   captureBearer,
+  ensureTransmissionConsent,
   ensureWebsiteSelected,
+  expectAiSelectionCleared,
   managementGet,
   openAiWorkspace,
   pickFirstContent,
@@ -224,11 +226,10 @@ test.describe("Content Studio M3.10.6 final UX", () => {
       await expect(page.locator('[data-testid="cs-ai-workspace"]').first()).toBeVisible({
         timeout: 60_000,
       });
-      await expect(page.locator('[data-testid="cs-ai-continue-operation"]').first()).toBeHidden({
-        timeout: 30_000,
-      });
+      await expectAiSelectionCleared(page);
     }
 
+    await ensureWebsiteSelected(page);
     await openAiWorkspace(page);
     await pickFirstContent(page);
     const cultureSelect = page.locator('[data-testid="cs-studio-culture"]').first();
@@ -246,9 +247,7 @@ test.describe("Content Studio M3.10.6 final UX", () => {
         }
         expect(other).toBeTruthy();
         await selectStudioCulture(page, other);
-        await expect(page.locator('[data-testid="cs-ai-continue-operation"]').first()).toBeHidden({
-          timeout: 30_000,
-        });
+        await expectAiSelectionCleared(page);
       }
     }
   });
@@ -259,6 +258,9 @@ test.describe("Content Studio M3.10.6 final UX", () => {
     await ensureWebsiteSelected(page);
     await openAiWorkspace(page);
     await captureBearer(page);
+    const siteRootKey = await readSelectedWebsiteKey(page);
+    await ensureTransmissionConsent(page, siteRootKey);
+    await openAiWorkspace(page);
     const contentKey = await pickFirstContent(page);
     const before = await readDocumentPublishedState(page, contentKey);
     await openAiWorkspace(page);
