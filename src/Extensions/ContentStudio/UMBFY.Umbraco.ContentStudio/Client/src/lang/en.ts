@@ -306,6 +306,7 @@ export default {
     activityCancelJob: "Cancel",
     activityNoJobs: "No generation jobs match the current filters.",
     activityNoKnowledge: "No knowledge sources are registered for this website.",
+    activityNoDiscovery: "No business discovery proposals match this website and culture.",
     settingsWorkspaceTitle: "Settings",
     settingsAiSection: "AI Connections",
     settingsMappingsSection: "Semantic Mappings",
