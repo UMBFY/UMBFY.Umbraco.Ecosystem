@@ -65,10 +65,16 @@ Version remains **0.3.25**; schema remains **13**. No mapping-fingerprint persis
 
 ## Independent security / QA
 
-Assign independent security-review and QA agents after this correction push. Do not mark the PR ready / merge while owner review is pending.
+| Review | Verdict |
+| --- | --- |
+| Independent QA (acceptance corrections) | **PASS** — keep unmerged pending owner + security |
+| Independent security | **Findings** — High: job/proposal apply idempotency auth gaps (pre-existing pattern); Medium: MappingRevision==0 execute fail-open (**fixed** in follow-up: always compare fingerprint) |
+
+Do not mark the PR ready / merge while owner review is pending.
 
 ## Remaining risks / limitations
 
 - Effective `MappingRevision` values for newly created jobs/proposals are content-hash Int32 values; older Max(revision) rows fail closed on drift (safe).
+- Job create / proposal apply idempotent replay still lacks principal re-authorization (security High) — track separately; discovery apply already scopes by principal.
 - Revert with EligibleCount=0 (all applied fields manually changed) is forbidden by design; conflict fixture mutates a single field so PartialSuccess remains reachable.
 - PR remains **unmerged** until owner accepts residual host verification.

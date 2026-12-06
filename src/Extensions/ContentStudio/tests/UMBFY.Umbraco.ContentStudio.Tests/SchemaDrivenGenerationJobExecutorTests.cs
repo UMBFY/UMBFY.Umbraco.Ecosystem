@@ -119,6 +119,17 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
     }
 
     [Fact]
+    public async Task Execute_FailsClosed_WhenMappingRevisionIsZeroWhilePlanHasFingerprint()
+    {
+        var harness = new Harness(outputJson: ValidOutput());
+        harness.Job.MappingRevision = 0;
+        GenerationJobExecutionResult result = await harness.Executor.ExecuteAsync(harness.Job);
+        Assert.False(result.Succeeded);
+        Assert.Equal(GenerationJobFailureKinds.SchemaChanged, result.FailureKind);
+        Assert.Null(harness.Provider.LastStructuredRequest);
+    }
+
+    [Fact]
     public async Task ContextAssembler_OnlyIncludesPlanFields()
     {
         var content = new GenerationContentSnapshot

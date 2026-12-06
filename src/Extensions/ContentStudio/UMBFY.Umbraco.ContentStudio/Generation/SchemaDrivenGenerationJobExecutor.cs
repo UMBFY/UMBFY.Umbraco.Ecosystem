@@ -137,7 +137,9 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
                 "Schema fingerprint changed since the generation job was submitted.");
         }
 
-        if (job.MappingRevision > 0 && job.MappingRevision != plan.MappingRevision)
+        // Always compare (including MappingRevision == 0). A zero stamp with a non-empty plan is
+        // never a valid fingerprint match — fail closed rather than skipping drift detection.
+        if (job.MappingRevision != plan.MappingRevision)
         {
             return Fail(
                 GenerationJobFailureKinds.SchemaChanged,
