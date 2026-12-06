@@ -1,6 +1,6 @@
 # Content Studio — OpenAI provider (M3.2.3 + PR A validation)
 
-Package: `UMBFY.Umbraco.ContentStudio.AI.OpenAI` **0.1.0**  
+Package: `UMBFY.Umbraco.ContentStudio.AI.OpenAI` **0.1.1**  
 Provider id: `umbfy.contentstudio.ai.openai`  
 Gate: **OD-03 Accepted** (2026-12-04). OpenAI E2E prioritization defers Gemini/Ollama until this path is validated.
 
@@ -8,8 +8,8 @@ Gate: **OD-03 Accepted** (2026-12-04). OpenAI E2E prioritization defers Gemini/O
 
 | Package | Version |
 | --- | --- |
-| Content Studio core | ≥ 0.3.4 |
-| AI.Abstractions | ≥ 0.2.0 (contract **1.1**) |
+| Content Studio core | ≥ 0.3.27 (strict structured-output hotfix) |
+| AI.Abstractions | ≥ 0.3.1 (contract **1.2**; `AiProviderException`) |
 | Umbraco | `[17.0.0, 19.0.0)` |
 
 Core does **not** reference this package. Install both NuGets on the host (or ProjectReference OpenAI only on disposable validation hosts).
@@ -49,7 +49,7 @@ from unrelated apps or developer credentials without authorisation. Never paste 
 
 ### Disposable host matrix (Umbraco 17 and 18)
 
-1. Pack independently: Content Studio 0.3.4, AI.Abstractions 0.2.0, AI.OpenAI 0.1.0 → local feed or folder.
+1. Pack independently: Content Studio **0.3.27**, AI.Abstractions **0.3.1**, AI.OpenAI **0.1.1** → local feed or folder.
 2. Fresh disposable host **without** Starter Kit; install core + Abstractions + OpenAI nupkgs (not project references alone).
 3. Configure:
    - `UMBFY:ContentStudio:Ai:AllowedOutboundHosts: ["api.openai.com"]`

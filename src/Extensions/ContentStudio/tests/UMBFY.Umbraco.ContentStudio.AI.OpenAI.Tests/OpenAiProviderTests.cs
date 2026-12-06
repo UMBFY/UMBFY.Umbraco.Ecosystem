@@ -1,10 +1,14 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Registration;
+using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.Generation;
+using UMBFY.Umbraco.ContentStudio.Health.Models;
 using Xunit;
 
 namespace UMBFY.Umbraco.ContentStudio.AI.OpenAI.Tests;
@@ -220,17 +224,38 @@ public sealed class OpenAiProviderTests
     [Fact]
     public async Task GenerateStructured_SerializesBusinessAwareSchema_WithEvidenceRequired()
     {
-        string schema = """
-            {
-              "type":"object",
-              "additionalProperties":false,
-              "required":["seoTitle","evidenceItemIds"],
-              "properties":{
-                "seoTitle":{"type":"string","minLength":1,"maxLength":70},
-                "evidenceItemIds":{"type":"array","items":{"type":"string","format":"uuid"},"maxItems":32}
-              }
-            }
-            """;
+        // Exercise the real GenerationJsonSchemaBuilder payload (not a hand-written schema) through the OpenAI adapter.
+        GenerationPlan plan = new()
+        {
+            ContentKey = Guid.NewGuid(),
+            ContentTypeKey = Guid.NewGuid(),
+            ContentTypeAlias = "umbfySvcHome",
+            Culture = "en",
+            ContentVersionId = "1",
+            SchemaFingerprint = "fp",
+            MappingRevision = 1,
+            Items =
+            [
+                new GenerationPlanItem
+                {
+                    Role = SemanticRole.SeoTitle,
+                    PropertyTypeKey = Guid.NewGuid(),
+                    PropertyAlias = "seoTitle",
+                    EditorKind = PropertyEditorKind.ShortText,
+                    PropertyEditorAlias = "Umbraco.TextBox",
+                    BindingFingerprint = "fp",
+                    Mandatory = true,
+                    MaxChars = 70,
+                    CurrentValue = "before",
+                },
+            ],
+            Unsupported = [],
+        };
+        string schema = GenerationJsonSchemaBuilder.Build(plan, businessAware: true);
+        JsonObject schemaRoot = JsonNode.Parse(schema)!.AsObject();
+        var required = schemaRoot["required"]!.AsArray().Select(n => n!.GetValue<string>()).ToArray();
+        Assert.Contains(SemanticRole.SeoTitle, required);
+        Assert.Contains("evidenceItemIds", required);
 
         string? requestBody = null;
         var capture = new CaptureBodyHandler(body =>
@@ -260,8 +285,14 @@ public sealed class OpenAiProviderTests
         Assert.Contains("\"strict\":true", compact, StringComparison.Ordinal);
         Assert.Contains("\"name\":\"content_studio_schema\"", compact, StringComparison.Ordinal);
         Assert.Contains("\"evidenceItemIds\"", compact, StringComparison.Ordinal);
-        Assert.Contains("\"required\":[\"seoTitle\",\"evidenceItemIds\"]", compact, StringComparison.Ordinal);
+        Assert.Contains($"\"required\":[\"{SemanticRole.SeoTitle}\",\"evidenceItemIds\"]", compact, StringComparison.Ordinal);
         Assert.Contains("\"additionalProperties\":false", compact, StringComparison.Ordinal);
+
+        // Confirm the adapter transmitted the builder schema object (parse/re-serialize may reorder keys).
+        JsonObject requestRoot = JsonNode.Parse(requestBody)!.AsObject();
+        JsonNode transmitted = requestRoot["text"]!["format"]!["schema"]
+            ?? throw new Xunit.Sdk.XunitException("Outgoing OpenAI payload missing text.format.schema.");
+        Assert.True(JsonNode.DeepEquals(schemaRoot, transmitted));
     }
 
     [Fact]

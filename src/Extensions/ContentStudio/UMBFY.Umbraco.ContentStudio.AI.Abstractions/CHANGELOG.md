@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Add `AiProviderException` carrying a closed `AiProviderError` so core executors can treat
+  non-retryable provider failures (including OpenAI strict schema rejection) without referencing a
+  concrete provider package.
+- Provider contract version remains **1.2** (additive / backward-compatible within major 1).
+
 ## 0.3.0
 
 - Add `AiOAuthConnectionStatus` and `AiOAuthCredentialMaterial` for provider-independent OAuth PKCE credentials (redacted

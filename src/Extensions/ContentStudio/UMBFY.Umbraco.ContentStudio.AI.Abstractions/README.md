@@ -15,7 +15,8 @@ features continue to work.
 
 ## Author a provider
 
-1. Reference `UMBFY.Umbraco.ContentStudio.AI.Abstractions` (compatible major range).
+1. Reference `UMBFY.Umbraco.ContentStudio.AI.Abstractions` **≥ 0.3.1** (compatible major range; includes
+   `AiProviderException` for non-retryable provider failures).
 2. Implement `IContentStudioAiProvider` and the capability interfaces you support.
 3. Call `services.AddContentStudioAiProvider<TProvider>()` from an Umbraco composer.
 4. Do **not** reference Content Studio core, sibling providers, Hub types or Starter Kit.

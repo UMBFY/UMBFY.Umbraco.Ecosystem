@@ -96,6 +96,16 @@ try {
                 $failures.Add("UMBFY.Umbraco.Shared version is '$($sharedDependency.version)', expected $UmbfySharedDependencyRange")
             }
         }
+
+        if ($Name -eq 'ContentStudio') {
+            $aiAbs = $dependencies | Where-Object { $_.id -eq $UmbfyContentStudioAiAbstractionsPackageId } | Select-Object -First 1
+            if (-not $aiAbs) {
+                $failures.Add("$UmbfyContentStudioAiAbstractionsPackageId dependency missing from nuspec")
+            }
+            elseif ($aiAbs.version -ne $UmbfyContentStudioAiAbstractionsDependencyVersion) {
+                $failures.Add("$UmbfyContentStudioAiAbstractionsPackageId version is '$($aiAbs.version)', expected $UmbfyContentStudioAiAbstractionsDependencyVersion")
+            }
+        }
     }
 
     if (-not (Get-ChildItem $extract -Filter 'README.md' -Recurse | Select-Object -First 1)) {

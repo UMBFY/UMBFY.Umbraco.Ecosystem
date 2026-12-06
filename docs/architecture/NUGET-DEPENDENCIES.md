@@ -49,3 +49,24 @@ last.
 ## Package-specific
 
 - Redis and other host infrastructure used by sibling packages remain package-specific.
+- Content Studio AI family (independently versioned):
+
+```text
+UMBFY.Umbraco.ContentStudio.AI.Abstractions (0.3.1)
+  └─ Microsoft.Extensions.DependencyInjection.Abstractions
+
+UMBFY.Umbraco.ContentStudio (0.3.27)
+  ├─ UMBFY.Umbraco.Shared [1.1.0,2.0.0)
+  ├─ UMBFY.Umbraco.Hub [1.0.0,2.0.0)
+  ├─ UMBFY.Umbraco.ContentStudio.AI.Abstractions 0.3.1
+  └─ Umbraco.Cms.* [17.0.0,19.0.0)
+
+UMBFY.Umbraco.ContentStudio.AI.OpenAI (0.1.1)
+  ├─ UMBFY.Umbraco.ContentStudio.AI.Abstractions 0.3.1
+  └─ Umbraco.Cms.Core [17.0.0,19.0.0)
+```
+
+  `scripts/Pack-Extension.ps1` rewrites the Content Studio → AI.Abstractions nuspec dependency to **0.3.1**
+  so a Content Studio `-p:Version=` pack does not cascade that Version onto Abstractions. Pack AI.Abstractions
+  and AI.OpenAI from their own `.csproj` `Version` properties (do not pass a Content Studio Version override
+  into those packs).

@@ -13,6 +13,10 @@ function Test-IsSharedPackage {
 # Public dependency ranges every UMBFY extension package declares (keep in step with Directory.Build.targets).
 $UmbfySharedDependencyRange = '[1.1.0,2.0.0)'
 $UmbfyHubDependencyRange = '[1.0.0,2.0.0)'
+# Content Studio core + AI.OpenAI must require the Abstractions package that ships AiProviderException (0.3.1+).
+# Packing ContentStudio with -p:Version=… otherwise cascades that Version onto the ProjectReference nuspec entry.
+$UmbfyContentStudioAiAbstractionsDependencyVersion = '0.3.1'
+$UmbfyContentStudioAiAbstractionsPackageId = 'UMBFY.Umbraco.ContentStudio.AI.Abstractions'
 
 function Test-IsHubPackage {
     param([Parameter(Mandatory)][string]$Name)
