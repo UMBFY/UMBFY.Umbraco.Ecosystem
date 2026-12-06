@@ -49,5 +49,5 @@ Schema version remains **13**. Upgrade from 0.3.25 → 0.3.26 is additive (API/U
 
 ## Independent reviews
 
-- Security review: no verified medium+ findings in language-auth, mapping promote, or DP assistant surfaces (see PR notes).
-- QA verdict: **PASS WITH RISKS** — AC-09 apply/revert/proposal language denial and AC-04 bulk no-overwrite now covered by unit tests; residual risks above remain for release.
+- Security review: **no verified medium+ findings** on language authorization, Content Mapping bulk promote / composition write fence, Data Protection Setup Assistant, or website isolation / credentials (fail-closed culture catalog; insert-only promote skips approved/None; DP UI never sets attestation).
+- QA verdict: provisional **PASS WITH RISKS** pending final independent QA agent completion — AC-09 apply/revert/proposal language denial and AC-04 bulk no-overwrite covered by unit tests; residual risks above remain for release.
