@@ -10,7 +10,8 @@ public static class GenerationJsonSchemaBuilder
 
     /// <summary>
     /// Derives a strict JSON Schema for structured generation: one string property per plan item (keyed by role),
-    /// <c>additionalProperties: false</c>, and length bounds from the plan.
+    /// optional <c>evidenceItemIds</c> when business-aware, <c>additionalProperties: false</c>, and length bounds
+    /// from the plan. Every property is listed in <c>required</c> (OpenAI strict structured output).
     /// </summary>
     public static string Build(GenerationPlan plan, bool businessAware = false)
     {
@@ -38,8 +39,10 @@ public static class GenerationJsonSchemaBuilder
             {
                 ["type"] = "array",
                 ["items"] = new JsonObject { ["type"] = "string", ["format"] = "uuid" },
-                ["maxItems"] = 32,
+                ["maxItems"] = StrictStructuredOutputSchema.MaxEvidenceItemIds,
             };
+            // OpenAI strict mode requires every properties key to appear in required.
+            required.Add("evidenceItemIds");
         }
 
         var schema = new JsonObject
@@ -51,6 +54,8 @@ public static class GenerationJsonSchemaBuilder
             ["properties"] = properties,
         };
 
-        return schema.ToJsonString(Compact);
+        string json = schema.ToJsonString(Compact);
+        StrictStructuredOutputSchema.EnsureValidOrThrow(json);
+        return json;
     }
 }

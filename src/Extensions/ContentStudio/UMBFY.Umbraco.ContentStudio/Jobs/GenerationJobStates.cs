@@ -29,6 +29,8 @@ public static class GenerationJobFailureKinds
     public const string AttemptsExhausted = "AttemptsExhausted";
     public const string Cancelled = "Cancelled";
     public const string ExecutorFailed = "ExecutorFailed";
+    /// <summary>Non-transient provider/schema configuration failure (do not retry the same payload).</summary>
+    public const string ProviderConfiguration = "ProviderConfiguration";
     /// <summary>M3.3 production path until M3.4 persists a validated proposal before Completed.</summary>
     public const string GenerationPipelineDeferred = "GenerationPipelineDeferred";
     /// <summary>Executor claimed success without a proposal id — Completed is forbidden.</summary>

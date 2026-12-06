@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.3.27
+- **Hotfix — OpenAI strict structured output:** Business-aware generation schemas now list
+  `evidenceItemIds` in `required` (OpenAI strict `json_schema` rejects properties omitted from
+  `required`). Adds provider-independent `StrictStructuredOutputSchema` contract checks (for M4
+  reuse), OpenAI keyword compatibility preflight, non-retryable `ProviderConfiguration` failures
+  on schema rejection, and output/prompt alignment for empty evidence arrays. Schema remains **13**.
+
 ### 0.3.26
 - M3.10.6 Final UX, Setup Intelligence and Runtime Validation: Content Mapping suggestions with
   deterministic strength categories and bulk approval; composition-inherited mappings are not

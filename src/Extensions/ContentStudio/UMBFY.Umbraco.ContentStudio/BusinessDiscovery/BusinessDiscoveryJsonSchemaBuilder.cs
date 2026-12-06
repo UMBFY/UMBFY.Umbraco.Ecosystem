@@ -1,12 +1,14 @@
 using System.Text.Json.Nodes;
+using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 
 namespace UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 
 public static class BusinessDiscoveryJsonSchemaBuilder
 {
-    public static string Build() =>
-        new JsonObject
+    public static string Build()
+    {
+        string json = new JsonObject
         {
             ["$schema"] = "https://json-schema.org/draft/2020-12/schema",
             ["type"] = "object",
@@ -22,6 +24,10 @@ public static class BusinessDiscoveryJsonSchemaBuilder
                 },
             },
         }.ToJsonString();
+
+        StrictStructuredOutputSchema.EnsureValidOrThrow(json);
+        return json;
+    }
 
     private static JsonObject SuggestionSchema() =>
         new()

@@ -212,7 +212,106 @@ public sealed class OpenAiProviderTests
                 Connection(model: "gpt-4o-mini"),
                 StructuredRequest("gpt-4o-mini", "{not-json"),
                 CancellationToken.None));
-        Assert.Equal(AiProviderErrorKind.InvalidRequest, ex.Error.Kind);
+        Assert.Equal(AiProviderErrorKind.Configuration, ex.Error.Kind);
+        Assert.False(ex.Error.Retryable);
+        Assert.IsAssignableFrom<AiProviderException>(ex);
+    }
+
+    [Fact]
+    public async Task GenerateStructured_SerializesBusinessAwareSchema_WithEvidenceRequired()
+    {
+        string schema = """
+            {
+              "type":"object",
+              "additionalProperties":false,
+              "required":["seoTitle","evidenceItemIds"],
+              "properties":{
+                "seoTitle":{"type":"string","minLength":1,"maxLength":70},
+                "evidenceItemIds":{"type":"array","items":{"type":"string","format":"uuid"},"maxItems":32}
+              }
+            }
+            """;
+
+        string? requestBody = null;
+        var capture = new CaptureBodyHandler(body =>
+        {
+            requestBody = body;
+            return Json(HttpStatusCode.OK, """
+                {
+                  "id":"resp_schema",
+                  "status":"completed",
+                  "model":"gpt-4o-mini",
+                  "output_text":"{\"seoTitle\":\"A\",\"evidenceItemIds\":[]}",
+                  "usage":{"input_tokens":5,"output_tokens":3}
+                }
+                """);
+        });
+
+        OpenAiContentStudioAiProvider provider = OpenAiContentStudioAiProvider.CreateForTests(capture);
+        AiStructuredGenerationResult result = await provider.GenerateStructuredAsync(
+            Connection(model: "gpt-4o-mini"),
+            StructuredRequest("gpt-4o-mini", schema),
+            CancellationToken.None);
+
+        Assert.Contains("seoTitle", result.OutputJson, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrWhiteSpace(requestBody));
+        string compact = requestBody!.Replace(" ", string.Empty).Replace("\n", string.Empty).Replace("\r", string.Empty);
+        Assert.Contains("\"type\":\"json_schema\"", compact, StringComparison.Ordinal);
+        Assert.Contains("\"strict\":true", compact, StringComparison.Ordinal);
+        Assert.Contains("\"name\":\"content_studio_schema\"", compact, StringComparison.Ordinal);
+        Assert.Contains("\"evidenceItemIds\"", compact, StringComparison.Ordinal);
+        Assert.Contains("\"required\":[\"seoTitle\",\"evidenceItemIds\"]", compact, StringComparison.Ordinal);
+        Assert.Contains("\"additionalProperties\":false", compact, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GenerateStructured_MapsInvalidSchemaHttp_AsNonRetryableConfiguration()
+    {
+        OpenAiContentStudioAiProvider provider = OpenAiContentStudioAiProvider.CreateForTests(new StubHandler(_ =>
+            Json(HttpStatusCode.BadRequest, """
+            {"error":{"message":"Invalid schema for response_format 'content_studio_schema': In context=(), 'required' is required to be supplied and to be an array including every key in properties. Missing 'evidenceItemIds'."}}
+            """)));
+
+        var ex = await Assert.ThrowsAsync<OpenAiProviderException>(
+            () => provider.GenerateStructuredAsync(
+                Connection(model: "gpt-4o-mini"),
+                StructuredRequest("gpt-4o-mini", """{"type":"object","additionalProperties":false,"properties":{"seoTitle":{"type":"string"}},"required":["seoTitle"]}"""),
+                CancellationToken.None));
+
+        Assert.Equal(AiProviderErrorKind.Configuration, ex.Error.Kind);
+        Assert.False(ex.Error.Retryable);
+        Assert.Contains("Invalid schema", ex.Error.SanitizedMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(FakeKey, ex.Error.SanitizedMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ErrorMapper_ClassifiesStrictSchemaRejection()
+    {
+        Assert.True(OpenAiErrorMapper.IsStrictSchemaRejection(
+            "Invalid schema for response_format 'content_studio_schema': 'required' is required to be supplied"));
+        AiProviderError error = OpenAiErrorMapper.FromHttp(
+            HttpStatusCode.BadRequest,
+            """{"error":{"message":"Invalid schema for response_format 'content_studio_schema': Missing 'evidenceItemIds'."}}""",
+            FakeKey);
+        Assert.Equal(AiProviderErrorKind.Configuration, error.Kind);
+        Assert.False(error.Retryable);
+    }
+
+    [Fact]
+    public async Task GenerateStructured_RejectsUnsupportedOpenAiKeywords_BeforeHttp()
+    {
+        OpenAiContentStudioAiProvider provider = OpenAiContentStudioAiProvider.CreateForTests(new StubHandler(_ =>
+            throw new InvalidOperationException("HTTP must not be reached for unsupported schema keywords.")));
+
+        var ex = await Assert.ThrowsAsync<OpenAiProviderException>(
+            () => provider.GenerateStructuredAsync(
+                Connection(model: "gpt-4o-mini"),
+                StructuredRequest("gpt-4o-mini", """{"type":"object","additionalProperties":false,"properties":{"title":{"type":"string"}},"required":["title"],"oneOf":[{"type":"object"}]}"""),
+                CancellationToken.None));
+
+        Assert.Equal(AiProviderErrorKind.Configuration, ex.Error.Kind);
+        Assert.False(ex.Error.Retryable);
+        Assert.Contains("oneOf", ex.Error.SanitizedMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -376,6 +475,22 @@ public sealed class OpenAiProviderTests
             if (request.Headers.TryGetValues("OpenAI-Project", out IEnumerable<string>? project))
                 LastProject = project.FirstOrDefault();
             return Task.FromResult(_responder(request));
+        }
+    }
+
+    private sealed class CaptureBodyHandler : HttpMessageHandler
+    {
+        private readonly Func<string?, HttpResponseMessage> _responder;
+
+        public CaptureBodyHandler(Func<string?, HttpResponseMessage> responder) => _responder = responder;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string? body = request.Content is null
+                ? null
+                : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return _responder(body);
         }
     }
 }

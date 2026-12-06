@@ -16,6 +16,15 @@ internal static class OpenAiErrorMapper
     {
         string? providerMessage = TryReadErrorMessage(body);
         string sanitized = Sanitize(providerMessage ?? DefaultMessage(status), secret);
+
+        if (status == HttpStatusCode.BadRequest && IsStrictSchemaRejection(providerMessage))
+        {
+            return new AiProviderError(
+                AiProviderErrorKind.Configuration,
+                sanitized,
+                false);
+        }
+
         return status switch
         {
             HttpStatusCode.Unauthorized => new AiProviderError(AiProviderErrorKind.Authentication, sanitized, false),
@@ -31,6 +40,18 @@ internal static class OpenAiErrorMapper
             >= HttpStatusCode.InternalServerError => new AiProviderError(AiProviderErrorKind.ProviderUnavailable, sanitized, true),
             _ => new AiProviderError(AiProviderErrorKind.Protocol, sanitized, false),
         };
+    }
+
+    public static bool IsStrictSchemaRejection(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return false;
+
+        return message.Contains("Invalid schema for response_format", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("'required' is required to be supplied", StringComparison.OrdinalIgnoreCase)
+            || (message.Contains("response_format", StringComparison.OrdinalIgnoreCase)
+                && message.Contains("required", StringComparison.OrdinalIgnoreCase)
+                && message.Contains("properties", StringComparison.OrdinalIgnoreCase));
     }
 
     public static string Sanitize(string? message, string? secret)

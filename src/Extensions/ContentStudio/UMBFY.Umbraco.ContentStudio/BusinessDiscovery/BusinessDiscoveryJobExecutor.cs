@@ -161,6 +161,19 @@ public sealed class BusinessDiscoveryJobExecutor
             {
                 throw;
             }
+            catch (AiProviderException ex) when (!ex.Error.Retryable)
+            {
+                _logger.LogWarning(
+                    "Business discovery structured generation failed non-retryably for job {JobId} attempt {Attempt} (kind {Kind}, {Code}).",
+                    job.Id,
+                    attempt,
+                    ex.Error.Kind,
+                    BusinessDiscoveryFailureCodes.ProviderFailed);
+                string kind = ex.Error.Kind is AiProviderErrorKind.Configuration or AiProviderErrorKind.InvalidRequest
+                    ? GenerationJobFailureKinds.ProviderConfiguration
+                    : GenerationJobFailureKinds.ExecutorFailed;
+                return Fail(kind, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.ProviderFailed));
+            }
             catch (Exception)
             {
                 _logger.LogWarning(

@@ -39,6 +39,9 @@ public static class GenerationOutputValidator
         if (string.IsNullOrWhiteSpace(outputJson))
             return Fail("Provider returned empty structured output.");
 
+        if (HasDuplicatePropertyNames(outputJson))
+            return Fail("Provider output contained duplicate JSON property names.");
+
         JsonDocument document;
         try
         {
@@ -56,6 +59,7 @@ public static class GenerationOutputValidator
 
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
             HashSet<string> seen = new(StringComparer.Ordinal);
+            bool sawEvidence = false;
 
             foreach (JsonProperty property in document.RootElement.EnumerateObject())
             {
@@ -65,6 +69,10 @@ public static class GenerationOutputValidator
                         return Fail("Provider output contained unexpected field 'evidenceItemIds'.");
                     if (property.Value.ValueKind != JsonValueKind.Array)
                         return Fail("evidenceItemIds must be an array.");
+                    if (property.Value.GetArrayLength() > StrictStructuredOutputSchema.MaxEvidenceItemIds)
+                        return Fail($"evidenceItemIds exceeds maximum length {StrictStructuredOutputSchema.MaxEvidenceItemIds}.");
+
+                    var seenIds = new HashSet<Guid>();
                     foreach (JsonElement entry in property.Value.EnumerateArray())
                     {
                         if (entry.ValueKind != JsonValueKind.String
@@ -74,10 +82,14 @@ public static class GenerationOutputValidator
                             return Fail("evidenceItemIds must contain UUID strings.");
                         }
 
+                        if (!seenIds.Add(id))
+                            return Fail("evidenceItemIds must not contain duplicate UUIDs.");
+
                         if (allowedEvidenceItemIds is not null && !allowedEvidenceItemIds.Contains(id))
                             return Fail("evidenceItemIds cited knowledge that was not transmitted.");
                     }
 
+                    sawEvidence = true;
                     continue;
                 }
 
@@ -90,6 +102,9 @@ public static class GenerationOutputValidator
                 seen.Add(property.Name);
                 values[property.Name] = property.Value.GetString() ?? string.Empty;
             }
+
+            if (businessAware && !sawEvidence)
+                return Fail("Provider output missing required field 'evidenceItemIds'.");
 
             foreach (GenerationPlanItem item in plan.Items)
             {
@@ -106,6 +121,46 @@ public static class GenerationOutputValidator
             }
 
             return new GenerationValidationResult { Accepted = true, Values = values };
+        }
+    }
+
+    private static bool HasDuplicatePropertyNames(string json)
+    {
+        try
+        {
+            var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json), new JsonReaderOptions
+            {
+                AllowTrailingCommas = false,
+                CommentHandling = JsonCommentHandling.Disallow,
+            });
+
+            var stack = new Stack<HashSet<string>>();
+            while (reader.Read())
+            {
+                switch (reader.TokenType)
+                {
+                    case JsonTokenType.StartObject:
+                        stack.Push(new HashSet<string>(StringComparer.Ordinal));
+                        break;
+                    case JsonTokenType.EndObject:
+                        if (stack.Count > 0)
+                            stack.Pop();
+                        break;
+                    case JsonTokenType.PropertyName:
+                        if (stack.Count == 0)
+                            return true;
+                        string name = reader.GetString() ?? string.Empty;
+                        if (!stack.Peek().Add(name))
+                            return true;
+                        break;
+                }
+            }
+
+            return false;
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 

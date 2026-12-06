@@ -130,6 +130,24 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
     }
 
     [Fact]
+    public async Task Execute_DoesNotRetry_NonRetryableProviderConfigurationError()
+    {
+        var harness = new Harness(
+            outputJson: ValidOutput(),
+            throwOnGenerate: new AiProviderException(new AiProviderError(
+                AiProviderErrorKind.Configuration,
+                "Invalid schema for response_format 'content_studio_schema': required missing evidenceItemIds.",
+                false)));
+
+        GenerationJobExecutionResult result = await harness.Executor.ExecuteAsync(harness.Job);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(GenerationJobFailureKinds.ProviderConfiguration, result.FailureKind);
+        Assert.Equal(1, harness.Provider.CallCount);
+        Assert.Contains("schema", result.FailureMessageScrubbed ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task ContextAssembler_OnlyIncludesPlanFields()
     {
         var content = new GenerationContentSnapshot
@@ -188,11 +206,11 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
 
     private sealed class Harness
     {
-        public Harness(string outputJson, string? brief = null, bool excluded = false)
+        public Harness(string outputJson, string? brief = null, bool excluded = false, Exception? throwOnGenerate = null)
         {
             Jobs = new InMemoryGenerationJobStore();
             Proposals = new InMemoryProposalStore(Jobs);
-            Provider = new FakeStructuredProvider(outputJson);
+            Provider = new FakeStructuredProvider(outputJson, throwOnGenerate);
             var registry = new ContentStudioAiProviderRegistry([Provider], NullLogger<ContentStudioAiProviderRegistry>.Instance);
 
             var content = new GenerationContentSnapshot

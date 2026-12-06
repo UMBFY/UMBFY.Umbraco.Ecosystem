@@ -47,7 +47,7 @@ import {
  * Fake AI remains the default automated path; real OpenAI is owner-authorized separately.
  */
 
-const EXPECTED_PACKAGE_VERSION = "0.3.26";
+const EXPECTED_PACKAGE_VERSION = "0.3.27";
 
 const evidenceRoot =
   process.env.UMBFY_CI_EVIDENCE ??
@@ -60,7 +60,7 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 test.describe("Content Studio M3.10.6 final UX", () => {
-  test("loaded package is Content Studio 0.3.26 before journey work", async ({ page }) => {
+  test("loaded package is Content Studio 0.3.27 before journey work", async ({ page }) => {
     await assertFrontendPackageVersion(page, EXPECTED_PACKAGE_VERSION);
     await login(page);
     await assertLoadedPackageVersion(page, EXPECTED_PACKAGE_VERSION);

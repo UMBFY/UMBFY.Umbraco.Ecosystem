@@ -130,13 +130,10 @@ internal sealed class OpenAiHttpTransport
 
 internal sealed record OpenAiHttpResult(System.Net.HttpStatusCode StatusCode, string Body, TimeSpan? RetryAfter);
 
-internal sealed class OpenAiProviderException : Exception
+internal sealed class OpenAiProviderException : AiProviderException
 {
     public OpenAiProviderException(AiProviderError error)
-        : base(error.SanitizedMessage)
+        : base(error)
     {
-        Error = error;
     }
-
-    public AiProviderError Error { get; }
 }
