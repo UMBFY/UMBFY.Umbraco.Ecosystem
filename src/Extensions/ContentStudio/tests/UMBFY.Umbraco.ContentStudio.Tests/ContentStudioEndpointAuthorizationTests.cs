@@ -35,12 +35,15 @@ namespace UMBFY.Umbraco.ContentStudio.Tests;
 /// </summary>
 public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
 {
+    private static readonly Guid KnownComponentKey = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+
     private static readonly string[] ReadUrls =
     [
         "/umbraco/management/api/v1/umbfy/content-studio/status",
         "/umbraco/management/api/v1/umbfy/content-studio/overview",
         "/umbraco/management/api/v1/umbfy/content-studio/schema",
         "/umbraco/management/api/v1/umbfy/content-studio/component-intelligence",
+        $"/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/{KnownComponentKey:D}",
         "/umbraco/management/api/v1/umbfy/content-studio/inventory",
         "/umbraco/management/api/v1/umbfy/content-studio/health/summary",
         "/umbraco/management/api/v1/umbfy/content-studio/health",
@@ -131,6 +134,7 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
     [Theory]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/schema")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/component-intelligence")]
+    [InlineData("/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/overview")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/inventory")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/health/summary")]
@@ -139,6 +143,20 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
     {
         using HttpResponseMessage response = await SendAs(TestAuthHandler.ContentEditor, url);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ComponentIntelligenceEntryEndpoint_IsProtected_AndReturnsNotFoundForUnknownType()
+    {
+        string url = $"/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/{Guid.NewGuid():D}";
+
+        using HttpResponseMessage anonymous = await _client!.GetAsync(url);
+        using HttpResponseMessage noSection = await SendAs(TestAuthHandler.UserWithoutContentSection, url);
+        using HttpResponseMessage editor = await SendAs(TestAuthHandler.ContentEditor, url);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, noSection.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, editor.StatusCode);
     }
 
     [Fact]
@@ -250,8 +268,28 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
 
         public Task<ComponentIntelligenceEntry?> GetEntryAsync(
             Guid contentTypeKey,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult<ComponentIntelligenceEntry?>(null);
+            CancellationToken cancellationToken = default)
+        {
+            if (contentTypeKey != KnownComponentKey)
+                return Task.FromResult<ComponentIntelligenceEntry?>(null);
+
+            return Task.FromResult<ComponentIntelligenceEntry?>(new ComponentIntelligenceEntry
+            {
+                Key = KnownComponentKey,
+                Alias = "testComponent",
+                Name = "Test component",
+                IsElement = true,
+                Properties = [],
+                Purpose = new ComponentPurposeSuggestion
+                {
+                    PurposeId = "generic",
+                    DisplayName = "Generic",
+                    Explanation = "Test fixture.",
+                    Confidence = 0.2,
+                },
+                GenerationReadiness = "not-ready",
+            });
+        }
     }
 
     private sealed class FakeContentInventoryService : IContentInventoryService

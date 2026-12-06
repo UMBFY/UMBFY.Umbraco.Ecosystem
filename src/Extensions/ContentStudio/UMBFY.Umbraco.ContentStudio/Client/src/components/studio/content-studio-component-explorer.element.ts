@@ -117,6 +117,7 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
 
         <div class="toolbar">
           <uui-input
+            label="Filter components"
             .value=${this._filter}
             placeholder="Filter by name, alias or purpose"
             @input=${(e: Event) => {
@@ -124,19 +125,22 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
             }}
             data-testid="cs-component-explorer-filter"
           ></uui-input>
-          <uui-button-group>
+          <uui-button-group role="group" aria-label="Component kind filter">
             <uui-button
               look=${this._kind === "all" ? "primary" : "secondary"}
+              aria-pressed=${this._kind === "all" ? "true" : "false"}
               @click=${() => (this._kind = "all")}
               >All</uui-button
             >
             <uui-button
               look=${this._kind === "documents" ? "primary" : "secondary"}
+              aria-pressed=${this._kind === "documents" ? "true" : "false"}
               @click=${() => (this._kind = "documents")}
               >Documents</uui-button
             >
             <uui-button
               look=${this._kind === "elements" ? "primary" : "secondary"}
+              aria-pressed=${this._kind === "elements" ? "true" : "false"}
               @click=${() => (this._kind = "elements")}
               >Elements</uui-button
             >
