@@ -101,15 +101,24 @@ public sealed record NormalizedValue
     public bool IsEmpty => Kind == NormalizedValueKind.Empty;
 
     /// <summary>
+    /// Canonical numeric text form. Trailing zeros are stripped because <see cref="decimal"/>
+    /// preserves the scale it was parsed with (<c>"3.50"</c> stays <c>3.50</c>) while
+    /// JavaScript numbers do not. Without this, the text projection of the same stored value
+    /// would differ between the two evaluators and <c>contains</c> on a numeric property
+    /// would disagree. 29 placeholders covers decimal's full significant range.
+    /// </summary>
+    private const string NumberFormat = "0.#############################";
+
+    /// <summary>
     /// Text projection used by the text operators, so a number or date can still be
-    /// matched with <c>contains</c>. Uses invariant culture and round-trip date format
-    /// so the projection is identical on both sides of the contract.
+    /// matched with <c>contains</c>. Uses invariant culture, the canonical numeric form and
+    /// a round-trip date format so the projection is identical on both sides of the contract.
     /// </summary>
     public string AsText() => Kind switch
     {
         NormalizedValueKind.Empty => string.Empty,
         NormalizedValueKind.Boolean => Boolean!.Value ? "true" : "false",
-        NormalizedValueKind.Number => Number!.Value.ToString(CultureInfo.InvariantCulture),
+        NormalizedValueKind.Number => Number!.Value.ToString(NumberFormat, CultureInfo.InvariantCulture),
         NormalizedValueKind.Date => Date!.Value.ToString("yyyy-MM-ddTHH:mm:ss.FFFFFFFK", CultureInfo.InvariantCulture),
         NormalizedValueKind.Text => Text!,
         NormalizedValueKind.Collection => string.Join(",", Items),

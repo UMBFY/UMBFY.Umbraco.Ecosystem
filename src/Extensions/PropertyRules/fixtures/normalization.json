@@ -28,6 +28,13 @@
       "expect": { "kind": "collection", "items": ["3", "5"] }
     },
 
+    {
+      "name": "trailing zeros do not change the number",
+      "$comment": "C# decimal keeps the scale it parsed (3.50); JavaScript numbers do not. Both must reach the same canonical text form, which the endsWith operator case pins down.",
+      "raw": "3.50",
+      "expect": { "kind": "number", "number": "3.5" }
+    },
+
     { "name": "iso date", "raw": "2026-03-01T09:30:00Z", "expect": { "kind": "date", "date": "2026-03-01T09:30:00Z" } },
     { "name": "date only", "raw": "2026-03-01", "expect": { "kind": "date", "date": "2026-03-01T00:00:00Z" } },
     {

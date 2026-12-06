@@ -76,6 +76,14 @@
       "values": ["5"],
       "expect": false
     },
+    {
+      "name": "canonical numeric text: \"3.50\" ends with 5, not 0",
+      "$comment": "The text projection of a number strips trailing zeros on both sides, so endsWith agrees between the editor and publish.",
+      "raw": "3.50",
+      "operator": "endsWith",
+      "values": ["5"],
+      "expect": true
+    },
     { "name": "between inclusive lower", "raw": 5, "operator": "between", "values": ["5", "10"], "expect": true },
     { "name": "between inclusive upper", "raw": 10, "operator": "between", "values": ["5", "10"], "expect": true },
     { "name": "between outside", "raw": 11, "operator": "between", "values": ["5", "10"], "expect": false },
