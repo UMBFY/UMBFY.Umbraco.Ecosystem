@@ -5,11 +5,13 @@ import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal, UMB_CONFIRM_MODAL } from "@umbraco-cms/backoffice/modal";
 import {
   CONTENT_STUDIO_SECTION_PATH,
+  CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS,
   CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
   CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS,
   CONTENT_STUDIO_VIEW_HEALTH_ALIAS,
   CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
   CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS,
+  CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS,
   CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
   CONTENT_STUDIO_NAV_ITEMS,
 } from "../../constants.js";
@@ -1018,8 +1020,28 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         ${this.#summaryGroup("contentStudio_onboardingOptionalRecs", groups.optional)}
         ${this.#summaryGroup("contentStudio_onboardingBlocking", groups.blocking)}
         ${this.#summaryGroup("contentStudio_onboardingUnavailable", groups.unavailable)}
+        ${report?.coreComplete || snap.aiReady
+          ? html`<section class="summary-group" data-testid="cs-onboarding-first-proposal">
+              <h3>${this.localize.term("contentStudio_onboardingFirstProposalTitle")}</h3>
+              <p>${this.localize.term("contentStudio_onboardingFirstProposalBody")}</p>
+              <div class="links">
+                <a
+                  data-testid="cs-onboarding-open-ai-workspace"
+                  href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS)}
+                  >${this.localize.term("contentStudio_onboardingOpenAiWorkspace")}</a
+                >
+                <a
+                  data-testid="cs-onboarding-open-proposals"
+                  href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS)}
+                  >${this.localize.term("contentStudio_onboardingOpenProposals")}</a
+                >
+              </div>
+            </section>`
+          : nothing}
         <h3>${this.localize.term("contentStudio_onboardingNextActions")}</h3>
         <div class="links">
+          <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS)}>${this.localize.term("contentStudio_navAiWorkspace")}</a>
+          <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS)}>${this.localize.term("contentStudio_navProposals")}</a>
           <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS)}>${this.localize.term("contentStudio_navContentExplorer")}</a>
           <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_HEALTH_ALIAS)}>${this.localize.term("contentStudio_navHealth")}</a>
           <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_BUSINESS_ALIAS)}>${this.localize.term("contentStudio_navBusinessBrand")}</a>

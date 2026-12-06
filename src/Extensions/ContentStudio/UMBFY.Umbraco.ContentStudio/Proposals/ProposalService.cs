@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
@@ -21,6 +22,7 @@ public sealed class ProposalService : IProposalService
     private readonly ISchemaDiscoveryService _schema;
     private readonly ISemanticMappingService _mappings;
     private readonly IBusinessAwareProposalAuthorization _businessAwareAuth;
+    private readonly IBusinessCultureCatalog? _cultures;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
 
     public ProposalService(
@@ -31,7 +33,8 @@ public sealed class ProposalService : IProposalService
         ISchemaDiscoveryService schema,
         ISemanticMappingService mappings,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
-        IBusinessAwareProposalAuthorization? businessAwareAuth = null)
+        IBusinessAwareProposalAuthorization? businessAwareAuth = null,
+        IBusinessCultureCatalog? cultures = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
@@ -41,6 +44,7 @@ public sealed class ProposalService : IProposalService
         _mappings = mappings ?? throw new ArgumentNullException(nameof(mappings));
         _businessAwareAuth = businessAwareAuth ?? new NullBusinessAwareProposalAuthorization();
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _cultures = cultures;
     }
 
     public async Task<ProposalView?> GetAuthorizedAsync(Guid id, IUser user, CancellationToken cancellationToken = default)
@@ -524,9 +528,37 @@ public sealed class ProposalService : IProposalService
             effective.Mappings);
     }
 
-    private async Task<bool> CanViewAsync(IUser user, ProposalDto proposal, CancellationToken cancellationToken) =>
-        await _access.CanBrowseAsync(user, proposal.ContentKey, cancellationToken).ConfigureAwait(false)
-        || await _access.CanBrowseAsync(user, proposal.SiteRootKey, cancellationToken).ConfigureAwait(false);
+    private async Task<bool> CanViewAsync(IUser user, ProposalDto proposal, CancellationToken cancellationToken)
+    {
+        if (!await UserMayAccessCultureAsync(user, proposal.Culture, cancellationToken).ConfigureAwait(false))
+            return false;
+
+        return await _access.CanBrowseAsync(user, proposal.ContentKey, cancellationToken).ConfigureAwait(false)
+            || await _access.CanBrowseAsync(user, proposal.SiteRootKey, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<bool> UserMayAccessCultureAsync(IUser user, string? culture, CancellationToken cancellationToken)
+    {
+        if (_cultures is null)
+            return true;
+
+        string cultureKey = string.IsNullOrWhiteSpace(culture)
+            ? ContentStudioPersistenceConstants.AllCulturesSentinel
+            : culture.Trim();
+        try
+        {
+            await _cultures.EnsureUserMayAccessCultureAsync(user, cultureKey, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (BusinessProfileForbiddenException)
+        {
+            return false;
+        }
+        catch (BusinessProfileValidationException)
+        {
+            return false;
+        }
+    }
 
     private async Task<bool> CanDecideAsync(
         IUser user,
@@ -534,6 +566,9 @@ public sealed class ProposalService : IProposalService
         GenerationJobDto? job,
         CancellationToken cancellationToken)
     {
+        if (!await UserMayAccessCultureAsync(user, proposal.Culture, cancellationToken).ConfigureAwait(false))
+            return false;
+
         if (!await _access.CanBrowseAsync(user, proposal.ContentKey, cancellationToken).ConfigureAwait(false))
             return false;
 

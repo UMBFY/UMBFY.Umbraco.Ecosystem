@@ -13,8 +13,10 @@ import {
   exportMappings,
   fetchEffectiveMappings,
   fetchMappingSuggestions,
+  isBulkPromotableSuggestion,
   previewImportMappings,
   promoteSuggestion,
+  promoteSuggestionsBulk,
   reconfirmMapping,
   updateMapping,
   type SemanticEffectiveMappingsResponse,
@@ -28,6 +30,7 @@ import {
   type ContentStudioAuthConfig,
   type ContentStudioRequestErrorKind,
 } from "../api/content-studio-http.js";
+import { semanticRoleLabel } from "./studio/semantic-role-labels.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -59,6 +62,9 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
 
   @state()
   private _busyRole?: string;
+
+  @state()
+  private _bulkBusy = false;
 
   @state()
   private _message?: string;
@@ -129,7 +135,12 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
     if (!this._contentTypeKey) return;
     const [effective, suggestions] = await Promise.all([
       fetchEffectiveMappings(() => this.#authConfig(), this._contentTypeKey, EMPTY_GUID, undefined, signal),
-      fetchMappingSuggestions(() => this.#authConfig(), this._contentTypeKey, signal),
+      fetchMappingSuggestions(
+        () => this.#authConfig(),
+        this._contentTypeKey,
+        { siteRootKey: EMPTY_GUID, includeAlreadyDecided: true },
+        signal,
+      ),
     ]);
     this._effective = effective;
     this._suggestions = suggestions;
@@ -149,6 +160,35 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
 
   #suggestionFor(role: string): SemanticSuggestionView | undefined {
     return this._suggestions.find((s) => s.role === role);
+  }
+
+  #strengthLabel(strength: string | undefined | null): string {
+    const value = (strength ?? "").toString().trim().toLowerCase();
+    switch (value) {
+      case "strong":
+        return this.localize.term("contentStudio_mappingsStrengthStrong");
+      case "moderate":
+        return this.localize.term("contentStudio_mappingsStrengthModerate");
+      case "weak":
+        return this.localize.term("contentStudio_mappingsStrengthWeak");
+      case "ambiguous":
+        return this.localize.term("contentStudio_mappingsStrengthAmbiguous");
+      default:
+        return strength?.toString() || "—";
+    }
+  }
+
+  #roleLabel(role: string): string {
+    return semanticRoleLabel((key) => this.localize.term(key), role);
+  }
+
+  #eligibleSuggestions(): SemanticSuggestionView[] {
+    return this._suggestions.filter(isBulkPromotableSuggestion);
+  }
+
+  #isDecidedMapping(mapping: SemanticMappingView): boolean {
+    const confidence = (mapping.confidence ?? "").toString().toLowerCase();
+    return confidence === "explicit" || confidence === "explicitnone";
   }
 
   async #setProperty(mapping: SemanticMappingView, propertyAlias: string): Promise<void> {
@@ -214,11 +254,10 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
     }
   }
 
-  async #promote(mapping: SemanticMappingView): Promise<void> {
+  async #promote(suggestion: SemanticSuggestionView): Promise<void> {
     const type = this.#selectedType();
-    const suggestion = this.#suggestionFor(mapping.role);
-    if (!type || !suggestion) return;
-    this._busyRole = mapping.role;
+    if (!type || suggestion.alreadyDecided || !suggestion.propertyAlias) return;
+    this._busyRole = suggestion.role;
     this._message = undefined;
     try {
       await promoteSuggestion(() => this.#authConfig(), {
@@ -226,7 +265,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         scopeKind: type.isElement ? "ElementType" : "DocumentType",
         contentTypeKey: type.key,
         contentTypeAlias: type.alias,
-        role: mapping.role,
+        role: suggestion.role,
         disposition: "Property",
         propertyAlias: suggestion.propertyAlias,
       });
@@ -236,6 +275,38 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
       this._error = requestErrorKind(error);
     } finally {
       this._busyRole = undefined;
+    }
+  }
+
+  async #bulkApprove(): Promise<void> {
+    const type = this.#selectedType();
+    const eligible = this.#eligibleSuggestions();
+    if (!type || eligible.length === 0) return;
+    this._bulkBusy = true;
+    this._message = undefined;
+    try {
+      const result = await promoteSuggestionsBulk(() => this.#authConfig(), {
+        items: eligible.map((s) => ({
+          siteRootKey: EMPTY_GUID,
+          scopeKind: type.isElement ? "ElementType" : "DocumentType",
+          contentTypeKey: type.key,
+          contentTypeAlias: type.alias,
+          role: s.role,
+          disposition: "Property",
+          propertyAlias: s.propertyAlias,
+        })),
+      });
+      await this.#loadMappings();
+      this._message = this.localize.term(
+        "contentStudio_mappingsBulkApproved",
+        String(result.created.length),
+        String(result.skipped.length),
+        String(result.failures.length),
+      );
+    } catch (error) {
+      this._error = requestErrorKind(error);
+    } finally {
+      this._bulkBusy = false;
     }
   }
 
@@ -342,6 +413,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
     }
 
     const type = this.#selectedType();
+    const eligible = this.#eligibleSuggestions();
     return html`
       <section class="toolbar">
         <label>
@@ -363,7 +435,19 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         <uui-button look="secondary" @click=${() => void this.#reload()}>
           ${this.localize.term("contentStudio_statusRetry")}
         </uui-button>
+        <uui-button
+          look="primary"
+          color="positive"
+          data-testid="cs-mappings-bulk-approve"
+          ?disabled=${this._bulkBusy || eligible.length === 0}
+          @click=${() => void this.#bulkApprove()}
+        >
+          ${this._bulkBusy
+            ? this.localize.term("contentStudio_mappingsBulkBusy")
+            : this.localize.term("contentStudio_mappingsBulkApprove")}
+        </uui-button>
       </section>
+      <p class="meta">${this.localize.term("contentStudio_mappingsBulkApproveHint")}</p>
 
       ${this._message ? html`<p class="meta" role="status">${this._message}</p>` : nothing}
       ${this._effective?.driftCount
@@ -371,6 +455,25 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
             ${this.localize.term("contentStudio_mappingsDrift", String(this._effective.driftCount))}
           </p>`
         : nothing}
+
+      <uui-box headline=${this.localize.term("contentStudio_mappingsSuggestions")}>
+        ${this._suggestions.length === 0
+          ? html`<p class="empty-inline">${this.localize.term("contentStudio_mappingsSuggestionsEmpty")}</p>`
+          : html`<table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">${this.localize.term("contentStudio_mappingsRole")}</th>
+                  <th scope="col">${this.localize.term("contentStudio_mappingsStrength")}</th>
+                  <th scope="col">${this.localize.term("contentStudio_mappingsProperty")}</th>
+                  <th scope="col">${this.localize.term("contentStudio_mappingsAlternatives")}</th>
+                  <th scope="col">${this.localize.term("contentStudio_mappingsActions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${this._suggestions.map((s) => this.#renderSuggestionRow(s))}
+              </tbody>
+            </table>`}
+      </uui-box>
 
       <uui-box headline=${this.localize.term("contentStudio_mappingsEffective")}>
         ${!this._effective || this._effective.mappings.length === 0
@@ -430,14 +533,65 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
     `;
   }
 
+  #renderSuggestionRow(suggestion: SemanticSuggestionView) {
+    const busy = this._busyRole === suggestion.role || this._bulkBusy;
+    const strength = suggestion.strength ?? suggestion.confidence;
+    const propertyLabel = suggestion.propertyName
+      ? `${suggestion.propertyName} (${suggestion.propertyAlias})`
+      : suggestion.propertyAlias;
+    const decided = suggestion.alreadyDecided === true;
+    const writeOk = suggestion.generationWriteCompatible !== false;
+    return html`<tr data-testid=${`cs-mapping-suggestion-${suggestion.role}`}>
+      <td>
+        <strong>${this.#roleLabel(suggestion.role)}</strong>
+        <div class="reason">${suggestion.reason}</div>
+        ${decided
+          ? html`<div class="meta">${this.localize.term("contentStudio_mappingsAlreadyDecided")}</div>`
+          : nothing}
+        <div class="meta">
+          ${writeOk
+            ? this.localize.term("contentStudio_mappingsWriteCompatible")
+            : this.localize.term("contentStudio_mappingsWriteIncompatible")}
+        </div>
+      </td>
+      <td>${this.#strengthLabel(strength)}</td>
+      <td>${propertyLabel || "—"}</td>
+      <td>
+        ${(suggestion.alternatives ?? []).length
+          ? html`<ul class="alts">
+              ${(suggestion.alternatives ?? []).map(
+                (alt) => html`<li>
+                  <strong
+                    >${alt.propertyName
+                      ? `${alt.propertyName} (${alt.propertyAlias})`
+                      : alt.propertyAlias}</strong
+                  >
+                  · ${this.#strengthLabel(alt.strength)}
+                  <div class="reason">${alt.reason}</div>
+                </li>`,
+              )}
+            </ul>`
+          : html`<span class="meta">—</span>`}
+      </td>
+      <td class="actions">
+        ${!decided && writeOk && suggestion.propertyAlias
+          ? html`<uui-button look="secondary" compact ?disabled=${busy} @click=${() => void this.#promote(suggestion)}>
+              ${this.localize.term("contentStudio_mappingsPromote")}
+            </uui-button>`
+          : nothing}
+      </td>
+    </tr>`;
+  }
+
   #renderRow(mapping: SemanticMappingView, type?: ContentTypeProfile) {
-    const busy = this._busyRole === mapping.role;
+    const busy = this._busyRole === mapping.role || this._bulkBusy;
     const suggestion = this.#suggestionFor(mapping.role);
     const properties = type?.properties ?? [];
     const persisted = Boolean(mapping.id && mapping.id !== EMPTY_GUID && mapping.revision > 0);
+    const decided = this.#isDecidedMapping(mapping);
     return html`<tr>
       <td>
-        <strong>${mapping.role}</strong>
+        <strong>${this.#roleLabel(mapping.role)}</strong>
         ${mapping.reason ? html`<div class="reason">${mapping.reason}</div>` : nothing}
       </td>
       <td>${mapping.confidence}</td>
@@ -463,8 +617,8 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         <uui-button look="secondary" compact ?disabled=${busy} @click=${() => void this.#setExplicitNone(mapping)}>
           ${this.localize.term("contentStudio_mappingsExplicitNone")}
         </uui-button>
-        ${suggestion && mapping.confidence === "suggested"
-          ? html`<uui-button look="secondary" compact ?disabled=${busy} @click=${() => void this.#promote(mapping)}>
+        ${suggestion && !decided && suggestion.alreadyDecided !== true && mapping.confidence === "suggested"
+          ? html`<uui-button look="secondary" compact ?disabled=${busy} @click=${() => void this.#promote(suggestion)}>
               ${this.localize.term("contentStudio_mappingsPromote")}
             </uui-button>`
           : nothing}
@@ -543,6 +697,11 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
         padding: var(--uui-size-space-2) var(--uui-size-space-3);
         border-bottom: 1px solid var(--uui-color-border);
         vertical-align: top;
+      }
+
+      .alts {
+        margin: 0;
+        padding-left: 1.1rem;
       }
 
       .import {

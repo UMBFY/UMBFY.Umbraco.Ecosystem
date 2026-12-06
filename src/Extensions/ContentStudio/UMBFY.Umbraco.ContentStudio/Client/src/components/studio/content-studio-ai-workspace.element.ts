@@ -41,6 +41,10 @@ import {
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import {
+  fetchKnowledgeSources,
+  type KnowledgeSourceView,
+} from "../../api/content-studio-business-profiles.api.js";
+import {
   BRIEF_MAX,
   EMPTY_GUID,
   OPERATION_OPTIONS,
@@ -51,6 +55,7 @@ import {
   operationIsActionable,
   truncatePreview,
 } from "./content-studio-ai-workspace.helpers.js";
+import { semanticRoleLabel } from "./semantic-role-labels.js";
 import { DestinationRequestGate, STUDIO_PAGE_SIZE, studioScopeKey } from "./studio-destination.shared.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
@@ -127,6 +132,9 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   private _excludedKnowledgeSourceIds: string[] = [];
 
   @state()
+  private _knowledgeSourcesById: Record<string, KnowledgeSourceView> = {};
+
+  @state()
   private _selectedRoles: string[] = [];
 
   @state()
@@ -147,6 +155,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   /** Monotonic owner for _busy so superseded/cancelled requests cannot clear a newer operation. */
   #busyOwner = 0;
   #loadKey = "";
+  #knowledgeLabelProfileId = "";
   #studio?: ContentStudioStudioContext;
   #gate = new DestinationRequestGate();
   #pollAbort?: AbortController;
@@ -190,6 +199,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     this._contextPreflight = undefined;
     this._includeBusinessContext = false;
     this._excludedKnowledgeSourceIds = [];
+    this._knowledgeSourcesById = {};
+    this.#knowledgeLabelProfileId = "";
     this._selectedRoles = [];
     this._connectionId = "";
     this._modelId = "";
@@ -207,6 +218,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     this._contextPreflight = undefined;
     this._includeBusinessContext = false;
     this._excludedKnowledgeSourceIds = [];
+    this._knowledgeSourcesById = {};
+    this.#knowledgeLabelProfileId = "";
     this._selectedRoles = [];
     this._connectionId = "";
     this._modelId = "";
@@ -373,6 +386,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         preflight.businessContextAvailable &&
         !preflight.blockers?.length &&
         preflight.consentIncludesBusinessKnowledge;
+      await this.#ensureKnowledgeSourceLabels(signal);
     } catch {
       if (signal?.aborted) return;
       this._contextPreflight = undefined;
@@ -415,6 +429,42 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     const pool =
       this._contextPreflight?.availableKnowledge ?? this._contextPreflight?.selectedKnowledge ?? [];
     return [...new Set(pool.map((k) => k.sourceId).filter(Boolean))];
+  }
+
+  #knowledgeSourceLabel(sourceId: string): string {
+    const source = this._knowledgeSourcesById[sourceId];
+    if (!source) return sourceId;
+    const name = source.displayLabel?.trim() || source.sourceKind?.trim();
+    if (!name) return sourceId;
+    const culture = source.culture?.trim();
+    return culture ? `${name} (${culture})` : name;
+  }
+
+  #roleLabel(role: string): string {
+    return semanticRoleLabel((key) => this.localize.term(key), role);
+  }
+
+  async #ensureKnowledgeSourceLabels(signal?: AbortSignal): Promise<void> {
+    const profileId =
+      this._contextPreflight?.businessProfileId?.trim() ||
+      this._snapshot?.assignedProfile?.id?.trim() ||
+      "";
+    if (!profileId) return;
+    if (this.#knowledgeLabelProfileId === profileId && Object.keys(this._knowledgeSourcesById).length > 0) {
+      return;
+    }
+    try {
+      const sources = await fetchKnowledgeSources(profileId, () => this.#authConfig(), signal);
+      if (signal?.aborted) return;
+      const byId: Record<string, KnowledgeSourceView> = {};
+      for (const source of sources) {
+        if (source.id) byId[source.id] = source;
+      }
+      this._knowledgeSourcesById = byId;
+      this.#knowledgeLabelProfileId = profileId;
+    } catch {
+      // Labels are best-effort; exclusion still works with source ids.
+    }
   }
 
   #jobStateColor(state: string): "default" | "positive" | "warning" | "danger" {
@@ -610,7 +660,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         data: {
           documentName: selected.name,
           culture: mutationIdentity.culture,
-          propertyLabels: selectedItems.map((i) => `${i.role} (${i.propertyAlias})`),
+          propertyLabels: selectedItems.map((i) => `${this.#roleLabel(i.role)} (${i.propertyAlias})`),
           connectionHost: connection.endpointHost,
           connectionName: connection.displayName,
           modelId: mutationIdentity.modelId,
@@ -1049,7 +1099,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
                       : this._excludedKnowledgeSourceIds.filter((id) => id !== sourceId);
                     void this.#refreshBusinessContextAvailability();
                   }}
-                  >${sourceId}</uui-checkbox
+                  >${this.#knowledgeSourceLabel(sourceId)}</uui-checkbox
                 >`,
               )}
             </div>`
@@ -1106,7 +1156,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
             <div class="prop-card-main">
               <div class="prop-card-title">
                 <span class="prop-label">${item.label}</span>
-                <span class="role">${item.role}</span>
+                <span class="role">${this.#roleLabel(item.role)}</span>
               </div>
               <p class="preview">${truncatePreview(item.currentValuePreview || "")}</p>
             </div>
@@ -1125,7 +1175,9 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         ? html`<div class="unsupported" role="status">
             <strong>${this.localize.term("contentStudio_aiStudioUnsupported")}</strong>
             <ul>
-              ${(this._plan?.unsupported ?? []).map((u) => html`<li>${u.role}: ${u.reason}</li>`)}
+              ${(this._plan?.unsupported ?? []).map(
+                (u) => html`<li>${this.#roleLabel(u.role)}: ${u.reason}</li>`,
+              )}
             </ul>
           </div>`
         : nothing}

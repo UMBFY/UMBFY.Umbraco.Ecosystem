@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Generation;
@@ -31,6 +32,7 @@ public sealed class ProposalApplyService : IProposalApplyService
     private readonly IContentHealthAssessmentService _health;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
     private readonly IBusinessAwareProposalAuthorization _businessAwareAuth;
+    private readonly IBusinessCultureCatalog? _cultures;
     private readonly ILogger<ProposalApplyService> _logger;
 
     public ProposalApplyService(
@@ -45,7 +47,8 @@ public sealed class ProposalApplyService : IProposalApplyService
         IContentHealthAssessmentService health,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
         ILogger<ProposalApplyService> logger,
-        IBusinessAwareProposalAuthorization? businessAwareAuth = null)
+        IBusinessAwareProposalAuthorization? businessAwareAuth = null,
+        IBusinessCultureCatalog? cultures = null)
     {
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _applies = applies ?? throw new ArgumentNullException(nameof(applies));
@@ -59,6 +62,7 @@ public sealed class ProposalApplyService : IProposalApplyService
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _businessAwareAuth = businessAwareAuth ?? new NullBusinessAwareProposalAuthorization();
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _cultures = cultures;
     }
 
     public async Task<ApplyPreflightView> PreflightAsync(
@@ -554,6 +558,9 @@ public sealed class ProposalApplyService : IProposalApplyService
         ProposalDto proposal = await _proposals.GetAsync(proposalId, cancellationToken).ConfigureAwait(false)
             ?? throw new ApplyNotFoundException();
 
+        if (!await UserMayAccessCultureAsync(user, proposal.Culture, cancellationToken).ConfigureAwait(false))
+            throw new ApplyNotFoundException();
+
         if (!await _access.CanBrowseAsync(user, proposal.ContentKey, cancellationToken).ConfigureAwait(false)
             && !await _access.CanBrowseAsync(user, proposal.SiteRootKey, cancellationToken).ConfigureAwait(false))
         {
@@ -753,9 +760,37 @@ public sealed class ProposalApplyService : IProposalApplyService
         }
     }
 
-    private async Task<bool> CanViewAsync(IUser user, ApplyOperationDto op, CancellationToken cancellationToken) =>
-        await _access.CanBrowseAsync(user, op.ContentKey, cancellationToken).ConfigureAwait(false)
-        || await _access.CanBrowseAsync(user, op.SiteRootKey, cancellationToken).ConfigureAwait(false);
+    private async Task<bool> CanViewAsync(IUser user, ApplyOperationDto op, CancellationToken cancellationToken)
+    {
+        if (!await UserMayAccessCultureAsync(user, op.Culture, cancellationToken).ConfigureAwait(false))
+            return false;
+
+        return await _access.CanBrowseAsync(user, op.ContentKey, cancellationToken).ConfigureAwait(false)
+            || await _access.CanBrowseAsync(user, op.SiteRootKey, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<bool> UserMayAccessCultureAsync(IUser user, string? culture, CancellationToken cancellationToken)
+    {
+        if (_cultures is null)
+            return true;
+
+        string cultureKey = string.IsNullOrWhiteSpace(culture)
+            ? ContentStudioPersistenceConstants.AllCulturesSentinel
+            : culture.Trim();
+        try
+        {
+            await _cultures.EnsureUserMayAccessCultureAsync(user, cultureKey, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (BusinessProfileForbiddenException)
+        {
+            return false;
+        }
+        catch (BusinessProfileValidationException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     /// Idempotent apply lookups must authorize the persisted operation before returning any outcome.

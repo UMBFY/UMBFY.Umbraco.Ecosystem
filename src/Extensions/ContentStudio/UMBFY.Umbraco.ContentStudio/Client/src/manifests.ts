@@ -213,7 +213,7 @@ export const manifests: Array<UmbExtensionManifest> = [
   {
     type: "dashboard",
     alias: CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
-    name: "Content Studio Semantic Mappings (legacy redirect)",
+    name: "Content Studio Content Mapping (legacy redirect)",
     element: legacyRedirect,
     weight: 10,
     meta: {

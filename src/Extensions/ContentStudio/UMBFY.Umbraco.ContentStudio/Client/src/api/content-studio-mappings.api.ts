@@ -4,6 +4,7 @@ import {
   CONTENT_STUDIO_MAPPINGS_IMPORT_APPLY_PATH,
   CONTENT_STUDIO_MAPPINGS_IMPORT_PREVIEW_PATH,
   CONTENT_STUDIO_MAPPINGS_PATH,
+  CONTENT_STUDIO_MAPPINGS_PROMOTE_BULK_PATH,
   CONTENT_STUDIO_MAPPINGS_PROMOTE_PATH,
   CONTENT_STUDIO_MAPPINGS_SUGGESTIONS_PATH,
 } from "../constants.js";
@@ -20,6 +21,8 @@ export type SemanticMappingConfidence =
   | "suggested"
   | "unmapped"
   | "ambiguous";
+
+export type SemanticSuggestionStrength = "strong" | "moderate" | "weak" | "ambiguous" | string;
 
 export interface SemanticMappingView {
   id: string;
@@ -50,11 +53,29 @@ export interface SemanticEffectiveMappingsResponse {
   driftCount: number;
 }
 
+export interface SemanticSuggestionAlternativeView {
+  propertyAlias: string;
+  propertyName?: string | null;
+  strength: SemanticSuggestionStrength;
+  reason: string;
+  propertyEditorAlias?: string | null;
+  editorKind?: string | null;
+  generationWriteCompatible?: boolean;
+}
+
 export interface SemanticSuggestionView {
   role: string;
   propertyAlias: string;
   reason: string;
+  /** Legacy field: mirrors strength category (never a percentage). */
   confidence: string;
+  strength?: SemanticSuggestionStrength;
+  propertyName?: string | null;
+  propertyEditorAlias?: string | null;
+  editorKind?: string | null;
+  generationWriteCompatible?: boolean;
+  alternatives?: SemanticSuggestionAlternativeView[];
+  alreadyDecided?: boolean;
 }
 
 export interface SemanticMappingWriteRequest {
@@ -68,6 +89,26 @@ export interface SemanticMappingWriteRequest {
   propertyTypeKey?: string | null;
   propertyAlias?: string | null;
   expectedRevision?: number | null;
+}
+
+export interface SemanticBulkPromoteRequest {
+  items: SemanticMappingWriteRequest[];
+}
+
+export interface SemanticBulkPromoteSkip {
+  role: string;
+  reason: string;
+}
+
+export interface SemanticBulkPromoteFailure {
+  role: string;
+  message: string;
+}
+
+export interface SemanticBulkPromoteResult {
+  created: SemanticMappingView[];
+  skipped: SemanticBulkPromoteSkip[];
+  failures: SemanticBulkPromoteFailure[];
 }
 
 export interface SemanticMappingExportDocument {
@@ -91,7 +132,13 @@ export interface SemanticImportApplyResult {
   issues: string[];
 }
 
-function withQuery(path: string, params: Record<string, string | number | undefined | null>): string {
+export type FetchMappingSuggestionsOptions = {
+  siteRootKey?: string;
+  culture?: string;
+  includeAlreadyDecided?: boolean;
+};
+
+function withQuery(path: string, params: Record<string, string | number | boolean | undefined | null>): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null || value === "") continue;
@@ -120,10 +167,17 @@ export async function fetchEffectiveMappings(
 export async function fetchMappingSuggestions(
   getConfig: () => Promise<ContentStudioAuthConfig>,
   contentTypeKey: string,
+  options?: FetchMappingSuggestionsOptions,
   signal?: AbortSignal,
   fetchImpl: typeof fetch = fetch,
 ): Promise<SemanticSuggestionView[]> {
-  const path = withQuery(CONTENT_STUDIO_MAPPINGS_SUGGESTIONS_PATH, { contentTypeKey });
+  const path = withQuery(CONTENT_STUDIO_MAPPINGS_SUGGESTIONS_PATH, {
+    contentTypeKey,
+    siteRootKey: options?.siteRootKey,
+    culture: options?.culture,
+    includeAlreadyDecided:
+      options?.includeAlreadyDecided === undefined ? undefined : options.includeAlreadyDecided,
+  });
   return contentStudioGet(path, getConfig, signal, fetchImpl);
 }
 
@@ -193,6 +247,24 @@ export async function promoteSuggestion(
   return created;
 }
 
+export async function promoteSuggestionsBulk(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  request: SemanticBulkPromoteRequest,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SemanticBulkPromoteResult> {
+  const result = await contentStudioSendJson<SemanticBulkPromoteResult>(
+    CONTENT_STUDIO_MAPPINGS_PROMOTE_BULK_PATH,
+    "POST",
+    getConfig,
+    request,
+    signal,
+    fetchImpl,
+  );
+  if (!result) throw new Error("Bulk promote returned an empty body.");
+  return result;
+}
+
 export async function reconfirmMapping(
   getConfig: () => Promise<ContentStudioAuthConfig>,
   id: string,
@@ -257,4 +329,12 @@ export async function applyImportMappings(
   );
   if (!result) throw new Error("Import apply returned an empty body.");
   return result;
+}
+
+/** Eligible for bulk approve: not already decided, prefers generation-write-compatible. */
+export function isBulkPromotableSuggestion(suggestion: SemanticSuggestionView): boolean {
+  if (suggestion.alreadyDecided) return false;
+  if (!suggestion.propertyAlias?.trim()) return false;
+  if (suggestion.generationWriteCompatible === false) return false;
+  return true;
 }

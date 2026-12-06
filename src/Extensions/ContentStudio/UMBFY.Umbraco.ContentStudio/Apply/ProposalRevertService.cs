@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
@@ -23,6 +24,7 @@ public sealed class ProposalRevertService : IProposalRevertService
     private readonly IContentStudioDraftWriter _draftWriter;
     private readonly IContentHealthAssessmentService _health;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
+    private readonly IBusinessCultureCatalog? _cultures;
     private readonly ILogger<ProposalRevertService> _logger;
 
     public ProposalRevertService(
@@ -34,7 +36,8 @@ public sealed class ProposalRevertService : IProposalRevertService
         IContentStudioDraftWriter draftWriter,
         IContentHealthAssessmentService health,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
-        ILogger<ProposalRevertService> logger)
+        ILogger<ProposalRevertService> logger,
+        IBusinessCultureCatalog? cultures = null)
     {
         _applies = applies ?? throw new ArgumentNullException(nameof(applies));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
@@ -45,6 +48,7 @@ public sealed class ProposalRevertService : IProposalRevertService
         _health = health ?? throw new ArgumentNullException(nameof(health));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _cultures = cultures;
     }
 
     public async Task<RevertAvailabilityView> GetAvailabilityAsync(
@@ -460,6 +464,8 @@ public sealed class ProposalRevertService : IProposalRevertService
             ?? throw new ApplyNotFoundException();
         if (op.Kind != ApplyOperationKinds.Apply)
             throw new ApplyValidationException("Only apply operations can be reverted.");
+        if (!await UserMayAccessCultureAsync(user, op.Culture, cancellationToken).ConfigureAwait(false))
+            throw new ApplyNotFoundException();
         if (!await _access.CanBrowseAsync(user, op.ContentKey, cancellationToken).ConfigureAwait(false)
             && !await _access.CanBrowseAsync(user, op.SiteRootKey, cancellationToken).ConfigureAwait(false))
         {
@@ -467,6 +473,29 @@ public sealed class ProposalRevertService : IProposalRevertService
         }
 
         return op;
+    }
+
+    private async Task<bool> UserMayAccessCultureAsync(IUser user, string? culture, CancellationToken cancellationToken)
+    {
+        if (_cultures is null)
+            return true;
+
+        string cultureKey = string.IsNullOrWhiteSpace(culture)
+            ? ContentStudioPersistenceConstants.AllCulturesSentinel
+            : culture.Trim();
+        try
+        {
+            await _cultures.EnsureUserMayAccessCultureAsync(user, cultureKey, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (BusinessProfileForbiddenException)
+        {
+            return false;
+        }
+        catch (BusinessProfileValidationException)
+        {
+            return false;
+        }
     }
 
     private async Task<RevertAvailabilityView> BuildAvailabilityAsync(
@@ -650,6 +679,9 @@ public sealed class ProposalRevertService : IProposalRevertService
         CancellationToken cancellationToken)
     {
         // Authorize the persisted resource before any conflict/existence signal.
+        if (!await UserMayAccessCultureAsync(user, operation.Culture, cancellationToken).ConfigureAwait(false))
+            throw new ApplyNotFoundException();
+
         if (!await _access.CanBrowseAsync(user, operation.ContentKey, cancellationToken).ConfigureAwait(false)
             && !await _access.CanBrowseAsync(user, operation.SiteRootKey, cancellationToken).ConfigureAwait(false))
         {

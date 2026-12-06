@@ -72,14 +72,29 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
     [ProducesResponseType(typeof(IReadOnlyList<SemanticSuggestionView>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Suggestions(
         [FromQuery] Guid contentTypeKey,
+        [FromQuery] Guid? siteRootKey = null,
+        [FromQuery] string? culture = null,
+        [FromQuery] bool includeAlreadyDecided = false,
         CancellationToken cancellationToken = default)
     {
         if (contentTypeKey == Guid.Empty)
             return BadRequest("contentTypeKey is required.");
 
+        IUser? user = CurrentUser();
+        if (user is null)
+            return Unauthorized();
+        if (!await CanAccessSitesAsync(user, cancellationToken, siteRootKey ?? Guid.Empty).ConfigureAwait(false))
+            return Forbid();
+
         try
         {
-            return Ok(await _mappings.GetSuggestionsAsync(contentTypeKey, cancellationToken).ConfigureAwait(false));
+            return Ok(await _mappings.GetSuggestionsAsync(
+                    contentTypeKey,
+                    siteRootKey ?? Guid.Empty,
+                    culture,
+                    includeAlreadyDecided,
+                    cancellationToken)
+                .ConfigureAwait(false));
         }
         catch (SemanticMappingValidationException ex)
         {
@@ -192,6 +207,34 @@ public sealed class ContentStudioSemanticMappingsController : ManagementApiContr
                 .PromoteSuggestionAsync(request, user.Key, cancellationToken)
                 .ConfigureAwait(false);
             return CreatedAtAction(nameof(Effective), new { contentTypeKey = created.ContentTypeKey }, created);
+        }
+        catch (SemanticMappingValidationException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    [HttpPost("promote/bulk")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(SemanticBulkPromoteResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> PromoteBulk(
+        [FromBody] SemanticBulkPromoteRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        IUser? user = CurrentUser();
+        if (user is null)
+            return Unauthorized();
+        if (request?.Items is null)
+            return BadRequest("items are required.");
+
+        Guid[] sites = request.Items.Select(i => i.SiteRootKey).Distinct().ToArray();
+        if (!await CanAccessSitesAsync(user, cancellationToken, sites).ConfigureAwait(false))
+            return Forbid();
+
+        try
+        {
+            return Ok(await _mappings.PromoteSuggestionsBulkAsync(request, user.Key, cancellationToken)
+                .ConfigureAwait(false));
         }
         catch (SemanticMappingValidationException ex)
         {

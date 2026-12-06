@@ -103,28 +103,75 @@ public sealed class SemanticPropertyResolver
 
     public IReadOnlyList<SemanticPropertyMapping> Suggest(ContentTypeProfile documentType)
     {
+        // Backward-compatible: first ranked candidate per role (legacy callers).
+        return SuggestDetailed(documentType)
+            .Where(s => s.Primary is not null)
+            .Select(s => s.Primary!)
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Deterministic Content Mapping suggestions with strength categories and ranked alternatives.
+    /// Does not invent statistical confidence percentages.
+    /// </summary>
+    public IReadOnlyList<SemanticSuggestionSet> SuggestDetailed(ContentTypeProfile documentType)
+    {
         ArgumentNullException.ThrowIfNull(documentType);
-        List<SemanticPropertyMapping> suggestions = [];
+        List<SemanticSuggestionSet> sets = [];
         foreach (string role in SemanticRole.PropertyRoles)
         {
+            List<SemanticSuggestionCandidate> candidates = [];
             foreach (PropertyCapability property in documentType.Properties)
             {
-                if (MatchesSuggestion(role, property))
-                {
-                    suggestions.Add(new SemanticPropertyMapping(
-                        Role: role,
-                        PropertyAlias: property.Alias,
-                        Confidence: SemanticMappingConfidence.Suggested,
-                        Property: property,
-                        Reason: $"Suggested from alias/editor kind '{property.Alias}' / '{property.PropertyEditorAlias}'.",
-                        Source: "Suggested",
-                        Status: SemanticMappingStatus.Valid));
-                    break;
-                }
+                if (!TryRankSuggestion(role, property, out string strength, out string reason))
+                    continue;
+
+                candidates.Add(new SemanticSuggestionCandidate(
+                    Role: role,
+                    PropertyAlias: property.Alias,
+                    Property: property,
+                    Strength: strength,
+                    Reason: reason,
+                    GenerationWriteCompatible: IsGenerationWriteCompatible(role, property)));
             }
+
+            if (candidates.Count == 0)
+                continue;
+
+            // Deterministic: strength order then alias.
+            candidates = candidates
+                .OrderBy(c => StrengthRank(c.Strength))
+                .ThenBy(c => c.PropertyAlias, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            string setStrength = candidates.Count > 1
+                && StrengthRank(candidates[0].Strength) <= StrengthRank(SemanticSuggestionStrength.Moderate)
+                && StrengthRank(candidates[1].Strength) <= StrengthRank(SemanticSuggestionStrength.Moderate)
+                    ? SemanticSuggestionStrength.Ambiguous
+                    : candidates[0].Strength;
+
+            SemanticSuggestionCandidate primary = candidates[0];
+            var mapping = new SemanticPropertyMapping(
+                Role: role,
+                PropertyAlias: primary.PropertyAlias,
+                Confidence: setStrength == SemanticSuggestionStrength.Ambiguous
+                    ? SemanticMappingConfidence.Ambiguous
+                    : SemanticMappingConfidence.Suggested,
+                Property: primary.Property,
+                Reason: primary.Reason,
+                Source: "Suggested",
+                Status: setStrength == SemanticSuggestionStrength.Ambiguous
+                    ? SemanticMappingStatus.Ambiguous
+                    : SemanticMappingStatus.Valid);
+
+            sets.Add(new SemanticSuggestionSet(
+                Role: role,
+                Strength: setStrength,
+                Primary: mapping,
+                Alternatives: candidates));
         }
 
-        return suggestions;
+        return sets;
     }
 
     private SemanticPropertyMapping? ResolveFromStore(
@@ -249,10 +296,12 @@ public sealed class SemanticPropertyResolver
                 Property: null,
                 Reason: $"Ambiguous: {matches.Count} composition mappings conflict for role '{role}'.",
                 Status: SemanticMappingStatus.Ambiguous,
-                Source: SemanticMappingSource.Explicit);
+                Source: SemanticMappingSource.Explicit,
+                CompositionInherited: true);
         }
 
-        return FromDto(matches[0], documentType);
+        // Composition reuse informs health/read; never becomes write-eligible until approved on this type.
+        return FromDto(matches[0], documentType, compositionInherited: true);
     }
 
     private static SemanticMappingDto? Find(
@@ -270,7 +319,10 @@ public sealed class SemanticPropertyResolver
             && (!requireExactCulture || string.Equals(r.Culture, culture, StringComparison.OrdinalIgnoreCase)));
     }
 
-    private static SemanticPropertyMapping FromDto(SemanticMappingDto dto, ContentTypeProfile documentType)
+    private static SemanticPropertyMapping FromDto(
+        SemanticMappingDto dto,
+        ContentTypeProfile documentType,
+        bool compositionInherited = false)
     {
         if (string.Equals(dto.Disposition, SemanticMappingDisposition.None, StringComparison.OrdinalIgnoreCase))
         {
@@ -282,12 +334,15 @@ public sealed class SemanticPropertyResolver
                 PropertyAlias: null,
                 Confidence: SemanticMappingConfidence.ExplicitNone,
                 Property: null,
-                Reason: "Explicit mapping: this type intentionally has no property for this role.",
+                Reason: compositionInherited
+                    ? "Inherited composition decision: this role is intentionally unmapped. Approve on this document type before generation can write."
+                    : "Explicit mapping: this type intentionally has no property for this role.",
                 Source: dto.Source,
                 Status: noneStatus,
                 MappingId: dto.Id,
                 Revision: dto.Revision,
-                BindingFingerprint: dto.BindingFingerprint);
+                BindingFingerprint: dto.BindingFingerprint,
+                CompositionInherited: compositionInherited);
         }
 
         PropertyCapability? property = FindProperty(documentType, dto.PropertyAlias);
@@ -301,11 +356,16 @@ public sealed class SemanticPropertyResolver
             ? BindingFingerprint.EvaluateStatus(dto.BindingFingerprint, live, resolves, kindOk)
             : SemanticMappingStatus.Broken;
 
-        // Health may still use NeedsReview/Broken as explicit evidence; generation must refuse non-Valid.
+        string confidence = compositionInherited
+            ? SemanticMappingConfidence.CompositionInherited
+            : SemanticMappingConfidence.Explicit;
+
+        // Health may still use NeedsReview/Broken as explicit evidence; generation must refuse non-Valid
+        // and composition-inherited rows until the consuming type explicitly approves them.
         return new SemanticPropertyMapping(
             Role: dto.Role,
             PropertyAlias: dto.PropertyAlias,
-            Confidence: SemanticMappingConfidence.Explicit,
+            Confidence: confidence,
             Property: property,
             Reason: status switch
             {
@@ -313,13 +373,16 @@ public sealed class SemanticPropertyResolver
                     $"Explicit mapping to '{dto.PropertyAlias}' is broken (property missing or unsupported).",
                 SemanticMappingStatus.NeedsReview =>
                     $"Explicit mapping to '{dto.PropertyAlias}' needs review (schema drift).",
+                _ when compositionInherited =>
+                    $"Inherited from composition mapping to '{dto.PropertyAlias}'. Approve on this document type to enable generation writes.",
                 _ => $"Explicit mapping (source={dto.Source}, revision={dto.Revision}).",
             },
             Source: dto.Source,
             Status: status,
             MappingId: dto.Id,
             Revision: dto.Revision,
-            BindingFingerprint: dto.BindingFingerprint);
+            BindingFingerprint: dto.BindingFingerprint,
+            CompositionInherited: compositionInherited);
     }
 
     private static PropertyCapability? FindProperty(ContentTypeProfile documentType, string? alias) =>
@@ -328,42 +391,314 @@ public sealed class SemanticPropertyResolver
             : documentType.Properties.FirstOrDefault(p =>
                 string.Equals(p.Alias, alias, StringComparison.OrdinalIgnoreCase));
 
-    internal static bool MatchesSuggestion(string role, PropertyCapability property)
+    internal static bool MatchesSuggestion(string role, PropertyCapability property) =>
+        TryRankSuggestion(role, property, out _, out _);
+
+    /// <summary>
+    /// Ranks a property as a deterministic suggestion for <paramref name="role"/>.
+    /// Strength categories are explanatory only — never statistical percentages.
+    /// </summary>
+    internal static bool TryRankSuggestion(
+        string role,
+        PropertyCapability property,
+        out string strength,
+        out string reason)
     {
+        strength = SemanticSuggestionStrength.Weak;
+        reason = string.Empty;
         string alias = property.Alias;
         string kind = property.Kind;
+        string name = property.Name ?? string.Empty;
 
-        return role switch
+        bool AliasExact(params string[] needles) =>
+            needles.Any(n => string.Equals(alias, n, StringComparison.OrdinalIgnoreCase));
+        bool AliasSoft(params string[] needles) =>
+            needles.Any(n => alias.Contains(n, StringComparison.OrdinalIgnoreCase));
+        bool NameSoft(params string[] needles) =>
+            needles.Any(n => name.Contains(n, StringComparison.OrdinalIgnoreCase));
+
+        switch (role)
         {
-            SemanticRole.PageHeading => AliasContains(alias, "pageTitle", "heading", "headline", "heroTitle", "title")
-                                        && kind is PropertyEditorKind.ShortText or PropertyEditorKind.LongText,
-            SemanticRole.SupportingHeading => AliasContains(alias, "subHeading", "standfirst", "subtitle", "supportingHeading")
-                                              && kind is PropertyEditorKind.ShortText or PropertyEditorKind.LongText,
-            SemanticRole.MainContent => AliasContains(alias, "mainContent", "bodyText", "articleText", "pageContent", "content")
-                                        && kind is PropertyEditorKind.RichText or PropertyEditorKind.LongText or PropertyEditorKind.BlockGrid,
-            SemanticRole.SeoTitle => AliasContains(alias, "seoTitle", "metaTitle", "browserTitle", "ogTitle")
-                                     && kind is PropertyEditorKind.ShortText or PropertyEditorKind.LongText or PropertyEditorKind.Unknown,
-            SemanticRole.SeoDescription => AliasContains(alias, "seoDescription", "metaDescription", "metaDesc", "ogDescription")
-                                           && kind is PropertyEditorKind.LongText or PropertyEditorKind.ShortText or PropertyEditorKind.Unknown,
-            SemanticRole.CanonicalUrl => AliasContains(alias, "canonical", "canonicalUrl"),
-            SemanticRole.Robots => AliasContains(alias, "robots", "noIndex", "hideFromSearch", "indexability"),
-            SemanticRole.SocialImage => AliasContains(alias, "shareImage", "ogImage", "socialImage", "sharingImage")
-                                        && kind is PropertyEditorKind.MediaPicker,
-            SemanticRole.SocialTitle => AliasContains(alias, "ogTitle", "socialTitle", "shareTitle"),
-            SemanticRole.SocialDescription => AliasContains(alias, "ogDescription", "socialDescription", "shareDescription"),
-            SemanticRole.ImageAltText => AliasContains(alias, "altText", "alternativeText", "imageAlt"),
-            SemanticRole.CtaText => AliasContains(alias, "ctaText", "ctaLabel", "buttonText", "callToAction")
-                                    && kind is PropertyEditorKind.ShortText or PropertyEditorKind.LongText,
-            SemanticRole.CtaDestination => AliasContains(alias, "ctaLink", "ctaUrl", "ctaDestination", "buttonLink")
-                                           && kind is PropertyEditorKind.MultiUrlPicker or PropertyEditorKind.ContentPicker
-                                               or PropertyEditorKind.ShortText,
-            _ => false,
-        };
+            case SemanticRole.PageHeading when kind is PropertyEditorKind.ShortText or PropertyEditorKind.LongText:
+                if (AliasExact("pageTitle", "heading", "headline", "heroTitle", "title"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a common page heading field ({kind}).";
+                    return true;
+                }
+
+                if (AliasSoft("pageTitle", "heading", "headline", "heroTitle", "title") || NameSoft("heading", "title", "headline"))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests a heading ('{alias}' / '{name}', {kind}).";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.SupportingHeading when kind is PropertyEditorKind.ShortText or PropertyEditorKind.LongText:
+                if (AliasExact("subHeading", "standfirst", "subtitle", "supportingHeading"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a common supporting heading ({kind}).";
+                    return true;
+                }
+
+                if (AliasSoft("subHeading", "standfirst", "subtitle", "supportingHeading")
+                    || NameSoft("subheading", "subtitle", "standfirst"))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests a supporting heading ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.MainContent:
+                if (kind is PropertyEditorKind.RichText or PropertyEditorKind.LongText
+                    && AliasExact("mainContent", "bodyText", "articleText", "pageContent", "content"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a common main content field ({kind}).";
+                    return true;
+                }
+
+                if (kind is PropertyEditorKind.RichText or PropertyEditorKind.LongText
+                    && (AliasSoft("mainContent", "bodyText", "articleText", "pageContent", "content")
+                        || NameSoft("main content", "body", "article")))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests main content ('{alias}' / '{name}', {kind}).";
+                    return true;
+                }
+
+                // Block Grid may be mapped for health, but is not M3 generation-write compatible.
+                if (kind is PropertyEditorKind.BlockGrid
+                    && (AliasSoft("mainContent", "bodyText", "articleText", "pageContent", "content")
+                        || NameSoft("main content", "body", "article")))
+                {
+                    strength = SemanticSuggestionStrength.Weak;
+                    reason =
+                        $"Weak match: Block Grid property '{alias}' may describe main content for health, but Block Grid generation is not available in this release.";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.SeoTitle when kind is PropertyEditorKind.ShortText or PropertyEditorKind.LongText or PropertyEditorKind.Unknown:
+                if (AliasExact("seoTitle", "metaTitle", "browserTitle"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a common SEO title field.";
+                    return true;
+                }
+
+                if (AliasSoft("seoTitle", "metaTitle", "browserTitle", "ogTitle") || NameSoft("seo title", "meta title"))
+                {
+                    strength = AliasSoft("ogTitle") ? SemanticSuggestionStrength.Weak : SemanticSuggestionStrength.Moderate;
+                    reason = AliasSoft("ogTitle")
+                        ? $"Weak match: '{alias}' may be social title rather than SEO title."
+                        : $"Moderate match: alias/name suggests an SEO title ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.SeoDescription when kind is PropertyEditorKind.LongText or PropertyEditorKind.ShortText or PropertyEditorKind.Unknown:
+                if (AliasExact("seoDescription", "metaDescription", "metaDesc"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a common SEO description field.";
+                    return true;
+                }
+
+                if (AliasSoft("seoDescription", "metaDescription", "metaDesc", "ogDescription")
+                    || NameSoft("seo description", "meta description"))
+                {
+                    strength = AliasSoft("ogDescription") ? SemanticSuggestionStrength.Weak : SemanticSuggestionStrength.Moderate;
+                    reason = AliasSoft("ogDescription")
+                        ? $"Weak match: '{alias}' may be social description rather than SEO description."
+                        : $"Moderate match: alias/name suggests an SEO description ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.CanonicalUrl:
+                if (AliasExact("canonical", "canonicalUrl"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a canonical URL field.";
+                    return true;
+                }
+
+                if (AliasSoft("canonical", "canonicalUrl") || NameSoft("canonical"))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests a canonical URL ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.Robots:
+                if (AliasExact("robots", "noIndex", "hideFromSearch", "indexability"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a robots/indexability field.";
+                    return true;
+                }
+
+                if (AliasSoft("robots", "noIndex", "hideFromSearch", "indexability") || NameSoft("robots", "no index"))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests robots/indexability ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.SocialImage when kind is PropertyEditorKind.MediaPicker:
+                if (AliasExact("shareImage", "ogImage", "socialImage", "sharingImage"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a social image media picker.";
+                    return true;
+                }
+
+                if (AliasSoft("shareImage", "ogImage", "socialImage", "sharingImage") || NameSoft("social image", "og image"))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests a social image ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.SocialTitle:
+                if (AliasExact("ogTitle", "socialTitle", "shareTitle"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a social title field.";
+                    return true;
+                }
+
+                if (AliasSoft("ogTitle", "socialTitle", "shareTitle") || NameSoft("social title", "og title"))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests a social title ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.SocialDescription:
+                if (AliasExact("ogDescription", "socialDescription", "shareDescription"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a social description field.";
+                    return true;
+                }
+
+                if (AliasSoft("ogDescription", "socialDescription", "shareDescription")
+                    || NameSoft("social description", "og description"))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests a social description ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.ImageAltText:
+                if (AliasExact("altText", "alternativeText", "imageAlt"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is an image alt-text field.";
+                    return true;
+                }
+
+                if (AliasSoft("altText", "alternativeText", "imageAlt") || NameSoft("alt text", "alternative text"))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests image alt text ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.CtaText when kind is PropertyEditorKind.ShortText or PropertyEditorKind.LongText:
+                if (AliasExact("ctaText", "ctaLabel", "buttonText", "callToAction"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a CTA label field.";
+                    return true;
+                }
+
+                if (AliasSoft("ctaText", "ctaLabel", "buttonText", "callToAction") || NameSoft("call to action", "button text"))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests CTA text ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            case SemanticRole.CtaDestination when kind is PropertyEditorKind.MultiUrlPicker
+                or PropertyEditorKind.ContentPicker or PropertyEditorKind.ShortText:
+                if (AliasExact("ctaLink", "ctaUrl", "ctaDestination", "buttonLink"))
+                {
+                    strength = SemanticSuggestionStrength.Strong;
+                    reason = $"Strong match: property alias '{alias}' is a CTA destination field ({kind}).";
+                    return true;
+                }
+
+                if (AliasSoft("ctaLink", "ctaUrl", "ctaDestination", "buttonLink") || NameSoft("cta link", "button link"))
+                {
+                    strength = SemanticSuggestionStrength.Moderate;
+                    reason = $"Moderate match: alias/name suggests a CTA destination ('{alias}' / '{name}').";
+                    return true;
+                }
+
+                return false;
+
+            default:
+                return false;
+        }
     }
 
-    private static bool AliasContains(string alias, params string[] needles) =>
-        needles.Any(n => alias.Contains(n, StringComparison.OrdinalIgnoreCase));
+    private static bool IsGenerationWriteCompatible(string role, PropertyCapability property) =>
+        role switch
+        {
+            // M3 generation writes text primitives only — Block Grid is deferred to M4.
+            SemanticRole.MainContent => property.Kind is PropertyEditorKind.RichText or PropertyEditorKind.LongText,
+            _ => SemanticRoleCompatibility.IsKindPlausible(role, property.Kind),
+        };
+
+    private static int StrengthRank(string strength) =>
+        strength switch
+        {
+            SemanticSuggestionStrength.Strong => 0,
+            SemanticSuggestionStrength.Moderate => 1,
+            SemanticSuggestionStrength.Weak => 2,
+            SemanticSuggestionStrength.Ambiguous => 3,
+            _ => 9,
+        };
 }
+
+public sealed record SemanticSuggestionCandidate(
+    string Role,
+    string PropertyAlias,
+    PropertyCapability Property,
+    string Strength,
+    string Reason,
+    bool GenerationWriteCompatible);
+
+public sealed record SemanticSuggestionSet(
+    string Role,
+    string Strength,
+    SemanticPropertyMapping? Primary,
+    IReadOnlyList<SemanticSuggestionCandidate> Alternatives);
 
 public sealed record SemanticPropertyMapping(
     string Role,
@@ -375,11 +710,16 @@ public sealed record SemanticPropertyMapping(
     string? Status = null,
     Guid? MappingId = null,
     int? Revision = null,
-    string? BindingFingerprint = null)
+    string? BindingFingerprint = null,
+    bool CompositionInherited = false)
 {
-    /// <summary>True when generation may write using this mapping (explicit + Valid only).</summary>
+    /// <summary>
+    /// True when generation may write using this mapping (explicit + Valid on the consuming type only).
+    /// Composition-inherited rows are never write-eligible until explicitly approved.
+    /// </summary>
     public bool IsWriteEligible =>
-        Confidence == SemanticMappingConfidence.Explicit
+        !CompositionInherited
+        && Confidence == SemanticMappingConfidence.Explicit
         && Status == SemanticMappingStatus.Valid
         && !string.IsNullOrWhiteSpace(PropertyAlias);
 }
