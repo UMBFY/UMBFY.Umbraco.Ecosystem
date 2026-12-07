@@ -400,6 +400,29 @@ public sealed class ContentRuleValidatorTests
             ContentTypeAlias = "journeyCard",
         };
 
+    [Fact]
+    public async Task AnInvariantBlockPropertyOnAVariantDocument_IsStillValidated()
+    {
+        // Umbraco keeps an invariant property's value under no culture, so asking for it by
+        // culture returns null. A variant document whose Block List does not vary was
+        // therefore read as empty and its blocks never validated — the publish went through
+        // on a real host while the rules said otherwise.
+        string cards = BlockValue((Guid.Parse("cccccccc-cccc-4ccc-8ccc-cccccccccccc"), true, "[]"));
+
+        var values = new Dictionary<(string, string?), object?> { [(CardsAlias, null)] = cards };
+
+        IContent content = FakeContent.Create(
+            Page,
+            values,
+            varies: true,
+            availableCultures: ["en-US", "da-DK"]);
+
+        PropertyRuleViolation violation = Assert.Single(
+            await PageValidator().ValidateAsync(content, ["en-US"]));
+
+        Assert.Equal("link", violation.PropertyAlias);
+    }
+
     private static ContentRuleValidator Validator(ContentTypeSchema? schema = null) =>
         new(
             new StubRuleService(RequireLinkWhenDisplayLink()),

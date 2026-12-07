@@ -30,8 +30,10 @@ internal class FakeContent : DispatchProxy
     /// <param name="contentTypeKey">Key of the content type the validator looks rules up by.</param>
     /// <param name="values">
     /// Property values, keyed by alias and culture. Pass a null culture for an invariant
-    /// value; a lookup for a culture with no entry of its own falls back to it, as Umbraco
-    /// does for an invariant property on a variant document.
+    /// value. The lookup is exact, with no fallback, because Umbraco's own is: an invariant
+    /// property's value lives under no culture and <c>GetValue(alias, "en-US")</c> returns
+    /// null for it. A fake that fell back hid exactly that, and a variant document's blocks
+    /// went unvalidated on a real host while the tests passed.
     /// </param>
     /// <param name="varies">Whether the content type varies by culture.</param>
     /// <param name="availableCultures">Cultures the document has.</param>
@@ -80,12 +82,7 @@ internal class FakeContent : DispatchProxy
                 string alias = (string)args![0]!;
                 string? culture = args.Length > 1 ? args[1] as string : null;
 
-                if (_values.TryGetValue((alias, culture), out object? value))
-                {
-                    return value;
-                }
-
-                return _values.TryGetValue((alias, null), out object? invariant) ? invariant : null;
+                return _values.TryGetValue((alias, culture), out object? value) ? value : null;
             }
         }
 

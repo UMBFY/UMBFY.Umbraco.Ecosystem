@@ -510,3 +510,295 @@ export async function provisionAll(backoffice: Backoffice): Promise<void> {
   await provisionRule(backoffice, pageRule);
   await provisionContent(backoffice);
 }
+
+/* ------------------------------------------------------------------------------------- *
+ * The acceptance scenario on a standard Document Type, and the same Journey Card inside
+ * block editors, driven through document values rather than the editor. These prove the
+ * server's own verdict: an empty Multi URL Picker persists as "[]", which is a non-blank
+ * string, so a blank-string emptiness test would let the publish through.
+ * ------------------------------------------------------------------------------------- */
+
+/** A Document Type carrying the card scenario directly, so "standard document" is covered. */
+export async function provisionLinkPage(backoffice: Backoffice): Promise<void> {
+  await upsert(
+    backoffice,
+    `${API_ROOT}/document-type`,
+    documentType({
+      id: IDS.linkPage,
+      alias: "journeyLinkPage",
+      name: "Journey Link Page",
+      allowedAsRoot: true,
+      containers: [
+        { id: IDS.linkGroup, parent: null, name: "Content", type: "Group", sortOrder: 0 },
+      ],
+      properties: [
+        property(IDS.link.title, IDS.linkGroup, "title", "Title", DATA_TYPES.textstring, 0),
+        property(
+          IDS.link.displayLink,
+          IDS.linkGroup,
+          "displayLink",
+          "Display Link",
+          DATA_TYPES.trueFalse,
+          1,
+        ),
+        property(IDS.link.link, IDS.linkGroup, "link", "Link", DATA_TYPES.multiUrlPicker, 2),
+      ],
+    }) as { id: string },
+  );
+}
+
+export const linkPageRule = {
+  contentTypeKey: IDS.linkPage,
+  name: "Require the link when Display Link is on",
+  enabled: true,
+  priority: 100,
+  version: 0,
+  specification: {
+    condition: {
+      logic: "and",
+      conditions: [
+        {
+          propertyKey: IDS.link.displayLink,
+          propertyAlias: "displayLink",
+          scope: "currentElement",
+          operator: "isTrue",
+          values: [],
+        },
+      ],
+      groups: [],
+    },
+    targets: [
+      {
+        propertyKey: IDS.link.link,
+        propertyAlias: "link",
+        scope: "currentElement",
+        onMatch: actions("show", "required", "editable", "Choose the link this page points at."),
+        onMismatch: actions("hide", "optional", "noChange"),
+      },
+    ],
+  },
+};
+
+/** One link, in the shape the Multi URL Picker stores. */
+export const A_LINK = [
+  {
+    icon: "icon-link",
+    name: "Example",
+    published: true,
+    queryString: null,
+    target: null,
+    trashed: false,
+    type: "external",
+    unique: null,
+    url: "https://example.org/",
+    culture: null,
+  },
+];
+
+export async function provisionLinkContent(backoffice: Backoffice): Promise<void> {
+  const existing = await backoffice.api(`${API_ROOT}/document/${IDS.linkContent}`);
+  if (existing.status === 200) return;
+  await backoffice.api(`${API_ROOT}/document`, {
+    method: "POST",
+    body: {
+      id: IDS.linkContent,
+      parent: null,
+      documentType: { id: IDS.linkPage },
+      template: null,
+      values: [],
+      variants: [{ culture: null, segment: null, name: "Journey Link Page" }],
+    },
+  });
+}
+
+/** Writes the whole document, so a value left out is a value cleared. */
+async function putDocument(
+  backoffice: Backoffice,
+  id: string,
+  documentTypeId: string,
+  values: unknown[],
+): Promise<ApiResult> {
+  const path = `${API_ROOT}/document/${id}`;
+  const current = await backoffice.api<Record<string, unknown>>(path);
+  const body = { ...current.body } as Record<string, unknown>;
+  delete body.id;
+  delete body.urls;
+  delete body.isTrashed;
+  body.documentType = { id: documentTypeId };
+  body.template = null;
+  body.values = values;
+  return backoffice.api(path, { method: "PUT", body });
+}
+
+export async function setLinkPageValues(
+  backoffice: Backoffice,
+  displayLink: boolean,
+  link: unknown,
+): Promise<ApiResult> {
+  return putDocument(backoffice, IDS.linkContent, IDS.linkPage, [
+    { editorAlias: "Umbraco.TrueFalse", culture: null, segment: null, alias: "displayLink", value: displayLink },
+    { editorAlias: "Umbraco.MultiUrlPicker", culture: null, segment: null, alias: "link", value: link },
+  ]);
+}
+
+/** The link value the server currently holds, as JSON, so "preserved" can be asserted. */
+export async function readLinkValue(backoffice: Backoffice): Promise<string> {
+  const current = await backoffice.api<{ values: { alias: string; value: unknown }[] }>(
+    `${API_ROOT}/document/${IDS.linkContent}`,
+  );
+  const value = (current.body?.values ?? []).find((entry) => entry.alias === "link")?.value;
+  return JSON.stringify(value ?? null);
+}
+
+export async function publishInvariant(backoffice: Backoffice, id: string): Promise<ApiResult> {
+  return backoffice.api(`${API_ROOT}/document/${id}/publish`, {
+    method: "PUT",
+    body: { publishSchedules: [{ culture: null, schedule: null }] },
+  });
+}
+
+const CARD_KEY = "0a1eb001-0000-4000-8000-000000000001";
+
+/** A one-block value for either block editor, holding a Journey Card. */
+export function cardBlockValue(
+  kind: "list" | "grid",
+  displayLink: boolean,
+  link: unknown,
+): Record<string, unknown> {
+  const item =
+    kind === "list"
+      ? { contentKey: CARD_KEY, settingsKey: null }
+      : {
+          contentKey: CARD_KEY,
+          settingsKey: null,
+          areas: [],
+          columnSpan: 12,
+          rowSpan: 1,
+        };
+  return {
+    layout: { [kind === "list" ? "Umbraco.BlockList" : "Umbraco.BlockGrid"]: [item] },
+    contentData: [
+      {
+        key: CARD_KEY,
+        contentTypeKey: IDS.journeyCard,
+        values: [
+          { alias: "displayLink", culture: null, segment: null, value: displayLink, editorAlias: "Umbraco.TrueFalse" },
+          { alias: "link", culture: null, segment: null, value: link, editorAlias: "Umbraco.MultiUrlPicker" },
+          // The card rule requires Link Title alongside Link, so a case meant to publish
+          // has to satisfy both targets; a case meant to be blocked leaves them both empty.
+          {
+            alias: "linkTitle",
+            culture: null,
+            segment: null,
+            value: Array.isArray(link) && link.length > 0 ? "Example" : null,
+            editorAlias: "Umbraco.TextBox",
+          },
+        ],
+      },
+    ],
+    settingsData: [],
+    expose: [{ contentKey: CARD_KEY, culture: null, segment: null }],
+  };
+}
+
+/** Puts one Journey Card into the page's Block List or Block Grid and leaves the rest empty. */
+export async function setPageBlock(
+  backoffice: Backoffice,
+  kind: "list" | "grid",
+  displayLink: boolean,
+  link: unknown,
+): Promise<ApiResult> {
+  const alias = kind === "list" ? "cardList" : "cardGrid";
+  const editorAlias = kind === "list" ? "Umbraco.BlockList" : "Umbraco.BlockGrid";
+  return putDocument(backoffice, IDS.content, IDS.rulesTestPage, [
+    { editorAlias: "Umbraco.TrueFalse", culture: "en-US", segment: null, alias: "showDetails", value: false },
+    { editorAlias: "Umbraco.TextArea", culture: "en-US", segment: null, alias: "details", value: null },
+    { editorAlias, culture: null, segment: null, alias, value: cardBlockValue(kind, displayLink, link) },
+  ]);
+}
+
+/** Block editors that edit inline, plus a page that uses them. */
+export async function provisionInlinePage(backoffice: Backoffice): Promise<void> {
+  const blocks = [{ contentElementTypeKey: IDS.journeyCard, label: "Journey Card" }];
+
+  await upsert(backoffice, `${API_ROOT}/data-type`, {
+    id: IDS.inlineListDataType,
+    name: "Journey Blocks (Inline List)",
+    editorAlias: "Umbraco.BlockList",
+    editorUiAlias: "Umb.PropertyEditorUi.BlockList",
+    parent: null,
+    values: [
+      { alias: "useInlineEditingAsDefault", value: true },
+      { alias: "blocks", value: blocks.map((block) => ({ ...block, inlineEditing: true })) },
+    ],
+  } as { id: string });
+
+  await upsert(backoffice, `${API_ROOT}/data-type`, {
+    id: IDS.inlineGridDataType,
+    name: "Journey Blocks (Inline Grid)",
+    editorAlias: "Umbraco.BlockGrid",
+    editorUiAlias: "Umb.PropertyEditorUi.BlockGrid",
+    parent: null,
+    values: [
+      { alias: "gridColumns", value: 12 },
+      {
+        alias: "blocks",
+        value: blocks.map((block) => ({
+          ...block,
+          inlineEditing: true,
+          allowAtRoot: true,
+          allowInAreas: true,
+          areas: [],
+          columnSpanOptions: [],
+        })),
+      },
+    ],
+  } as { id: string });
+
+  await upsert(
+    backoffice,
+    `${API_ROOT}/document-type`,
+    documentType({
+      id: IDS.inlinePage,
+      alias: "journeyInlinePage",
+      name: "Journey Inline Page",
+      allowedAsRoot: true,
+      containers: [
+        { id: IDS.inlineGroup, parent: null, name: "Content", type: "Group", sortOrder: 0 },
+      ],
+      properties: [
+        property(IDS.inline.title, IDS.inlineGroup, "title", "Title", DATA_TYPES.textstring, 0),
+        property(
+          IDS.inline.cardList,
+          IDS.inlineGroup,
+          "cardList",
+          "Card List",
+          IDS.inlineListDataType,
+          1,
+        ),
+        property(
+          IDS.inline.cardGrid,
+          IDS.inlineGroup,
+          "cardGrid",
+          "Card Grid",
+          IDS.inlineGridDataType,
+          2,
+        ),
+      ],
+    }) as { id: string },
+  );
+
+  const existing = await backoffice.api(`${API_ROOT}/document/${IDS.inlineContent}`);
+  if (existing.status === 200) return;
+  await backoffice.api(`${API_ROOT}/document`, {
+    method: "POST",
+    body: {
+      id: IDS.inlineContent,
+      parent: null,
+      documentType: { id: IDS.inlinePage },
+      template: null,
+      values: [],
+      variants: [{ culture: null, segment: null, name: "Journey Inline Page" }],
+    },
+  });
+}

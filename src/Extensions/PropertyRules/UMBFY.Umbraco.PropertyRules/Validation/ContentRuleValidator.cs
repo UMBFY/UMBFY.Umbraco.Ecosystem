@@ -79,7 +79,14 @@ public sealed class ContentRuleValidator : IContentRuleValidator
             await ValidateDatasetAsync(
                     content,
                     content.ContentType.Key,
-                    alias => content.GetValue(alias, culture),
+                    // Umbraco stores an invariant property's value under no culture at all,
+                    // and IContent.GetValue(alias, "en-US") returns null for it. Asking for
+                    // the culture regardless read every invariant property — block editors
+                    // among them — as empty, so a variant document's blocks were never
+                    // validated. The culture asked for therefore follows each property.
+                    schema => alias => content.GetValue(
+                        alias,
+                        schema.FindByAlias(alias)?.VariesByCulture == true ? culture : null),
                     culture,
                     blockPath: Array.Empty<string>(),
                     inBlockSettings: false,
@@ -97,7 +104,7 @@ public sealed class ContentRuleValidator : IContentRuleValidator
     private async Task ValidateDatasetAsync(
         IContent content,
         Guid contentTypeKey,
-        Func<string, object?> valueByAlias,
+        Func<ContentTypeSchema, Func<string, object?>> lookupFactory,
         string? culture,
         IReadOnlyList<string> blockPath,
         bool inBlockSettings,
@@ -120,6 +127,8 @@ public sealed class ContentRuleValidator : IContentRuleValidator
         {
             return;
         }
+
+        Func<string, object?> valueByAlias = lookupFactory(schema);
 
         IReadOnlyList<PropertyRule> rules = await _rules
             .GetActiveForContentTypeAsync(contentTypeKey, cancellationToken)
@@ -277,7 +286,7 @@ public sealed class ContentRuleValidator : IContentRuleValidator
         await ValidateDatasetAsync(
                 content,
                 block.ContentTypeKey,
-                alias => BlockValueReader.ReadValue(block.Values, alias, culture, segment: null),
+                _ => alias => BlockValueReader.ReadValue(block.Values, alias, culture, segment: null),
                 culture,
                 path,
                 inBlockSettings: false,
@@ -294,7 +303,7 @@ public sealed class ContentRuleValidator : IContentRuleValidator
             await ValidateDatasetAsync(
                     content,
                     settingsElement.ContentTypeKey,
-                    alias => BlockValueReader.ReadValue(settingsElement.Values, alias, culture, segment: null),
+                    _ => alias => BlockValueReader.ReadValue(settingsElement.Values, alias, culture, segment: null),
                     culture,
                         path,
                     inBlockSettings: true,
