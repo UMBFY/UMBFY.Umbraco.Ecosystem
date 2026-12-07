@@ -75,7 +75,13 @@ export const test = base.extend<{ backoffice: Backoffice }>({
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(message.text().slice(0, 300));
     });
-    page.on("pageerror", (error) => errors.push(`pageerror: ${String(error).slice(0, 300)}`));
+    // The stack is kept because it is the only way to tell an error thrown inside this
+    // package's bundle from one thrown by Umbraco's own code on the same page.
+    page.on("pageerror", (error) =>
+      errors.push(
+        `pageerror: ${String(error).slice(0, 200)} @ ${(error.stack ?? "").slice(0, 600)}`,
+      ),
+    );
 
     await page.addInitScript(CAPTURE_TOKEN);
 
@@ -212,3 +218,60 @@ export async function readProperty(page: Page, alias: string): Promise<string | 
 
 export const CONTENT_URL = (id: string) =>
   `/umbraco/section/content/workspace/document/edit/${id}`;
+
+/* Inline block editing. An inline block renders its properties on the page instead of in a
+ * modal workspace, so several instances of the same Element Type are mounted at once —
+ * which is exactly the case per-instance rule state has to get right. Both editors render
+ * collapsed and expand from a `uui-symbol-expand` in the block's own header. */
+
+export const INLINE_LIST_BLOCK = "umb-inline-list-block";
+/** Block Grid inline mode renders one configured property per block, by design. */
+export const INLINE_GRID_BLOCK = "umb-block-grid-block-inline";
+
+/** Expands every inline block on the page, so each one renders its properties. */
+export async function expandInlineBlocks(page: Page, selector = INLINE_LIST_BLOCK): Promise<number> {
+  const expanded = (await page.evaluate(`(() => { ${DEEP_QUERY}
+    let count = 0;
+    for (const block of deepQueryAll('${selector}')) {
+      const expander = deepQueryAll('uui-symbol-expand', block)[0];
+      if (!expander) continue;
+      if (expander.getAttribute('open') === null) { expander.click(); count++; }
+    }
+    return count;
+  })()`)) as number;
+  await page.waitForTimeout(3_000);
+  return expanded;
+}
+
+/** The property aliases each inline block is rendering, one entry per block instance. */
+export async function inlineBlockProperties(
+  page: Page,
+  selector = INLINE_LIST_BLOCK,
+): Promise<string[][]> {
+  return page.evaluate(`(() => { ${DEEP_QUERY}
+    return deepQueryAll('${selector}')
+      .map((block) => deepQueryAll('umb-property', block)
+        .map((p) => p.alias ?? p.getAttribute('alias')));
+  })()`) as Promise<string[][]>;
+}
+
+/** Clicks a True/False toggle inside one inline block, addressed by position. */
+export async function toggleInInlineBlock(
+  page: Page,
+  index: number,
+  alias: string,
+  selector = INLINE_LIST_BLOCK,
+): Promise<string> {
+  const result = (await page.evaluate(`(() => { ${DEEP_QUERY}
+    const block = deepQueryAll('${selector}')[${index}];
+    if (!block) return 'no block';
+    const property = deepQueryAll('umb-property', block).find((p) => (p.alias ?? '') === '${alias}');
+    if (!property) return 'no property';
+    const toggle = deepQueryAll('uui-toggle', property)[0];
+    if (!toggle) return 'no toggle';
+    toggle.click();
+    return 'clicked';
+  })()`)) as string;
+  await page.waitForTimeout(3_000);
+  return result;
+}

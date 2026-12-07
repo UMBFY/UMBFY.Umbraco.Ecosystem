@@ -22,11 +22,12 @@ reload, and the conditional mandatory is enforced again on the server at publish
 | Property picker | Verified |
 | Rule management UI, editor modal, Settings dashboard | Verified |
 | Content editor runtime: standard, Block List, Block Grid, nested blocks, block settings, cultures, split view | Verified |
-| Server-side publish enforcement | Verified |
-| Caching and invalidation | Implemented, not load-tested |
+| Server-side publish enforcement, with an explicit failure policy | Verified |
+| Transactional rule import and cross-environment property mapping | Verified |
+| Caching and invalidation | Implemented; not load-tested and not exercised across two nodes |
 | Benchmarks | Verified, measurements recorded |
-| End-to-end suite | Verified, 22 specs, both channels |
-| Accessibility | Verified for what was audited; see §9 |
+| End-to-end suite | Verified, 39 specs, both channels |
+| Accessibility | Verified for what was audited, now including modal focus and right-to-left layout; see §9 |
 | Packaging | Verified by packing; marketplace submission materials not written |
 
 ## 3. Standalone, as required
@@ -73,11 +74,11 @@ package never clears a value.
 
 | Suite | Result |
 | --- | --- |
-| xUnit, Umbraco 18 | 124 passed |
-| xUnit, Umbraco 17 | 124 passed |
-| Vitest, client | 137 passed |
-| Shared contract fixtures | 99 cases, agreeing in both languages |
-| Playwright, live host | 22 passed on 18.1.1; the 17 pre-accessibility specs also passed on 17.6.2 |
+| xUnit, Umbraco 18 | 228 passed |
+| xUnit, Umbraco 17 | 228 passed |
+| Vitest, client | 195 passed |
+| Shared contract fixtures | 151 cases, agreeing in both languages (99 evaluation, 52 emptiness) |
+| Playwright, live host | 39 specs, green on 18.1.1 and on 17.6.2, each on a clean unattended install. Exact run counts, including two re-runs and why, are in [STATUS.md](STATUS.md#browser-end-to-end-suite) |
 | Architecture tests | Passed, including the standalone boundary |
 | Build, both channels | 0 warnings under `TreatWarningsAsErrors` |
 
@@ -125,7 +126,7 @@ Arabic backoffice were **not** tested and are not claimed.
 
 ## 11. Defects found by running it
 
-Four, none of which the compiler or any unit test could see:
+Six, none of which the compiler or any unit test could see:
 
 1. Publish enforcement silently did nothing on Umbraco 18 — `PublishedCultures` moved to a
    new interface in 18, so the call threw at runtime and the handler, which fails open by
@@ -135,6 +136,16 @@ Four, none of which the compiler or any unit test could see:
 3. The extension bundle exported its manifests both named and default, so every alias
    registered twice.
 4. The property chooser's accessible name did not contain its visible text (§9).
+5. On a culture-varying document every **invariant** property was read as empty at publish,
+   because Umbraco keeps such a value under no culture and the validator asked for the
+   publishing culture regardless. Block editors are usually invariant, so a card inside a
+   page's Block List or Block Grid published with its required link empty. Fixed by reading
+   each property at its own variance, with a regression test that fails against the previous
+   lookup. The unit suite could not catch it: the `IContent` test double faked a fallback
+   Umbraco does not have, and now looks up exactly.
+6. A block nested inside a block was never read on the server — a nested value arrives as a
+   `JsonValue` wrapping a string, and the reader returned null for it — so the inner block's
+   rules did not run at publish.
 
 Plus one smaller one: the Save button used an Umbraco localization key that does not resolve
 on this host and rendered the raw key.
@@ -142,10 +153,17 @@ on this host and rendered the raw key.
 ## 12. Known limitations
 
 - RTE inline blocks are not reached; this is documented, not silently absent.
-- Two instances of the **same** element type open simultaneously could not be arranged in the
-  browser, so that specific check is inconclusive and is recorded as such; it is covered by a
-  unit test against the real guard managers and follows from Umbraco's instantiation model.
-- Caching is implemented but not load-tested.
+- Block Grid *inline* mode renders one configured property per block by design, so there is
+  no second property there for a rule to show or hide. Block Grid blocks edited in their own
+  workspace are unaffected and are verified.
+- Distributed cache invalidation across two Umbraco nodes is not verified: this container
+  runs one host.
+- Persistence on SQL Server is not verified: every run here is SQLite. The migration and
+  repository carry no provider-specific SQL, but that is an argument, not a measurement.
+- Clean install and removal of the built `.nupkg` into a separate site is not verified; the
+  package is consumed here by project reference and the pack output inspected.
+- Caching is implemented but not load-tested, and no browser profile of a hundred live rules
+  has been taken.
 - Marketplace submission materials are not written.
 
 ## 13. Release readiness

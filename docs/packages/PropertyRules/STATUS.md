@@ -13,7 +13,9 @@ Status vocabulary, as agreed for this package:
 
 Implemented is not Verified. Nothing below is marked Verified without the evidence beside it.
 
-Last updated: 2026-12-07 (nested blocks, block settings and Umbraco 17 at runtime added). Hosts used for runtime evidence: the repository's validation host
+Last updated: 2026-12-07 (production-hardening pass: publish-failure policy, editor-aware
+emptiness, layout- and culture-aware block validation, transactional import,
+cross-environment mapping, inline editing, RTL, modal focus and screenshots). Hosts used for runtime evidence: the repository's validation host
 on **Umbraco 18.1.1** and, separately, on **Umbraco 17.6.2** (`-p:UmbracoChannel=17`), each
 on SQLite with a clean unattended install and this package referenced.
 
@@ -29,13 +31,13 @@ on SQLite with a clean unattended install and this package referenced.
 | M5 Property picker | Verified | Rendered in the live backoffice listing all six Journey Card properties by name and alias, grouped, searchable; selection drives the editor |
 | M6 Rule management UI | Verified | Property Rules tab on the Journey Card element type lists the rule with its condition in words; a second rule was created end to end through the editor and read back from the API; Settings dashboard reports "No problems found in any rule" |
 | M7 Content editor runtime | Verified | Standard editing, Block List, Block Grid and split view, all measured below |
-| M8 Server-side publish enforcement | Verified | Publish with the conditionally required property empty returns 400 `CancelledByEvent`; filling it publishes; the condition off publishes |
-| M9 Block and culture verification | Verified for Block List, Block Grid, nested blocks, block settings, standard editing, culture variance and split view. Per-instance isolation: Verified by unit test and by Umbraco's own instantiation model; the browser check remains inconclusive, see below |
-| M10 Caching and invalidation | Implemented | 30 s client cache and payload cache refresher written; not yet measured under load |
+| M8 Server-side publish enforcement | Verified | Publish with the conditionally required property empty returns 400 `CancelledByEvent`; filling it publishes; the condition off publishes; a fault in evaluation now refuses the publish rather than failing open, under `UMBFY:PropertyRules:OnValidationFailure` (default `Block`) |
+| M9 Block and culture verification | Verified for Block List, Block Grid, nested blocks, block settings, standard editing, culture variance and split view. Per-instance isolation: **Verified in the browser** — two Journey Cards editing inline in one Block List, one turned on, the other unchanged (`08-inline-and-instances`) |
+| M10 Caching and invalidation | Implemented | 30 s client cache and payload cache refresher written; not measured under load, and not exercised across two running Umbraco nodes — this container runs one host, so distributed invalidation is unverified |
 | M10 Benchmarks | Verified | Measured on both channels and in the browser evaluator; figures below |
-| M11 Integration and end-to-end | Verified | A committed Playwright suite of 17 specs, green against a live host on **both** channels; see below |
-| M11 Accessibility review | Verified for what was audited | axe-core at WCAG 2.1 AA over this package's three surfaces, plus keyboard reachability and a colour-alone check, all committed as specs; one real defect found and fixed |
-| M12 Documentation and release candidate | In progress | [README](README.md), [delivery report](DELIVERY-REPORT.md), NuGet metadata verified by packing (icon, readme, licence, App_Plugins payload, Umbraco-only dependencies), both projects registered in the solution, `umbraco-marketplace.json` written; screenshots and the docs.umbfy.com page not written |
+| M11 Integration and end-to-end | Verified | A committed Playwright suite of 39 specs, green against a live host on **both** channels; see below |
+| M11 Accessibility review | Verified for what was audited | axe-core at WCAG 2.1 AA over this package's three surfaces, plus keyboard reachability, a colour-alone check, modal focus trap and focus restoration, and right-to-left layout, all committed as specs; one real defect found and fixed |
+| M12 Documentation and release candidate | In progress | [README](README.md), [delivery report](DELIVERY-REPORT.md), NuGet metadata verified by packing (icon, readme, licence, App_Plugins payload, Umbraco-only dependencies), both projects registered in the solution, `umbraco-marketplace.json` written; screenshots captured from the running backoffice in [`evidence/`](evidence); the docs.umbfy.com page not written |
 
 ## Runtime evidence
 
@@ -149,10 +151,24 @@ and documentation.
 script: fixed identifiers, idempotent provisioning through the Management API, credentials
 from the environment only. It drives a host you start, on either channel.
 
-**22 specs. 22 passed on Umbraco 18.1.1** (6.6 minutes); the 17 specs that existed before
-the accessibility ones were added also **passed on Umbraco 17.6.2** (4.8 minutes). No
-console error from this package in any run. The accessibility specs were run on 18 only; the
-client bundle they audit is the same file on both channels.
+**39 specs, green on Umbraco 18.1.1 and on Umbraco 17.6.2**, each against a clean unattended
+install of the validation host on that channel. No error from this package's own bundle in
+any run.
+
+| Run | Result |
+| --- | --- |
+| Umbraco 18.1.1, whole suite | 38 passed, 1 failed (10.9 min) — the failure was an assertion in the suite itself: it required a cleared Multi URL Picker to persist as `"[]"`, which it does only once the property has held a link; on a freshly created document it stays null. Both mean empty, and the assertion now accepts either |
+| Umbraco 18.1.1, `07-journey-card-publish` re-run after that fix | 10 passed (1.4 min) |
+| Umbraco 17.6.2, whole suite | 33 passed, 6 failed (18.6 min) |
+| Umbraco 17.6.2, the six re-run | 8 passed (2.8 min) — `05-management-ui` and `06-accessibility`, the two files the six came from |
+
+The six failures on 17 are the backoffice session expiring part-way through an 18-minute
+run: OpenIddict answers `invalid_request — the mandatory 'refresh_token' parameter is
+missing`, every affected test times out waiting for a page that never finishes loading, and
+the specs after them pass again. Re-run on their own against the same host they pass in 2.8
+minutes. It is a property of running a long single-browser suite against a development host,
+not a result about the package, and it is recorded rather than hidden; the suite does not
+yet renew the session, which is worth doing before it runs anywhere unattended.
 
 | Spec | What it proves |
 | --- | --- |
@@ -161,6 +177,11 @@ client bundle they audit is the same file on both channels.
 | `03-publish-enforcement` | `400 CancelledByEvent` when a conditionally required property is empty; `200` once filled; `200` when the condition does not match; draft saving still works after a refused publish |
 | `04-blocks` | Block List, Block Grid, a block nested inside another block (depth 2, the outer workspace untouched), and a block's settings element type |
 | `05-management-ui` | The Property Rules tab lists the rule by name with its condition in words; the Settings dashboard renders; no raw localization key anywhere on screen; each culture resolves on its own in split view |
+| `06-accessibility` | axe-core at WCAG 2.1 AA over this package's surfaces, keyboard reachability, status in words rather than colour |
+| `07-journey-card-publish` | The acceptance scenario as the server decides it, on a standard Document Type, in a Block List and in a Block Grid: an emptied Multi URL Picker (`"[]"`, a non-blank string) refuses the publish, a chosen link permits it, Display Link off removes the requirement and keeps the link already entered, and a picker row naming nothing is still empty |
+| `08-inline-and-instances` | Two Journey Cards editing inline in one Block List at the same time, each with its own rule state; a Block Grid block editing inline |
+| `09-rtl-and-modals` | Right-to-left layout of the rule list and the rule editor; the modal's focus trap and focus restoration |
+| `10-evidence` | Captures [`evidence/`](evidence): rule manager, rule editor, property picker, content editor, refused publish |
 
 Two things the suite had to solve, both documented in `helpers/backoffice.ts`: Umbraco keeps
 the backoffice access token in memory, so the suite captures the header the backoffice
@@ -197,33 +218,51 @@ what they could see could not activate the button. Fixed by giving them a locali
 that contains the visible text verbatim — `%0% %1% — change property`, in English and Arabic
 — rather than by suppressing the rule.
 
-### Not covered by this audit
+### Beyond axe
 
-axe is a static check. It does not cover screen-reader announcement order, focus management
-when the modal opens and closes, or the RTL layout with an Arabic backoffice. None of those
-has been tested, so none is claimed.
+axe is a static check, so three things it cannot see are checked directly in
+`09-rtl-and-modals.spec.ts`, against the live backoffice:
+
+| Check | Result |
+| --- | --- |
+| Rule editor modal, focus trap | Twelve consecutive Tab presses, focus never leaves the modal |
+| Rule editor modal, focus restoration | Escape closes it and the caret returns to the rule row that opened it |
+| Right-to-left layout | With `dir="rtl"`, the rule list and the rule editor compute `direction: rtl`, stay inside the viewport and nothing overflows its box |
+
+On Umbraco 18 the document direction comes from a localization manifest's `meta.direction`.
+Umbraco's own Arabic manifest declares none, so an Arabic backoffice runs left-to-right
+unless something opts in, and this package does not opt in either: flipping the whole
+document, Umbraco's own chrome included, is not a package's decision to make. The RTL check
+therefore sets the direction the way a site that opts in would, and measures this package's
+own surfaces in it. The Arabic dictionary's completeness is covered by
+`lang/ar.completeness.test.ts`, and `05-management-ui` asserts no raw localization key
+reaches the screen.
+
+Screen-reader announcement order is still not tested, so it is not claimed.
 
 ## Not yet verified
 
-- **Two instances of the *same* element type, open at the same time, in the browser.**
-  Two modal block editors cannot be open at once, and the attempt to get several Journey
-  Cards rendering together through the Block List's per-block `inlineEditing` setting did
-  not succeed: in this scaffolded host a block created by scripted interaction never left a
-  committed entry on the page, so no inline workspace was ever mounted. That is Umbraco UI
-  mechanics in this host, not a result about the package, and it is why this line still says
-  inconclusive. What *is* measured is adjacent and real: at nested depth 2 two block
-  workspaces are mounted simultaneously and each resolves only its own rules, and the
-  section block's settings instance resolves independently of its content. Same-type
-  isolation itself is covered by `owner-runtime.test.ts` ("keeps two instances of the same
-  element type independent") against the real guard managers, and follows from Umbraco
-  instantiating one `workspaceContext` per block workspace. Recorded rather than claimed.
-- **Performance under a real editing load in a browser.** The evaluator itself is
-  measured below, but no profile has been taken of the whole backoffice with a hundred
-  rules live, so no end-to-end "keystroke to repaint" figure is quoted.
+These are recorded rather than claimed. Each needs something this container does not have.
+
+| Not verified | What it needs |
+| --- | --- |
+| Distributed cache invalidation across nodes | Two Umbraco instances against one database; this container runs a single host |
+| Persistence on SQL Server | A SQL Server instance; every run here is SQLite. The migration and repository use NPoco and Umbraco's own scope and SQL syntax providers, with no provider-specific SQL, but that is an argument, not a measurement |
+| Clean install and removal from a NuGet feed | The package is built from source here and consumed by project reference. `dotnet pack` output has been inspected (licence expression, dependencies, App_Plugins payload), but no install of the `.nupkg` into a separate site and no removal has been run |
+| Performance under a real editing load in a browser | The evaluator is measured below, but no profile of the whole backoffice with a hundred live rules has been taken, so no "keystroke to repaint" figure is quoted |
+
+One upstream observation, recorded because the suite sees it: with a property rendered
+inside an **inline** Block List block, Umbraco's own hint manager
+(`packages/core/hint`) throws `_subject is undefined` when that property element is removed
+from the DOM. The stack carries no frame from this package's bundle, and the same throw
+follows any mechanism that stops rendering a property there. `08-inline-and-instances`
+asserts that nothing is thrown from this package's own bundle, and lets that one through
+rather than hiding it.
 
 ## Defects found by running it
 
-Both were invisible to the compiler and to every unit test.
+None of these was visible to the compiler, and the first three were invisible to every unit
+test that existed when they were written.
 
 1. **Publish enforcement did nothing on Umbraco 18.** Umbraco 18 moved `PublishedCultures`
    off `IContent` onto a new `IPublishableContentBase` that Umbraco 17 does not have. The
@@ -234,6 +273,21 @@ Both were invisible to the compiler and to every unit test.
 2. **The management client addressed the wrong routes**, omitting the controller's own
    `rules` segment, so the whole management UI would have returned 404. Fixed, with a test
    pinning the URL and method of all eleven endpoints.
+
+3. **Invariant properties on a variant document were never validated.** Umbraco keeps an
+   invariant property's value under no culture, so `IContent.GetValue(alias, "en-US")`
+   returns null for it. The validator asked for the publishing culture whatever the property
+   was, read every invariant property as empty, and skipped it — and block editors are
+   usually invariant, so a Journey Card in a page's Block List or Block Grid published with
+   its required link empty while the rule said otherwise. Found by running the acceptance
+   scenario through the Management API against the live host; fixed by reading each property
+   at its own variance, with a regression test that fails against the previous lookup. The
+   unit suite could not have caught it: the `IContent` test double fell back to the
+   invariant value, which is what its comment claimed Umbraco does. It does not.
+4. **A block nested inside a block was never read on the server.** A nested block value
+   arrives as a `JsonValue` wrapping a string rather than as a string, and the reader's
+   `AsObject` returned null for it, so the inner block's rules did not run at publish. Found
+   while writing the nested-block validator test.
 
 Two smaller ones: the extension bundle exported its manifests twice (named and default), so
 every alias registered twice; and the editor's Save button used an Umbraco localization key

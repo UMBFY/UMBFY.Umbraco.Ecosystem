@@ -148,6 +148,20 @@ per-block message when a conditionally-required property is empty. Draft saves a
 left alone, matching Umbraco's own behaviour — an editor can always save an
 incomplete draft.
 
+Enforcement does not fail open. If rule evaluation itself cannot be completed — a
+malformed stored value, a schema that will not load, a defect in the package — the
+publish is refused and the editor is told why, in words naming the two settings
+that change the outcome. `UMBFY:PropertyRules:OnValidationFailure` chooses between
+`Block` (the default) and `Allow`, and `EnforceOnPublish` turns enforcement off
+altogether. Logging a fault and publishing anyway, which is what the handler did
+first, turns any defect here into silently unenforced requirements with nobody
+told; a refused publish is visible and recoverable, and the draft is still saved.
+
+Values are read per property, at that property's own variance. Umbraco keeps an
+invariant property's value under no culture, so asking for it by culture returns
+null; a validator that asks for the publishing culture regardless reads every
+invariant property — block editors among them — as empty and skips it.
+
 Hiding and disabling are **editing affordances, not authorization**. The package
 makes no claim that a hidden property is protected; the Management API enforces
 backoffice authorization on the server, but a hidden property remains writable

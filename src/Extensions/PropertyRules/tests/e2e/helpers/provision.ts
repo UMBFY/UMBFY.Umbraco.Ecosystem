@@ -802,3 +802,62 @@ export async function provisionInlinePage(backoffice: Backoffice): Promise<void>
     },
   });
 }
+
+/** Several Journey Cards in one block value, for the multiple-instances cases. */
+export function cardsBlockValue(
+  kind: "list" | "grid",
+  cards: readonly { key: string; displayLink: boolean }[],
+): Record<string, unknown> {
+  const layoutKey = kind === "list" ? "Umbraco.BlockList" : "Umbraco.BlockGrid";
+  return {
+    layout: {
+      [layoutKey]: cards.map((card) =>
+        kind === "list"
+          ? { contentKey: card.key, settingsKey: null }
+          : {
+              contentKey: card.key,
+              settingsKey: null,
+              areas: [],
+              columnSpan: 12,
+              rowSpan: 1,
+            },
+      ),
+    },
+    contentData: cards.map((card) => ({
+      key: card.key,
+      contentTypeKey: IDS.journeyCard,
+      values: [
+        { alias: "title", culture: null, segment: null, value: `Card ${card.key.slice(0, 8)}`, editorAlias: "Umbraco.TextBox" },
+        { alias: "displayLink", culture: null, segment: null, value: card.displayLink, editorAlias: "Umbraco.TrueFalse" },
+      ],
+    })),
+    settingsData: [],
+    expose: cards.map((card) => ({ contentKey: card.key, culture: null, segment: null })),
+  };
+}
+
+export const INLINE_CARDS = [
+  { key: "0a1eb101-0000-4000-8000-000000000001", displayLink: false },
+  { key: "0a1eb102-0000-4000-8000-000000000002", displayLink: false },
+] as const;
+
+/** Puts two Journey Cards into both inline editors of the inline page. */
+export async function setInlineBlocks(backoffice: Backoffice): Promise<ApiResult> {
+  return putDocument(backoffice, IDS.inlineContent, IDS.inlinePage, [
+    {
+      editorAlias: "Umbraco.BlockList",
+      culture: null,
+      segment: null,
+      alias: "cardList",
+      value: cardsBlockValue("list", [...INLINE_CARDS]),
+    },
+    {
+      editorAlias: "Umbraco.BlockGrid",
+      culture: null,
+      segment: null,
+      alias: "cardGrid",
+      value: cardsBlockValue("grid", [...INLINE_CARDS]),
+    },
+  ]);
+}
+

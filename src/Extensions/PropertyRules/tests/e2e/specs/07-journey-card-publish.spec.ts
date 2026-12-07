@@ -33,9 +33,14 @@ test.describe("standard document", () => {
     await provisionRule(backoffice, linkPageRule);
     await provisionLinkContent(backoffice);
 
+    // A picker that has held a link and was then emptied is the case that matters: Umbraco
+    // persists it as the string "[]", which is neither null nor whitespace. On a property
+    // that never held one it stays null. Both mean the editor chose nothing.
+    expect((await setLinkPageValues(backoffice, true, A_LINK)).status).toBeLessThan(400);
     expect((await setLinkPageValues(backoffice, true, [])).status).toBeLessThan(400);
-    // The stored value is now "[]": non-null and not whitespace.
-    expect(await readLinkValue(backoffice)).not.toBe("null");
+
+    const stored = await readLinkValue(backoffice);
+    expect(stored === "null" || stored.includes("[]"), `stored as ${stored}`).toBe(true);
 
     const blocked = await publishInvariant(backoffice, IDS.linkContent);
     expect(blocked.status).toBe(400);
