@@ -84,10 +84,140 @@ public sealed class RuleTransferService : IRuleTransferService
     {
         Guard.NotNull(request);
 
-        var created = new List<RuleImportEntryModel>();
-        var updated = new List<RuleImportEntryModel>();
-        var skipped = new List<RuleImportEntryModel>();
-        var diagnostics = new List<RuleDiagnosticModel>();
+        // Two phases, and the split is the point. The whole payload is planned first —
+        // content types resolved, property references remapped, duplicates and cross-rule
+        // conflicts found — and only then is anything written, in one transaction. Applying
+        // rules as they were read left a half-imported rule set behind whenever an entry in
+        // the middle failed, and a dry run that reported "created" for a rule that would in
+        // fact be rejected was worse than no dry run at all.
+        ImportPlan plan = await PlanAsync(request, cancellationToken).ConfigureAwait(false);
+
+        if (request.DryRun)
+        {
+            return plan.ToResult(dryRun: true, rolledBack: false);
+        }
+
+        if (plan.Invalid.Count > 0 && request.Atomic)
+        {
+            _logger.LogWarning(
+                "Property Rules import abandoned: {Invalid} of {Total} rules are not valid here and the "
+                + "import is atomic, so nothing was written.",
+                plan.Invalid.Count,
+                plan.Invalid.Count + plan.Writes.Count + plan.Skipped.Count);
+
+            return plan.Rejected();
+        }
+
+        if (plan.Writes.Count == 0)
+        {
+            return plan.ToResult(dryRun: false, rolledBack: false);
+        }
+
+        bool committed;
+
+        try
+        {
+            committed = await _rules
+                .ApplyBatchAsync(
+                    plan.Writes.Select(write => write.Write).ToArray(),
+                    actor,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The transaction rolled back, so the store is as it was. Reporting the failure
+            // as a rolled-back import is the honest answer; claiming partial success is not.
+            _logger.LogError(ex, "Property Rules import failed and rolled back; nothing was written.");
+            committed = false;
+        }
+
+        if (!committed)
+        {
+            return plan.RolledBack();
+        }
+
+        _logger.LogInformation(
+            "Property Rules import: {Created} created, {Updated} updated, {Invalid} invalid, {Skipped} skipped.",
+            plan.Writes.Count(write => write.IsCreate),
+            plan.Writes.Count(write => !write.IsCreate),
+            plan.Invalid.Count,
+            plan.Skipped.Count);
+
+        return plan.ToResult(dryRun: false, rolledBack: false);
+    }
+
+    /// <summary>One planned write and how it should be reported.</summary>
+    private readonly record struct PlannedWrite(
+        Persistence.RuleBatchWrite Write,
+        RuleImportEntryModel Descriptor,
+        bool IsCreate);
+
+    /// <summary>What an import would do, before anything is written.</summary>
+    private sealed class ImportPlan
+    {
+        internal List<PlannedWrite> Writes { get; } = [];
+
+        internal List<RuleImportEntryModel> Invalid { get; } = [];
+
+        internal List<RuleImportEntryModel> Skipped { get; } = [];
+
+        internal List<RuleDiagnosticModel> Diagnostics { get; } = [];
+
+        internal RuleImportResultModel ToResult(bool dryRun, bool rolledBack) => new()
+        {
+            DryRun = dryRun,
+            RolledBack = rolledBack,
+            Created = Writes.Where(write => write.IsCreate).Select(write => write.Descriptor).ToArray(),
+            Updated = Writes.Where(write => !write.IsCreate).Select(write => write.Descriptor).ToArray(),
+            Invalid = Invalid,
+            Skipped = Skipped,
+            Diagnostics = Diagnostics,
+        };
+
+        /// <summary>Nothing was written because the batch was rejected.</summary>
+        internal RuleImportResultModel Rejected() => Abandoned(
+            "The import was abandoned because another rule in the payload is not valid here, "
+            + "and nothing was written. Fix the reported rules, or turn off atomic import to "
+            + "apply the valid ones.");
+
+        /// <summary>Nothing was written because the transaction did not commit.</summary>
+        internal RuleImportResultModel RolledBack() => Abandoned(
+            "The import transaction did not commit, so nothing was written. Re-read the rules and "
+            + "run the import again.");
+
+        private RuleImportResultModel Abandoned(string reason)
+        {
+            var diagnostics = Diagnostics.ToList();
+            diagnostics.Add(new RuleDiagnosticModel
+            {
+                Code = DiagnosticCodes.ImportRejected,
+                Severity = nameof(DiagnosticSeverity.Error),
+                Message = reason,
+            });
+
+            return new RuleImportResultModel
+            {
+                DryRun = false,
+                RolledBack = true,
+                Invalid = Invalid,
+                Skipped = Skipped
+                    .Concat(Writes.Select(write => WithReason(write.Descriptor, reason)))
+                    .ToArray(),
+                Diagnostics = diagnostics,
+            };
+        }
+    }
+
+    /// <summary>
+    /// Works out what the import would do, writing nothing. Every check that can reject a
+    /// rule happens here, so a dry run and a real run reach the same verdict.
+    /// </summary>
+    private async Task<ImportPlan> PlanAsync(
+        RuleImportRequestModel request,
+        CancellationToken cancellationToken)
+    {
+        var plan = new ImportPlan();
 
         // Resolve aliases once. Doing it per rule would re-read every content type in the
         // installation for every rule in the payload.
@@ -103,6 +233,13 @@ public sealed class RuleTransferService : IRuleTransferService
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
         }
 
+        var seenIds = new HashSet<Guid>();
+
+        // Which properties the batch would hide and which it would require, so a conflict
+        // across two rules is caught before either is stored.
+        var hidden = new Dictionary<(Guid ContentType, Guid Property), string>();
+        var required = new Dictionary<(Guid ContentType, Guid Property), string>();
+
         foreach (ExportedRuleModel entry in request.Payload.Rules)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -114,12 +251,34 @@ public sealed class RuleTransferService : IRuleTransferService
                 ContentTypeAlias = entry.ContentTypeAlias,
             };
 
+            if (entry.Id != Guid.Empty && !seenIds.Add(entry.Id))
+            {
+                // Two entries with one id would apply in payload order and the second would
+                // silently win. Refuse the payload instead.
+                plan.Invalid.Add(WithReason(
+                    descriptor,
+                    $"The payload carries more than one rule with the id {entry.Id}."));
+
+                plan.Diagnostics.Add(new RuleDiagnosticModel
+                {
+                    Code = DiagnosticCodes.DuplicateImportId,
+                    Severity = nameof(DiagnosticSeverity.Error),
+                    Message =
+                        $"Two rules in this payload have the id {entry.Id}. Export again from a single "
+                        + "source, or give one of them a new id.",
+                    RuleId = entry.Id,
+                    RuleName = entry.Name,
+                });
+
+                continue;
+            }
+
             ContentTypeSchema? schema = await ResolveAsync(entry, byAlias, cancellationToken)
                 .ConfigureAwait(false);
 
             if (schema is null)
             {
-                skipped.Add(WithReason(
+                plan.Invalid.Add(WithReason(
                     descriptor,
                     request.AllowAliasFallback
                         ? $"No content type with key {entry.ContentTypeKey} or alias \"{entry.ContentTypeAlias}\" exists here."
@@ -134,7 +293,9 @@ public sealed class RuleTransferService : IRuleTransferService
 
             if (existing is not null && !request.Overwrite)
             {
-                skipped.Add(WithReason(
+                // Already here and the administrator did not ask to replace it: skipped, not
+                // invalid. The payload is fine; this rule is simply not wanted.
+                plan.Skipped.Add(WithReason(
                     descriptor,
                     $"A rule with this id already exists (\"{existing.Name}\"). "
                         + "Enable overwrite to replace it."));
@@ -143,62 +304,138 @@ public sealed class RuleTransferService : IRuleTransferService
 
             PropertyRule candidate = Build(entry, schema, existing);
 
+            // Cross-environment mapping: the destination gives the same properties different
+            // keys, so references are remapped by key and then, if allowed, by alias. An
+            // ambiguous or unresolvable reference rejects the rule rather than attaching it
+            // to a property that only looks right.
+            PropertyReferenceResolution resolution = PropertyReferenceResolver.Resolve(
+                candidate,
+                schema,
+                request.AllowAliasFallback);
+
+            plan.Diagnostics.AddRange(resolution.Diagnostics.Select(PropertyRuleMapperBridge.Map));
+
+            if (!resolution.Resolved)
+            {
+                plan.Invalid.Add(WithReason(
+                    descriptor,
+                    "A property this rule refers to could not be resolved on this environment. "
+                    + "The diagnostics name which."));
+                continue;
+            }
+
+            candidate = resolution.Rule!;
+
             IReadOnlyList<RuleDiagnostic> findings = await _rules
                 .ValidateAsync(candidate, cancellationToken)
                 .ConfigureAwait(false);
 
-            diagnostics.AddRange(findings.Select(PropertyRuleMapperBridge.Map));
+            plan.Diagnostics.AddRange(findings.Select(PropertyRuleMapperBridge.Map));
 
-            if (request.DryRun)
+            if (findings.Any(finding => finding.Severity == DiagnosticSeverity.Error))
             {
-                // Report the intent without writing. The UI shows this before committing,
-                // which is the whole point of defaulting to a dry run.
-                (existing is null ? created : updated).Add(descriptor);
+                // This is the bug a dry run existed to prevent and did not: the old code
+                // reported such a rule as "created".
+                plan.Invalid.Add(WithReason(
+                    descriptor,
+                    "The rule is not valid on this environment. The diagnostics say why."));
                 continue;
             }
 
-            RuleOperationResult result = existing is null
-                ? await _rules.CreateAsync(candidate, actor, cancellationToken).ConfigureAwait(false)
-                : await _rules
-                    .UpdateAsync(candidate, existing.Version, actor, cancellationToken)
-                    .ConfigureAwait(false);
-
-            if (result.Succeeded)
+            if (CrossRuleConflict(candidate, hidden, required, plan))
             {
-                (existing is null ? created : updated).Add(descriptor);
-            }
-            else
-            {
-                skipped.Add(WithReason(
+                plan.Invalid.Add(WithReason(
                     descriptor,
-                    result.Status switch
-                    {
-                        RuleOperationStatus.Invalid => "The rule is not valid on this environment.",
-                        RuleOperationStatus.ConcurrencyConflict =>
-                            "The rule changed while the import was running. Re-run the import.",
-                        RuleOperationStatus.LimitExceeded =>
-                            "The content type already has the maximum number of rules.",
-                        _ => "The rule could not be stored.",
-                    }));
+                    "This rule and another in the payload would leave the same property both "
+                    + "hidden and required, which no editor could satisfy."));
+                continue;
+            }
+
+            plan.Writes.Add(new PlannedWrite(
+                new Persistence.RuleBatchWrite(candidate, existing?.Version),
+                descriptor,
+                existing is null));
+        }
+
+        return plan;
+    }
+
+    /// <summary>
+    /// Records what this rule does to each target property and reports a clash with a rule
+    /// already planned.
+    /// <para>
+    /// One rule that hides a property while another requires it is the one combination an
+    /// editor cannot resolve: the property is invisible and the publish is blocked. The
+    /// single-rule validator already refuses it inside one rule; this catches it across two,
+    /// which is how it usually arrives — an import bringing a second rule set in.
+    /// </para>
+    /// </summary>
+    private static bool CrossRuleConflict(
+        PropertyRule candidate,
+        Dictionary<(Guid, Guid), string> hidden,
+        Dictionary<(Guid, Guid), string> required,
+        ImportPlan plan)
+    {
+        var conflicted = false;
+
+        foreach (RuleTarget target in candidate.Targets)
+        {
+            (Guid, Guid) key = (candidate.ContentTypeKey, target.Property.PropertyKey);
+
+            bool hides = target.OnMatch.Visibility == VisibilityAction.Hide
+                || target.OnMismatch.Visibility == VisibilityAction.Hide;
+
+            bool requires = target.OnMatch.Validation == ValidationAction.Required
+                || target.OnMismatch.Validation == ValidationAction.Required;
+
+            if (hides && required.TryGetValue(key, out string? requiredBy))
+            {
+                conflicted = true;
+                plan.Diagnostics.Add(Conflict(candidate, target, requiredBy, hides: true));
+            }
+
+            if (requires && hidden.TryGetValue(key, out string? hiddenBy))
+            {
+                conflicted = true;
+                plan.Diagnostics.Add(Conflict(candidate, target, hiddenBy, hides: false));
+            }
+
+            if (hides)
+            {
+                hidden[key] = candidate.Name;
+            }
+
+            if (requires)
+            {
+                required[key] = candidate.Name;
             }
         }
 
-        if (!request.DryRun)
-        {
-            _logger.LogInformation(
-                "Property Rules import: {Created} created, {Updated} updated, {Skipped} skipped.",
-                created.Count,
-                updated.Count,
-                skipped.Count);
-        }
+        return conflicted;
+    }
 
-        return new RuleImportResultModel
+    private static RuleDiagnosticModel Conflict(
+        PropertyRule candidate,
+        RuleTarget target,
+        string otherRuleName,
+        bool hides)
+    {
+        string message = hides
+            ? $"\"{candidate.Name}\" hides \"{target.Property.Alias}\", which \"{otherRuleName}\" in the "
+              + "same payload makes required. A hidden, required property cannot be published."
+            : $"\"{candidate.Name}\" makes \"{target.Property.Alias}\" required, which \"{otherRuleName}\" in "
+              + "the same payload hides. A hidden, required property cannot be published.";
+
+        return new RuleDiagnosticModel
         {
-            DryRun = request.DryRun,
-            Created = created,
-            Updated = updated,
-            Skipped = skipped,
-            Diagnostics = diagnostics,
+            Code = DiagnosticCodes.CrossRuleConflict,
+            Severity = nameof(DiagnosticSeverity.Error),
+            Message = message,
+            RuleId = candidate.Id,
+            RuleName = candidate.Name,
+            ContentTypeKey = candidate.ContentTypeKey,
+            PropertyKey = target.Property.PropertyKey,
+            PropertyAlias = target.Property.Alias,
         };
     }
 

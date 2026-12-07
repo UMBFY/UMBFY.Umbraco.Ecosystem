@@ -305,6 +305,14 @@ public sealed class RuleImportRequestModel
     /// default, so an import never quietly changes a rule an administrator has since edited.
     /// </summary>
     public bool Overwrite { get; set; }
+
+    /// <summary>
+    /// When true (the default), the whole payload is validated before anything is written
+    /// and a single rejected rule abandons the import. A rule set is a unit: a
+    /// half-imported one leaves an administrator unable to tell which rules are new and
+    /// which were already there. Set false to apply whatever is valid and report the rest.
+    /// </summary>
+    public bool Atomic { get; set; } = true;
 }
 
 /// <summary>What an import did, or would do.</summary>
@@ -319,8 +327,23 @@ public sealed class RuleImportResultModel
     /// <summary>Rules that would be, or were, updated.</summary>
     public IReadOnlyList<RuleImportEntryModel> Updated { get; set; } = Array.Empty<RuleImportEntryModel>();
 
+    /// <summary>
+    /// Rules that are not valid here, each with a reason: an unresolved property, an
+    /// ambiguous alias, a duplicate id, a cross-rule conflict. Reported separately from
+    /// <see cref="Skipped"/> so a dry run distinguishes "this payload is wrong" from "this
+    /// rule is already here".
+    /// </summary>
+    public IReadOnlyList<RuleImportEntryModel> Invalid { get; set; } = Array.Empty<RuleImportEntryModel>();
+
     /// <summary>Rules that were skipped, each with a reason.</summary>
     public IReadOnlyList<RuleImportEntryModel> Skipped { get; set; } = Array.Empty<RuleImportEntryModel>();
+
+    /// <summary>
+    /// True when the import was abandoned as a batch and nothing was written. Only ever
+    /// true for a non-dry-run atomic import that found at least one invalid rule, or whose
+    /// transaction did not commit.
+    /// </summary>
+    public bool RolledBack { get; set; }
 
     /// <summary>Findings across the imported rules.</summary>
     public IReadOnlyList<RuleDiagnosticModel> Diagnostics { get; set; } = Array.Empty<RuleDiagnosticModel>();

@@ -47,6 +47,50 @@ internal sealed class StubRuleService : IPropertyRuleService
         }
     }
 
+    /// <summary>Rules handed to <see cref="ApplyBatchAsync"/>, in order.</summary>
+    internal List<Persistence.RuleBatchWrite> BatchWrites { get; } = [];
+
+    /// <summary>How many times <see cref="ApplyBatchAsync"/> was called.</summary>
+    internal int BatchCalls { get; private set; }
+
+    /// <summary>Set to make the batch report that it did not commit, as a rollback would.</summary>
+    internal bool FailBatch { get; set; }
+
+    /// <summary>Set to make the batch throw, as a constraint violation would.</summary>
+    internal Exception? BatchFault { get; set; }
+
+    /// <summary>Error-severity findings <see cref="ValidateAsync"/> returns, by rule id.</summary>
+    internal Dictionary<Guid, IReadOnlyList<RuleDiagnostic>> Findings { get; } = new();
+
+    /// <inheritdoc />
+    public Task<bool> ApplyBatchAsync(
+        IReadOnlyList<Persistence.RuleBatchWrite> writes,
+        string? actor = null,
+        CancellationToken cancellationToken = default)
+    {
+        BatchCalls++;
+
+        if (BatchFault is not null)
+        {
+            throw BatchFault;
+        }
+
+        if (FailBatch)
+        {
+            // A rollback leaves the store exactly as it was, so nothing is recorded.
+            return Task.FromResult(false);
+        }
+
+        BatchWrites.AddRange(writes);
+
+        foreach (Persistence.RuleBatchWrite write in writes)
+        {
+            Add(write.Rule);
+        }
+
+        return Task.FromResult(true);
+    }
+
     internal void Add(PropertyRule rule)
     {
         if (!_byContentType.TryGetValue(rule.ContentTypeKey, out List<PropertyRule>? list))
@@ -129,7 +173,10 @@ internal sealed class StubRuleService : IPropertyRuleService
     public Task<IReadOnlyList<RuleDiagnostic>> ValidateAsync(
         PropertyRule rule,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<RuleDiagnostic>>(Array.Empty<RuleDiagnostic>());
+        Task.FromResult(
+            Findings.TryGetValue(rule.Id, out IReadOnlyList<RuleDiagnostic>? findings)
+                ? findings
+                : Array.Empty<RuleDiagnostic>());
 
     /// <inheritdoc />
     public Task<IReadOnlyList<RuleDiagnostic>> GetDiagnosticsAsync(

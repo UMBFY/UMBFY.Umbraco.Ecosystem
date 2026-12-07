@@ -46,6 +46,17 @@ public interface IPropertyRuleService
         string? actor,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Stores several rules as one transaction, for import: either all of them land or none
+    /// does. Validation and limits are the caller's to check first — this is the commit
+    /// step, not a second gate.
+    /// </summary>
+    /// <returns>True when every rule was stored; false when nothing was.</returns>
+    Task<bool> ApplyBatchAsync(
+        IReadOnlyList<Persistence.RuleBatchWrite> writes,
+        string? actor = null,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Deletes a rule.</summary>
     Task<RuleOperationResult> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 

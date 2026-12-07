@@ -69,6 +69,36 @@ public static class DiagnosticCodes
 
     /// <summary>A source and target combination crosses scopes in a way V1 does not support.</summary>
     public const string UnsupportedScopeCombination = "unsupportedScopeCombination";
+
+    /// <summary>
+    /// An imported property reference was matched by alias rather than by key, because the
+    /// destination environment gives the property a different key.
+    /// </summary>
+    public const string PropertyMatchedByAlias = "propertyMatchedByAlias";
+
+    /// <summary>
+    /// An imported property reference could not be resolved here at all: neither its key
+    /// nor its alias names a property of the destination content type.
+    /// </summary>
+    public const string PropertyUnresolved = "propertyUnresolved";
+
+    /// <summary>
+    /// An imported property reference could be read as more than one destination property,
+    /// so it is refused rather than guessed at.
+    /// </summary>
+    public const string PropertyAmbiguous = "propertyAmbiguous";
+
+    /// <summary>Two rules in one import payload carry the same id.</summary>
+    public const string DuplicateImportId = "duplicateImportId";
+
+    /// <summary>
+    /// Two rules in one import payload, or an imported rule and a stored one, would leave
+    /// the same property both hidden and required.
+    /// </summary>
+    public const string CrossRuleConflict = "crossRuleConflict";
+
+    /// <summary>The import was rejected as a batch, so nothing was written.</summary>
+    public const string ImportRejected = "importRejected";
 }
 
 /// <summary>

@@ -2,6 +2,15 @@ using UMBFY.Umbraco.PropertyRules.Domain.Rules;
 
 namespace UMBFY.Umbraco.PropertyRules.Persistence;
 
+/// <summary>
+/// One write in a batch: a rule, and the version it is expected to replace.
+/// </summary>
+/// <param name="Rule">The rule to store.</param>
+/// <param name="ExpectedVersion">
+/// The stored version this write replaces, or null to insert a new rule.
+/// </param>
+public readonly record struct RuleBatchWrite(PropertyRule Rule, int? ExpectedVersion);
+
 /// <summary>Stored-rule access. Implementations are expected to be transactional per call.</summary>
 public interface IPropertyRuleRepository
 {
@@ -33,6 +42,21 @@ public interface IPropertyRuleRepository
     Task<PropertyRule?> UpdateAsync(
         PropertyRule rule,
         int expectedVersion,
+        string? actor,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Applies several writes as one transaction: either every rule is stored or none is.
+    /// <para>
+    /// Import needs this. Applying rules one at a time left a half-imported rule set behind
+    /// whenever an entry in the middle failed — a concurrent edit, a limit, a constraint —
+    /// and an administrator had no way to tell which rules were new and which were already
+    /// there. Nothing partial is worth having here: a rule set is a unit.
+    /// </para>
+    /// </summary>
+    /// <returns>True when every write landed; false when none did.</returns>
+    Task<bool> ApplyBatchAsync(
+        IReadOnlyList<RuleBatchWrite> writes,
         string? actor,
         CancellationToken cancellationToken = default);
 

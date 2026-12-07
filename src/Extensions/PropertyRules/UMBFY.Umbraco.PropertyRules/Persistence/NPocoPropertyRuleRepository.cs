@@ -196,6 +196,49 @@ public sealed class NPocoPropertyRuleRepository : IPropertyRuleRepository
     }
 
     /// <inheritdoc />
+    public async Task<bool> ApplyBatchAsync(
+        IReadOnlyList<RuleBatchWrite> writes,
+        string? actor,
+        CancellationToken cancellationToken = default)
+    {
+        Guard.NotNull(writes);
+
+        if (writes.Count == 0)
+        {
+            return true;
+        }
+
+        // Umbraco's scopes nest: the inner scopes each CreateAsync and UpdateAsync open join
+        // this one, and their Complete() is only a vote. The outermost scope decides, so
+        // returning without completing this one rolls the whole batch back — including the
+        // reference rows the inner calls inserted. An exception does the same.
+        using IScope scope = _scopeProvider.CreateScope();
+
+        foreach (RuleBatchWrite write in writes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (write.ExpectedVersion is { } expectedVersion)
+            {
+                PropertyRule? updated = await UpdateAsync(write.Rule, expectedVersion, actor, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (updated is null)
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                await CreateAsync(write.Rule, actor, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        scope.Complete();
+        return true;
+    }
+
+    /// <inheritdoc />
     public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

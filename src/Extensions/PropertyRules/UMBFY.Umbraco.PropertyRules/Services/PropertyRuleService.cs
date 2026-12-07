@@ -212,6 +212,45 @@ public sealed class PropertyRuleService : IPropertyRuleService
     }
 
     /// <inheritdoc />
+    public async Task<bool> ApplyBatchAsync(
+        IReadOnlyList<Persistence.RuleBatchWrite> writes,
+        string? actor = null,
+        CancellationToken cancellationToken = default)
+    {
+        Guard.NotNull(writes);
+
+        if (writes.Count == 0)
+        {
+            return true;
+        }
+
+        bool stored = await _repository
+            .ApplyBatchAsync(writes, actor, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!stored)
+        {
+            _logger.LogWarning(
+                "Property Rules: a batch of {Count} rules did not commit; nothing was written.",
+                writes.Count);
+
+            return false;
+        }
+
+        // Every content type the batch touched, including one a rule was moved away from.
+        foreach (Guid contentTypeKey in writes
+            .Select(write => write.Rule.ContentTypeKey)
+            .Distinct())
+        {
+            _cache.Invalidate(contentTypeKey);
+        }
+
+        _logger.LogInformation("Property Rules: stored a batch of {Count} rules.", writes.Count);
+
+        return true;
+    }
+
+    /// <inheritdoc />
     public async Task<RuleOperationResult> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         PropertyRule? existing = await _repository.GetByIdAsync(id, cancellationToken).ConfigureAwait(false);
