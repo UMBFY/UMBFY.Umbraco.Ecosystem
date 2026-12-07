@@ -29,8 +29,15 @@ public static class BusinessAwareJobContextResolver
             return true;
         }
 
+        bool proposalIsPagePlan = proposal is not null
+            && string.Equals(
+                proposal.PromptTemplateVersion,
+                PagePlanPromptTemplates.Version,
+                StringComparison.Ordinal);
+
+        // Orphaned page-plan proposals cannot prove BI was disabled — fail closed.
         if (job is null)
-            return false;
+            return proposalIsPagePlan;
 
         if (string.Equals(
                 job.PromptTemplateVersion,
@@ -40,12 +47,15 @@ public static class BusinessAwareJobContextResolver
             return true;
         }
 
-        if (IsPagePlanJob(job))
+        if (IsPagePlanJob(job) || proposalIsPagePlan)
         {
             PagePlanJobContext? envelope = PagePlanJobContextJson.Deserialize(job.JobContextJson);
-            if (envelope?.Request.IncludeBusinessContext == true)
+            // Missing/malformed envelope cannot prove IncludeBusinessContext == false.
+            if (envelope is null)
                 return true;
-            if (envelope?.Business is { IncludeBusinessContext: true })
+            if (envelope.Request.IncludeBusinessContext)
+                return true;
+            if (envelope.Business is { IncludeBusinessContext: true })
                 return true;
             return false;
         }

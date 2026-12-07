@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Xunit;
 
 namespace UMBFY.Umbraco.ContentStudio.Tests;
@@ -26,6 +27,64 @@ public sealed class PagePlanApplyIsolationTests
         Assert.Equal("approved", PagePlanLifecycleStates.Approved);
         // Regression marker: approval is plan-only; apply path rejects page-plan job types.
         Assert.Equal("page-plan", PagePlanningJobExecutor.PlanItemRole);
+    }
+
+    [Fact]
+    public void IsPagePlanProposal_WhenJobMissing_UsesPromptTemplateVersion()
+    {
+        var proposal = new ProposalDto
+        {
+            Id = Guid.NewGuid(),
+            PromptTemplateVersion = PagePlanPromptTemplates.Version,
+        };
+
+        Assert.True(PagePlanApplyIsolation.IsPagePlanProposal(proposal, job: null));
+    }
+
+    [Fact]
+    public void IsPagePlanProposal_WhenJobMissing_UsesItemMarkers()
+    {
+        var proposal = new ProposalDto
+        {
+            Id = Guid.NewGuid(),
+            PromptTemplateVersion = "legacy-unknown",
+        };
+        var items = new[]
+        {
+            new ProposalItemDto
+            {
+                Id = Guid.NewGuid(),
+                ProposalId = proposal.Id,
+                Role = PagePlanningJobExecutor.PlanItemRole,
+                EditorKind = "PagePlan",
+                PropertyAlias = "pagePlan",
+            },
+        };
+
+        Assert.True(PagePlanApplyIsolation.IsPagePlanProposal(proposal, job: null, items));
+    }
+
+    [Fact]
+    public void RequiresBriefTransmissionCategory_WhenObjectivePresentWithoutBrief()
+    {
+        var job = new GenerationJobDto { Id = Guid.NewGuid(), BriefText = string.Empty };
+        var request = new PagePlanSubmitRequest
+        {
+            Brief = null,
+            PageObjective = "Explain services",
+            TargetAudience = null,
+            PageName = null,
+        };
+
+        Assert.True(PagePlanApplyIsolation.RequiresBriefTransmissionCategory(request, job));
+    }
+
+    [Fact]
+    public void RequiresBriefTransmissionCategory_FalseWhenNoEditorialText()
+    {
+        var job = new GenerationJobDto { Id = Guid.NewGuid(), BriefText = string.Empty };
+        var request = new PagePlanSubmitRequest();
+        Assert.False(PagePlanApplyIsolation.RequiresBriefTransmissionCategory(request, job));
     }
 
     [Fact]

@@ -160,9 +160,48 @@ public sealed class BusinessAwareJobContextResolverTests
             JobContextJson = "{not-json",
         };
 
-        // Malformed envelope cannot prove IncludeBusinessContext; fail open on Expects would leak.
-        // Deserialize returns null → Expects false. Missing-manifest fail-closed happens when
-        // IncludeBusinessContext was persisted but Business is absent (covered above).
-        Assert.False(BusinessAwareJobContextResolver.ExpectsBusinessContext(proposal: null, job));
+        // Malformed envelope cannot prove IncludeBusinessContext == false — fail closed.
+        Assert.True(BusinessAwareJobContextResolver.ExpectsBusinessContext(proposal: null, job));
+        Assert.True(BusinessAwareJobContextResolver.TryResolve(job, out ContextIntelligenceJobContext? ctx, out bool expects));
+        Assert.True(expects);
+        Assert.Null(ctx);
+    }
+
+    [Fact]
+    public void OrphanedPagePlanProposal_ExpectsBusinessContext_FailClosedWithoutJob()
+    {
+        var proposal = new ProposalDto
+        {
+            Id = Guid.NewGuid(),
+            PromptTemplateVersion = PagePlanPromptTemplates.Version,
+        };
+
+        Assert.True(BusinessAwareJobContextResolver.ExpectsBusinessContext(proposal, job: null));
+        Assert.True(BusinessAwareProposalAuthorization.ProposalExpectsBusinessContext(proposal, job: null));
+    }
+
+    [Fact]
+    public void PagePlanEnvelope_ExplicitlyWithoutBusiness_DoesNotExpect_WhenReconstructable()
+    {
+        var job = new GenerationJobDto
+        {
+            Id = Guid.NewGuid(),
+            JobType = PagePlanJobTypes.PagePlan,
+            PromptTemplateVersion = PagePlanPromptTemplates.Version,
+            JobContextJson = PagePlanJobContextJson.Serialize(new PagePlanJobContext
+            {
+                Request = new PagePlanSubmitRequest { IncludeBusinessContext = false },
+                PlanningCatalogueFingerprint = "catalogue",
+            }),
+        };
+
+        var proposal = new ProposalDto
+        {
+            Id = Guid.NewGuid(),
+            JobId = job.Id,
+            PromptTemplateVersion = PagePlanPromptTemplates.Version,
+        };
+
+        Assert.False(BusinessAwareJobContextResolver.ExpectsBusinessContext(proposal, job));
     }
 }

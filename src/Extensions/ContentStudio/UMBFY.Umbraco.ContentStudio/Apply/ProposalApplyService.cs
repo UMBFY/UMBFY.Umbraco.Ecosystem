@@ -579,12 +579,15 @@ public sealed class ProposalApplyService : IProposalApplyService
         }
 
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
-        if (job is not null
-            && string.Equals(job.JobType, PagePlanJobTypes.PagePlan, StringComparison.Ordinal))
+        IReadOnlyList<ProposalItemDto> items = await _proposals.ListItemsAsync(proposal.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Durable page-plan isolation: job type, prompt template version, and item markers.
+        // Jobs may be retained away while the approved proposal remains — never fall through to draft apply.
+        if (PagePlanApplyIsolation.IsPagePlanProposal(proposal, job, items))
         {
             canApply = false;
-            blocking =
-                "Page-plan proposals cannot enter generic text-proposal apply/revert paths. Approval records the plan only and never writes Umbraco content.";
+            blocking = PagePlanApplyIsolation.ApplyBlockedMessage;
         }
 
         string? biAuthFailure = await _businessAwareAuth
@@ -632,9 +635,6 @@ public sealed class ProposalApplyService : IProposalApplyService
             canApply = false;
             blocking ??= $"Proposal state '{proposal.State}' cannot be applied.";
         }
-
-        IReadOnlyList<ProposalItemDto> items = await _proposals.ListItemsAsync(proposal.Id, cancellationToken)
-            .ConfigureAwait(false);
 
         GenerationContentSnapshot? content = await _contentReader
             .GetAsync(proposal.ContentKey, NullIfEmpty(proposal.Culture), cancellationToken)

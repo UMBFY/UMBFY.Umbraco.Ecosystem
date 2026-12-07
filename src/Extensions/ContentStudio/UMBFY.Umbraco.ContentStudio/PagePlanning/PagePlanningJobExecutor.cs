@@ -206,7 +206,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 .ValidateTransmissionConsentAsync(
                     job,
                     includeBusinessKnowledge: false,
-                    includeBrief: !string.IsNullOrWhiteSpace(job.BriefText) || !string.IsNullOrWhiteSpace(request.Brief),
+                    includeBrief: PagePlanApplyIsolation.RequiresBriefTransmissionCategory(request, job),
                     cancellationToken)
                 .ConfigureAwait(false);
             if (consentFailure is not null)
@@ -356,7 +356,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                     .ValidateTransmissionConsentAsync(
                         job,
                         includeBusinessKnowledge: false,
-                        includeBrief: !string.IsNullOrWhiteSpace(job.BriefText) || !string.IsNullOrWhiteSpace(request.Brief),
+                        includeBrief: PagePlanApplyIsolation.RequiresBriefTransmissionCategory(request, job),
                         cancellationToken)
                     .ConfigureAwait(false);
                 if (consentFailure is not null)
@@ -590,7 +590,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                     .ValidateTransmissionConsentAsync(
                         job,
                         includeBusinessKnowledge: false,
-                        includeBrief: !string.IsNullOrWhiteSpace(job.BriefText) || !string.IsNullOrWhiteSpace(request.Brief),
+                        includeBrief: PagePlanApplyIsolation.RequiresBriefTransmissionCategory(request, job),
                         cancellationToken)
                     .ConfigureAwait(false);
                 if (consentBeforePersist is not null)

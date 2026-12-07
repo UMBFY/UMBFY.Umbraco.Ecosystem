@@ -36,6 +36,15 @@ public sealed class PagePlanBusinessAwareAuthTests
     }
 
     [Fact]
+    public async Task ValidateProposalRead_OrphanedPagePlanProposal_FailClosedWithoutJob()
+    {
+        Harness harness = await SeedAsync();
+        Assert.Equal(
+            BusinessDiscoveryFailureCodes.GenerationJobMissing,
+            await harness.Auth.ValidateProposalReadAsync(harness.Proposal, job: null, harness.Admin));
+    }
+
+    [Fact]
     public async Task ValidateProposalRead_ArchivedProfile_Denied()
     {
         Harness harness = await SeedAsync();
