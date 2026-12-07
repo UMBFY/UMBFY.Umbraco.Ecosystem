@@ -19,12 +19,12 @@ import {
 
 /**
  * M4.1 Component Intelligence — signed-in Playwright acceptance.
- * Requires a running host with Content Studio 0.4.0 and schema fixtures
+ * Requires a running host with Content Studio 0.4.1 and schema fixtures
  * (UMBFY Starter Kit + unrelated ACME CI custom schema).
  * No silent skips for missing mandatory fixtures.
  */
 
-const EXPECTED_PACKAGE_VERSION = "0.4.0";
+const EXPECTED_PACKAGE_VERSION = "0.4.1";
 const CUSTOM_DOC_ALIAS = "acmeCiLanding";
 const CUSTOM_TILE_ALIAS = "acmeCiTile";
 const CUSTOM_BANNER_ALIAS = "acmeCiBanner";
@@ -145,7 +145,7 @@ test.describe("Content Studio M4.1 Component Intelligence", () => {
     await page.close().catch(() => undefined);
   });
 
-  test("loaded package is Content Studio 0.4.0 before journey work", async ({ page }) => {
+  test("loaded package is Content Studio 0.4.1 before journey work", async ({ page }) => {
     test.setTimeout(120_000);
     await login(page);
     await assertLoadedPackageVersion(page, EXPECTED_PACKAGE_VERSION);
