@@ -13,7 +13,7 @@ Status vocabulary, as agreed for this package:
 
 Implemented is not Verified. Nothing below is marked Verified without the evidence beside it.
 
-Last updated: 2026-12-07. Host used for runtime evidence: the repository's validation host
+Last updated: 2026-12-07 (nested blocks and block settings added). Host used for runtime evidence: the repository's validation host
 on Umbraco 18.1.1, SQLite, clean unattended install, with this package referenced.
 
 ## Milestones
@@ -29,7 +29,7 @@ on Umbraco 18.1.1, SQLite, clean unattended install, with this package reference
 | M6 Rule management UI | Verified | Property Rules tab on the Journey Card element type lists the rule with its condition in words; a second rule was created end to end through the editor and read back from the API; Settings dashboard reports "No problems found in any rule" |
 | M7 Content editor runtime | Verified | Standard editing, Block List, Block Grid and split view, all measured below |
 | M8 Server-side publish enforcement | Verified | Publish with the conditionally required property empty returns 400 `CancelledByEvent`; filling it publishes; the condition off publishes |
-| M9 Block and culture verification | Verified for Block List, Block Grid, standard editing, culture variance and split view. Per-instance isolation: Verified by unit test and by Umbraco's own instantiation model; the browser check was inconclusive, see below | |
+| M9 Block and culture verification | Verified for Block List, Block Grid, nested blocks, block settings, standard editing, culture variance and split view. Per-instance isolation: Verified by unit test and by Umbraco's own instantiation model; the browser check remains inconclusive, see below |
 | M10 Caching and invalidation | Implemented | 30 s client cache and payload cache refresher written; not yet measured under load |
 | M10 Benchmarks | Not started | No measurements recorded, so no performance claim is made |
 | M11 Integration, end-to-end, accessibility | In progress | Scripted browser verification against the live host is recorded below; no committed Playwright suite yet; accessibility review not started |
@@ -58,19 +58,24 @@ Block Grid of Journey Cards).
 | Property Rules tab | Lists the rule, its condition in words, Enabled, Priority 100, targets `link, linkTitle, linkIcon` |
 | Rule editor | Six sections; property picker lists all six properties; a rule created through it is stored and returned by the API |
 | Settings dashboard | "No problems found in any rule." |
+| Nested block (block in a block) | A Journey Card opened from the Journey Section block's own Block List reports workspace depth 2. It renders `title, displayLink`; after ticking Display Link it renders `title, description, displayLink, link, linkTitle, linkIcon`. The Journey Section workspace mounted around it keeps its own `heading, cards` throughout |
+| Block settings | Journey Card is the Journey Section block's settings element type. Its Settings tab renders `title, displayLink`; after ticking Display Link it renders all six, the section's Content tab unaffected |
 | Backoffice console | No errors from this package in any of the runs above |
 
 ### Not yet verified
 
-- **Per-instance isolation in the browser.** Two block editors cannot be open at once in
-  this editor configuration, so the browser check could not separate "the second instance
-  has its own state" from "the first editor is still mounted". It is covered by
-  `owner-runtime.test.ts` ("keeps two instances of the same element type independent")
-  against the real guard managers, and follows from Umbraco instantiating one
-  `workspaceContext` per block workspace. Recorded here rather than claimed.
-- **Nested blocks and block settings.** The schema for both is in place (Journey Section
-  holds a Block List of Journey Cards and uses Journey Card as its settings element type)
-  but neither has been driven in the browser yet.
+- **Two instances of the *same* element type, open at the same time, in the browser.**
+  Two modal block editors cannot be open at once, and the attempt to get several Journey
+  Cards rendering together through the Block List's per-block `inlineEditing` setting did
+  not succeed: in this scaffolded host a block created by scripted interaction never left a
+  committed entry on the page, so no inline workspace was ever mounted. That is Umbraco UI
+  mechanics in this host, not a result about the package, and it is why this line still says
+  inconclusive. What *is* measured is adjacent and real: at nested depth 2 two block
+  workspaces are mounted simultaneously and each resolves only its own rules, and the
+  section block's settings instance resolves independently of its content. Same-type
+  isolation itself is covered by `owner-runtime.test.ts` ("keeps two instances of the same
+  element type independent") against the real guard managers, and follows from Umbraco
+  instantiating one `workspaceContext` per block workspace. Recorded rather than claimed.
 - **Umbraco 17 at runtime.** The package and the host build on 17.6.2; no 17 host has been
   booted with it. Until that is done, 17 is not claimed as verified.
 - **Performance.** No benchmark has been run, so no figure is quoted anywhere.
