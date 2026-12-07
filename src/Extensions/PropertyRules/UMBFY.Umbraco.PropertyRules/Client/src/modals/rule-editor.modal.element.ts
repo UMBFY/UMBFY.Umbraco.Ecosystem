@@ -715,7 +715,14 @@ export class UmbfyPropertyRulesRuleEditorElement extends UmbModalBaseElement<
           look=${property === undefined ? "placeholder" : "outline"}
           label=${property === undefined
             ? this.localize.term("umbfyPropertyRules_chooseProperty")
-            : this.localize.term("umbfyPropertyRules_changeProperty")}
+            : // The accessible name has to contain the visible text, which is the chosen
+              // property's name and alias, or a voice-control user cannot activate the
+              // button by saying what they see (WCAG 2.5.3, Label in Name).
+              this.localize.term(
+                "umbfyPropertyRules_changePropertyNamed",
+                property.name,
+                property.alias,
+              )}
           @click=${() => {
             this._picker = open ? undefined : ({ kind, rowId } as PickerRequest);
           }}

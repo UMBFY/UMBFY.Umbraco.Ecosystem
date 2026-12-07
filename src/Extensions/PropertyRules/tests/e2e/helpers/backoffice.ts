@@ -80,8 +80,17 @@ export const test = base.extend<{ backoffice: Backoffice }>({
     await page.addInitScript(CAPTURE_TOKEN);
 
     const { email, password } = credentials();
+
+    // The backoffice bundle is large and the first paint after a cold start can take a
+    // while, so the login form is waited for with one reload rather than a single long
+    // wait that fails the whole spec.
     await page.goto("/umbraco", { waitUntil: "load" });
-    await page.waitForSelector('input[type="password"]', { timeout: 60_000 });
+    try {
+      await page.waitForSelector('input[type="password"]', { timeout: 60_000 });
+    } catch {
+      await page.reload({ waitUntil: "load" });
+      await page.waitForSelector('input[type="password"]', { timeout: 90_000 });
+    }
     await page.locator("input").nth(0).fill(email);
     await page.locator('input[type="password"]').fill(password);
     await page.keyboard.press("Enter");

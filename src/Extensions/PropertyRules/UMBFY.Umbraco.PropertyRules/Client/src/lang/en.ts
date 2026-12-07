@@ -118,6 +118,9 @@ export default {
 
     chooseProperty: "Choose a property",
     changeProperty: "Change property",
+    // Carries the visible text, so the accessible name contains it (WCAG 2.5.3,
+    // Label in Name): a voice-control user says what they can see.
+    changePropertyNamed: "%0% %1% \u2014 change property",
 
     sectionDiagnostics: "Problems",
     diagnosticsHint: "Checked on the server as you type. Nothing is changed or deleted for you.",

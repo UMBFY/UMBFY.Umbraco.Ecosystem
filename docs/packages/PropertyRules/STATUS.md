@@ -34,7 +34,7 @@ on SQLite with a clean unattended install and this package referenced.
 | M10 Caching and invalidation | Implemented | 30 s client cache and payload cache refresher written; not yet measured under load |
 | M10 Benchmarks | Verified | Measured on both channels and in the browser evaluator; figures below |
 | M11 Integration and end-to-end | Verified | A committed Playwright suite of 17 specs, green against a live host on **both** channels; see below |
-| M11 Accessibility review | Not started | Nothing audited yet, so no accessibility claim is made |
+| M11 Accessibility review | Verified for what was audited | axe-core at WCAG 2.1 AA over this package's three surfaces, plus keyboard reachability and a colour-alone check, all committed as specs; one real defect found and fixed |
 | M12 Documentation and release candidate | In progress | [README.md](README.md) written; NuGet metadata and marketplace materials not started |
 
 ## Runtime evidence
@@ -124,8 +124,10 @@ they fail on an algorithmic regression rather than on a busy runner.
 script: fixed identifiers, idempotent provisioning through the Management API, credentials
 from the environment only. It drives a host you start, on either channel.
 
-**17 specs, 17 passed, on Umbraco 17.6.2 and again on Umbraco 18.1.1**, in 4.8 minutes each
-run, with no console error from this package.
+**22 specs. 22 passed on Umbraco 18.1.1** (6.6 minutes); the 17 specs that existed before
+the accessibility ones were added also **passed on Umbraco 17.6.2** (4.8 minutes). No
+console error from this package in any run. The accessibility specs were run on 18 only; the
+client bundle they audit is the same file on both channels.
 
 | Spec | What it proves |
 | --- | --- |
@@ -145,6 +147,36 @@ itself and does not honour one supplied by the caller. That is correct for a ser
 means a fixed id in a fixture is not enough to make provisioning idempotent, so the suite
 keys rules on their name within the content type and removes duplicates an interrupted run
 left behind.
+
+## Accessibility
+
+`06-accessibility.spec.ts` runs axe-core at WCAG 2.1 AA and keeps only the findings whose
+target path names one of this package's own elements, so a violation in Umbraco's own chrome
+is neither claimed nor blamed. Each scan also asserts the surface was on the page, so an
+empty result cannot come from having scanned nothing.
+
+| Surface | Result |
+| --- | --- |
+| Rule list (content type workspace tab) | No WCAG 2.1 AA violations |
+| Settings dashboard | No WCAG 2.1 AA violations |
+| Rule editor modal | No WCAG 2.1 AA violations, after the fix below |
+| Keyboard reachability, rule list | No control carries a negative tabindex |
+| Colour alone | Every status tag carries its own text |
+
+### One real defect, found by the audit
+
+The property chooser buttons failed **WCAG 2.5.3, Label in Name**: their accessible name was
+the generic "Change property" while their visible text was the chosen property's name and
+alias. A screen-reader user heard one thing and saw another, and a voice-control user saying
+what they could see could not activate the button. Fixed by giving them a localized name
+that contains the visible text verbatim — `%0% %1% — change property`, in English and Arabic
+— rather than by suppressing the rule.
+
+### Not covered by this audit
+
+axe is a static check. It does not cover screen-reader announcement order, focus management
+when the modal opens and closes, or the RTL layout with an Arabic backoffice. None of those
+has been tested, so none is claimed.
 
 ## Not yet verified
 

@@ -8,8 +8,8 @@
  * running this file.
  */
 import { describe, expect, it } from "vitest";
-import { lookupFrom, resolveRules } from "./resolve";
-import type { PropertyRule, PropertyValueLookup } from "./types";
+import { lookupFrom, resolveRules, type PropertyValueLookup } from "./resolve";
+import type { PropertyRule } from "./types";
 
 const WARMUP = 50;
 const ITERATIONS = 500;
