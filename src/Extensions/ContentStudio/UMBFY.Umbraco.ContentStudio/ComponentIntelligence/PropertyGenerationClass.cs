@@ -16,4 +16,5 @@ public static class GenerationReadiness
     public const string Ready = "ready";
     public const string Partial = "partial";
     public const string NotReady = "not-ready";
+    public const string NotApplicable = "not-applicable";
 }

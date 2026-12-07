@@ -5,7 +5,7 @@ namespace UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 
 /// <summary>
 /// Deterministic, kit-agnostic purpose suggestions from property shapes and soft name/alias tokens.
-/// Never requires Starter Kit aliases.
+/// Never requires Starter Kit aliases. UI must show <see cref="PurposeMatchStrength"/>, not %.
 /// </summary>
 public static partial class ComponentPurposeSuggestor
 {
@@ -35,15 +35,19 @@ public static partial class ComponentPurposeSuggestor
         }
 
         var scores = new Dictionary<string, double>(StringComparer.Ordinal);
-        void Add(string id, double score) =>
+        var evidence = new List<string>();
+        void Add(string id, double score, string reason)
+        {
             scores[id] = scores.TryGetValue(id, out double existing) ? existing + score : score;
+            evidence.Add(reason);
+        }
 
         foreach ((string purposeId, _, string[] purposeTokens) in TokenCatalog)
         {
             foreach (string purposeToken in purposeTokens)
             {
                 if (tokens.Contains(purposeToken))
-                    Add(purposeId, 0.35);
+                    Add(purposeId, 0.35, $"Token '{purposeToken}' matched purpose {purposeId}.");
             }
         }
 
@@ -60,21 +64,21 @@ public static partial class ComponentPurposeSuggestor
         bool hasQuote = tokens.Overlaps(["quote", "testimonial", "author", "review"]);
 
         if (hasHeading && mediaCount > 0 && (linkCount > 0 || tokens.Contains("cta") || tokens.Contains("hero")))
-            Add(ComponentPurposeIds.Hero, 0.45);
+            Add(ComponentPurposeIds.Hero, 0.45, "Heading + media + CTA/link shape.");
         if (hasHeading && hasRich && mediaCount == 0 && linkCount == 0)
-            Add(ComponentPurposeIds.Introduction, 0.3);
+            Add(ComponentPurposeIds.Introduction, 0.3, "Heading + rich text without media/links.");
         if (hasRich && textCount >= 1)
-            Add(ComponentPurposeIds.RichContent, 0.25);
+            Add(ComponentPurposeIds.RichContent, 0.25, "Rich/long text properties present.");
         if (hasNestedBlockEditor || type.Properties.Any(p => p.Kind is PropertyEditorKind.BlockGrid or PropertyEditorKind.BlockList))
-            Add(ComponentPurposeIds.LayoutContainer, 0.4);
+            Add(ComponentPurposeIds.LayoutContainer, 0.4, "Nested Block Grid/List property present.");
         if (hasQuestion)
-            Add(ComponentPurposeIds.Faq, 0.5);
+            Add(ComponentPurposeIds.Faq, 0.5, "FAQ/question tokens present.");
         if (hasQuote)
-            Add(ComponentPurposeIds.Testimonials, 0.45);
+            Add(ComponentPurposeIds.Testimonials, 0.45, "Testimonial/quote tokens present.");
         if (linkCount > 0 && textCount <= 2 && !hasRich)
-            Add(ComponentPurposeIds.Cta, 0.35);
+            Add(ComponentPurposeIds.Cta, 0.35, "Short text + link shape without rich body.");
         if (tokens.Overlaps(["service", "services", "feature", "features", "card", "cards"]))
-            Add(ComponentPurposeIds.ServiceGrid, 0.35);
+            Add(ComponentPurposeIds.ServiceGrid, 0.35, "Service/feature/card tokens present.");
 
         if (scores.Count == 0)
         {
@@ -82,7 +86,13 @@ public static partial class ComponentPurposeSuggestor
                 p.Kind is PropertyEditorKind.BlockGrid or PropertyEditorKind.BlockList)
                 ? ComponentPurposeIds.LayoutContainer
                 : ComponentPurposeIds.Generic;
-            return Create(fallback, 0.2, "No strong structural signals; classified as a generic or layout component.");
+            return Create(
+                fallback,
+                0.2,
+                "No strong structural signals; classified as a generic or layout component.",
+                PurposeMatchStrength.Unclassified,
+                [],
+                ["No deterministic purpose tokens or structural heuristics matched."]);
         }
 
         List<KeyValuePair<string, double>> ranked = scores
@@ -93,8 +103,10 @@ public static partial class ComponentPurposeSuggestor
         string top = ranked[0].Key;
         double confidence = Math.Clamp(ranked[0].Value, 0.15, 0.95);
         string[] alternates = ranked.Skip(1).Take(3).Select(kv => kv.Key).ToArray();
+        int nearTop = ranked.Skip(1).Count(kv => Math.Abs(kv.Value - ranked[0].Value) <= 0.15);
+        string matchStrength = PurposeMatchStrength.FromConfidence(confidence, nearTop);
         string explanation = BuildExplanation(top, tokens, hasNestedBlockEditor);
-        return Create(top, confidence, explanation, alternates);
+        return Create(top, confidence, explanation, matchStrength, alternates, evidence.Distinct().Take(8).ToArray());
     }
 
     public static ComponentPurposeSuggestion SuggestForBlockLabel(
@@ -117,14 +129,18 @@ public static partial class ComponentPurposeSuggestor
         string purposeId,
         double confidence,
         string explanation,
-        IReadOnlyList<string>? alternates = null) =>
+        string matchStrength,
+        IReadOnlyList<string>? alternates = null,
+        IReadOnlyList<string>? evidence = null) =>
         new()
         {
             PurposeId = purposeId,
             DisplayName = DisplayName(purposeId),
             Explanation = explanation,
             Confidence = Math.Round(confidence, 2, MidpointRounding.AwayFromZero),
+            MatchStrength = matchStrength,
             AlternatePurposeIds = alternates ?? [],
+            Evidence = evidence ?? [],
         };
 
     private static string DisplayName(string purposeId) =>
@@ -161,7 +177,6 @@ public static partial class ComponentPurposeSuggestor
                 continue;
 
             string trimmed = part.Trim();
-            // Split camelCase while casing is intact, then normalize.
             string spaced = CamelBoundary().Replace(trimmed, " $1");
             foreach (string piece in SeparatorSplit().Split(spaced.ToLowerInvariant()))
             {

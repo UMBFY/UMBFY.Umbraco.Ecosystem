@@ -2,6 +2,7 @@ using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using Xunit;
+using AreaAllowanceKind = UMBFY.Umbraco.ContentStudio.Discovery.Models.AreaAllowanceKind;
 
 namespace UMBFY.Umbraco.ContentStudio.Tests;
 
@@ -146,6 +147,7 @@ public sealed class ComponentIntelligenceTests
                                     Min = 0,
                                     Max = 4,
                                     ColumnSpan = 12,
+                                    AllowanceKind = AreaAllowanceKind.Restricted,
                                     AllowedElementTypeAliases = ["acmeFaqItem"],
                                 },
                             ],
@@ -339,6 +341,7 @@ public sealed class ComponentIntelligenceTests
                                     Min = 0,
                                     Max = 2,
                                     ColumnSpan = 12,
+                                    AllowanceKind = AreaAllowanceKind.Restricted,
                                     AllowedElementTypeAliases = ["umbfySkSection"],
                                     AllowedElementTypeKeys = [nestedKey],
                                 },
@@ -502,6 +505,407 @@ public sealed class ComponentIntelligenceTests
         Assert.Contains(page.Compositions, c => c.Alias == "seoBits");
         Assert.Equal(["en-GB", "da"], catalogue.Cultures);
         Assert.Equal(GenerationReadiness.Ready, page.GenerationReadiness);
+    }
+
+    [Fact]
+    public void Catalogue_PreservesPropertyDataTypeKeyAndDoesNotMergeDistinctBlockGrids()
+    {
+        Guid heroKey = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        Guid promoKey = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        Guid gridA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        Guid gridB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        Guid pageKey = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        Guid propA = Guid.Parse("44444444-4444-4444-4444-444444444444");
+        Guid propB = Guid.Parse("55555555-5555-5555-5555-555555555555");
+
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-multi-grid",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes =
+            [
+                new ContentTypeProfile
+                {
+                    Key = pageKey,
+                    Alias = "landing",
+                    Name = "Landing",
+                    IsElement = false,
+                    Properties =
+                    [
+                        new PropertyCapability
+                        {
+                            Key = propA,
+                            Alias = "mainGrid",
+                            Name = "Main grid",
+                            DataTypeKey = gridA,
+                            PropertyEditorAlias = "Umbraco.BlockGrid",
+                            Kind = PropertyEditorKind.BlockGrid,
+                            Supported = true,
+                        },
+                        new PropertyCapability
+                        {
+                            Key = propB,
+                            Alias = "promoGrid",
+                            Name = "Promo grid",
+                            DataTypeKey = gridB,
+                            PropertyEditorAlias = "Umbraco.BlockGrid",
+                            Kind = PropertyEditorKind.BlockGrid,
+                            Supported = true,
+                        },
+                    ],
+                },
+            ],
+            ElementTypes =
+            [
+                new ContentTypeProfile
+                {
+                    Key = heroKey,
+                    Alias = "heroBlock",
+                    Name = "Hero",
+                    IsElement = true,
+                    Properties = [Prop("title", PropertyEditorKind.ShortText)],
+                },
+                new ContentTypeProfile
+                {
+                    Key = promoKey,
+                    Alias = "promoBlock",
+                    Name = "Promo",
+                    IsElement = true,
+                    Properties = [Prop("title", PropertyEditorKind.ShortText)],
+                },
+            ],
+            BlockEditors =
+            [
+                new BlockEditorProfile
+                {
+                    DataTypeKey = gridA,
+                    DataTypeName = "Main Grid",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    ConfigurationFingerprint = "fp-a",
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = heroKey,
+                            ContentElementTypeAlias = "heroBlock",
+                            AllowAtRoot = true,
+                            Areas = [],
+                        },
+                    ],
+                },
+                new BlockEditorProfile
+                {
+                    DataTypeKey = gridB,
+                    DataTypeName = "Promo Grid",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    ConfigurationFingerprint = "fp-b",
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = promoKey,
+                            ContentElementTypeAlias = "promoBlock",
+                            AllowAtRoot = true,
+                            Areas = [],
+                        },
+                    ],
+                },
+            ],
+            Coverage = new CapabilityCoverage
+            {
+                PropertyCount = 4,
+                SupportedCount = 4,
+                UnsupportedCount = 0,
+                UnknownCount = 0,
+            },
+        };
+
+        ComponentIntelligenceCatalogue catalogue = ComponentIntelligenceService.Build(snapshot);
+        ComponentIntelligenceEntry page = Assert.Single(catalogue.DocumentTypes);
+        Assert.Equal(gridA, Assert.Single(page.Properties, p => p.Alias == "mainGrid").DataTypeKey);
+        Assert.Equal(gridB, Assert.Single(page.Properties, p => p.Alias == "promoGrid").DataTypeKey);
+        Assert.Equal("fp-a", Assert.Single(page.Properties, p => p.Alias == "mainGrid").ConfigurationFingerprint);
+        Assert.Equal("fp-b", Assert.Single(page.Properties, p => p.Alias == "promoGrid").ConfigurationFingerprint);
+
+        ComponentIntelligenceEntry hero = Assert.Single(catalogue.ElementTypes, e => e.Alias == "heroBlock");
+        Assert.Single(hero.Placement);
+        Assert.Equal(gridA, hero.Placement[0].DataTypeKey);
+        Assert.DoesNotContain(hero.Placement, p => p.DataTypeKey == gridB);
+
+        ComponentIntelligenceEntry promo = Assert.Single(catalogue.ElementTypes, e => e.Alias == "promoBlock");
+        Assert.Equal(gridB, Assert.Single(promo.Placement).DataTypeKey);
+    }
+
+    [Fact]
+    public void Placement_OpenAllowance_AllowsAllowInAreas_UnknownDoesNotSilentlyProhibit()
+    {
+        Guid childKey = Guid.Parse("66666666-6666-6666-6666-666666666666");
+        Guid parentKey = Guid.Parse("77777777-7777-7777-7777-777777777777");
+        Guid areaKey = Guid.Parse("88888888-8888-8888-8888-888888888888");
+        Guid unknownAreaKey = Guid.Parse("99999999-9999-9999-9999-999999999999");
+
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-allowance",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes = [],
+            ElementTypes =
+            [
+                new ContentTypeProfile
+                {
+                    Key = parentKey,
+                    Alias = "section",
+                    Name = "Section",
+                    IsElement = true,
+                    Properties = [Prop("title", PropertyEditorKind.ShortText)],
+                },
+                new ContentTypeProfile
+                {
+                    Key = childKey,
+                    Alias = "tile",
+                    Name = "Tile",
+                    IsElement = true,
+                    Properties = [Prop("title", PropertyEditorKind.ShortText)],
+                },
+            ],
+            BlockEditors =
+            [
+                new BlockEditorProfile
+                {
+                    DataTypeKey = Guid.NewGuid(),
+                    DataTypeName = "Grid",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = parentKey,
+                            ContentElementTypeAlias = "section",
+                            AllowAtRoot = true,
+                            Areas =
+                            [
+                                new BlockAreaCapability
+                                {
+                                    Key = areaKey,
+                                    Alias = "openArea",
+                                    AllowanceKind = AreaAllowanceKind.Open,
+                                    AllowedElementTypeKeys = [],
+                                    AllowedElementTypeAliases = [],
+                                },
+                                new BlockAreaCapability
+                                {
+                                    Key = unknownAreaKey,
+                                    Alias = "unknownArea",
+                                    AllowanceKind = AreaAllowanceKind.Unknown,
+                                    AllowedElementTypeKeys = [],
+                                    AllowedElementTypeAliases = [],
+                                },
+                            ],
+                        },
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = childKey,
+                            ContentElementTypeAlias = "tile",
+                            AllowAtRoot = false,
+                            AllowInAreas = true,
+                            Areas = [],
+                        },
+                    ],
+                },
+            ],
+            Coverage = new CapabilityCoverage
+            {
+                PropertyCount = 2,
+                SupportedCount = 2,
+                UnsupportedCount = 0,
+                UnknownCount = 0,
+            },
+        };
+
+        ComponentIntelligenceEntry tile = Assert.Single(
+            ComponentIntelligenceService.Build(snapshot).ElementTypes,
+            e => e.Alias == "tile");
+        ComponentPlacementConstraint placement = Assert.Single(tile.Placement);
+        Assert.Contains(placement.AcceptedAreas, a =>
+            a.AreaKey == areaKey && a.Acceptance == AreaAcceptanceKind.Allowed);
+        Assert.Contains(placement.AcceptedAreas, a =>
+            a.AreaKey == unknownAreaKey && a.Acceptance == AreaAcceptanceKind.Unknown);
+        Assert.Contains(placement.AreaAliases, a => a.Equals("openArea", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(placement.AreaAliases, a => a.Equals("unknownArea", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(GenerationReadiness.NotReady, tile.Readiness.PlacementCompatibility);
+        Assert.True(tile.Readiness.BlocksAutomaticComposition);
+    }
+
+    [Fact]
+    public void Dependencies_TraverseNestedEditors_WithCycleDetection()
+    {
+        Guid outerKey = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01");
+        Guid innerKey = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02");
+        Guid outerDt = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb01");
+        Guid innerDt = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb02");
+
+        var outer = new ContentTypeProfile
+        {
+            Key = outerKey,
+            Alias = "outer",
+            Name = "Outer",
+            IsElement = true,
+            Properties =
+            [
+                new PropertyCapability
+                {
+                    Key = Guid.NewGuid(),
+                    Alias = "innerGrid",
+                    Name = "Inner grid",
+                    DataTypeKey = outerDt,
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    Supported = true,
+                },
+            ],
+        };
+        var inner = new ContentTypeProfile
+        {
+            Key = innerKey,
+            Alias = "inner",
+            Name = "Inner",
+            IsElement = true,
+            Properties =
+            [
+                new PropertyCapability
+                {
+                    Key = Guid.NewGuid(),
+                    Alias = "back",
+                    Name = "Back",
+                    DataTypeKey = innerDt,
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    Supported = true,
+                },
+            ],
+        };
+
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-deps",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes = [],
+            ElementTypes = [outer, inner],
+            BlockEditors =
+            [
+                new BlockEditorProfile
+                {
+                    DataTypeKey = outerDt,
+                    DataTypeName = "Outer DT",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    ConfigurationFingerprint = "outer-fp",
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = innerKey,
+                            ContentElementTypeAlias = "inner",
+                            Areas = [],
+                        },
+                    ],
+                },
+                new BlockEditorProfile
+                {
+                    DataTypeKey = innerDt,
+                    DataTypeName = "Inner DT",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    ConfigurationFingerprint = "inner-fp",
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = outerKey,
+                            ContentElementTypeAlias = "outer",
+                            Areas = [],
+                        },
+                    ],
+                },
+            ],
+            Coverage = new CapabilityCoverage
+            {
+                PropertyCount = 2,
+                SupportedCount = 2,
+                UnsupportedCount = 0,
+                UnknownCount = 0,
+            },
+        };
+
+        ComponentIntelligenceEntry entry = Assert.Single(
+            ComponentIntelligenceService.Build(snapshot).ElementTypes,
+            e => e.Alias == "outer");
+        Assert.NotEmpty(entry.Dependencies);
+        Assert.Contains(entry.Dependencies, d => d.Alias == "inner");
+        Assert.Contains(entry.Dependencies, d => d.CycleDetected || d.RelationKind == "nested-editor");
+        Assert.True(ComponentIntelligenceService.MaxDependencyNodes > 0);
+        Assert.Equal(ComponentDependencyWalker.MaxDepth, ComponentIntelligenceService.MaxCatalogueRecursionDepth);
+    }
+
+    [Fact]
+    public void PurposeSuggestor_ExposesMatchStrength_NotOnlyConfidence()
+    {
+        ComponentPurposeSuggestion suggestion = ComponentPurposeSuggestor.Suggest(Element(
+            "acmeBannerStrip",
+            "Banner strip",
+            Prop("headline", PropertyEditorKind.ShortText),
+            Prop("image", PropertyEditorKind.MediaPicker),
+            Prop("button", PropertyEditorKind.MultiUrlPicker)));
+        Assert.False(string.IsNullOrWhiteSpace(suggestion.MatchStrength));
+        Assert.Contains(
+            suggestion.MatchStrength,
+            new[]
+            {
+                PurposeMatchStrength.StrongMatch,
+                PurposeMatchStrength.PossibleMatch,
+                PurposeMatchStrength.Ambiguous,
+                PurposeMatchStrength.Unclassified,
+            });
+        Assert.Equal("Strong Match", PurposeMatchStrength.DisplayLabel(PurposeMatchStrength.StrongMatch));
+    }
+
+    [Fact]
+    public void Readiness_MandatoryDeterministicWithoutDefault_IsNotFullyReady()
+    {
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-det",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes = [],
+            ElementTypes =
+            [
+                Element(
+                    "toggleCard",
+                    "Toggle card",
+                    Prop("title", PropertyEditorKind.ShortText, mandatory: true),
+                    Prop("enabled", PropertyEditorKind.Boolean, mandatory: true)),
+            ],
+            BlockEditors = [],
+            Coverage = new CapabilityCoverage
+            {
+                PropertyCount = 2,
+                SupportedCount = 2,
+                UnsupportedCount = 0,
+                UnknownCount = 0,
+            },
+        };
+
+        ComponentIntelligenceEntry entry = Assert.Single(ComponentIntelligenceService.Build(snapshot).ElementTypes);
+        Assert.NotEqual(GenerationReadiness.Ready, entry.Readiness.MandatoryProperties);
+        Assert.Contains(entry.Readiness.Reasons, r => r.Contains("deterministic", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(entry.Properties, p => p.DataTypeKey != Guid.Empty);
     }
 
     private static SchemaSnapshot MinimalSnapshot(string fingerprint) =>

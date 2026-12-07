@@ -43,6 +43,7 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
         "/umbraco/management/api/v1/umbfy/content-studio/overview",
         "/umbraco/management/api/v1/umbfy/content-studio/schema",
         "/umbraco/management/api/v1/umbfy/content-studio/component-intelligence",
+        "/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/scoped?siteRootKey=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa&culture=en-US",
         $"/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/{KnownComponentKey:D}",
         "/umbraco/management/api/v1/umbfy/content-studio/inventory",
         "/umbraco/management/api/v1/umbfy/content-studio/health/summary",
@@ -134,6 +135,7 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
     [Theory]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/schema")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/component-intelligence")]
+    [InlineData("/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/scoped?siteRootKey=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa&culture=en-US")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/overview")]
     [InlineData("/umbraco/management/api/v1/umbfy/content-studio/inventory")]
@@ -286,10 +288,45 @@ public sealed class ContentStudioEndpointAuthorizationTests : IAsyncLifetime
                     DisplayName = "Generic",
                     Explanation = "Test fixture.",
                     Confidence = 0.2,
+                    MatchStrength = PurposeMatchStrength.Unclassified,
                 },
                 GenerationReadiness = "not-ready",
+                Readiness = new ComponentGenerationReadiness
+                {
+                    Overall = GenerationReadiness.NotReady,
+                    TextGeneration = GenerationReadiness.NotReady,
+                    MandatoryProperties = GenerationReadiness.NotApplicable,
+                    Settings = GenerationReadiness.NotApplicable,
+                    References = GenerationReadiness.NotApplicable,
+                    NestedComposition = GenerationReadiness.NotApplicable,
+                    ValidationConstraints = GenerationReadiness.NotApplicable,
+                    PlacementCompatibility = GenerationReadiness.NotApplicable,
+                    BlocksAutomaticComposition = true,
+                    Reasons = ["Test fixture."],
+                },
             });
         }
+
+        public Task<ScopedComponentIntelligenceCatalogue> GetScopedCatalogueAsync(
+            IUser user,
+            ScopedComponentIntelligenceRequest request,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ScopedComponentIntelligenceCatalogue
+            {
+                SchemaFingerprint = "test",
+                GeneratedUtc = DateTimeOffset.UtcNow,
+                SiteRootKey = request.SiteRootKey,
+                Culture = request.Culture,
+                Coverage = new ComponentIntelligenceCoverage
+                {
+                    DocumentTypeCount = 0,
+                    ElementTypeCount = 0,
+                    BlockEditorCount = 0,
+                    ReadyCount = 0,
+                    PartialCount = 0,
+                    NotReadyCount = 0,
+                },
+            });
     }
 
     private sealed class FakeContentInventoryService : IContentInventoryService

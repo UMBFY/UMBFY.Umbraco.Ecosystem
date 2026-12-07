@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Umbraco.Cms.Core;
@@ -8,8 +10,10 @@ using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 namespace UMBFY.Umbraco.ContentStudio.Discovery;
 
 /// <summary>
-/// Read-only Block Grid / Block List introspection. Uses typed configuration where available and
-/// ConfigurationData JSON for fields Umbraco does not surface on the typed model (labels, area allowances).
+/// Read-only Block Grid / Block List introspection. Prefers ConfigurationData JSON for area
+/// allowances (typed Umbraco models omit <c>specifiedAllowance</c>). Empty JSON allowance is
+/// <see cref="AreaAllowanceKind.Open"/>; typed fallback without allowance data is
+/// <see cref="AreaAllowanceKind.Unknown"/> — never silently prohibited.
 /// </summary>
 public sealed class BlockEditorIntrospector
 {
@@ -22,14 +26,10 @@ public sealed class BlockEditorIntrospector
         ArgumentNullException.ThrowIfNull(dataType);
 
         if (string.Equals(dataType.EditorAlias, Constants.PropertyEditors.Aliases.BlockGrid, StringComparison.Ordinal))
-        {
             return FromBlockGrid(dataType, elementAliasesByKey);
-        }
 
         if (string.Equals(dataType.EditorAlias, Constants.PropertyEditors.Aliases.BlockList, StringComparison.Ordinal))
-        {
             return FromBlockList(dataType, elementAliasesByKey);
-        }
 
         return null;
     }
@@ -42,20 +42,22 @@ public sealed class BlockEditorIntrospector
         JsonArray blocksJson = ReadArray(dataType, "blocks");
         IReadOnlyList<BlockTypeCapability> blocks = blocksJson.Count > 0
             ? blocksJson.OfType<JsonObject>().Select(b => MapGridBlock(b, elementAliasesByKey, depth: 0)).ToArray()
-            : typed?.Blocks?.Select(b => MapTypedGridBlock(b, elementAliasesByKey)).ToArray()
+            : typed?.Blocks?.Select(b => MapTypedGridBlock(b, elementAliasesByKey, dataType)).ToArray()
               ?? [];
 
-        return new BlockEditorProfile
+        var profile = new BlockEditorProfile
         {
             DataTypeKey = dataType.Key,
             DataTypeName = dataType.Name ?? dataType.Key.ToString("D"),
             PropertyEditorAlias = dataType.EditorAlias,
             Kind = PropertyEditorKind.BlockGrid,
             GridColumns = typed?.GridColumns ?? ReadInt(dataType, "gridColumns"),
-            MinBlocks = typed?.ValidationLimit?.Min,
-            MaxBlocks = typed?.ValidationLimit?.Max,
+            MinBlocks = typed?.ValidationLimit?.Min ?? ReadNestedInt(dataType, "validationLimit", "min"),
+            MaxBlocks = typed?.ValidationLimit?.Max ?? ReadNestedInt(dataType, "validationLimit", "max"),
             Blocks = blocks,
         };
+        profile.ConfigurationFingerprint = ComputeConfigurationFingerprint(profile);
+        return profile;
     }
 
     private static BlockEditorProfile FromBlockList(
@@ -91,22 +93,38 @@ public sealed class BlockEditorIntrospector
             }).ToArray() ?? [];
         }
 
-        return new BlockEditorProfile
+#pragma warning disable CS0618 // UseSingleBlockMode is obsolete but still present on U17/U18 typed config.
+        bool? useSingleBlockMode = typed?.UseSingleBlockMode ?? ReadBool(dataType, "useSingleBlockMode");
+#pragma warning restore CS0618
+
+        var profile = new BlockEditorProfile
         {
             DataTypeKey = dataType.Key,
             DataTypeName = dataType.Name ?? dataType.Key.ToString("D"),
             PropertyEditorAlias = dataType.EditorAlias,
             Kind = PropertyEditorKind.BlockList,
-            MinBlocks = typed?.ValidationLimit?.Min,
-            MaxBlocks = typed?.ValidationLimit?.Max,
+            MinBlocks = typed?.ValidationLimit?.Min ?? ReadNestedInt(dataType, "validationLimit", "min"),
+            MaxBlocks = typed?.ValidationLimit?.Max ?? ReadNestedInt(dataType, "validationLimit", "max"),
+            // Typed U17/U18 BlockListConfiguration has no UseInlineEditor; JSON may still expose it.
+            UseInlineEditor = ReadBool(dataType, "useInlineEditor"),
+            UseSingleBlockMode = useSingleBlockMode,
             Blocks = blocks,
         };
+        profile.ConfigurationFingerprint = ComputeConfigurationFingerprint(profile);
+        return profile;
     }
 
     private static BlockTypeCapability MapTypedGridBlock(
         BlockGridConfiguration.BlockGridBlockConfiguration block,
-        IReadOnlyDictionary<Guid, string> elementAliasesByKey) =>
-        new()
+        IReadOnlyDictionary<Guid, string> elementAliasesByKey,
+        IDataType dataType)
+    {
+        // Prefer JSON area nodes for the same content key so specifiedAllowance is not lost.
+        JsonObject? jsonBlock = FindJsonBlock(dataType, block.ContentElementTypeKey);
+        if (jsonBlock is not null)
+            return MapGridBlock(jsonBlock, elementAliasesByKey, depth: 0);
+
+        return new BlockTypeCapability
         {
             ContentElementTypeKey = block.ContentElementTypeKey,
             ContentElementTypeAlias = AliasOrNull(elementAliasesByKey, block.ContentElementTypeKey),
@@ -116,6 +134,8 @@ public sealed class BlockEditorIntrospector
                 : null,
             AllowAtRoot = block.AllowAtRoot,
             AllowInAreas = block.AllowInAreas,
+            AreaGridColumns = block.AreaGridColumns,
+            // Column/row span options live in JSON only on U17/U18 typed models.
             Areas = (block.Areas ?? []).Select(a => new BlockAreaCapability
             {
                 Key = a.Key,
@@ -123,10 +143,14 @@ public sealed class BlockEditorIntrospector
                 Min = a.MinAllowed,
                 Max = a.MaxAllowed,
                 ColumnSpan = a.ColumnSpan,
+                RowSpan = a.RowSpan,
+                // Typed model without allowance payload → unknown, not empty-restricted.
+                AllowanceKind = AreaAllowanceKind.Unknown,
                 AllowedElementTypeKeys = [],
                 AllowedElementTypeAliases = [],
             }).ToArray(),
         };
+    }
 
     private static BlockTypeCapability MapGridBlock(
         JsonObject block,
@@ -141,6 +165,22 @@ public sealed class BlockEditorIntrospector
             areas = areaNodes.OfType<JsonObject>().Select(a => MapArea(a, elementAliasesByKey)).ToArray();
         }
 
+        int? minColumnSpan = null;
+        int? maxColumnSpan = null;
+        if (block["columnSpanOptions"] is JsonArray opts && opts.Count > 0)
+        {
+            int[] spans = opts.OfType<JsonObject>()
+                .Select(o => o["columnSpan"]?.GetValue<int>())
+                .Where(v => v.HasValue)
+                .Select(v => v!.Value)
+                .ToArray();
+            if (spans.Length > 0)
+            {
+                minColumnSpan = spans.Min();
+                maxColumnSpan = spans.Max();
+            }
+        }
+
         return new BlockTypeCapability
         {
             ContentElementTypeKey = contentKey,
@@ -150,6 +190,11 @@ public sealed class BlockEditorIntrospector
             Label = block["label"]?.GetValue<string>(),
             AllowAtRoot = block["allowAtRoot"]?.GetValue<bool>(),
             AllowInAreas = block["allowInAreas"]?.GetValue<bool>(),
+            ColumnSpan = block["columnSpan"]?.GetValue<int>(),
+            RowSpan = block["rowSpan"]?.GetValue<int>(),
+            MinColumnSpan = minColumnSpan,
+            MaxColumnSpan = maxColumnSpan,
+            AreaGridColumns = block["areaGridColumns"]?.GetValue<int>(),
             Areas = areas,
         };
     }
@@ -158,13 +203,23 @@ public sealed class BlockEditorIntrospector
         JsonObject area,
         IReadOnlyDictionary<Guid, string> elementAliasesByKey)
     {
-        Guid[] allowedKeys = (area["specifiedAllowance"] as JsonArray ?? [])
+        bool hasAllowanceProperty = area.ContainsKey("specifiedAllowance");
+        JsonArray allowance = area["specifiedAllowance"] as JsonArray ?? [];
+        Guid[] allowedKeys = allowance
             .OfType<JsonObject>()
             .Select(a => ReadGuid(a, "elementTypeKey"))
             .Where(k => k is Guid g && g != Guid.Empty)
             .Select(k => k!.Value)
             .Distinct()
             .ToArray();
+
+        string allowanceKind;
+        if (!hasAllowanceProperty)
+            allowanceKind = AreaAllowanceKind.Unknown;
+        else if (allowedKeys.Length == 0)
+            allowanceKind = AreaAllowanceKind.Open; // native empty specifiedAllowance ⇒ open to AllowInAreas blocks
+        else
+            allowanceKind = AreaAllowanceKind.Restricted;
 
         return new BlockAreaCapability
         {
@@ -173,6 +228,10 @@ public sealed class BlockEditorIntrospector
             Min = area["minAllowed"]?.GetValue<int>(),
             Max = area["maxAllowed"]?.GetValue<int>(),
             ColumnSpan = area["columnSpan"]?.GetValue<int>(),
+            RowSpan = area["rowSpan"]?.GetValue<int>(),
+            MinColumnSpan = area["minColumnSpan"]?.GetValue<int>(),
+            MaxColumnSpan = area["maxColumnSpan"]?.GetValue<int>(),
+            AllowanceKind = allowanceKind,
             AllowedElementTypeKeys = allowedKeys,
             AllowedElementTypeAliases = allowedKeys
                 .Select(k => AliasOrNull(elementAliasesByKey, k))
@@ -180,6 +239,52 @@ public sealed class BlockEditorIntrospector
                 .Cast<string>()
                 .ToArray(),
         };
+    }
+
+    private static JsonObject? FindJsonBlock(IDataType dataType, Guid contentElementTypeKey)
+    {
+        foreach (JsonObject block in ReadArray(dataType, "blocks").OfType<JsonObject>())
+        {
+            if (ReadGuid(block, "contentElementTypeKey") == contentElementTypeKey)
+                return block;
+        }
+
+        return null;
+    }
+
+    private static string ComputeConfigurationFingerprint(BlockEditorProfile profile)
+    {
+        var sb = new StringBuilder(512);
+        sb.Append(profile.DataTypeKey).Append('|')
+            .Append(profile.Kind).Append('|')
+            .Append(profile.GridColumns).Append('|')
+            .Append(profile.MinBlocks).Append('|')
+            .Append(profile.MaxBlocks).Append('|')
+            .Append(profile.UseInlineEditor).Append('|')
+            .Append(profile.UseSingleBlockMode).Append(';');
+        foreach (BlockTypeCapability block in profile.Blocks.OrderBy(b => b.ContentElementTypeKey))
+        {
+            sb.Append(block.ContentElementTypeKey).Append(':')
+                .Append(block.SettingsElementTypeKey).Append(':')
+                .Append(block.AllowAtRoot).Append(':')
+                .Append(block.AllowInAreas).Append(':')
+                .Append(block.ColumnSpan).Append(':')
+                .Append(block.RowSpan).Append(':')
+                .Append(block.MinColumnSpan).Append(':')
+                .Append(block.MaxColumnSpan).Append(':')
+                .Append(block.AreaGridColumns).Append('|');
+            foreach (BlockAreaCapability area in block.Areas.OrderBy(a => a.Key))
+            {
+                sb.Append(area.Key).Append('/')
+                    .Append(area.Alias).Append('/')
+                    .Append(area.AllowanceKind).Append('/')
+                    .Append(area.Min).Append('-').Append(area.Max).Append('/')
+                    .Append(area.ColumnSpan).Append('x').Append(area.RowSpan).Append('/')
+                    .Append(string.Join(',', area.AllowedElementTypeKeys.OrderBy(k => k))).Append(';');
+            }
+        }
+
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()))).ToLowerInvariant();
     }
 
     private static JsonArray ReadArray(IDataType dataType, string key)
@@ -210,14 +315,56 @@ public sealed class BlockEditorIntrospector
             return null;
         }
 
+        return CoerceInt(value);
+    }
+
+    private static int? ReadNestedInt(IDataType dataType, string parentKey, string childKey)
+    {
+        if (dataType.ConfigurationData is null
+            || !dataType.ConfigurationData.TryGetValue(parentKey, out object? value)
+            || value is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            if (JsonSerializer.SerializeToNode(value) is JsonObject obj)
+                return obj[childKey]?.GetValue<int>();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        return null;
+    }
+
+    private static bool? ReadBool(IDataType dataType, string key)
+    {
+        if (dataType.ConfigurationData is null
+            || !dataType.ConfigurationData.TryGetValue(key, out object? value)
+            || value is null)
+        {
+            return null;
+        }
+
         return value switch
+        {
+            bool b => b,
+            JsonElement el when el.ValueKind is JsonValueKind.True or JsonValueKind.False => el.GetBoolean(),
+            _ => bool.TryParse(value.ToString(), out bool parsed) ? parsed : null,
+        };
+    }
+
+    private static int? CoerceInt(object value) =>
+        value switch
         {
             int i => i,
             long l => (int)l,
             JsonElement el when el.TryGetInt32(out int i) => i,
             _ => int.TryParse(value.ToString(), out int parsed) ? parsed : null,
         };
-    }
 
     private static Guid? ReadGuid(JsonObject node, string property)
     {
