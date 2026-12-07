@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>UMBFY.Umbraco.PropertyRules.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="coverlet.collector">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\UMBFY.Umbraco.PropertyRules\UMBFY.Umbraco.PropertyRules.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!--
+      The evaluation fixtures are the client/server contract (ADR-0019 D6). The same files
+      are read by this xUnit suite and by the Vitest suite in the package's Client folder,
+      so a divergence between the two evaluators fails CI on both sides rather than shipping.
+    -->
+    <None Include="..\..\fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="fixtures" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,164 @@
+{
+  "$comment": "Property-editor-aware emptiness for conditional requirements. Mirrored by PropertyValueEmptiness (C#) and isValueEmptyForEditor (TS). 'editor' is the property editor schema alias, or null when unknown. See README.md.",
+  "cases": [
+    { "name": "null is empty whatever the editor", "editor": "Umbraco.TextBox", "raw": null, "expect": true },
+    { "name": "empty string is empty", "editor": "Umbraco.TextBox", "raw": "", "expect": true },
+    { "name": "whitespace is empty", "editor": "Umbraco.TextBox", "raw": "   ", "expect": true },
+    { "name": "text is not empty", "editor": "Umbraco.TextBox", "raw": "Read more", "expect": false },
+    { "name": "unknown editor falls back to generic", "editor": "Acme.CustomThing", "raw": "x", "expect": false },
+    { "name": "no editor alias falls back to generic", "editor": null, "raw": "x", "expect": false },
+
+    { "name": "True/False false is an answer", "editor": "Umbraco.TrueFalse", "raw": false, "expect": false },
+    { "name": "True/False true is an answer", "editor": "Umbraco.TrueFalse", "raw": true, "expect": false },
+    {
+      "name": "True/False persisted as \"0\" is an answer",
+      "$comment": "Umbraco stores False as \"0\". Treating it as empty would make \"required\" mean \"must be ticked\".",
+      "editor": "Umbraco.TrueFalse",
+      "raw": "0",
+      "expect": false
+    },
+    { "name": "True/False persisted as \"1\" is an answer", "editor": "Umbraco.TrueFalse", "raw": "1", "expect": false },
+    { "name": "True/False with no value at all is empty", "editor": "Umbraco.TrueFalse", "raw": null, "expect": true },
+    { "name": "boolean false on a text property is still a value", "editor": "Umbraco.TextBox", "raw": false, "expect": false },
+
+    { "name": "numeric zero is an answer", "editor": "Umbraco.Integer", "raw": 0, "expect": false },
+    { "name": "numeric zero as a string is an answer", "editor": "Umbraco.Integer", "raw": "0", "expect": false },
+    { "name": "numeric blank is empty", "editor": "Umbraco.Integer", "raw": "", "expect": true },
+    { "name": "numeric null is empty", "editor": "Umbraco.Decimal", "raw": null, "expect": true },
+    { "name": "decimal zero point zero is an answer", "editor": "Umbraco.Decimal", "raw": "0.0", "expect": false },
+    { "name": "slider zero is an answer", "editor": "Umbraco.Slider", "raw": 0, "expect": false },
+
+    {
+      "name": "Multi URL Picker: serialized empty array is empty",
+      "$comment": "The defect this corpus exists for. \"[]\" is a non-blank string, so a blank-string test accepted it.",
+      "editor": "Umbraco.MultiUrlPicker",
+      "raw": "[]",
+      "expect": true
+    },
+    { "name": "Multi URL Picker: real empty array is empty", "editor": "Umbraco.MultiUrlPicker", "raw": [], "expect": true },
+    {
+      "name": "Multi URL Picker: item with no identity is empty",
+      "editor": "Umbraco.MultiUrlPicker",
+      "raw": "[{\"url\":\"\",\"name\":\"\",\"target\":null}]",
+      "expect": true
+    },
+    {
+      "name": "Multi URL Picker: external link is filled in",
+      "editor": "Umbraco.MultiUrlPicker",
+      "raw": "[{\"name\":\"Docs\",\"url\":\"https://umbraco.com\",\"target\":\"_blank\"}]",
+      "expect": false
+    },
+    {
+      "name": "Multi URL Picker: internal link by content key is filled in",
+      "editor": "Umbraco.MultiUrlPicker",
+      "raw": "[{\"name\":\"Home\",\"unique\":\"2b1b1f3e-8f3a-4a8c-9c1c-9f1e2d3c4b5a\",\"type\":\"document\"}]",
+      "expect": false
+    },
+
+    { "name": "Media Picker: serialized empty array is empty", "editor": "Umbraco.MediaPicker3", "raw": "[]", "expect": true },
+    {
+      "name": "Media Picker: selected media is filled in",
+      "editor": "Umbraco.MediaPicker3",
+      "raw": "[{\"key\":\"3d1b9c12-0f8a-4b1e-9a21-5c6d7e8f9a0b\",\"mediaKey\":\"9a0b7e8f-5c6d-4b1e-9a21-3d1b9c120f8a\"}]",
+      "expect": false
+    },
+    { "name": "legacy Media Picker: empty string is empty", "editor": "Umbraco.MediaPicker", "raw": "", "expect": true },
+
+    { "name": "Content Picker: empty string is empty", "editor": "Umbraco.ContentPicker", "raw": "", "expect": true },
+    {
+      "name": "Content Picker: udi is filled in",
+      "editor": "Umbraco.ContentPicker",
+      "raw": "umb://document/2b1b1f3e8f3a4a8c9c1c9f1e2d3c4b5a",
+      "expect": false
+    },
+    { "name": "Multi Node Tree Picker: empty array is empty", "editor": "Umbraco.MultiNodeTreePicker", "raw": "[]", "expect": true },
+    {
+      "name": "Multi Node Tree Picker: comma-separated udis are filled in",
+      "editor": "Umbraco.MultiNodeTreePicker",
+      "raw": "umb://document/aaaa,umb://document/bbbb",
+      "expect": false
+    },
+    { "name": "Tags: empty array is empty", "editor": "Umbraco.Tags", "raw": "[]", "expect": true },
+    { "name": "Tags: one tag is filled in", "editor": "Umbraco.Tags", "raw": "[\"umbraco\"]", "expect": false },
+    { "name": "Checkbox list: nothing ticked is empty", "editor": "Umbraco.CheckBoxList", "raw": "[]", "expect": true },
+
+    {
+      "name": "Rich Text: cleared editor leaves an empty paragraph",
+      "$comment": "TinyMCE and the new RTE both leave markup behind when the text is deleted.",
+      "editor": "Umbraco.RichText",
+      "raw": "<p></p>",
+      "expect": true
+    },
+    { "name": "Rich Text: non-breaking space only is empty", "editor": "Umbraco.RichText", "raw": "<p>&nbsp;</p>", "expect": true },
+    { "name": "Rich Text: nested empty markup is empty", "editor": "Umbraco.RichText", "raw": "<div><p><span>  </span></p></div>", "expect": true },
+    { "name": "Rich Text: text is filled in", "editor": "Umbraco.RichText", "raw": "<p>Hello</p>", "expect": false },
+    {
+      "name": "Rich Text: an image with no text is content",
+      "editor": "Umbraco.RichText",
+      "raw": "<p><img src=\"/media/a.jpg\" alt=\"\" /></p>",
+      "expect": false
+    },
+    {
+      "name": "Rich Text: new editor object with empty markup and no blocks is empty",
+      "editor": "Umbraco.RichText",
+      "raw": { "markup": "<p></p>", "blocks": { "layout": {}, "contentData": [], "settingsData": [] } },
+      "expect": true
+    },
+    {
+      "name": "Rich Text: new editor object with a block but no text is filled in",
+      "editor": "Umbraco.RichText",
+      "raw": {
+        "markup": "<p></p>",
+        "blocks": {
+          "layout": {},
+          "contentData": [
+            { "key": "11111111-1111-1111-1111-111111111111", "contentTypeKey": "22222222-2222-2222-2222-222222222222", "values": [] }
+          ],
+          "settingsData": []
+        }
+      },
+      "expect": false
+    },
+    { "name": "Markdown: whitespace is empty", "editor": "Umbraco.MarkdownEditor", "raw": "\n  \n", "expect": true },
+
+    {
+      "name": "Block List: emptied value keeps its envelope",
+      "$comment": "Clearing every block leaves {\"layout\":…,\"contentData\":[]}, which is a non-blank string.",
+      "editor": "Umbraco.BlockList",
+      "raw": { "layout": { "Umbraco.BlockList": [] }, "contentData": [], "settingsData": [] },
+      "expect": true
+    },
+    {
+      "name": "Block List: serialized emptied value is empty",
+      "editor": "Umbraco.BlockList",
+      "raw": "{\"layout\":{\"Umbraco.BlockList\":[]},\"contentData\":[],\"settingsData\":[]}",
+      "expect": true
+    },
+    {
+      "name": "Block List: one block is filled in",
+      "editor": "Umbraco.BlockList",
+      "raw": {
+        "layout": { "Umbraco.BlockList": [{ "contentKey": "11111111-1111-1111-1111-111111111111" }] },
+        "contentData": [
+          { "key": "11111111-1111-1111-1111-111111111111", "contentTypeKey": "22222222-2222-2222-2222-222222222222", "values": [] }
+        ],
+        "settingsData": []
+      },
+      "expect": false
+    },
+    {
+      "name": "Block Grid: emptied value is empty",
+      "editor": "Umbraco.BlockGrid",
+      "raw": { "layout": { "Umbraco.BlockGrid": [] }, "contentData": [], "settingsData": [] },
+      "expect": true
+    },
+    { "name": "Nested Content: empty array is empty", "editor": "Umbraco.NestedContent", "raw": [], "expect": true },
+
+    { "name": "generic: serialized empty array is empty", "editor": "Umbraco.TextBox", "raw": "[]", "expect": true },
+    { "name": "generic: empty object is empty", "editor": "Umbraco.TextBox", "raw": "{}", "expect": true },
+    { "name": "generic: zero as text is a value", "editor": "Umbraco.TextBox", "raw": "0", "expect": false },
+    { "name": "generic: a sentence with a comma is a value", "editor": "Umbraco.TextArea", "raw": "one, two", "expect": false },
+    { "name": "generic: a lone comma carries nothing", "editor": "Umbraco.TextArea", "raw": ",", "expect": true },
+    { "name": "generic: date is a value", "editor": "Umbraco.DateTime", "raw": "2026-01-01T00:00:00Z", "expect": false }
+  ]
+}

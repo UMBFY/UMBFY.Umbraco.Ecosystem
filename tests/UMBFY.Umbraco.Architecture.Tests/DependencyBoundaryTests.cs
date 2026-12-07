@@ -5,6 +5,7 @@ using UMBFY.Umbraco.Core;
 using UMBFY.Umbraco.EnvironmentManager;
 using UMBFY.Umbraco.Hub;
 using UMBFY.Umbraco.MediaOrder;
+using UMBFY.Umbraco.PropertyRules;
 using UMBFY.Umbraco.Shared;
 using UMBFY.Umbraco.StarterKit;
 using UMBFY.Umbraco.Web;
@@ -133,6 +134,53 @@ public sealed class DependencyBoundaryTests
         AssertAllowedPackageReferences(
             typeof(ContentGuardConstants).Assembly,
             selfName: "UMBFY.Umbraco.ContentGuard");
+    }
+
+    /// <summary>
+    /// ADR-0019 D1. Property Rules is a free standalone community package: installing it
+    /// must never pull in the Hub, licensing or portal connectivity. It is the only
+    /// extension in this repository allowed — and required — to reference no UMBFY assembly
+    /// at all, including Shared. If someone reaches for Shared's helpers here, this fails
+    /// rather than quietly shipping a Hub dependency to every community install.
+    /// </summary>
+    [Fact]
+    public void PropertyRules_MustNotReferenceAnyUmbfyAssembly()
+    {
+        string[] referenced = typeof(PropertyRulesConstants).Assembly
+            .GetReferencedAssemblies()
+            .Select(name => name.Name!)
+            .Where(name => name.StartsWith("UMBFY.", StringComparison.Ordinal)
+                           && name != "UMBFY.Umbraco.PropertyRules")
+            .ToArray();
+
+        Assert.Empty(referenced);
+    }
+
+    /// <summary>
+    /// The engine is pure: the domain and evaluation namespaces must not reach for
+    /// persistence, the Management API or the backoffice. That is what lets the same
+    /// evaluator run in a unit test, in the publish validator and against the shared
+    /// client/server fixtures without an Umbraco host.
+    /// </summary>
+    [Fact]
+    public void PropertyRules_DomainAndEvaluation_DoNotDependOnPersistenceOrApi()
+    {
+        TestResult result = Types.InAssembly(typeof(PropertyRulesConstants).Assembly)
+            .That()
+            .ResideInNamespaceStartingWith("UMBFY.Umbraco.PropertyRules.Domain")
+            .Or()
+            .ResideInNamespaceStartingWith("UMBFY.Umbraco.PropertyRules.Evaluation")
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                "UMBFY.Umbraco.PropertyRules.Persistence",
+                "UMBFY.Umbraco.PropertyRules.Api",
+                "UMBFY.Umbraco.PropertyRules.Caching",
+                "NPoco",
+                "Umbraco.Cms.Infrastructure.Persistence",
+                "Microsoft.AspNetCore.Mvc")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful, Format(result));
     }
 
     [Fact]

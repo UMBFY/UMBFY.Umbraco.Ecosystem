@@ -3,6 +3,12 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>UMBFY.Umbraco.Web.Tests</RootNamespace>
+    <!--
+      The channel these tests were built for, so a test can tell "the host compiled as 18,
+      as it should by default" from "the whole run was retargeted with -p:UmbracoChannel=17".
+      Without it, a channel assertion fails on every 17 run.
+    -->
+    <DefineConstants Condition="'$(UmbracoChannel)' == '17'">$(DefineConstants);UMBRACO_CHANNEL_17</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
