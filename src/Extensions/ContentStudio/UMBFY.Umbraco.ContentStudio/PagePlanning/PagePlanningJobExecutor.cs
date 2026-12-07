@@ -219,23 +219,6 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 "Selected provider does not support structured output required for page planning.");
         }
 
-        AiResolvedConnection connection;
-        try
-        {
-            connection = await _connections.ResolveForOutboundAsync(
-                    job.ProviderConnectionId,
-                    AiOutboundPurpose.ContentTransmission,
-                    job.SiteRootKey,
-                    job.RequestedByPrincipalKey == Guid.Empty ? null : job.RequestedByPrincipalKey,
-                    cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (AiConnectionPolicyException ex)
-        {
-            _logger.LogWarning(ex, "Failed to resolve AI connection for page-plan job {JobId}.", job.Id);
-            return Fail(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
-        }
-
         string schema;
         try
         {
@@ -293,6 +276,23 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                         GenerationJobFailureKinds.BlockedByPolicy,
                         BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
                 }
+            }
+
+            AiResolvedConnection connection;
+            try
+            {
+                connection = await _connections.ResolveForOutboundAsync(
+                        job.ProviderConnectionId,
+                        AiOutboundPurpose.ContentTransmission,
+                        job.SiteRootKey,
+                        job.RequestedByPrincipalKey == Guid.Empty ? null : job.RequestedByPrincipalKey,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (AiConnectionPolicyException ex)
+            {
+                _logger.LogWarning(ex, "Failed to resolve AI connection for page-plan job {JobId} attempt {Attempt}.", job.Id, attempt);
+                return Fail(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
             }
 
             AiStructuredGenerationResult providerResult;
@@ -411,6 +411,19 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 }
 
                 continue;
+            }
+
+            // Recheck that scoped catalogue still matches before proposal persistence.
+            (string _, string recheckFingerprint) = PagePlanPlanningCatalogue.Build(scoped, request);
+            if (!string.IsNullOrWhiteSpace(envelope!.PlanningCatalogueFingerprint)
+                && !string.Equals(envelope.PlanningCatalogueFingerprint, recheckFingerprint, StringComparison.Ordinal))
+            {
+                return FailWithUsage(
+                    GenerationJobFailureKinds.SchemaChanged,
+                    "Planning catalogue fingerprint changed during execution.",
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
             }
 
             // Freshness + auth gate immediately before proposal persistence.

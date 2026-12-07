@@ -455,11 +455,13 @@ public static class PagePlanValidator
         List<string> errors,
         ref bool executable)
     {
-        foreach (IGrouping<Guid?, PagePlanSection> group in sections
+        // Group root sections by (TargetPropertyTypeKey, TargetDataTypeKey) — two properties sharing
+        // the same Data Type have independent block limits.
+        foreach (var group in sections
                      .Where(s => string.Equals(s.PlacementKind, "root", StringComparison.Ordinal))
-                     .GroupBy(s => s.TargetDataTypeKey))
+                     .GroupBy(s => (s.TargetPropertyTypeKey, s.TargetDataTypeKey)))
         {
-            if (group.Key is not Guid dataTypeKey)
+            if (group.Key.TargetDataTypeKey is not Guid dataTypeKey)
                 continue;
 
             BlockEditorIntelligence? editor = scoped.BlockEditors.FirstOrDefault(e => e.DataTypeKey == dataTypeKey);
@@ -487,37 +489,89 @@ public static class PagePlanValidator
         }
 
         // Area min/max across the plan graph.
-        var areaGroups = sections
-            .Where(s => string.Equals(s.PlacementKind, "area", StringComparison.Ordinal)
-                        && s.AreaKey is not null
-                        && !string.IsNullOrWhiteSpace(s.ParentClientTempId))
-            .GroupBy(s => (s.ParentClientTempId!, s.AreaKey!.Value));
-
         var byId = sections.ToDictionary(s => s.ClientTempId, StringComparer.Ordinal);
-        foreach (var group in areaGroups)
+
+        // Collect all areas that exist on parent sections in the plan, so we can
+        // validate min counts even for areas with zero children.
+        var allParentAreas = new HashSet<(string ParentId, Guid AreaKey)>();
+        foreach (PagePlanSection parentSection in sections)
         {
-            if (!byId.TryGetValue(group.Key.Item1, out PagePlanSection? parent))
+            DocumentCompositionProperty? parentComp = scoped.CompositionProperties
+                .FirstOrDefault(c => c.PropertyTypeKey == parentSection.TargetPropertyTypeKey);
+            BlockEditorIntelligence? parentEditor = scoped.BlockEditors
+                .FirstOrDefault(e => e.DataTypeKey == (parentSection.TargetDataTypeKey ?? parentComp?.DataTypeKey));
+            BlockTypeIntelligence? parentReg = parentEditor?.Blocks
+                .FirstOrDefault(b => b.ContentElementTypeKey == parentSection.ContentElementTypeKey);
+            if (parentReg is null)
+                continue;
+            foreach (BlockAreaCapability a in parentReg.Areas)
+                allParentAreas.Add((parentSection.ClientTempId, a.Key));
+        }
+
+        var areaChildCounts = new Dictionary<(string ParentId, Guid AreaKey), int>();
+        foreach (PagePlanSection s in sections)
+        {
+            if (!string.Equals(s.PlacementKind, "area", StringComparison.Ordinal)
+                || s.AreaKey is null
+                || string.IsNullOrWhiteSpace(s.ParentClientTempId))
+                continue;
+
+            // Reject cross-property parent/child: child's TargetPropertyTypeKey must match parent's.
+            if (byId.TryGetValue(s.ParentClientTempId, out PagePlanSection? parentSec)
+                && s.TargetPropertyTypeKey is Guid childProp
+                && parentSec.TargetPropertyTypeKey is Guid parentProp
+                && childProp != parentProp)
+            {
+                errors.Add($"Section '{s.ClientTempId}' TargetPropertyTypeKey differs from parent '{s.ParentClientTempId}' (cross-property nesting is not allowed).");
+                executable = false;
+            }
+
+            var key = (s.ParentClientTempId, s.AreaKey.Value);
+            areaChildCounts[key] = areaChildCounts.GetValueOrDefault(key) + 1;
+        }
+
+        // Validate all parent areas, including those with zero children.
+        foreach ((string parentId, Guid areaKey) in allParentAreas)
+        {
+            if (!byId.TryGetValue(parentId, out PagePlanSection? parent))
                 continue;
 
             BlockEditorIntelligence? editor = scoped.BlockEditors
                 .FirstOrDefault(e => e.DataTypeKey == parent.TargetDataTypeKey);
             BlockAreaCapability? area = editor?.Blocks
                 .FirstOrDefault(b => b.ContentElementTypeKey == parent.ContentElementTypeKey)
-                ?.Areas.FirstOrDefault(a => a.Key == group.Key.Item2);
+                ?.Areas.FirstOrDefault(a => a.Key == areaKey);
             if (area is null)
                 continue;
 
-            int count = group.Count();
+            int count = areaChildCounts.GetValueOrDefault((parentId, areaKey));
+
             if (area.Min is int amin && count < amin)
             {
-                errors.Add($"Area '{area.Alias}' has {count} child block(s); minimum is {amin}.");
+                errors.Add($"Area '{area.Alias}' on section '{parentId}' has {count} child block(s); minimum is {amin}.");
                 executable = false;
             }
 
             if (area.Max is int amax && count > amax)
             {
-                errors.Add($"Area '{area.Alias}' has {count} child block(s); maximum is {amax}.");
+                errors.Add($"Area '{area.Alias}' on section '{parentId}' has {count} child block(s); maximum is {amax}.");
                 executable = false;
+            }
+
+            // Per-element minimum allowances.
+            foreach (BlockAreaElementAllowance elementAllowance in area.ElementAllowances)
+            {
+                if (elementAllowance.MinAllowed is not int minReq || minReq <= 0)
+                    continue;
+                int elementCount = sections.Count(s =>
+                    string.Equals(s.ParentClientTempId, parentId, StringComparison.Ordinal)
+                    && s.AreaKey == areaKey
+                    && s.ContentElementTypeKey == elementAllowance.ElementTypeKey);
+                if (elementCount < minReq)
+                {
+                    errors.Add($"Area '{area.Alias}' on section '{parentId}' requires at least {minReq} of element {elementAllowance.ElementTypeKey:D}; plan has {elementCount}.");
+                    executable = false;
+                }
             }
         }
     }

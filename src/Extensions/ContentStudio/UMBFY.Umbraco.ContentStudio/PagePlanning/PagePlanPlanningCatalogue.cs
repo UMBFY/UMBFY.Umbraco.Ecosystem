@@ -147,4 +147,15 @@ public static class PagePlanPlanningCatalogue
             .ToLowerInvariant();
         return (json, fingerprint);
     }
+
+    /// <summary>
+    /// Stable catalogue fingerprint fragment for confirmation binding.
+    /// Returns empty when the request lacks enough context to build a catalogue.
+    /// </summary>
+    internal static string FingerprintOrEmpty(PagePlanSubmitRequest request)
+    {
+        if (request.TargetDocumentTypeKey == Guid.Empty)
+            return string.Empty;
+        return request.SchemaFingerprint ?? string.Empty;
+    }
 }
