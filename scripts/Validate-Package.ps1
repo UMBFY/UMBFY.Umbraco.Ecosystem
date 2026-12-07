@@ -76,24 +76,34 @@ try {
             }
         }
 
-        # Every extension installs the UMBFY Hub with it (backoffice section, portal connection, licences, updates).
-        if ($Name -ne 'Shared' -and $Name -ne 'Hub') {
-            $hubDependency = $dependencies | Where-Object { $_.id -eq 'UMBFY.Umbraco.Hub' } | Select-Object -First 1
-            if (-not $hubDependency) {
-                $failures.Add('UMBFY.Umbraco.Hub dependency missing from nuspec')
-            }
-            elseif ($hubDependency.version -ne $UmbfyHubDependencyRange) {
-                $failures.Add("UMBFY.Umbraco.Hub version is '$($hubDependency.version)', expected $UmbfyHubDependencyRange")
+        if (Test-IsStandalonePackage $Name) {
+            # ADR-0019 D1: a free standalone package must pull in no UMBFY assembly at all, so that installing it
+            # never brings the Hub, licensing or portal connectivity with it. Assert the absence, not the presence.
+            $umbfyDependencies = @($dependencies | Where-Object { $_.id -like 'UMBFY.*' })
+            foreach ($dependency in $umbfyDependencies) {
+                $failures.Add("Standalone package must not depend on $($dependency.id) (found version '$($dependency.version)')")
             }
         }
-
-        if ($Name -ne 'Shared') {
-            $sharedDependency = $dependencies | Where-Object { $_.id -eq 'UMBFY.Umbraco.Shared' } | Select-Object -First 1
-            if (-not $sharedDependency) {
-                $failures.Add('UMBFY.Umbraco.Shared dependency missing from nuspec')
+        else {
+            # Every other extension installs the UMBFY Hub with it (backoffice section, portal connection, licences, updates).
+            if ($Name -ne 'Shared' -and $Name -ne 'Hub') {
+                $hubDependency = $dependencies | Where-Object { $_.id -eq 'UMBFY.Umbraco.Hub' } | Select-Object -First 1
+                if (-not $hubDependency) {
+                    $failures.Add('UMBFY.Umbraco.Hub dependency missing from nuspec')
+                }
+                elseif ($hubDependency.version -ne $UmbfyHubDependencyRange) {
+                    $failures.Add("UMBFY.Umbraco.Hub version is '$($hubDependency.version)', expected $UmbfyHubDependencyRange")
+                }
             }
-            elseif ($sharedDependency.version -ne $UmbfySharedDependencyRange) {
-                $failures.Add("UMBFY.Umbraco.Shared version is '$($sharedDependency.version)', expected $UmbfySharedDependencyRange")
+
+            if ($Name -ne 'Shared') {
+                $sharedDependency = $dependencies | Where-Object { $_.id -eq 'UMBFY.Umbraco.Shared' } | Select-Object -First 1
+                if (-not $sharedDependency) {
+                    $failures.Add('UMBFY.Umbraco.Shared dependency missing from nuspec')
+                }
+                elseif ($sharedDependency.version -ne $UmbfySharedDependencyRange) {
+                    $failures.Add("UMBFY.Umbraco.Shared version is '$($sharedDependency.version)', expected $UmbfySharedDependencyRange")
+                }
             }
         }
     }

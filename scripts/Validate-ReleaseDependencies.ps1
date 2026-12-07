@@ -50,7 +50,17 @@ try {
         }
     }
 
+    # ADR-0019 D1: a free standalone package carries no UMBFY dependency at all, so there is nothing to resolve
+    # on nuget.org. Assert the absence instead, and do not demand Shared or Hub of it.
+    $isStandalone = Test-IsStandalonePackageId $packageId
+    if ($isStandalone) {
+        foreach ($dependency in @($dependencies | Where-Object { $_.id -like 'UMBFY.*' })) {
+            $failures.Add("Standalone package $packageId must not depend on $($dependency.id) (found version '$($dependency.version)')")
+        }
+    }
+
     foreach ($required in $RequiredPackageIds) {
+        if ($isStandalone) { break }
         if ($packageId -eq $required) { continue }
         $hit = $dependencies | Where-Object { $_.id -eq $required } | Select-Object -First 1
         # Shared needs nothing; Hub needs Shared only.

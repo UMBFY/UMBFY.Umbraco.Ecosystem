@@ -19,6 +19,22 @@ function Test-IsHubPackage {
     return $Name -eq 'Hub'
 }
 
+# ADR-0019 D1: a free standalone package ships without UMBFY.Umbraco.Shared, UMBFY.Umbraco.Hub or any other
+# UMBFY assembly, so installing it never pulls in the Hub, licensing or portal connectivity. The release
+# checks must therefore require the ABSENCE of those dependencies for these packages, not their presence.
+# Keep in step with the architecture test PropertyRules_MustNotReferenceAnyUmbfyAssembly.
+function Test-IsStandalonePackage {
+    param([Parameter(Mandatory)][string]$Name)
+    return @('PropertyRules') -contains $Name
+}
+
+function Test-IsStandalonePackageId {
+    param([Parameter(Mandatory)][string]$PackageId)
+    $prefix = 'UMBFY.Umbraco.'
+    if (-not $PackageId.StartsWith($prefix, [System.StringComparison]::Ordinal)) { return $false }
+    return (Test-IsStandalonePackage $PackageId.Substring($prefix.Length))
+}
+
 function Add-UmbfyDependenciesToFeed {
     # Clean-install checks restore from a local feed: every extension needs Shared and Hub, so pack them when the
     # artifacts are missing and copy the primary nupkgs into the feed.
