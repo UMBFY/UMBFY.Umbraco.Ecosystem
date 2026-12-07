@@ -141,12 +141,8 @@ internal static class ComponentReadinessEvaluator
             }
             else if (settingsProps.Length > 0)
             {
-                settingsStatus = settingsProps.All(p =>
-                    p.GenerationClass is PropertyGenerationClass.AiGeneratable
-                        or PropertyGenerationClass.DeterministicallyConfigurable
-                    || !p.Mandatory)
-                    ? GenerationReadiness.Partial
-                    : GenerationReadiness.Partial;
+                // M4.1 catalogues settings but does not resolve values — always Partial when present.
+                settingsStatus = GenerationReadiness.Partial;
                 reasons.Add("Settings element is catalogued; values are not auto-resolved in M4.1.");
             }
         }

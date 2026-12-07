@@ -851,9 +851,47 @@ public sealed class ComponentIntelligenceTests
             e => e.Alias == "outer");
         Assert.NotEmpty(entry.Dependencies);
         Assert.Contains(entry.Dependencies, d => d.Alias == "inner");
-        Assert.Contains(entry.Dependencies, d => d.CycleDetected || d.RelationKind == "nested-editor");
+        Assert.Contains(
+            entry.Dependencies,
+            d => d.Alias == "inner" && d.RelationKind == "nested-editor");
+        // outer → inner → outer must surface cycle detection on the walk, not only a relation kind.
+        Assert.Contains(entry.Dependencies, d => d.CycleDetected);
         Assert.True(ComponentIntelligenceService.MaxDependencyNodes > 0);
         Assert.Equal(ComponentDependencyWalker.MaxDepth, ComponentIntelligenceService.MaxCatalogueRecursionDepth);
+    }
+
+    [Fact]
+    public async Task GetScopedCatalogueAsync_RejectsBrowseDeniedWebsiteRoot()
+    {
+        Guid root = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee7");
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        FakeAccessService access = new();
+        access.DeniedSites.Add(root);
+
+        ComponentIntelligenceService service = CreateScopedService(roots: roots, access: access);
+        ComponentIntelligenceForbiddenException ex = await Assert.ThrowsAsync<ComponentIntelligenceForbiddenException>(() =>
+            service.GetScopedCatalogueAsync(
+                FakeUser.Instance,
+                new ScopedComponentIntelligenceRequest { SiteRootKey = root, Culture = "en-US" }));
+        Assert.Contains("Browse permission", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task GetScopedCatalogueAsync_RejectsUserDeniedCulture()
+    {
+        Guid root = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee8");
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        FakeCultureCatalog cultures = new();
+        cultures.DeniedCultures.Add("da-DK");
+
+        ComponentIntelligenceService service = CreateScopedService(roots: roots, cultures: cultures);
+        ComponentIntelligenceForbiddenException ex = await Assert.ThrowsAsync<ComponentIntelligenceForbiddenException>(() =>
+            service.GetScopedCatalogueAsync(
+                FakeUser.Instance,
+                new ScopedComponentIntelligenceRequest { SiteRootKey = root, Culture = "da-DK" }));
+        Assert.Contains("Language permission", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

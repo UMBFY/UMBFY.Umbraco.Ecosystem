@@ -39,6 +39,28 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: path.join(evidenceRoot, `${name}.png`), fullPage: false }).catch(() => undefined);
 }
 
+/** Evidence page for API denials — UI shells alone often look blank or show unrelated nav. */
+async function shotDenial(
+  page: Page,
+  name: string,
+  status: number,
+  body: string,
+  requestPath: string,
+): Promise<void> {
+  const safeBody = (body || "(empty)").slice(0, 2_000).replace(/</g, "&lt;");
+  await page.setContent(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${name}</title></head>
+<body style="margin:0;font:16px/1.45 ui-sans-serif,system-ui,sans-serif;background:#f7f7f5;color:#1a1a1a">
+  <main style="max-width:720px;margin:32px auto;padding:24px;background:#fff;border:1px solid #ddd">
+    <h1 style="margin:0 0 12px;font-size:22px">Scoped Component Intelligence denial</h1>
+    <p data-testid="cs-m41-denial-status" style="font-size:28px;font-weight:700;margin:8px 0">HTTP ${status}</p>
+    <p style="margin:8px 0;color:#444"><code>${requestPath.replace(/</g, "&lt;")}</code></p>
+    <pre data-testid="cs-m41-denial-body" style="white-space:pre-wrap;background:#f0f0ec;padding:12px;border-radius:4px">${safeBody}</pre>
+  </main>
+</body></html>`);
+  await expect(page.locator('[data-testid="cs-m41-denial-status"]')).toContainText(String(status));
+  await shot(page, name);
+}
+
 async function openComponentExplorer(page: Page): Promise<void> {
   await page.goto(`${STUDIO_SECTION_PATH}/view/component-explorer`);
   await expect(page.locator("umbfy-content-studio-section").first()).toBeVisible({ timeout: 60_000 });
@@ -111,8 +133,10 @@ async function loadCatalogue(page: Page): Promise<Catalogue> {
 
 test.describe("Content Studio M4.1 Component Intelligence", () => {
   test.afterEach(async ({ page }) => {
-    // Avoid default load waits — Umbraco SignalR hubs can keep networkidle/load pending.
+    // Leave SignalR/collaboration hubs before the context fixture tears down; otherwise
+    // teardown can burn the remaining test timeout and fail a green assertion run.
     await page.goto("about:blank", { waitUntil: "commit", timeout: 5_000 }).catch(() => undefined);
+    await page.close().catch(() => undefined);
   });
 
   test("loaded package is Content Studio 0.4.0 before journey work", async ({ page }) => {
@@ -367,7 +391,13 @@ test.describe("Content Studio M4.1 Component Intelligence", () => {
       expect([401, 403], `scoped catalogue must deny unauthorized site Browse (status=${scoped.status})`).toContain(
         scoped.status,
       );
-      await shot(editorPage, "m41-restricted-site-denied");
+      await shotDenial(
+        editorPage,
+        "m41-restricted-site-denied",
+        scoped.status,
+        scoped.text,
+        `GET .../component-intelligence/scoped?siteRootKey=${siteA}&culture=en-US`,
+      );
       await context.close();
     } finally {
       await revokeStudioSectionFromGroup(page, groupAlias).catch(() => undefined);
@@ -435,7 +465,13 @@ test.describe("Content Studio M4.1 Component Intelligence", () => {
         `/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/scoped?siteRootKey=${siteB}&culture=en-GB`,
       );
       expect(denied.status, `Unauthorized culture must be denied (status=${denied.status})`).toBe(403);
-      await shot(editorPage, "m41-restricted-culture-denied");
+      await shotDenial(
+        editorPage,
+        "m41-restricted-culture-denied",
+        denied.status,
+        denied.text,
+        `GET .../component-intelligence/scoped?siteRootKey=${siteB}&culture=en-GB`,
+      );
     } finally {
       await context.close().catch(() => undefined);
       await revokeStudioSectionFromGroup(page, groupAlias).catch(() => undefined);
@@ -457,7 +493,13 @@ test.describe("Content Studio M4.1 Component Intelligence", () => {
     expect([400, 403], `nested siteRootKey must not authorize scoped catalogue (status=${scoped.status})`).toContain(
       scoped.status,
     );
-    await shot(page, "m41-nested-site-root-rejected");
+    await shotDenial(
+      page,
+      "m41-nested-site-root-rejected",
+      scoped.status,
+      scoped.text,
+      `GET .../component-intelligence/scoped?siteRootKey=${nestedDoc}&culture=en-US`,
+    );
   });
 
   test("UI scope switching cancels stale responses", async ({ page }) => {
