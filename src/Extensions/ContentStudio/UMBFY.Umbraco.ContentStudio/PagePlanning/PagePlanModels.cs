@@ -203,3 +203,28 @@ public static class PagePlanImproveExistingPolicy
     public const string Message =
         "Improve-existing page planning is deferred until authored block discovery ships (M4.3+). Use new-page planning in M4.2.";
 }
+
+/// <summary>
+/// Intentionally unsupported composition constraints in M4.2. Plans that hit these remain
+/// non-executable (<see cref="PagePlanDocument.ExecutableComposition"/> = false) until M4.3+.
+/// </summary>
+public static class PagePlanUnsupportedCompositionConstraints
+{
+    public const string ImproveExistingDiscovery =
+        "Authored block discovery for improve-existing is deferred; Preserve/Improve/Reorder/RecommendRemoval actions are rejected.";
+
+    public const string UnknownColumnSpanOptions =
+        "Registrations with unknown column-span options cannot become executable plans.";
+
+    public const string UnknownAreaAllowance =
+        "Areas with unknown allowance kinds cannot become executable plans.";
+
+    public const string RequiredSettingsContent =
+        "Settings element content authoring is not performed in M4.2; required settings block automatic composition.";
+
+    public const string MandatoryPropertyValues =
+        "Mandatory property value authoring is not performed in M4.2; mandatory properties remain unresolved requirements.";
+
+    public const string BlockGridWrites =
+        "M4.2 never writes Block Grid JSON, creates pages, or publishes content.";
+}

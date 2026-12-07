@@ -81,13 +81,13 @@ public sealed class BusinessAwareProposalAuthorization : IBusinessAwareProposalA
         if (job is null)
             return BusinessDiscoveryFailureCodes.GenerationJobMissing;
 
-        if (!ContextIntelligenceJobContext.JobExpectsBusinessContext(job))
-            return BusinessDiscoveryFailureCodes.GenerationJobMissing;
-
         // Fail closed: business-aware jobs must carry a reconstructable frozen context.
-        ContextIntelligenceJobContext? context =
-            ContextIntelligenceJobContextJson.Deserialize(job.JobContextJson);
-        if (context is null || !context.IncludeBusinessContext)
+        // Page-plan jobs nest the manifest under PagePlanJobContext.Business.
+        _ = BusinessAwareJobContextResolver.TryResolve(
+            job,
+            out ContextIntelligenceJobContext? context,
+            out bool jobExpects);
+        if (!jobExpects || context is null || !context.IncludeBusinessContext)
             return BusinessDiscoveryFailureCodes.BrowseDenied;
 
         // Always authorize the *current* viewer — never substitute the original requester.
@@ -121,12 +121,14 @@ public sealed class BusinessAwareProposalAuthorization : IBusinessAwareProposalA
         if (!ProposalExpectsBusinessContext(proposal, job))
             return null;
 
-        if (job is null || !ContextIntelligenceJobContext.JobExpectsBusinessContext(job))
+        if (job is null)
             return BusinessDiscoveryFailureCodes.GenerationJobMissing;
 
-        ContextIntelligenceJobContext? context =
-            ContextIntelligenceJobContextJson.Deserialize(job.JobContextJson);
-        if (context is null || !context.IncludeBusinessContext)
+        _ = BusinessAwareJobContextResolver.TryResolve(
+            job,
+            out ContextIntelligenceJobContext? context,
+            out bool jobExpects);
+        if (!jobExpects || context is null || !context.IncludeBusinessContext)
             return "business-context-missing";
 
         return await ContextIntelligenceFreshness
@@ -135,19 +137,10 @@ public sealed class BusinessAwareProposalAuthorization : IBusinessAwareProposalA
     }
 
     /// <summary>
-    /// Business-aware when the proposal (or surviving job) uses the v2 prompt template.
+    /// Business-aware when the proposal uses the v2 generation template, or the associated job
+    /// (including page-plan envelopes with a nested business manifest) opted into BI.
     /// Legacy v1 proposals stay compatible when the job has been retained away.
     /// </summary>
-    internal static bool ProposalExpectsBusinessContext(ProposalDto proposal, GenerationJobDto? job)
-    {
-        if (string.Equals(
-                proposal.PromptTemplateVersion,
-                GenerationPromptTemplates.BusinessAwareVersion,
-                StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        return job is not null && ContextIntelligenceJobContext.JobExpectsBusinessContext(job);
-    }
+    internal static bool ProposalExpectsBusinessContext(ProposalDto proposal, GenerationJobDto? job) =>
+        BusinessAwareJobContextResolver.ExpectsBusinessContext(proposal, job);
 }

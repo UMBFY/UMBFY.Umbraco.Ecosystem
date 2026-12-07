@@ -35,6 +35,7 @@ import {
   type ContentStudioStudioContext,
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
+import { resolveDocumentLabels } from "../../api/content-studio-entity-labels.js";
 import { EMPTY_GUID, filterConnectionsForSite } from "./content-studio-ai-workspace.helpers.js";
 import { DestinationRequestGate } from "./studio-destination.shared.js";
 
@@ -134,10 +135,16 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
           this._parentOrDocumentName = "";
           this._documentTypeKey = "";
           this._propertyTypeKey = "";
+          this.#invalidatePendingConfirmation();
         }
         void this.#bootstrap();
       });
     });
+  }
+
+  #invalidatePendingConfirmation() {
+    this._pendingEstimate = undefined;
+    this._estimateConfirmed = false;
   }
 
   override disconnectedCallback() {
@@ -188,12 +195,15 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       const key = selection[0] ?? "";
       if (key === this._parentOrDocumentKey) return;
       this._parentOrDocumentKey = key;
-      this._parentOrDocumentName = key ? `Document ${key.substring(0, 8)}…` : "";
+      this._parentOrDocumentName = "";
       this._planView = undefined;
-      this._pendingEstimate = undefined;
-      this._estimateConfirmed = false;
+      this.#invalidatePendingConfirmation();
       this._documentTypeKey = "";
       this._propertyTypeKey = "";
+      if (key) {
+        const labels = await resolveDocumentLabels([key], () => this.#authConfig());
+        this._parentOrDocumentName = labels[key]?.name ?? key.substring(0, 8);
+      }
       await this.#refreshScoped();
     } catch {
       // User cancelled picker.
@@ -226,7 +236,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     }
   }
 
-  async #generate() {
+  async #generate(options?: { useConfirmedEstimate?: boolean }) {
     const snap = this._snapshot;
     if (!snap?.selectedSiteRootKey || !this._connectionId || !this._documentTypeKey) return;
     this._busy = true;
@@ -254,13 +264,23 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
         pageObjective: this._objective.trim() || undefined,
         targetAudience: this._audience.trim() || undefined,
       };
-      const estimate = await estimatePagePlan(estimateBody, () => this.#authConfig(), req.signal);
-      if (!req.isCurrent()) return;
-      this._pendingEstimate = estimate;
-      if (estimate.requiresConfirmation && !this._estimateConfirmed) {
+
+      // After explicit user confirmation, submit THAT estimate — do not silently re-estimate.
+      let estimate = options?.useConfirmedEstimate ? this._pendingEstimate : undefined;
+      if (!estimate) {
+        estimate = await estimatePagePlan(estimateBody, () => this.#authConfig(), req.signal);
+        if (!req.isCurrent()) return;
+        this._pendingEstimate = estimate;
+        this._estimateConfirmed = false;
+        if (estimate.requiresConfirmation) {
+          this._busy = false;
+          return;
+        }
+      } else if (estimate.requiresConfirmation && !this._estimateConfirmed) {
         this._busy = false;
         return;
       }
+
       const job = await startPagePlan(
         {
           ...estimateBody,
@@ -276,6 +296,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       );
       if (!req.isCurrent()) return;
       this._job = job;
+      this.#invalidatePendingConfirmation();
       const terminal = await pollGenerationJobUntilTerminal(
         () => this.#authConfig(),
         job.id,
@@ -398,13 +419,26 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
                   </ul>`
                 : nothing}
               <div class="section-actions">
-                <uui-button look="secondary" ?disabled=${this._busy} @click=${() => void this.#moveSection(section.clientTempId, -1)}
+                <uui-button
+                  look="secondary"
+                  data-testid="cs-page-composer-section-up"
+                  ?disabled=${this._busy}
+                  @click=${() => void this.#moveSection(section.clientTempId, -1)}
                   >↑</uui-button
                 >
-                <uui-button look="secondary" ?disabled=${this._busy} @click=${() => void this.#moveSection(section.clientTempId, 1)}
+                <uui-button
+                  look="secondary"
+                  data-testid="cs-page-composer-section-down"
+                  ?disabled=${this._busy}
+                  @click=${() => void this.#moveSection(section.clientTempId, 1)}
                   >↓</uui-button
                 >
-                <uui-button look="secondary" color="danger" ?disabled=${this._busy} @click=${() => void this.#removeSection(section.clientTempId)}
+                <uui-button
+                  look="secondary"
+                  color="danger"
+                  data-testid="cs-page-composer-section-remove"
+                  ?disabled=${this._busy}
+                  @click=${() => void this.#removeSection(section.clientTempId)}
                   >${this.localize.term("contentStudio_pageComposerRemoveSection")}</uui-button
                 >
               </div>
@@ -509,6 +543,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               .options=${docTypeOptions}
               @change=${(e: Event) => {
                 this._documentTypeKey = (e.target as HTMLSelectElement).value;
+                this.#invalidatePendingConfirmation();
                 void this.#refreshScoped();
               }}
             ></uui-select>
@@ -523,6 +558,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
                   .options=${propertyOptions}
                   @change=${(e: Event) => {
                     this._propertyTypeKey = (e.target as HTMLSelectElement).value;
+                    this.#invalidatePendingConfirmation();
                     void this.#refreshScoped();
                   }}
                 ></uui-select>
@@ -537,6 +573,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               .value=${this._pageName}
               @input=${(e: Event) => {
                 this._pageName = (e.target as HTMLInputElement).value;
+                this.#invalidatePendingConfirmation();
               }}
             ></uui-input>
           </uui-form-layout-item>
@@ -549,6 +586,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               .value=${this._objective}
               @input=${(e: Event) => {
                 this._objective = (e.target as HTMLTextAreaElement).value;
+                this.#invalidatePendingConfirmation();
               }}
             ></uui-textarea>
           </uui-form-layout-item>
@@ -561,6 +599,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               .value=${this._audience}
               @input=${(e: Event) => {
                 this._audience = (e.target as HTMLInputElement).value;
+                this.#invalidatePendingConfirmation();
               }}
             ></uui-input>
           </uui-form-layout-item>
@@ -574,6 +613,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               .value=${this._brief}
               @input=${(e: Event) => {
                 this._brief = (e.target as HTMLTextAreaElement).value;
+                this.#invalidatePendingConfirmation();
               }}
             ></uui-textarea>
           </uui-form-layout-item>
@@ -586,6 +626,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               .options=${connectionOptions}
               @change=${(e: Event) => {
                 this._connectionId = (e.target as HTMLSelectElement).value;
+                this.#invalidatePendingConfirmation();
               }}
             ></uui-select>
           </uui-form-layout-item>
@@ -596,6 +637,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               .checked=${this._includeBusinessContext}
               @change=${(e: Event) => {
                 this._includeBusinessContext = (e.target as HTMLInputElement).checked;
+                this.#invalidatePendingConfirmation();
               }}
               label=${this.localize.term("contentStudio_pageComposerIncludeBusinessContext")}
               >${this.localize.term("contentStudio_pageComposerIncludeBusinessContext")}</uui-checkbox
@@ -619,7 +661,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
                       data-testid="cs-page-composer-confirm-estimate"
                       @click=${() => {
                         this._estimateConfirmed = true;
-                        void this.#generate();
+                        void this.#generate({ useConfirmedEstimate: true });
                       }}
                       >${this.localize.term("contentStudio_pageComposerConfirmEstimate")}</uui-button
                     >
@@ -635,8 +677,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               data-testid="cs-page-composer-generate"
               ?disabled=${this._busy || !this._connectionId || !this._documentTypeKey || !this._parentOrDocumentKey}
               @click=${() => {
-                this._pendingEstimate = undefined;
-                this._estimateConfirmed = false;
+                this.#invalidatePendingConfirmation();
                 void this.#generate();
               }}
               >${this.localize.term("contentStudio_pageComposerGenerate")}</uui-button

@@ -66,6 +66,55 @@ public sealed class PagePlanValidatorTests
     }
 
     [Fact]
+    public void TargetedProperty_WithZeroRootSections_FailsMinimum()
+    {
+        ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: true);
+        // Area-only placement leaves zero roots for the targeted property that requires MinBlocks=1.
+        string json = JsonSerializer.Serialize(new
+        {
+            pageObjective = "Area only",
+            seoIntent = "seo",
+            sections = new object[]
+            {
+                new
+                {
+                    clientTempId = "orphan-area",
+                    sortOrder = 0,
+                    purpose = "Nested without root",
+                    contentElementTypeKey = Component.ToString("D"),
+                    targetPropertyTypeKey = PropertyType.ToString("D"),
+                    targetDataTypeKey = DataType.ToString("D"),
+                    placementKind = "area",
+                    areaKey = Area.ToString("D"),
+                    parentClientTempId = "missing-parent",
+                    columnSpan = 0,
+                    rowSpan = 0,
+                    settingsElementTypeKey = "",
+                    action = "propose-new",
+                    selectionRationale = "test",
+                    requiredSettings = Array.Empty<string>(),
+                    requiredReferences = Array.Empty<string>(),
+                    unresolvedRequirements = Array.Empty<string>(),
+                },
+            },
+            unresolvedRequirements = Array.Empty<string>(),
+        });
+
+        PagePlanValidationResult result = PagePlanValidator.ValidateProviderOutput(json, Request(), scoped);
+
+        Assert.False(result.Accepted);
+        Assert.Contains(result.Errors, e => e.Contains("requires at least", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void UnsupportedConstraints_AreDocumented()
+    {
+        Assert.Contains("deferred", PagePlanUnsupportedCompositionConstraints.ImproveExistingDiscovery, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("unknown column-span", PagePlanUnsupportedCompositionConstraints.UnknownColumnSpanOptions, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("never writes Block Grid", PagePlanUnsupportedCompositionConstraints.BlockGridWrites, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void UnknownAreaAllowance_IsRejected()
     {
         ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: true, areaKind: AreaAllowanceKind.Unknown);

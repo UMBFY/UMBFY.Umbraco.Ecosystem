@@ -13,8 +13,11 @@
   non-retryable `AiProviderException` handling and accumulated usage. Edit requires expected
   revision and revokes prior approval. Generic apply/revert explicitly rejects page-plan proposals.
   Improve-existing remains **disabled** until authored block discovery (deferred M4.3+). Native
-  document picker UI; no GUID-only entry. Approval never writes or publishes content. Schema
-  remains **13**.
+  document picker UI with resolved document names; estimate confirmation submits the user-confirmed
+  bound (no silent re-estimate). Shared `BusinessAwareJobContextResolver` for nested page-plan BI
+  manifests; live catalogue reload before retries/persistence; issued-at/expiry confirmation
+  contract bound to the real planning-catalogue fingerprint. Approval never writes or publishes
+  content. Schema remains **13**.
 
 ### 0.4.0
 - **M4.1 Component Intelligence Engine (read-only):** Normalized catalogue of document/element

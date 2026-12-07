@@ -88,10 +88,11 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
         if (string.IsNullOrWhiteSpace(job.LeaseOwner))
             return Fail(GenerationJobFailureKinds.ExecutorFailed, "Job has no lease owner.");
 
-        PagePlanJobContext? envelope = PagePlanJobContextJson.Deserialize(job.JobContextJson);
-        PagePlanSubmitRequest? request = envelope?.Request;
-        if (request is null)
+        PagePlanJobContext? deserialized = PagePlanJobContextJson.Deserialize(job.JobContextJson);
+        PagePlanSubmitRequest? request = deserialized?.Request;
+        if (deserialized is null || request is null)
             return Fail(GenerationJobFailureKinds.ExecutorFailed, "Page-plan job context is missing or invalid.");
+        PagePlanJobContext envelope = deserialized;
 
         if (string.Equals(request.IntentKind, PagePlanIntentKinds.ImproveExisting, StringComparison.Ordinal)
             && !PagePlanImproveExistingPolicy.Enabled)
@@ -139,18 +140,6 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
             return Fail(GenerationJobFailureKinds.ValidationFailed, Truncate(ex.Message, 512));
         }
 
-        if (!string.IsNullOrWhiteSpace(request.SchemaFingerprint)
-            && !string.Equals(request.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal))
-        {
-            return Fail(GenerationJobFailureKinds.SchemaChanged, "Schema fingerprint changed before page planning.");
-        }
-
-        if (!string.IsNullOrWhiteSpace(job.SchemaFingerprint)
-            && !string.Equals(job.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal))
-        {
-            return Fail(GenerationJobFailureKinds.SchemaChanged, "Stored schema fingerprint no longer matches live schema.");
-        }
-
         if (scoped.AllowedComponents.Count == 0 || scoped.CompositionProperties.Count == 0)
         {
             return Fail(
@@ -158,14 +147,17 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 "No allowed components or composition properties are available for the selected scope.");
         }
 
-        (string catalogueJson, string catalogueFingerprint) = PagePlanPlanningCatalogue.Build(scoped, request);
-        if (!string.IsNullOrWhiteSpace(envelope!.PlanningCatalogueFingerprint)
-            && !string.Equals(envelope.PlanningCatalogueFingerprint, catalogueFingerprint, StringComparison.Ordinal))
-        {
-            return Fail(
-                GenerationJobFailureKinds.SchemaChanged,
-                "Planning catalogue fingerprint changed since job submission.");
-        }
+        string catalogueJson;
+        string catalogueFingerprint;
+        string? initialFingerprintFailure = CompareLiveFingerprints(
+            request,
+            job,
+            envelope,
+            scoped,
+            out catalogueJson,
+            out catalogueFingerprint);
+        if (initialFingerprintFailure is not null)
+            return Fail(GenerationJobFailureKinds.SchemaChanged, initialFingerprintFailure);
 
         ContextIntelligenceBundle? businessBundle = null;
         ContextIntelligenceJobContext? business = envelope.Business;
@@ -206,6 +198,22 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 return Fail(
                     GenerationJobFailureKinds.BlockedByPolicy,
                     BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+            }
+        }
+        else
+        {
+            string? consentFailure = await _authorization
+                .ValidateTransmissionConsentAsync(
+                    job,
+                    includeBusinessKnowledge: false,
+                    includeBrief: !string.IsNullOrWhiteSpace(job.BriefText) || !string.IsNullOrWhiteSpace(request.Brief),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (consentFailure is not null)
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(consentFailure));
             }
         }
 
@@ -251,10 +259,68 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
 
             if (!await CanBrowseAndUpdateAsync(requester, authority, cancellationToken).ConfigureAwait(false))
             {
-                return Fail(
+                return FailWithUsage(
                     GenerationJobFailureKinds.PermissionLost,
-                    "Browse/Update permission was revoked during page planning.");
+                    "Browse/Update permission was revoked during page planning.",
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
             }
+
+            // Reload the live authorized scoped catalogue before every provider attempt.
+            ScopedComponentIntelligenceCatalogue liveScoped;
+            try
+            {
+                liveScoped = await ReloadScopedCatalogueAsync(requester, request, job, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (ComponentIntelligenceForbiddenException ex)
+            {
+                return FailWithUsage(
+                    GenerationJobFailureKinds.PermissionLost,
+                    Truncate(ex.Message, 512),
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
+            }
+            catch (ComponentIntelligenceValidationException ex)
+            {
+                return FailWithUsage(
+                    GenerationJobFailureKinds.ValidationFailed,
+                    Truncate(ex.Message, 512),
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
+            }
+
+            string? liveFingerprintFailure = CompareLiveFingerprints(
+                request,
+                job,
+                envelope,
+                liveScoped,
+                out string liveCatalogueJson,
+                out string liveCatalogueFingerprint);
+            if (liveFingerprintFailure is not null)
+            {
+                return FailWithUsage(
+                    GenerationJobFailureKinds.SchemaChanged,
+                    liveFingerprintFailure,
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
+            }
+
+            scoped = liveScoped;
+            catalogueJson = liveCatalogueJson;
+            catalogueFingerprint = liveCatalogueFingerprint;
+            instructions = PagePlanPromptTemplates.BuildInstructions(
+                request,
+                scoped,
+                businessBundle?.Included == true);
+            segments = PagePlanPromptTemplates.BuildUntrustedSegments(
+                request,
+                catalogueJson,
+                businessBundle);
 
             if (business is not null)
             {
@@ -263,21 +329,48 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                     .ConfigureAwait(false);
                 if (authFailure is not null)
                 {
-                    return Fail(
+                    return FailWithUsage(
                         GenerationJobFailureKinds.BlockedByPolicy,
-                        BusinessDiscoveryFailureCodes.UserMessage(authFailure));
+                        BusinessDiscoveryFailureCodes.UserMessage(authFailure),
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
                 }
 
                 if (!await ContextIntelligenceFreshness
                         .IsFreshAsync(business, _profiles, _knowledge, _contentReader, cancellationToken)
                         .ConfigureAwait(false))
                 {
-                    return Fail(
+                    return FailWithUsage(
                         GenerationJobFailureKinds.BlockedByPolicy,
-                        BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+                        BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale),
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
+                }
+            }
+            else
+            {
+                // Non-BI plans still require transmission consent for briefs / mapped text categories.
+                string? consentFailure = await _authorization
+                    .ValidateTransmissionConsentAsync(
+                        job,
+                        includeBusinessKnowledge: false,
+                        includeBrief: !string.IsNullOrWhiteSpace(job.BriefText) || !string.IsNullOrWhiteSpace(request.Brief),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (consentFailure is not null)
+                {
+                    return FailWithUsage(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(consentFailure),
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
                 }
             }
 
+            // Resolve current connection identity and credentials before every provider attempt.
             AiResolvedConnection connection;
             try
             {
@@ -292,7 +385,12 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
             catch (AiConnectionPolicyException ex)
             {
                 _logger.LogWarning(ex, "Failed to resolve AI connection for page-plan job {JobId} attempt {Attempt}.", job.Id, attempt);
-                return Fail(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
+                return FailWithUsage(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    AiErrorSanitizer.Sanitize(ex.Message),
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
             }
 
             AiStructuredGenerationResult providerResult;
@@ -413,18 +511,50 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 continue;
             }
 
-            // Recheck that scoped catalogue still matches before proposal persistence.
-            (string _, string recheckFingerprint) = PagePlanPlanningCatalogue.Build(scoped, request);
-            if (!string.IsNullOrWhiteSpace(envelope!.PlanningCatalogueFingerprint)
-                && !string.Equals(envelope.PlanningCatalogueFingerprint, recheckFingerprint, StringComparison.Ordinal))
+            // Reload live catalogue again immediately before proposal persistence.
+            ScopedComponentIntelligenceCatalogue persistScoped;
+            try
+            {
+                persistScoped = await ReloadScopedCatalogueAsync(requester, request, job, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (ComponentIntelligenceForbiddenException ex)
             {
                 return FailWithUsage(
-                    GenerationJobFailureKinds.SchemaChanged,
-                    "Planning catalogue fingerprint changed during execution.",
+                    GenerationJobFailureKinds.PermissionLost,
+                    Truncate(ex.Message, 512),
                     totalInputTokens,
                     totalOutputTokens,
                     usageEstimated);
             }
+            catch (ComponentIntelligenceValidationException ex)
+            {
+                return FailWithUsage(
+                    GenerationJobFailureKinds.ValidationFailed,
+                    Truncate(ex.Message, 512),
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
+            }
+
+            string? persistFingerprintFailure = CompareLiveFingerprints(
+                request,
+                job,
+                envelope,
+                persistScoped,
+                out _,
+                out _);
+            if (persistFingerprintFailure is not null)
+            {
+                return FailWithUsage(
+                    GenerationJobFailureKinds.SchemaChanged,
+                    persistFingerprintFailure,
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
+            }
+
+            scoped = persistScoped;
 
             // Freshness + auth gate immediately before proposal persistence.
             if (business is not null)
@@ -449,6 +579,25 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                     return FailWithUsage(
                         GenerationJobFailureKinds.BlockedByPolicy,
                         BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale),
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
+                }
+            }
+            else
+            {
+                string? consentBeforePersist = await _authorization
+                    .ValidateTransmissionConsentAsync(
+                        job,
+                        includeBusinessKnowledge: false,
+                        includeBrief: !string.IsNullOrWhiteSpace(job.BriefText) || !string.IsNullOrWhiteSpace(request.Brief),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (consentBeforePersist is not null)
+                {
+                    return FailWithUsage(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(consentBeforePersist),
                         totalInputTokens,
                         totalOutputTokens,
                         usageEstimated);
@@ -601,6 +750,59 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
         if (!await _access.CanBrowseAsync(user, contentKey, cancellationToken).ConfigureAwait(false))
             return false;
         return await _access.CanUpdateAsync(user, contentKey, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ScopedComponentIntelligenceCatalogue> ReloadScopedCatalogueAsync(
+        IUser requester,
+        PagePlanSubmitRequest request,
+        GenerationJobDto job,
+        CancellationToken cancellationToken) =>
+        await _components.GetScopedCatalogueAsync(
+                requester,
+                new ScopedComponentIntelligenceRequest
+                {
+                    SiteRootKey = request.SiteRootKey,
+                    Culture = string.IsNullOrWhiteSpace(request.Culture) ? job.Culture : request.Culture.Trim(),
+                    ParentDocumentKey = request.ParentDocumentKey,
+                    TargetDocumentTypeKey = request.TargetDocumentTypeKey,
+                    TargetPropertyTypeKey = request.TargetPropertyTypeKey,
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+
+    /// <summary>
+    /// Compares live schema + planning-catalogue fingerprints against the frozen job context.
+    /// Always rebuilds the catalogue from the freshly loaded scoped catalogue.
+    /// </summary>
+    private static string? CompareLiveFingerprints(
+        PagePlanSubmitRequest request,
+        GenerationJobDto job,
+        PagePlanJobContext envelope,
+        ScopedComponentIntelligenceCatalogue liveScoped,
+        out string catalogueJson,
+        out string catalogueFingerprint)
+    {
+        (catalogueJson, catalogueFingerprint) = PagePlanPlanningCatalogue.Build(liveScoped, request);
+
+        if (!string.IsNullOrWhiteSpace(request.SchemaFingerprint)
+            && !string.Equals(request.SchemaFingerprint, liveScoped.SchemaFingerprint, StringComparison.Ordinal))
+        {
+            return "Schema fingerprint changed against the live authorized catalogue.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(job.SchemaFingerprint)
+            && !string.Equals(job.SchemaFingerprint, liveScoped.SchemaFingerprint, StringComparison.Ordinal))
+        {
+            return "Stored schema fingerprint no longer matches the live schema.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(envelope.PlanningCatalogueFingerprint)
+            && !string.Equals(envelope.PlanningCatalogueFingerprint, catalogueFingerprint, StringComparison.Ordinal))
+        {
+            return "Planning catalogue fingerprint changed against the live authorized catalogue.";
+        }
+
+        return null;
     }
 
     private static GenerationPlan BuildStubPlan(

@@ -305,6 +305,7 @@ public static class PagePlanValidator
 
         ValidateGraph(validatedSections, scoped, errors, ref executable);
         ValidateEditorAndAreaLimits(validatedSections, scoped, errors, ref executable);
+        ValidateTargetedPropertyMinimums(validatedSections, request, scoped, errors, ref executable);
 
         unresolved = unresolved
             .Where(u => !string.IsNullOrWhiteSpace(u))
@@ -445,6 +446,44 @@ public static class PagePlanValidator
                         $"Area '{area.Alias}' exceeds per-element allowance max ({maxAllowed}) for '{section.ContentElementTypeAlias}'.");
                     executable = false;
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Required composition properties (explicit target or sole scoped property) must satisfy
+    /// MinBlocks even when the plan has zero root sections for that property.
+    /// Unknown placement / settings requirements already mark ExecutableComposition=false above.
+    /// </summary>
+    private static void ValidateTargetedPropertyMinimums(
+        IReadOnlyList<PagePlanSection> sections,
+        PagePlanSubmitRequest request,
+        ScopedComponentIntelligenceCatalogue scoped,
+        List<string> errors,
+        ref bool executable)
+    {
+        IEnumerable<DocumentCompositionProperty> targets = request.TargetPropertyTypeKey is Guid targetProp
+            && targetProp != Guid.Empty
+            ? scoped.CompositionProperties.Where(p => p.PropertyTypeKey == targetProp)
+            : scoped.CompositionProperties;
+
+        foreach (DocumentCompositionProperty composition in targets)
+        {
+            BlockEditorIntelligence? editor = scoped.BlockEditors
+                .FirstOrDefault(e => e.DataTypeKey == composition.DataTypeKey);
+            if (editor?.MinBlocks is not int min || min <= 0)
+                continue;
+
+            int rootCount = sections.Count(s =>
+                string.Equals(s.PlacementKind, "root", StringComparison.Ordinal)
+                && s.TargetPropertyTypeKey == composition.PropertyTypeKey
+                && s.TargetDataTypeKey == composition.DataTypeKey);
+
+            if (rootCount < min)
+            {
+                errors.Add(
+                    $"Targeted property '{composition.PropertyAlias}' requires at least {min} root section(s); plan has {rootCount}.");
+                executable = false;
             }
         }
     }

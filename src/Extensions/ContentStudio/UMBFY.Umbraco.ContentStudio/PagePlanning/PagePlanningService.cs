@@ -84,14 +84,17 @@ public sealed class PagePlanningService : IPagePlanningService
         PagePlanSubmitRequest submit = ToSubmit(request);
         (ScopedComponentIntelligenceCatalogue scoped, _) =
             await PrepareAuthorizedRequestAsync(submit, user, cancellationToken).ConfigureAwait(false);
+        (_, string catalogueFingerprint) = PagePlanPlanningCatalogue.Build(scoped, submit);
         int estimated = EstimateUsage(submit, scoped);
-        string bound = BindConfirmation(user.Key, submit, estimated);
+        DateTime issuedUtc = DateTime.UtcNow;
+        DateTime expiresUtc = issuedUtc.AddMinutes(15);
+        string bound = IssueConfirmation(user.Key, submit, estimated, catalogueFingerprint, issuedUtc, expiresUtc);
         return new GenerationJobEstimate
         {
             EstimatedUsage = estimated,
             RequiresConfirmation = estimated >= 2_000,
             ConfirmationBound = bound,
-            ExpiresUtc = DateTime.UtcNow.AddMinutes(15),
+            ExpiresUtc = expiresUtc,
         };
     }
 
@@ -148,11 +151,17 @@ public sealed class PagePlanningService : IPagePlanningService
         int estimated = EstimateUsage(request, scoped);
         if (estimated >= 2_000)
         {
-            string expected = BindConfirmation(user.Key, request, estimated);
-            if (!string.Equals(request.ConfirmationBound, expected, StringComparison.Ordinal))
+            if (!TryValidateConfirmation(
+                    request.ConfirmationBound,
+                    user.Key,
+                    request,
+                    estimated,
+                    catalogueFingerprint,
+                    out string? confirmationFailure))
             {
                 throw new PagePlanningValidationException(
-                    "A confirmation bound to this estimate is required before enqueueing large page-plan jobs.");
+                    confirmationFailure
+                    ?? "A confirmation bound to this estimate is required before enqueueing large page-plan jobs.");
             }
         }
 
@@ -629,12 +638,58 @@ public sealed class PagePlanningService : IPagePlanningService
                 "The idempotency key is already associated with a different page-plan request.");
         }
 
+        PagePlanJobContext? envelope = PagePlanJobContextJson.Deserialize(existing.JobContextJson);
+        PagePlanSubmitRequest? persisted = envelope?.Request;
+        if (persisted is null || !RequestsMatchForIdempotency(persisted, request))
+        {
+            throw new PagePlanningValidationException(
+                "The idempotency key is already associated with a different page-plan request identity.");
+        }
+
         await AuthorizePlanningAsync(request, user, cancellationToken).ConfigureAwait(false);
         GenerationJobView? authorized = await _jobService.GetAuthorizedAsync(existing.Id, user, cancellationToken)
             .ConfigureAwait(false);
         if (authorized is null)
             throw new PagePlanningNotFoundException();
     }
+
+    /// <summary>
+    /// Full normalized request identity comparison for explicit and derived idempotency replay.
+    /// </summary>
+    internal static bool RequestsMatchForIdempotency(PagePlanSubmitRequest a, PagePlanSubmitRequest b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+
+        return a.SiteRootKey == b.SiteRootKey
+               && string.Equals(NormalizeCulture(a.Culture), NormalizeCulture(b.Culture), StringComparison.Ordinal)
+               && string.Equals(NormalizeIntent(a.IntentKind), NormalizeIntent(b.IntentKind), StringComparison.Ordinal)
+               && a.ParentDocumentKey == b.ParentDocumentKey
+               && a.ExistingDocumentKey == b.ExistingDocumentKey
+               && a.ReferenceDocumentKey == b.ReferenceDocumentKey
+               && a.TargetDocumentTypeKey == b.TargetDocumentTypeKey
+               && a.TargetPropertyTypeKey == b.TargetPropertyTypeKey
+               && a.ProviderConnectionId == b.ProviderConnectionId
+               && string.Equals(a.ProviderId?.Trim() ?? string.Empty, b.ProviderId?.Trim() ?? string.Empty, StringComparison.Ordinal)
+               && string.Equals(a.ModelId?.Trim() ?? string.Empty, b.ModelId?.Trim() ?? string.Empty, StringComparison.Ordinal)
+               && string.Equals(a.SchemaFingerprint ?? string.Empty, b.SchemaFingerprint ?? string.Empty, StringComparison.Ordinal)
+               && a.IncludeBusinessContext == b.IncludeBusinessContext
+               && string.Equals(a.PageName?.Trim() ?? string.Empty, b.PageName?.Trim() ?? string.Empty, StringComparison.Ordinal)
+               && string.Equals(a.Brief?.Trim() ?? string.Empty, b.Brief?.Trim() ?? string.Empty, StringComparison.Ordinal)
+               && string.Equals(a.PageObjective?.Trim() ?? string.Empty, b.PageObjective?.Trim() ?? string.Empty, StringComparison.Ordinal)
+               && string.Equals(a.TargetAudience?.Trim() ?? string.Empty, b.TargetAudience?.Trim() ?? string.Empty, StringComparison.Ordinal)
+               && PreferredKeysEqual(a.PreferredComponentKeys, b.PreferredComponentKeys);
+    }
+
+    private static bool PreferredKeysEqual(IReadOnlyList<Guid>? left, IReadOnlyList<Guid>? right)
+    {
+        string Normalize(IReadOnlyList<Guid>? keys) =>
+            string.Join(',', (keys ?? []).Where(k => k != Guid.Empty).OrderBy(k => k).Select(k => k.ToString("N")));
+        return string.Equals(Normalize(left), Normalize(right), StringComparison.Ordinal);
+    }
+
+    private static string NormalizeCulture(string? culture) =>
+        string.IsNullOrWhiteSpace(culture) ? string.Empty : culture.Trim();
 
     private async Task<bool> CanAccessPlanAsync(
         ProposalDto proposal,
@@ -870,41 +925,165 @@ public sealed class PagePlanningService : IPagePlanningService
         return Math.Clamp(baseUsage, 256, 100_000);
     }
 
-    internal static string BindConfirmationForTest(Guid principalKey, PagePlanSubmitRequest request, int estimatedTokens, string catalogueFingerprint) =>
-        BindConfirmation(principalKey, request, estimatedTokens);
+    internal static string BindConfirmationForTest(
+        Guid principalKey,
+        PagePlanSubmitRequest request,
+        int estimatedTokens,
+        string catalogueFingerprint,
+        DateTime? issuedUtc = null,
+        DateTime? expiresUtc = null)
+    {
+        DateTime issued = issuedUtc ?? DateTime.UtcNow;
+        DateTime expires = expiresUtc ?? issued.AddMinutes(15);
+        return IssueConfirmation(principalKey, request, estimatedTokens, catalogueFingerprint, issued, expires);
+    }
+
+    internal static bool TryValidateConfirmationForTest(
+        string? confirmationBound,
+        Guid principalKey,
+        PagePlanSubmitRequest request,
+        int estimatedTokens,
+        string catalogueFingerprint,
+        out string? failure,
+        DateTime? nowUtc = null) =>
+        TryValidateConfirmation(
+            confirmationBound,
+            principalKey,
+            request,
+            estimatedTokens,
+            catalogueFingerprint,
+            out failure,
+            nowUtc);
 
     internal static string DeriveIdempotencyKeyForTest(Guid userKey, PagePlanSubmitRequest request) =>
         DeriveIdempotencyKey(userKey, request);
 
-    private static string BindConfirmation(Guid principalKey, PagePlanSubmitRequest request, int estimatedTokens)
+    /// <summary>
+    /// Issued confirmation contract: <c>{issuedTicks:x}.{expiresTicks:x}.{hash}</c>.
+    /// Hash binds principal, authorized request identity, real catalogue fingerprint, estimate, issued/expiry.
+    /// </summary>
+    private static string IssueConfirmation(
+        Guid principalKey,
+        PagePlanSubmitRequest request,
+        int estimatedTokens,
+        string catalogueFingerprint,
+        DateTime issuedUtc,
+        DateTime expiresUtc)
     {
-        long expiryWindow = DateTime.UtcNow.Ticks / (TimeSpan.TicksPerMinute * 15);
+        string hash = ComputeConfirmationHash(
+            principalKey,
+            request,
+            estimatedTokens,
+            catalogueFingerprint,
+            issuedUtc.Ticks,
+            expiresUtc.Ticks);
+        return $"{issuedUtc.Ticks:x}.{expiresUtc.Ticks:x}.{hash}";
+    }
+
+    private static bool TryValidateConfirmation(
+        string? confirmationBound,
+        Guid principalKey,
+        PagePlanSubmitRequest request,
+        int estimatedTokens,
+        string catalogueFingerprint,
+        out string? failure,
+        DateTime? nowUtc = null)
+    {
+        failure = null;
+        if (string.IsNullOrWhiteSpace(confirmationBound))
+        {
+            failure = "A confirmation bound to this estimate is required before enqueueing large page-plan jobs.";
+            return false;
+        }
+
+        string[] parts = confirmationBound.Trim().Split('.', 3, StringSplitOptions.None);
+        if (parts.Length != 3
+            || !long.TryParse(parts[0], System.Globalization.NumberStyles.HexNumber, null, out long issuedTicks)
+            || !long.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out long expiresTicks)
+            || string.IsNullOrWhiteSpace(parts[2]))
+        {
+            failure = "Confirmation token is malformed or incomplete.";
+            return false;
+        }
+
+        DateTime now = nowUtc ?? DateTime.UtcNow;
+        if (now.Ticks > expiresTicks)
+        {
+            failure = "Confirmation has expired. Request a fresh estimate and confirm again.";
+            return false;
+        }
+
+        if (expiresTicks < issuedTicks || issuedTicks > now.Ticks + TimeSpan.TicksPerMinute)
+        {
+            failure = "Confirmation token timestamps are invalid.";
+            return false;
+        }
+
+        string expected = ComputeConfirmationHash(
+            principalKey,
+            request,
+            estimatedTokens,
+            catalogueFingerprint,
+            issuedTicks,
+            expiresTicks);
+        if (!string.Equals(parts[2], expected, StringComparison.Ordinal))
+        {
+            failure = "Confirmation does not match the authorized page-plan request. Confirm the current estimate.";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static string ComputeConfirmationHash(
+        Guid principalKey,
+        PagePlanSubmitRequest request,
+        int estimatedTokens,
+        string catalogueFingerprint,
+        long issuedTicks,
+        long expiresTicks)
+    {
+        string preferred = string.Join(
+            ',',
+            (request.PreferredComponentKeys ?? [])
+                .Where(k => k != Guid.Empty)
+                .OrderBy(k => k)
+                .Select(k => k.ToString("N")));
         string material = string.Join(
             '|',
             principalKey.ToString("N"),
             request.SiteRootKey.ToString("N"),
             (request.ExistingDocumentKey ?? request.ParentDocumentKey ?? Guid.Empty).ToString("N"),
-            request.Culture ?? string.Empty,
+            NormalizeCulture(request.Culture),
             estimatedTokens.ToString(),
             request.ProviderConnectionId.ToString("N"),
-            request.ProviderId ?? string.Empty,
-            request.ModelId ?? string.Empty,
+            request.ProviderId?.Trim() ?? string.Empty,
+            request.ModelId?.Trim() ?? string.Empty,
             request.SchemaFingerprint ?? string.Empty,
+            catalogueFingerprint ?? string.Empty,
             request.TargetDocumentTypeKey.ToString("N"),
             request.IncludeBusinessContext.ToString(),
-            request.IntentKind,
+            NormalizeIntent(request.IntentKind),
             (request.TargetPropertyTypeKey ?? Guid.Empty).ToString("N"),
             request.Brief?.Trim() ?? string.Empty,
             request.PageObjective?.Trim() ?? string.Empty,
             request.TargetAudience?.Trim() ?? string.Empty,
-            PagePlanPlanningCatalogue.FingerprintOrEmpty(request),
-            expiryWindow.ToString());
+            request.PageName?.Trim() ?? string.Empty,
+            preferred,
+            issuedTicks.ToString(),
+            expiresTicks.ToString());
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
     private static string DeriveIdempotencyKey(Guid userKey, PagePlanSubmitRequest request)
     {
+        string preferred = string.Join(
+            ',',
+            (request.PreferredComponentKeys ?? [])
+                .Where(k => k != Guid.Empty)
+                .OrderBy(k => k)
+                .Select(k => k.ToString("N")));
         string raw = string.Join(
             '|',
             userKey.ToString("N"),
@@ -912,18 +1091,20 @@ public sealed class PagePlanningService : IPagePlanningService
             request.TargetDocumentTypeKey.ToString("N"),
             request.ParentDocumentKey?.ToString("N") ?? string.Empty,
             request.ExistingDocumentKey?.ToString("N") ?? string.Empty,
-            request.IntentKind,
+            request.ReferenceDocumentKey?.ToString("N") ?? string.Empty,
+            NormalizeIntent(request.IntentKind),
             request.PageName?.Trim() ?? string.Empty,
             request.Brief?.Trim() ?? string.Empty,
             request.ProviderConnectionId.ToString("N"),
             request.IncludeBusinessContext.ToString(),
-            request.Culture ?? string.Empty,
-            request.ProviderId ?? string.Empty,
-            request.ModelId ?? string.Empty,
+            NormalizeCulture(request.Culture),
+            request.ProviderId?.Trim() ?? string.Empty,
+            request.ModelId?.Trim() ?? string.Empty,
             request.SchemaFingerprint ?? string.Empty,
             request.PageObjective?.Trim() ?? string.Empty,
             request.TargetAudience?.Trim() ?? string.Empty,
-            (request.TargetPropertyTypeKey ?? Guid.Empty).ToString("N"));
+            (request.TargetPropertyTypeKey ?? Guid.Empty).ToString("N"),
+            preferred);
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
         return Convert.ToHexString(hash)[..32].ToLowerInvariant();
     }

@@ -354,8 +354,12 @@ export async function ensureTransmissionConsent(page: Page, siteRootKey: string)
       .map((c) => c.connectionId),
   );
 
+  let granted = 0;
   for (const connection of preferred) {
-    if (activeByConnection.has(connection.id)) continue;
+    if (activeByConnection.has(connection.id)) {
+      granted += 1;
+      continue;
+    }
     const grant = await managementPost(page, `/umbraco/management/api/v1/umbfy/content-studio/ai/consent`, {
       connectionId: connection.id,
       siteRootKey,
@@ -363,8 +367,12 @@ export async function ensureTransmissionConsent(page: Page, siteRootKey: string)
       policyVersion: "content-studio-transmission-consent-v1",
       acknowledged: true,
     });
+    // Site-scoped connections for other websites return 400 — skip those and continue.
+    if (grant.status === 400) continue;
     expect([200, 201, 409]).toContain(grant.status);
+    granted += 1;
   }
+  expect(granted, "At least one Pilot Fake AI consent must be active for the selected site").toBeGreaterThan(0);
 }
 
 /** Content selection cleared after website/culture switch (Continue stays in DOM, disabled). */

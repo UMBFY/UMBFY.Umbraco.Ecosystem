@@ -164,8 +164,7 @@ public sealed class ContextIntelligenceJobContext
         }).ToArray();
 
     public static bool JobExpectsBusinessContext(GenerationJobDto job) =>
-        string.Equals(job.PromptTemplateVersion, GenerationPromptTemplates.BusinessAwareVersion, StringComparison.Ordinal)
-        || (ContextIntelligenceJobContextJson.Deserialize(job.JobContextJson)?.IncludeBusinessContext ?? false);
+        BusinessAwareJobContextResolver.ExpectsBusinessContext(proposal: null, job);
 }
 
 public static class ContextIntelligenceJobContextJson

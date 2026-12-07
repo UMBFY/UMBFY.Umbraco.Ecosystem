@@ -72,6 +72,10 @@ public sealed class PagePlanApplyIsolationTests
     [Fact]
     public void BindConfirmation_RejectsChangedInputs_WhenSchemaPopulated()
     {
+        DateTime issued = new(2026, 12, 7, 8, 0, 0, DateTimeKind.Utc);
+        DateTime expires = issued.AddMinutes(15);
+        Guid principal = Guid.NewGuid();
+
         var r1 = MakeRequest();
         r1.SchemaFingerprint = "fp-a";
         r1.Culture = "en-US";
@@ -85,9 +89,43 @@ public sealed class PagePlanApplyIsolationTests
         r2.ModelId = "gpt-4o";
         r2.Brief = "Changed brief text";
 
-        string b1 = PagePlanningService.BindConfirmationForTest(Guid.NewGuid(), r1, 1200, "cat-fp");
-        string b2 = PagePlanningService.BindConfirmationForTest(Guid.NewGuid(), r2, 1200, "cat-fp");
+        string b1 = PagePlanningService.BindConfirmationForTest(principal, r1, 1200, "cat-fp", issued, expires);
+        string b2 = PagePlanningService.BindConfirmationForTest(principal, r2, 1200, "cat-fp", issued, expires);
         Assert.NotEqual(b1, b2);
+    }
+
+    [Fact]
+    public void BindConfirmation_UsesCatalogueFingerprint_NotSchemaSubstitute()
+    {
+        DateTime issued = new(2026, 12, 7, 8, 0, 0, DateTimeKind.Utc);
+        DateTime expires = issued.AddMinutes(15);
+        Guid principal = Guid.NewGuid();
+        var request = MakeRequest();
+        request.SchemaFingerprint = "schema-fp";
+
+        string withCatA = PagePlanningService.BindConfirmationForTest(principal, request, 2500, "catalogue-a", issued, expires);
+        string withCatB = PagePlanningService.BindConfirmationForTest(principal, request, 2500, "catalogue-b", issued, expires);
+        Assert.NotEqual(withCatA, withCatB);
+
+        Assert.True(PagePlanningService.TryValidateConfirmationForTest(
+            withCatA, principal, request, 2500, "catalogue-a", out _, issued.AddMinutes(1)));
+        Assert.False(PagePlanningService.TryValidateConfirmationForTest(
+            withCatA, principal, request, 2500, "catalogue-b", out string? failure, issued.AddMinutes(1)));
+        Assert.Contains("does not match", failure, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void BindConfirmation_RejectsExpiredToken()
+    {
+        DateTime issued = new(2026, 12, 7, 8, 0, 0, DateTimeKind.Utc);
+        DateTime expires = issued.AddMinutes(15);
+        Guid principal = Guid.NewGuid();
+        var request = MakeRequest();
+        string bound = PagePlanningService.BindConfirmationForTest(principal, request, 2500, "cat-fp", issued, expires);
+
+        Assert.False(PagePlanningService.TryValidateConfirmationForTest(
+            bound, principal, request, 2500, "cat-fp", out string? failure, expires.AddSeconds(1)));
+        Assert.Contains("expired", failure, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -110,6 +148,79 @@ public sealed class PagePlanApplyIsolationTests
         string k1 = PagePlanningService.DeriveIdempotencyKeyForTest(userKey, r1);
         string k2 = PagePlanningService.DeriveIdempotencyKeyForTest(userKey, r2);
         Assert.NotEqual(k1, k2);
+    }
+
+    [Fact]
+    public void DeriveIdempotencyKey_IncludesPreferredComponents()
+    {
+        Guid userKey = Guid.NewGuid();
+        var r1 = MakeRequest();
+        r1.PreferredComponentKeys = [Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")];
+        var r2 = MakeRequest();
+        r2.PreferredComponentKeys = [Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")];
+
+        Assert.NotEqual(
+            PagePlanningService.DeriveIdempotencyKeyForTest(userKey, r1),
+            PagePlanningService.DeriveIdempotencyKeyForTest(userKey, r2));
+    }
+
+    [Fact]
+    public void RequestsMatchForIdempotency_RejectsDifferentIdentity()
+    {
+        var a = MakeRequest();
+        a.Culture = "en-US";
+        a.PageObjective = "Sell services";
+        a.PreferredComponentKeys = [Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")];
+
+        var b = MakeRequest();
+        b.Culture = "en-US";
+        b.PageObjective = "Sell products";
+        b.PreferredComponentKeys = [Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")];
+
+        Assert.False(PagePlanningService.RequestsMatchForIdempotency(a, b));
+        Assert.True(PagePlanningService.RequestsMatchForIdempotency(a, a));
+    }
+
+    [Fact]
+    public void ConcurrentReplay_SameIdentity_Matches()
+    {
+        var a = MakeRequest();
+        a.Culture = "en-GB";
+        a.Brief = "Services overview";
+        a.PageObjective = "Explain services";
+        a.TargetAudience = "SMBs";
+        a.IncludeBusinessContext = true;
+        a.ProviderId = "pilot";
+        a.ModelId = "pilot-fake-seo-v1";
+        a.SchemaFingerprint = "fp";
+        a.TargetPropertyTypeKey = Guid.Parse("55555555-5555-5555-5555-555555555555");
+        a.PreferredComponentKeys =
+        [
+            Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+        ];
+
+        var b = MakeRequest();
+        b.Culture = "en-GB";
+        b.Brief = "Services overview";
+        b.PageObjective = "Explain services";
+        b.TargetAudience = "SMBs";
+        b.IncludeBusinessContext = true;
+        b.ProviderId = "pilot";
+        b.ModelId = "pilot-fake-seo-v1";
+        b.SchemaFingerprint = "fp";
+        b.TargetPropertyTypeKey = Guid.Parse("55555555-5555-5555-5555-555555555555");
+        // Preferred key order must not matter.
+        b.PreferredComponentKeys =
+        [
+            Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+            Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+        ];
+
+        Assert.True(PagePlanningService.RequestsMatchForIdempotency(a, b));
+        Assert.Equal(
+            PagePlanningService.DeriveIdempotencyKeyForTest(Guid.Parse("99999999-9999-9999-9999-999999999999"), a),
+            PagePlanningService.DeriveIdempotencyKeyForTest(Guid.Parse("99999999-9999-9999-9999-999999999999"), b));
     }
 
     [Fact]
