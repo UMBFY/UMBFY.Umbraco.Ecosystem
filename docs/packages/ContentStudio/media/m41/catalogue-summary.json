@@ -27,5 +27,6 @@
     "m41-restricted-culture-denied.png",
     "m41-nested-site-root-rejected.png"
   ],
-  "notes": "Denial evidence recaptured with explicit HTTP status pages (403 Browse, 403 culture, 400 nested root). Stale 95% confidence screenshots (02/03/04/result.json) removed. Full 9/9 U18 matrix previously green on 1a056df6; denial subset re-verified after review follow-up. U17 dual-host Playwright remains planned."
+  "notes": "Denial evidence recaptured with explicit HTTP status pages (403 Browse, 403 culture, 400 nested root). Stale 95% confidence screenshots (02/03/04/result.json) removed. Full 9/9 U18 matrix previously green on 1a056df6; denial subset re-verified after review follow-up. U17 dual-host Playwright remains planned.",
+  "implementationCommit": "3d1cc0c4"
 }
