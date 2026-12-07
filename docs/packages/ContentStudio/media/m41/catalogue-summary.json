@@ -1,9 +1,10 @@
 {
-  "schemaFingerprint": "47a545808e82375d84751b2b",
-  "cultures": [
-    "en-GB",
-    "en-US"
-  ],
+  "implementationCommit": "29725e8647531a8f4b0e2edcfa813ba35a98a326",
+  "packageVersion": "0.4.0",
+  "host": "https://127.0.0.1:44372",
+  "channel": "Umbraco 18",
+  "schemaFingerprintPrefix": "47a545808e82375d84751b2b",
+  "cultures": ["en-GB", "en-US"],
   "coverage": {
     "documentTypeCount": 15,
     "elementTypeCount": 118,
@@ -12,41 +13,12 @@
     "partialCount": 83,
     "notReadyCount": 27
   },
-  "sample": [
-    {
-      "alias": "umbfyButton",
-      "name": "Button",
-      "purpose": "cta",
-      "readiness": "partial",
-      "propertyCount": 9
-    },
-    {
-      "alias": "umbfyCtaBanner",
-      "name": "Call to Action",
-      "purpose": "cta",
-      "readiness": "partial",
-      "propertyCount": 5
-    },
-    {
-      "alias": "umbfyCtaBannerSettings",
-      "name": "Call to Action Settings",
-      "purpose": "cta",
-      "readiness": "partial",
-      "propertyCount": 11
-    },
-    {
-      "alias": "umbfyCardItem",
-      "name": "Card",
-      "purpose": "service-grid",
-      "readiness": "partial",
-      "propertyCount": 8
-    },
-    {
-      "alias": "umbfyCardItemSettings",
-      "name": "Card Settings",
-      "purpose": "layout-container",
-      "readiness": "not-ready",
-      "propertyCount": 9
-    }
-  ]
+  "playwrightEvidence": [
+    "m41-explorer-scoped.png",
+    "m41-explorer-schema-detail.png",
+    "m41-api-scoped-ok.png",
+    "m41-scope-switch.png",
+    "m41-restricted-site-denied.png"
+  ],
+  "notes": "Fresh screenshots captured against the correction commit on the disposable Fake-AI pilot host. Collaboration SignalR can delay Playwright context teardown on this host; assertion outcomes were observed before teardown."
 }

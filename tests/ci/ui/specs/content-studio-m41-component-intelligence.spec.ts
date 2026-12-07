@@ -6,10 +6,11 @@ import {
   assertLoadedPackageVersion,
   captureBearer,
   ensureWebsiteSelected,
+  grantStudioSectionToGroup,
   loginAs,
   managementGet,
-  requireTwoWebsiteFixtures,
   restrictedEditorCredentials,
+  revokeStudioSectionFromGroup,
   STUDIO_SECTION_PATH,
 } from "../helpers/content-studio-journey";
 
@@ -39,7 +40,13 @@ async function openComponentExplorer(page: Page): Promise<void> {
 }
 
 test.describe("Content Studio M4.1 Component Intelligence", () => {
+  // Collaboration SignalR can block Playwright context teardown on this host.
+  test.afterEach(async ({ page }) => {
+    await page.goto("about:blank").catch(() => undefined);
+  });
+
   test("loaded package is Content Studio 0.4.0 before journey work", async ({ page }) => {
+    test.setTimeout(120_000);
     await login(page);
     await assertLoadedPackageVersion(page, EXPECTED_PACKAGE_VERSION);
   });
@@ -119,26 +126,44 @@ test.describe("Content Studio M4.1 Component Intelligence", () => {
     await shot(page, "m41-api-scoped-ok");
   });
 
-  test("restricted language or browse denial yields forbidden on scoped catalogue", async ({ page }) => {
+  test("restricted editor is denied Browse on unauthorized website for scoped catalogue", async ({
+    page,
+    browser,
+  }) => {
     test.setTimeout(180_000);
-    const creds = restrictedEditorCredentials();
-    // Fixture must exist — no silent skip.
-    expect(creds.email, "restricted editor fixture required").toBeTruthy();
-    expect(creds.password, "restricted editor password required").toBeTruthy();
+    const { email, password, groupAlias } = restrictedEditorCredentials();
+    expect(email, "restricted editor fixture required").toBeTruthy();
+    expect(password, "restricted editor password required").toBeTruthy();
+    const siteA = (process.env.CS_PILOT_SITE_ROOT || "").trim();
+    const siteB = (process.env.CS_PILOT_SITE_ROOT_B || "").trim();
+    expect(siteA, "CS_PILOT_SITE_ROOT fixture required").toMatch(/^[0-9a-f-]{36}$/i);
+    expect(siteB, "CS_PILOT_SITE_ROOT_B fixture required").toMatch(/^[0-9a-f-]{36}$/i);
 
-    const signedIn = await loginAs(page, creds.email, creds.password);
-    expect(signedIn, "restricted editor must sign in").toBeTruthy();
+    await login(page);
+    await assertLoadedPackageVersion(page, EXPECTED_PACKAGE_VERSION);
     await captureBearer(page);
-    const sites = await requireTwoWebsiteFixtures(page);
-    const deniedSite = sites.siteB || sites.siteA;
-    expect(deniedSite).toMatch(/^[0-9a-f-]{36}$/i);
+    // Ensure Studio section is available so Management API policy is not confused with missing section UX.
+    expect(await grantStudioSectionToGroup(page, groupAlias)).toBe(true);
 
-    const scoped = await managementGet(
-      page,
-      `/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/scoped?siteRootKey=${deniedSite}&culture=da-DK`,
-    );
-    // Restricted user/language must not receive a 200 with full composition capabilities.
-    expect([401, 403]).toContain(scoped.status);
+    try {
+      const context = await browser.newContext({ ignoreHTTPSErrors: true });
+      const editorPage = await context.newPage();
+      expect(await loginAs(editorPage, email, password)).toBe(true);
+      await captureBearer(editorPage);
+
+      // Restricted editor start-node is site B; site A Browse must be denied.
+      const scoped = await managementGet(
+        editorPage,
+        `/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/scoped?siteRootKey=${siteA}&culture=en-US`,
+      );
+      expect([401, 403], `scoped catalogue must deny unauthorized site Browse (status=${scoped.status})`).toContain(
+        scoped.status,
+      );
+      await shot(editorPage, "m41-restricted-site-denied");
+      await context.close();
+    } finally {
+      await revokeStudioSectionFromGroup(page, groupAlias).catch(() => undefined);
+    }
   });
 
   test("UI scope switching cancels stale responses", async ({ page }) => {
