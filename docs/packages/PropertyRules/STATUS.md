@@ -13,15 +13,16 @@ Status vocabulary, as agreed for this package:
 
 Implemented is not Verified. Nothing below is marked Verified without the evidence beside it.
 
-Last updated: 2026-12-07 (nested blocks and block settings added). Host used for runtime evidence: the repository's validation host
-on Umbraco 18.1.1, SQLite, clean unattended install, with this package referenced.
+Last updated: 2026-12-07 (nested blocks, block settings and Umbraco 17 at runtime added). Hosts used for runtime evidence: the repository's validation host
+on **Umbraco 18.1.1** and, separately, on **Umbraco 17.6.2** (`-p:UmbracoChannel=17`), each
+on SQLite with a clean unattended install and this package referenced.
 
 ## Milestones
 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
 | M0 Investigation and feasibility | Verified | Extension points read from the shipped `@umbraco-cms/backoffice` 17.6.2 typings; guard semantics confirmed from `UmbVariantPropertyGuardManager`; ADR-0019 |
-| M1 Package foundation | Verified | Builds on both channels with 0 warnings under `TreatWarningsAsErrors`; architecture tests assert the standalone boundary |
+| M1 Package foundation | Verified | Builds on both channels with 0 warnings under `TreatWarningsAsErrors`; architecture tests assert the standalone boundary; both channels also booted and exercised at runtime |
 | M2 Domain model and persistence | Verified | Package migration ran on a clean SQLite install in 7 ms and created `umbfyPropertyRules` and `umbfyPropertyRuleTargets` with index and foreign key |
 | M3 Evaluation engine, both sides | Verified | One fixture corpus, 99 shared cases passing in both xUnit and Vitest |
 | M4 Management API | Verified | Every endpoint exercised against the live host: schema, list, create, update, validate, diagnostics, runtime feed; unauthenticated call returns 401 |
@@ -62,7 +63,36 @@ Block Grid of Journey Cards).
 | Block settings | Journey Card is the Journey Section block's settings element type. Its Settings tab renders `title, displayLink`; after ticking Display Link it renders all six, the section's Content tab unaffected |
 | Backoffice console | No errors from this package in any of the runs above |
 
-### Not yet verified
+## Umbraco 17.6.2 at runtime
+
+The host was rebuilt with `-p:UmbracoChannel=17` and booted on its own SQLite database. The
+package's migration plan ran (`Starting package migration for Property Rules`) and created
+`umbfyPropertyRules` with its index, and the whole management API round trip worked:
+element type and property schema read back with the per-type operator lists, rule validated,
+created, listed and served over the runtime feed, diagnostics empty.
+
+| Check on 17.6.2 | Measured |
+| --- | --- |
+| Standard editing, condition false | `title, showDetails, cardList, cardGrid` — `details` hidden |
+| Toggle on | `details` appears, no reload |
+| Toggle off | `details` hidden again |
+| Value preservation | Text typed into `details` is still there after hiding and showing it |
+| Publish, required property empty | `400 CancelledByEvent` |
+| Publish, required property filled | `200` |
+| Publish, condition off | `200` |
+| Nested block (depth 2) | `title, description, displayLink` before, all six after ticking Display Link |
+| Block settings | Same, on the Journey Section block's settings instance |
+| Backoffice console | No errors from this package |
+
+One Umbraco core warning appears on 17 when the toggle is clicked by script — *"Property
+Editor received a Change Event who's target is not the Property Editor Element"* — emitted by
+Umbraco's own property editor base class, not by this package.
+
+The 17 host carries only the link rule, so a Journey Card there shows `description` before the
+toggle. On the 18 host a second fixture rule also governs `description`, which is why the 18
+measurements show it hidden. Same engine, different rule data.
+
+## Not yet verified
 
 - **Two instances of the *same* element type, open at the same time, in the browser.**
   Two modal block editors cannot be open at once, and the attempt to get several Journey
@@ -76,8 +106,6 @@ Block Grid of Journey Cards).
   isolation itself is covered by `owner-runtime.test.ts` ("keeps two instances of the same
   element type independent") against the real guard managers, and follows from Umbraco
   instantiating one `workspaceContext` per block workspace. Recorded rather than claimed.
-- **Umbraco 17 at runtime.** The package and the host build on 17.6.2; no 17 host has been
-  booted with it. Until that is done, 17 is not claimed as verified.
 - **Performance.** No benchmark has been run, so no figure is quoted anywhere.
 
 ## Defects found by running it
