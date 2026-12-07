@@ -6,13 +6,25 @@ namespace UMBFY.Umbraco.ContentStudio.PagePlanning;
 
 /// <summary>
 /// Deterministic validation of AI (or manually edited) page plans against scoped Component Intelligence.
-/// Unknown / invalid configurations are never silently accepted.
+/// Validates the entire plan graph. Unknown / invalid configurations are never silently accepted.
+/// Mandatory unresolved requirements are always derived server-side.
 /// </summary>
 public static class PagePlanValidator
 {
+    public const int MaxDepth = 8;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
+    };
+
+    private static readonly HashSet<string> AllowedActions = new(StringComparer.Ordinal)
+    {
+        PagePlanSectionActions.ProposeNew,
+        PagePlanSectionActions.Preserve,
+        PagePlanSectionActions.Improve,
+        PagePlanSectionActions.Reorder,
+        PagePlanSectionActions.RecommendRemoval,
     };
 
     public static PagePlanValidationResult ValidateProviderOutput(
@@ -40,7 +52,12 @@ public static class PagePlanValidator
         if (raw is null)
             return Reject(["Provider page-plan JSON was empty."], retryable: true);
 
-        return ValidateDocument(MapRaw(raw, request, scoped, lifecycleState), request, scoped);
+        var mapErrors = new List<string>();
+        PagePlanDocument mapped = MapRaw(raw, request, scoped, lifecycleState, mapErrors);
+        if (mapErrors.Count > 0)
+            return Reject(mapErrors, retryable: true);
+
+        return ValidateDocument(mapped, request, scoped);
     }
 
     public static PagePlanValidationResult ValidateDocument(
@@ -54,7 +71,7 @@ public static class PagePlanValidator
 
         var errors = new List<string>();
         var warnings = new List<string>();
-        var unresolved = new List<string>(plan.UnresolvedRequirements ?? []);
+        var unresolved = new List<string>();
 
         if (!string.Equals(plan.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal))
             errors.Add("Page plan schema fingerprint does not match the current scoped catalogue.");
@@ -73,32 +90,58 @@ public static class PagePlanValidator
         if (plan.Sections.Count > PagePlanJsonSchemaBuilder.MaxSections)
             errors.Add($"Page plan exceeds maximum section count ({PagePlanJsonSchemaBuilder.MaxSections}).");
 
-        var tempIds = new HashSet<string>(StringComparer.Ordinal);
+        // Improve-existing actions are not supported until authored block discovery ships.
+        if (string.Equals(request.IntentKind, PagePlanIntentKinds.ImproveExisting, StringComparison.Ordinal)
+            && !PagePlanImproveExistingPolicy.Enabled)
+        {
+            errors.Add(PagePlanImproveExistingPolicy.Message);
+        }
+
+        var byId = new Dictionary<string, PagePlanSection>(StringComparer.Ordinal);
         var validatedSections = new List<PagePlanSection>();
         bool executable = true;
 
-        foreach (PagePlanSection section in plan.Sections.OrderBy(s => s.SortOrder))
+        foreach (PagePlanSection section in plan.Sections.OrderBy(s => s.SortOrder).ThenBy(s => s.ClientTempId, StringComparer.Ordinal))
         {
-            if (string.IsNullOrWhiteSpace(section.ClientTempId) || !tempIds.Add(section.ClientTempId))
+            if (string.IsNullOrWhiteSpace(section.ClientTempId))
             {
-                errors.Add("Section clientTempId is missing or duplicated.");
+                errors.Add("Section clientTempId is missing.");
                 executable = false;
                 continue;
             }
 
+            if (!byId.TryAdd(section.ClientTempId, section))
+            {
+                errors.Add($"Section clientTempId '{section.ClientTempId}' is duplicated.");
+                executable = false;
+                continue;
+            }
+
+            if (!AllowedActions.Contains(section.Action))
+            {
+                errors.Add($"Section '{section.ClientTempId}' has an unsupported action '{section.Action}'.");
+                executable = false;
+            }
+            else if (!string.Equals(section.Action, PagePlanSectionActions.ProposeNew, StringComparison.Ordinal)
+                     && !PagePlanImproveExistingPolicy.Enabled)
+            {
+                errors.Add(
+                    $"Section '{section.ClientTempId}' action '{section.Action}' requires improve-existing discovery which is deferred.");
+                executable = false;
+            }
+
             ComponentIntelligenceEntry? component = scoped.AllowedComponents
                 .FirstOrDefault(c => c.Key == section.ContentElementTypeKey);
-            if (component is null)
+            if (component is null || section.ContentElementTypeKey == Guid.Empty)
             {
                 errors.Add($"Section '{section.ClientTempId}' references a component that is not allowed in scope.");
                 executable = false;
                 continue;
             }
 
-            DocumentCompositionProperty? composition = ResolveComposition(section, request, scoped);
+            DocumentCompositionProperty? composition = ResolveComposition(section, request, scoped, errors);
             if (composition is null)
             {
-                errors.Add($"Section '{section.ClientTempId}' has an invalid property/Data Type combination.");
                 executable = false;
                 continue;
             }
@@ -120,40 +163,45 @@ public static class PagePlanValidator
                 executable = false;
             }
 
-            if (string.Equals(section.PlacementKind, "root", StringComparison.Ordinal))
+            string placement = string.IsNullOrWhiteSpace(section.PlacementKind) ? "root" : section.PlacementKind.Trim();
+            if (string.Equals(placement, "root", StringComparison.Ordinal))
             {
+                if (section.ParentClientTempId is not null)
+                {
+                    errors.Add($"Section '{section.ClientTempId}' root placement must not declare a parent.");
+                    executable = false;
+                }
+
+                if (section.AreaKey is Guid areaOnRoot && areaOnRoot != Guid.Empty)
+                {
+                    errors.Add($"Section '{section.ClientTempId}' root placement must not declare an areaKey.");
+                    executable = false;
+                }
+
                 if (registration.AllowAtRoot == false)
                 {
                     errors.Add($"Section '{section.ClientTempId}' is not allowed at root for this registration.");
                     executable = false;
                 }
             }
-            else if (string.Equals(section.PlacementKind, "area", StringComparison.Ordinal))
+            else if (string.Equals(placement, "area", StringComparison.Ordinal))
             {
+                if (registration.AllowInAreas == false)
+                {
+                    errors.Add($"Section '{section.ClientTempId}' violates native AllowInAreas semantics.");
+                    executable = false;
+                }
+
                 if (section.AreaKey is null || section.AreaKey == Guid.Empty)
                 {
                     errors.Add($"Section '{section.ClientTempId}' area placement requires an areaKey.");
                     executable = false;
                 }
-                else
+
+                if (string.IsNullOrWhiteSpace(section.ParentClientTempId))
                 {
-                    BlockAreaCapability? area = FindArea(editor, section.AreaKey.Value);
-                    if (area is null)
-                    {
-                        errors.Add($"Section '{section.ClientTempId}' references an unknown area key.");
-                        executable = false;
-                    }
-                    else if (string.Equals(area.AllowanceKind, AreaAllowanceKind.Unknown, StringComparison.OrdinalIgnoreCase))
-                    {
-                        errors.Add($"Section '{section.ClientTempId}' targets an area with unknown allowance constraints.");
-                        executable = false;
-                    }
-                    else if (string.Equals(area.AllowanceKind, AreaAllowanceKind.Restricted, StringComparison.OrdinalIgnoreCase)
-                             && !area.AllowedElementTypeKeys.Contains(section.ContentElementTypeKey))
-                    {
-                        errors.Add($"Section '{section.ClientTempId}' is not in the restricted area allowance.");
-                        executable = false;
-                    }
+                    errors.Add($"Section '{section.ClientTempId}' area placement requires a parentClientTempId.");
+                    executable = false;
                 }
             }
             else
@@ -164,15 +212,15 @@ public static class PagePlanValidator
 
             if (section.ColumnSpan is int span and > 0)
             {
-                if (registration.ColumnSpanOptions.Count > 0
-                    && !registration.ColumnSpanOptions.Contains(span))
-                {
-                    errors.Add($"Section '{section.ClientTempId}' columnSpan {span} is not in the discrete options.");
-                    executable = false;
-                }
-                else if (registration.ColumnSpanOptions.Count == 0 && registration.ColumnSpanOptionsUnknown)
+                if (registration.ColumnSpanOptionsUnknown)
                 {
                     errors.Add($"Section '{section.ClientTempId}' cannot assert a columnSpan against unknown options.");
+                    executable = false;
+                }
+                else if (registration.ColumnSpanOptions.Count > 0
+                         && !registration.ColumnSpanOptions.Contains(span))
+                {
+                    errors.Add($"Section '{section.ClientTempId}' columnSpan {span} is not in the discrete options.");
                     executable = false;
                 }
             }
@@ -192,12 +240,38 @@ public static class PagePlanValidator
                 }
             }
 
-            if (registration.SettingsElementTypeKey is Guid requiredSettings
-                && requiredSettings != Guid.Empty
-                && section.SettingsElementTypeKey != requiredSettings)
+            Guid? requiredSettings = registration.SettingsElementTypeKey;
+            if (requiredSettings is Guid rs && rs != Guid.Empty)
             {
-                errors.Add($"Section '{section.ClientTempId}' settings element identity does not match the registration.");
+                if (section.SettingsElementTypeKey != rs)
+                {
+                    errors.Add($"Section '{section.ClientTempId}' settings element identity does not match the registration.");
+                    executable = false;
+                }
+            }
+            else if (section.SettingsElementTypeKey is Guid unexpected && unexpected != Guid.Empty)
+            {
+                errors.Add($"Section '{section.ClientTempId}' declares unexpected settings element identity.");
                 executable = false;
+            }
+
+            // Server-derived mandatory / readiness requirements. Ignore AI claims that they are resolved.
+            foreach (string action in component.Readiness.RequiredEditorActions)
+            {
+                if (!string.IsNullOrWhiteSpace(action))
+                    unresolved.Add($"Section '{component.Name}': {action.Trim()}");
+            }
+
+            foreach (ComponentPropertyIntelligence property in component.Properties.Where(p => p.Mandatory))
+            {
+                unresolved.Add(
+                    $"Section '{component.Name}' requires mandatory property '{property.Alias}' ({property.GenerationClass}).");
+            }
+
+            if (requiredSettings is Guid settingsKey && settingsKey != Guid.Empty)
+            {
+                unresolved.Add(
+                    $"Section '{component.Name}' requires settings element {settingsKey:D} content before composition.");
             }
 
             if (component.Readiness.BlocksAutomaticComposition
@@ -208,25 +282,39 @@ public static class PagePlanValidator
                 unresolved.Add($"Section '{component.Name}' blocks automatic composition until requirements are resolved.");
             }
 
-            if (section.UnresolvedRequirements.Count > 0)
-                unresolved.AddRange(section.UnresolvedRequirements);
-
             validatedSections.Add(section with
             {
                 ContentElementTypeName = component.Name,
                 ContentElementTypeAlias = component.Alias,
                 TargetPropertyTypeKey = composition.PropertyTypeKey,
                 TargetDataTypeKey = composition.DataTypeKey,
+                PlacementKind = placement,
+                // Strip provider-asserted unresolved lists; server owns them.
+                UnresolvedRequirements = [],
+                RequiredSettings = requiredSettings is Guid sk && sk != Guid.Empty
+                    ? [sk.ToString("D")]
+                    : [],
+                RequiredReferences = component.Properties
+                    .Where(p => p.Mandatory
+                                && p.GenerationClass == PropertyGenerationClass.ReferenceSelectionRequired)
+                    .Select(p => p.Alias)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray(),
             });
         }
 
-        if (editorMinMaxViolated(scoped, validatedSections, out string? minMaxError))
-        {
-            errors.Add(minMaxError!);
-            executable = false;
-        }
+        ValidateGraph(validatedSections, scoped, errors, ref executable);
+        ValidateEditorAndAreaLimits(validatedSections, scoped, errors, ref executable);
+
+        unresolved = unresolved
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
 
         bool requiresInput = unresolved.Count > 0;
+        if (requiresInput)
+            executable = false;
+
         string lifecycle = errors.Count > 0
             ? PagePlanLifecycleStates.Invalid
             : requiresInput
@@ -258,15 +346,14 @@ public static class PagePlanValidator
             ExecutableComposition = executable && !requiresInput && errors.Count == 0,
             Sections = validatedSections,
             ValidationWarnings = warnings.Distinct(StringComparer.Ordinal).ToArray(),
-            UnresolvedRequirements = unresolved.Distinct(StringComparer.Ordinal).ToArray(),
+            UnresolvedRequirements = unresolved,
         };
 
-        // Content/placement errors are correctable via bounded AI retries.
-        // Fingerprint / empty-catalogue structural failures are not AI-correctable.
         bool retryable = errors.Count > 0
             && errors.All(e =>
                 !e.Contains("fingerprint", StringComparison.OrdinalIgnoreCase)
-                && !e.Contains("no Block Grid/List composition", StringComparison.OrdinalIgnoreCase));
+                && !e.Contains("no Block Grid/List composition", StringComparison.OrdinalIgnoreCase)
+                && !e.Contains("deferred", StringComparison.OrdinalIgnoreCase));
 
         return new PagePlanValidationResult
         {
@@ -278,95 +365,306 @@ public static class PagePlanValidator
         };
     }
 
-    private static DocumentCompositionProperty? ResolveComposition(
-        PagePlanSection section,
-        PagePlanSubmitRequest request,
-        ScopedComponentIntelligenceCatalogue scoped)
-    {
-        IEnumerable<DocumentCompositionProperty> candidates = scoped.CompositionProperties;
-        if (request.TargetPropertyTypeKey is Guid prop && prop != Guid.Empty)
-            candidates = candidates.Where(c => c.PropertyTypeKey == prop);
-        else if (section.TargetPropertyTypeKey is Guid sectionProp && sectionProp != Guid.Empty)
-            candidates = candidates.Where(c => c.PropertyTypeKey == sectionProp);
-
-        if (section.TargetDataTypeKey is Guid dt && dt != Guid.Empty)
-            candidates = candidates.Where(c => c.DataTypeKey == dt);
-
-        return candidates.FirstOrDefault(c => c.AllowedBlockContentTypeKeys.Contains(section.ContentElementTypeKey))
-            ?? candidates.FirstOrDefault();
-    }
-
-    private static BlockAreaCapability? FindArea(BlockEditorIntelligence editor, Guid areaKey)
-    {
-        foreach (BlockTypeIntelligence block in editor.Blocks)
-        {
-            BlockAreaCapability? area = block.Areas.FirstOrDefault(a => a.Key == areaKey);
-            if (area is not null)
-                return area;
-        }
-
-        return null;
-    }
-
-    private static bool editorMinMaxViolated(
-        ScopedComponentIntelligenceCatalogue scoped,
+    private static void ValidateGraph(
         IReadOnlyList<PagePlanSection> sections,
-        out string? error)
+        ScopedComponentIntelligenceCatalogue scoped,
+        List<string> errors,
+        ref bool executable)
     {
-        error = null;
-        foreach (IGrouping<Guid?, PagePlanSection> group in sections.GroupBy(s => s.TargetDataTypeKey))
+        var byId = sections.ToDictionary(s => s.ClientTempId, StringComparer.Ordinal);
+
+        foreach (PagePlanSection section in sections)
+        {
+            if (!string.Equals(section.PlacementKind, "area", StringComparison.Ordinal))
+                continue;
+
+            if (string.IsNullOrWhiteSpace(section.ParentClientTempId)
+                || !byId.TryGetValue(section.ParentClientTempId, out PagePlanSection? parent))
+            {
+                errors.Add($"Section '{section.ClientTempId}' parentClientTempId does not reference an existing section.");
+                executable = false;
+                continue;
+            }
+
+            if (DetectCycle(section.ClientTempId, byId, out string cyclePath))
+            {
+                errors.Add($"Section '{section.ClientTempId}' participates in a circular parent relationship ({cyclePath}).");
+                executable = false;
+                continue;
+            }
+
+            int depth = MeasureDepth(section.ClientTempId, byId);
+            if (depth > MaxDepth)
+            {
+                errors.Add($"Section '{section.ClientTempId}' exceeds maximum nesting depth ({MaxDepth}).");
+                executable = false;
+            }
+
+            if (section.AreaKey is not Guid areaKey || areaKey == Guid.Empty)
+                continue;
+
+            DocumentCompositionProperty? parentComposition = scoped.CompositionProperties
+                .FirstOrDefault(c => c.PropertyTypeKey == parent.TargetPropertyTypeKey);
+            BlockEditorIntelligence? parentEditor = scoped.BlockEditors
+                .FirstOrDefault(e => e.DataTypeKey == (parent.TargetDataTypeKey ?? parentComposition?.DataTypeKey));
+            BlockTypeIntelligence? parentRegistration = parentEditor?.Blocks
+                .FirstOrDefault(b => b.ContentElementTypeKey == parent.ContentElementTypeKey);
+            BlockAreaCapability? area = parentRegistration?.Areas.FirstOrDefault(a => a.Key == areaKey);
+            if (area is null)
+            {
+                errors.Add(
+                    $"Section '{section.ClientTempId}' areaKey is not owned by parent '{parent.ClientTempId}'.");
+                executable = false;
+                continue;
+            }
+
+            if (string.Equals(area.AllowanceKind, AreaAllowanceKind.Unknown, StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(area.AllowanceKind))
+            {
+                errors.Add($"Section '{section.ClientTempId}' targets an area with unknown allowance constraints.");
+                executable = false;
+            }
+            else if (string.Equals(area.AllowanceKind, AreaAllowanceKind.Restricted, StringComparison.OrdinalIgnoreCase)
+                     && !area.AllowedElementTypeKeys.Contains(section.ContentElementTypeKey))
+            {
+                errors.Add($"Section '{section.ClientTempId}' is not in the restricted area allowance.");
+                executable = false;
+            }
+
+            BlockAreaElementAllowance? elementAllowance = area.ElementAllowances
+                .FirstOrDefault(a => a.ElementTypeKey == section.ContentElementTypeKey);
+            if (elementAllowance is not null)
+            {
+                int siblings = sections.Count(s =>
+                    string.Equals(s.ParentClientTempId, section.ParentClientTempId, StringComparison.Ordinal)
+                    && s.AreaKey == areaKey
+                    && s.ContentElementTypeKey == section.ContentElementTypeKey);
+                if (elementAllowance.MaxAllowed is int maxAllowed && siblings > maxAllowed)
+                {
+                    errors.Add(
+                        $"Area '{area.Alias}' exceeds per-element allowance max ({maxAllowed}) for '{section.ContentElementTypeAlias}'.");
+                    executable = false;
+                }
+            }
+        }
+    }
+
+    private static void ValidateEditorAndAreaLimits(
+        IReadOnlyList<PagePlanSection> sections,
+        ScopedComponentIntelligenceCatalogue scoped,
+        List<string> errors,
+        ref bool executable)
+    {
+        foreach (IGrouping<Guid?, PagePlanSection> group in sections
+                     .Where(s => string.Equals(s.PlacementKind, "root", StringComparison.Ordinal))
+                     .GroupBy(s => s.TargetDataTypeKey))
         {
             if (group.Key is not Guid dataTypeKey)
                 continue;
+
             BlockEditorIntelligence? editor = scoped.BlockEditors.FirstOrDefault(e => e.DataTypeKey == dataTypeKey);
             if (editor is null)
                 continue;
+
             int count = group.Count();
             if (editor.MinBlocks is int min && count < min)
             {
-                error = $"Plan has {count} block(s) for Data Type {dataTypeKey:D}; minimum is {min}.";
-                return true;
+                errors.Add($"Plan has {count} root block(s) for Data Type {dataTypeKey:D}; minimum is {min}.");
+                executable = false;
             }
 
             if (editor.MaxBlocks is int max && count > max)
             {
-                error = $"Plan has {count} block(s) for Data Type {dataTypeKey:D}; maximum is {max}.";
-                return true;
+                errors.Add($"Plan has {count} root block(s) for Data Type {dataTypeKey:D}; maximum is {max}.");
+                executable = false;
+            }
+
+            if (editor.UseSingleBlockMode == true && count > 1)
+            {
+                errors.Add($"Block List single-block mode allows only one root block for Data Type {dataTypeKey:D}.");
+                executable = false;
             }
         }
 
+        // Area min/max across the plan graph.
+        var areaGroups = sections
+            .Where(s => string.Equals(s.PlacementKind, "area", StringComparison.Ordinal)
+                        && s.AreaKey is not null
+                        && !string.IsNullOrWhiteSpace(s.ParentClientTempId))
+            .GroupBy(s => (s.ParentClientTempId!, s.AreaKey!.Value));
+
+        var byId = sections.ToDictionary(s => s.ClientTempId, StringComparer.Ordinal);
+        foreach (var group in areaGroups)
+        {
+            if (!byId.TryGetValue(group.Key.Item1, out PagePlanSection? parent))
+                continue;
+
+            BlockEditorIntelligence? editor = scoped.BlockEditors
+                .FirstOrDefault(e => e.DataTypeKey == parent.TargetDataTypeKey);
+            BlockAreaCapability? area = editor?.Blocks
+                .FirstOrDefault(b => b.ContentElementTypeKey == parent.ContentElementTypeKey)
+                ?.Areas.FirstOrDefault(a => a.Key == group.Key.Item2);
+            if (area is null)
+                continue;
+
+            int count = group.Count();
+            if (area.Min is int amin && count < amin)
+            {
+                errors.Add($"Area '{area.Alias}' has {count} child block(s); minimum is {amin}.");
+                executable = false;
+            }
+
+            if (area.Max is int amax && count > amax)
+            {
+                errors.Add($"Area '{area.Alias}' has {count} child block(s); maximum is {amax}.");
+                executable = false;
+            }
+        }
+    }
+
+    private static bool DetectCycle(
+        string startId,
+        IReadOnlyDictionary<string, PagePlanSection> byId,
+        out string path)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var chain = new List<string>();
+        string? current = startId;
+        while (!string.IsNullOrWhiteSpace(current))
+        {
+            if (!seen.Add(current))
+            {
+                path = string.Join(" -> ", chain.Append(current));
+                return true;
+            }
+
+            chain.Add(current);
+            if (!byId.TryGetValue(current, out PagePlanSection? section)
+                || string.IsNullOrWhiteSpace(section.ParentClientTempId))
+            {
+                break;
+            }
+
+            current = section.ParentClientTempId;
+        }
+
+        path = string.Empty;
         return false;
+    }
+
+    private static int MeasureDepth(string startId, IReadOnlyDictionary<string, PagePlanSection> byId)
+    {
+        int depth = 0;
+        string? current = startId;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (!string.IsNullOrWhiteSpace(current) && seen.Add(current))
+        {
+            if (!byId.TryGetValue(current, out PagePlanSection? section)
+                || string.IsNullOrWhiteSpace(section.ParentClientTempId))
+            {
+                break;
+            }
+
+            depth++;
+            current = section.ParentClientTempId;
+        }
+
+        return depth;
+    }
+
+    private static DocumentCompositionProperty? ResolveComposition(
+        PagePlanSection section,
+        PagePlanSubmitRequest request,
+        ScopedComponentIntelligenceCatalogue scoped,
+        List<string> errors)
+    {
+        IEnumerable<DocumentCompositionProperty> candidates = scoped.CompositionProperties;
+
+        if (request.TargetPropertyTypeKey is Guid requestProp && requestProp != Guid.Empty)
+            candidates = candidates.Where(c => c.PropertyTypeKey == requestProp);
+
+        if (section.TargetPropertyTypeKey is Guid sectionProp && sectionProp != Guid.Empty)
+        {
+            candidates = candidates.Where(c => c.PropertyTypeKey == sectionProp);
+            if (!candidates.Any())
+            {
+                errors.Add(
+                    $"Section '{section.ClientTempId}' targetPropertyTypeKey does not match an authorized composition property.");
+                return null;
+            }
+        }
+
+        if (section.TargetDataTypeKey is Guid dt && dt != Guid.Empty)
+        {
+            candidates = candidates.Where(c => c.DataTypeKey == dt);
+            if (!candidates.Any())
+            {
+                errors.Add(
+                    $"Section '{section.ClientTempId}' targetDataTypeKey does not match the selected composition property.");
+                return null;
+            }
+        }
+
+        DocumentCompositionProperty[] matches = candidates
+            .Where(c => c.AllowedBlockContentTypeKeys.Contains(section.ContentElementTypeKey))
+            .ToArray();
+
+        if (matches.Length == 0)
+        {
+            errors.Add(
+                $"Section '{section.ClientTempId}' has an invalid property/Data Type combination for the component.");
+            return null;
+        }
+
+        // Multiple properties may share one Data Type — require an explicit property identity when ambiguous.
+        if (matches.Length > 1
+            && section.TargetPropertyTypeKey is null
+            && request.TargetPropertyTypeKey is null)
+        {
+            errors.Add(
+                $"Section '{section.ClientTempId}' is ambiguous across multiple composition properties sharing a Data Type; specify targetPropertyTypeKey.");
+            return null;
+        }
+
+        return matches[0];
     }
 
     private static PagePlanDocument MapRaw(
         ProviderPagePlanDto raw,
         PagePlanSubmitRequest request,
         ScopedComponentIntelligenceCatalogue scoped,
-        string lifecycleState)
+        string lifecycleState,
+        List<string> mapErrors)
     {
         var sections = new List<PagePlanSection>();
         int order = 0;
         foreach (ProviderSectionDto s in raw.Sections ?? [])
         {
+            GuidParseResult contentKey = ParseGuidRequired(s.ContentElementTypeKey, "contentElementTypeKey", mapErrors, s.ClientTempId);
+            GuidParseResult propertyKey = ParseGuidOptional(s.TargetPropertyTypeKey, "targetPropertyTypeKey", mapErrors, s.ClientTempId);
+            GuidParseResult dataTypeKey = ParseGuidOptional(s.TargetDataTypeKey, "targetDataTypeKey", mapErrors, s.ClientTempId);
+            GuidParseResult areaKey = ParseGuidOptional(s.AreaKey, "areaKey", mapErrors, s.ClientTempId);
+            GuidParseResult settingsKey = ParseGuidOptional(s.SettingsElementTypeKey, "settingsElementTypeKey", mapErrors, s.ClientTempId);
+
             sections.Add(new PagePlanSection
             {
                 ClientTempId = s.ClientTempId?.Trim() ?? string.Empty,
                 SortOrder = s.SortOrder >= 0 ? s.SortOrder : order,
                 Purpose = s.Purpose?.Trim() ?? string.Empty,
-                ContentElementTypeKey = ParseGuid(s.ContentElementTypeKey) ?? Guid.Empty,
-                TargetPropertyTypeKey = ParseGuid(s.TargetPropertyTypeKey),
-                TargetDataTypeKey = ParseGuid(s.TargetDataTypeKey),
+                ContentElementTypeKey = contentKey.Value ?? Guid.Empty,
+                TargetPropertyTypeKey = propertyKey.Value,
+                TargetDataTypeKey = dataTypeKey.Value,
                 PlacementKind = string.IsNullOrWhiteSpace(s.PlacementKind) ? "root" : s.PlacementKind.Trim(),
-                AreaKey = ParseGuid(s.AreaKey),
+                AreaKey = areaKey.Value,
                 ParentClientTempId = string.IsNullOrWhiteSpace(s.ParentClientTempId) ? null : s.ParentClientTempId.Trim(),
                 ColumnSpan = s.ColumnSpan is > 0 ? s.ColumnSpan : null,
                 RowSpan = s.RowSpan is > 0 ? s.RowSpan : null,
-                SettingsElementTypeKey = ParseGuid(s.SettingsElementTypeKey),
+                SettingsElementTypeKey = settingsKey.Value,
                 Action = string.IsNullOrWhiteSpace(s.Action) ? PagePlanSectionActions.ProposeNew : s.Action.Trim(),
                 SelectionRationale = s.SelectionRationale?.Trim() ?? string.Empty,
                 RequiredSettings = s.RequiredSettings ?? [],
                 RequiredReferences = s.RequiredReferences ?? [],
-                UnresolvedRequirements = s.UnresolvedRequirements ?? [],
+                UnresolvedRequirements = [],
             });
             order++;
         }
@@ -390,15 +688,43 @@ public static class PagePlanValidator
             ExecutableComposition = false,
             Sections = sections,
             ValidationWarnings = [],
-            UnresolvedRequirements = raw.UnresolvedRequirements ?? [],
+            UnresolvedRequirements = [],
         };
     }
 
-    private static Guid? ParseGuid(string? value)
+    private readonly record struct GuidParseResult(Guid? Value, bool Malformed);
+
+    private static GuidParseResult ParseGuidRequired(
+        string? value,
+        string field,
+        List<string> errors,
+        string? clientTempId)
+    {
+        GuidParseResult parsed = ParseGuidOptional(value, field, errors, clientTempId);
+        if (parsed.Value is null && !parsed.Malformed)
+        {
+            errors.Add($"Section '{clientTempId}' {field} is required.");
+        }
+
+        return parsed;
+    }
+
+    private static GuidParseResult ParseGuidOptional(
+        string? value,
+        string field,
+        List<string> errors,
+        string? clientTempId)
     {
         if (string.IsNullOrWhiteSpace(value))
-            return null;
-        return Guid.TryParse(value.Trim(), out Guid g) && g != Guid.Empty ? g : null;
+            return new GuidParseResult(null, false);
+
+        if (!Guid.TryParse(value.Trim(), out Guid g) || g == Guid.Empty)
+        {
+            errors.Add($"Section '{clientTempId}' {field} is a malformed identifier.");
+            return new GuidParseResult(null, true);
+        }
+
+        return new GuidParseResult(g, false);
     }
 
     private static PagePlanValidationResult Reject(IReadOnlyList<string> errors, bool retryable) =>

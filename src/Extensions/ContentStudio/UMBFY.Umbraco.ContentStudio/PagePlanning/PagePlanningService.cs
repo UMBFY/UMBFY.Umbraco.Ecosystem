@@ -3,7 +3,10 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
+using UMBFY.Umbraco.ContentStudio.Health.Semantics;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
@@ -22,6 +25,8 @@ public sealed class PagePlanningService : IPagePlanningService
     private readonly IProposalStore _proposals;
     private readonly IAiConnectionStore _connections;
     private readonly IContentStudioAccessService _access;
+    private readonly IContextIntelligenceAssembler _contextIntelligence;
+    private readonly BusinessDiscoveryAuthorizationGuard _authorization;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
 
     public PagePlanningService(
@@ -31,6 +36,8 @@ public sealed class PagePlanningService : IPagePlanningService
         IProposalStore proposals,
         IAiConnectionStore connections,
         IContentStudioAccessService access,
+        IContextIntelligenceAssembler contextIntelligence,
+        BusinessDiscoveryAuthorizationGuard authorization,
         IOptionsMonitor<ContentStudioAiJobsOptions> options)
     {
         _components = components ?? throw new ArgumentNullException(nameof(components));
@@ -39,7 +46,41 @@ public sealed class PagePlanningService : IPagePlanningService
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _access = access ?? throw new ArgumentNullException(nameof(access));
+        _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
+        _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+    }
+
+    public PagePlanCapabilitiesView GetCapabilities() =>
+        new()
+        {
+            ImproveExistingEnabled = PagePlanImproveExistingPolicy.Enabled,
+            ImproveExistingStatus = PagePlanImproveExistingPolicy.Status,
+            ImproveExistingMessage = PagePlanImproveExistingPolicy.Message,
+        };
+
+    public async Task<GenerationJobEstimate> EstimateAsync(
+        PagePlanEstimateRequest request,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(user);
+        EnsureJobsEnabled();
+
+        PagePlanSubmitRequest submit = ToSubmit(request);
+        await AuthorizePlanningAsync(submit, user, cancellationToken).ConfigureAwait(false);
+        ScopedComponentIntelligenceCatalogue scoped = await LoadScopedAsync(submit, user, cancellationToken)
+            .ConfigureAwait(false);
+        int estimated = EstimateUsage(submit, scoped);
+        string bound = BindConfirmation(user.Key, submit, estimated);
+        return new GenerationJobEstimate
+        {
+            EstimatedUsage = estimated,
+            RequiresConfirmation = estimated >= 2_000,
+            ConfirmationBound = bound,
+            ExpiresUtc = DateTime.UtcNow.AddMinutes(15),
+        };
     }
 
     public async Task<GenerationJobView> StartAsync(
@@ -61,60 +102,33 @@ public sealed class PagePlanningService : IPagePlanningService
             throw new PagePlanningValidationException("Provide a page brief or objective.");
 
         string intent = NormalizeIntent(request.IntentKind);
-        if (intent == PagePlanIntentKinds.NewPage && request.ParentDocumentKey is null)
+        if (intent == PagePlanIntentKinds.ImproveExisting)
+        {
+            if (!PagePlanImproveExistingPolicy.Enabled)
+                throw new PagePlanningValidationException(PagePlanImproveExistingPolicy.Message);
+            if (request.ExistingDocumentKey is null || request.ExistingDocumentKey == Guid.Empty)
+                throw new PagePlanningValidationException("Improve-existing plans require an existing document.");
+        }
+
+        if (intent == PagePlanIntentKinds.NewPage
+            && (request.ParentDocumentKey is null || request.ParentDocumentKey == Guid.Empty))
+        {
             throw new PagePlanningValidationException("New page plans require an authorized parent document.");
-        if (intent == PagePlanIntentKinds.ImproveExisting && request.ExistingDocumentKey is null)
-            throw new PagePlanningValidationException("Improve-existing plans require an existing document.");
-
-        if (!await _access.CanBrowseAsync(user, request.SiteRootKey, cancellationToken).ConfigureAwait(false))
-            throw new PagePlanningForbiddenException("You do not have Browse access to the selected website.");
-
-        Guid authorityKey = intent == PagePlanIntentKinds.ImproveExisting
-            ? request.ExistingDocumentKey!.Value
-            : request.ParentDocumentKey!.Value;
-        if (!await _access.CanBrowseAsync(user, authorityKey, cancellationToken).ConfigureAwait(false))
-            throw new PagePlanningForbiddenException("You do not have Browse access to the authorized parent or document.");
-        if (!await _access.CanUpdateAsync(user, authorityKey, cancellationToken).ConfigureAwait(false))
-            throw new PagePlanningForbiddenException("You do not have Update access required to plan content changes.");
-
-        if (request.ReferenceDocumentKey is Guid reference && reference != Guid.Empty
-            && !await _access.CanBrowseAsync(user, reference, cancellationToken).ConfigureAwait(false))
-        {
-            throw new PagePlanningForbiddenException("You do not have Browse access to the reference page.");
         }
 
-        ScopedComponentIntelligenceCatalogue scoped;
-        try
-        {
-            scoped = await _components.GetScopedCatalogueAsync(
-                    user,
-                    new ScopedComponentIntelligenceRequest
-                    {
-                        SiteRootKey = request.SiteRootKey,
-                        Culture = request.Culture?.Trim() ?? string.Empty,
-                        ParentDocumentKey = request.ParentDocumentKey,
-                        TargetDocumentTypeKey = request.TargetDocumentTypeKey,
-                        TargetPropertyTypeKey = request.TargetPropertyTypeKey,
-                    },
-                    cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (ComponentIntelligenceForbiddenException ex)
-        {
-            throw new PagePlanningForbiddenException(ex.Message);
-        }
-        catch (ComponentIntelligenceValidationException ex)
-        {
-            throw new PagePlanningValidationException(ex.Message);
-        }
+        request.IntentKind = intent;
+        await AuthorizePlanningAsync(request, user, cancellationToken).ConfigureAwait(false);
 
+        ScopedComponentIntelligenceCatalogue scoped = await LoadScopedAsync(request, user, cancellationToken)
+            .ConfigureAwait(false);
         if (scoped.AllowedComponents.Count == 0 || scoped.CompositionProperties.Count == 0)
             throw new PagePlanningValidationException("No allowed components are available for the selected scope.");
 
         if (!string.IsNullOrWhiteSpace(request.SchemaFingerprint)
             && !string.Equals(request.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal))
         {
-            throw new PagePlanningValidationException("Schema fingerprint changed. Refresh Component Intelligence and try again.");
+            throw new PagePlanningValidationException(
+                "Schema fingerprint changed. Refresh Component Intelligence and try again.");
         }
 
         AiConnectionDto connection = await _connections
@@ -122,11 +136,35 @@ public sealed class PagePlanningService : IPagePlanningService
                 .ConfigureAwait(false)
             ?? throw new PagePlanningValidationException("AI connection was not found.");
 
-        request.IntentKind = intent;
         request.SchemaFingerprint = scoped.SchemaFingerprint;
         request.Culture = string.IsNullOrWhiteSpace(request.Culture) ? scoped.Culture : request.Culture.Trim();
-        request.ProviderId = string.IsNullOrWhiteSpace(request.ProviderId) ? connection.ProviderId : request.ProviderId.Trim();
-        request.ModelId = string.IsNullOrWhiteSpace(request.ModelId) ? connection.ModelId : request.ModelId.Trim();
+        request.ProviderId = string.IsNullOrWhiteSpace(request.ProviderId)
+            ? connection.ProviderId
+            : request.ProviderId.Trim();
+        request.ModelId = string.IsNullOrWhiteSpace(request.ModelId)
+            ? connection.ModelId
+            : request.ModelId.Trim();
+
+        (string catalogueJson, string catalogueFingerprint) = PagePlanPlanningCatalogue.Build(scoped, request);
+        _ = catalogueJson;
+
+        ContextIntelligenceJobContext? business = null;
+        if (request.IncludeBusinessContext)
+        {
+            business = await FreezeBusinessContextAsync(request, scoped, user, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        int estimated = EstimateUsage(request, scoped);
+        if (estimated >= 2_000)
+        {
+            string expected = BindConfirmation(user.Key, request, estimated);
+            if (!string.Equals(request.ConfirmationBound, expected, StringComparison.Ordinal))
+            {
+                throw new PagePlanningValidationException(
+                    "A confirmation bound to this estimate is required before enqueueing large page-plan jobs.");
+            }
+        }
 
         string idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
             ? DeriveIdempotencyKey(user.Key, request)
@@ -134,14 +172,29 @@ public sealed class PagePlanningService : IPagePlanningService
         if (idempotencyKey.Length > 128)
             throw new PagePlanningValidationException("Idempotency key must be 128 characters or fewer.");
 
-        GenerationJobDto? existing = await _jobs.FindByIdempotencyKeyAsync(idempotencyKey, cancellationToken).ConfigureAwait(false);
+        GenerationJobDto? existing = await _jobs.FindByIdempotencyKeyAsync(idempotencyKey, cancellationToken)
+            .ConfigureAwait(false);
         if (existing is not null)
         {
+            await AuthorizeIdempotentReplayAsync(existing, request, user, cancellationToken).ConfigureAwait(false);
             GenerationJobView? view = await _jobService.GetAuthorizedAsync(existing.Id, user, cancellationToken)
                 .ConfigureAwait(false);
             if (view is not null)
                 return view;
+            throw new PagePlanningNotFoundException();
         }
+
+        Guid authorityKey = intent == PagePlanIntentKinds.ImproveExisting
+            ? request.ExistingDocumentKey!.Value
+            : request.ParentDocumentKey!.Value;
+
+        var envelope = new PagePlanJobContext
+        {
+            Request = request,
+            Business = business,
+            PlanningCatalogueFingerprint = catalogueFingerprint,
+            MappingRevision = business?.MappingRevision ?? 0,
+        };
 
         DateTime now = DateTime.UtcNow;
         var job = new GenerationJobDto
@@ -150,16 +203,16 @@ public sealed class PagePlanningService : IPagePlanningService
             State = GenerationJobStates.Queued,
             Revision = 1,
             SiteRootKey = request.SiteRootKey,
-            ContentKey = request.ExistingDocumentKey ?? request.ParentDocumentKey ?? Guid.Empty,
+            ContentKey = authorityKey,
             Culture = request.Culture ?? string.Empty,
             Segment = string.Empty,
             ScopeKind = intent == PagePlanIntentKinds.NewPage ? "Create" : "Improve",
             JobType = PagePlanJobTypes.PagePlan,
             RequestedRolesJson = "[]",
-            JobContextJson = JsonSerializer.Serialize(request, JsonOptions),
+            JobContextJson = PagePlanJobContextJson.Serialize(envelope),
             BriefText = Truncate(request.Brief, 4000),
             RequestedByPrincipalKey = user.Key,
-            PermissionSnapshotHash = string.Empty,
+            PermissionSnapshotHash = ComputePermissionSnapshot(user.Key, authorityKey),
             ProviderConnectionId = request.ProviderConnectionId,
             ProviderId = connection.ProviderId,
             ModelId = connection.ModelId ?? string.Empty,
@@ -171,10 +224,11 @@ public sealed class PagePlanningService : IPagePlanningService
             LeaseOwner = string.Empty,
             LeaseExpiresUtc = ContentStudioPersistenceConstants.NoLeaseExpiresUtc,
             CancelRequestedBy = Guid.Empty,
-            EstimatedTokens = 800,
+            EstimatedTokens = estimated,
             ActualTokens = 0,
             UsageEstimated = true,
             SchemaFingerprint = scoped.SchemaFingerprint,
+            MappingRevision = envelope.MappingRevision,
             CorrelationId = Guid.NewGuid(),
             CreatedUtc = now,
             UpdatedUtc = now,
@@ -189,10 +243,17 @@ public sealed class PagePlanningService : IPagePlanningService
             Action = GenerationJobAuditActions.JobRequested,
             JobId = job.Id,
             CorrelationId = job.CorrelationId,
-            Detail = $"page-plan;intent={intent};docType={request.TargetDocumentTypeKey:N}",
+            Detail =
+                $"page-plan;intent={intent};docType={request.TargetDocumentTypeKey:N};bi={request.IncludeBusinessContext};estimated={estimated}",
         };
 
-        GenerationJobCreateResult created = await _jobs.CreateAsync(job, audit, cancellationToken).ConfigureAwait(false);
+        GenerationJobCreateResult created = await _jobs.CreateAsync(job, audit, cancellationToken)
+            .ConfigureAwait(false);
+        if (!created.Created)
+        {
+            await AuthorizeIdempotentReplayAsync(created.Job, request, user, cancellationToken).ConfigureAwait(false);
+        }
+
         return GenerationJobService.ToView(created.Job);
     }
 
@@ -203,7 +264,8 @@ public sealed class PagePlanningService : IPagePlanningService
     {
         ArgumentNullException.ThrowIfNull(user);
         EnsureJobsEnabled();
-        GenerationJobView? view = await _jobService.GetAuthorizedAsync(jobId, user, cancellationToken).ConfigureAwait(false);
+        GenerationJobView? view = await _jobService.GetAuthorizedAsync(jobId, user, cancellationToken)
+            .ConfigureAwait(false);
         if (view is null || !string.Equals(view.JobType, PagePlanJobTypes.PagePlan, StringComparison.Ordinal))
             return null;
         return view;
@@ -217,7 +279,7 @@ public sealed class PagePlanningService : IPagePlanningService
         ArgumentNullException.ThrowIfNull(user);
         EnsureJobsEnabled();
         _ = await GetJobAsync(jobId, user, cancellationToken).ConfigureAwait(false)
-            ?? throw new PagePlanningValidationException("Page-plan job was not found.");
+            ?? throw new PagePlanningNotFoundException();
         return await _jobService.CancelAsync(jobId, user, cancellationToken).ConfigureAwait(false);
     }
 
@@ -232,19 +294,46 @@ public sealed class PagePlanningService : IPagePlanningService
         ProposalDto? proposal = await _proposals.GetAsync(proposalId, cancellationToken).ConfigureAwait(false);
         if (proposal is null)
             return null;
-        if (!await _access.CanBrowseAsync(user, proposal.SiteRootKey, cancellationToken).ConfigureAwait(false))
-            return null;
 
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
         if (job is null || !string.Equals(job.JobType, PagePlanJobTypes.PagePlan, StringComparison.Ordinal))
             return null;
 
+        if (!await CanAccessPlanAsync(proposal, job, user, cancellationToken).ConfigureAwait(false))
+            return null;
+
         PagePlanDocument? plan = await ReadPlanAsync(proposalId, cancellationToken).ConfigureAwait(false);
-        if (plan is not null
-            && !string.IsNullOrWhiteSpace(job.SchemaFingerprint)
-            && !string.Equals(plan.SchemaFingerprint, job.SchemaFingerprint, StringComparison.Ordinal))
+        if (plan is not null)
         {
-            plan = plan with { LifecycleState = PagePlanLifecycleStates.Stale };
+            try
+            {
+                PagePlanJobContext? envelope = PagePlanJobContextJson.Deserialize(job.JobContextJson);
+                PagePlanSubmitRequest submit = envelope?.Request ?? new PagePlanSubmitRequest
+                {
+                    SiteRootKey = job.SiteRootKey,
+                    Culture = job.Culture,
+                    TargetDocumentTypeKey = plan.TargetDocumentTypeKey,
+                    ParentDocumentKey = plan.ParentDocumentKey,
+                    ExistingDocumentKey = plan.ExistingDocumentKey,
+                    IntentKind = plan.IntentKind,
+                };
+                ScopedComponentIntelligenceCatalogue scoped = await LoadScopedAsync(submit, user, cancellationToken)
+                    .ConfigureAwait(false);
+                if (!string.Equals(plan.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal)
+                    || (!string.IsNullOrWhiteSpace(job.SchemaFingerprint)
+                        && !string.Equals(plan.SchemaFingerprint, job.SchemaFingerprint, StringComparison.Ordinal)))
+                {
+                    plan = plan with { LifecycleState = PagePlanLifecycleStates.Stale };
+                }
+            }
+            catch (PagePlanningException)
+            {
+                plan = plan with { LifecycleState = PagePlanLifecycleStates.Stale };
+            }
+            catch (ComponentIntelligenceForbiddenException)
+            {
+                return null;
+            }
         }
 
         return new PagePlanView
@@ -268,21 +357,23 @@ public sealed class PagePlanningService : IPagePlanningService
         ArgumentNullException.ThrowIfNull(user);
         EnsureJobsEnabled();
 
-        (ProposalDto proposal, GenerationJobDto job, PagePlanDocument current, PagePlanSubmitRequest submit) =
+        (ProposalDto proposal, GenerationJobDto job, PagePlanDocument current, PagePlanSubmitRequest submit, PagePlanJobContext envelope) =
             await LoadEditableAsync(request.ProposalId, user, cancellationToken).ConfigureAwait(false);
 
-        ScopedComponentIntelligenceCatalogue scoped = await _components.GetScopedCatalogueAsync(
-                user,
-                new ScopedComponentIntelligenceRequest
-                {
-                    SiteRootKey = submit.SiteRootKey,
-                    Culture = submit.Culture ?? string.Empty,
-                    ParentDocumentKey = submit.ParentDocumentKey,
-                    TargetDocumentTypeKey = submit.TargetDocumentTypeKey,
-                    TargetPropertyTypeKey = submit.TargetPropertyTypeKey,
-                },
-                cancellationToken)
+        if (request.ExpectedRevision != 0 && proposal.Revision != request.ExpectedRevision)
+            throw new PagePlanningConcurrencyException("The page plan was updated concurrently. Reload and try again.");
+
+        ScopedComponentIntelligenceCatalogue scoped = await LoadScopedAsync(submit, user, cancellationToken)
             .ConfigureAwait(false);
+
+        if (!string.Equals(current.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal))
+            throw new PagePlanningConcurrencyException("Schema changed since this page plan was created. Regenerate.");
+
+        if (envelope.Business is { IncludeBusinessContext: true })
+        {
+            await EnsureBusinessFreshForMutationAsync(job, envelope.Business, user, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         var candidate = new PagePlanDocument
         {
@@ -304,7 +395,7 @@ public sealed class PagePlanningService : IPagePlanningService
             ExecutableComposition = false,
             Sections = request.Sections,
             ValidationWarnings = [],
-            UnresolvedRequirements = current.UnresolvedRequirements,
+            UnresolvedRequirements = [],
         };
 
         PagePlanValidationResult validation = PagePlanValidator.ValidateDocument(candidate, submit, scoped);
@@ -314,6 +405,14 @@ public sealed class PagePlanningService : IPagePlanningService
                 validation.Errors.FirstOrDefault() ?? "Edited page plan failed validation.");
         }
 
+        // Editing always revokes prior approval — approved means approved plan only, never content mutation.
+        PagePlanDocument edited = validation.Plan with
+        {
+            LifecycleState = validation.Plan.UnresolvedRequirements.Count > 0
+                ? PagePlanLifecycleStates.RequiresInput
+                : PagePlanLifecycleStates.ReadyForReview,
+        };
+
         IReadOnlyList<ProposalItemDto> items =
             await _proposals.ListItemsAsync(proposal.Id, cancellationToken).ConfigureAwait(false);
         ProposalItemDto? planItem = items.FirstOrDefault(i =>
@@ -321,9 +420,12 @@ public sealed class PagePlanningService : IPagePlanningService
         if (planItem is null)
             throw new PagePlanningValidationException("Page plan proposal item is missing.");
 
-        planItem.ConstraintsJson = JsonSerializer.Serialize(validation.Plan, JsonOptions);
-        planItem.Rationale = Truncate(validation.Plan.SeoIntent, 512);
-        planItem.ProposedValue = Truncate(validation.Plan.PageObjective, ContentStudioPersistenceConstants.MaxProposedValueLength);
+        planItem.ConstraintsJson = JsonSerializer.Serialize(edited, JsonOptions);
+        planItem.Rationale = Truncate(edited.SeoIntent, 512);
+        planItem.ProposedValue = Truncate(edited.PageObjective, ContentStudioPersistenceConstants.MaxProposedValueLength);
+        planItem.ItemState = ProposalItemStates.Pending;
+        planItem.Decision = string.Empty;
+        planItem.DecidedBy = Guid.Empty;
 
         var audit = new GenerationJobAuditDto
         {
@@ -333,19 +435,21 @@ public sealed class PagePlanningService : IPagePlanningService
             Action = "page-plan.edited",
             JobId = job.Id,
             CorrelationId = job.CorrelationId,
-            Detail = $"sections={validation.Plan.Sections.Count};executable={validation.Plan.ExecutableComposition}",
+            Detail =
+                $"sections={edited.Sections.Count};executable={edited.ExecutableComposition};approvalRevoked=true",
         };
 
+        int expectedRevision = request.ExpectedRevision != 0 ? request.ExpectedRevision : proposal.Revision;
         bool persisted = await _proposals.TryApplyDecisionsAsync(
                 proposal.Id,
-                proposal.Revision,
-                proposal.State,
+                expectedRevision,
+                ProposalStates.ReadyForReview,
                 items,
                 audit,
                 cancellationToken)
             .ConfigureAwait(false);
         if (!persisted)
-            throw new PagePlanningValidationException("The page plan was updated concurrently. Reload and try again.");
+            throw new PagePlanningConcurrencyException("The page plan was updated concurrently. Reload and try again.");
 
         ProposalDto? refreshed = await _proposals.GetAsync(proposal.Id, cancellationToken).ConfigureAwait(false);
         return new PagePlanView
@@ -354,7 +458,7 @@ public sealed class PagePlanningService : IPagePlanningService
             ProposalId = proposal.Id,
             ProposalRevision = refreshed?.Revision ?? proposal.Revision + 1,
             JobState = job.State,
-            Plan = validation.Plan,
+            Plan = edited,
         };
     }
 
@@ -367,23 +471,22 @@ public sealed class PagePlanningService : IPagePlanningService
         ArgumentNullException.ThrowIfNull(user);
         EnsureJobsEnabled();
 
-        (ProposalDto proposal, GenerationJobDto job, PagePlanDocument current, PagePlanSubmitRequest submit) =
+        (ProposalDto proposal, GenerationJobDto job, PagePlanDocument current, PagePlanSubmitRequest submit, PagePlanJobContext envelope) =
             await LoadEditableAsync(proposalId, user, cancellationToken).ConfigureAwait(false);
         if (proposal.Revision != expectedRevision)
-            throw new PagePlanningValidationException("The page plan was updated concurrently. Reload and try again.");
+            throw new PagePlanningConcurrencyException("The page plan was updated concurrently. Reload and try again.");
 
-        ScopedComponentIntelligenceCatalogue scoped = await _components.GetScopedCatalogueAsync(
-                user,
-                new ScopedComponentIntelligenceRequest
-                {
-                    SiteRootKey = submit.SiteRootKey,
-                    Culture = submit.Culture ?? string.Empty,
-                    ParentDocumentKey = submit.ParentDocumentKey,
-                    TargetDocumentTypeKey = submit.TargetDocumentTypeKey,
-                    TargetPropertyTypeKey = submit.TargetPropertyTypeKey,
-                },
-                cancellationToken)
+        ScopedComponentIntelligenceCatalogue scoped = await LoadScopedAsync(submit, user, cancellationToken)
             .ConfigureAwait(false);
+
+        if (!string.Equals(current.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal))
+            throw new PagePlanningConcurrencyException("Schema changed since this page plan was created. Regenerate.");
+
+        if (envelope.Business is { IncludeBusinessContext: true })
+        {
+            await EnsureBusinessFreshForMutationAsync(job, envelope.Business, user, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         PagePlanValidationResult validation = PagePlanValidator.ValidateDocument(
             current with { LifecycleState = PagePlanLifecycleStates.Approved },
@@ -395,6 +498,7 @@ public sealed class PagePlanningService : IPagePlanningService
                 validation.Errors.FirstOrDefault() ?? "Page plan cannot be approved until validation succeeds.");
         }
 
+        // Approved means approved plan only — never content mutation / publication.
         PagePlanDocument approved = validation.Plan with { LifecycleState = PagePlanLifecycleStates.Approved };
 
         IReadOnlyList<ProposalItemDto> items =
@@ -417,7 +521,7 @@ public sealed class PagePlanningService : IPagePlanningService
             Action = ProposalAuditActions.AcceptAll,
             JobId = job.Id,
             CorrelationId = job.CorrelationId,
-            Detail = "page-plan.approved;no-content-write",
+            Detail = "page-plan.approved;no-content-write;no-publish",
         };
 
         bool persisted = await _proposals.TryApplyDecisionsAsync(
@@ -429,7 +533,7 @@ public sealed class PagePlanningService : IPagePlanningService
                 cancellationToken)
             .ConfigureAwait(false);
         if (!persisted)
-            throw new PagePlanningValidationException("The page plan was updated concurrently. Reload and try again.");
+            throw new PagePlanningConcurrencyException("The page plan was updated concurrently. Reload and try again.");
 
         ProposalDto? refreshed = await _proposals.GetAsync(proposal.Id, cancellationToken).ConfigureAwait(false);
         return new PagePlanView
@@ -442,28 +546,214 @@ public sealed class PagePlanningService : IPagePlanningService
         };
     }
 
-    private async Task<(ProposalDto Proposal, GenerationJobDto Job, PagePlanDocument Plan, PagePlanSubmitRequest Submit)>
+    private async Task AuthorizePlanningAsync(
+        PagePlanSubmitRequest request,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        if (!await _access.CanBrowseAsync(user, request.SiteRootKey, cancellationToken).ConfigureAwait(false))
+            throw new PagePlanningForbiddenException("You do not have Browse access to the selected website.");
+
+        string intent = NormalizeIntent(request.IntentKind);
+        Guid authorityKey = intent == PagePlanIntentKinds.ImproveExisting
+            ? request.ExistingDocumentKey ?? Guid.Empty
+            : request.ParentDocumentKey ?? Guid.Empty;
+        if (authorityKey == Guid.Empty)
+            throw new PagePlanningValidationException("Authorized parent or existing document is required.");
+
+        if (!await _access.CanBrowseAsync(user, authorityKey, cancellationToken).ConfigureAwait(false))
+            throw new PagePlanningForbiddenException("You do not have Browse access to the authorized parent or document.");
+        if (!await _access.CanUpdateAsync(user, authorityKey, cancellationToken).ConfigureAwait(false))
+            throw new PagePlanningForbiddenException("You do not have Update access required to plan content changes.");
+
+        if (request.ReferenceDocumentKey is Guid reference && reference != Guid.Empty
+            && !await _access.CanBrowseAsync(user, reference, cancellationToken).ConfigureAwait(false))
+        {
+            throw new PagePlanningForbiddenException("You do not have Browse access to the reference page.");
+        }
+    }
+
+    private async Task AuthorizeIdempotentReplayAsync(
+        GenerationJobDto existing,
+        PagePlanSubmitRequest request,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        if (existing.RequestedByPrincipalKey != user.Key)
+            throw new PagePlanningNotFoundException();
+
+        if (!string.Equals(existing.JobType, PagePlanJobTypes.PagePlan, StringComparison.Ordinal)
+            || existing.SiteRootKey != request.SiteRootKey
+            || existing.ProviderConnectionId != request.ProviderConnectionId
+            || existing.ContentKey != (request.ExistingDocumentKey ?? request.ParentDocumentKey ?? Guid.Empty))
+        {
+            throw new PagePlanningValidationException(
+                "The idempotency key is already associated with a different page-plan request.");
+        }
+
+        await AuthorizePlanningAsync(request, user, cancellationToken).ConfigureAwait(false);
+        GenerationJobView? authorized = await _jobService.GetAuthorizedAsync(existing.Id, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (authorized is null)
+            throw new PagePlanningNotFoundException();
+    }
+
+    private async Task<bool> CanAccessPlanAsync(
+        ProposalDto proposal,
+        GenerationJobDto job,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        // Do not authorize proposal access using only website-root Browse.
+        Guid authority = job.ContentKey != Guid.Empty ? job.ContentKey : proposal.ContentKey;
+        if (authority == Guid.Empty)
+            return false;
+
+        if (!await _access.CanBrowseAsync(user, authority, cancellationToken).ConfigureAwait(false))
+            return false;
+        if (!await _access.CanUpdateAsync(user, authority, cancellationToken).ConfigureAwait(false)
+            && job.RequestedByPrincipalKey != user.Key)
+        {
+            // Reviewers need Update on the authority document; job requester may read with Browse.
+            return false;
+        }
+
+        return true;
+    }
+
+    private async Task<ScopedComponentIntelligenceCatalogue> LoadScopedAsync(
+        PagePlanSubmitRequest request,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _components.GetScopedCatalogueAsync(
+                    user,
+                    new ScopedComponentIntelligenceRequest
+                    {
+                        SiteRootKey = request.SiteRootKey,
+                        Culture = request.Culture?.Trim() ?? string.Empty,
+                        ParentDocumentKey = request.ParentDocumentKey,
+                        TargetDocumentTypeKey = request.TargetDocumentTypeKey,
+                        TargetPropertyTypeKey = request.TargetPropertyTypeKey,
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (ComponentIntelligenceForbiddenException ex)
+        {
+            throw new PagePlanningForbiddenException(ex.Message);
+        }
+        catch (ComponentIntelligenceValidationException ex)
+        {
+            throw new PagePlanningValidationException(ex.Message);
+        }
+    }
+
+    private async Task<ContextIntelligenceJobContext> FreezeBusinessContextAsync(
+        PagePlanSubmitRequest request,
+        ScopedComponentIntelligenceCatalogue scoped,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        string culture = request.Culture?.Trim() ?? scoped.Culture;
+        string mappingFingerprint = BindingFingerprint.ForMappingFence(request.TargetDocumentTypeKey, 0);
+        ContextIntelligenceBundle bundle = await _contextIntelligence
+            .AssembleAsync(
+                new ContextIntelligenceRequest
+                {
+                    SiteRootKey = request.SiteRootKey,
+                    ContentTypeKey = request.TargetDocumentTypeKey,
+                    Culture = culture,
+                    SchemaFingerprint = scoped.SchemaFingerprint,
+                    SemanticMappingFingerprint = mappingFingerprint,
+                    MappingRevision = 0,
+                    RequestedRoles = [],
+                    GenerationObjective = GenerationObjectives.GenerateNewText,
+                    AudienceHint = request.TargetAudience,
+                    ProviderConnectionId = request.ProviderConnectionId,
+                },
+                includeBusinessContext: true,
+                user,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!bundle.Included)
+        {
+            throw new PagePlanningValidationException(
+                "Business context was requested but no Active assigned profile with consent is available.");
+        }
+
+        ContextIntelligenceJobContext context = ContextIntelligenceJobContext.FromBundle(bundle, 0, []);
+        var synthetic = new GenerationJobSubmitRequest
+        {
+            SiteRootKey = request.SiteRootKey,
+            ContentKey = request.ExistingDocumentKey ?? request.ParentDocumentKey ?? Guid.Empty,
+            Culture = culture,
+            ProviderConnectionId = request.ProviderConnectionId,
+            Brief = request.Brief,
+            IncludeBusinessContext = true,
+            GenerationObjective = GenerationObjectives.GenerateNewText,
+            MappingRevision = 0,
+            SchemaFingerprint = scoped.SchemaFingerprint,
+        };
+        string? authFailure = await _authorization
+            .ValidateContextIntelligenceSubmitAsync(synthetic, context, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (authFailure is not null)
+        {
+            throw new PagePlanningValidationException(BusinessDiscoveryFailureCodes.UserMessage(authFailure));
+        }
+
+        return context;
+    }
+
+    private async Task EnsureBusinessFreshForMutationAsync(
+        GenerationJobDto job,
+        ContextIntelligenceJobContext business,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        string? authFailure = await _authorization
+            .ValidateContextIntelligenceExecutionAsync(job, business, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (authFailure is not null)
+            throw new PagePlanningForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(authFailure));
+    }
+
+    private async Task<(ProposalDto Proposal, GenerationJobDto Job, PagePlanDocument Plan, PagePlanSubmitRequest Submit, PagePlanJobContext Envelope)>
         LoadEditableAsync(Guid proposalId, IUser user, CancellationToken cancellationToken)
     {
         ProposalDto proposal = await _proposals.GetAsync(proposalId, cancellationToken).ConfigureAwait(false)
-            ?? throw new PagePlanningValidationException("Page plan proposal was not found.");
-        if (!await _access.CanBrowseAsync(user, proposal.SiteRootKey, cancellationToken).ConfigureAwait(false))
-            throw new PagePlanningForbiddenException("You do not have Browse access to this page plan.");
-        if (!ProposalStates.IsReviewable(proposal.State))
-            throw new PagePlanningValidationException($"Proposal state '{proposal.State}' does not allow edits.");
+            ?? throw new PagePlanningNotFoundException();
 
         GenerationJobDto job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false)
-            ?? throw new PagePlanningValidationException("Owning page-plan job was not found.");
+            ?? throw new PagePlanningNotFoundException();
         if (!string.Equals(job.JobType, PagePlanJobTypes.PagePlan, StringComparison.Ordinal))
-            throw new PagePlanningValidationException("Proposal is not a page plan.");
+            throw new PagePlanningNotFoundException();
 
-        PagePlanSubmitRequest submit = PagePlanningJobExecutor.DeserializeRequest(job.JobContextJson)
+        if (!await CanAccessPlanAsync(proposal, job, user, cancellationToken).ConfigureAwait(false))
+            throw new PagePlanningForbiddenException("You do not have access to this page plan.");
+
+        if (!ProposalStates.IsReviewable(proposal.State)
+            && proposal.State != ProposalStates.PartiallyAccepted)
+        {
+            throw new PagePlanningValidationException($"Proposal state '{proposal.State}' does not allow edits.");
+        }
+
+        PagePlanJobContext envelope = PagePlanJobContextJson.Deserialize(job.JobContextJson)
             ?? throw new PagePlanningValidationException("Page-plan job context is missing.");
+        PagePlanSubmitRequest submit = envelope.Request
+            ?? throw new PagePlanningValidationException("Page-plan job request is missing.");
+
+        // Recheck Browse/Update on live authority before mutation.
+        await AuthorizePlanningAsync(submit, user, cancellationToken).ConfigureAwait(false);
 
         PagePlanDocument plan = await ReadPlanAsync(proposalId, cancellationToken).ConfigureAwait(false)
             ?? throw new PagePlanningValidationException("Stored page plan payload is missing.");
 
-        return (proposal, job, plan, submit);
+        return (proposal, job, plan, submit, envelope);
     }
 
     private async Task<PagePlanDocument?> ReadPlanAsync(Guid proposalId, CancellationToken cancellationToken)
@@ -490,11 +780,64 @@ public sealed class PagePlanningService : IPagePlanningService
             throw new PagePlanningValidationException("Generation jobs are disabled for this deployment.");
     }
 
+    private static PagePlanSubmitRequest ToSubmit(PagePlanEstimateRequest request) =>
+        new()
+        {
+            SiteRootKey = request.SiteRootKey,
+            Culture = request.Culture,
+            IntentKind = request.IntentKind,
+            ParentDocumentKey = request.ParentDocumentKey,
+            ExistingDocumentKey = request.ExistingDocumentKey,
+            TargetDocumentTypeKey = request.TargetDocumentTypeKey,
+            TargetPropertyTypeKey = request.TargetPropertyTypeKey,
+            ProviderConnectionId = request.ProviderConnectionId,
+            ProviderId = request.ProviderId,
+            ModelId = request.ModelId,
+            IncludeBusinessContext = request.IncludeBusinessContext,
+            Brief = request.Brief,
+            PageObjective = request.PageObjective,
+            TargetAudience = request.TargetAudience,
+            PreferredComponentKeys = request.PreferredComponentKeys,
+        };
+
     private static string NormalizeIntent(string? intent)
     {
         if (string.Equals(intent, PagePlanIntentKinds.ImproveExisting, StringComparison.OrdinalIgnoreCase))
             return PagePlanIntentKinds.ImproveExisting;
         return PagePlanIntentKinds.NewPage;
+    }
+
+    private static int EstimateUsage(PagePlanSubmitRequest request, ScopedComponentIntelligenceCatalogue scoped)
+    {
+        int baseUsage = 900
+            + (scoped.AllowedComponents.Count * 40)
+            + (scoped.CompositionProperties.Count * 80)
+            + (scoped.BlockEditors.Sum(e => e.Blocks.Count) * 25);
+        if (!string.IsNullOrWhiteSpace(request.Brief))
+            baseUsage += Math.Min(request.Brief.Length / 3, 2_000);
+        if (request.IncludeBusinessContext)
+            baseUsage += 2_400;
+        return Math.Clamp(baseUsage, 256, 100_000);
+    }
+
+    private static string BindConfirmation(Guid principalKey, PagePlanSubmitRequest request, int estimatedTokens)
+    {
+        string material = string.Join(
+            '|',
+            principalKey.ToString("N"),
+            request.SiteRootKey.ToString("N"),
+            (request.ExistingDocumentKey ?? request.ParentDocumentKey ?? Guid.Empty).ToString("N"),
+            request.Culture ?? string.Empty,
+            estimatedTokens.ToString(),
+            request.ProviderConnectionId.ToString("N"),
+            request.ProviderId ?? string.Empty,
+            request.ModelId ?? string.Empty,
+            request.SchemaFingerprint ?? string.Empty,
+            request.TargetDocumentTypeKey.ToString("N"),
+            request.IncludeBusinessContext.ToString(),
+            request.IntentKind);
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
+        return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
     private static string DeriveIdempotencyKey(Guid userKey, PagePlanSubmitRequest request)
@@ -509,10 +852,15 @@ public sealed class PagePlanningService : IPagePlanningService
             request.IntentKind,
             request.PageName?.Trim() ?? string.Empty,
             request.Brief?.Trim() ?? string.Empty,
-            request.ProviderConnectionId.ToString("N"));
+            request.ProviderConnectionId.ToString("N"),
+            request.IncludeBusinessContext.ToString());
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
         return Convert.ToHexString(hash)[..32].ToLowerInvariant();
     }
+
+    private static string ComputePermissionSnapshot(Guid principalKey, Guid contentKey) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{principalKey:N}:{contentKey:N}")))
+            .ToLowerInvariant()[..32];
 
     private static string Truncate(string? value, int max)
     {

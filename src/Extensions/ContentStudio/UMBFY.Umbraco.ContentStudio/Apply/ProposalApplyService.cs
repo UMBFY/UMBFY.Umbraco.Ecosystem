@@ -10,6 +10,7 @@ using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using UMBFY.Umbraco.ContentStudio.Proposals;
@@ -578,6 +579,14 @@ public sealed class ProposalApplyService : IProposalApplyService
         }
 
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        if (job is not null
+            && string.Equals(job.JobType, PagePlanJobTypes.PagePlan, StringComparison.Ordinal))
+        {
+            canApply = false;
+            blocking =
+                "Page-plan proposals cannot enter generic text-proposal apply/revert paths. Approval records the plan only and never writes Umbraco content.";
+        }
+
         string? biAuthFailure = await _businessAwareAuth
             .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
             .ConfigureAwait(false);

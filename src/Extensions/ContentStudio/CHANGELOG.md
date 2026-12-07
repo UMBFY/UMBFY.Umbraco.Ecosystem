@@ -3,14 +3,18 @@
 ## Unreleased
 
 ### 0.4.1
-- **M4.2 AI Page Planning Engine:** Page Composer in the AI Workspace generates schema-valid,
-  editable page plans from natural-language briefs using scoped Component Intelligence. Strict
-  structured-output schema (reuses 0.3.27 contract), deterministic placement/span/settings
-  validation, durable `page-plan` generation jobs and proposals. Approval does **not** write
-  Block Grid content or create pages. M4.1 safeguard follow-ups: partially malformed area
-  allowances → Unknown; missing settings element types block automatic composition; scoped
-  Explorer never presents global rows as capabilities; schema refresh reloads scoped results;
-  unknown column-span options are never permissive. Schema remains **13**.
+- **M4.2 AI Page Planning Engine (hardened):** Page Composer generates schema-valid, editable page
+  plans from natural-language briefs using scoped Component Intelligence plus optional approved
+  business context (`IContextIntelligenceAssembler`, consent, transmission categories, freshness
+  manifests). Authoritative bounded planning catalogue (all composition properties, registrations,
+  areas, spans, settings). Nested plan-graph validation (parents, cycles, depth, area ownership,
+  AllowInAreas, single-block mode, mandatory server-derived unresolved requirements). Durable
+  `page-plan` jobs with estimate/confirmation binding, idempotency identity, permission rechecks,
+  non-retryable `AiProviderException` handling and accumulated usage. Edit requires expected
+  revision and revokes prior approval. Generic apply/revert explicitly rejects page-plan proposals.
+  Improve-existing remains **disabled** until authored block discovery (deferred M4.3+). Native
+  document picker UI; no GUID-only entry. Approval never writes or publishes content. Schema
+  remains **13**.
 
 ### 0.4.0
 - **M4.1 Component Intelligence Engine (read-only):** Normalized catalogue of document/element

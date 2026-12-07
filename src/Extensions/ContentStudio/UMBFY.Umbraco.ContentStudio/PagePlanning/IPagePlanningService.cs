@@ -5,6 +5,13 @@ namespace UMBFY.Umbraco.ContentStudio.PagePlanning;
 
 public interface IPagePlanningService
 {
+    PagePlanCapabilitiesView GetCapabilities();
+
+    Task<GenerationJobEstimate> EstimateAsync(
+        PagePlanEstimateRequest request,
+        IUser user,
+        CancellationToken cancellationToken = default);
+
     Task<GenerationJobView> StartAsync(
         PagePlanSubmitRequest request,
         IUser user,

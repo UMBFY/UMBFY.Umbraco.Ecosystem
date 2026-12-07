@@ -5,7 +5,10 @@ using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.Ai.Connections;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
@@ -17,8 +20,9 @@ using Umbraco.Cms.Core.Models.Membership;
 namespace UMBFY.Umbraco.ContentStudio.PagePlanning;
 
 /// <summary>
-/// M4.2 executor: scoped Component Intelligence → strict structured page plan → deterministic validation →
-/// ReadyForReview proposal. Never writes Umbraco content.
+/// M4.2 executor: scoped Component Intelligence → business-context freshness →
+/// strict structured page plan → deterministic validation → ReadyForReview proposal.
+/// Never writes Umbraco content.
 /// </summary>
 public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
 {
@@ -32,6 +36,12 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
     private readonly IAiConnectionService _connections;
     private readonly IProposalStore _proposals;
     private readonly IKnowledgeExtractionUserResolver _users;
+    private readonly IContextIntelligenceAssembler _contextIntelligence;
+    private readonly BusinessDiscoveryAuthorizationGuard _authorization;
+    private readonly IContentStudioAccessService _access;
+    private readonly IBusinessProfileStore _profiles;
+    private readonly IKnowledgeExtractionStore _knowledge;
+    private readonly IGenerationContentReader _contentReader;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
     private readonly ILogger<PagePlanningJobExecutor> _logger;
 
@@ -41,6 +51,12 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
         IAiConnectionService connections,
         IProposalStore proposals,
         IKnowledgeExtractionUserResolver users,
+        IContextIntelligenceAssembler contextIntelligence,
+        BusinessDiscoveryAuthorizationGuard authorization,
+        IContentStudioAccessService access,
+        IBusinessProfileStore profiles,
+        IKnowledgeExtractionStore knowledge,
+        IGenerationContentReader contentReader,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
         ILogger<PagePlanningJobExecutor> logger)
     {
@@ -49,6 +65,12 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _users = users ?? throw new ArgumentNullException(nameof(users));
+        _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
+        _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
+        _access = access ?? throw new ArgumentNullException(nameof(access));
+        _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
+        _knowledge = knowledge ?? throw new ArgumentNullException(nameof(knowledge));
+        _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
@@ -61,21 +83,36 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
         cancellationToken.ThrowIfCancellationRequested();
 
         if (job.CancelRequestedUtc is not null)
-        {
             return Fail(GenerationJobFailureKinds.Cancelled, "Cancel observed before execution.");
-        }
 
         if (string.IsNullOrWhiteSpace(job.LeaseOwner))
             return Fail(GenerationJobFailureKinds.ExecutorFailed, "Job has no lease owner.");
 
-        PagePlanSubmitRequest? request = DeserializeRequest(job.JobContextJson);
+        PagePlanJobContext? envelope = PagePlanJobContextJson.Deserialize(job.JobContextJson);
+        PagePlanSubmitRequest? request = envelope?.Request;
         if (request is null)
             return Fail(GenerationJobFailureKinds.ExecutorFailed, "Page-plan job context is missing or invalid.");
+
+        if (string.Equals(request.IntentKind, PagePlanIntentKinds.ImproveExisting, StringComparison.Ordinal)
+            && !PagePlanImproveExistingPolicy.Enabled)
+        {
+            return Fail(GenerationJobFailureKinds.ValidationFailed, PagePlanImproveExistingPolicy.Message);
+        }
 
         IUser? requester = await _users.ResolveAsync(job.RequestedByPrincipalKey, cancellationToken)
             .ConfigureAwait(false);
         if (requester is null)
             return Fail(GenerationJobFailureKinds.PermissionLost, "Requesting user is no longer available.");
+
+        // Recheck Browse/Update on the authority document before provider work.
+        Guid authority = job.ContentKey != Guid.Empty
+            ? job.ContentKey
+            : request.ExistingDocumentKey ?? request.ParentDocumentKey ?? Guid.Empty;
+        if (authority == Guid.Empty
+            || !await CanBrowseAndUpdateAsync(requester, authority, cancellationToken).ConfigureAwait(false))
+        {
+            return Fail(GenerationJobFailureKinds.PermissionLost, "Browse/Update permission was revoked for the planning target.");
+        }
 
         ScopedComponentIntelligenceCatalogue scoped;
         try
@@ -108,11 +145,68 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
             return Fail(GenerationJobFailureKinds.SchemaChanged, "Schema fingerprint changed before page planning.");
         }
 
+        if (!string.IsNullOrWhiteSpace(job.SchemaFingerprint)
+            && !string.Equals(job.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal))
+        {
+            return Fail(GenerationJobFailureKinds.SchemaChanged, "Stored schema fingerprint no longer matches live schema.");
+        }
+
         if (scoped.AllowedComponents.Count == 0 || scoped.CompositionProperties.Count == 0)
         {
             return Fail(
                 GenerationJobFailureKinds.ValidationFailed,
                 "No allowed components or composition properties are available for the selected scope.");
+        }
+
+        (string catalogueJson, string catalogueFingerprint) = PagePlanPlanningCatalogue.Build(scoped, request);
+        if (!string.IsNullOrWhiteSpace(envelope!.PlanningCatalogueFingerprint)
+            && !string.Equals(envelope.PlanningCatalogueFingerprint, catalogueFingerprint, StringComparison.Ordinal))
+        {
+            return Fail(
+                GenerationJobFailureKinds.SchemaChanged,
+                "Planning catalogue fingerprint changed since job submission.");
+        }
+
+        ContextIntelligenceBundle? businessBundle = null;
+        ContextIntelligenceJobContext? business = envelope.Business;
+        if (request.IncludeBusinessContext)
+        {
+            if (business is null || !business.IncludeBusinessContext)
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    "Business context was requested but no frozen context manifest is available.");
+            }
+
+            string? authFailure = await _authorization
+                .ValidateContextIntelligenceExecutionAsync(job, business, requester, cancellationToken)
+                .ConfigureAwait(false);
+            if (authFailure is not null)
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(authFailure));
+            }
+
+            if (!await ContextIntelligenceFreshness
+                    .IsFreshAsync(business, _profiles, _knowledge, _contentReader, cancellationToken)
+                    .ConfigureAwait(false))
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+            }
+
+            GenerationPlan stubPlan = BuildStubPlan(request, scoped, business);
+            businessBundle = await _contextIntelligence
+                .AssembleFromJobContextAsync(business, stubPlan, requester, cancellationToken)
+                .ConfigureAwait(false);
+            if (businessBundle is null || !businessBundle.Included)
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+            }
         }
 
         IContentStudioAiProvider? provider = _providers.FindProvider(job.ProviderId);
@@ -152,14 +246,54 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
             return Fail(GenerationJobFailureKinds.ProviderConfiguration, Truncate(ex.Message, 512));
         }
 
-        string instructions = PagePlanPromptTemplates.BuildInstructions(request, scoped);
-        IReadOnlyList<AiUntrustedSegment> segments = PagePlanPromptTemplates.BuildUntrustedSegments(request, scoped);
+        string instructions = PagePlanPromptTemplates.BuildInstructions(
+            request,
+            scoped,
+            businessBundle?.Included == true);
+        IReadOnlyList<AiUntrustedSegment> segments = PagePlanPromptTemplates.BuildUntrustedSegments(
+            request,
+            catalogueJson,
+            businessBundle);
 
         string? lastFailure = null;
+        int totalInputTokens = 0;
+        int totalOutputTokens = 0;
+        bool usageEstimated = true;
+        HashSet<string> seenInvalidSchemas = new(StringComparer.Ordinal);
+
         for (int attempt = 1; attempt <= MaxValidationAttempts; attempt++)
         {
             if (job.CancelRequestedUtc is not null)
                 return Fail(GenerationJobFailureKinds.Cancelled, "Cancel observed during page planning.");
+
+            if (!await CanBrowseAndUpdateAsync(requester, authority, cancellationToken).ConfigureAwait(false))
+            {
+                return Fail(
+                    GenerationJobFailureKinds.PermissionLost,
+                    "Browse/Update permission was revoked during page planning.");
+            }
+
+            if (business is not null)
+            {
+                string? authFailure = await _authorization
+                    .ValidateContextIntelligenceExecutionAsync(job, business, requester, cancellationToken)
+                    .ConfigureAwait(false);
+                if (authFailure is not null)
+                {
+                    return Fail(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(authFailure));
+                }
+
+                if (!await ContextIntelligenceFreshness
+                        .IsFreshAsync(business, _profiles, _knowledge, _contentReader, cancellationToken)
+                        .ConfigureAwait(false))
+                {
+                    return Fail(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale));
+                }
+            }
 
             AiStructuredGenerationResult providerResult;
             try
@@ -181,17 +315,81 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
             {
                 throw;
             }
+            catch (AiProviderException ex) when (!ex.Error.Retryable)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Non-retryable provider failure for page-plan job {JobId} attempt {Attempt} kind={Kind}.",
+                    job.Id,
+                    attempt,
+                    ex.Error.Kind);
+                string kind = ex.Error.Kind is AiProviderErrorKind.Configuration or AiProviderErrorKind.InvalidRequest
+                    ? GenerationJobFailureKinds.ProviderConfiguration
+                    : GenerationJobFailureKinds.ExecutorFailed;
+                return FailWithUsage(
+                    kind,
+                    Truncate(AiErrorSanitizer.Sanitize(ex.Error.SanitizedMessage), 512),
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
+            }
+            catch (AiProviderException ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Retryable provider failure for page-plan job {JobId} attempt {Attempt}.",
+                    job.Id,
+                    attempt);
+                lastFailure = Truncate(AiErrorSanitizer.Sanitize(ex.Error.SanitizedMessage), 512);
+                if (attempt >= MaxValidationAttempts)
+                {
+                    return FailWithUsage(
+                        GenerationJobFailureKinds.ExecutorFailed,
+                        lastFailure,
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
+                }
+
+                continue;
+            }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Provider call failed for page-plan job {JobId} attempt {Attempt}.", job.Id, attempt);
                 lastFailure = "Provider call failed for page planning.";
                 if (attempt >= MaxValidationAttempts)
-                    return Fail(GenerationJobFailureKinds.ExecutorFailed, lastFailure);
+                {
+                    return FailWithUsage(
+                        GenerationJobFailureKinds.ExecutorFailed,
+                        lastFailure,
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
+                }
+
                 continue;
             }
 
+            totalInputTokens += providerResult.Usage.InputTokens ?? 0;
+            totalOutputTokens += providerResult.Usage.OutputTokens ?? 0;
+            usageEstimated = usageEstimated && providerResult.Usage.Estimated;
+
+            string outputFingerprint = Convert.ToHexString(
+                    System.Security.Cryptography.SHA256.HashData(
+                        System.Text.Encoding.UTF8.GetBytes(providerResult.OutputJson ?? string.Empty)))
+                .ToLowerInvariant();
+            if (!seenInvalidSchemas.Add(outputFingerprint) && attempt > 1)
+            {
+                return FailWithUsage(
+                    GenerationJobFailureKinds.ProviderConfiguration,
+                    "Provider repeated an identical invalid page-plan schema; not retrying.",
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
+            }
+
             PagePlanValidationResult validation = PagePlanValidator.ValidateProviderOutput(
-                providerResult.OutputJson,
+                providerResult.OutputJson ?? string.Empty,
                 request,
                 scoped);
 
@@ -202,14 +400,56 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                     : "Page plan failed deterministic validation.";
                 if (!validation.Retryable || attempt >= MaxValidationAttempts)
                 {
-                    return Fail(
+                    return FailWithUsage(
                         validation.Retryable
                             ? GenerationJobFailureKinds.ValidationFailed
                             : GenerationJobFailureKinds.ProviderConfiguration,
-                        Truncate(lastFailure, 512));
+                        Truncate(lastFailure, 512),
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
                 }
 
                 continue;
+            }
+
+            // Freshness + auth gate immediately before proposal persistence.
+            if (business is not null)
+            {
+                string? authBeforePersist = await _authorization
+                    .ValidateContextIntelligenceExecutionAsync(job, business, requester, cancellationToken)
+                    .ConfigureAwait(false);
+                if (authBeforePersist is not null)
+                {
+                    return FailWithUsage(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(authBeforePersist),
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
+                }
+
+                if (!await ContextIntelligenceFreshness
+                        .IsFreshAsync(business, _profiles, _knowledge, _contentReader, cancellationToken)
+                        .ConfigureAwait(false))
+                {
+                    return FailWithUsage(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.KnowledgeStale),
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
+                }
+            }
+
+            if (!await CanBrowseAndUpdateAsync(requester, authority, cancellationToken).ConfigureAwait(false))
+            {
+                return FailWithUsage(
+                    GenerationJobFailureKinds.PermissionLost,
+                    "Browse/Update permission was revoked before proposal persistence.",
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
             }
 
             DateTime now = DateTime.UtcNow;
@@ -222,7 +462,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 State = ProposalStates.ReadyForReview,
                 Revision = 1,
                 SiteRootKey = job.SiteRootKey,
-                ContentKey = request.ExistingDocumentKey ?? Guid.Empty,
+                ContentKey = authority,
                 Culture = job.Culture,
                 Segment = job.Segment,
                 ContentVersionId = job.ContentVersionId,
@@ -265,8 +505,8 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
             };
 
             job.ProposalId = proposalId;
-            job.ActualTokens = (providerResult.Usage.InputTokens ?? 0) + (providerResult.Usage.OutputTokens ?? 0);
-            job.UsageEstimated = providerResult.Usage.Estimated;
+            job.ActualTokens = totalInputTokens + totalOutputTokens;
+            job.UsageEstimated = usageEstimated;
             job.CompletedUtc = now;
             job.PromptTemplateVersion = PagePlanPromptTemplates.Version;
             job.SchemaFingerprint = scoped.SchemaFingerprint;
@@ -281,9 +521,9 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 DayUtc = now.Date,
                 ProviderId = job.ProviderId,
                 ModelId = proposal.ModelId,
-                InputTokens = providerResult.Usage.InputTokens ?? 0,
-                OutputTokens = providerResult.Usage.OutputTokens ?? 0,
-                Estimated = providerResult.Usage.Estimated,
+                InputTokens = totalInputTokens,
+                OutputTokens = totalOutputTokens,
+                Estimated = usageEstimated,
                 CreatedUtc = now,
             };
 
@@ -295,7 +535,8 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 Action = GenerationJobAuditActions.JobCompleted,
                 JobId = job.Id,
                 CorrelationId = job.CorrelationId,
-                Detail = $"pagePlanProposal={proposalId:N};sections={validation.Plan.Sections.Count};executable={validation.Plan.ExecutableComposition}",
+                Detail =
+                    $"pagePlanProposal={proposalId:N};sections={validation.Plan.Sections.Count};executable={validation.Plan.ExecutableComposition};attempts={attempt}",
             };
 
             bool persisted = await _proposals.TryCreateReadyForReviewAndCompleteJobAsync(
@@ -310,37 +551,65 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 .ConfigureAwait(false);
 
             if (!persisted)
-                return Fail(GenerationJobFailureKinds.WorkerShutdown, "Lease lost before page-plan proposal persistence.");
+            {
+                return FailWithUsage(
+                    GenerationJobFailureKinds.WorkerShutdown,
+                    "Lease lost before page-plan proposal persistence.",
+                    totalInputTokens,
+                    totalOutputTokens,
+                    usageEstimated);
+            }
 
             return new GenerationJobExecutionResult
             {
                 Succeeded = true,
                 ProposalId = proposalId,
                 AlreadyCompleted = true,
-                InputTokens = providerResult.Usage.InputTokens ?? 0,
-                OutputTokens = providerResult.Usage.OutputTokens ?? 0,
-                UsageEstimated = providerResult.Usage.Estimated,
+                InputTokens = totalInputTokens,
+                OutputTokens = totalOutputTokens,
+                UsageEstimated = usageEstimated,
             };
         }
 
-        return Fail(
+        return FailWithUsage(
             GenerationJobFailureKinds.ValidationFailed,
-            Truncate(lastFailure ?? "Page plan validation exhausted retries.", 512));
+            Truncate(lastFailure ?? "Page plan validation exhausted retries.", 512),
+            totalInputTokens,
+            totalOutputTokens,
+            usageEstimated);
     }
 
-    internal static PagePlanSubmitRequest? DeserializeRequest(string? jobContextJson)
+    /// <summary>Legacy helper retained for callers that still deserialize bare submit requests.</summary>
+    internal static PagePlanSubmitRequest? DeserializeRequest(string? jobContextJson) =>
+        PagePlanJobContextJson.Deserialize(jobContextJson)?.Request;
+
+    private async Task<bool> CanBrowseAndUpdateAsync(IUser user, Guid contentKey, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(jobContextJson))
-            return null;
-        try
-        {
-            return JsonSerializer.Deserialize<PagePlanSubmitRequest>(jobContextJson, JsonOptions);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        if (!await _access.CanBrowseAsync(user, contentKey, cancellationToken).ConfigureAwait(false))
+            return false;
+        return await _access.CanUpdateAsync(user, contentKey, cancellationToken).ConfigureAwait(false);
     }
+
+    private static GenerationPlan BuildStubPlan(
+        PagePlanSubmitRequest request,
+        ScopedComponentIntelligenceCatalogue scoped,
+        ContextIntelligenceJobContext business) =>
+        new()
+        {
+            ContentKey = request.ExistingDocumentKey ?? request.ParentDocumentKey ?? Guid.Empty,
+            ContentTypeKey = business.ContentTypeKey != Guid.Empty
+                ? business.ContentTypeKey
+                : request.TargetDocumentTypeKey,
+            ContentTypeAlias = string.Empty,
+            Culture = request.Culture?.Trim() ?? scoped.Culture,
+            ContentVersionId = string.Empty,
+            SchemaFingerprint = string.IsNullOrWhiteSpace(business.SchemaFingerprint)
+                ? scoped.SchemaFingerprint
+                : business.SchemaFingerprint,
+            MappingRevision = business.MappingRevision,
+            Items = [],
+            Unsupported = [],
+        };
 
     private static GenerationJobExecutionResult Fail(string kind, string message) =>
         new()
@@ -349,6 +618,23 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
             FailureKind = kind,
             FailureMessageScrubbed = message,
             ProposalId = Guid.Empty,
+        };
+
+    private static GenerationJobExecutionResult FailWithUsage(
+        string kind,
+        string message,
+        int inputTokens,
+        int outputTokens,
+        bool usageEstimated) =>
+        new()
+        {
+            Succeeded = false,
+            FailureKind = kind,
+            FailureMessageScrubbed = message,
+            ProposalId = Guid.Empty,
+            InputTokens = inputTokens,
+            OutputTokens = outputTokens,
+            UsageEstimated = usageEstimated,
         };
 
     private static string Truncate(string? value, int max)

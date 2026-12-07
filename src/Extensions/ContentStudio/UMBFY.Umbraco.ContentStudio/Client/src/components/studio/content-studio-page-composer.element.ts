@@ -2,6 +2,7 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { fetchAiConnections, type AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
 import {
   fetchScopedComponentIntelligence,
@@ -10,9 +11,12 @@ import {
 import {
   approvePagePlan,
   cancelPagePlanJob,
+  estimatePagePlan,
   fetchPagePlan,
+  fetchPagePlanCapabilities,
   startPagePlan,
   validatePagePlanEdit,
+  type PagePlanCapabilities,
   type PagePlanDocument,
   type PagePlanIntentKind,
   type PagePlanSection,
@@ -64,6 +68,9 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   private _parentOrDocumentKey = "";
 
   @state()
+  private _parentOrDocumentName = "";
+
+  @state()
   private _documentTypeKey = "";
 
   @state()
@@ -73,10 +80,16 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   private _connectionId = "";
 
   @state()
+  private _includeBusinessContext = false;
+
+  @state()
   private _connections: AiConnectionView[] = [];
 
   @state()
   private _scoped?: ScopedComponentIntelligenceCatalogue;
+
+  @state()
+  private _capabilities?: PagePlanCapabilities;
 
   @state()
   private _busy = false;
@@ -95,6 +108,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
 
   #studio?: ContentStudioStudioContext;
   #gate = new DestinationRequestGate();
+  #lastScopeKey = "";
 
   override connectedCallback() {
     super.connectedCallback();
@@ -104,6 +118,17 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       this.observe(ctx.snapshot, (snapshot) => {
         this._snapshot = snapshot;
         if (snapshot.loading) return;
+        const scopeKey = `${snapshot.selectedSiteRootKey ?? ""}:${snapshot.selectedCulture ?? ""}`;
+        if (scopeKey !== this.#lastScopeKey) {
+          this.#lastScopeKey = scopeKey;
+          this._planView = undefined;
+          this._job = undefined;
+          this._error = undefined;
+          this._parentOrDocumentKey = "";
+          this._parentOrDocumentName = "";
+          this._documentTypeKey = "";
+          this._propertyTypeKey = "";
+        }
         void this.#bootstrap();
       });
     });
@@ -128,15 +153,39 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     if (!snap?.selectedSiteRootKey) return;
     const req = this.#gate.begin(this.#studio?.createScopeSignal());
     try {
-      const connections = await fetchAiConnections(() => this.#authConfig(), req.signal);
+      const [connections, capabilities] = await Promise.all([
+        fetchAiConnections(() => this.#authConfig(), req.signal),
+        fetchPagePlanCapabilities(() => this.#authConfig(), req.signal),
+      ]);
       if (!req.isCurrent()) return;
       this._connections = filterConnectionsForSite(connections, snap.selectedSiteRootKey);
       this._connectionId = this._connections[0]?.id ?? "";
+      this._capabilities = capabilities;
+      if (!capabilities.improveExistingEnabled && this._intent === "improve-existing") {
+        this._intent = "new-page";
+      }
       await this.#refreshScoped(req.signal);
     } catch (error) {
       if (!req.isCurrent()) return;
       this._errorKind = requestErrorKind(error);
       this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
+    }
+  }
+
+  async #pickParentOrDocument() {
+    try {
+      const { UMB_DOCUMENT_PICKER_MODAL } = await import("@umbraco-cms/backoffice/document");
+      const value = await umbOpenModal(this, UMB_DOCUMENT_PICKER_MODAL, {
+        data: { multiple: false },
+      });
+      const selection = (value as { selection?: string[] } | undefined)?.selection?.filter(Boolean) ?? [];
+      const key = selection[0] ?? "";
+      this._parentOrDocumentKey = key;
+      this._parentOrDocumentName = key;
+      this._planView = undefined;
+      await this.#refreshScoped();
+    } catch {
+      // User cancelled picker.
     }
   }
 
@@ -178,24 +227,33 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       await this.#refreshScoped(req.signal);
       if (!req.isCurrent()) return;
       const connection = this._connections.find((c) => c.id === this._connectionId);
+      const estimateBody = {
+        siteRootKey: snap.selectedSiteRootKey,
+        culture: snap.selectedCulture || undefined,
+        intentKind: this._intent,
+        parentDocumentKey: this._intent === "new-page" ? this._parentOrDocumentKey || undefined : undefined,
+        existingDocumentKey: this._intent === "improve-existing" ? this._parentOrDocumentKey || undefined : undefined,
+        targetDocumentTypeKey: this._documentTypeKey,
+        targetPropertyTypeKey: this._propertyTypeKey || undefined,
+        providerConnectionId: this._connectionId,
+        providerId: connection?.providerId,
+        modelId: connection?.modelId,
+        includeBusinessContext: this._includeBusinessContext,
+        brief: this._brief.trim() || undefined,
+        pageObjective: this._objective.trim() || undefined,
+        targetAudience: this._audience.trim() || undefined,
+      };
+      const estimate = await estimatePagePlan(estimateBody, () => this.#authConfig(), req.signal);
+      if (!req.isCurrent()) return;
       const job = await startPagePlan(
         {
-          siteRootKey: snap.selectedSiteRootKey,
-          culture: snap.selectedCulture || undefined,
-          intentKind: this._intent,
+          ...estimateBody,
           pageName: this._pageName.trim() || undefined,
-          pageObjective: this._objective.trim() || undefined,
-          targetAudience: this._audience.trim() || undefined,
-          brief: this._brief.trim() || undefined,
-          parentDocumentKey: this._intent === "new-page" ? this._parentOrDocumentKey || undefined : undefined,
-          existingDocumentKey: this._intent === "improve-existing" ? this._parentOrDocumentKey || undefined : undefined,
-          targetDocumentTypeKey: this._documentTypeKey,
-          targetPropertyTypeKey: this._propertyTypeKey || undefined,
-          providerConnectionId: this._connectionId,
           providerId: connection?.providerId,
           modelId: connection?.modelId,
           idempotencyKey: createJobIdempotencyKey(),
           schemaFingerprint: this._scoped?.schemaFingerprint,
+          confirmationBound: estimate.requiresConfirmation ? estimate.confirmationBound : undefined,
         },
         () => this.#authConfig(),
         req.signal,
@@ -265,6 +323,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       this._planView = await validatePagePlanEdit(
         this._planView.proposalId,
         sections,
+        this._planView.proposalRevision,
         () => this.#authConfig(),
       );
     } catch (error) {
@@ -378,34 +437,52 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               name="intent"
               value=${this._intent}
               @change=${(e: Event) => {
-                this._intent = (e.target as HTMLInputElement).value as PagePlanIntentKind;
+                const next = (e.target as HTMLInputElement).value as PagePlanIntentKind;
+                if (next === "improve-existing" && this._capabilities && !this._capabilities.improveExistingEnabled) {
+                  this._error = this._capabilities.improveExistingMessage;
+                  this._intent = "new-page";
+                  return;
+                }
+                this._intent = next;
+                this._planView = undefined;
                 void this.#refreshScoped();
               }}
             >
               <uui-radio value="new-page" label=${this.localize.term("contentStudio_pageComposerIntentNew")}
                 >${this.localize.term("contentStudio_pageComposerIntentNew")}</uui-radio
               >
-              <uui-radio value="improve-existing" label=${this.localize.term("contentStudio_pageComposerIntentImprove")}
+              <uui-radio
+                value="improve-existing"
+                ?disabled=${this._capabilities ? !this._capabilities.improveExistingEnabled : true}
+                label=${this.localize.term("contentStudio_pageComposerIntentImprove")}
                 >${this.localize.term("contentStudio_pageComposerIntentImprove")}</uui-radio
               >
             </uui-radio-group>
+            ${this._capabilities && !this._capabilities.improveExistingEnabled
+              ? html`<p class="muted" data-testid="cs-page-composer-improve-deferred">
+                  ${this.localize.term("contentStudio_pageComposerImproveDeferred")}
+                </p>`
+              : nothing}
           </uui-form-layout-item>
 
           <uui-form-layout-item>
-            <uui-label slot="label" for="cs-pc-doc"
+            <uui-label slot="label"
               >${this._intent === "new-page"
                 ? this.localize.term("contentStudio_pageComposerParent")
                 : this.localize.term("contentStudio_pageComposerExisting")}</uui-label
             >
-            <uui-input
-              id="cs-pc-doc"
-              data-testid="cs-page-composer-document-key"
-              .value=${this._parentOrDocumentKey}
-              @input=${(e: Event) => {
-                this._parentOrDocumentKey = (e.target as HTMLInputElement).value.trim();
-              }}
-              @change=${() => void this.#refreshScoped()}
-            ></uui-input>
+            <div class="actions">
+              <uui-button
+                look="secondary"
+                data-testid="cs-page-composer-pick-document"
+                ?disabled=${this._busy}
+                @click=${() => void this.#pickParentOrDocument()}
+                >${this.localize.term("contentStudio_pageComposerPickDocument")}</uui-button
+              >
+              <span class="muted" data-testid="cs-page-composer-document-key"
+                >${this._parentOrDocumentName || this._parentOrDocumentKey || "—"}</span
+              >
+            </div>
           </uui-form-layout-item>
 
           <uui-form-layout-item>
@@ -497,6 +574,19 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
             ></uui-select>
           </uui-form-layout-item>
 
+          <uui-form-layout-item>
+            <uui-checkbox
+              data-testid="cs-page-composer-business-context"
+              .checked=${this._includeBusinessContext}
+              @change=${(e: Event) => {
+                this._includeBusinessContext = (e.target as HTMLInputElement).checked;
+              }}
+              label=${this.localize.term("contentStudio_pageComposerIncludeBusinessContext")}
+              >${this.localize.term("contentStudio_pageComposerIncludeBusinessContext")}</uui-checkbox
+            >
+            <p class="muted">${this.localize.term("contentStudio_pageComposerBusinessContextHint")}</p>
+          </uui-form-layout-item>
+
           ${this.#renderContextPreview(this._scoped)}
 
           <div class="actions">
@@ -549,6 +639,9 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
                     </ul>`
                   : nothing}
                 ${this.#renderSections(this._planView.plan)}
+                <p class="muted" data-testid="cs-page-composer-no-write">
+                  ${this.localize.term("contentStudio_pageComposerNoContentWrite")}
+                </p>
                 <div class="actions">
                   <uui-button
                     look="primary"

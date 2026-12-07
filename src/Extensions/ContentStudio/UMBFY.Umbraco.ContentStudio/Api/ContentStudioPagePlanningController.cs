@@ -33,12 +33,30 @@ public sealed class ContentStudioPagePlanningController : ManagementApiControlle
         _security = security ?? throw new ArgumentNullException(nameof(security));
     }
 
+    [HttpGet("capabilities")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(PagePlanCapabilitiesView), StatusCodes.Status200OK)]
+    public IActionResult Capabilities() => Ok(_plans.GetCapabilities());
+
+    [HttpPost("estimate")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.CreateGenerationJobs)]
+    [ProducesResponseType(typeof(GenerationJobEstimate), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public Task<IActionResult> Estimate(
+        [FromBody] PagePlanEstimateRequest request,
+        CancellationToken cancellationToken = default) =>
+        Execute(async user => Ok(await _plans.EstimateAsync(request, user, cancellationToken).ConfigureAwait(false)));
+
     [HttpPost]
     [MapToApiVersion("1.0")]
     [Authorize(Policy = ContentStudioAuthorizationPolicies.CreateGenerationJobs)]
     [ProducesResponseType(typeof(GenerationJobView), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> Start(
         [FromBody] PagePlanSubmitRequest request,
         CancellationToken cancellationToken = default) =>
@@ -63,6 +81,7 @@ public sealed class ContentStudioPagePlanningController : ManagementApiControlle
     [MapToApiVersion("1.0")]
     [Authorize(Policy = ContentStudioAuthorizationPolicies.CancelGenerationJobs)]
     [ProducesResponseType(typeof(GenerationJobView), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public Task<IActionResult> CancelJob(Guid jobId, CancellationToken cancellationToken = default) =>
         Execute(async user =>
             Ok(await _plans.CancelJobAsync(jobId, user, cancellationToken).ConfigureAwait(false)));
@@ -84,6 +103,9 @@ public sealed class ContentStudioPagePlanningController : ManagementApiControlle
     [Authorize(Policy = ContentStudioAuthorizationPolicies.ReviewProposals)]
     [ProducesResponseType(typeof(PagePlanView), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> ValidateEdit(
         Guid proposalId,
         [FromBody] PagePlanEditRequest request,
@@ -99,6 +121,9 @@ public sealed class ContentStudioPagePlanningController : ManagementApiControlle
     [Authorize(Policy = ContentStudioAuthorizationPolicies.ReviewProposals)]
     [ProducesResponseType(typeof(PagePlanView), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<IActionResult> Approve(
         Guid proposalId,
         [FromQuery] int expectedRevision,
@@ -119,6 +144,14 @@ public sealed class ContentStudioPagePlanningController : ManagementApiControlle
         catch (PagePlanningForbiddenException ex)
         {
             return StatusCode(StatusCodes.Status403Forbidden, ex.Message);
+        }
+        catch (PagePlanningNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (PagePlanningConcurrencyException ex)
+        {
+            return Conflict(ex.Message);
         }
         catch (PagePlanningValidationException ex)
         {

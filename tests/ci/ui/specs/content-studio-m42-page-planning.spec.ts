@@ -54,6 +54,9 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     await expect(page.locator('[data-testid="cs-page-composer-generate"]').first()).toBeVisible();
     await expect(page.locator('[data-testid="cs-page-composer-brief"]').first()).toBeVisible();
     await expect(page.locator('[data-testid="cs-page-composer-connection"]').first()).toBeVisible();
+    await expect(page.locator('[data-testid="cs-page-composer-pick-document"]').first()).toBeVisible();
+    await expect(page.locator('[data-testid="cs-page-composer-business-context"]').first()).toBeVisible();
+    await expect(page.locator('[data-testid="cs-page-composer-improve-deferred"]').first()).toBeVisible();
 
     // Plan-only: no publish / create-page CTAs in the composer surface.
     await expect(page.locator('[data-testid="cs-page-composer"]')).not.toContainText(/publish/i);

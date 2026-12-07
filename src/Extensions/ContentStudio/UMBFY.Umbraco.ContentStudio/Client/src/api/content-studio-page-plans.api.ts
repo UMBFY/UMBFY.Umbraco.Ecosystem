@@ -4,7 +4,7 @@ import {
   contentStudioSendJson,
   type ContentStudioAuthConfig,
 } from "./content-studio-http.js";
-import type { GenerationJobView } from "./content-studio-jobs.api.js";
+import type { GenerationJobEstimate, GenerationJobView } from "./content-studio-jobs.api.js";
 
 export type PagePlanIntentKind = "new-page" | "improve-existing";
 
@@ -69,6 +69,12 @@ export interface PagePlanView {
   failureMessage?: string | null;
 }
 
+export interface PagePlanCapabilities {
+  improveExistingEnabled: boolean;
+  improveExistingStatus: string;
+  improveExistingMessage: string;
+}
+
 export interface PagePlanSubmitRequest {
   siteRootKey: string;
   culture?: string;
@@ -89,6 +95,48 @@ export interface PagePlanSubmitRequest {
   idempotencyKey?: string;
   schemaFingerprint?: string;
   includeBusinessContext?: boolean;
+  confirmationBound?: string;
+}
+
+export interface PagePlanEstimateRequest {
+  siteRootKey: string;
+  culture?: string;
+  intentKind: PagePlanIntentKind;
+  parentDocumentKey?: string;
+  existingDocumentKey?: string;
+  targetDocumentTypeKey: string;
+  targetPropertyTypeKey?: string;
+  providerConnectionId: string;
+  providerId?: string;
+  modelId?: string;
+  includeBusinessContext?: boolean;
+  brief?: string;
+  pageObjective?: string;
+  targetAudience?: string;
+  preferredComponentKeys?: string[];
+}
+
+export async function fetchPagePlanCapabilities(
+  auth: () => Promise<ContentStudioAuthConfig>,
+  signal?: AbortSignal,
+): Promise<PagePlanCapabilities> {
+  return contentStudioGet<PagePlanCapabilities>(`${CONTENT_STUDIO_PAGE_PLANS_PATH}/capabilities`, auth, signal);
+}
+
+export async function estimatePagePlan(
+  body: PagePlanEstimateRequest,
+  auth: () => Promise<ContentStudioAuthConfig>,
+  signal?: AbortSignal,
+): Promise<GenerationJobEstimate> {
+  const result = await contentStudioSendJson<GenerationJobEstimate>(
+    `${CONTENT_STUDIO_PAGE_PLANS_PATH}/estimate`,
+    "POST",
+    auth,
+    body,
+    signal,
+  );
+  if (!result) throw new Error("Page plan estimate returned an empty response.");
+  return result;
 }
 
 export async function startPagePlan(
@@ -142,6 +190,7 @@ export async function fetchPagePlan(
 export async function validatePagePlanEdit(
   proposalId: string,
   sections: PagePlanSection[],
+  expectedRevision: number,
   auth: () => Promise<ContentStudioAuthConfig>,
   signal?: AbortSignal,
 ): Promise<PagePlanView> {
@@ -149,7 +198,7 @@ export async function validatePagePlanEdit(
     `${CONTENT_STUDIO_PAGE_PLANS_PATH}/${proposalId}/validate-edit`,
     "POST",
     auth,
-    { proposalId, sections },
+    { proposalId, expectedRevision, sections },
     signal,
   );
   if (!result) throw new Error("Page plan validate-edit returned an empty response.");

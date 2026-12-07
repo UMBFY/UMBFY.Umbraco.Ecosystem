@@ -69,7 +69,55 @@ public sealed class PagePlanValidatorTests
     public void UnknownAreaAllowance_IsRejected()
     {
         ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: true, areaKind: AreaAllowanceKind.Unknown);
-        string json = ProviderJson(Component, PropertyType, DataType, placement: "area", areaKey: Area);
+        string json = JsonSerializer.Serialize(new
+        {
+            pageObjective = "Area",
+            seoIntent = "seo",
+            sections = new object[]
+            {
+                new
+                {
+                    clientTempId = "parent",
+                    sortOrder = 0,
+                    purpose = "Parent",
+                    contentElementTypeKey = Component.ToString("D"),
+                    targetPropertyTypeKey = PropertyType.ToString("D"),
+                    targetDataTypeKey = DataType.ToString("D"),
+                    placementKind = "root",
+                    areaKey = "",
+                    parentClientTempId = "",
+                    columnSpan = 0,
+                    rowSpan = 0,
+                    settingsElementTypeKey = "",
+                    action = PagePlanSectionActions.ProposeNew,
+                    selectionRationale = "parent",
+                    requiredSettings = Array.Empty<string>(),
+                    requiredReferences = Array.Empty<string>(),
+                    unresolvedRequirements = Array.Empty<string>(),
+                },
+                new
+                {
+                    clientTempId = "child",
+                    sortOrder = 1,
+                    purpose = "Child",
+                    contentElementTypeKey = Component.ToString("D"),
+                    targetPropertyTypeKey = PropertyType.ToString("D"),
+                    targetDataTypeKey = DataType.ToString("D"),
+                    placementKind = "area",
+                    areaKey = Area.ToString("D"),
+                    parentClientTempId = "parent",
+                    columnSpan = 0,
+                    rowSpan = 0,
+                    settingsElementTypeKey = "",
+                    action = PagePlanSectionActions.ProposeNew,
+                    selectionRationale = "child",
+                    requiredSettings = Array.Empty<string>(),
+                    requiredReferences = Array.Empty<string>(),
+                    unresolvedRequirements = Array.Empty<string>(),
+                },
+            },
+            unresolvedRequirements = Array.Empty<string>(),
+        });
 
         PagePlanValidationResult result = PagePlanValidator.ValidateProviderOutput(json, Request(), scoped);
 
@@ -133,6 +181,203 @@ public sealed class PagePlanValidatorTests
             s => s.ContentElementTypeAlias.Contains("evil", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Fact]
+    public void MissingParent_IsRejected()
+    {
+        ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: true);
+        string json = NestedJson(parentId: "missing-parent");
+
+        PagePlanValidationResult result = PagePlanValidator.ValidateProviderOutput(json, Request(), scoped);
+
+        Assert.False(result.Accepted);
+        Assert.Contains(result.Errors, e => e.Contains("parentClientTempId", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void CyclicPlanGraph_IsRejected()
+    {
+        ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: true);
+        var payload = new
+        {
+            pageObjective = "Cycle",
+            seoIntent = "seo",
+            sections = new object[]
+            {
+                new
+                {
+                    clientTempId = "a",
+                    sortOrder = 0,
+                    purpose = "A",
+                    contentElementTypeKey = Component.ToString("D"),
+                    targetPropertyTypeKey = PropertyType.ToString("D"),
+                    targetDataTypeKey = DataType.ToString("D"),
+                    placementKind = "area",
+                    areaKey = Area.ToString("D"),
+                    parentClientTempId = "b",
+                    columnSpan = 0,
+                    rowSpan = 0,
+                    settingsElementTypeKey = "",
+                    action = PagePlanSectionActions.ProposeNew,
+                    selectionRationale = "a",
+                    requiredSettings = Array.Empty<string>(),
+                    requiredReferences = Array.Empty<string>(),
+                    unresolvedRequirements = Array.Empty<string>(),
+                },
+                new
+                {
+                    clientTempId = "b",
+                    sortOrder = 1,
+                    purpose = "B",
+                    contentElementTypeKey = Component.ToString("D"),
+                    targetPropertyTypeKey = PropertyType.ToString("D"),
+                    targetDataTypeKey = DataType.ToString("D"),
+                    placementKind = "area",
+                    areaKey = Area.ToString("D"),
+                    parentClientTempId = "a",
+                    columnSpan = 0,
+                    rowSpan = 0,
+                    settingsElementTypeKey = "",
+                    action = PagePlanSectionActions.ProposeNew,
+                    selectionRationale = "b",
+                    requiredSettings = Array.Empty<string>(),
+                    requiredReferences = Array.Empty<string>(),
+                    unresolvedRequirements = Array.Empty<string>(),
+                },
+            },
+            unresolvedRequirements = Array.Empty<string>(),
+        };
+
+        PagePlanValidationResult result = PagePlanValidator.ValidateProviderOutput(
+            JsonSerializer.Serialize(payload),
+            Request(),
+            scoped);
+
+        Assert.False(result.Accepted);
+        Assert.Contains(result.Errors, e => e.Contains("circular", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void MalformedIdentifier_IsRejected_NotConvertedToEmpty()
+    {
+        ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: true);
+        string json = ProviderJson(Component, PropertyType, DataType)
+            .Replace(Component.ToString("D"), "not-a-guid", StringComparison.Ordinal);
+
+        PagePlanValidationResult result = PagePlanValidator.ValidateProviderOutput(json, Request(), scoped);
+
+        Assert.False(result.Accepted);
+        Assert.Contains(result.Errors, e => e.Contains("malformed identifier", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ProviderClaimingUnresolvedResolved_IsIgnored_ServerDerivesRequirements()
+    {
+        ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: false);
+        string json = ProviderJson(Component, PropertyType, DataType);
+
+        PagePlanValidationResult result = PagePlanValidator.ValidateProviderOutput(json, Request(), scoped);
+
+        Assert.True(result.Accepted);
+        Assert.False(result.Plan!.ExecutableComposition);
+        Assert.NotEmpty(result.Plan.UnresolvedRequirements);
+        Assert.Equal(PagePlanLifecycleStates.RequiresInput, result.Plan.LifecycleState);
+    }
+
+    [Fact]
+    public void ImproveExisting_IsRejectedWhileDeferred()
+    {
+        ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: true);
+        var request = Request();
+        request.IntentKind = PagePlanIntentKinds.ImproveExisting;
+        request.ExistingDocumentKey = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        string json = ProviderJson(Component, PropertyType, DataType);
+
+        PagePlanValidationResult result = PagePlanValidator.ValidateProviderOutput(json, request, scoped);
+
+        Assert.False(result.Accepted);
+        Assert.Contains(result.Errors, e => e.Contains("deferred", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void AmbiguousSharedDataType_RequiresExplicitPropertyIdentity()
+    {
+        ScopedComponentIntelligenceCatalogue scoped = Catalogue(ready: true, duplicateProperty: true);
+        var request = Request();
+        request.TargetPropertyTypeKey = null;
+        string json = ProviderJson(Component, Guid.Empty, DataType)
+            .Replace($"\"{Guid.Empty:D}\"", "\"\"", StringComparison.Ordinal);
+
+        // Empty property identity with two properties sharing Data Type must fail.
+        var payload = new
+        {
+            pageObjective = "Ambiguous",
+            seoIntent = "seo",
+            sections = new[]
+            {
+                new
+                {
+                    clientTempId = "s1",
+                    sortOrder = 0,
+                    purpose = "Hero",
+                    contentElementTypeKey = Component.ToString("D"),
+                    targetPropertyTypeKey = "",
+                    targetDataTypeKey = DataType.ToString("D"),
+                    placementKind = "root",
+                    areaKey = "",
+                    parentClientTempId = "",
+                    columnSpan = 0,
+                    rowSpan = 0,
+                    settingsElementTypeKey = "",
+                    action = PagePlanSectionActions.ProposeNew,
+                    selectionRationale = "ok",
+                    requiredSettings = Array.Empty<string>(),
+                    requiredReferences = Array.Empty<string>(),
+                    unresolvedRequirements = Array.Empty<string>(),
+                },
+            },
+            unresolvedRequirements = Array.Empty<string>(),
+        };
+
+        PagePlanValidationResult result = PagePlanValidator.ValidateProviderOutput(
+            JsonSerializer.Serialize(payload),
+            request,
+            scoped);
+
+        Assert.False(result.Accepted);
+        Assert.Contains(result.Errors, e => e.Contains("ambiguous", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string NestedJson(string parentId) =>
+        JsonSerializer.Serialize(new
+        {
+            pageObjective = "Nested",
+            seoIntent = "seo",
+            sections = new[]
+            {
+                new
+                {
+                    clientTempId = "child",
+                    sortOrder = 0,
+                    purpose = "Nested",
+                    contentElementTypeKey = Component.ToString("D"),
+                    targetPropertyTypeKey = PropertyType.ToString("D"),
+                    targetDataTypeKey = DataType.ToString("D"),
+                    placementKind = "area",
+                    areaKey = Area.ToString("D"),
+                    parentClientTempId = parentId,
+                    columnSpan = 0,
+                    rowSpan = 0,
+                    settingsElementTypeKey = "",
+                    action = PagePlanSectionActions.ProposeNew,
+                    selectionRationale = "nested",
+                    requiredSettings = Array.Empty<string>(),
+                    requiredReferences = Array.Empty<string>(),
+                    unresolvedRequirements = Array.Empty<string>(),
+                },
+            },
+            unresolvedRequirements = Array.Empty<string>(),
+        });
+
     private static PagePlanSubmitRequest Request() =>
         new()
         {
@@ -194,8 +439,10 @@ public sealed class PagePlanValidatorTests
         bool ready,
         bool columnSpanUnknown = false,
         string areaKind = AreaAllowanceKind.Open,
-        bool requireSettings = false)
+        bool requireSettings = false,
+        bool duplicateProperty = false)
     {
+        Guid secondProperty = Guid.Parse("99999999-9999-9999-9999-999999999999");
         var readiness = new ComponentGenerationReadiness
         {
             Overall = ready ? GenerationReadiness.Ready : GenerationReadiness.NotReady,
@@ -223,21 +470,49 @@ public sealed class PagePlanValidatorTests
             [
                 new AllowedChildDocumentType { Key = DocType, Alias = "contentPage", Name = "Content Page" },
             ],
-            CompositionProperties =
-            [
-                new DocumentCompositionProperty
-                {
-                    DocumentTypeKey = DocType,
-                    DocumentTypeAlias = "contentPage",
-                    PropertyTypeKey = PropertyType,
-                    PropertyAlias = "grid",
-                    PropertyName = "Grid",
-                    DataTypeKey = DataType,
-                    PropertyEditorAlias = "Umbraco.BlockGrid",
-                    Kind = PropertyEditorKind.BlockGrid,
-                    AllowedBlockContentTypeKeys = [Component],
-                },
-            ],
+            CompositionProperties = duplicateProperty
+                ?
+                [
+                    new DocumentCompositionProperty
+                    {
+                        DocumentTypeKey = DocType,
+                        DocumentTypeAlias = "contentPage",
+                        PropertyTypeKey = PropertyType,
+                        PropertyAlias = "grid",
+                        PropertyName = "Grid",
+                        DataTypeKey = DataType,
+                        PropertyEditorAlias = "Umbraco.BlockGrid",
+                        Kind = PropertyEditorKind.BlockGrid,
+                        AllowedBlockContentTypeKeys = [Component],
+                    },
+                    new DocumentCompositionProperty
+                    {
+                        DocumentTypeKey = DocType,
+                        DocumentTypeAlias = "contentPage",
+                        PropertyTypeKey = secondProperty,
+                        PropertyAlias = "gridAlt",
+                        PropertyName = "Grid Alt",
+                        DataTypeKey = DataType,
+                        PropertyEditorAlias = "Umbraco.BlockGrid",
+                        Kind = PropertyEditorKind.BlockGrid,
+                        AllowedBlockContentTypeKeys = [Component],
+                    },
+                ]
+                :
+                [
+                    new DocumentCompositionProperty
+                    {
+                        DocumentTypeKey = DocType,
+                        DocumentTypeAlias = "contentPage",
+                        PropertyTypeKey = PropertyType,
+                        PropertyAlias = "grid",
+                        PropertyName = "Grid",
+                        DataTypeKey = DataType,
+                        PropertyEditorAlias = "Umbraco.BlockGrid",
+                        Kind = PropertyEditorKind.BlockGrid,
+                        AllowedBlockContentTypeKeys = [Component],
+                    },
+                ],
             AllowedComponents =
             [
                 new ComponentIntelligenceEntry

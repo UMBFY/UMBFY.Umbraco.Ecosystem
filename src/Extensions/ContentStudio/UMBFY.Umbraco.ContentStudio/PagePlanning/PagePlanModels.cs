@@ -127,7 +127,34 @@ public sealed class PagePlanView
 public sealed class PagePlanEditRequest
 {
     public Guid ProposalId { get; set; }
+    public int ExpectedRevision { get; set; }
     public IReadOnlyList<PagePlanSection> Sections { get; set; } = [];
+}
+
+public sealed class PagePlanEstimateRequest
+{
+    public Guid SiteRootKey { get; set; }
+    public string? Culture { get; set; }
+    public string IntentKind { get; set; } = PagePlanIntentKinds.NewPage;
+    public Guid? ParentDocumentKey { get; set; }
+    public Guid? ExistingDocumentKey { get; set; }
+    public Guid TargetDocumentTypeKey { get; set; }
+    public Guid? TargetPropertyTypeKey { get; set; }
+    public Guid ProviderConnectionId { get; set; }
+    public string? ProviderId { get; set; }
+    public string? ModelId { get; set; }
+    public bool IncludeBusinessContext { get; set; }
+    public string? Brief { get; set; }
+    public string? PageObjective { get; set; }
+    public string? TargetAudience { get; set; }
+    public IReadOnlyList<Guid>? PreferredComponentKeys { get; set; }
+}
+
+public sealed class PagePlanCapabilitiesView
+{
+    public required bool ImproveExistingEnabled { get; init; }
+    public required string ImproveExistingStatus { get; init; }
+    public required string ImproveExistingMessage { get; init; }
 }
 
 public class PagePlanningException : Exception
@@ -149,4 +176,30 @@ public sealed class PagePlanningForbiddenException : PagePlanningException
     public PagePlanningForbiddenException(string message) : base(message)
     {
     }
+}
+
+public sealed class PagePlanningNotFoundException : PagePlanningException
+{
+    public PagePlanningNotFoundException()
+        : base("Page plan was not found.")
+    {
+    }
+}
+
+public sealed class PagePlanningConcurrencyException : PagePlanningException
+{
+    public PagePlanningConcurrencyException(string message) : base(message)
+    {
+    }
+}
+
+/// <summary>M4.2 defers existing-page block discovery; keep the mode explicitly disabled.</summary>
+public static class PagePlanImproveExistingPolicy
+{
+    // Property (not const) so call sites remain reachable for M4.3 enablement.
+    public static bool Enabled => false;
+
+    public const string Status = "deferred-m4.3";
+    public const string Message =
+        "Improve-existing page planning is deferred until authored block discovery ships (M4.3+). Use new-page planning in M4.2.";
 }
