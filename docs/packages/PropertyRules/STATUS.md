@@ -32,7 +32,7 @@ on SQLite with a clean unattended install and this package referenced.
 | M8 Server-side publish enforcement | Verified | Publish with the conditionally required property empty returns 400 `CancelledByEvent`; filling it publishes; the condition off publishes |
 | M9 Block and culture verification | Verified for Block List, Block Grid, nested blocks, block settings, standard editing, culture variance and split view. Per-instance isolation: Verified by unit test and by Umbraco's own instantiation model; the browser check remains inconclusive, see below |
 | M10 Caching and invalidation | Implemented | 30 s client cache and payload cache refresher written; not yet measured under load |
-| M10 Benchmarks | Not started | No measurements recorded, so no performance claim is made |
+| M10 Benchmarks | Verified | Measured on both channels and in the browser evaluator; figures below |
 | M11 Integration, end-to-end, accessibility | In progress | Scripted browser verification against the live host is recorded below; no committed Playwright suite yet; accessibility review not started |
 | M12 Documentation and release candidate | In progress | [README.md](README.md) written; NuGet metadata and marketplace materials not started |
 
@@ -92,6 +92,31 @@ The 17 host carries only the link rule, so a Journey Card there shows `descripti
 toggle. On the 18 host a second fixture rule also governs `description`, which is why the 18
 measurements show it hidden. Same engine, different rule data.
 
+## Benchmarks
+
+From `EvaluationBenchmarks` (xUnit) and `evaluation/benchmark.test.ts` (Vitest), both
+committed and run as part of the suite. Microseconds per resolve, mean over 500 iterations
+after 50 warm-up rounds, on this container. Absolute numbers depend on the machine; the
+shape is what matters.
+
+| Scenario | C# on 18.1.1 | C# on 17.6.2 | TypeScript |
+| --- | --- | --- | --- |
+| Acceptance scenario (1 rule, 3 targets) | 1.63 us | 1.56 us | 0.88 us |
+| 100 rules over 100 properties | 71.00 us | 93.63 us | 48.42 us |
+| 50 block instances x 20 rules (one page) | 714 us total, 14.29 us per instance | 792 us total, 15.85 us per instance | 244 us total, 4.88 us per instance |
+| 5 cultures x 100 rules (one document) | 421 us total, 84.15 us per culture | 444 us total, 88.86 us per culture | not applicable |
+| 20 nested condition groups | 2.98 us | 3.81 us | covered by the shared fixtures |
+| 10 rules -> 100 rules | 10.81 us -> 82.33 us (7.6x) | 10.23 us -> 88.02 us (8.6x) | 3.74 us -> 26.84 us (7.2x) |
+
+What this says: the worst case the specification asks about — a hundred rules over a hundred
+properties — costs well under a tenth of a millisecond per dataset, so a keystroke in the
+editor re-resolves in a fraction of one frame, and a page of fifty blocks re-resolves in
+under a millisecond. Ten times the rules costs roughly eight times the work, not a hundred,
+so the engine is linear in the number of rules and there is no hidden quadratic.
+
+The assertions in those tests sit roughly two orders of magnitude above the measurements, so
+they fail on an algorithmic regression rather than on a busy runner.
+
 ## Not yet verified
 
 - **Two instances of the *same* element type, open at the same time, in the browser.**
@@ -106,7 +131,9 @@ measurements show it hidden. Same engine, different rule data.
   isolation itself is covered by `owner-runtime.test.ts` ("keeps two instances of the same
   element type independent") against the real guard managers, and follows from Umbraco
   instantiating one `workspaceContext` per block workspace. Recorded rather than claimed.
-- **Performance.** No benchmark has been run, so no figure is quoted anywhere.
+- **Performance under a real editing load in a browser.** The evaluator itself is
+  measured below, but no profile has been taken of the whole backoffice with a hundred
+  rules live, so no end-to-end "keystroke to repaint" figure is quoted.
 
 ## Defects found by running it
 
