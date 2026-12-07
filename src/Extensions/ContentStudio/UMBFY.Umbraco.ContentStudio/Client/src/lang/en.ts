@@ -304,6 +304,9 @@ export default {
       "Transmits consented Active profile knowledge under Content Studio transmission policy.",
     pageComposerImproveDeferred:
       "Improve-existing planning is deferred until authored block discovery ships. Use new-page planning.",
+    pageComposerEstimateLabel: "Estimated usage",
+    pageComposerEstimateHint: "This plan exceeds the confirmation threshold. Confirm to proceed.",
+    pageComposerConfirmEstimate: "Confirm and generate",
     pageComposerGenerate: "Generate page plan",
     pageComposerPlan: "Page plan",
     pageComposerLifecycle: "Lifecycle",

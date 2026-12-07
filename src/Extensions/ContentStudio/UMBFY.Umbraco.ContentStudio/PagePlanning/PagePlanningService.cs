@@ -870,6 +870,12 @@ public sealed class PagePlanningService : IPagePlanningService
         return Math.Clamp(baseUsage, 256, 100_000);
     }
 
+    internal static string BindConfirmationForTest(Guid principalKey, PagePlanSubmitRequest request, int estimatedTokens, string catalogueFingerprint) =>
+        BindConfirmation(principalKey, request, estimatedTokens);
+
+    internal static string DeriveIdempotencyKeyForTest(Guid userKey, PagePlanSubmitRequest request) =>
+        DeriveIdempotencyKey(userKey, request);
+
     private static string BindConfirmation(Guid principalKey, PagePlanSubmitRequest request, int estimatedTokens)
     {
         long expiryWindow = DateTime.UtcNow.Ticks / (TimeSpan.TicksPerMinute * 15);

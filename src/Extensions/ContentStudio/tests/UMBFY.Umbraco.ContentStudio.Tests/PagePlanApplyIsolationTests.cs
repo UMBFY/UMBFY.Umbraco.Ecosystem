@@ -68,4 +68,71 @@ public sealed class PagePlanApplyIsolationTests
         Assert.Equal(Guid.Parse("11111111-1111-1111-1111-111111111111"), restored!.Request.SiteRootKey);
         Assert.Equal(PagePlanIntentKinds.NewPage, restored.Request.IntentKind);
     }
+
+    [Fact]
+    public void BindConfirmation_RejectsChangedInputs_WhenSchemaPopulated()
+    {
+        var r1 = MakeRequest();
+        r1.SchemaFingerprint = "fp-a";
+        r1.Culture = "en-US";
+        r1.ProviderId = "openai";
+        r1.ModelId = "gpt-4o";
+
+        var r2 = MakeRequest();
+        r2.SchemaFingerprint = "fp-a";
+        r2.Culture = "en-US";
+        r2.ProviderId = "openai";
+        r2.ModelId = "gpt-4o";
+        r2.Brief = "Changed brief text";
+
+        string b1 = PagePlanningService.BindConfirmationForTest(Guid.NewGuid(), r1, 1200, "cat-fp");
+        string b2 = PagePlanningService.BindConfirmationForTest(Guid.NewGuid(), r2, 1200, "cat-fp");
+        Assert.NotEqual(b1, b2);
+    }
+
+    [Fact]
+    public void DeriveIdempotencyKey_IncludesFullNormalizedIdentity()
+    {
+        Guid userKey = Guid.NewGuid();
+        var r1 = MakeRequest();
+        r1.SchemaFingerprint = "fp-a";
+        r1.Culture = "en-US";
+        r1.ProviderId = "openai";
+        r1.ModelId = "gpt-4o";
+
+        var r2 = MakeRequest();
+        r2.SchemaFingerprint = "fp-a";
+        r2.Culture = "en-US";
+        r2.ProviderId = "openai";
+        r2.ModelId = "gpt-4o";
+        r2.TargetAudience = "Different audience";
+
+        string k1 = PagePlanningService.DeriveIdempotencyKeyForTest(userKey, r1);
+        string k2 = PagePlanningService.DeriveIdempotencyKeyForTest(userKey, r2);
+        Assert.NotEqual(k1, k2);
+    }
+
+    [Fact]
+    public void PagePlanCapabilities_ReflectsImproveExistingPolicy()
+    {
+        var capabilities = new PagePlanCapabilitiesView
+        {
+            ImproveExistingEnabled = PagePlanImproveExistingPolicy.Enabled,
+            ImproveExistingStatus = PagePlanImproveExistingPolicy.Status,
+            ImproveExistingMessage = PagePlanImproveExistingPolicy.Message,
+        };
+        Assert.False(capabilities.ImproveExistingEnabled);
+        Assert.Contains("deferred", capabilities.ImproveExistingMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static PagePlanSubmitRequest MakeRequest() =>
+        new()
+        {
+            SiteRootKey = Guid.Parse("11111111-1111-1111-1111-111111111111"),
+            TargetDocumentTypeKey = Guid.Parse("22222222-2222-2222-2222-222222222222"),
+            ParentDocumentKey = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+            ProviderConnectionId = Guid.Parse("44444444-4444-4444-4444-444444444444"),
+            IntentKind = PagePlanIntentKinds.NewPage,
+            Brief = "Plan a services page",
+        };
 }

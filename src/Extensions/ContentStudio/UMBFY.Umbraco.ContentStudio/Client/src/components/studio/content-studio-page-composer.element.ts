@@ -106,6 +106,12 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   @state()
   private _planView?: PagePlanView;
 
+  @state()
+  private _pendingEstimate?: { estimatedUsage: number; requiresConfirmation: boolean; confirmationBound: string };
+
+  @state()
+  private _estimateConfirmed = false;
+
   #studio?: ContentStudioStudioContext;
   #gate = new DestinationRequestGate();
   #lastScopeKey = "";
@@ -180,9 +186,14 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       });
       const selection = (value as { selection?: string[] } | undefined)?.selection?.filter(Boolean) ?? [];
       const key = selection[0] ?? "";
+      if (key === this._parentOrDocumentKey) return;
       this._parentOrDocumentKey = key;
-      this._parentOrDocumentName = key;
+      this._parentOrDocumentName = key ? `Document ${key.substring(0, 8)}…` : "";
       this._planView = undefined;
+      this._pendingEstimate = undefined;
+      this._estimateConfirmed = false;
+      this._documentTypeKey = "";
+      this._propertyTypeKey = "";
       await this.#refreshScoped();
     } catch {
       // User cancelled picker.
@@ -245,6 +256,11 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       };
       const estimate = await estimatePagePlan(estimateBody, () => this.#authConfig(), req.signal);
       if (!req.isCurrent()) return;
+      this._pendingEstimate = estimate;
+      if (estimate.requiresConfirmation && !this._estimateConfirmed) {
+        this._busy = false;
+        return;
+      }
       const job = await startPagePlan(
         {
           ...estimateBody,
@@ -589,13 +605,40 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
 
           ${this.#renderContextPreview(this._scoped)}
 
+          ${this._pendingEstimate && this._pendingEstimate.requiresConfirmation && !this._estimateConfirmed
+            ? html`
+                <uui-box data-testid="cs-page-composer-estimate">
+                  <p>
+                    <strong>${this.localize.term("contentStudio_pageComposerEstimateLabel")}:</strong>
+                    ${this._pendingEstimate.estimatedUsage} tokens
+                  </p>
+                  <p class="muted">${this.localize.term("contentStudio_pageComposerEstimateHint")}</p>
+                  <div class="actions">
+                    <uui-button
+                      look="primary"
+                      data-testid="cs-page-composer-confirm-estimate"
+                      @click=${() => {
+                        this._estimateConfirmed = true;
+                        void this.#generate();
+                      }}
+                      >${this.localize.term("contentStudio_pageComposerConfirmEstimate")}</uui-button
+                    >
+                  </div>
+                </uui-box>
+              `
+            : nothing}
+
           <div class="actions">
             <uui-button
               look="primary"
               color="positive"
               data-testid="cs-page-composer-generate"
               ?disabled=${this._busy || !this._connectionId || !this._documentTypeKey || !this._parentOrDocumentKey}
-              @click=${() => void this.#generate()}
+              @click=${() => {
+                this._pendingEstimate = undefined;
+                this._estimateConfirmed = false;
+                void this.#generate();
+              }}
               >${this.localize.term("contentStudio_pageComposerGenerate")}</uui-button
             >
             ${this._job && (this._job.state === "Queued" || this._job.state === "Running")
