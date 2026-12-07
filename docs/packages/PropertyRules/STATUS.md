@@ -35,7 +35,7 @@ on SQLite with a clean unattended install and this package referenced.
 | M10 Benchmarks | Verified | Measured on both channels and in the browser evaluator; figures below |
 | M11 Integration and end-to-end | Verified | A committed Playwright suite of 17 specs, green against a live host on **both** channels; see below |
 | M11 Accessibility review | Verified for what was audited | axe-core at WCAG 2.1 AA over this package's three surfaces, plus keyboard reachability and a colour-alone check, all committed as specs; one real defect found and fixed |
-| M12 Documentation and release candidate | In progress | [README.md](README.md) written; NuGet metadata and marketplace materials not started |
+| M12 Documentation and release candidate | In progress | [README](README.md), [delivery report](DELIVERY-REPORT.md), NuGet metadata verified by packing (icon, readme, licence, App_Plugins payload, Umbraco-only dependencies), both projects registered in the solution, `umbraco-marketplace.json` written; screenshots and the docs.umbfy.com page not written |
 
 ## Runtime evidence
 
