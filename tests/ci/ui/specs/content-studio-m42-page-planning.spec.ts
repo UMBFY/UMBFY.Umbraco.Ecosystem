@@ -116,6 +116,32 @@ async function fillUuiField(page: Page, testId: string, value: string): Promise<
   }
 }
 
+/** The disposable fixture is deliberately bounded; never silently truncate the child snapshot. */
+async function snapshotDirectChildren(page: Page, parentKey: string) {
+  const ids: string[] = [];
+  let total = 0;
+  for (let skip = 0; ; skip += 100) {
+    const response = await managementGet(page,
+      `/umbraco/management/api/v1/tree/document/children?parentId=${encodeURIComponent(parentKey)}&skip=${skip}&take=100`);
+    expect(response.status, response.text).toBe(200);
+    const data = response.json as { total: number; items: Array<{ id: string }> };
+    expect(Array.isArray(data.items)).toBe(true);
+    expect(Number.isInteger(data.total)).toBe(true);
+    total = data.total;
+    expect(total, "Child snapshot fixture must be bounded").toBeLessThanOrEqual(1000);
+    ids.push(...data.items.map((item) => item.id));
+    if (ids.length >= total) break;
+    expect(data.items.length).toBe(100);
+  }
+  expect(ids.length).toBe(total);
+  expect(new Set(ids).size).toBe(total);
+  return Promise.all(ids.sort().map(async (id) => ({
+    id,
+    draft: await readDocumentJson(page, id),
+    published: await readPublishedDocumentJson(page, id),
+  })));
+}
+
 async function confirmEstimateIfRequired(page: Page): Promise<void> {
   const estimateBox = page.locator('[data-testid="cs-page-composer-estimate"]').first();
   const confirmBtn = page.locator('[data-testid="cs-page-composer-confirm-estimate"]').first();
@@ -227,6 +253,7 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     await expect(page.locator('[data-testid="cs-page-composer-estimate"]')).toBeVisible({ timeout: 60_000 });
     const draftBefore = await readDocumentJson(page, parentKey);
     const publishedBefore = await readPublishedDocumentJson(page, parentKey);
+    const childrenBefore = await snapshotDirectChildren(page, parentKey);
     expect(publishedBefore, "A published parent fixture is mandatory").not.toBeNull();
     const proposalResponse = page.waitForResponse((r) => r.request().method() === "GET" && /\/page-plans\/[0-9a-f-]{36}$/i.test(r.url()) && r.status() === 200);
     await page.locator('[data-testid="cs-page-composer-confirm-estimate"]').first().click();
@@ -281,6 +308,7 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     expect(order(approved)).toEqual(expectedOrder);
     expect(await readDocumentJson(page, parentKey)).toEqual(draftBefore);
     expect(await readPublishedDocumentJson(page, parentKey)).toEqual(publishedBefore);
+    expect(await snapshotDirectChildren(page, parentKey)).toEqual(childrenBefore);
     expect(await documentLabel.textContent()).toContain(beforeState);
 
     await shot(page, "m42-full-cycle-complete");
@@ -332,7 +360,36 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     const options = cultureSelect.locator("option");
     const optionCount = await options.count();
     expect(optionCount, "At least two cultures required for scope-change acceptance").toBeGreaterThan(1);
-    await cultureSelect.selectOption({ index: 1 });
+    const currentCulture = await cultureSelect.inputValue();
+    const nextCulture = await options.evaluateAll((elements, current) =>
+      elements.map((element) => (element as HTMLOptionElement).value)
+        .find((value) => value && value !== current), currentCulture);
+    expect(nextCulture, "A different authorized culture is required").toBeTruthy();
+
+    // Hold a real approval response while scope changes. The old plan must never
+    // be restored, even if a transport delivers the already-completed response late.
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    let approvalFetched!: () => void;
+    const fetched = new Promise<void>((resolve) => { approvalFetched = resolve; });
+    const approveRoute = "**/page-plans/*/approve?*";
+    await page.route(approveRoute, async (route) => {
+      const response = await route.fetch();
+      approvalFetched();
+      await hold;
+      await route.fulfill({ response }).catch(() => undefined);
+    });
+    try {
+      const approve = page.locator('[data-testid="cs-page-composer-approve"]').first();
+      await expect(approve).toBeEnabled();
+      await approve.click();
+      await fetched;
+      await cultureSelect.selectOption(nextCulture!);
+      await expect(page.locator('[data-testid="cs-page-composer-plan"]')).toHaveCount(0);
+    } finally {
+      release();
+      await page.unroute(approveRoute);
+    }
 
     await expect(page.locator('[data-testid="cs-page-composer-plan"]')).toHaveCount(0, {
       timeout: 30_000,

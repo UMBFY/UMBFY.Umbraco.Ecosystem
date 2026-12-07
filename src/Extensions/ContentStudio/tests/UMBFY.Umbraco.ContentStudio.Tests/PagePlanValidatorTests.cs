@@ -1,4 +1,12 @@
 using System.Text.Json;
+using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
+using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Proposals;
+using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
+using Umbraco.Cms.Core.Models.Membership;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Generation;
@@ -16,6 +24,99 @@ public sealed class PagePlanValidatorTests
     private static readonly Guid Component = Guid.Parse("55555555-5555-5555-5555-555555555555");
     private static readonly Guid Settings = Guid.Parse("66666666-6666-6666-6666-666666666666");
     private static readonly Guid Area = Guid.Parse("77777777-7777-7777-7777-777777777777");
+
+    [Fact]
+    public async Task NamedBusinessAwareEstimate_Start_PersistsConfirmedJob_AndRejectsChangedInputs()
+    {
+        var scoped = Catalogue(ready: true);
+        var request = Request();
+        request.IncludeBusinessContext = true;
+        request.PageName = "Named services page";
+        request.IdempotencyKey = "named-page-test";
+
+        var ai = new AiTestContext();
+        await BusinessDiscoveryGuardFactory.SeedConsentAsync(ai.Store, request.ProviderConnectionId, SiteRoot);
+        var profiles = new InMemoryBusinessProfileStore();
+        var knowledge = new InMemoryKnowledgeExtractionStore(profiles);
+        var roots = new FakeWebsiteRootValidator();
+        roots.ValidRoots.Add(SiteRoot);
+        var user = new FakeUser { Key = Guid.NewGuid() };
+        Guid profileId = Guid.NewGuid();
+        DateTime now = DateTime.UtcNow;
+        var audit = new BusinessAuditDto { Id = Guid.NewGuid(), ProfileId = profileId, ActorKey = user.Key, OccurredUtc = now, Action = "test" };
+        await profiles.InsertProfileAsync(new BusinessProfileDto
+        {
+            Id = profileId, DisplayName = "Example business", Status = BusinessProfileStatus.Active,
+            BusinessDocumentJson = """{"company":{"companyName":"Example business"}}""",
+            BrandDocumentJson = "{}", Revision = 1, CreatedUtc = now, UpdatedUtc = now,
+            CreatedBy = user.Key, UpdatedBy = user.Key,
+        }, audit);
+        await profiles.UpsertAssignmentAsync(new BusinessSiteAssignmentDto
+        {
+            Id = Guid.NewGuid(), ProfileId = profileId, SiteRootKey = SiteRoot, Revision = 1,
+            CreatedUtc = now, UpdatedUtc = now, CreatedBy = user.Key, UpdatedBy = user.Key,
+        }, null, null, new BusinessAuditDto
+        {
+            Id = Guid.NewGuid(), ProfileId = profileId, ActorKey = user.Key, OccurredUtc = now, Action = "test",
+        });
+        var access = new FakeAccessService { SettingsSection = true };
+        var reader = new StubGenerationContentReaderForJobs(null);
+        var cultures = new FakeCultureCatalog { AllowAllCulturesSentinel = true };
+        var guard = BusinessDiscoveryGuardFactory.Create(profiles, access, ai.Store, cultures: cultures, websiteRoots: roots);
+        var assembler = ContextIntelligenceAssemblerFactory.Create(profiles, knowledge, access, roots, ai.Store, contentReader: reader);
+        var jobs = new InMemoryGenerationJobStore();
+        var opts = new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions { Enabled = true, MaxJobsPerUserPerDay = 1 });
+        var jobService = new GenerationJobService(jobs, access, reader, assembler, guard, opts, cultures);
+        var authorization = new BusinessAwareProposalAuthorization(guard, profiles, knowledge, reader,
+            new FakeKnowledgeExtractionUserResolver { User = user });
+        var service = new PagePlanningService(new FixedPageCatalogue(scoped), jobs, jobService,
+            new InMemoryProposalStore(), ai.Store, access, assembler, guard, authorization,
+            profiles, knowledge, reader, opts, ai.KeyRing, ai.DataProtection);
+
+        var estimate = await service.EstimateAsync(new PagePlanEstimateRequest
+        {
+            SiteRootKey = request.SiteRootKey, Culture = request.Culture, IntentKind = request.IntentKind,
+            PageName = request.PageName, PageObjective = request.PageObjective, Brief = request.Brief,
+            TargetAudience = request.TargetAudience, ParentDocumentKey = request.ParentDocumentKey,
+            TargetDocumentTypeKey = request.TargetDocumentTypeKey, TargetPropertyTypeKey = request.TargetPropertyTypeKey,
+            ProviderConnectionId = request.ProviderConnectionId, IncludeBusinessContext = true,
+        }, user);
+        Assert.True(estimate.RequiresConfirmation);
+        request.ConfirmationBound = estimate.ConfirmationBound;
+        request.PageName = "Changed after confirmation";
+        await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.StartAsync(request, user));
+        Assert.Equal(0, await jobs.CountByStateAsync(GenerationJobStates.Queued));
+
+        request.PageName = "Named services page";
+        var created = await service.StartAsync(request, user);
+        var persisted = await jobs.GetAsync(created.Id);
+        Assert.NotNull(persisted);
+        Assert.Equal(GenerationJobStates.Queued, persisted!.State);
+        var envelope = PagePlanJobContextJson.Deserialize(persisted.JobContextJson);
+        Assert.NotNull(envelope);
+        Assert.Equal("Named services page", envelope!.Request.PageName);
+        Assert.Null(envelope.Request.ConfirmationBound);
+        Assert.NotNull(envelope.Business);
+        Assert.Equal(profileId, envelope.Business!.ProfileId);
+        Assert.NotEmpty(envelope.OutboundConnectionFingerprint);
+
+        // The same confirmed request with a different idempotency key cannot bypass daily job limits.
+        request.ConfirmationBound = estimate.ConfirmationBound;
+        request.IdempotencyKey = "second-page-test";
+        await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.StartAsync(request, user));
+        Assert.Equal(1, await jobs.CountByStateAsync(GenerationJobStates.Queued));
+    }
+
+    private sealed class FixedPageCatalogue(ScopedComponentIntelligenceCatalogue scoped) : IComponentIntelligenceService
+    {
+        public Task<ComponentIntelligenceCatalogue> GetCatalogueAsync(CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<ComponentIntelligenceEntry?> GetEntryAsync(Guid key, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+        public Task<ScopedComponentIntelligenceCatalogue> GetScopedCatalogueAsync(IUser user,
+            ScopedComponentIntelligenceRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromResult(scoped);
+    }
 
     [Fact]
     public void JsonSchema_PassesStrictStructuredOutputContract()

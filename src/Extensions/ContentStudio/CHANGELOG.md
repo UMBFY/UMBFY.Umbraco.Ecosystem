@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### 0.4.1
+- **Final M4.2 review corrections:** authenticated named-page confirmations bind the actual business
+  context and connection; queued plans reject changed outbound configuration. Shared job limits,
+  four-eyes approval and scope-owned Page Composer requests are enforced. Pending older jobs without
+  an outbound fingerprint must be regenerated. No schema change.
 - **M4.2 AI Page Planning Engine (hardened):** Page Composer generates schema-valid, editable page
   plans from natural-language briefs using scoped Component Intelligence plus optional approved
   business context (`IContextIntelligenceAssembler`, consent, transmission categories, freshness

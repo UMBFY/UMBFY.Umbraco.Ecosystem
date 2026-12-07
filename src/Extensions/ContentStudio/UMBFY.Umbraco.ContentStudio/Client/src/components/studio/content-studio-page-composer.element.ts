@@ -91,6 +91,9 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   private _scoped?: ScopedComponentIntelligenceCatalogue;
 
   @state()
+  private _compositionChoices: ScopedComponentIntelligenceCatalogue["compositionProperties"] = [];
+
+  @state()
   private _capabilities?: PagePlanCapabilities;
 
   @state()
@@ -135,6 +138,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
           this.#lastScopeKey = scopeKey;
           this._busy = false;
           this._scoped = undefined;
+          this._compositionChoices = [];
           this._connections = [];
           this._connectionId = "";
           this._planView = undefined;
@@ -178,6 +182,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     const snap = this._snapshot;
     if (!snap?.selectedSiteRootKey) return;
     const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    this._busy = true;
     try {
       const [connections, capabilities] = await Promise.all([
         fetchAiConnections(() => this.#authConfig(), req.signal),
@@ -195,6 +200,8 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       if (!req.isCurrent()) return;
       this._errorKind = requestErrorKind(error);
       this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
+    } finally {
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
     }
   }
 
@@ -212,6 +219,9 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       if (key === this._parentOrDocumentKey) return;
       this._parentOrDocumentKey = key;
       this._parentOrDocumentName = "";
+      this._scoped = undefined;
+      this._compositionChoices = [];
+      this._job = undefined;
       this._planView = undefined;
       this.#invalidatePendingConfirmation();
       this._documentTypeKey = "";
@@ -266,6 +276,8 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     );
     if (!req.isCurrent()) return;
     this._scoped = scoped;
+    // A property-scoped catalogue must not collapse the property picker to one option.
+    if (!this._propertyTypeKey) this._compositionChoices = scoped.compositionProperties ?? [];
     if (!this._documentTypeKey && scoped.allowedChildDocumentTypes?.length) {
       this._documentTypeKey = scoped.allowedChildDocumentTypes[0]?.key ?? "";
       if (this._documentTypeKey) {
@@ -275,6 +287,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     }
     if (!this._propertyTypeKey && scoped.compositionProperties?.length) {
       this._propertyTypeKey = scoped.compositionProperties[0]?.propertyTypeKey ?? "";
+      if (this._propertyTypeKey) await this.#refreshScoped(req);
     }
   }
 
@@ -523,7 +536,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       value: d.key,
       selected: d.key === this._documentTypeKey,
     }));
-    const propertyOptions = (this._scoped?.compositionProperties ?? []).map((p) => ({
+    const propertyOptions = this._compositionChoices.map((p) => ({
       name: p.propertyName || p.propertyAlias,
       value: p.propertyTypeKey,
       selected: p.propertyTypeKey === this._propertyTypeKey,
@@ -607,6 +620,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               @change=${(e: Event) => {
                 this._documentTypeKey = (e.target as HTMLSelectElement).value;
                 this._propertyTypeKey = "";
+                this._compositionChoices = [];
                 this.#invalidatePendingConfirmation();
                 void this.#reloadScope();
               }}
