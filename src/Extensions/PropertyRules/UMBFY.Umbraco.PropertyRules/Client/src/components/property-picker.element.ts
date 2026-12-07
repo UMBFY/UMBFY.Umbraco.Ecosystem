@@ -395,8 +395,8 @@ export function iconForEditor(editorAlias: string): string {
   const alias = editorAlias.toLowerCase();
 
   if (alias.includes("truefalse") || alias.includes("toggle")) return "icon-checkbox";
-  if (alias.includes("richtext") || alias.includes("tiny")) return "icon-article";
-  if (alias.includes("textarea")) return "icon-align-left";
+  if (alias.includes("richtext") || alias.includes("tiny")) return "icon-document-word";
+  if (alias.includes("textarea")) return "icon-article";
   if (alias.includes("textbox") || alias.includes("textstring")) return "icon-edit";
   if (alias.includes("mediapicker")) return "icon-picture";
   if (alias.includes("urlpicker") || alias.includes("multiurl")) return "icon-link";

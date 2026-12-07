@@ -61,6 +61,9 @@ export default {
     noProblems: "No problems found in any rule.",
     refresh: "Refresh",
 
+    save: "Save",
+    cancel: "Cancel",
+
     // Rule editor
     newRuleHeadline: "New property rule",
     editRuleHeadline: "Edit property rule",

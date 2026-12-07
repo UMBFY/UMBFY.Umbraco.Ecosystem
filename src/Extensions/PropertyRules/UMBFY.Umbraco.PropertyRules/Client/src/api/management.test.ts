@@ -23,12 +23,13 @@ import {
   validateRule,
 } from "./management.js";
 import { getRulesForContentType, invalidateRuleCache } from "./rule-repository.js";
+import type { UmbfyApiConfigurationProvider } from "./http.js";
 
 const ROOT = "/umbraco/management/api/v1/umbfy/property-rules";
 const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CONTENT_TYPE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
-const configuration = () => ({ base: "", token: "token" });
+const configuration: UmbfyApiConfigurationProvider = () => ({ base: "", token: () => "token" });
 
 let calls: Array<{ url: string; method: string }>;
 

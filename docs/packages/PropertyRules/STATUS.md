@@ -1,0 +1,94 @@
+# UMBFY Property Rules — delivery status
+
+Status vocabulary, as agreed for this package:
+
+| Status | Means |
+| --- | --- |
+| **Verified** | Supported by a test result or by runtime evidence recorded below |
+| **Implemented** | Written and building, but not yet proven by a test or a live run |
+| **In progress** | Partly written |
+| **Not started** | Nothing written |
+| **Blocked** | Cannot proceed, with the reason |
+| **Failed** | Attempted and did not work, with the reason |
+
+Implemented is not Verified. Nothing below is marked Verified without the evidence beside it.
+
+Last updated: 2026-12-07. Host used for runtime evidence: the repository's validation host
+on Umbraco 18.1.1, SQLite, clean unattended install, with this package referenced.
+
+## Milestones
+
+| Milestone | Status | Evidence |
+| --- | --- | --- |
+| M0 Investigation and feasibility | Verified | Extension points read from the shipped `@umbraco-cms/backoffice` 17.6.2 typings; guard semantics confirmed from `UmbVariantPropertyGuardManager`; ADR-0019 |
+| M1 Package foundation | Verified | Builds on both channels with 0 warnings under `TreatWarningsAsErrors`; architecture tests assert the standalone boundary |
+| M2 Domain model and persistence | Verified | Package migration ran on a clean SQLite install in 7 ms and created `umbfyPropertyRules` and `umbfyPropertyRuleTargets` with index and foreign key |
+| M3 Evaluation engine, both sides | Verified | One fixture corpus, 99 shared cases passing in both xUnit and Vitest |
+| M4 Management API | Verified | Every endpoint exercised against the live host: schema, list, create, update, validate, diagnostics, runtime feed; unauthenticated call returns 401 |
+| M5 Property picker | Verified | Rendered in the live backoffice listing all six Journey Card properties by name and alias, grouped, searchable; selection drives the editor |
+| M6 Rule management UI | Verified | Property Rules tab on the Journey Card element type lists the rule with its condition in words; a second rule was created end to end through the editor and read back from the API; Settings dashboard reports "No problems found in any rule" |
+| M7 Content editor runtime | Verified | Standard editing, Block List, Block Grid and split view, all measured below |
+| M8 Server-side publish enforcement | Verified | Publish with the conditionally required property empty returns 400 `CancelledByEvent`; filling it publishes; the condition off publishes |
+| M9 Block and culture verification | Verified for Block List, Block Grid, standard editing, culture variance and split view. Per-instance isolation: Verified by unit test and by Umbraco's own instantiation model; the browser check was inconclusive, see below | |
+| M10 Caching and invalidation | Implemented | 30 s client cache and payload cache refresher written; not yet measured under load |
+| M10 Benchmarks | Not started | No measurements recorded, so no performance claim is made |
+| M11 Integration, end-to-end, accessibility | In progress | Scripted browser verification against the live host is recorded below; no committed Playwright suite yet; accessibility review not started |
+| M12 Documentation and release candidate | In progress | [README.md](README.md) written; NuGet metadata and marketplace materials not started |
+
+## Runtime evidence
+
+Measured on the live Umbraco 18.1.1 host, not inferred. Schema: Element Type `Journey Card`
+(`title`, `description`, `displayLink`, `link`, `linkTitle`, `linkIcon`); Document Type
+`Rules Test Page` (culture varying, with `showDetails` and `details`, a Block List and a
+Block Grid of Journey Cards).
+
+| Check | Measured |
+| --- | --- |
+| Standard editing, condition false | Editor renders `title, showDetails, cardList, cardGrid` — `details` hidden |
+| Toggle on | Renders `title, showDetails, details, cardList, cardGrid`, `details` marked required, no reload |
+| Toggle off again | `details` hidden again |
+| Value preservation | Text typed into `details` is still there after hiding and showing it |
+| Publish, required property empty | `400 CancelledByEvent` |
+| Publish, required property filled | `200` |
+| Publish, condition off | `200` — no false block |
+| Block List block | Opens with `title, description, displayLink`; after ticking Display Link: `link, linkTitle, linkIcon` appear, both required ones showing the administrator's own messages |
+| Block Grid block | Same behaviour as the list |
+| New block instance | Each newly opened block resolves on its own, with the link fields hidden, while the page behind it has its own state |
+| Split view, English and Danish | Both columns render four properties; turning Show Details on in English adds `details` to the English column only |
+| Property Rules tab | Lists the rule, its condition in words, Enabled, Priority 100, targets `link, linkTitle, linkIcon` |
+| Rule editor | Six sections; property picker lists all six properties; a rule created through it is stored and returned by the API |
+| Settings dashboard | "No problems found in any rule." |
+| Backoffice console | No errors from this package in any of the runs above |
+
+### Not yet verified
+
+- **Per-instance isolation in the browser.** Two block editors cannot be open at once in
+  this editor configuration, so the browser check could not separate "the second instance
+  has its own state" from "the first editor is still mounted". It is covered by
+  `owner-runtime.test.ts` ("keeps two instances of the same element type independent")
+  against the real guard managers, and follows from Umbraco instantiating one
+  `workspaceContext` per block workspace. Recorded here rather than claimed.
+- **Nested blocks and block settings.** The schema for both is in place (Journey Section
+  holds a Block List of Journey Cards and uses Journey Card as its settings element type)
+  but neither has been driven in the browser yet.
+- **Umbraco 17 at runtime.** The package and the host build on 17.6.2; no 17 host has been
+  booted with it. Until that is done, 17 is not claimed as verified.
+- **Performance.** No benchmark has been run, so no figure is quoted anywhere.
+
+## Defects found by running it
+
+Both were invisible to the compiler and to every unit test.
+
+1. **Publish enforcement did nothing on Umbraco 18.** Umbraco 18 moved `PublishedCultures`
+   off `IContent` onto a new `IPublishableContentBase` that Umbraco 17 does not have. The
+   package compiles against 17, so the call threw `MissingMethodException` at runtime and
+   the handler, which fails open by design, let every publish through. Fixed by reading the
+   property by name through `PublishedCultureReader`, with five tests; re-measured on the
+   live host afterwards.
+2. **The management client addressed the wrong routes**, omitting the controller's own
+   `rules` segment, so the whole management UI would have returned 404. Fixed, with a test
+   pinning the URL and method of all eleven endpoints.
+
+Two smaller ones: the extension bundle exported its manifests twice (named and default), so
+every alias registered twice; and the editor's Save button used an Umbraco localization key
+that does not resolve on this host and showed the raw key.

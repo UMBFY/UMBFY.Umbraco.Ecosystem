@@ -361,17 +361,17 @@ export class UmbfyPropertyRulesRuleEditorElement extends UmbModalBaseElement<
           : html`<span class="failure"><uui-icon name="icon-alert"></uui-icon>
               <umb-localize key="umbfyPropertyRules_${this._failure}"></umb-localize></span>`}
         <uui-button
-          label=${this.localize.term("general_cancel")}
+          label=${this.localize.term("umbfyPropertyRules_cancel")}
           @click=${() => this._rejectModal()}
-        ></uui-button>
+        ><umb-localize key="umbfyPropertyRules_cancel"></umb-localize></uui-button>
         <uui-button
           look="primary"
           color="positive"
           ?disabled=${!saveable || this._saving}
           .state=${this._saving ? "waiting" : undefined}
-          label=${this.localize.term("general_save")}
+          label=${this.localize.term("umbfyPropertyRules_save")}
           @click=${() => void this.#save()}
-        ></uui-button>
+        ><umb-localize key="umbfyPropertyRules_save"></umb-localize></uui-button>
       </div>
     `;
   }
