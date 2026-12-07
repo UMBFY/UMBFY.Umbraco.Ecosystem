@@ -70,7 +70,7 @@ public sealed class PagePlanValidatorTests
         var authorization = new BusinessAwareProposalAuthorization(guard, profiles, knowledge, reader,
             new FakeKnowledgeExtractionUserResolver { User = user });
         var service = new PagePlanningService(new FixedPageCatalogue(scoped), jobs, jobService,
-            new InMemoryProposalStore(), ai.Store, access, assembler, guard, authorization,
+            new InMemoryProposalStore(jobs), ai.Store, access, assembler, guard, authorization,
             profiles, knowledge, reader, opts, ai.KeyRing, ai.DataProtection);
 
         var estimate = await service.EstimateAsync(new PagePlanEstimateRequest
