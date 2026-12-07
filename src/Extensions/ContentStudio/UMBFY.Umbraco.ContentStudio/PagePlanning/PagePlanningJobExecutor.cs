@@ -180,6 +180,21 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                     BusinessDiscoveryFailureCodes.UserMessage(authFailure));
             }
 
+            // CI guard keys brief consent off job.BriefText only; page plans also transmit objective/audience/name.
+            string? editorialConsent = await _authorization
+                .ValidateTransmissionConsentAsync(
+                    job,
+                    includeBusinessKnowledge: false,
+                    includeBrief: PagePlanApplyIsolation.RequiresBriefTransmissionCategory(request, job),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (editorialConsent is not null)
+            {
+                return Fail(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    BusinessDiscoveryFailureCodes.UserMessage(editorialConsent));
+            }
+
             if (!await ContextIntelligenceFreshness
                     .IsFreshAsync(business, _profiles, _knowledge, _contentReader, cancellationToken)
                     .ConfigureAwait(false))
@@ -332,6 +347,23 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                     return FailWithUsage(
                         GenerationJobFailureKinds.BlockedByPolicy,
                         BusinessDiscoveryFailureCodes.UserMessage(authFailure),
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
+                }
+
+                string? editorialConsent = await _authorization
+                    .ValidateTransmissionConsentAsync(
+                        job,
+                        includeBusinessKnowledge: false,
+                        includeBrief: PagePlanApplyIsolation.RequiresBriefTransmissionCategory(request, job),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (editorialConsent is not null)
+                {
+                    return FailWithUsage(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(editorialConsent),
                         totalInputTokens,
                         totalOutputTokens,
                         usageEstimated);
@@ -567,6 +599,23 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                     return FailWithUsage(
                         GenerationJobFailureKinds.BlockedByPolicy,
                         BusinessDiscoveryFailureCodes.UserMessage(authBeforePersist),
+                        totalInputTokens,
+                        totalOutputTokens,
+                        usageEstimated);
+                }
+
+                string? editorialBeforePersist = await _authorization
+                    .ValidateTransmissionConsentAsync(
+                        job,
+                        includeBusinessKnowledge: false,
+                        includeBrief: PagePlanApplyIsolation.RequiresBriefTransmissionCategory(request, job),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (editorialBeforePersist is not null)
+                {
+                    return FailWithUsage(
+                        GenerationJobFailureKinds.BlockedByPolicy,
+                        BusinessDiscoveryFailureCodes.UserMessage(editorialBeforePersist),
                         totalInputTokens,
                         totalOutputTokens,
                         usageEstimated);
