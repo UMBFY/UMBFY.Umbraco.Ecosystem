@@ -1,0 +1,32 @@
+{
+  "packageVersion": "0.4.0",
+  "host": "https://127.0.0.1:44372",
+  "channel": "Umbraco 18.1.1",
+  "priorRuntimeTip": "1a056df6",
+  "reviewsAddressed": {
+    "qa": "bc-2514bd8e-7106-522a-9c58-6a1a964d5ad7",
+    "architecture": "bc-69aa00dd-7519-5d25-9914-a07b9ed69576",
+    "reviewTipSuperseded": "b32919e2"
+  },
+  "followUp": {
+    "blockEditorIntrospectorUnitTests": "open/empty/restricted/typed-unknown",
+    "browseAndCultureDenialUnitTests": true,
+    "cycleDetectedAssertionStrengthened": true,
+    "readinessDeadPartialTernaryRemoved": true,
+    "stalePercentEvidenceRemoved": true,
+    "denialScreenshotsShowHttpStatus": true
+  },
+  "playwrightEvidence": [
+    "m41-explorer-scoped.png",
+    "m41-explorer-schema-detail.png",
+    "m41-api-scoped-ok.png",
+    "m41-custom-schema-multi-grid.png",
+    "m41-schema-fingerprint-refresh.png",
+    "m41-scope-switch.png",
+    "m41-restricted-site-denied.png",
+    "m41-restricted-culture-denied.png",
+    "m41-nested-site-root-rejected.png"
+  ],
+  "notes": "Denial evidence recaptured with explicit HTTP status pages (403 Browse, 403 culture, 400 nested root). Stale 95% confidence screenshots (02/03/04/result.json) removed. Full 9/9 U18 matrix previously green on 1a056df6; denial subset re-verified after review follow-up. U17 dual-host Playwright remains planned.",
+  "implementationCommit": "3d1cc0c4"
+}

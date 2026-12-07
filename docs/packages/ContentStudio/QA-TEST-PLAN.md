@@ -49,6 +49,16 @@ At minimum, verify both Umbraco channels on representative content (actual relea
 | CS-QA-15 | Score rubric changes | Versioned re-evaluation; no misleading comparison between versions |
 | CS-QA-16 | Model-generated image with uncertain origin/rights | No silent upload or publication; human consent and evidence required |
 
+## M4.1 Component Intelligence (read-only)
+
+| Case | Expectation |
+| --- | --- |
+| Custom + kit-shaped schemas | Catalogue builds without Starter Kit alias hardcoding; purposes/readiness assigned |
+| Optional reference fields | Readiness is `partial` (never `ready` with a “all fields AI/deterministic” note) |
+| Nested areas / settings | Block editors keep defined areas; entry placement lists parent areas that **accept** the element |
+| Auth | Anonymous 401; no Content section 403; GET catalogue/entry only |
+| Explorer UI | Human-readable purpose, fields, restrictions; no write/generate controls |
+
 ## Block Grid contract tests
 
 For every supported Block Grid data type fixture:

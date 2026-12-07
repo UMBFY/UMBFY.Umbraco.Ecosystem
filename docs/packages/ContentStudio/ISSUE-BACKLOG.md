@@ -34,7 +34,8 @@
 | M3.6 | M3 | **Needs decision.** Authorised draft application and per-field revert (part of CS-032 and CS-030) | M3.4, M3.5; OD-07, OD-10 | Draft only; stale/denied/failed never writes; revert conflict-aware; audit complete |
 | M3.7 | M3 | **Not Ready.** AI Studio integrated validation: release evidence on 17/18, SQLite/SQL Server, single and two-node | M3.1 to M3.6 | Every safety invariant has a referenced passing test; residual risks reported |
 | MA-001 | Separate | **Needs decision / not Ready.** Marketing Automation foundation (UMBFY.Marketing); independent of M3; file-based brief handoff only | OD-12 and a Marketing ADR | No coupling to Content Studio; no credentials in briefs; no social connectors |
-| CS-040 | M4 | Block Grid candidate selection and semantic mapping | CS-011, CS-032 | Only allowed aliases/areas, reasoned choice, unknown layout rejected |
+| CS-039 | M4.1 | Component Intelligence catalogue + Component Explorer (read-only) | CS-011 | Kit-agnostic catalogue, purpose/readiness, dual-channel tests; no AI/writes |
+| CS-040 | M4 | Block Grid candidate selection and semantic mapping | CS-039, CS-032 | Only allowed aliases/areas, reasoned choice, unknown layout rejected |
 | CS-041 | M4 | Block Grid nested preview/accept/write/revert | CS-040 | Unselected blocks preserved; 17/18 editor round trip and conflict tests |
 | CS-050 | M5 | Existing media matching and alt-text proposal review | CS-032 | Permission checks, context-specific accessible alt, no silent writes |
 | CS-051 | M5 | Optional asset generation/upload workflow | CS-050, CS-041 | Rights/consent, budget, size/MIME, review, provenance and rollback tests |

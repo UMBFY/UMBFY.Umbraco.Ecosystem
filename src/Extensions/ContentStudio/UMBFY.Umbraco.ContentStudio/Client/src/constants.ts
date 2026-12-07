@@ -30,6 +30,7 @@ export const CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX
 export const CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Onboarding`;
 export const CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.AiWorkspace`;
 export const CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.ContentExplorer`;
+export const CONTENT_STUDIO_VIEW_COMPONENT_EXPLORER_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.ComponentExplorer`;
 export const CONTENT_STUDIO_VIEW_HEALTH_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Health`;
 export const CONTENT_STUDIO_VIEW_BUSINESS_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.BusinessBrand`;
 export const CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Knowledge`;
@@ -92,6 +93,13 @@ export const CONTENT_STUDIO_NAV_ITEMS: readonly ContentStudioNavItem[] = [
     group: "intelligence",
   },
   {
+    alias: CONTENT_STUDIO_VIEW_COMPONENT_EXPLORER_ALIAS,
+    pathname: "component-explorer",
+    labelKey: "contentStudio_navComponentExplorer",
+    icon: "icon-science",
+    group: "intelligence",
+  },
+  {
     alias: CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
     pathname: "knowledge",
     labelKey: "contentStudio_navKnowledge",
@@ -136,6 +144,7 @@ const API_ROOT = "/umbraco/management/api/v1/umbfy/content-studio";
 export const CONTENT_STUDIO_STATUS_PATH = `${API_ROOT}/status`;
 export const CONTENT_STUDIO_OVERVIEW_PATH = `${API_ROOT}/overview`;
 export const CONTENT_STUDIO_SCHEMA_PATH = `${API_ROOT}/schema`;
+export const CONTENT_STUDIO_COMPONENT_INTELLIGENCE_PATH = `${API_ROOT}/component-intelligence`;
 export const CONTENT_STUDIO_INVENTORY_PATH = `${API_ROOT}/inventory`;
 export const CONTENT_STUDIO_HEALTH_PATH = `${API_ROOT}/health`;
 export const CONTENT_STUDIO_HEALTH_SUMMARY_PATH = `${CONTENT_STUDIO_HEALTH_PATH}/summary`;

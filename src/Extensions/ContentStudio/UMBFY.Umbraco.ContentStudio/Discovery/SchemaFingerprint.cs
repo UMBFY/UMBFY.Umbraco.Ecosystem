@@ -1,11 +1,17 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Umbraco.Cms.Core.Models;
 
 namespace UMBFY.Umbraco.ContentStudio.Discovery;
 
 public static class SchemaFingerprint
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = false,
+    };
+
     public static string Compute(
         IEnumerable<IContentType> contentTypes,
         IEnumerable<IDataType> dataTypes,
@@ -31,9 +37,13 @@ public static class SchemaFingerprint
 
         foreach (IDataType dataType in dataTypes.OrderBy(d => d.Key))
         {
+            // Include configuration identity so allowance/layout edits invalidate even when
+            // UpdateDate is unchanged or stale in the service cache.
             builder.Append(dataType.Key).Append('|')
                 .Append(dataType.EditorAlias).Append('|')
-                .Append(dataType.UpdateDate.Ticks).AppendLine();
+                .Append(dataType.UpdateDate.Ticks).Append('|');
+            AppendConfiguration(builder, dataType.ConfigurationData);
+            builder.AppendLine();
         }
 
         foreach (string culture in cultures.OrderBy(c => c, StringComparer.OrdinalIgnoreCase))
@@ -43,5 +53,34 @@ public static class SchemaFingerprint
 
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()));
         return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
+    private static void AppendConfiguration(StringBuilder builder, IDictionary<string, object>? configuration)
+    {
+        if (configuration is null || configuration.Count == 0)
+        {
+            builder.Append("cfg:");
+            return;
+        }
+
+        builder.Append("cfg:");
+        foreach (KeyValuePair<string, object> pair in configuration.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            builder.Append(pair.Key).Append('=');
+            try
+            {
+                builder.Append(JsonSerializer.Serialize(pair.Value, JsonOptions));
+            }
+            catch (NotSupportedException)
+            {
+                builder.Append(pair.Value?.ToString());
+            }
+            catch (JsonException)
+            {
+                builder.Append(pair.Value?.ToString());
+            }
+
+            builder.Append(';');
+        }
     }
 }

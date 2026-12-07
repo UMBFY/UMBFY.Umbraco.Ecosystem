@@ -9,6 +9,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.OAuth;
 using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
+using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Health;
 using UMBFY.Umbraco.ContentStudio.Health.Rules;
@@ -48,6 +49,8 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<BlockEditorIntrospector>();
         builder.Services.TryAddSingleton<SchemaSnapshotCache>();
         builder.Services.TryAddSingleton<ISchemaDiscoveryService, SchemaDiscoveryService>();
+        builder.Services.TryAddSingleton<ComponentIntelligenceCatalogueCache>();
+        builder.Services.TryAddSingleton<IComponentIntelligenceService, ComponentIntelligenceService>();
         builder.Services.TryAddSingleton<IContentStudioAccessService, ContentStudioAccessService>();
         builder.Services.TryAddSingleton<ContentPublicationState>();
         builder.Services.TryAddSingleton<IContentInventoryService, ContentInventoryService>();

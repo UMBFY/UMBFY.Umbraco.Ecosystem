@@ -8,6 +8,7 @@ export default {
     navOnboarding: "Setup",
     navAiWorkspace: "AI Workspace",
     navContentExplorer: "Content Explorer",
+    navComponentExplorer: "Component Explorer",
     navHealth: "Health & SEO",
     navBusinessBrand: "Business & Brand",
     navKnowledge: "Knowledge",

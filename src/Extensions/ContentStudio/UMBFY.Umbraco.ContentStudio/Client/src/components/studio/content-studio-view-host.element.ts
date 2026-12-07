@@ -3,6 +3,7 @@ import { css, customElement, html, property } from "@umbraco-cms/backoffice/exte
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type { ManifestSectionView } from "@umbraco-cms/backoffice/section";
 import "./content-studio-content-explorer.element.js";
+import "./content-studio-component-explorer.element.js";
 import "./content-studio-health-workspace.element.js";
 import "./content-studio-knowledge-workspace.element.js";
 import "./content-studio-settings-workspace.element.js";
@@ -14,6 +15,7 @@ import "../content-studio-business-intelligence.element.js";
 type HostMode =
   | "ai-workspace"
   | "content-explorer"
+  | "component-explorer"
   | "health"
   | "business-brand"
   | "knowledge"
@@ -49,6 +51,8 @@ export class ContentStudioViewHostElement extends UmbLitElement {
         return "activity";
       case "settings":
         return "settings";
+      case "component-explorer":
+        return "component-explorer";
       case "content-explorer":
       default:
         return this.mode || "content-explorer";
@@ -61,6 +65,12 @@ export class ContentStudioViewHostElement extends UmbLitElement {
         return html`
           <div class="host" data-testid="cs-view-content-explorer">
             <umbfy-content-studio-content-explorer></umbfy-content-studio-content-explorer>
+          </div>
+        `;
+      case "component-explorer":
+        return html`
+          <div class="host" data-testid="cs-view-component-explorer">
+            <umbfy-content-studio-component-explorer></umbfy-content-studio-component-explorer>
           </div>
         `;
       case "health":

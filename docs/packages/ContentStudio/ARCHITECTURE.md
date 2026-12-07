@@ -35,6 +35,7 @@ Arrows mean controlled interactions, not independent access from the UI to persi
 | Backoffice UI | Dedicated Content Studio section (M3.10.1+), shared Studio context (authorized website/culture), guided onboarding readiness (M3.10.3), inventory, page audits, proposal diff, apply/revert, settings, job progress; contextual document workspace views. Future **M8 Translation & Localization Studio** will extend culture-aware destinations (not implemented in M3.10.x). | Direct Umbraco database writes or expose credentials; trust client context instead of backend auth |
 | Management API | Authorisation, scoped queries, validation, paging, explicit commands | Run generation in GET/list endpoints |
 | Discovery | Document/element types, aliases, mandatory flags, editor configuration, Block Grid allowed areas/types, cultures/segments | Infer unknown property formats |
+| Component Intelligence (M4.1) | Read-only catalogue + Component Explorer: purpose/readiness, reverse area placement index, fingerprint cache; builds on schema discovery | AI calls, content writes, invent Block Grid JSON, create document types |
 | Health/SEO | Versioned deterministic rules, issue evidence, guidance, explainable scoring | Claim actual search ranking or organic traffic |
 | Proposal engine | Job orchestration, structured generation, validation, review states, conflict checking, audit | Publish or overwrite unseen content |
 | Media | Existing media search/reuse, candidate asset and alt-text proposals, rights/attribution check | Download/upload untrusted files automatically |

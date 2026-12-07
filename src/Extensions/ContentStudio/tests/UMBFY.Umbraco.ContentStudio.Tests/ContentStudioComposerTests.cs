@@ -10,6 +10,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
+using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Composers;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
@@ -163,6 +164,16 @@ public sealed class ContentStudioComposerTests
         Assert.Equal(typeof(NPocoBusinessProfileStore), store.ImplementationType);
         ServiceDescriptor service = Assert.Single(services, d => d.ServiceType == typeof(IBusinessProfileService));
         Assert.Equal(typeof(BusinessProfileService), service.ImplementationType);
+    }
+
+    [Fact]
+    public void Compose_RegistersComponentIntelligenceServices()
+    {
+        ServiceCollection services = Compose(times: 2);
+
+        Assert.Single(services, d => d.ServiceType == typeof(ComponentIntelligenceCatalogueCache));
+        ServiceDescriptor intelligence = Assert.Single(services, d => d.ServiceType == typeof(IComponentIntelligenceService));
+        Assert.Equal(typeof(ComponentIntelligenceService), intelligence.ImplementationType);
     }
 
     [Fact]

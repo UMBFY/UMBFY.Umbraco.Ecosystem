@@ -32,6 +32,8 @@ still does not transmit authored content or write CMS content.
 | Document | Purpose |
 | --- | --- |
 | [M3-ARCHITECTURE.md](M3-ARCHITECTURE.md) | End-to-end M3 design: schema-driven generation, BYOK, adapters, human approval, draft-only apply, revert, multi-node; explicit non-goals |
+| [M4.1-COMPONENT-INTELLIGENCE.md](M4.1-COMPONENT-INTELLIGENCE.md) | M4.1 read-only Component Intelligence catalogue + Component Explorer |
+| [M4-ARCHITECTURE.md](M4-ARCHITECTURE.md) | Remaining M4 design: page planning, block compilation, draft apply (not implemented in M4.1) |
 | [M3-SEMANTIC-MAPPING.md](M3-SEMANTIC-MAPPING.md) | Persistent site-specific semantic roles, scopes, explicit vs suggested vs guidance, drift detection, storage recommendation |
 | [M3-PROVIDERS-BYOK.md](M3-PROVIDERS-BYOK.md) | Provider-independent contract, proposed targets, credential protection, key ring, SSRF/egress, transmission consent |
 | [M3-JOBS-PROPOSALS.md](M3-JOBS-PROPOSALS.md) | Job and proposal state machines, persistence, leases, idempotency, retention, audit, the 14-step workflow |

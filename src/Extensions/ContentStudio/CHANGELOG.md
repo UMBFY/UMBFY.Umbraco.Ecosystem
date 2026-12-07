@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### 0.4.0
+- **M4.1 Component Intelligence Engine (read-only):** Normalized catalogue of document/element
+  types with preserved Document→Property→DataType→Blocks→Settings→Areas graphs (multi-grid never
+  merges). Block Grid/List introspection with open/restricted/unknown area allowances, layout
+  spans, Block List modes, configuration fingerprints. Scoped composition API
+  (`…/component-intelligence/scoped`) validates Browse + culture; global schema catalogue remains
+  installation-wide and fingerprint-cached. Multi-dimension generation readiness; purpose
+  MatchStrength categories (no UI %); bounded nested dependency traversal. Native Lit/UUI
+  Component Explorer with Studio website/culture/doc-type/property scope and stale-response
+  protection. No AI calls, no content writes, no document-type creation, no publishing. Schema
+  remains **13**. Later M4 milestones must reuse the 0.3.27 strict structured-output foundation
+  (not assumed to cover every nested composition grammar).
+
 ### 0.3.27
 - **Hotfix — OpenAI strict structured output:** Business-aware generation schemas now list
   `evidenceItemIds` in `required` (OpenAI strict `json_schema` rejects properties omitted from
