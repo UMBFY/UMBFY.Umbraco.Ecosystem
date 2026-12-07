@@ -93,6 +93,8 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
         if (deserialized is null || request is null)
             return Fail(GenerationJobFailureKinds.ExecutorFailed, "Page-plan job context is missing or invalid.");
         PagePlanJobContext envelope = deserialized;
+        if (string.IsNullOrWhiteSpace(envelope.OutboundConnectionFingerprint))
+            return Fail(GenerationJobFailureKinds.BlockedByPolicy, "Page-plan connection identity was not frozen. Request a new plan.");
 
         if (string.Equals(request.IntentKind, PagePlanIntentKinds.ImproveExisting, StringComparison.Ordinal)
             && !PagePlanImproveExistingPolicy.Enabled)
@@ -270,7 +272,8 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
         for (int attempt = 1; attempt <= MaxValidationAttempts; attempt++)
         {
             if (job.CancelRequestedUtc is not null)
-                return Fail(GenerationJobFailureKinds.Cancelled, "Cancel observed during page planning.");
+                return FailWithUsage(GenerationJobFailureKinds.Cancelled, "Cancel observed during page planning.",
+                    totalInputTokens, totalOutputTokens, usageEstimated);
 
             if (!await CanBrowseAndUpdateAsync(requester, authority, cancellationToken).ConfigureAwait(false))
             {
@@ -423,6 +426,18 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                     totalInputTokens,
                     totalOutputTokens,
                     usageEstimated);
+            }
+
+            // Compare the configuration of the actual resolved connection, not a separate
+            // earlier store read. Credential refresh is allowed; changed destinations/models/settings are not.
+            if (!PagePlanConnectionFence.Matches(envelope.OutboundConnectionFingerprint, connection)
+                || !string.Equals(job.ProviderId, connection.ProviderId, StringComparison.Ordinal)
+                || !string.Equals(job.ModelId ?? string.Empty, connection.ModelId ?? string.Empty, StringComparison.Ordinal))
+            {
+                return FailWithUsage(
+                    GenerationJobFailureKinds.BlockedByPolicy,
+                    "The confirmed AI connection configuration changed. Request a new page plan.",
+                    totalInputTokens, totalOutputTokens, usageEstimated);
             }
 
             AiStructuredGenerationResult providerResult;

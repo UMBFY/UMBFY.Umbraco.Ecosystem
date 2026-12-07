@@ -203,6 +203,17 @@ public sealed class PagePlanningService : IPagePlanningService
             ? request.ExistingDocumentKey!.Value
             : request.ParentDocumentKey!.Value;
 
+        // Reuse the field-generation job caps; page planning must not bypass the shared ledger.
+        try
+        {
+            await GenerationJobService.EnsureCapsAsync(_jobs, user.Key, request.SiteRootKey,
+                _options.CurrentValue, cancellationToken).ConfigureAwait(false);
+        }
+        catch (GenerationJobCapException ex)
+        {
+            throw new PagePlanningValidationException(ex.Message);
+        }
+
         // Confirmation is a short-lived authorization artifact, not durable job data.
         request.ConfirmationBound = null;
         var envelope = new PagePlanJobContext
@@ -210,6 +221,7 @@ public sealed class PagePlanningService : IPagePlanningService
             Request = request,
             Business = business,
             PlanningCatalogueFingerprint = catalogueFingerprint,
+            OutboundConnectionFingerprint = PagePlanConnectionFence.Capture(connection),
             MappingRevision = business?.MappingRevision ?? 0,
         };
 
@@ -506,6 +518,8 @@ public sealed class PagePlanningService : IPagePlanningService
             await LoadEditableAsync(proposalId, user, cancellationToken).ConfigureAwait(false);
         if (proposal.Revision != expectedRevision)
             throw new PagePlanningConcurrencyException("The page plan was updated concurrently. Reload and try again.");
+        if (_options.CurrentValue.RequireFourEyes && job.RequestedByPrincipalKey == user.Key)
+            throw new PagePlanningForbiddenException("Four-eyes review requires another authorized reviewer to approve this plan.");
 
         ScopedComponentIntelligenceCatalogue scoped = await LoadScopedAsync(submit, user, cancellationToken)
             .ConfigureAwait(false);
@@ -877,6 +891,12 @@ public sealed class PagePlanningService : IPagePlanningService
             ?? throw new PagePlanningValidationException("Page-plan job context is missing.");
         PagePlanSubmitRequest submit = envelope.Request
             ?? throw new PagePlanningValidationException("Page-plan job request is missing.");
+
+        // Authorize the actual viewer, including the frozen knowledge-source manifest.
+        string? biFailure = await _proposalAuth.ValidateProposalReadAsync(proposal, job, user, cancellationToken)
+            .ConfigureAwait(false);
+        if (biFailure is not null)
+            throw new PagePlanningForbiddenException(BusinessDiscoveryFailureCodes.UserMessage(biFailure));
 
         // Recheck Browse/Update on live authority before mutation.
         await AuthorizePlanningAsync(submit, user, cancellationToken).ConfigureAwait(false);

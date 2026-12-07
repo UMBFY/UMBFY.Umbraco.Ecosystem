@@ -86,7 +86,7 @@ public sealed class GenerationJobService : IGenerationJobService
                     "A confirmation bound to this estimate is required before enqueueing large jobs.");
         }
 
-        await EnsureCapsAsync(user.Key, request.SiteRootKey, options, cancellationToken).ConfigureAwait(false);
+        await EnsureCapsAsync(_store, user.Key, request.SiteRootKey, options, cancellationToken).ConfigureAwait(false);
 
         DateTime now = DateTime.UtcNow;
         string idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey)
@@ -544,26 +544,27 @@ public sealed class GenerationJobService : IGenerationJobService
         }
     }
 
-    private async Task EnsureCapsAsync(
+    internal static async Task EnsureCapsAsync(
+        IGenerationJobStore store,
         Guid principalKey,
         Guid siteRootKey,
         ContentStudioAiJobsOptions options,
         CancellationToken cancellationToken)
     {
-        int queued = await _store.CountByStateAsync(GenerationJobStates.Queued, cancellationToken).ConfigureAwait(false);
+        int queued = await store.CountByStateAsync(GenerationJobStates.Queued, cancellationToken).ConfigureAwait(false);
         if (queued >= options.MaxQueuedJobs)
             throw new GenerationJobCapException($"The maximum number of queued jobs ({options.MaxQueuedJobs}) has been reached.");
 
-        int running = await _store.CountByStateAsync(GenerationJobStates.Running, cancellationToken).ConfigureAwait(false);
+        int running = await store.CountByStateAsync(GenerationJobStates.Running, cancellationToken).ConfigureAwait(false);
         if (running >= options.MaxRunningJobs)
             throw new GenerationJobCapException($"The maximum number of running jobs ({options.MaxRunningJobs}) has been reached.");
 
         DateTime day = DateTime.UtcNow.Date;
-        int userDay = await _store.CountCreatedByPrincipalOnDayAsync(principalKey, day, cancellationToken).ConfigureAwait(false);
+        int userDay = await store.CountCreatedByPrincipalOnDayAsync(principalKey, day, cancellationToken).ConfigureAwait(false);
         if (userDay >= options.MaxJobsPerUserPerDay)
             throw new GenerationJobCapException($"Daily job cap for this user ({options.MaxJobsPerUserPerDay}) has been reached.");
 
-        int siteDay = await _store.CountCreatedBySiteOnDayAsync(siteRootKey, day, cancellationToken).ConfigureAwait(false);
+        int siteDay = await store.CountCreatedBySiteOnDayAsync(siteRootKey, day, cancellationToken).ConfigureAwait(false);
         if (siteDay >= options.MaxJobsPerSitePerDay)
             throw new GenerationJobCapException($"Daily job cap for this site ({options.MaxJobsPerSitePerDay}) has been reached.");
     }

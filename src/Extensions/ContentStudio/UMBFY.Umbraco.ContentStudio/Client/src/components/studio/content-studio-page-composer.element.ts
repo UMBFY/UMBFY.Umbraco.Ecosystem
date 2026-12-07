@@ -38,7 +38,7 @@ import {
 } from "../../context/content-studio-studio.context.js";
 import { resolveDocumentLabels } from "../../api/content-studio-entity-labels.js";
 import { EMPTY_GUID, filterConnectionsForSite } from "./content-studio-ai-workspace.helpers.js";
-import { DestinationRequestGate } from "./studio-destination.shared.js";
+import { DestinationRequestGate, studioScopeKey } from "./studio-destination.shared.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -129,9 +129,14 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       this.observe(ctx.snapshot, (snapshot) => {
         this._snapshot = snapshot;
         if (snapshot.loading) return;
-        const scopeKey = `${snapshot.selectedSiteRootKey ?? ""}:${snapshot.selectedCulture ?? ""}`;
+        const scopeKey = studioScopeKey(snapshot);
         if (scopeKey !== this.#lastScopeKey) {
+          this.#gate.abort();
           this.#lastScopeKey = scopeKey;
+          this._busy = false;
+          this._scoped = undefined;
+          this._connections = [];
+          this._connectionId = "";
           this._planView = undefined;
           this._job = undefined;
           this._error = undefined;
@@ -140,8 +145,10 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
           this._documentTypeKey = "";
           this._propertyTypeKey = "";
           this.#invalidatePendingConfirmation();
+          void this.#bootstrap();
+        } else if (!this._busy && !this._connections.length && snapshot.selectedSiteRootKey) {
+          void this.#bootstrap();
         }
-        void this.#bootstrap();
       });
     });
   }
@@ -183,7 +190,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       if (!capabilities.improveExistingEnabled && this._intent === "improve-existing") {
         this._intent = "new-page";
       }
-      await this.#refreshScoped(req.signal);
+      await this.#refreshScoped(req);
     } catch (error) {
       if (!req.isCurrent()) return;
       this._errorKind = requestErrorKind(error);
@@ -192,11 +199,14 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   }
 
   async #pickParentOrDocument() {
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    this._busy = true;
     try {
       const { UMB_DOCUMENT_PICKER_MODAL } = await import("@umbraco-cms/backoffice/document");
       const value = await umbOpenModal(this, UMB_DOCUMENT_PICKER_MODAL, {
         data: { multiple: false },
       });
+      if (!req.isCurrent()) return;
       const selection = (value as { selection?: string[] } | undefined)?.selection?.filter(Boolean) ?? [];
       const key = selection[0] ?? "";
       if (key === this._parentOrDocumentKey) return;
@@ -207,16 +217,37 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       this._documentTypeKey = "";
       this._propertyTypeKey = "";
       if (key) {
-        const labels = await resolveDocumentLabels([key], () => this.#authConfig());
+        const labels = await resolveDocumentLabels([key], () => this.#authConfig(), req.signal);
+        if (!req.isCurrent()) return;
         this._parentOrDocumentName = labels[key]?.name ?? key.substring(0, 8);
       }
-      await this.#refreshScoped();
-    } catch {
-      // User cancelled picker.
+      await this.#refreshScoped(req);
+    } catch (error) {
+      if (req.isCurrent() && error instanceof Error)
+        this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
+    } finally {
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
     }
   }
 
-  async #refreshScoped(signal?: AbortSignal) {
+  async #reloadScope() {
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    this._busy = true;
+    this._scoped = undefined;
+    this._planView = undefined;
+    this._job = undefined;
+    this._error = undefined;
+    try {
+      await this.#refreshScoped(req);
+    } catch (error) {
+      if (req.isCurrent())
+        this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
+    } finally {
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
+    }
+  }
+
+  async #refreshScoped(req: ReturnType<DestinationRequestGate["begin"]>) {
     const snap = this._snapshot;
     if (!snap?.selectedSiteRootKey) {
       this._scoped = undefined;
@@ -231,11 +262,16 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
         targetPropertyTypeKey: this._propertyTypeKey || undefined,
       },
       () => this.#authConfig(),
-      signal,
+      req.signal,
     );
+    if (!req.isCurrent()) return;
     this._scoped = scoped;
     if (!this._documentTypeKey && scoped.allowedChildDocumentTypes?.length) {
       this._documentTypeKey = scoped.allowedChildDocumentTypes[0]?.key ?? "";
+      if (this._documentTypeKey) {
+        await this.#refreshScoped(req);
+        return;
+      }
     }
     if (!this._propertyTypeKey && scoped.compositionProperties?.length) {
       this._propertyTypeKey = scoped.compositionProperties[0]?.propertyTypeKey ?? "";
@@ -251,7 +287,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     this._planView = undefined;
     const req = this.#gate.begin(this.#studio?.createScopeSignal());
     try {
-      await this.#refreshScoped(req.signal);
+      await this.#refreshScoped(req);
       if (!req.isCurrent()) return;
       const connection = this._connections.find((c) => c.id === this._connectionId);
       const estimateBody: PagePlanEstimateRequest = {
@@ -315,12 +351,13 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       const terminal = await pollGenerationJobUntilTerminal(
         () => this.#authConfig(),
         job.id,
-        { signal: req.signal, onUpdate: (update) => { this._job = update; } },
+        { signal: req.signal, onUpdate: (update) => { if (req.isCurrent()) this._job = update; } },
       );
       if (!req.isCurrent()) return;
       this._job = terminal;
       if (terminal.proposalId && terminal.proposalId !== EMPTY_GUID) {
-        this._planView = await fetchPagePlan(terminal.proposalId, () => this.#authConfig(), req.signal);
+        const view = await fetchPagePlan(terminal.proposalId, () => this.#authConfig(), req.signal);
+        if (req.isCurrent()) this._planView = view;
       } else if (terminal.failureMessage) {
         this._error = terminal.failureMessage;
       }
@@ -329,19 +366,23 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       this._errorKind = requestErrorKind(error);
       this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
     } finally {
-      if (req.isCurrent()) this._busy = false;
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
     }
   }
 
   async #cancel() {
     if (!this._job?.id) return;
+    const id = this._job.id;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
     this._busy = true;
     try {
-      this._job = await cancelPagePlanJob(this._job.id, () => this.#authConfig());
+      const job = await cancelPagePlanJob(id, () => this.#authConfig(), req.signal);
+      if (req.isCurrent()) this._job = job;
     } catch (error) {
-      this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
+      if (req.isCurrent())
+        this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
     } finally {
-      this._busy = false;
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
     }
   }
 
@@ -368,37 +409,42 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   }
 
   async #persistEdit(sections: PagePlanSection[]) {
-    if (!this._planView) return;
+    const current = this._planView;
+    if (!current || this._busy) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
     this._busy = true;
     this._error = undefined;
     try {
-      this._planView = await validatePagePlanEdit(
-        this._planView.proposalId,
-        sections,
-        this._planView.proposalRevision,
-        () => this.#authConfig(),
+      const view = await validatePagePlanEdit(
+        current.proposalId, sections, current.proposalRevision,
+        () => this.#authConfig(), req.signal,
       );
+      if (req.isCurrent()) this._planView = view;
     } catch (error) {
-      this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_pageComposerEditFailed"));
+      if (req.isCurrent())
+        this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_pageComposerEditFailed"));
     } finally {
-      this._busy = false;
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
     }
   }
 
   async #approve() {
-    if (!this._planView) return;
+    const current = this._planView;
+    if (!current || this._busy) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
     this._busy = true;
     this._error = undefined;
     try {
-      this._planView = await approvePagePlan(
-        this._planView.proposalId,
-        this._planView.proposalRevision,
-        () => this.#authConfig(),
+      const view = await approvePagePlan(
+        current.proposalId, current.proposalRevision,
+        () => this.#authConfig(), req.signal,
       );
+      if (req.isCurrent()) this._planView = view;
     } catch (error) {
-      this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_pageComposerApproveFailed"));
+      if (req.isCurrent())
+        this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_pageComposerApproveFailed"));
     } finally {
-      this._busy = false;
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
     }
   }
 
@@ -509,8 +555,9 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
                   return;
                 }
                 this._intent = next;
+                this.#invalidatePendingConfirmation();
                 this._planView = undefined;
-                void this.#refreshScoped();
+                void this.#reloadScope();
               }}
             >
               <uui-radio value="new-page" label=${this.localize.term("contentStudio_pageComposerIntentNew")}
@@ -555,11 +602,13 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
             <uui-select
               id="cs-pc-doctype"
               data-testid="cs-page-composer-doctype"
+              ?disabled=${this._busy}
               .options=${docTypeOptions}
               @change=${(e: Event) => {
                 this._documentTypeKey = (e.target as HTMLSelectElement).value;
+                this._propertyTypeKey = "";
                 this.#invalidatePendingConfirmation();
-                void this.#refreshScoped();
+                void this.#reloadScope();
               }}
             ></uui-select>
           </uui-form-layout-item>
@@ -570,11 +619,12 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
                 <uui-select
                   id="cs-pc-property"
                   data-testid="cs-page-composer-property"
+                  ?disabled=${this._busy}
                   .options=${propertyOptions}
                   @change=${(e: Event) => {
                     this._propertyTypeKey = (e.target as HTMLSelectElement).value;
                     this.#invalidatePendingConfirmation();
-                    void this.#refreshScoped();
+                    void this.#reloadScope();
                   }}
                 ></uui-select>
               </uui-form-layout-item>`

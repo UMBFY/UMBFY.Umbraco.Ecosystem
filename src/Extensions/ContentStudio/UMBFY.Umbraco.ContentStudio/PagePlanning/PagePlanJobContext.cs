@@ -19,6 +19,9 @@ public sealed class PagePlanJobContext
     [JsonPropertyName("planningCatalogueFingerprint")]
     public string PlanningCatalogueFingerprint { get; set; } = string.Empty;
 
+    [JsonPropertyName("outboundConnectionFingerprint")]
+    public string OutboundConnectionFingerprint { get; set; } = string.Empty;
+
     [JsonPropertyName("mappingRevision")]
     public int MappingRevision { get; set; }
 }

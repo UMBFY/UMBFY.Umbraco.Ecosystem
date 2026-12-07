@@ -36,6 +36,7 @@ internal static class PagePlanConfirmation
             connection.ModelId,
             connection.ProviderIdentityFingerprint,
             connection.Revision,
+            outboundConnectionFingerprint = PagePlanConnectionFence.Capture(connection),
             request.SchemaFingerprint,
             catalogueFingerprint,
             estimate,
