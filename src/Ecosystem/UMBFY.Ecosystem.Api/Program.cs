@@ -97,6 +97,36 @@ builder.Services.AddRateLimiter(options =>
             });
     });
 
+    // Anonymous usage statistics: a site sends about once a week; many sites can share one NAT address.
+    options.AddPolicy("public-usage", httpContext =>
+    {
+        string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"public-usage:{ip}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Environment.IsDevelopment() ? 10_000 : 60,
+                Window = TimeSpan.FromHours(1),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            });
+    });
+
+    // Public reports from websites that are not connected (no credential): a few per hour per address.
+    options.AddPolicy("public-report", httpContext =>
+    {
+        string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"public-report:{ip}",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Environment.IsDevelopment() ? 10_000 : 10,
+                Window = TimeSpan.FromHours(1),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            });
+    });
+
     options.AddPolicy("admin-auth", httpContext =>
     {
         string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -374,6 +404,22 @@ using (IServiceScope scope = app.Services.CreateScope())
         ILoggerFactory loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
         await AdminOperatorSeeder
             .SeedAsync(db, hasher, loggerFactory.CreateLogger("AdminOperatorSeeder"))
+            .ConfigureAwait(false);
+    }
+
+    // Production bootstrap: the demo operator seeder never runs outside Development, and operator
+    // creation otherwise requires an authenticated SuperAdmin, so a fresh Production database has no
+    // way into the Admin portal. This provisions the first operator from configuration and refuses
+    // to write once any operator exists.
+    {
+        ICredentialHasher hasher = scope.ServiceProvider.GetRequiredService<ICredentialHasher>();
+        ILoggerFactory loggerFactory = scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
+        await BootstrapOperatorSeeder
+            .SeedAsync(
+                db,
+                hasher,
+                runtimeAdmin,
+                loggerFactory.CreateLogger("BootstrapOperatorSeeder"))
             .ConfigureAwait(false);
     }
 }

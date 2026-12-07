@@ -1,0 +1,183 @@
+import {
+  PE_BACKGROUND_EDITOR,
+  PE_BUTTON_STYLE_PICKER,
+  PE_COLOR_TOKEN_PICKER,
+  PE_HEADING_EDITOR,
+  PE_MEDIA_SOURCE,
+  PE_LAYOUT_PICKER,
+  PE_RESPONSIVE_EDITOR,
+  PE_SECTION_APPEARANCE,
+  PE_SPACING_PICKER,
+  PE_THEME_SELECTOR,
+  PE_TRACKING_SETTINGS,
+  PE_TYPOGRAPHY_PICKER,
+} from "../constants.js";
+
+const SCHEMA = "Umbraco.Plain.Json";
+
+export const manifests: Array<UmbExtensionManifest> = [
+  {
+    type: "propertyEditorUi",
+    alias: PE_THEME_SELECTOR,
+    name: "UMBFY Theme Selector",
+    elementName: "umbfy-sk-theme-selector",
+    element: () => import("./theme-selector.element.js"),
+    meta: {
+      label: "Theme Selector",
+      icon: "icon-palette",
+      group: "Theme",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_COLOR_TOKEN_PICKER,
+    name: "UMBFY Color Token Picker",
+    elementName: "umbfy-sk-color-token-picker",
+    element: () => import("./color-token-picker.element.js"),
+    meta: {
+      label: "Color Token Picker",
+      icon: "icon-colorpicker",
+      group: "Colors",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_TYPOGRAPHY_PICKER,
+    name: "UMBFY Typography Picker",
+    elementName: "umbfy-sk-typography-picker",
+    element: () => import("./typography-picker.element.js"),
+    meta: {
+      label: "Typography Picker",
+      icon: "icon-font",
+      group: "Typography",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_HEADING_EDITOR,
+    name: "UMBFY Heading Editor",
+    elementName: "umbfy-sk-heading-editor",
+    element: () => import("./heading-editor.element.js"),
+    meta: {
+      label: "Heading Editor",
+      icon: "icon-heading-1",
+      group: "Typography",
+      propertyEditorSchemaAlias: SCHEMA,
+      settings: {
+        properties: [
+          { alias: "elements", label: "Allowed tags", description: "Comma-separated, e.g. h1,h2,h3,h4,h5,h6,p", propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox" },
+          { alias: "defaultElement", label: "Default tag", description: "Used when nothing is chosen.", propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox" },
+        ],
+      },
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_MEDIA_SOURCE,
+    name: "UMBFY Media Source",
+    elementName: "umbfy-sk-media-source",
+    element: () => import("./media-source.element.js"),
+    meta: {
+      label: "Media Source",
+      icon: "icon-picture",
+      group: "Media",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_SPACING_PICKER,
+    name: "UMBFY Spacing Picker",
+    elementName: "umbfy-sk-spacing-picker",
+    element: () => import("./spacing-picker.element.js"),
+    meta: {
+      label: "Spacing Picker",
+      icon: "icon-navigation-vertical",
+      group: "Spacing",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_LAYOUT_PICKER,
+    name: "UMBFY Layout Picker",
+    elementName: "umbfy-sk-layout-picker",
+    element: () => import("./layout-picker.element.js"),
+    meta: {
+      label: "Layout Picker",
+      icon: "icon-layout",
+      group: "Layout",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_BACKGROUND_EDITOR,
+    name: "UMBFY Background Editor",
+    elementName: "umbfy-sk-background-editor",
+    element: () => import("./background-editor.element.js"),
+    meta: {
+      label: "Background Editor",
+      icon: "icon-picture",
+      group: "Background",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_RESPONSIVE_EDITOR,
+    name: "UMBFY Responsive Settings",
+    elementName: "umbfy-sk-responsive-editor",
+    element: () => import("./responsive-editor.element.js"),
+    meta: {
+      label: "Responsive Settings",
+      icon: "icon-phone",
+      group: "Responsive",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_SECTION_APPEARANCE,
+    name: "UMBFY Section Appearance",
+    elementName: "umbfy-sk-section-appearance",
+    element: () => import("./section-appearance.element.js"),
+    meta: {
+      label: "Section Appearance",
+      icon: "icon-browser-window",
+      group: "Advanced",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_BUTTON_STYLE_PICKER,
+    name: "UMBFY Button Style Picker",
+    elementName: "umbfy-sk-button-style-picker",
+    element: () => import("./button-style-picker.element.js"),
+    meta: {
+      label: "Button Style Picker",
+      icon: "icon-button",
+      group: "Buttons",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+
+
+  {
+    type: "propertyEditorUi",
+    alias: PE_TRACKING_SETTINGS,
+    name: "UMBFY Tracking Settings",
+    elementName: "umbfy-sk-tracking-settings",
+    element: () => import("./tracking-settings.element.js"),
+    meta: {
+      label: "Tracking Settings",
+      icon: "icon-chart",
+      group: "Tracking",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+];

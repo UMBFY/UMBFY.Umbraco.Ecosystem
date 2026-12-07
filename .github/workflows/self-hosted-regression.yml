@@ -62,8 +62,12 @@ jobs:
       umbraco_channel: "17"
 
   clean-install:
-    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' && inputs.include_clean_install
-    runs-on: [self-hosted, Windows, X64, umbfy-ci]
+    if: >
+      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
+      inputs.include_clean_install &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Windows, umbfy-ci]
     timeout-minutes: 60
     defaults:
       run:
@@ -72,5 +76,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
       - name: Pack and validate Content Guard
         run: ./scripts/ci/Invoke-CleanPackageInstall.ps1 -Name ContentGuard -Execute

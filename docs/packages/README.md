@@ -4,6 +4,36 @@ This repository (**UMBFY.Umbraco.Ecosystem**) is the development monorepo. **Pub
 
 Published packages are independently installable from NuGet and listed on the Umbraco Marketplace. Consumers do not need this monorepo or Node.js.
 
+## Start here: per-package quick starts
+
+One page per package — install, first run, where it appears in the backoffice, the settings that matter, and the
+problems people actually hit. Written for whoever is setting the package up.
+
+| Package | Quick start | Published to nuget.org |
+| --- | --- | --- |
+| UMBFY Hub | [Hub/QUICKSTART.md](Hub/QUICKSTART.md) | Not yet |
+| Content Guard | [ContentGuard/QUICKSTART.md](ContentGuard/QUICKSTART.md) | Yes |
+| Collaboration | [Collaboration/QUICKSTART.md](Collaboration/QUICKSTART.md) | Yes |
+| Media Order | [MediaOrder/QUICKSTART.md](MediaOrder/QUICKSTART.md) | Yes |
+| Environment Manager | [EnvironmentManager/QUICKSTART.md](EnvironmentManager/QUICKSTART.md) | Not yet (release candidate) |
+| Starter Kit | [StarterKit/QUICKSTART.md](StarterKit/QUICKSTART.md) | Not yet (pre-release) |
+| Property Rules | [PropertyRules/README.md](PropertyRules/README.md) | Not yet (pre-release) |
+
+**Property Rules is the exception to the line below**: it is free and standalone, depends on
+no UMBFY package, and needs no account or licence key. See its
+[README](PropertyRules/README.md), [delivery status](PropertyRules/STATUS.md) and
+[delivery report](PropertyRules/DELIVERY-REPORT.md).
+
+Every other UMBFY package depends on Hub, so installing any of them installs Hub — read the
+[Hub quick start](Hub/QUICKSTART.md) first, especially the step about granting the **UMBFY** section to a user group.
+
+These pages are the authored source for the consumer-facing getting-started content; publishing them to
+docs.umbfy.com is a separate step in [UMBFY-Packages](https://github.com/UMBFY/UMBFY-Packages).
+
+## Planned packages (not published)
+
+- **ContentStudio** (`UMBFY.Umbraco.ContentStudio`) — [architecture, backoffice wireframes, delivery and QA plan](ContentStudio/README.md). Independent Umbraco 17/18 package; **design only**, no source package, NuGet release or Marketplace listing yet. See [ADR-0018](../architecture/adr/0018-content-generation-schema-driven-byok.md) (Proposed).
+
 ## Packages
 
 | Package | NuGet | Marketplace title | Source | Public docs | NuGet README source |
@@ -12,6 +42,8 @@ Published packages are independently installable from NuGet and listed on the Um
 | Collaboration | `UMBFY.Umbraco.Collaboration` | UMBFY Collaboration for Umbraco | [`src/Extensions/Collaboration`](../../src/Extensions/Collaboration) | [docs.umbfy.com/collaboration](https://docs.umbfy.com/collaboration/) | [UMBFY-Packages/packages/…](https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.Collaboration/README.md) |
 | Content Guard | `UMBFY.Umbraco.ContentGuard` | UMBFY Content Guard | [`src/Extensions/ContentGuard`](../../src/Extensions/ContentGuard) | [docs.umbfy.com/content-guard](https://docs.umbfy.com/content-guard/) | [UMBFY-Packages/packages/…](https://github.com/UMBFY/UMBFY-Packages/blob/main/packages/UMBFY.Umbraco.ContentGuard/README.md) |
 | Environment Manager | `UMBFY.Umbraco.EnvironmentManager` | UMBFY Environment Manager | [`src/Extensions/EnvironmentManager`](../../src/Extensions/EnvironmentManager) | [docs.umbfy.com/environment-manager](https://docs.umbfy.com/environment-manager/) | [package README](../../src/Extensions/EnvironmentManager/README.md) |
+| Starter Kit | `UMBFY.Umbraco.StarterKit` | UMBFY Starter Kit for Umbraco | [`src/Extensions/StarterKit`](../../src/Extensions/StarterKit) | [docs/packages/StarterKit](StarterKit/README.md) | [package README](../../src/Extensions/StarterKit/README.md) |
+| Property Rules | `UMBFY.Umbraco.PropertyRules` | UMBFY Property Rules | [`src/Extensions/PropertyRules`](../../src/Extensions/PropertyRules) | [docs/packages/PropertyRules](PropertyRules/README.md) | [package README](../../src/Extensions/PropertyRules/README.md) |
 
 Deep consumer docs ship on docs.umbfy.com. The same NuGet README text is packed into each nupkg (`PackageReadmeFile` ← `src/Extensions/<Name>/README.md`, synced from UMBFY-Packages).
 

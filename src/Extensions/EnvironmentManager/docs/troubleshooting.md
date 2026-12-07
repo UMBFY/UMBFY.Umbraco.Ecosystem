@@ -1,21 +1,39 @@
 # Troubleshooting
 
+Start with **Setup → Check readiness** (`GET …/umbfy/environment-manager/setup/readiness`). Each
+finding names the fix and links to the screen that applies it, which covers most of the table below.
+
 ## Package / UI
 
 | Symptom | Check |
 | --- | --- |
 | Section missing | Package installed, site restarted, user has section access |
-| Setup stuck | Complete prior wizard steps; inspect setup state API |
+| Setup stuck | Open readiness — it lists exactly what is missing. Steps complete themselves from server state |
+| A Settings field is read-only | That key is pinned in configuration. The field names its source; change it in appsettings or remove it to manage it here |
+| Settings save rejected with `SettingPinnedByConfiguration` | Same cause: configuration wins over the backoffice by design |
+| Saved settings appear not to apply | Identity, type, timeouts and policy apply immediately. If a value is unchanged, check whether configuration pins it |
 | Empty dashboard | Environments registered? Diagnostics failing? |
+
+## Pairing
+
+| Symptom | Check |
+| --- | --- |
+| `PairingCodeMalformed` | Copy the whole code including the `UMBFY-EM1.` prefix; a truncated paste cannot be decoded |
+| `PairingCodeExpired` | Codes last 60 minutes by default — generate a new one |
+| `PairingCodeVersionMismatch` | The two environments run incompatible package versions; upgrade both, then re-issue |
+| `PairingSelfReference` | The code was issued by the same environment redeeming it. Generate it on the other site |
+| `PairingEndpointRejected` | Endpoint policy: use HTTPS off-localhost, and enable private-network endpoints for VNet/Docker peers |
+| A previously paired site stopped authenticating | The inbound key was rotated. Re-share a code and redeem it on each managing environment |
+| Code generated on a loopback URL | Override the base URL with the host peers actually call |
 
 ## Connectivity
 
 | Symptom | Check |
 | --- | --- |
 | Unauthorized | Rotate/sync API keys; header `X-UMBFY-EM-ApiKey` |
-| IdentityMismatch | Align `LocalIdentity` and expected remote identity |
-| Timeout | Network/TLS/firewall; increase `ConnectionTimeoutSeconds` (max 60) |
-| Private IP blocked | `AllowPrivateNetworkEndpoints` |
+| IdentityMismatch | Align the identity in Settings with the expected remote identity on the registration |
+| Timeout | Network/TLS/firewall; raise the connection timeout in Settings (max 60s) |
+| Private IP blocked | Turn on "Allow private-network endpoints" (Settings → Transport and safety) |
 | Incompatible | Both peers on protocol v1 compatible builds |
 
 ## Licensing

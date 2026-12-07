@@ -1,13 +1,21 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.MediaOrder.Authorization;
 using UMBFY.Umbraco.MediaOrder.HubConfiguration;
 using UMBFY.Umbraco.MediaOrder.HubDiagnostics;
 using UMBFY.Umbraco.MediaOrder.HubRegistration;
+using UMBFY.Umbraco.MediaOrder.Import;
+using UMBFY.Umbraco.MediaOrder.Indexing;
+using UMBFY.Umbraco.MediaOrder.Integration;
+using UMBFY.Umbraco.MediaOrder.Notifications;
+using UMBFY.Umbraco.MediaOrder.Persistence;
 using UMBFY.Umbraco.MediaOrder.Services;
 using UMBFY.Umbraco.Shared.Configuration;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.MediaOrder.Composers;
 
@@ -28,6 +36,47 @@ public sealed class MediaOrderComposer : IComposer
         builder.Services.AddUmbfyPackageConfigurationProvider<MediaOrderConfigurationProvider>();
         builder.Services.AddUmbfyPackageDiagnosticsProvider<MediaOrderDiagnosticsProvider>();
         builder.Services.AddSingleton<IMediaOrderConfigurationService, MediaOrderConfigurationService>();
+
+        // Persistence schema + NPoco stores.
+        builder.Services.AddSingleton<IMediaOrderSchemaInitializer, MediaOrderSchemaInitializer>();
+        builder.Services.AddSingleton<IMediaMetadataStore, NPocoMediaMetadataStore>();
+        builder.Services.AddSingleton<IMediaFavoriteStore, NPocoMediaFavoriteStore>();
+        builder.Services.AddSingleton<IMediaSavedSearchStore, NPocoMediaSavedSearchStore>();
+        builder.Services.AddSingleton<IMediaFolderPreferenceStore, NPocoMediaFolderPreferenceStore>();
+        builder.Services.AddSingleton<IMediaOperationStore, NPocoMediaOperationStore>();
+        builder.Services.AddSingleton<IMediaImportStore, NPocoMediaImportStore>();
+
+        // Authorization.
+        builder.Services.AddSingleton<IMediaOrderAuthorizationService, MediaOrderAuthorizationService>();
+
+        // Content Guard usage integration is optional and soft; default to the Null adapter so the
+        // package never fabricates usage data when Content Guard is not present.
+        builder.Services.AddSingleton<IContentGuardUsageAdapter, NullContentGuardUsageAdapter>();
+
+        // Domain services.
+        builder.Services.AddSingleton<IMediaMetadataIndexService, MediaMetadataIndexService>();
+        builder.Services.AddSingleton<IMediaQueryService, MediaQueryService>();
+        builder.Services.AddSingleton<IMediaFavoritesService, MediaFavoritesService>();
+        builder.Services.AddSingleton<IMediaSavedSearchService, MediaSavedSearchService>();
+        builder.Services.AddSingleton<IMediaFolderPreferenceService, MediaFolderPreferenceService>();
+        builder.Services.AddSingleton<IMediaBulkOperationService, MediaBulkOperationService>();
+        builder.Services.AddSingleton<IMediaDuplicateService, MediaDuplicateService>();
+        builder.Services.AddSingleton<IMediaUploadPolicy, MediaUploadPolicy>();
+        builder.Services.AddSingleton<IMediaReplacementService, MediaReplacementService>();
+        builder.Services.AddSingleton<IMediaInsightsService, MediaInsightsService>();
+        builder.Services.AddSingleton<IMediaIndexMaintenanceService, MediaIndexMaintenanceService>();
+
+        // Smart Folder Import: per-request (the tree reader caches media type lookups for one request only).
+        builder.Services.AddTransient<IMediaImportTreeReader, UmbracoMediaImportTreeReader>();
+        builder.Services.AddScoped<IMediaImportService, MediaImportService>();
+        builder.Services.AddRecurringBackgroundJob<MediaOrderIndexJob>();
+
+        // Keep the metadata index in sync with the media lifecycle.
+        builder.AddNotificationAsyncHandler<MediaSavedNotification, MediaOrderMediaSavedNotificationHandler>();
+        builder.AddNotificationAsyncHandler<MediaMovedNotification, MediaOrderMediaMovedNotificationHandler>();
+        builder.AddNotificationAsyncHandler<MediaMovedToRecycleBinNotification, MediaOrderMediaMovedToRecycleBinNotificationHandler>();
+        builder.AddNotificationAsyncHandler<MediaDeletedNotification, MediaOrderMediaDeletedNotificationHandler>();
+
         builder.Services.DecorateMediaListViewService();
     }
 }

@@ -5,6 +5,14 @@ public static class EnvironmentManagerConstants
     public const string PackageId = "UMBFY.Umbraco.EnvironmentManager";
     public const string PackageTitle = "UMBFY Environment Manager";
     public const string AliasPrefix = "UMBFY.EnvironmentManager.";
+
+    /// <summary>
+    /// Backoffice section alias. Must stay identical to <c>UMBFY_ENVIRONMENT_MANAGER_SECTION_ALIAS</c> in
+    /// <c>Client/src/constants.ts</c>: the manifest declares the section, and this grants a user group access to it.
+    /// A mismatch leaves the section registered but invisible.
+    /// </summary>
+    public const string SectionAlias = AliasPrefix + "Section";
+
     public const string StaticAssetsPath = "/App_Plugins/UMBFY.EnvironmentManager/";
     public const string OptionsSectionName = "UMBFY:EnvironmentManager";
     public const string EnvironmentsTableName = "umbfyEnvironmentManagerEnvironments";
@@ -48,6 +56,7 @@ public static class EnvironmentManagerConstants
     public const string CredentialAuditsTableName = "umbfyEnvironmentManagerCredentialAudits";
     public const string SetupStateTableName = "umbfyEnvironmentManagerSetupState";
     public const string ClusterNodesTableName = "umbfyEnvironmentManagerClusterNodes";
+    public const string LocalSettingsTableName = "umbfyEnvironmentManagerLocalSettings";
 
     /// <summary>
     /// Sentinel environment id for inbound RemoteProtocol API keys stored in the credentials table.
@@ -60,4 +69,14 @@ public static class EnvironmentManagerConstants
 
     /// <summary>Heartbeats older than this are marked Stale and never reported as Healthy.</summary>
     public static readonly TimeSpan DefaultNodeHeartbeatStale = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// A node silent for longer than this is treated as gone rather than stale, and no longer counts
+    /// towards the cluster topology.
+    /// </summary>
+    /// <remarks>
+    /// Generous on purpose: well beyond a restart, a deployment or a slow recycle, so a node that is
+    /// merely down still counts as a peer and promotion safety does not quietly relax.
+    /// </remarks>
+    public static readonly TimeSpan DefaultNodeHeartbeatExpiry = TimeSpan.FromHours(1);
 }

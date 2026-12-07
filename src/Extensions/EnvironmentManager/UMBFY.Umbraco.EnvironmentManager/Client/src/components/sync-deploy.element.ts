@@ -3,8 +3,14 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { emShellStyles } from "../ui/shared-styles.js";
 import "../ui/page-header.element.js";
 import "./compare.element.js";
+import type { SyncStage, SyncStageDetail } from "./compare.element.js";
 
-type SyncStep = 1 | 2 | 3 | 4;
+const STAGES: Array<{ stage: SyncStage; label: string; hint: string }> = [
+  { stage: "select", label: "environmentManager_syncStageSelect", hint: "environmentManager_syncStageSelectHint" },
+  { stage: "compare", label: "environmentManager_syncStageCompare", hint: "environmentManager_syncStageCompareHint" },
+  { stage: "review", label: "environmentManager_syncStageReview", hint: "environmentManager_syncStageReviewHint" },
+  { stage: "deploy", label: "environmentManager_syncStageDeploy", hint: "environmentManager_syncStageDeployHint" },
+];
 
 /**
  * Guided Schema Sync & Deploy workspace.
@@ -13,10 +19,33 @@ type SyncStep = 1 | 2 | 3 | 4;
  */
 @customElement("umbfy-environment-manager-sync-deploy")
 export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
-  @state() private _step: SyncStep = 1;
+  /** Reflects the workspace's real stage, reported by the compare surface. */
+  @state() private _stage: SyncStage = "select";
 
-  #setStep(step: SyncStep): void {
-    this._step = step;
+  #onStageChange(event: CustomEvent<SyncStageDetail>): void {
+    this._stage = event.detail.stage;
+  }
+
+  /**
+   * Go back to a stage already reached.
+   *
+   * The rail looked like four buttons and did nothing, while the workflow showed every stage at
+   * once — so there was no way to re-read the differences behind a plan, and nothing to read the
+   * rail as except decoration.
+   */
+  #goTo(stage: SyncStage): void {
+    this.renderRoot
+      .querySelector<HTMLElement & { showStage?: (s: SyncStage) => void }>(
+        "umbfy-environment-manager-compare",
+      )
+      ?.showStage?.(stage);
+  }
+
+  #stageIndex(): number {
+    return Math.max(
+      0,
+      STAGES.findIndex((s) => s.stage === this._stage),
+    );
   }
 
   override render() {
@@ -28,38 +57,30 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
         ></umbfy-em-page-header>
 
         <p class="scope" role="note">${this.localize.term("environmentManager_syncDeployScopeNote")}</p>
-        <p class="scope license-note" role="note">
-          Free edition may restrict schema deployment, bootstrap, verification, recovery, or advanced approvals.
-          Restricted capabilities are enforced by the licensing service — open Licensing for enabled vs restricted features.
-        </p>
 
-        <ol class="steps" aria-label="Sync and deploy steps">
-          <li class=${this._step === 1 ? "active" : ""}>
-            <button type="button" @click=${() => this.#setStep(1)}>1. Select</button>
-          </li>
-          <li class=${this._step === 2 ? "active" : ""}>
-            <button type="button" @click=${() => this.#setStep(2)}>2. Compare</button>
-          </li>
-          <li class=${this._step === 3 ? "active" : ""}>
-            <button type="button" @click=${() => this.#setStep(3)}>3. Review</button>
-          </li>
-          <li class=${this._step === 4 ? "active" : ""}>
-            <button type="button" @click=${() => this.#setStep(4)}>4. Deploy</button>
-          </li>
+        <ol class="steps" aria-label=${this.localize.term("environmentManager_syncStepsLabel")}>
+          ${STAGES.map((stage, index) => {
+            const current = index === this.#stageIndex();
+            const passed = index < this.#stageIndex();
+            return html`
+              <li class=${current ? "active" : passed ? "passed" : ""} aria-current=${current ? "step" : "false"}>
+                ${passed
+                  ? html`<button type="button" @click=${() => this.#goTo(stage.stage)}>
+                      ${this.localize.term(stage.label)}
+                    </button>`
+                  : html`<span>${this.localize.term(stage.label)}</span>`}
+              </li>
+            `;
+          })}
         </ol>
 
-        <p class="em-meta step-hint">
-          ${this._step === 1
-            ? "Choose source and destination environments. Identical selection is blocked by the planner."
-            : this._step === 2
-              ? "Run comparison, inspect differences, dependencies, and impact."
-              : this._step === 3
-                ? "Generate the server-side plan and review approvals, risks, and blockers."
-                : "Authorize and execute. Progress reflects durable server state — closing this view does not cancel a running transfer."}
-        </p>
+        <p class="em-meta step-hint">${this.localize.term(STAGES[this.#stageIndex()].hint)}</p>
 
-        <div class="workflow" data-step=${this._step}>
-          <umbfy-environment-manager-compare></umbfy-environment-manager-compare>
+        <div class="workflow" data-stage=${this._stage}>
+          <umbfy-environment-manager-compare
+            embedded
+            @umbfy-em-stage-change=${(event: CustomEvent<SyncStageDetail>) => this.#onStageChange(event)}
+          ></umbfy-environment-manager-compare>
         </div>
       </section>
     `;
@@ -68,13 +89,21 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
   static override styles = [
     emShellStyles,
     css`
+      /* One note, in neutral grey. Two stacked notes with an accent border read as a pair
+         of error messages before the user had done anything. */
       .scope {
         margin: 0;
         padding: var(--uui-size-space-3) var(--uui-size-space-4);
-        border-left: 3px solid var(--uui-color-current, #3544b1);
+        border-left: 3px solid var(--uui-color-border-emphasis, var(--uui-color-border));
         background: var(--uui-color-surface-alt, transparent);
         color: var(--uui-color-text-alt);
         line-height: 1.45;
+      }
+
+      .scope-aside {
+        display: block;
+        margin-top: var(--uui-size-space-1);
+        font-size: var(--uui-type-small-size);
       }
 
       .steps {
@@ -86,26 +115,52 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
         gap: var(--uui-size-space-2);
       }
 
-      .steps button {
-        width: 100%;
-        min-height: 2.5rem;
-        border: 1px solid var(--uui-color-border);
-        border-radius: var(--uui-border-radius);
-        background: var(--uui-color-surface, transparent);
+      /* Four tall, flat, light-bordered boxes read as empty input fields rather than progress.
+         A step is a marker: short, with its state carried by a rule under it. */
+      .steps li {
+        display: grid;
+        align-items: center;
+        min-height: 2rem;
+        padding: var(--uui-size-space-1) var(--uui-size-space-3);
+        border: 0;
+        border-bottom: 2px solid var(--uui-color-border);
+        border-radius: 0;
+        background: transparent;
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+      }
+
+      /* A finished step is a way back, not the headline. In the positive colour it outshouted the
+         step the operator is actually on. */
+      .steps li.passed {
         color: var(--uui-color-text);
+        border-bottom-color: var(--uui-color-border-emphasis, var(--uui-color-border));
+      }
+
+      .steps li button {
+        all: unset;
         cursor: pointer;
-        font: inherit;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
       }
 
-      .steps li.active button {
-        border-color: var(--uui-color-current, #3544b1);
-        box-shadow: inset 0 -2px 0 var(--uui-color-current, #3544b1);
-        font-weight: 650;
+      .steps li button:hover,
+      .steps li button:focus-visible {
+        text-decoration: underline;
       }
 
-      .steps button:focus-visible {
-        outline: 2px solid var(--uui-color-focus, var(--uui-color-current));
-        outline-offset: 1px;
+      .steps li button:focus-visible {
+        outline: 2px solid var(--uui-color-focus, currentColor);
+        outline-offset: 2px;
+      }
+
+      .steps li.active {
+        color: var(--uui-color-text);
+        border-bottom-color: var(--uui-color-current, #3544b1);
+        border-bottom-width: 3px;
+        font-weight: 700;
       }
 
       .step-hint {

@@ -1,5 +1,13 @@
 export default {
   contentGuard: {
+    licence_requiredTitle: "UMBFY licence required",
+    licence_requiredDetail:
+      "This Content Guard feature is not included in your current plan. Where Used and delete warnings stay available.",
+    licence_manage: "View plans",
+    paging_label: "List pages",
+    paging_range: "Showing %0%–%1% of %2%",
+    paging_perPage: "Per page",
+    paging_pageAnnouncement: "Page %0% of %1%",
     whereUsed_title: "Where Used",
     whereUsed_intro:
       "See which content and media items reference this item.",
@@ -13,9 +21,6 @@ export default {
     whereUsed_loading: "Loading references…",
     whereUsed_error: "Unable to load Where Used results.",
     whereUsed_open: "Open",
-    whereUsed_previous: "Previous",
-    whereUsed_next: "Next",
-    whereUsed_pageStatus: "Showing %0%–%1% of %2%",
     whereUsed_statePublished: "Published",
     whereUsed_stateDraft: "Draft",
     whereUsed_stateTrashed: "Trashed",
@@ -230,9 +235,6 @@ export default {
     impact_culture: "Culture",
     impact_effectiveCulture: "Effective culture",
     impact_open: "Open",
-    impact_previous: "Previous",
-    impact_next: "Next",
-    impact_pageStatus: "Showing %0%–%1% of %2%",
     impact_emptyTitle: "No dependencies found.",
     impact_emptyDetail:
       "Content Guard did not find any indexed inbound or outbound relationships for this item.",

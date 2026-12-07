@@ -1,3 +1,4 @@
+import { attachLicenceDenial, type ContentGuardRequestError } from "./licence-denied.js";
 export type ContentHealthStatus =
   | "healthy"
   | "issuesFound"
@@ -129,11 +130,9 @@ export async function fetchContentHealth(
   );
 
   if (!response.ok) {
-    const error = new Error(`Content Health request failed (${response.status})`) as Error & {
-      status?: number;
-    };
+    const error = new Error(`Content Health request failed (${response.status})`) as ContentGuardRequestError;
     error.status = response.status;
-    throw error;
+    throw await attachLicenceDenial(error, response);
   }
 
   return (await response.json()) as ContentHealthResponseDto;

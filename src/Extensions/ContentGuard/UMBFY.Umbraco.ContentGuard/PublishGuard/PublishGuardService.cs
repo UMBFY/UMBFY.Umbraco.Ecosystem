@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentGuard.Configuration;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Index;
 using UMBFY.Umbraco.ContentGuard.Dependencies.Model;
 using UMBFY.Umbraco.ContentGuard.Findings;
+using UMBFY.Umbraco.ContentGuard.Licensing;
 using UMBFY.Umbraco.ContentGuard.Policy;
 using UMBFY.Umbraco.ContentGuard.SafeDelete;
 using UMBFY.Umbraco.ContentGuard.WhereUsed;
@@ -102,6 +103,7 @@ public sealed class PublishGuardService : IPublishGuardService
     private readonly IContentGuardPolicyEvaluator _policyEvaluator;
     private readonly ISafeDeleteConfirmationStore _confirmationStore;
     private readonly IOptionsMonitor<ContentGuardOptions> _options;
+    private readonly IContentGuardEffectivePolicy _effectivePolicy;
     private readonly ILogger<PublishGuardService> _logger;
 
     public PublishGuardService(
@@ -113,6 +115,7 @@ public sealed class PublishGuardService : IPublishGuardService
         IContentGuardPolicyEvaluator policyEvaluator,
         ISafeDeleteConfirmationStore confirmationStore,
         IOptionsMonitor<ContentGuardOptions> options,
+        IContentGuardEffectivePolicy effectivePolicy,
         ILogger<PublishGuardService> logger)
     {
         _index = index;
@@ -123,6 +126,7 @@ public sealed class PublishGuardService : IPublishGuardService
         _policyEvaluator = policyEvaluator;
         _confirmationStore = confirmationStore;
         _options = options;
+        _effectivePolicy = effectivePolicy;
         _logger = logger;
     }
 
@@ -134,7 +138,13 @@ public sealed class PublishGuardService : IPublishGuardService
     {
         var options = _options.CurrentValue;
         var context = FormatContext(culturesInScope);
-        if (!options.Enabled || !options.PublishGuard.Enabled)
+
+        // Unlicensed, Publish Guard stands down rather than producing a verdict it
+        // is not entitled to. Publishing is never refused to enforce a licence.
+        var publishGuardEnabled = await _effectivePolicy
+            .IsPublishGuardEnabledAsync(options.Enabled && options.PublishGuard.Enabled, cancellationToken)
+            .ConfigureAwait(false);
+        if (!publishGuardEnabled)
         {
             return DisabledResult(sourceKey, context);
         }
@@ -169,7 +179,10 @@ public sealed class PublishGuardService : IPublishGuardService
             var targetKeys = edges.Select(e => e.TargetKey).Distinct().ToList();
             var metadata = await _targetResolver.ResolveTargetsAsync(targetKeys, cancellationToken).ConfigureAwait(false);
             IReadOnlyDictionary<string, string?>? fallbackMap = null;
-            if (options.MultilingualValidation.Enabled)
+            var multilingualEnabled = await _effectivePolicy
+                .IsMultilingualValidationEnabledAsync(options.MultilingualValidation.Enabled, cancellationToken)
+                .ConfigureAwait(false);
+            if (multilingualEnabled)
             {
                 fallbackMap = await _languageFallbackMap
                     .GetFallbackMapAsync(cancellationToken)
@@ -309,7 +322,10 @@ public sealed class PublishGuardService : IPublishGuardService
         ArgumentException.ThrowIfNullOrWhiteSpace(fingerprint);
 
         var options = _options.CurrentValue;
-        if (!options.Enabled || !options.PublishGuard.Enabled)
+        var publishGuardEnabled = await _effectivePolicy
+            .IsPublishGuardEnabledAsync(options.Enabled && options.PublishGuard.Enabled, cancellationToken)
+            .ConfigureAwait(false);
+        if (!publishGuardEnabled)
             return true;
 
         if (options.PublishGuard.Policy != SafeDeletePolicyMode.RequireConfirmation)
@@ -348,7 +364,10 @@ public sealed class PublishGuardService : IPublishGuardService
         CancellationToken cancellationToken = default)
     {
         var options = _options.CurrentValue;
-        if (!options.Enabled || !options.PublishGuard.Enabled)
+        var publishGuardEnabled = await _effectivePolicy
+            .IsPublishGuardEnabledAsync(options.Enabled && options.PublishGuard.Enabled, cancellationToken)
+            .ConfigureAwait(false);
+        if (!publishGuardEnabled)
             return true;
 
         var evaluation = await EvaluateAsync(sourceKey, culturesInScope, user, cancellationToken).ConfigureAwait(false);

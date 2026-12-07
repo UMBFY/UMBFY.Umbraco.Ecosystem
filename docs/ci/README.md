@@ -16,13 +16,25 @@ This repository holds the initial automation because no separate approved organi
 | Rollout | [SELF_HOSTED_ROLLOUT.md](SELF_HOSTED_ROLLOUT.md) |
 | Validation results | [VALIDATION.md](VALIDATION.md) |
 
-Existing GitHub-hosted Linux workflows stay as they are. Redis and SQL Server jobs are not moved onto the Windows runner.
+## Runner routing (MADNATX)
 
-## Runner routing
+Organisation customer self-hosted runner labels:
 
 ```yaml
-runs-on: [self-hosted, Windows, X64, umbfy-ci]
+runs-on: [self-hosted, Windows, umbfy-ci]
 ```
+
+Primary CI (`ci.yml` build/test, Starter Kit CMS validation, Environment Manager live validation, package pack, Environment Manager RC, collaboration frontend) targets those labels. Jobs that need GitHub Actions `services:` Docker containers (Redis, SQL Server) stay on `ubuntu-latest` — Windows runners cannot host those service containers. Redis COL-08 suites run as `ci-redis`; SQL Server persistence stays as `ecosystem-sqlserver`.
+
+Before `actions/setup-dotnet` on Windows self-hosted jobs, set:
+
+```yaml
+env:
+  DOTNET_INSTALL_DIR: ${{ runner.temp }}\dotnet
+  DOTNET_ROOT: ${{ runner.temp }}\dotnet
+```
+
+MADNATX cannot write to Program Files; the SDK installs under runner temp.
 
 When the organisation plan has a restricted group, the same jobs can move to:
 
@@ -38,7 +50,7 @@ One runner executes one job at a time. Add `umbfy-windows-02` later with the sam
 
 - Register the runner at organisation scope, then limit it to `UMBFY.Umbraco.Ecosystem` through runner group `umbfy-ci-windows`.
 - The installer refuses to call `config.cmd` until that group lists only this repository.
-- Do not run fork pull-request code on this machine. Do not use `pull_request_target` to check out and execute pull-request code.
+- Do not run fork pull-request code on this machine. Self-hosted jobs require `github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'` and, on `pull_request`, `head.repo.full_name == github.repository`. Do not use `pull_request_target` to check out and execute pull-request code.
 - A persistent self-hosted runner does not strongly isolate repositories that share it. Keep production deployment runners and credentials on a different machine.
 - A new `workflow_dispatch` workflow appears in the GitHub Actions UI only after the file is on the default branch. Do not merge only to expose that button.
 

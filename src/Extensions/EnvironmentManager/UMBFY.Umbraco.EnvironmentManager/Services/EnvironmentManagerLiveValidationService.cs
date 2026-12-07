@@ -66,7 +66,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
     private const string ProductAlias = "env03Product";
     private const string LegacyAlias = "env03LegacyPage";
 
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly IRuntimeState _runtimeState;
     private readonly IUmbracoVersion _umbracoVersion;
     private readonly IEnvironmentManagerModule _module;
@@ -125,7 +125,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
     private static readonly Guid BootstrapTargetEnvironmentId = Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0d01");
 
     public EnvironmentManagerLiveValidationService(
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         IRuntimeState runtimeState,
         IUmbracoVersion umbracoVersion,
         IEnvironmentManagerModule module,
@@ -225,7 +225,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
     public Task<LiveValidationRuntimeStatus> GetRuntimeStatusAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        EnvironmentManagerOptions options = _options.Value;
+        EnvironmentManagerOptions options = _options.CurrentValue;
         return Task.FromResult(new LiveValidationRuntimeStatus(
             _runtimeState.Level.ToString(),
             _runtimeState.Level == RuntimeLevel.Run,
@@ -286,7 +286,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         EnsureRuntimeRun();
         cancellationToken.ThrowIfCancellationRequested();
 
-        LiveValidationOptions live = _options.Value.LiveValidation;
+        LiveValidationOptions live = _options.CurrentValue.LiveValidation;
         IContentType? documentType = _contentTypes.Get(live.DocumentTypeAlias);
         if (documentType is null)
         {
@@ -1937,7 +1937,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
             .ConfigureAwait(false);
         IContentType? articleAfter = _contentTypes.Get(DocumentTypeKey);
         bool articleMandatory = articleAfter?.PropertyTypes.FirstOrDefault(p =>
-            string.Equals(p.Alias, _options.Value.LiveValidation.MutatedPropertyAlias, StringComparison.Ordinal))?.Mandatory == true;
+            string.Equals(p.Alias, _options.CurrentValue.LiveValidation.MutatedPropertyAlias, StringComparison.Ordinal))?.Mandatory == true;
 
         DeploymentStep? pickerStep = createDeployment.Steps.FirstOrDefault(s =>
             s.Operation == PlanOperation.Create && s.Kind == SnapshotItemKind.DataType);
@@ -1947,7 +1947,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
             s.Operation == PlanOperation.Update
             && s.Kind == SnapshotItemKind.DocumentType
             && (s.Identity.Contains(DocumentTypeKey.ToString("D"), StringComparison.OrdinalIgnoreCase)
-                || string.Equals(s.Identity, _options.Value.LiveValidation.DocumentTypeAlias, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(s.Identity, _options.CurrentValue.LiveValidation.DocumentTypeAlias, StringComparison.OrdinalIgnoreCase)
                 || s.DisplayName.Contains("Article", StringComparison.OrdinalIgnoreCase)));
 
         bool createOk = createDeployment.Status == DeploymentStatus.Succeeded
@@ -2078,7 +2078,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         // Target must retain external mandatory=true (not overwritten to a wrong plan state blindly)
         IContentType? articleConflict = _contentTypes.Get(DocumentTypeKey);
         bool conflictNoOverwrite = articleConflict?.PropertyTypes.FirstOrDefault(p =>
-            string.Equals(p.Alias, _options.Value.LiveValidation.MutatedPropertyAlias, StringComparison.Ordinal))?.Mandatory == true;
+            string.Equals(p.Alias, _options.CurrentValue.LiveValidation.MutatedPropertyAlias, StringComparison.Ordinal))?.Mandatory == true;
         bool preconditionProtected = conflictDenied && conflictNoOverwrite;
         bool staleProtected = conflictDeployment.FailureCode is DeploymentFailureCode.PlanStale
             || conflictDeployment.Status == DeploymentStatus.Failed;
@@ -2208,7 +2208,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
                 new RemoteExecutionReceipt(
                     replayDeploymentId,
                     replayStepFp,
-                    _options.Value.LocalIdentity,
+                    _options.CurrentValue.LocalIdentity,
                     replayFirst.Success ? DeploymentStepStatus.Succeeded : DeploymentStepStatus.Failed,
                     replayFirst,
                     DateTimeOffset.UtcNow),
@@ -2378,7 +2378,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         EnvironmentSnapshot targetPlan = RebindSnapshot(targetFresh.Items, targetFresh.EnvironmentId, targetFresh, targetFresh.SnapshotId);
 
         (_, _, _, _, PromotionPlan createPlan) = PlanFrom(sourcePlan, targetPlan, createdBy: requester);
-        createPlan = createPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        createPlan = createPlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         if (createPlan.Status is not (PlanStatus.Ready or PlanStatus.Draft) || createPlan.Steps.Count < 3)
         {
             return FailedVerification($"Create plan not ready: status={createPlan.Status} steps={createPlan.Steps.Count}");
@@ -2429,7 +2429,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         // --- B. Intentional mismatch (external mutation; verification never mutates) ---
         IContentType? articleCurrent = _contentTypes.Get(DocumentTypeKey);
         bool currentMandatory = articleCurrent?.PropertyTypes.FirstOrDefault(p =>
-            string.Equals(p.Alias, _options.Value.LiveValidation.MutatedPropertyAlias, StringComparison.Ordinal))?.Mandatory == true;
+            string.Equals(p.Alias, _options.CurrentValue.LiveValidation.MutatedPropertyAlias, StringComparison.Ordinal))?.Mandatory == true;
         await EnsureArticleMandatoryAsync(!currentMandatory, cancellationToken).ConfigureAwait(false);
         DeploymentVerification verificationA = await _verification
             .VerifyAsync(createDeployment.Id, verifier, cancellationToken)
@@ -2583,7 +2583,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
             unexpectedBaseline,
             unexpectedBaseline.SnapshotId);
         (_, _, _, _, PromotionPlan unexpectedPlan) = PlanFrom(unexpectedSource, unexpectedTarget, createdBy: requester);
-        unexpectedPlan = unexpectedPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        unexpectedPlan = unexpectedPlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         unexpectedPlan = await _planStore.SaveAsync(unexpectedPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(unexpectedPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment unexpectedDeployment = await _execution
@@ -2705,7 +2705,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
             partialBaseline,
             partialBaseline.SnapshotId);
         (_, _, _, _, PromotionPlan partialPlan) = PlanFrom(partialSource, partialTarget, createdBy: requester);
-        partialPlan = partialPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        partialPlan = partialPlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         partialPlan = await _planStore.SaveAsync(partialPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(partialPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         StepResult preCreateB = await _mutations
@@ -2755,7 +2755,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
             deleteTarget,
             deleteTarget.SnapshotId);
         (_, _, _, _, PromotionPlan deletePlan) = PlanFrom(deleteSource, deleteTargetPlan, createdBy: requester);
-        deletePlan = deletePlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        deletePlan = deletePlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         deletePlan = await _planStore.SaveAsync(deletePlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(deletePlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment deleteDeployment = await _execution
@@ -3092,7 +3092,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
                             string.Equals(n.NodeIdentity, _localNode.NodeIdentity, StringComparison.Ordinal));
         bool nodeDistinctOk = !string.Equals(
             _localNode.NodeIdentity,
-            _options.Value.LocalIdentity,
+            _options.CurrentValue.LocalIdentity,
             StringComparison.OrdinalIgnoreCase);
 
         // --- Multi-node topology via second confirmed heartbeat (shared DB membership signal) ---
@@ -3308,7 +3308,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         EnvironmentSnapshot updateTargetPlan = RebindSnapshot(
             updateTargetFresh.Items, updateTargetFresh.EnvironmentId, updateTargetFresh, updateTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan updatePlan) = PlanFrom(updateSource, updateTargetPlan, createdBy: requester);
-        updatePlan = updatePlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        updatePlan = updatePlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         updatePlan = await _planStore.SaveAsync(updatePlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(updatePlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment updateDeployment = await _execution
@@ -3355,7 +3355,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
 
         IContentType? articleAfter = _contentTypes.Get(DocumentTypeKey);
         bool articleRestored = articleAfter?.PropertyTypes.FirstOrDefault(p =>
-            string.Equals(p.Alias, _options.Value.LiveValidation.MutatedPropertyAlias, StringComparison.Ordinal))?.Mandatory == false;
+            string.Equals(p.Alias, _options.CurrentValue.LiveValidation.MutatedPropertyAlias, StringComparison.Ordinal))?.Mandatory == false;
         bool updateRollbackOk = updateExecution.Status is RecoveryExecutionStatus.Restored
                                 && articleRestored
                                 && updateVerification?.Status is VerificationStatus.Verified or VerificationStatus.VerifiedWithWarnings or null;
@@ -3402,7 +3402,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         EnvironmentSnapshot createTarget = RebindSnapshot(
             createTargetFresh.Items, createTargetFresh.EnvironmentId, createTargetFresh, createTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan createPlan) = PlanFrom(createSource, createTarget, createdBy: requester);
-        createPlan = createPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        createPlan = createPlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         createPlan = await _planStore.SaveAsync(createPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(createPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment createDeployment = await _execution
@@ -3459,7 +3459,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         EnvironmentSnapshot deleteTargetPlan = RebindSnapshot(
             deleteTarget.Items, deleteTarget.EnvironmentId, deleteTarget, deleteTarget.SnapshotId);
         (_, _, _, _, PromotionPlan deletePlan) = PlanFrom(deleteSource, deleteTargetPlan, createdBy: requester);
-        deletePlan = deletePlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        deletePlan = deletePlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         deletePlan = await _planStore.SaveAsync(deletePlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(deletePlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment deleteDeployment = await _execution
@@ -3506,7 +3506,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         EnvironmentSnapshot partialTarget = RebindSnapshot(
             partialTargetFresh.Items, partialTargetFresh.EnvironmentId, partialTargetFresh, partialTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan partialPlan) = PlanFrom(partialSource, partialTarget, createdBy: requester);
-        partialPlan = partialPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        partialPlan = partialPlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         partialPlan = await _planStore.SaveAsync(partialPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(partialPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         StepResult preCreateB = await _mutations
@@ -3562,7 +3562,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         EnvironmentSnapshot conflictTargetPlan = RebindSnapshot(
             conflictTargetFresh.Items, conflictTargetFresh.EnvironmentId, conflictTargetFresh, conflictTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan conflictPlan) = PlanFrom(conflictSource, conflictTargetPlan, createdBy: requester);
-        conflictPlan = conflictPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        conflictPlan = conflictPlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         conflictPlan = await _planStore.SaveAsync(conflictPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(conflictPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment conflictDeployment = await _execution
@@ -3643,7 +3643,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         EnvironmentSnapshot depTarget = RebindSnapshot(
             depTargetFresh.Items, depTargetFresh.EnvironmentId, depTargetFresh, depTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan depPlan) = PlanFrom(depSource, depTarget, createdBy: requester);
-        depPlan = depPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        depPlan = depPlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         depPlan = await _planStore.SaveAsync(depPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(depPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment depDeployment = await _execution
@@ -3739,7 +3739,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
 
         // --- G. Identity mismatch on assess ---
         ManagedEnvironment? localEnv = await _registry.GetAsync(localEnvId, cancellationToken).ConfigureAwait(false);
-        string originalExpected = localEnv?.Connection.ExpectedRemoteIdentity ?? _options.Value.LocalIdentity;
+        string originalExpected = localEnv?.Connection.ExpectedRemoteIdentity ?? _options.CurrentValue.LocalIdentity;
         bool identityMismatchOk = false;
         try
         {
@@ -3799,7 +3799,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         EnvironmentSnapshot idemTarget = RebindSnapshot(
             idemTargetFresh.Items, idemTargetFresh.EnvironmentId, idemTargetFresh, idemTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan idemPlan) = PlanFrom(idemSource, idemTarget, createdBy: requester);
-        idemPlan = idemPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        idemPlan = idemPlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         idemPlan = await _planStore.SaveAsync(idemPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(idemPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment idemDeployment = await _execution
@@ -3860,7 +3860,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         EnvironmentSnapshot pfTarget = RebindSnapshot(
             pfTargetFresh.Items, pfTargetFresh.EnvironmentId, pfTargetFresh, pfTargetFresh.SnapshotId);
         (_, _, _, _, PromotionPlan pfPlan) = PlanFrom(pfSource, pfTarget, createdBy: requester);
-        pfPlan = pfPlan.WithTargetRemoteIdentity(_options.Value.LocalIdentity);
+        pfPlan = pfPlan.WithTargetRemoteIdentity(_options.CurrentValue.LocalIdentity);
         pfPlan = await _planStore.SaveAsync(pfPlan, cancellationToken).ConfigureAwait(false);
         await ApprovePlanAsync(pfPlan, requester, approver, cancellationToken).ConfigureAwait(false);
         Deployment pfDeployment = await _execution
@@ -4246,7 +4246,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
     private async Task EnsureArticleMandatoryAsync(bool mandatory, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LiveValidationOptions live = _options.Value.LiveValidation;
+        LiveValidationOptions live = _options.CurrentValue.LiveValidation;
         IContentType? documentType = _contentTypes.Get(DocumentTypeKey) ?? _contentTypes.Get(live.DocumentTypeAlias);
         if (documentType is null)
         {
@@ -4390,7 +4390,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         bool expectArticleModified)
     {
         EnvironmentComparison comparison = _comparisonEngine.Compare(source, target);
-        string articleAlias = _options.Value.LiveValidation.DocumentTypeAlias;
+        string articleAlias = _options.CurrentValue.LiveValidation.DocumentTypeAlias;
 
         string articleKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, DocumentTypeKey);
         string productKey = SnapshotItemFactory.BuildKeyIdentity(SnapshotItemKind.DocumentType, ProductDocumentTypeKey);
@@ -4704,7 +4704,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        LiveValidationOptions live = _options.Value.LiveValidation;
+        LiveValidationOptions live = _options.CurrentValue.LiveValidation;
         if (_contentTypes.Get(DocumentTypeKey) is not null || _contentTypes.Get(live.DocumentTypeAlias) is not null)
         {
             return;
@@ -4780,7 +4780,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
 
     private async Task<Guid> EnsureLocalEnvironmentAsync(CancellationToken cancellationToken)
     {
-        Guid id = _options.Value.LiveValidation.LocalEnvironmentId;
+        Guid id = _options.CurrentValue.LiveValidation.LocalEnvironmentId;
         ManagedEnvironment? existing = await _registry.GetAsync(id, cancellationToken).ConfigureAwait(false);
         if (existing is not null)
         {
@@ -4795,7 +4795,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
                     isEnabled: true,
                     id,
                     AuthenticationType.None,
-                    expectedRemoteIdentity: _options.Value.LocalIdentity),
+                    expectedRemoteIdentity: _options.CurrentValue.LocalIdentity),
                 actor: "env-02.1-live-validation",
                 cancellationToken)
             .ConfigureAwait(false);
@@ -4863,7 +4863,7 @@ public sealed partial class EnvironmentManagerLiveValidationService : IEnvironme
 
     private void EnsureLiveValidationEnabled()
     {
-        if (!_options.Value.LiveValidation.Enabled)
+        if (!_options.CurrentValue.LiveValidation.Enabled)
         {
             throw new InvalidOperationException(
                 "Live validation is disabled. Set UMBFY:EnvironmentManager:LiveValidation:Enabled=true on the disposable validation host.");

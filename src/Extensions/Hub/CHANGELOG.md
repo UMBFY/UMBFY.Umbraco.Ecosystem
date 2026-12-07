@@ -1,5 +1,63 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Also send this report to UMBFY** on Support forms of sites that are not connected: one report, the editor's
+  choice (off by default), optional reply e-mail, no domain or credentials; `UMBFY:Hub:PublicReports` can turn it off.
+  Goes to the platform's public endpoint `POST /api/v1/public/support-reports` and appears in Admin › Support.
+- **Backoffice branding (opt-in).** `UMBFY:Hub:Branding:Enabled = true` shows the UMBFY banner and logo on the login
+  screen and the UMBFY logo in the backoffice header, on Umbraco 17 and 18. It fills only the Umbraco
+  `Umbraco:CMS:Content` image settings a site has not set itself, so a client's own logo always wins. The login
+  screen also gets the UMBFY look (no decorative curves, navy heading and button, white background) through Umbraco's
+  `--umb-login-*` properties (a public login-page script, registered only while
+  branding is enabled).
+- **Anonymous usage statistics (opt-in).** Off by default; the Dashboard asks an administrator once and **Settings**
+  has the switch plus a preview of exactly what is sent: a random id, Umbraco and Hub versions, environment type and
+  installed UMBFY package versions, at most weekly, from one server. No domain, user, content or licence data.
+  `UMBFY:Hub:UsageStatistics:Allowed = false` removes the option. New endpoint
+  `GET/PUT /umbraco/management/api/v1/umbfy/hub/usage-statistics` (Settings access to read, admin to change).
+
+## 1.0.0
+
+Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) now depends on Hub,
+so installing any of them installs Hub.
+
+### Changed
+
+- **A cleaner UMBFY section.** **Dashboard** (was Overview): health / updates / account tiles, a **Needs attention**
+  list (errors, warnings, security and other updates, licence problems, connecting the account) and one compact table
+  of the installed packages, with the account card and help links beside it. The old Overview repeated the Packages
+  cards. **Packages** cards show status, updates in words and licence (when there is one) with one documentation link.
+  **Settings** (was Configuration) marks which packages have settings and holds **About this installation**; the
+  separate About view is gone. **Support** explains each action.
+- No raw timestamps or status codes: "Checked 5 minutes ago", "Update to 1.2.0", "Not checked" (before the account is
+  connected). The section toolbar shows the UMBFY mark in the theme's colours instead of a black logo box, and the
+  page headers no longer repeat it. Packages without an icon get an initials tile.
+- Package descriptions in the Hub are short and current (Hub, Media Order, Starter Kit, Environment Manager).
+- No API or contract change.
+
+### Added
+
+- Installation licences carry the plan's capabilities (the package features it includes). They reach
+  `UmbfyLicenseInfo.Capabilities` and are kept in the offline cache. This needs `UMBFY.Umbraco.Shared` 1.1.0.
+- The Administrators group gets the UMBFY section on first start, so "Connect UMBFY Account" is reachable straight
+  after install. This runs once; removing the section from the group later is respected.
+- "Connect UMBFY Account" sends the site's address, so the portal's confirmation page shows the domain.
+- Registration and heartbeats report the hosting environment (`Development`, `Staging`, `Production`, …).
+- Package update status reads as words ("Up to date", "Not listed in the UMBFY portal yet") instead of status codes.
+- The Hub's licence context replaces a package's stand-in (`IUmbfyFallbackLicenseContext`, e.g. Environment Manager's)
+  whichever composer runs first, so portal licences always reach the packages.
+- `IUmbfyLicenseRefresher`: packages can ask for the installation's licences now (the Starter Kit's "Check
+  subscription now").
+
+### Changed
+
+- Licences are re-read every 15 minutes by default (`UMBFY:Ecosystem:LicenseCacheMinutes`, was 60), so plan changes,
+  suspensions and new assignments reach sites sooner. The 72-hour offline window is unchanged.
+- Requires `UMBFY.Umbraco.Shared` 1.1.0 or later (`[1.1.0,2.0.0)`).
+
 ## 1.0.0-rc.1
 
 ### Changed

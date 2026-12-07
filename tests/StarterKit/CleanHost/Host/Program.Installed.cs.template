@@ -1,0 +1,313 @@
+using UMBFY.Umbraco.StarterKit;
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Demo;
+using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
+using UMBFY.Umbraco.StarterKit.Components.Models;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.Components.Sections;
+using UMBFY.Umbraco.StarterKit.DesignSystem;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Services;
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+builder.CreateUmbracoBuilder()
+    .AddBackOffice()
+    .AddWebsite()
+    .AddComposers()
+    .Build();
+
+WebApplication app = builder.Build();
+
+await app.BootUmbracoAsync();
+
+app.MapGet("/__umbfy/validation/runtime", (IRuntimeState runtime) => Results.Json(new
+{
+    runtimeLevel = runtime.Level.ToString(),
+    isRun = runtime.Level == RuntimeLevel.Run
+}));
+
+app.MapGet("/__umbfy/validation/starter-kit", (
+    IStarterKitModule module,
+    IThemeRegistry themes,
+    IThemeResolver themeResolver,
+    IThemeInheritanceResolver inheritance,
+    IComponentRegistry components,
+    AppearanceResolver appearanceResolver,
+    IComponentCatalog catalog,
+    IComponentVariantResolver variants,
+    PropertyEditorValueValidator peValidator,
+    IFoundationMarkupRenderer foundationMarkup,
+    IMarketingMarkupRenderer marketingMarkup) =>
+{
+    ThemeDefinition active = themeResolver.ResolveActiveTheme();
+    components.TryGet(StarterKitConstants.TextSectionComponentId, out IComponentDescriptor? textSection);
+    DesignTokens light = DesignPresets.NeutralLight();
+    ResolvedAppearance appearance = appearanceResolver.Resolve(light, ComponentAppearanceSettings.TextSectionDefaults);
+    EffectiveTheme effective = inheritance.ResolveEffective(StarterKitConstants.DefaultThemeId);
+    bool peOk = peValidator.ValidateToken(TokenStyleValue.Preset("color.primary")).IsValid;
+
+    return Results.Json(new
+    {
+        packageId = module.PackageId,
+        aliasPrefix = module.AliasPrefix,
+        activeThemeId = active.Metadata.Id,
+        defaultThemeId = StarterKitConstants.DefaultThemeId,
+        textSectionComponentId = textSection?.Id,
+        registeredThemeCount = themes.GetAll().Count(),
+        registeredComponentCount = components.GetAll().Count(),
+        catalogCategoryCount = catalog.Categories.Count,
+        textSectionDefaultVariant = textSection is null ? null : variants.Resolve(textSection, null).Id,
+        appearanceAlignment = appearance.Alignment,
+        inheritanceChainLength = effective.InheritanceChain.Count,
+        propertyEditorCount = PropertyEditorCatalog.All.Count,
+        colorPresetValid = peOk,
+        marketingComponentCount = MarketingComponentRegistration.All.Count,
+        hasMobileNavScript = foundationMarkup.RenderMobileNavScriptTag().Contains("umbfy-mobile-nav.js", StringComparison.Ordinal),
+        hasTabsScript = marketingMarkup.RenderTabsScriptTag().Contains("umbfy-tabs.js", StringComparison.Ordinal)
+    });
+});
+
+app.MapGet("/__umbfy/validation/component-library", async (
+    IComponentLibraryDocument library,
+    HttpRequest request,
+    CancellationToken cancellationToken) =>
+{
+    string? theme = request.Query.TryGetValue("theme", out var themeValues) ? themeValues.FirstOrDefault() : null;
+    string html = await library.RenderHtmlAsync(theme, cancellationToken);
+    return Results.Content(html, "text/html; charset=utf-8");
+});
+
+app.MapGet("/__umbfy/validation/component-library/index", (IComponentLibraryDocument library) =>
+{
+    var variants = library.ExpectedVariants()
+        .GroupBy(v => v.ComponentId)
+        .Select(g => new
+        {
+            componentId = g.Key,
+            pageUrl = "/__umbfy/validation/component-library/" + Uri.EscapeDataString(g.Key),
+            variants = g.Select(x => x.VariantId).ToArray()
+        })
+        .ToArray();
+    return Results.Json(new
+    {
+        componentCount = variants.Length,
+        variantCount = library.ExpectedVariants().Count,
+        components = variants
+    });
+});
+
+app.MapGet("/__umbfy/validation/component-library/{componentId}", async (
+    string componentId,
+    IComponentLibraryDocument library,
+    HttpRequest request,
+    CancellationToken cancellationToken) =>
+{
+    string? theme = request.Query.TryGetValue("theme", out var themeValues) ? themeValues.FirstOrDefault() : null;
+    string? html = await library.RenderComponentPageHtmlAsync(componentId, theme, cancellationToken);
+    return html is null
+        ? Results.NotFound(new { error = "Unknown component", componentId })
+        : Results.Content(html, "text/html; charset=utf-8");
+});
+
+app.MapGet("/__umbfy/validation/marketing-components/smoke", (
+    IMarketingMarkupRenderer marketingMarkup,
+    IUmbfyLinkResolver linkResolver,
+    PropertyEditorValueValidator peValidator) =>
+{
+    UmbfyButtonGroup buttons = new ButtonGroupResolver(linkResolver, peValidator).Resolve(
+        [
+            new UmbfyButtonInput(new UmbfyLinkInput("Primary", Url: "https://example.com/a"), ButtonStyleValue.Primary()),
+            new UmbfyButtonInput(
+                new UmbfyLinkInput("Secondary", Url: "https://example.com/b"),
+                new ButtonStyleValue(
+                    UMBFY.Umbraco.StarterKit.Core.StarterKitSchemaVersions.PropertyEditorValue,
+                    StyleValueMode.Preset,
+                    Variant: "outline",
+                    Size: "medium")),
+        ]);
+
+    string feature = marketingMarkup.RenderFeatureGrid(new MarketingRenderModel<FeatureGridContent>(
+        new FeatureGridContent(
+            "Smoke features",
+            Items:
+            [
+                new FeatureItem("Fast", "Description A", "icon.bolt", SortOrder: 0),
+                new FeatureItem("Safe", "Description B", "icon.shield", SortOrder: 1),
+                new FeatureItem("Accessible", "Description C", "icon.a11y", SortOrder: 2),
+            ],
+            Buttons: buttons,
+            Columns: 3),
+        "icon-top", StarterKitConstants.DefaultThemeId, "umbfy-component umbfy-component--feature-grid"));
+    string cta = marketingMarkup.RenderCtaBanner(new MarketingRenderModel<CtaBannerContent>(
+        new CtaBannerContent("Smoke CTA", Buttons: buttons),
+        "centered", StarterKitConstants.DefaultThemeId, "umbfy-component umbfy-component--cta-banner"));
+    string page = feature + cta + marketingMarkup.RenderTabsScriptTag();
+    return Results.Json(new
+    {
+        featureHtmlBytes = feature.Length,
+        ctaHtmlBytes = cta.Length,
+        pageHtmlBytes = page.Length,
+        hasFeatureGrid = page.Contains("data-umbfy-component=\"feature-grid\"", StringComparison.Ordinal),
+        hasCta = page.Contains("data-umbfy-component=\"cta-banner\"", StringComparison.Ordinal),
+        hasTwoButtonStyles = page.Contains("umbfy-btn--primary", StringComparison.Ordinal) &&
+                             page.Contains("umbfy-btn--outline", StringComparison.Ordinal),
+        hasTabsScript = page.Contains("umbfy-tabs.js", StringComparison.Ordinal),
+        containsUnsafeScriptInjection = page.Contains("javascript:", StringComparison.OrdinalIgnoreCase)
+    });
+});
+
+app.MapGet("/__umbfy/validation/foundation-components/smoke", async (
+    IFoundationComponentRenderer foundationRenderer,
+    IFoundationMarkupRenderer foundationMarkup,
+    IStarterKitComponentSchemaInstaller schemaInstaller) =>
+{
+    ComponentSchemaInstallationResult schema = await schemaInstaller.EnsureInstalledAsync();
+    (HeroRenderModel hero, ComponentRenderContext heroCtx) = await foundationRenderer.BuildHeroAsync(
+        new HeroContent("Smoke Hero", Description: "SK-06", Buttons: UmbfyButtonGroup.Empty, HeadingLevel: 2),
+        "minimal",
+        ThemeConstants.DefaultSiteScopeId);
+    string page = foundationMarkup.RenderHero(hero) + foundationMarkup.RenderMobileNavScriptTag();
+    return Results.Json(new
+    {
+        schemaSuccess = schema.Success,
+        schemaVersion = schema.Version,
+        heroSuccess = heroCtx.IsSuccess,
+        pageHtmlBytes = page.Length,
+        hasHero = page.Contains("data-umbfy-component=\"hero\"", StringComparison.Ordinal),
+        hasMobileNavScript = page.Contains("umbfy-mobile-nav.js", StringComparison.Ordinal),
+        containsUnsafeScriptInjection = page.Contains("javascript:", StringComparison.OrdinalIgnoreCase)
+    });
+});
+
+app.MapGet("/__umbfy/validation/property-editors/harness", () => Results.Content(
+    """
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <title>UMBFY Starter Kit Property Editor Harness</title>
+      <style>
+        body { font-family: system-ui, sans-serif; margin: 1.5rem; background: #f6f6f9; color: #1a1a1a; }
+        .grid { display: grid; gap: 1rem; max-width: 40rem; }
+        .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
+      </style>
+      <script type="module">
+        const status = document.getElementById('status');
+        try {
+          await import('/App_Plugins/UMBFY.StarterKit/umbfy-starter-kit.js');
+          status.textContent = 'bundle-loaded';
+          status.dataset.ok = 'true';
+        } catch (err) {
+          status.textContent = 'bundle-failed: ' + err;
+          status.dataset.ok = 'false';
+        }
+      </script>
+    </head>
+    <body>
+      <h1>UMBFY Property Editor Asset Harness</h1>
+      <div class="grid">
+        <div class="card">
+          <p>Validates that the Starter Kit App_Plugins bundle is served by the CMS host.</p>
+          <p id="status" data-ok="pending">loading…</p>
+        </div>
+      </div>
+    </body>
+    </html>
+    """,
+    "text/html"));
+
+app.MapGet("/__umbfy/validation/inventory", async (
+    IContentTypeService contentTypes,
+    IDataTypeService dataTypes,
+    IContentService content,
+    IMediaService media,
+    ITemplateService templates) =>
+{
+    HashSet<string> docTypeSet = new(contentTypes.GetAll().Select(t => t.Alias), StringComparer.OrdinalIgnoreCase);
+    string[] knownPackageAliases =
+    [
+        ComponentSchemaAliases.TextSectionContent,
+        ComponentSchemaAliases.TextSectionSettings,
+        ComponentSchemaAliases.Button,
+        ComponentSchemaAliases.HeroContent,
+        ComponentSchemaAliases.FeatureGridContent,
+        ComponentSchemaAliases.CtaBannerContent,
+    ];
+    foreach (string alias in knownPackageAliases)
+    {
+        if (contentTypes.Get(alias) is not null)
+        {
+            docTypeSet.Add(alias);
+        }
+    }
+
+    string[] docTypes = docTypeSet.OrderBy(a => a, StringComparer.Ordinal).ToArray();
+    IEnumerable<Umbraco.Cms.Core.Models.ITemplate> allTemplates =
+        await templates.GetAllAsync(Array.Empty<Guid>()).ConfigureAwait(false);
+    string[] templateAliases = allTemplates.Select(t => t.Alias).OrderBy(a => a, StringComparer.Ordinal).ToArray();
+
+    int contentTotal = 0;
+    int mediaTotal = 0;
+    try { contentTotal = content.GetRootContent()?.Count() ?? 0; } catch { /* empty */ }
+    try { mediaTotal = media.GetRootMedia()?.Count() ?? 0; } catch { /* empty */ }
+
+    Umbraco.Cms.Core.Models.IDataType? buttonGroup =
+        await dataTypes.GetAsync(ComponentSchemaAliases.ButtonGroupDataTypeKey).ConfigureAwait(false);
+
+    // Same third-party "Clean" starter kit detection as the vanilla host: the validation script asserts
+    // cleanStarterKitDetected for both scenarios (it runs under Set-StrictMode, so the field must exist).
+    string[] forbiddenAliases =
+    [
+        "home", "article", "articleList", "author", "authorList", "contact", "contentPage", "error", "search", "xmlSitemap"
+    ];
+    string[] forbiddenTemplates =
+    [
+        "home", "article", "articleList", "author", "authorList", "contact", "content", "error", "master", "search", "xMLSitemap"
+    ];
+    string[] unexpectedDocTypes = docTypes
+        .Where(a => forbiddenAliases.Contains(a, StringComparer.OrdinalIgnoreCase))
+        .ToArray();
+    string[] unexpectedTemplates = templateAliases
+        .Where(a => forbiddenTemplates.Contains(a, StringComparer.OrdinalIgnoreCase))
+        .ToArray();
+
+    return Results.Json(new
+    {
+        documentTypeAliases = docTypes,
+        templateAliases,
+        rootContentCount = contentTotal,
+        rootMediaCount = mediaTotal,
+        cleanStarterKitDetected = unexpectedDocTypes.Length > 0 || unexpectedTemplates.Length > 0,
+        unexpectedDocumentTypes = unexpectedDocTypes,
+        unexpectedTemplates,
+        schemaInstallerVersion = ComponentSchemaAliases.SchemaInstallerVersion,
+        buttonGroupDataType = buttonGroup is null ? null : new
+        {
+            buttonGroup.Name,
+            buttonGroup.EditorAlias,
+            buttonGroup.EditorUiAlias,
+            buttonGroup.Key,
+        },
+        note = "CleanHost 0.99 inventory — lean validation surface for component library + schema smoke."
+    });
+});
+
+app.UseUmbraco()
+    .WithMiddleware(u =>
+    {
+        u.UseBackOffice();
+        u.UseWebsite();
+    })
+    .WithEndpoints(u =>
+    {
+        u.UseBackOfficeEndpoints();
+        u.UseWebsiteEndpoints();
+    });
+
+await app.RunAsync();

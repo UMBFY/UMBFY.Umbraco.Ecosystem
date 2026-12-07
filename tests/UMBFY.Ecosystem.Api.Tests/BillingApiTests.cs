@@ -255,8 +255,12 @@ public sealed class BillingApiTests
         HttpStatusCode[] results = await Task.WhenAll(tasks);
         int successes = results.Count(x => x == HttpStatusCode.OK);
         int failures = results.Count(x => x == HttpStatusCode.BadRequest);
-        Assert.True(successes <= 1);
-        Assert.True(successes + failures == 3);
+        Assert.True(
+            successes <= 1,
+            $"Expected at most one concurrent refund success, got {successes}. Statuses: [{string.Join(", ", results)}]");
+        Assert.True(
+            successes + failures == 3,
+            $"Expected only OK/BadRequest outcomes, got {successes} OK + {failures} BadRequest. Statuses: [{string.Join(", ", results)}]");
 
         using (IServiceScope scope = _factory.Services.CreateScope())
         {

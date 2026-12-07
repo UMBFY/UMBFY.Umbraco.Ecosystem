@@ -32,7 +32,7 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
     private readonly ISchemaMutationAdapter _mutations;
     private readonly IRemoteMutationStepClient _remoteSteps;
     private readonly IEnvironmentCredentialStore _credentials;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly ExecutionRevalidator _revalidator;
     private readonly DeploymentFactory _factory;
     private readonly ExecutionPolicy _policy;
@@ -49,7 +49,7 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         ISchemaMutationAdapter mutations,
         IRemoteMutationStepClient remoteSteps,
         IEnvironmentCredentialStore credentials,
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         ILogger<EnvironmentPromotionExecutionService> logger,
         ExecutionRevalidator? revalidator = null,
         DeploymentFactory? factory = null,
@@ -726,10 +726,20 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
         Guid? targetEnvironmentId = null,
         Guid? planId = null,
         DeploymentStatus? status = null,
+        bool? activeOnly = null,
         int skip = 0,
         int take = 50,
         CancellationToken cancellationToken = default) =>
-        _deployments.ListAsync(sourceEnvironmentId, targetEnvironmentId, planId, status, skip, take, cancellationToken);
+        _deployments.ListAsync(sourceEnvironmentId, targetEnvironmentId, planId, status, activeOnly, skip, take, cancellationToken);
+
+    public Task<int> CountAsync(
+        Guid? sourceEnvironmentId = null,
+        Guid? targetEnvironmentId = null,
+        Guid? planId = null,
+        DeploymentStatus? status = null,
+        bool? activeOnly = null,
+        CancellationToken cancellationToken = default) =>
+        _deployments.CountAsync(sourceEnvironmentId, targetEnvironmentId, planId, status, activeOnly, cancellationToken);
 
     public async Task<IReadOnlyList<DeploymentStep>> GetStepsAsync(Guid deploymentId, CancellationToken cancellationToken = default)
     {
@@ -811,7 +821,7 @@ public sealed class EnvironmentPromotionExecutionService : IEnvironmentPromotion
 
     private bool IsLocalTarget(ManagedEnvironment environment)
     {
-        string localIdentity = _options.Value.LocalIdentity?.Trim() ?? string.Empty;
+        string localIdentity = _options.CurrentValue.LocalIdentity?.Trim() ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(environment.Connection.VerifiedRemoteIdentity)
             && string.Equals(environment.Connection.VerifiedRemoteIdentity, localIdentity, StringComparison.Ordinal))
         {

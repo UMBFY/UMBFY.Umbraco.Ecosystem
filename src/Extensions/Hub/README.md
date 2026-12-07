@@ -9,14 +9,91 @@ Shared Umbraco backoffice home for installed UMBFY packages.
 
 UMBFY Hub discovers packages through the shared `IUmbfyPackage` registry. It never hard-codes sibling package names.
 
+## The UMBFY section
+
+| View | What it shows |
+| --- | --- |
+| **Dashboard** | Three tiles (packages and their health, updates, UMBFY account); **Needs attention** (errors and warnings, security and other updates, licence problems, connecting the account; "Everything looks good" when empty); the installed packages as one table (version, status, updates, licence when any, settings and documentation links; a name opens the package's details); the account card (Connect UMBFY Account, portal links, Hub version) and help links. |
+| **Packages** | One card per package: status, version, updates in words ("Up to date", "Update to 1.2.0", "Not checked"), licence when there is one, details and documentation. Problems sort first; the Hub itself last. |
+| **Settings** | Packages that have settings first (**Open settings**), the rest marked "No settings"; **About this installation** (Hub version, package count, account, installation id). |
+| **Support** | Report an issue, request a feature, send feedback, and your submissions, each with a short explanation. |
+
+Dates are shown as "Checked 5 minutes ago", never as raw timestamps. Packages without an icon get an initials tile.
+
+## Reports from sites that are not connected
+
+A site that never connects to UMBFY keeps its bug reports and suggestions on its own server. On **Support › Report
+issue / Request feature / Send feedback** the editor can tick **Also send this report to UMBFY** for that one report
+(off by default). What is sent: the title and text, the package and its version, the Umbraco, Hub and UMBFY package
+versions, sanitised diagnostics only if the editor included them, and a reply e-mail only if the editor typed one
+(it is not stored on the site). No domain, no credentials, no content. One attempt, no background retries; if UMBFY
+can't be reached the report stays on the site with the reason. Connected sites never use this route (every report
+already syncs).
+
+| Setting (`UMBFY:Hub:PublicReports`) | Default | |
+| --- | --- | --- |
+| `Enabled` | `true` | `false` hides the option; nothing is ever sent. |
+| `Endpoint` | `https://api.umbfy.com/` | https only. |
+| `TimeoutSeconds` | `15` | 1–60. |
+
 ## Versioning
 
-Hub `1.x` stays compatible with UMBFY packages `1.x` that use the Shared `IUmbfyPackage` / `IUmbfyPackageConfigurationProvider` contracts. Packages reference Shared for registry participation and may install Hub optionally for the shared shell. Additive Hub UI and new package capabilities remain minor; breaking Shared contracts or Hub shell APIs require a major version.
+Hub `1.x` stays compatible with UMBFY packages `1.x` that use the Shared `IUmbfyPackage` / `IUmbfyPackageConfigurationProvider` contracts. Packages reference Shared for registry participation and install Hub as a NuGet dependency. Additive Hub UI and new package capabilities remain minor; breaking Shared contracts or Hub shell APIs require a major version.
 
 ## Dependencies
 
-- Requires `UMBFY.Umbraco.Shared` (`[1.0.0,2.0.0)`).
-- Sibling UMBFY packages do **not** take a NuGet dependency on Hub; install Hub beside them when you want the shell.
+- Requires `UMBFY.Umbraco.Shared` (`[1.1.0,2.0.0)`).
+- Every UMBFY package (Collaboration, Content Guard, Environment Manager, Media Order, Starter Kit) depends on Hub
+  (`[1.0.0,2.0.0)`), so installing any of them installs Hub. Remove `UMBFY.Umbraco.Hub` last if you uninstall them all.
+
+## Backoffice branding
+
+Puts the UMBFY logo on the Umbraco login screen (with the UMBFY banner) and in the backoffice header. Off by default,
+so installing a UMBFY package never rebrands a site on its own:
+
+```json
+"UMBFY": { "Hub": { "Branding": { "Enabled": true } } }
+```
+
+or the environment variable `UMBFY__Hub__Branding__Enabled=true`. Works on Umbraco 17 and 18.
+
+It sets Umbraco's own `Umbraco:CMS:Content` images (`LoginBackgroundImage`, `LoginLogoImage`,
+`LoginLogoImageAlternative`, `BackOfficeLogo`, `BackOfficeLogoAlternative`), but only those still at Umbraco's default.
+Any value the site sets itself wins, so a client site can keep its own logo and still use the UMBFY banner:
+
+```json
+"Umbraco": { "CMS": { "Content": { "BackOfficeLogo": "../media/client/logo-white.svg" } } }
+```
+
+Umbraco resolves these paths relative to `/umbraco/` in the web root, hence the leading `../` for files elsewhere.
+The images ship in `/App_Plugins/UMBFY.Hub/assets/branding/`.
+
+When enabled, the Hub also adds a small public script to the login page (and only then; it shows in Packages ›
+Installed as "UMBFY Hub (login screen branding)") that sets Umbraco's supported `--umb-login-*` CSS custom properties:
+no decorative curves over the banner, white background, UMBFY navy heading and button, smaller heading. A value the
+site already sets for any of these properties is kept.
+
+## Anonymous usage statistics
+
+Off until an administrator opts in. The Dashboard asks once (**Help improve UMBFY**); the answer can be changed any
+time in **Settings › Anonymous usage statistics**, which also shows the exact JSON that is sent.
+
+When enabled, the site sends at most one report every 7 days to `POST https://api.umbfy.com/api/v1/public/usage`:
+
+```json
+{ "anonymousId": "random GUID", "umbracoVersion": "17.2.0", "hubVersion": "1.0.0",
+  "environment": "Production", "packages": [{ "packageId": "UMBFY.Umbraco.Hub", "version": "1.0.0" }] }
+```
+
+The id is a random GUID created on opt-in and used for nothing else. No domain, URL, IP-derived data, user, content,
+licence key or account id is sent. Consent is stored in Umbraco's key/value store (shared by every server of a load
+balanced site); only the single or scheduling-publisher server sends. A failed send is not retried until the next check.
+
+```json
+"UMBFY": { "Hub": { "UsageStatistics": { "Allowed": true, "IntervalDays": 7 } } }
+```
+
+`Allowed: false` removes the option completely (nothing can be enabled from the backoffice).
 
 ## Support / Feedback
 

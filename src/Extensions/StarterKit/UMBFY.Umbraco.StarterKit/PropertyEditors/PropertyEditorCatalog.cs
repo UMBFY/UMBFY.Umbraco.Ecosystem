@@ -1,0 +1,94 @@
+namespace UMBFY.Umbraco.StarterKit.PropertyEditors;
+
+/// <summary>
+/// Authoritative catalog of SK-03 property editor UIs.
+/// </summary>
+public static class PropertyEditorCatalog
+{
+    public const string GroupTheme = "Theme";
+    public const string GroupColors = "Colors";
+    public const string GroupTypography = "Typography";
+    public const string GroupLayout = "Layout";
+    public const string GroupSpacing = "Spacing";
+    public const string GroupBackground = "Background";
+    public const string GroupResponsive = "Responsive";
+    public const string GroupButtons = "Buttons";
+    public const string GroupTracking = "Tracking";
+    public const string GroupAdvanced = "Advanced";
+
+    public const string ThemeSelector = "Umbfy.StarterKit.PropertyEditorUi.ThemeSelector";
+    public const string ColorTokenPicker = "Umbfy.StarterKit.PropertyEditorUi.ColorTokenPicker";
+    public const string TypographyPicker = "Umbfy.StarterKit.PropertyEditorUi.TypographyPicker";
+    public const string HeadingEditor = "Umbfy.StarterKit.PropertyEditorUi.HeadingEditor";
+    public const string MediaSource = "Umbfy.StarterKit.PropertyEditorUi.MediaSource";
+    public const string SpacingPicker = "Umbfy.StarterKit.PropertyEditorUi.SpacingPicker";
+    public const string LayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.LayoutPicker";
+    public const string PageLayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker";
+    public const string AnalyticsProviderPicker = "Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker";
+    public const string BreadcrumbStylePicker = "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker";
+    public const string BreadcrumbPlacementPicker = "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbPlacementPicker";
+    /// <summary>Visual checkbox/chip UI for DropDown.Flexible (Button Size / Shape / Icon Position, etc.).</summary>
+    public const string DropdownChipPicker = "Umbfy.StarterKit.PropertyEditorUi.DropdownChipPicker";
+    public const string BackgroundEditor = "Umbfy.StarterKit.PropertyEditorUi.BackgroundEditor";
+    public const string ResponsiveEditor = "Umbfy.StarterKit.PropertyEditorUi.ResponsiveEditor";
+    public const string SectionAppearance = "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";
+    public const string ButtonStylePicker = "Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker";
+    public const string ThemeDesigner = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
+    public const string HeaderDesigner = "Umbfy.StarterKit.PropertyEditorUi.HeaderDesigner";
+    public const string MenuDesigner = "Umbfy.StarterKit.PropertyEditorUi.MenuDesigner";
+    public const string FooterDesigner = "Umbfy.StarterKit.PropertyEditorUi.FooterDesigner";
+    public const string ComponentDesigner = "Umbfy.StarterKit.PropertyEditorUi.ComponentDesigner";
+
+    /// <summary>SK-08.8: read-only sketch of a Header or Footer Layout (config <c>kind</c>: header | footer).</summary>
+    public const string LayoutPreview = "Umbfy.StarterKit.PropertyEditorUi.LayoutPreview";
+
+    public const string NewsletterTarget = "Umbfy.StarterKit.PropertyEditorUi.NewsletterTarget";
+    public const string TrackingSettings = "Umbfy.StarterKit.PropertyEditorUi.TrackingSettings";
+
+    /// <summary>Visual radio cards for DropDown.Flexible choices (layouts, card types, …).</summary>
+    public const string Choice = "Umbfy.StarterKit.PropertyEditorUi.Choice";
+
+    /// <summary>Per-component Style (variant) picker with previews.</summary>
+    public const string VariantPicker = "Umbfy.StarterKit.PropertyEditorUi.VariantPicker";
+
+    public const string IconPicker = "Umbfy.StarterKit.PropertyEditorUi.IconPicker";
+
+    /// <summary>0.76: DropDown.Flexible choices drawn as pictures (card type, image position / shape, card size).</summary>
+    public const string VisualChoice = "Umbfy.StarterKit.PropertyEditorUi.VisualChoice";
+
+    /// <summary>0.76: grid columns (Umbraco.Integer) drawn as pictures.</summary>
+    public const string ColumnsPicker = "Umbfy.StarterKit.PropertyEditorUi.ColumnsPicker";
+
+    public static IReadOnlyList<PropertyEditorDescriptor> All { get; } =
+    [
+        new(ThemeSelector, "Theme Selector", GroupTheme, "icon-palette", "themeSelector", "Select a permitted theme for this content item."),
+        new(ColorTokenPicker, "Color Token Picker", GroupColors, "icon-colorpicker", "colorToken", "Choose a semantic color token."),
+        new(TypographyPicker, "Typography Picker", GroupTypography, "icon-font", "typography", "Choose a typography role and alignment."),
+        new(HeadingEditor, "Heading Editor", GroupTypography, "icon-heading-1", "heading", "Compact preview and Heading Settings (tag, typography, eyebrow, line)."),
+        new(MediaSource, "Media Source", GroupBackground, "icon-picture", "mediaSource", "Image, video file, YouTube or Vimeo for a hero (or similar)."),
+        new(SpacingPicker, "Spacing Picker", GroupSpacing, "icon-indentation", "spacing", "Choose spacing presets or linked sides."),
+        new(LayoutPicker, "Layout Picker", GroupLayout, "icon-layout", "layout", "Configure container width and layout presets."),
+        new(BackgroundEditor, "Background Editor", GroupBackground, "icon-picture", "background", "Configure section backgrounds and overlays."),
+        new(ResponsiveEditor, "Responsive Settings", GroupResponsive, "icon-phone", "responsive", "Override values per breakpoint."),
+        new(SectionAppearance, "Section Appearance", GroupAdvanced, "icon-browser-window", "sectionAppearance", "Composite section appearance settings."),
+        new(ButtonStylePicker, "Button Style Picker", GroupButtons, "icon-button", "buttonStyle", "Choose button appearance presets."),
+        new(TrackingSettings, "Tracking Settings", GroupTracking, "icon-chart", "tracking", "Configure interaction tracking metadata."),
+        new(PageLayoutPicker, "Page Layout Picker", GroupLayout, "icon-layout", "pageLayout", "Page width preset (default, narrow, wide, full, landing)."),
+        new(AnalyticsProviderPicker, "Analytics Provider Picker", GroupTracking, "icon-chart", "analyticsProvider", "Choose the website's analytics provider."),
+        new(BreadcrumbStylePicker, "Breadcrumb Style Picker", GroupLayout, "icon-navigation-horizontal", "breadcrumbStyle", "Choose how breadcrumbs look."),
+        new(BreadcrumbPlacementPicker, "Breadcrumb Placement Picker", GroupLayout, "icon-navigation-horizontal", "breadcrumbPlacement", "Choose where breadcrumbs appear."),
+        new(DropdownChipPicker, "Dropdown Chip Picker", GroupAdvanced, "icon-bulleted-list", "dropdown", "Chip buttons for a short list of choices."),
+        new(Choice, "Choice Cards", GroupAdvanced, "icon-thumbnails-small", "dropdown", "Visual cards for a list of choices."),
+        new(VariantPicker, "Style Picker", GroupLayout, "icon-thumbnails-small", "variant", "Choose a component's Style, with previews."),
+        new(IconPicker, "Icon Picker", GroupAdvanced, "icon-favorite", "icon", "Choose an icon from the package icon set."),
+        new(ThemeDesigner, "Theme Designer", GroupTheme, "icon-palette", "themeRecipe", "Design a theme: colours, fonts, buttons, text and section styles."),
+        new(HeaderDesigner, "Header Designer", GroupLayout, "icon-navigation-top", "headerDesign", "Header layout, behaviour and look."),
+        new(MenuDesigner, "Menu Designer", GroupLayout, "icon-navigation", "menuDesign", "Menu look and mega-menu options."),
+        new(FooterDesigner, "Footer Designer", GroupLayout, "icon-navigation-bottom", "footerDesign", "Footer layout and look."),
+        new(ComponentDesigner, "Component Designer", GroupAdvanced, "icon-brush", "componentDesign", "Panel style, hover and entrance motion of a block."),
+        new(LayoutPreview, "Layout Preview", GroupLayout, "icon-eye", "none", "Read-only sketch of a Header or Footer Layout."),
+        new(NewsletterTarget, "Newsletter Target", GroupAdvanced, "icon-message", "newsletterTarget", "Choose the newsletter connection and list."),
+        new(VisualChoice, "Visual Choice", GroupLayout, "icon-thumbnails-small", "dropdown", "A short list of choices drawn as pictures."),
+        new(ColumnsPicker, "Columns Picker", GroupLayout, "icon-columns", "integer", "Items per row drawn as pictures."),
+    ];
+}

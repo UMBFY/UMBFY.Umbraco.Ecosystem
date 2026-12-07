@@ -1,7 +1,7 @@
 {
   "name": "@umbfy/umbraco-media-order",
   "private": true,
-  "version": "0.1.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('../wwwroot/App_Plugins/UMBFY.MediaOrder',{recursive:true,force:true})\"",
@@ -12,6 +12,9 @@
     "lint": "eslint src --max-warnings=0",
     "test": "vitest run",
     "test:visual": "playwright test --config ../../tests/visual-validation/playwright.config.ts"
+  },
+  "dependencies": {
+    "@umbfy/umbraco-shared-backoffice": "*"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",

@@ -21,11 +21,15 @@ internal static class ContentGuardLicenseResponses
         };
 
     /// <summary>
-    /// Premium boundary: returns 403 with a disabled payload when the license is not usable.
+    /// Premium boundary for a capability: 403 with a payload the UI can explain,
+    /// or null when the capability is granted.
+    ///
+    /// Capability-based, not "is the licence usable" — a usable Free licence still
+    /// must not reach a Professional feature.
     /// </summary>
-    public static IActionResult? DisabledIfUnusable(UmbfyLicenseInfo license)
+    public static IActionResult? DeniedIfNotEntitled(ContentGuardEntitlement entitlement)
     {
-        if (license.IsUsable)
+        if (entitlement.Granted)
         {
             return null;
         }
@@ -34,9 +38,11 @@ internal static class ContentGuardLicenseResponses
             {
                 disabled = true,
                 unauthorized = true,
-                license = Map(license),
-                title = "Content Guard license required",
-                detail = license.Reason ?? "Content Guard is disabled until a usable license is active.",
+                capability = entitlement.Capability,
+                edition = entitlement.Edition,
+                manageSubscriptionUrl = entitlement.ManageSubscriptionUrl,
+                title = "UMBFY licence required",
+                detail = entitlement.Reason ?? "This Content Guard feature needs a licence that includes it.",
             })
         {
             StatusCode = StatusCodes.Status403Forbidden,

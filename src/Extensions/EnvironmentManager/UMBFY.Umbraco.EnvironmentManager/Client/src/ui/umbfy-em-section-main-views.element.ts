@@ -18,7 +18,7 @@ import {
   UMBFY_EM_PRIMARY_NAV_ALIASES,
   UMBFY_EM_SECTION_PATH,
 } from "../constants.js";
-import { UMBFY_EM_ICON_SRC, UMBFY_EM_PACKAGE_VERSION } from "../constants.js";
+import { UMBFY_EM_ICON_SRC } from "../constants.js";
 
 type EmSectionViewManifest = ManifestSectionView & {
   meta: ManifestSectionView["meta"] & {
@@ -144,7 +144,6 @@ export class UmbfyEmSectionMainViewsElement extends UmbLitElement {
             <div slot="header" class="brand-slot">
               <img src=${UMBFY_EM_ICON_SRC} width="22" height="22" alt="" aria-hidden="true" />
               <span class="brand-label">Environment Manager</span>
-              <span class="version">v${UMBFY_EM_PACKAGE_VERSION}</span>
             </div>
             ${this.#renderViews(primary)}
             <umb-router-slot

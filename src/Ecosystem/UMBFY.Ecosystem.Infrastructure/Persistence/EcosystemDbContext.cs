@@ -31,6 +31,8 @@ public sealed class EcosystemDbContext : DbContext
 
     public DbSet<ProductPlan> ProductPlans => Set<ProductPlan>();
 
+    public DbSet<PlanBundleItem> PlanBundleItems => Set<PlanBundleItem>();
+
     public DbSet<ProductPrice> ProductPrices => Set<ProductPrice>();
 
     public DbSet<PaymentProviderCatalogMapping> PaymentProviderCatalogMappings => Set<PaymentProviderCatalogMapping>();
@@ -96,6 +98,10 @@ public sealed class EcosystemDbContext : DbContext
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
     public DbSet<SupportPublicReply> SupportPublicReplies => Set<SupportPublicReply>();
+
+    public DbSet<IssuedLicenceKey> IssuedLicenceKeys => Set<IssuedLicenceKey>();
+
+    public DbSet<AnonymousUsageReport> AnonymousUsageReports => Set<AnonymousUsageReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

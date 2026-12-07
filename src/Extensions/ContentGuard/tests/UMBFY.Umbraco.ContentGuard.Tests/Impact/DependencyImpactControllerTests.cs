@@ -9,6 +9,8 @@ using UMBFY.Umbraco.ContentGuard.WhereUsed;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
 using Xunit;
+using UMBFY.Umbraco.ContentGuard.Licensing;
+using UMBFY.Umbraco.Shared.Licensing;
 
 namespace UMBFY.Umbraco.ContentGuard.Tests.Impact;
 
@@ -204,8 +206,27 @@ public sealed class DependencyImpactControllerTests
         var effectiveUser = useDefaultUser ? user ?? FakeUser.Instance : user;
         return new DependencyImpactController(
             service,
+            LicensedEntitlements(),
             new FakeBackOfficeSecurityAccessor(effectiveUser),
             NullLogger<DependencyImpactController>.Instance);
+    }
+
+
+    /// <summary>A Professional licence, so these tests exercise Impact, not licensing.</summary>
+    private static ContentGuardEntitlements LicensedEntitlements() =>
+        new(new ProfessionalGate(), NullLogger<ContentGuardEntitlements>.Instance);
+
+    private sealed class ProfessionalGate : IContentGuardLicenseGate
+    {
+        public Task<UmbfyLicenseInfo> EvaluateAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new UmbfyLicenseInfo
+            {
+                PackageId = ContentGuardConstants.PackageId,
+                State = UmbfyLicenseState.Active,
+                IsUsable = true,
+                Edition = ContentGuardEntitlementPolicy.EditionProfessional,
+                PlanName = ContentGuardEntitlementPolicy.EditionProfessional,
+            });
     }
 
     private static DependencyImpactSummary EmptySummary() =>

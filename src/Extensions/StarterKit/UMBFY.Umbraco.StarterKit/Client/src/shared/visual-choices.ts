@@ -1,0 +1,425 @@
+import { svg, type TemplateResult } from "@umbraco-cms/backoffice/external/lit";
+import type { InheritChoice, VisualOption } from "./visual-controls.js";
+
+/**
+ * Picture sets for the Visual Choice editor (0.76): each stored value of a drop-down (card type, image position,
+ * image shape, card width / height) or a number (grid columns) gets a small wireframe of what it does, so editors
+ * pick by sight instead of reading a list. Drawings use classes the editor styles (frame, img, icon, line…) so
+ * they follow the backoffice theme.
+ */
+
+export interface VisualChoiceSet {
+  id: string;
+  /** Spoken name of the group (the property label is shown by Umbraco). */
+  label: string;
+  /** The "Default" tile: what an empty value means. */
+  inherit: InheritChoice;
+  options: ReadonlyArray<VisualOption>;
+  /** Stored values that mean the same as Default (e.g. "auto"); shown as Default. */
+  defaultValues?: ReadonlyArray<string>;
+}
+
+const W = 60;
+const H = 44;
+const frame = (cls = "frame") => svg`<rect class=${cls} x="1" y="1" width=${W - 2} height=${H - 2} rx="5" />`;
+const line = (x: number, y: number, w: number, cls = "line") => svg`<rect class=${cls} x=${x} y=${y} width=${w} height="3" rx="1.5" />`;
+const title = (x: number, y: number, w: number) => line(x, y, w, "line line--title");
+const draw = (body: TemplateResult, cls = "") => svg`<svg class="vcd ${cls}" viewBox="0 0 ${W} ${H}" width=${W} height=${H} aria-hidden="true" focusable="false">${body}</svg>`;
+
+/** Text block: a title and two lines starting at (x, y), width w. */
+const text = (x: number, y: number, w: number) => svg`${title(x, y, w * 0.7)}${line(x, y + 6, w)}${line(x, y + 11, w * 0.8)}`;
+
+// ------------------------------------------------------------------ card type
+
+const cardTypeStandard = draw(svg`${frame()}<rect class="img" x="1" y="1" width="58" height="17" rx="5" />${text(6, 23, 46)}`);
+const cardTypeIcon = draw(svg`${frame()}<rect class="icon-bg" x="6" y="6" width="12" height="12" rx="3" /><circle class="icon" cx="12" cy="12" r="3.2" />${text(6, 23, 46)}`);
+const cardTypeImage = draw(svg`${frame()}<rect class="img" x="1" y="1" width="58" height="24" rx="5" />${title(6, 29, 30)}${line(6, 35, 44)}`);
+const cardTypeBehind = draw(svg`<rect class="img" x="1" y="1" width="58" height="42" rx="5" /><rect class="shade" x="1" y="18" width="58" height="25" rx="5" />${line(6, 26, 30, "line line--light line--title")}${line(6, 32, 44, "line line--light")}${line(6, 37, 36, "line line--light")}`);
+const cardTypeFeatured = draw(svg`${frame("frame frame--accent")}<rect class="img" x="2" y="2" width="56" height="16" rx="4" /><rect class="badge" x="40" y="22" width="14" height="5" rx="2.5" />${text(6, 23, 30)}`);
+const cardTypeHorizontal = draw(svg`${frame()}<rect class="img" x="1" y="1" width="22" height="42" rx="5" />${text(28, 12, 26)}`);
+const cardTypeMinimal = draw(svg`${title(4, 10, 32)}${line(4, 17, 50)}${line(4, 23, 44)}${line(4, 29, 30)}`);
+
+export const CARD_TYPES: VisualChoiceSet = {
+  id: "card-type",
+  label: "Card type",
+  inherit: { label: "Default", detail: "Follows the grid's style", visual: cardTypeStandard },
+  options: [
+    { value: "standard", label: "Standard", visual: cardTypeStandard, help: "Image, then text" },
+    { value: "icon", label: "Icon", visual: cardTypeIcon, help: "Icon instead of an image" },
+    { value: "image", label: "Image", visual: cardTypeImage, help: "Large image, short text" },
+    { value: "background-image", label: "Image behind", visual: cardTypeBehind, help: "Text on the photo" },
+    { value: "featured", label: "Featured", visual: cardTypeFeatured, help: "Stands out in the grid" },
+    { value: "horizontal", label: "Horizontal", visual: cardTypeHorizontal, help: "Image beside the text" },
+    { value: "minimal", label: "Minimal", visual: cardTypeMinimal, help: "Text only, no panel" },
+  ],
+};
+
+// ------------------------------------------------------------------ image position
+
+export const IMAGE_POSITIONS: VisualChoiceSet = {
+  id: "image-position",
+  label: "Image position",
+  inherit: { label: "Default", detail: "From the card type", visual: cardTypeStandard },
+  options: [
+    { value: "top", label: "Top", visual: cardTypeStandard },
+    { value: "start", label: "Left", visual: cardTypeHorizontal, help: "Beside the text when the card is wide enough" },
+    {
+      value: "end",
+      label: "Right",
+      visual: draw(svg`${frame()}<rect class="img" x="37" y="1" width="22" height="42" rx="5" />${text(6, 12, 26)}`),
+      help: "Beside the text when the card is wide enough",
+    },
+    { value: "background", label: "Behind text", visual: cardTypeBehind },
+  ],
+};
+
+// ------------------------------------------------------------------ image shape (aspect ratio)
+
+const ratio = (w: number, h: number) => {
+  const scale = Math.min(52 / w, 38 / h);
+  const rw = w * scale;
+  const rh = h * scale;
+  return draw(svg`<rect class="img" x=${(W - rw) / 2} y=${(H - rh) / 2} width=${rw} height=${rh} rx="3" />`);
+};
+
+export const ASPECT_RATIOS: VisualChoiceSet = {
+  id: "aspect-ratio",
+  label: "Image shape",
+  inherit: { label: "Auto", detail: "Keeps the layout's shape", visual: draw(svg`<rect class="img img--dashed" x="6" y="6" width="48" height="32" rx="3" />`) },
+  defaultValues: ["auto"],
+  options: [
+    { value: "16-9", label: "Wide", help: "16:9", visual: ratio(16, 9) },
+    { value: "21-9", label: "Cinema", help: "21:9", visual: ratio(21, 9) },
+    { value: "3-2", label: "Photo", help: "3:2", visual: ratio(3, 2) },
+    { value: "4-3", label: "Classic", help: "4:3", visual: ratio(4, 3) },
+    { value: "1-1", label: "Square", help: "1:1", visual: ratio(1, 1) },
+    { value: "3-4", label: "Portrait", help: "3:4", visual: ratio(3, 4) },
+  ],
+};
+
+// ------------------------------------------------------------------ width / height in the grid
+
+const cells = (span: number, cols = 3) => {
+  const gap = 3;
+  const cw = (52 - gap * (cols - 1)) / cols;
+  const parts = [];
+  for (let i = 0; i < cols; i++) {
+    const x = 4 + i * (cw + gap);
+    parts.push(svg`<rect class=${i < span ? "cell cell--on" : "cell"} x=${x} y="12" width=${cw} height="20" rx="2" />`);
+  }
+  if (span > 1) parts.push(svg`<rect class="cell cell--on" x="4" y="12" width=${span * cw + (span - 1) * gap} height="20" rx="2" />`);
+  return draw(svg`${parts}`);
+};
+
+export const CARD_WIDTHS: VisualChoiceSet = {
+  id: "card-width",
+  label: "Width",
+  inherit: { label: "Default", detail: "One column", visual: cells(1) },
+  defaultValues: ["1"],
+  options: [
+    { value: "2", label: "2 columns", visual: cells(2) },
+    { value: "3", label: "3 columns", visual: cells(3) },
+  ],
+};
+
+/** A 3 × 2 grid whose first card is one row high, or two. */
+const rows = (span: number) =>
+  draw(svg`
+    <rect class="cell cell--on" x="4" y="4" width="16" height=${span > 1 ? 36 : 16} rx="2" />
+    ${span > 1 ? null : svg`<rect class="cell" x="4" y="24" width="16" height="16" rx="2" />`}
+    <rect class="cell" x="22" y="4" width="16" height="16" rx="2" /><rect class="cell" x="40" y="4" width="16" height="16" rx="2" />
+    <rect class="cell" x="22" y="24" width="16" height="16" rx="2" /><rect class="cell" x="40" y="24" width="16" height="16" rx="2" />`);
+
+export const CARD_HEIGHTS: VisualChoiceSet = {
+  id: "card-height",
+  label: "Height",
+  inherit: { label: "Default", detail: "One row", visual: rows(1) },
+  defaultValues: ["1"],
+  options: [{ value: "2", label: "2 rows", visual: rows(2), help: "Tall card (bento layout)" }],
+};
+
+// ------------------------------------------------------------------ grid columns (a number)
+
+const columns = (n: number) => {
+  const gap = 2;
+  const cw = (52 - gap * (n - 1)) / n;
+  return draw(svg`${Array.from({ length: n }, (_, i) => svg`<rect class="cell cell--on" x=${4 + i * (cw + gap)} y="10" width=${cw} height="24" rx="2" />`)}`);
+};
+
+export const GRID_COLUMNS: VisualChoiceSet = {
+  id: "columns",
+  label: "Columns",
+  inherit: { label: "Default", detail: "3 per row", visual: columns(3) },
+  options: [1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: n === 1 ? "1 column" : `${n} columns`, visual: columns(n) })),
+};
+
+// ------------------------------------------------------------------ section and builder settings (0.77)
+
+/**
+ * A set whose first option is what an empty value renders (the renderers fall back to it), so that option is the
+ * Default tile and is not repeated.
+ */
+const firstIsDefault = (id: string, label: string, options: VisualOption[]): VisualChoiceSet => ({
+  id,
+  label,
+  inherit: { label: "Default", detail: options[0].label, visual: options[0].visual },
+  defaultValues: [options[0].value],
+  options: options.slice(1),
+});
+
+/** Two columns side by side, the first `left` parts of `total` wide. */
+const split = (left: number, total: number) => {
+  const gap = 3;
+  const lw = ((52 - gap) * left) / total;
+  return draw(svg`<rect class="cell cell--on" x="4" y="8" width=${lw} height="28" rx="2" /><rect class="cell" x=${4 + lw + gap} y="8" width=${52 - gap - lw} height="28" rx="2" />`);
+};
+
+export const COLUMN_RATIOS: VisualChoiceSet = firstIsDefault("column-ratio", "Column widths", [
+  { value: "50-50", label: "Half and half", help: "50 / 50", visual: split(1, 2) },
+  { value: "33-67", label: "Narrow left", help: "33 / 67", visual: split(1, 3) },
+  { value: "67-33", label: "Wide left", help: "67 / 33", visual: split(2, 3) },
+  { value: "25-75", label: "Slim left", help: "25 / 75", visual: split(1, 4) },
+  { value: "75-25", label: "Slim right", help: "75 / 25", visual: split(3, 4) },
+]);
+
+/** Text beside an image `media` parts of (text + media) wide; full stacks the image under the text. */
+const mediaBeside = (text: number, media: number) => {
+  const gap = 4;
+  const tw = ((52 - gap) * text) / (text + media);
+  return draw(svg`${title(4, 12, tw * 0.75)}${line(4, 18, tw)}${line(4, 24, tw * 0.85)}<rect class="img" x=${4 + tw + gap} y="6" width=${52 - gap - tw} height="32" rx="3" />`);
+};
+
+export const MEDIA_WIDTHS: VisualChoiceSet = {
+  id: "media-width",
+  label: "Media width",
+  inherit: { label: "Default", detail: "Half and half", visual: mediaBeside(1, 1) },
+  defaultValues: ["default"],
+  options: [
+    { value: "narrow", label: "Narrow", help: "Smaller image", visual: mediaBeside(2, 1) },
+    { value: "wide", label: "Wide", help: "Larger image", visual: mediaBeside(1, 1.5) },
+    { value: "full", label: "Full width", help: "Image under the text", visual: draw(svg`${title(4, 5, 30)}${line(4, 11, 44)}<rect class="img" x="4" y="17" width="52" height="23" rx="3" />`) },
+  ],
+};
+
+/** Footer columns: widths in parts, the wide one highlighted. */
+const footerColumns = (parts: number[]) => {
+  const gap = 3;
+  const unit = (52 - gap * (parts.length - 1)) / parts.reduce((a, b) => a + b, 0);
+  let x = 4;
+  return draw(svg`${parts.map((p) => {
+    const w = p * unit;
+    const cell = svg`<rect class=${p > 1 ? "cell cell--on" : "cell"} x=${x} y="10" width=${w} height="24" rx="2" />`;
+    x += w + gap;
+    return cell;
+  })}`);
+};
+
+export const FOOTER_COLUMN_WIDTHS: VisualChoiceSet = firstIsDefault("footer-columns", "Column widths", [
+  { value: "equal", label: "Equal", visual: footerColumns([1, 1, 1, 1]) },
+  { value: "wide-first", label: "Wide first", help: "Logo or intro first", visual: footerColumns([2, 1, 1, 1]) },
+  { value: "wide-middle", label: "Wide middle", visual: footerColumns([1, 2, 1]) },
+  { value: "wide-last", label: "Wide last", help: "e.g. a sign-up form", visual: footerColumns([1, 1, 2]) },
+]);
+
+/** A phone with blocks laid out as `kind`. */
+const phone = (kind: "stack" | "two" | "center") => {
+  const body =
+    kind === "two"
+      ? svg`<rect class="cell cell--on" x="20" y="7" width="9" height="13" rx="1.5" /><rect class="cell cell--on" x="31" y="7" width="9" height="13" rx="1.5" /><rect class="cell cell--on" x="20" y="23" width="9" height="13" rx="1.5" /><rect class="cell cell--on" x="31" y="23" width="9" height="13" rx="1.5" />`
+      : kind === "center"
+        ? svg`${[8, 17, 26].map((y) => svg`<rect class="cell cell--on" x="23" y=${y} width="14" height="6" rx="1.5" />`)}<rect class="line" x="24" y="35" width="12" height="2" rx="1" />`
+        : svg`${[7, 17, 27].map((y) => svg`<rect class="cell cell--on" x="20" y=${y} width="20" height="8" rx="1.5" />`)}`;
+  return draw(svg`<rect class="frame" x="17" y="2" width="26" height="40" rx="4" />${body}`);
+};
+
+export const FOOTER_PHONE_LAYOUTS: VisualChoiceSet = firstIsDefault("footer-phone", "On phones", [
+  { value: "stack", label: "One column", visual: phone("stack") },
+  { value: "two", label: "Two columns", visual: phone("two") },
+  { value: "center", label: "Centred", visual: phone("center") },
+]);
+
+/** Text lines aligned in a column. */
+const aligned = (where: "start" | "center" | "end") => {
+  const at = (w: number) => (where === "start" ? 8 : where === "end" ? 52 - w : 30 - w / 2);
+  return draw(svg`<rect class="cell" x="4" y="4" width="52" height="36" rx="3" />${title(at(26), 12, 26)}${line(at(36), 19, 36)}${line(at(30), 26, 30)}`);
+};
+
+export const ITEM_ALIGNMENTS: VisualChoiceSet = firstIsDefault("item-align", "Alignment", [
+  { value: "start", label: "Left", visual: aligned("start") },
+  { value: "center", label: "Centre", visual: aligned("center") },
+  { value: "end", label: "Right", visual: aligned("end") },
+]);
+
+/** A header bar over a page: full width, or floating inset with round corners. */
+const headerBar = (opts: { floating?: boolean; height?: number; edge?: "none" | "line" | "shadow" }) => {
+  const h = opts.height ?? 11;
+  const x = opts.floating ? 6 : 1;
+  const y = opts.floating ? 4 : 1;
+  const w = opts.floating ? 48 : 58;
+  const edge =
+    opts.edge === "line"
+      ? svg`<rect class="accent-line" x=${x} y=${y + h} width=${w} height="1.4" />`
+      : opts.edge === "shadow"
+        ? svg`<rect class="shade-soft" x=${x} y=${y + h} width=${w} height="4" />`
+        : null;
+  const mid = y + h / 2 - 1.5;
+  return draw(svg`${frame("frame frame--page")}${edge}<rect class=${opts.floating ? "bar bar--float" : "bar"} x=${x} y=${y} width=${w} height=${h} rx=${opts.floating ? 4 : 5} />
+    <rect class="line line--title" x=${x + 4} y=${mid} width="10" height="3" rx="1.5" />${[0, 1, 2].map((i) => svg`<rect class="line" x=${x + w - 26 + i * 8} y=${mid} width="6" height="3" rx="1.5" />`)}
+    ${line(8, 30, 30)}${line(8, 36, 40)}`);
+};
+
+export const HEADER_SHAPES: VisualChoiceSet = firstIsDefault("header-shape", "Shape", [
+  { value: "standard", label: "Full width", visual: headerBar({}) },
+  { value: "floating", label: "Floating", help: "Inset bar with round corners", visual: headerBar({ floating: true }) },
+]);
+
+export const HEADER_HEIGHTS: VisualChoiceSet = firstIsDefault("header-height", "Height", [
+  { value: "standard", label: "Standard", visual: headerBar({}) },
+  { value: "compact", label: "Compact", visual: headerBar({ height: 7 }) },
+  { value: "tall", label: "Tall", visual: headerBar({ height: 16 }) },
+]);
+
+export const HEADER_EDGES: VisualChoiceSet = firstIsDefault("header-edge", "Bottom edge", [
+  { value: "none", label: "None", visual: headerBar({}) },
+  { value: "line", label: "Line", visual: headerBar({ edge: "line" }) },
+  { value: "shadow", label: "Shadow", visual: headerBar({ edge: "shadow" }) },
+]);
+
+/** Form fields: n field rows and a button at (x, y), width w. */
+const fields = (x: number, y: number, w: number, n = 3) =>
+  svg`${Array.from({ length: n }, (_, i) => svg`<rect class="field" x=${x} y=${y + i * 7} width=${w} height="5" rx="1.5" />`)}<rect class="button" x=${x} y=${y + n * 7} width=${Math.min(16, w)} height="5" rx="2.5" />`;
+
+export const CONTACT_FORM_STYLES: VisualChoiceSet = firstIsDefault("contact-form", "Style", [
+  { value: "stacked", label: "Stacked", help: "Intro above the form", visual: draw(svg`${title(14, 3, 22)}${line(14, 8, 32)}${fields(14, 14, 32)}`) },
+  { value: "split", label: "Split", help: "Intro beside the form", visual: draw(svg`${text(4, 10, 20)}${fields(30, 6, 26)}`) },
+  { value: "card", label: "Card", help: "Form in a panel", visual: draw(svg`${frame()}${title(10, 5, 22)}${fields(10, 11, 40)}`) },
+]);
+
+/** An email field with its button, from x, width w. */
+const signup = (x: number, y: number, w: number) =>
+  svg`<rect class="field" x=${x} y=${y} width=${w - 14} height="6" rx="2" /><rect class="button" x=${x + w - 12} y=${y} width="12" height="6" rx="3" />`;
+
+export const NEWSLETTER_STYLES: VisualChoiceSet = firstIsDefault("newsletter", "Style", [
+  { value: "stacked", label: "Stacked", help: "Centred, field below", visual: draw(svg`${title(17, 9, 26)}${line(12, 15, 36)}${signup(10, 25, 40)}`) },
+  { value: "inline", label: "Inline", help: "Text beside the field", visual: draw(svg`${title(4, 15, 18)}${line(4, 21, 22)}${signup(30, 17, 26)}`) },
+  { value: "card", label: "Card", help: "In a panel", visual: draw(svg`${frame()}${title(8, 10, 26)}${line(8, 16, 36)}${signup(8, 26, 44)}`) },
+  { value: "banner", label: "Banner", help: "Full-width strip", visual: draw(svg`<rect class="img" x="1" y="10" width="58" height="24" rx="3" />${line(6, 16, 20, "line line--light line--title")}${line(6, 22, 16, "line line--light")}<rect class="field field--light" x="30" y="17" width="16" height="6" rx="2" /><rect class="button" x="47" y="17" width="9" height="6" rx="3" />`) },
+]);
+
+/** Three logo marks in a row (a circle and a word mark each), in the given classes, `h` units tall. */
+const logos = (cls: [string, string, string], h = 8) => {
+  const y = 22 - h / 2;
+  return draw(svg`${[0, 1, 2].map((i) => {
+    const x = 3 + i * 19;
+    return svg`<circle class=${cls[i]} cx=${x + h / 2} cy="22" r=${h / 2} /><rect class=${cls[i]} x=${x + h + 1.5} y=${y + h * 0.25} width=${15 - h} height=${h * 0.5} rx="1" />`;
+  })}`);
+};
+
+export const LOGO_COLOURS: VisualChoiceSet = firstIsDefault("logo-colour", "Logo colour", [
+  { value: "greyscale", label: "Greyscale", help: "Colour on hover", visual: logos(["line", "line", "line"]) },
+  { value: "colour", label: "Full colour", help: "As uploaded", visual: logos(["icon", "badge", "button"]) },
+  { value: "mono", label: "One colour", help: "Text colour", visual: logos(["line line--title", "line line--title", "line line--title"]) },
+]);
+
+export const LOGO_SIZES: VisualChoiceSet = firstIsDefault("logo-size", "Logo size", [
+  { value: "medium", label: "Medium", visual: logos(["line line--title", "line line--title", "line line--title"], 8) },
+  { value: "small", label: "Small", visual: logos(["line line--title", "line line--title", "line line--title"], 5) },
+  { value: "large", label: "Large", visual: logos(["line line--title", "line line--title", "line line--title"], 11) },
+]);
+
+/** Two people side by side: a photo in the given shape (w × h, corner radius r) above a name and a role. */
+const people = (w: number, h: number, r: number) => {
+  const y = Math.max(2, 26 - h);
+  return draw(svg`${[0, 1].map((i) => {
+    const x = 15 + i * 30 - w / 2;
+    return svg`<rect class="img" x=${x} y=${y} width=${w} height=${h} rx=${r} />${line(15 + i * 30 - 9, 31, 18, "line line--title")}${line(15 + i * 30 - 7, 37, 14)}`;
+  })}`);
+};
+
+export const PHOTO_SHAPES: VisualChoiceSet = firstIsDefault("photo-shape", "Photo shape", [
+  { value: "square", label: "Square", help: "1:1", visual: people(20, 20, 3) },
+  { value: "portrait", label: "Portrait", help: "Taller, 4:5", visual: people(18, 23, 3) },
+  { value: "round", label: "Round", help: "Circle", visual: people(20, 20, 10) },
+]);
+
+/** Two list rows: an icon in the given background (none, circle or rounded square) beside a title and a line. */
+const iconRows = (bg: "none" | "circle" | "square") => draw(svg`${[10, 28].map((y) => svg`${
+  bg === "circle" ? svg`<circle class="icon-bg" cx="11" cy=${y + 3} r="7" />` : bg === "square" ? svg`<rect class="icon-bg" x="4" y=${y - 4} width="14" height="14" rx="3.5" />` : svg``
+}<circle class="icon" cx="11" cy=${y + 3} r="3" />${title(23, y, 24)}${line(23, y + 6, 32)}`)}`);
+
+export const ICON_STYLES: VisualChoiceSet = firstIsDefault("icon-style", "Icon style", [
+  { value: "plain", label: "Plain", help: "The icon on its own", visual: iconRows("none") },
+  { value: "circle", label: "Circle", help: "In a tinted circle", visual: iconRows("circle") },
+  { value: "square", label: "Square", help: "In a tinted square", visual: iconRows("square") },
+]);
+
+/** Every set by its id (the data type's `visual` setting). */
+export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Object.fromEntries(
+  [
+    CARD_TYPES, IMAGE_POSITIONS, ASPECT_RATIOS, CARD_WIDTHS, CARD_HEIGHTS, GRID_COLUMNS,
+    COLUMN_RATIOS, MEDIA_WIDTHS, FOOTER_COLUMN_WIDTHS, FOOTER_PHONE_LAYOUTS, ITEM_ALIGNMENTS,
+    HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, LOGO_COLOURS, LOGO_SIZES, PHOTO_SHAPES, ICON_STYLES,
+  ].map((s) => [s.id, s]),
+);
+
+const sameItems = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/**
+ * The picture set for a data type: its `visual` setting, else recognised from its items (data types created before
+ * the setting existed), else none (the editor then shows plain tiles with the stored values).
+ */
+export function visualChoiceSet(visual: string | undefined, items: ReadonlyArray<string>): VisualChoiceSet | undefined {
+  if (visual && VISUAL_CHOICE_SETS[visual]) return VISUAL_CHOICE_SETS[visual];
+  if (sameItems(items, ["standard", "icon", "image", "background-image", "featured", "horizontal", "minimal"])) return CARD_TYPES;
+  if (sameItems(items, ["top", "start", "end", "background"])) return IMAGE_POSITIONS;
+  if (sameItems(items, ["auto", "16-9", "4-3", "3-2", "1-1", "3-4", "21-9"])) return ASPECT_RATIOS;
+  if (sameItems(items, ["1", "2", "3"])) return CARD_WIDTHS;
+  if (sameItems(items, ["1", "2"])) return CARD_HEIGHTS;
+  return undefined;
+}
+
+/**
+ * The tiles to show: the set's options that the data type allows (in the set's order), then any configured item the
+ * set has no picture for. Values that mean Default (e.g. "auto") are folded into the Default tile.
+ */
+export function visualOptions(set: VisualChoiceSet | undefined, items: ReadonlyArray<string>): VisualOption[] {
+  if (!set) return items.map((value) => ({ value, label: value }));
+  const allowed = items.length ? items : set.options.map((o) => o.value);
+  const known = set.options.filter((o) => allowed.includes(o.value));
+  const extra = allowed
+    .filter((v) => !set.options.some((o) => o.value === v) && !(set.defaultValues ?? []).includes(v))
+    .map((value) => ({ value, label: value }));
+  return [...known, ...extra];
+}
+
+/** The tile that shows as selected: values that mean Default show the Default tile. */
+export function selectedVisual(set: VisualChoiceSet | undefined, value: string | undefined): string | null {
+  if (!value) return null;
+  return set?.defaultValues?.includes(value) ? null : value;
+}
+
+/** Shared drawing styles for the wireframes (added to each host's static styles). */
+export const visualChoiceDrawingStyles = `
+  .vcd { display: block; width: 100%; max-width: 64px; height: auto; overflow: visible; }
+  .vcd .frame { fill: var(--uui-color-surface); stroke: color-mix(in srgb, currentColor 35%, transparent); stroke-width: 1; }
+  .vcd .frame--accent { stroke: var(--uui-color-selected); stroke-width: 2; }
+  .vcd .img { fill: color-mix(in srgb, var(--uui-color-selected) 30%, var(--uui-color-surface-alt, #e2e8f0)); }
+  .vcd .img--dashed { fill: none; stroke: color-mix(in srgb, currentColor 45%, transparent); stroke-dasharray: 3 2; }
+  .vcd .shade { fill: color-mix(in srgb, #0f172a 72%, transparent); }
+  .vcd .icon-bg { fill: color-mix(in srgb, var(--uui-color-selected) 16%, var(--uui-color-surface)); }
+  .vcd .icon { fill: var(--uui-color-selected); }
+  .vcd .badge { fill: var(--uui-color-selected); opacity: .55; }
+  .vcd .line { fill: color-mix(in srgb, currentColor 30%, transparent); }
+  .vcd .line--title { fill: color-mix(in srgb, currentColor 65%, transparent); }
+  .vcd .line--light { fill: rgba(255, 255, 255, .85); }
+  .vcd .cell { fill: color-mix(in srgb, currentColor 10%, transparent); stroke: color-mix(in srgb, currentColor 25%, transparent); stroke-width: .75; }
+  .vcd .cell--on { fill: color-mix(in srgb, var(--uui-color-selected) 45%, var(--uui-color-surface)); stroke: var(--uui-color-selected); }
+  .vcd .frame--page { fill: color-mix(in srgb, currentColor 4%, var(--uui-color-surface)); }
+  .vcd .bar { fill: color-mix(in srgb, var(--uui-color-selected) 22%, var(--uui-color-surface)); }
+  .vcd .bar--float { stroke: color-mix(in srgb, currentColor 30%, transparent); stroke-width: .75; }
+  .vcd .accent-line { fill: color-mix(in srgb, currentColor 55%, transparent); }
+  .vcd .shade-soft { fill: color-mix(in srgb, #0f172a 16%, transparent); }
+  .vcd .field { fill: var(--uui-color-surface); stroke: color-mix(in srgb, currentColor 35%, transparent); stroke-width: .75; }
+  .vcd .field--light { stroke: none; fill: rgba(255, 255, 255, .9); }
+  .vcd .button { fill: var(--uui-color-selected); }
+`;

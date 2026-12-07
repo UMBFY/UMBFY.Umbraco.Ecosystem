@@ -37,6 +37,7 @@ export interface HubSummaryDto {
   disabledPackageCount: number;
   portalBaseUrl?: string | null;
   isConnected?: boolean;
+  isDevelopmentHost?: boolean;
   organizationId?: string | null;
   installationId?: string | null;
   portalLicensesUrl?: string | null;
@@ -98,6 +99,23 @@ type AuthConfig = {
   token: () => Promise<string | undefined>;
   credentials?: RequestCredentials;
 };
+
+const UPDATE_STATUS_LABELS: Record<string, string> = {
+  Current: "Up to date",
+  UpdateAvailable: "Update available",
+  PreviewAvailable: "Preview available",
+  Unsupported: "No longer supported",
+  Incompatible: "Not compatible with this Umbraco version",
+  UnknownVersion: "Version not recognised",
+  PackageNotRegistered: "Not listed in the UMBFY portal yet",
+  Unavailable: "Update check unavailable",
+};
+
+/** The portal's update status (e.g. "PackageNotRegistered") as words an editor understands. */
+export function describeUpdateStatus(status: string | null | undefined): string {
+  if (!status) return "Unknown";
+  return UPDATE_STATUS_LABELS[status] ?? status.replace(/([a-z])([A-Z])/g, "$1 $2");
+}
 
 export type HubAuthConfigProvider = () => Promise<AuthConfig>;
 
@@ -251,6 +269,8 @@ export interface HubSupportOptionsDto {
   canSubmitFeedback: boolean;
   canViewSubmissions: boolean;
   canIncludeDiagnostics: boolean;
+  /** "Also send this report to UMBFY" can be offered (site not connected, option on). */
+  canSendToUmbfy?: boolean;
   availableActions: string[];
 }
 
@@ -271,6 +291,9 @@ export interface HubFeedbackSubmitRequest {
   expectedBenefit?: string | null;
   includeDiagnostics?: boolean;
   optionalRatingStars?: number | null;
+  /** Send this one report to UMBFY although the site is not connected. */
+  sendToUmbfy?: boolean;
+  contactEmail?: string | null;
 }
 
 export interface HubFeedbackDto {
@@ -434,6 +457,7 @@ export function normalizeSummary(raw: Record<string, unknown>): HubSummaryDto {
     portalLicensesUrl: (raw.portalLicensesUrl ?? raw.PortalLicensesUrl ?? null) as string | null,
     portalUpdatesUrl: (raw.portalUpdatesUrl ?? raw.PortalUpdatesUrl ?? null) as string | null,
     portalSupportUrl: (raw.portalSupportUrl ?? raw.PortalSupportUrl ?? null) as string | null,
+    isDevelopmentHost: Boolean(raw.isDevelopmentHost ?? raw.IsDevelopmentHost ?? false),
     portalInstallationsUrl: (raw.portalInstallationsUrl ?? raw.PortalInstallationsUrl ?? null) as
       | string
       | null,
@@ -467,4 +491,32 @@ export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
     ),
     updateLastCheckedUtc: (raw.updateLastCheckedUtc ?? raw.UpdateLastCheckedUtc ?? null) as string | null,
   };
+}
+
+/** "Share anonymous usage statistics" (see UmbfyUsageStatisticsService). */
+export interface HubUsageStatisticsDto {
+  allowed: boolean;
+  connected: boolean;
+  decided: boolean;
+  enabled: boolean;
+  canChange: boolean;
+  lastSentUtc?: string | null;
+  /** Exactly what is sent. */
+  preview?: unknown;
+}
+
+export function fetchHubUsageStatistics(getConfig: HubAuthConfigProvider, signal?: AbortSignal): Promise<HubUsageStatisticsDto> {
+  return hubFetch<HubUsageStatisticsDto>(getConfig, "usage-statistics", { signal });
+}
+
+export function saveHubUsageStatistics(getConfig: HubAuthConfigProvider, enabled: boolean): Promise<HubUsageStatisticsDto> {
+  return hubFetch<HubUsageStatisticsDto>(getConfig, "usage-statistics", {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+/** The dashboard asks once: allowed, not connected, not decided yet, and the user is an administrator. */
+export function shouldAskForUsageStatistics(status: HubUsageStatisticsDto | undefined): boolean {
+  return Boolean(status && status.allowed && status.canChange && !status.connected && !status.decided);
 }

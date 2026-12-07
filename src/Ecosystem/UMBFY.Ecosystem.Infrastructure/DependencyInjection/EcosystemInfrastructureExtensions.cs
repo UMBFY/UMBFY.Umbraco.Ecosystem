@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Security;
 using UMBFY.Ecosystem.Infrastructure.Attachments;
+using UMBFY.Ecosystem.Infrastructure.Licensing;
 using UMBFY.Ecosystem.Infrastructure.Operations;
 using UMBFY.Ecosystem.Infrastructure.Options;
 using UMBFY.Ecosystem.Infrastructure.Payments;
@@ -26,10 +28,15 @@ public static class EcosystemInfrastructureExtensions
         services.Configure<EcosystemPortalOptions>(configuration.GetSection(EcosystemPortalOptions.SectionName));
         services.Configure<EcosystemEmailOptions>(configuration.GetSection(EcosystemEmailOptions.SectionName));
         services.Configure<EcosystemCommerceOptions>(configuration.GetSection(EcosystemCommerceOptions.SectionName));
+        services.Configure<EcosystemPackageFeedOptions>(configuration.GetSection(EcosystemPackageFeedOptions.SectionName));
         services.Configure<EcosystemReleaseOptions>(configuration.GetSection(EcosystemReleaseOptions.SectionName));
         services.Configure<EcosystemAdminOptions>(configuration.GetSection(EcosystemAdminOptions.SectionName));
         services.Configure<EcosystemNotificationOptions>(configuration.GetSection(EcosystemNotificationOptions.SectionName));
         services.Configure<EcosystemHostingOptions>(configuration.GetSection(EcosystemHostingOptions.SectionName));
+        services.Configure<EcosystemLicenceSigningOptions>(configuration.GetSection(EcosystemLicenceSigningOptions.SectionName));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<LicenceSignerProvider>();
+        services.AddScoped<IAdminLicenceKeyService, AdminLicenceKeyService>();
 
         services.AddSingleton<StartupValidationState>();
         services.AddSingleton<IOperationalAlertSink, LoggingOperationalAlertSink>();
@@ -86,6 +93,8 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IInstallationActivationService, InstallationActivationService>();
         services.AddScoped<IPackageCatalogService, PackageCatalogService>();
         services.AddScoped<ISupportSubmissionService, SupportSubmissionService>();
+        services.AddScoped<IPublicSupportReportService, PublicSupportReportService>();
+        services.AddScoped<IAnonymousUsageService, AnonymousUsageService>();
         services.AddScoped<IRatingService, RatingService>();
         services.AddScoped<IPortalAuthorizationService, PortalAuthorizationService>();
         services.AddScoped<IPortalSecurityTokenService, PortalSecurityTokenService>();
@@ -108,6 +117,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<StripePaymentCatalogProvider>();
         services.AddScoped<PaymentCatalogProviderFactory>();
         services.AddScoped<IAdminCatalogManagementService, AdminCatalogManagementService>();
+        services.AddScoped<IAdminEntitlementGrantService, AdminEntitlementGrantService>();
 
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<ICheckoutService, CheckoutService>();
@@ -115,6 +125,17 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<ILicenseIssuanceService, LicenseIssuanceService>();
+        services.AddScoped<IEntitlementAutoAssignmentService, EntitlementAutoAssignmentService>();
+        services.AddScoped<IPackageCatalogSyncService, PackageCatalogSyncService>();
+        services.AddHttpClient<IPackageFeed, NuGetPackageFeed>(http =>
+        {
+            http.Timeout = TimeSpan.FromSeconds(30);
+            // The feed asks clients to identify themselves; a product name with no customer detail
+            // in it is all it needs.
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("UMBFY-Ecosystem/1.0");
+        });
+        services.AddScoped<IPlanBundleService, PlanBundleService>();
+        services.AddScoped<IPlanBundleExpansionService, PlanBundleExpansionService>();
         services.AddScoped<IInstallationLicenseQueryService, InstallationLicenseQueryService>();
         services.AddScoped<IPackageReleaseCatalog, PackageReleaseCatalog>();
         services.AddScoped<IPackageUpdateEvaluator, PackageUpdateEvaluator>();
@@ -129,6 +150,7 @@ public static class EcosystemInfrastructureExtensions
         services.AddScoped<IPortalBillingService, PortalBillingService>();
         services.AddScoped<IAdminFinanceService, AdminFinanceService>();
         services.AddScoped<IBillingNotificationDeliveryService, BillingNotificationDeliveryService>();
+        services.AddHostedService<PackageCatalogSyncHostedService>();
         services.AddHostedService<CommercialOutboxHostedService>();
         services.AddHostedService<DunningBillingHostedService>();
         services.AddHostedService<NotificationSchedulerService>();

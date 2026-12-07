@@ -11,6 +11,7 @@ import {
   type HubPackageDto,
   type HubRatingDto,
 } from "../api/hub.api.js";
+import { formatChecked, packageInitials, packageLicence, packageStatus, packageUpdate } from "../api/dashboard.js";
 
 type DetailTab = "overview" | "configuration" | "health" | "documentation" | "support";
 
@@ -92,7 +93,7 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
         <header class="header">
           ${pkg.icon
             ? html`<img class="icon" src=${pkg.icon} alt="" width="48" height="48" decoding="async" />`
-            : html`<uui-icon name="icon-box" aria-hidden="true"></uui-icon>`}
+            : html`<span class="icon icon--initials" aria-hidden="true">${packageInitials(pkg.name)}</span>`}
           <div>
             <h2 id="hub-detail-title">${pkg.name}</h2>
             <p>${pkg.description}</p>
@@ -512,6 +513,10 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
   }
 
   #renderOverview(pkg: HubPackageDto) {
+    const status = packageStatus(pkg);
+    const update = packageUpdate(pkg);
+    const licence = packageLicence(pkg);
+    const checked = formatChecked(pkg.updateLastCheckedUtc);
     return html`
       <dl class="facts">
         <div>
@@ -520,42 +525,29 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
         </div>
         <div>
           <dt>${this.localize.term("umbfyHub_status")}</dt>
-          <dd>${pkg.status}</dd>
+          <dd><uui-tag look="secondary" color=${status.tone}>${status.label}</uui-tag></dd>
         </div>
-        ${pkg.licenseStatus
-          ? html`
-              <div>
-                <dt>License</dt>
-                <dd>${pkg.licenseStatus}${pkg.licensePlan ? ` · ${pkg.licensePlan}` : ""}</dd>
-              </div>
-            `
+        ${licence.label !== "—"
+          ? html`<div>
+              <dt>${this.localize.term("umbfyHub_licenceColumn")}</dt>
+              <dd>${licence.label}</dd>
+            </div>`
           : nothing}
         <div class="wide">
-          <dt>Package updates</dt>
+          <dt>${this.localize.term("umbfyHub_updatesColumn")}</dt>
           <dd>
-            ${pkg.updateStatusAvailable === false
-              ? html`Update status unavailable${pkg.updateLastCheckedUtc
-                  ? html`<br /><span class="muted">Last checked: ${pkg.updateLastCheckedUtc}</span>`
-                  : nothing}`
-              : html`
-                  <strong>${pkg.securityUpdateAvailable ? "Security update available" : (pkg.updateStatus ?? "Unknown")}</strong>
-                  ${pkg.latestCompatibleVersion
-                    ? html`<br />Installed ${pkg.version} · Latest compatible ${pkg.latestCompatibleVersion}`
-                    : html`<br />Installed ${pkg.version}`}
-                  ${pkg.breakingChange ? html`<br />Major update — review upgrade guide` : nothing}
-                  ${pkg.updateReason ? html`<br />${pkg.updateReason}` : nothing}
-                  ${pkg.releaseNotesSummary ? html`<br />${pkg.releaseNotesSummary}` : nothing}
-                `}
-          </dd>
-        </div>
-        <div class="wide">
-          <dt>${this.localize.term("umbfyHub_capabilities")}</dt>
-          <dd>
-            ${pkg.capabilities.length
-              ? html`<ul>
-                  ${pkg.capabilities.map((cap) => html`<li>${cap}</li>`)}
-                </ul>`
-              : this.localize.term("umbfyHub_noCapabilities")}
+            <strong>${update.label}</strong>
+            ${pkg.latestCompatibleVersion && pkg.latestCompatibleVersion !== pkg.version
+              ? html`<br /><span class="muted">Installed ${pkg.version} · latest compatible ${pkg.latestCompatibleVersion}</span>`
+              : nothing}
+            ${pkg.breakingChange ? html`<br />Major update: read the upgrade guide first.` : nothing}
+            ${pkg.updateReason && update.label !== "Not checked" ? html`<br /><span class="muted">${pkg.updateReason}</span>` : nothing}
+            ${pkg.releaseNotesSummary ? html`<br />${pkg.releaseNotesSummary}` : nothing}
+            ${update.label === "Not checked"
+              ? html`<br /><span class="muted">Updates are checked once your UMBFY account is connected.</span>`
+              : checked
+                ? html`<br /><span class="muted">${checked}</span>`
+                : nothing}
           </dd>
         </div>
       </dl>
@@ -738,6 +730,21 @@ export class UmbfyHubPackageDetailElement extends UmbLitElement {
       .facts {
         grid-template-columns: 1fr;
       }
+    }
+
+    .icon--initials {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--uui-color-interactive);
+      background: var(--uui-color-surface-alt);
+      border: 1px solid var(--uui-color-border);
+      box-sizing: border-box;
+      flex-shrink: 0;
     }
   `;
 }

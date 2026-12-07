@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Api;
 using UMBFY.Umbraco.EnvironmentManager.Api.Models;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
@@ -14,6 +13,7 @@ using UMBFY.Umbraco.EnvironmentManager.Tests.Helpers;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
 using Xunit;
+using Umbraco.Cms.Core.Configuration;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Tests.Api;
 
@@ -181,13 +181,18 @@ public sealed class EnvironmentsControllerTests
         registry ??= new InMemoryEnvironmentRegistry();
         credentials ??= new InMemoryCredentialStore();
         remote ??= new StubRemoteClient();
-        var options = Options.Create(new EnvironmentManagerOptions
+        var options = EnvironmentManagerOptionsFor(new EnvironmentManagerOptions
         {
             LocalIdentity = "ENV-A",
             LocalEnvironmentType = "Local",
         });
         var validator = new RemoteEndpointValidator(options);
-        var registryService = new EnvironmentRegistryService(registry, credentials, validator);
+        var registryService = new EnvironmentRegistryService(
+            registry,
+            credentials,
+            validator,
+            new UmbracoVersion(),
+            new EnvironmentManagerModule());
         var connectionService = new EnvironmentConnectionService(registry, credentials, remote, validator);
         var capabilities = new EnvironmentCapabilityCatalog(registry);
         var diagnostics = new EnvironmentDiagnosticsService(

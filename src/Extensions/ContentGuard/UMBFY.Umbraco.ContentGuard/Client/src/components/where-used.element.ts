@@ -28,8 +28,9 @@ import "../ui/umbfy-feature-shell.element.js";
 import "../ui/umbfy-status-badge.element.js";
 import "../ui/umbfy-empty-state.element.js";
 import "../ui/umbfy-relationship-row.element.js";
-
-const PAGE_SIZE = 25;
+import "../ui/umbfy-list-pager.element.js";
+import type { UmbfyListPagerChange } from "../ui/umbfy-list-pager.element.js";
+import { UMBFY_DEFAULT_PAGE_SIZE, resolvePaging, type UmbfyPageSize } from "@umbfy/umbraco-shared-backoffice";
 
 @customElement("umbfy-content-guard-where-used")
 export class ContentGuardWhereUsedElement extends UmbLitElement {
@@ -47,6 +48,9 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
 
   @state()
   private _skip = 0;
+
+  @state()
+  private _take: UmbfyPageSize = UMBFY_DEFAULT_PAGE_SIZE;
 
   #unique?: string;
   #abort?: AbortController;
@@ -117,19 +121,33 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
       this._loading = true;
     }
     this._error = false;
+    let reloadClamped = false;
 
     try {
       const response = await fetchWhereUsed(async () => auth.getOpenApiConfiguration(), {
         targetKey: this.#unique,
         targetKind: this.targetKind,
         skip: this._skip,
-        take: PAGE_SIZE,
+        take: this._take,
         signal: this.#abort.signal,
       });
       if (generation !== this.#loadGeneration) {
         return;
       }
       this._response = response;
+
+      // A realtime invalidation can shrink the total under a page the editor is
+      // already on; land them on the last real page instead of an empty list.
+      const clamped = resolvePaging({
+        skip: this._skip,
+        take: this._take,
+        total: response.total,
+        itemsOnPage: response.items.length,
+      });
+      if (clamped.skip !== this._skip) {
+        this._skip = clamped.skip;
+        reloadClamped = true;
+      }
     } catch (error) {
       if ((error as Error)?.name === "AbortError") {
         return;
@@ -140,24 +158,19 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
       this._error = true;
     } finally {
       if (generation === this.#loadGeneration) {
-        this._loading = false;
+        this._loading = reloadClamped;
       }
     }
+
+    if (reloadClamped && generation === this.#loadGeneration) {
+      await this.#load(options);
+    }
   }
 
-  #previous(): void {
-    this._skip = Math.max(0, this._skip - PAGE_SIZE);
-    void this.#load();
-  }
-
-  #next(): void {
-    if (!this._response) {
-      return;
-    }
-    if (this._skip + PAGE_SIZE >= this._response.total) {
-      return;
-    }
-    this._skip += PAGE_SIZE;
+  #onPageChange(event: CustomEvent<UmbfyListPagerChange>): void {
+    const { skip, take } = event.detail;
+    this._skip = skip;
+    this._take = take;
     void this.#load();
   }
 
@@ -333,37 +346,15 @@ export class ContentGuardWhereUsedElement extends UmbLitElement {
   }
 
   #renderPagination(response: WhereUsedResponseDto) {
-    if (response.total <= PAGE_SIZE) {
-      return nothing;
-    }
-
-    const from = response.skip + 1;
-    const to = Math.min(response.skip + response.items.length, response.total);
     return html`
-      <div class="pagination">
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("contentGuard_whereUsed_previous")}
-          ?disabled=${response.skip === 0 || this._loading}
-          @click=${() => this.#previous()}
-          >${this.localize.term("contentGuard_whereUsed_previous")}</uui-button
-        >
-        <span
-          >${this.localize.term(
-            "contentGuard_whereUsed_pageStatus",
-            from,
-            to,
-            response.total,
-          )}</span
-        >
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("contentGuard_whereUsed_next")}
-          ?disabled=${response.skip + PAGE_SIZE >= response.total || this._loading}
-          @click=${() => this.#next()}
-          >${this.localize.term("contentGuard_whereUsed_next")}</uui-button
-        >
-      </div>
+      <umbfy-list-pager
+        .skip=${response.skip}
+        .take=${this._take}
+        .total=${response.total}
+        .itemsOnPage=${response.items.length}
+        ?disabled=${this._loading}
+        @umbfy-page-change=${this.#onPageChange}
+      ></umbfy-list-pager>
     `;
   }
 

@@ -22,6 +22,12 @@ public class DetailsModel : PageModel
 
     public AdminPlanDetailDto? Item { get; private set; }
 
+    /// <summary>What this plan includes, and what else it could. Null when it could not be read.</summary>
+    public AdminPlanBundleDto? Bundle { get; private set; }
+
+    [BindProperty]
+    public Guid IncludedPlanId { get; set; }
+
     public string? ErrorMessage { get; private set; }
 
     public string? Message { get; private set; }
@@ -29,8 +35,12 @@ public class DetailsModel : PageModel
     [BindProperty]
     public string Currency { get; set; } = "GBP";
 
+    /// <summary>
+    /// The price as an operator writes it: 49.00, not 4900. Converted to minor units on submit,
+    /// which is what everything below this screen stores.
+    /// </summary>
     [BindProperty]
-    public long AmountMinor { get; set; }
+    public decimal Amount { get; set; }
 
     [BindProperty]
     public string BillingInterval { get; set; } = "Monthly";
@@ -40,6 +50,17 @@ public class DetailsModel : PageModel
 
     [BindProperty]
     public Guid PriceId { get; set; }
+
+    /// <summary>"all" (the whole package) or "selected" (only the ticked features).</summary>
+    [BindProperty]
+    public string CapabilityMode { get; set; } = "all";
+
+    [BindProperty]
+    public List<string> SelectedCapabilities { get; set; } = [];
+
+    /// <summary>Feature keys, one per line, for products whose package publishes no catalogue.</summary>
+    [BindProperty]
+    public string? CapabilityText { get; set; }
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
@@ -102,13 +123,13 @@ public class DetailsModel : PageModel
                     new CreateAdminPriceRequest
                     {
                         Currency = Currency.Trim(),
-                        AmountMinor = AmountMinor,
+                        AmountMinor = (long)decimal.Round(Amount * 100m, 0, MidpointRounding.AwayFromZero),
                         BillingInterval = BillingInterval.Trim(),
                     },
                     cancellationToken)
                 .ConfigureAwait(false);
             Message = "Price created as draft.";
-            AmountMinor = 0;
+            Amount = 0;
         }
         catch (AdminApiException ex)
         {
@@ -200,6 +221,35 @@ public class DetailsModel : PageModel
         return Page();
     }
 
+    public async Task<IActionResult> OnPostCapabilitiesAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        bool restrict = string.Equals(CapabilityMode, "selected", StringComparison.Ordinal);
+        IEnumerable<string> keys = CapabilityText is null
+            ? SelectedCapabilities
+            : CapabilityText.Split(['\n', '\r', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        try
+        {
+            await _api.UpdatePlanCapabilitiesAsync(
+                    Id,
+                    new UpdateAdminPlanCapabilitiesRequest { Restrict = restrict, Capabilities = keys.ToArray() },
+                    cancellationToken)
+                .ConfigureAwait(false);
+            Message = restrict ? "Plan features saved." : "The plan now includes every feature of the product.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
     private bool EnsureFinance()
     {
         if (_session.CanMutateFinance)
@@ -211,6 +261,48 @@ public class DetailsModel : PageModel
         return false;
     }
 
+    public async Task<IActionResult> OnPostAddBundleItemAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        try
+        {
+            await _api.AddBundleItemAsync(Id, IncludedPlanId, cancellationToken).ConfigureAwait(false);
+            Message = "Added to the bundle.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostRemoveBundleItemAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        try
+        {
+            await _api.RemoveBundleItemAsync(Id, IncludedPlanId, cancellationToken).ConfigureAwait(false);
+            Message = "Removed from the bundle. Customers who already bought it keep what it gave them.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         try
@@ -220,6 +312,8 @@ public class DetailsModel : PageModel
             {
                 ErrorMessage ??= "Plan not found.";
             }
+
+            Bundle = await _api.GetPlanBundleAsync(Id, cancellationToken).ConfigureAwait(false);
         }
         catch (AdminApiException ex)
         {

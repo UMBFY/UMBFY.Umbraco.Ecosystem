@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
@@ -32,6 +33,7 @@ using UMBFY.Umbraco.Shared.Configuration;
 using UMBFY.Umbraco.Shared.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Composers;
 
@@ -45,6 +47,15 @@ public sealed class EnvironmentManagerComposer : IComposer
             .ValidateDataAnnotations()
             .ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<EnvironmentManagerOptions>, EnvironmentManagerOptionsValidator>();
+
+        // Backoffice-owned settings layer. Precedence: configuration > database > package default,
+        // and a save invalidates the options monitor so changes apply without an app restart.
+        builder.Services.AddSingleton<EnvironmentManagerConfiguredKeys>();
+        builder.Services.AddSingleton<LocalSettingsOverlay>();
+        builder.Services.AddSingleton<IConfigureOptions<EnvironmentManagerOptions>, LocalSettingsOptionsConfigurer>();
+        builder.Services.AddSingleton<IOptionsChangeTokenSource<EnvironmentManagerOptions>, LocalSettingsChangeTokenSource>();
+        builder.Services.AddSingleton<ILocalSettingsStore, NPocoLocalSettingsStore>();
+        builder.Services.AddSingleton<ILocalSettingsService, LocalSettingsService>();
         builder.Services.AddSingleton<UmbfyOptionsOverrideStore<EnvironmentManagerOptions>>();
         builder.Services.AddSingleton<IConfigureOptions<EnvironmentManagerOptions>, EnvironmentManagerOptionsOverrideConfigurer>();
 
@@ -112,7 +123,17 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IEnvironmentImpactService, EnvironmentImpactService>();
         builder.Services.AddSingleton<PromotionPlanEngine>();
         builder.Services.AddSingleton<IEnvironmentPromotionPlanService, EnvironmentPromotionPlanService>();
-        builder.Services.AddSingleton<ApprovalPolicyEvaluator>();
+        // Built from configuration rather than taking the evaluator's default. Nothing used to supply
+        // a policy, so the default stood and its "you may not approve your own plan" rule could not be
+        // changed — which left a single-operator site unable to approve anything it requested.
+        builder.Services.AddSingleton(sp =>
+        {
+            ApprovalOptions approval = sp
+                .GetRequiredService<IOptions<EnvironmentManagerOptions>>()
+                .Value.Approval ?? new ApprovalOptions();
+
+            return new ApprovalPolicyEvaluator(approval.ToPolicy());
+        });
         builder.Services.AddSingleton<ApprovalRequestFactory>();
         builder.Services.AddSingleton<GovernanceEvaluator>();
         builder.Services.AddSingleton<IEnvironmentApprovalService, EnvironmentApprovalService>();
@@ -135,15 +156,34 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<IEnvironmentDashboardService, EnvironmentDashboardService>();
         builder.Services.AddSingleton<IEnvironmentDiagnosticsService, EnvironmentDiagnosticsService>();
         builder.Services.AddSingleton<IEnvironmentBootstrapService, EnvironmentBootstrapService>();
+        builder.Services.AddSingleton<IEnvironmentPairingService, EnvironmentPairingService>();
+        builder.Services.AddSingleton<IEnvironmentReadinessService, EnvironmentReadinessService>();
 
         // ENV-14 commercial licensing (shared SDK + signed offline licenses). Hub context preferred.
         builder.Services.TryAddSingleton<IUmbfyLicenseContext, FallbackUmbfyLicenseContext>();
         builder.Services.AddSingleton<IEnvironmentManagerLicenseStore, FileEnvironmentManagerLicenseStore>();
         builder.Services.AddSingleton<ISignedLicenseValidator>(sp =>
-            new RsaSignedLicenseValidator(EnvironmentManagerTrustedKeys.Load(
-                EnvironmentManagerTrustedKeys.ShouldTrustTestKey(
-                    sp.GetRequiredService<IHostEnvironment>(),
-                    sp.GetRequiredService<IOptions<EnvironmentManagerOptions>>().Value.TrustTestLicenseKey))));
+        {
+            EnvironmentManagerOptions options =
+                sp.GetRequiredService<IOptionsMonitor<EnvironmentManagerOptions>>().CurrentValue;
+            var includeTestKey = EnvironmentManagerTrustedKeys.ShouldTrustTestKey(
+                sp.GetRequiredService<IHostEnvironment>(),
+                options.TrustTestLicenseKey);
+
+            IReadOnlyList<TrustedPublicKey> trusted =
+                EnvironmentManagerTrustedKeys.Load(includeTestKey, options.LicenseSigningKeys);
+
+            // An empty trust set means no licence can ever verify. Say so: the failure is
+            // otherwise indistinguishable from a customer mistyping their licence.
+            if (trusted.Count == 0)
+            {
+                sp.GetRequiredService<ILoggerFactory>()
+                    .CreateLogger(typeof(EnvironmentManagerTrustedKeys))
+                    .LogError("{Message}", EnvironmentManagerTrustedKeys.DescribeEmpty(includeTestKey));
+            }
+
+            return new RsaSignedLicenseValidator(trusted);
+        });
         builder.Services.AddSingleton<IUmbfyEntitlementService, EnvironmentManagerEntitlementService>();
         builder.Services.AddSingleton<IEnvironmentManagerLicenseService, EnvironmentManagerLicenseService>();
 
@@ -159,6 +199,18 @@ public sealed class EnvironmentManagerComposer : IComposer
         builder.Services.AddSingleton<ISnapshotCollector, DomainSnapshotCollector>();
         builder.Services.AddSingleton<ISnapshotCaptureService, SnapshotCaptureService>();
         builder.Services.AddSingleton<IEnvironmentManagerLiveValidationService, EnvironmentManagerLiveValidationService>();
+
+        // A section manifest declares the section; a user only sees it once their group is allowed it.
+        // Without this the section is registered and served but invisible to everyone, including the administrator.
+        builder.AddNotificationAsyncHandler<
+            UmbracoApplicationStartedNotification,
+            EnvironmentManagerSectionAccessHandler>();
+
+        // The local environment has no endpoint to probe, so without this its Umbraco version and
+        // last-checked time render as "—" on every screen that lists environments.
+        builder.AddNotificationAsyncHandler<
+            UmbracoApplicationStartedNotification,
+            LocalEnvironmentDescriptionHandler>();
 
         builder.Services
             .AddHttpClient(HttpRemoteEnvironmentClient.HttpClientName)

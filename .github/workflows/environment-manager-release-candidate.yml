@@ -24,9 +24,19 @@ permissions:
 
 jobs:
   release-candidate:
-    runs-on: ubuntu-latest
+    # Same-repo only on persistent self-hosted runners (skip fork PRs).
+    if: >
+      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Windows, umbfy-ci]
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -34,6 +44,8 @@ jobs:
           cache: npm
 
       - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           global-json-file: global.json
 
@@ -54,11 +66,11 @@ jobs:
 
       - name: Pack release candidate
         run: |
-          if [ -n "${{ inputs.version }}" ]; then
+          if (-not [string]::IsNullOrWhiteSpace('${{ inputs.version }}')) {
             pwsh ./scripts/Pack-Extension.ps1 -Name EnvironmentManager -Version ${{ inputs.version }}
-          else
+          } else {
             pwsh ./scripts/Pack-Extension.ps1 -Name EnvironmentManager
-          fi
+          }
 
       - name: Validate package contents (no private keys / secrets)
         run: pwsh ./scripts/Validate-Package.ps1 -Name EnvironmentManager

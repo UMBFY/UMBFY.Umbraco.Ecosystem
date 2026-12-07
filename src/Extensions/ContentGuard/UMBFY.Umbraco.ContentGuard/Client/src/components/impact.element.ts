@@ -34,8 +34,12 @@ import "../ui/umbfy-status-badge.element.js";
 import "../ui/umbfy-health-metric.element.js";
 import "../ui/umbfy-empty-state.element.js";
 import "../ui/umbfy-relationship-row.element.js";
+import "../ui/umbfy-status-alert.element.js";
+import "../ui/umbfy-list-pager.element.js";
+import type { UmbfyListPagerChange } from "../ui/umbfy-list-pager.element.js";
+import { UMBFY_DEFAULT_PAGE_SIZE, resolvePaging, type UmbfyPageSize } from "@umbfy/umbraco-shared-backoffice";
+import { isLicenceDenied, type ContentGuardLicenceDenied } from "../api/licence-denied.js";
 
-const PAGE_SIZE = 25;
 const DEFAULT_DIRECTION: ImpactDirection = "both";
 const DEFAULT_DEPTH = 1;
 
@@ -55,6 +59,12 @@ export class ContentGuardImpactElement extends UmbLitElement {
 
   @state()
   private _skip = 0;
+
+  @state()
+  private _take: UmbfyPageSize = UMBFY_DEFAULT_PAGE_SIZE;
+
+  @state()
+  private _licenceDenied?: ContentGuardLicenceDenied;
 
   @state()
   private _direction: ImpactDirection = DEFAULT_DIRECTION;
@@ -137,6 +147,7 @@ export class ContentGuardImpactElement extends UmbLitElement {
       this._loading = true;
     }
     this._error = false;
+    let reloadClamped = false;
 
     try {
       const response = await fetchDependencyImpact(
@@ -147,7 +158,7 @@ export class ContentGuardImpactElement extends UmbLitElement {
           direction: this._direction,
           depth: this._depth,
           skip: this._skip,
-          take: PAGE_SIZE,
+          take: this._take,
           culture: this._cultureFilter || undefined,
           health: this._healthFilter || undefined,
           signal: this.#abort.signal,
@@ -157,16 +168,41 @@ export class ContentGuardImpactElement extends UmbLitElement {
         return;
       }
       this._response = response;
+
+      // Depth/filter changes can shrink the total under the page in view; land
+      // the editor on the last page that exists rather than on an empty one.
+      const clamped = resolvePaging({
+        skip: this._skip,
+        take: this._take,
+        total: response.visibleTotal,
+        itemsOnPage: response.items.length,
+      });
+      if (clamped.skip !== this._skip) {
+        this._skip = clamped.skip;
+        reloadClamped = true;
+      }
     } catch (error) {
       if (generation !== this.#loadGeneration || (error as Error)?.name === "AbortError") {
         return;
       }
+
+      // A licensing refusal is not a fault: show what it needs, not "unable to load".
+      if (isLicenceDenied(error)) {
+        this._licenceDenied = error.licence;
+        this._response = undefined;
+        return;
+      }
+
       this._error = true;
       this._response = undefined;
     } finally {
       if (generation === this.#loadGeneration) {
-        this._loading = false;
+        this._loading = reloadClamped;
       }
+    }
+
+    if (reloadClamped && generation === this.#loadGeneration) {
+      await this.#load();
     }
   }
 
@@ -183,19 +219,10 @@ export class ContentGuardImpactElement extends UmbLitElement {
     this.#reloadFromStart();
   }
 
-  #previous(): void {
-    this._skip = Math.max(0, this._skip - PAGE_SIZE);
-    void this.#load();
-  }
-
-  #next(): void {
-    if (!this._response) {
-      return;
-    }
-    if (this._skip + PAGE_SIZE >= this._response.visibleTotal) {
-      return;
-    }
-    this._skip += PAGE_SIZE;
+  #onPageChange(event: CustomEvent<UmbfyListPagerChange>): void {
+    const { skip, take } = event.detail;
+    this._skip = skip;
+    this._take = take;
     void this.#load();
   }
 
@@ -429,6 +456,25 @@ export class ContentGuardImpactElement extends UmbLitElement {
         <p>${this.localize.term("contentGuard_impact_loading")}</p>`;
     }
 
+    if (this._licenceDenied) {
+      return html`<umbfy-status-alert
+        tone="default"
+        .title=${this._licenceDenied.title ?? this.localize.term("contentGuard_licence_requiredTitle")}
+        .message=${this._licenceDenied.detail ?? this.localize.term("contentGuard_licence_requiredDetail")}
+      >
+        ${this._licenceDenied.manageSubscriptionUrl
+          ? html`<uui-button
+              slot="actions"
+              look="primary"
+              href=${this._licenceDenied.manageSubscriptionUrl}
+              target="_blank"
+              rel="noopener"
+              label=${this.localize.term("contentGuard_licence_manage")}
+            ></uui-button>`
+          : nothing}
+      </umbfy-status-alert>`;
+    }
+
     if (this._error) {
       return html`<umbfy-empty-state
         .title=${this.localize.term("contentGuard_impact_error")}
@@ -625,37 +671,15 @@ export class ContentGuardImpactElement extends UmbLitElement {
   }
 
   #renderPagination(response: DependencyImpactResponseDto) {
-    if (response.visibleTotal <= PAGE_SIZE) {
-      return nothing;
-    }
-
-    const from = response.skip + 1;
-    const to = Math.min(response.skip + response.items.length, response.visibleTotal);
     return html`
-      <div class="pagination">
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("contentGuard_impact_previous")}
-          ?disabled=${response.skip === 0 || this._loading}
-          @click=${() => this.#previous()}
-          >${this.localize.term("contentGuard_impact_previous")}</uui-button
-        >
-        <span
-          >${this.localize.term(
-            "contentGuard_impact_pageStatus",
-            from,
-            to,
-            response.visibleTotal,
-          )}</span
-        >
-        <uui-button
-          look="secondary"
-          label=${this.localize.term("contentGuard_impact_next")}
-          ?disabled=${response.skip + PAGE_SIZE >= response.visibleTotal || this._loading}
-          @click=${() => this.#next()}
-          >${this.localize.term("contentGuard_impact_next")}</uui-button
-        >
-      </div>
+      <umbfy-list-pager
+        .skip=${response.skip}
+        .take=${this._take}
+        .total=${response.visibleTotal}
+        .itemsOnPage=${response.items.length}
+        ?disabled=${this._loading}
+        @umbfy-page-change=${this.#onPageChange}
+      ></umbfy-list-pager>
     `;
   }
 

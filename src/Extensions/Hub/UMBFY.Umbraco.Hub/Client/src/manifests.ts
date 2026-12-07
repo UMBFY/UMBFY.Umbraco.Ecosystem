@@ -79,17 +79,4 @@ export const manifests: Array<UmbExtensionManifest> = [
     },
     conditions: [sectionCondition],
   },
-  {
-    type: "sectionView",
-    alias: "UMBFY.Hub.SectionView.About",
-    name: "UMBFY Hub About",
-    element: () => import("./components/hub-about.element.js"),
-    weight: 60,
-    meta: {
-      label: "#umbfyHub_navAbout",
-      pathname: "about",
-      icon: "icon-info",
-    },
-    conditions: [sectionCondition],
-  },
 ];

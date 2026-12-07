@@ -25,4 +25,16 @@ public sealed class EcosystemAdminOptions
     public int InstallationOfflineMinutes { get; set; } = 1440;
 
     public bool EnableDemoOperatorSeed { get; set; }
+
+    /// <summary>
+    /// Email of the first SuperAdmin operator, provisioned on startup when the operator table is empty.
+    /// This is the only supported way to bootstrap Admin access in Production; the demo seeder never runs there.
+    /// Leave empty once the first operator exists.
+    /// </summary>
+    public string BootstrapOperatorEmail { get; set; } = string.Empty;
+
+    /// <summary>Password for <see cref="BootstrapOperatorEmail"/>. Supply via secret store, never appsettings.</summary>
+    public string BootstrapOperatorPassword { get; set; } = string.Empty;
+
+    public string BootstrapOperatorDisplayName { get; set; } = "UMBFY Operations";
 }

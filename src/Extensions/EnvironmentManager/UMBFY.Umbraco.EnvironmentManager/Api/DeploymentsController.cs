@@ -96,13 +96,14 @@ public sealed class DeploymentsController : ManagementApiControllerBase
 
     [HttpGet("deployments")]
     [MapToApiVersion("1.0")]
-    [ProducesResponseType(typeof(IReadOnlyList<DeploymentResponseModel>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(DeploymentListResponseModel), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> List(
         [FromQuery] Guid? sourceEnvironmentId = null,
         [FromQuery] Guid? targetEnvironmentId = null,
         [FromQuery] Guid? planId = null,
         [FromQuery] string? status = null,
+        [FromQuery] bool? activeOnly = null,
         [FromQuery] int skip = 0,
         [FromQuery] int take = 50,
         CancellationToken cancellationToken = default)
@@ -119,9 +120,19 @@ public sealed class DeploymentsController : ManagementApiControllerBase
         }
 
         IReadOnlyList<Deployment> deployments = await _execution
-            .ListAsync(sourceEnvironmentId, targetEnvironmentId, planId, parsed, skip, take, cancellationToken)
+            .ListAsync(sourceEnvironmentId, targetEnvironmentId, planId, parsed, activeOnly, skip, take, cancellationToken)
             .ConfigureAwait(false);
-        return Ok(deployments.Select(d => DeploymentMapper.Map(d, includeSteps: false)).ToArray());
+        int total = await _execution
+            .CountAsync(sourceEnvironmentId, targetEnvironmentId, planId, parsed, activeOnly, cancellationToken)
+            .ConfigureAwait(false);
+
+        return Ok(new DeploymentListResponseModel
+        {
+            Items = deployments.Select(d => DeploymentMapper.Map(d, includeSteps: false)).ToArray(),
+            Total = total,
+            Skip = Math.Max(0, skip),
+            Take = Math.Clamp(take, 1, 200),
+        });
     }
 
     [HttpGet("deployments/{deploymentId:guid}")]

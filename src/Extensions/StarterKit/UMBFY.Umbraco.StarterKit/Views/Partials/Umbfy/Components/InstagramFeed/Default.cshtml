@@ -1,0 +1,9 @@
+@model UMBFY.Umbraco.StarterKit.Components.Marketing.MarketingRenderModel<UMBFY.Umbraco.StarterKit.Components.Marketing.InstagramFeedContent>
+@{
+    var renderer = Context.RequestServices.GetService(typeof(UMBFY.Umbraco.StarterKit.Components.Marketing.IMarketingMarkupRenderer))
+        as UMBFY.Umbraco.StarterKit.Components.Marketing.IMarketingMarkupRenderer;
+}
+@if (renderer is not null)
+{
+    @Html.Raw(renderer.RenderInstagramFeed(Model))
+}

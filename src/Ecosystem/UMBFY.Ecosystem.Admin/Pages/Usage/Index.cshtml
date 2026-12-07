@@ -1,0 +1,101 @@
+@page "/usage"
+@model UMBFY.Ecosystem.Admin.Pages.Usage.IndexModel
+@{
+    ViewData["Title"] = "Usage";
+}
+
+<p class="page-intro">Anonymous statistics from websites that chose "Share anonymous usage statistics" in UMBFY Hub, about once a
+    week each. Only versions and UMBFY package ids: no domain, organisation or content, and no list of sites.
+    Connected websites are under Installations.</p>
+
+<form method="get" class="toolbar">
+    <div class="form-field">
+        <label for="days">Active in the last</label>
+        <select id="days" name="days" class="form-control" data-autosubmit>
+            @foreach (int d in UMBFY.Ecosystem.Admin.Pages.Usage.IndexModel.DayOptions)
+            {
+                <option value="@d" selected="@(d == Model.Days)">@d days</option>
+            }
+        </select>
+    </div>
+    <noscript><button type="submit" class="btn btn-primary btn-sm">Show</button></noscript>
+</form>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <ui-alert tone="danger" message="@Model.ErrorMessage" />
+}
+else if (Model.Summary is { } s)
+{
+    <div class="metric-grid">
+        <div class="metric-card">
+            <div class="metric-top"><span class="metric-label">Active websites</span><span class="metric-icon"><ui-icon name="activity" /></span></div>
+            <p class="metric-value">@s.ActiveSites</p>
+            <p class="metric-hint">in the last @s.Days days</p>
+        </div>
+        <div class="metric-card">
+            <div class="metric-top"><span class="metric-label">Reported ever</span><span class="metric-icon"><ui-icon name="globe" /></span></div>
+            <p class="metric-value">@s.AllTimeSites</p>
+            <p class="metric-hint">all time</p>
+        </div>
+    </div>
+
+    @if (s.ActiveSites == 0)
+    {
+        <ui-empty icon="bar-chart" title="No reports in this period" message="Try a longer period, or check that sites have anonymous statistics turned on." />
+    }
+    else
+    {
+        <div class="dash-grid">
+            <section class="panel panel-flush" aria-labelledby="usage-packages">
+                <div class="panel-head"><h2 id="usage-packages">Packages</h2></div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Package</th>
+                            <th scope="col" class="num">Websites</th>
+                            <th scope="col">Share</th>
+                            <th scope="col">Versions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var p in s.Packages)
+                        {
+                            <tr>
+                                <td class="mono">@p.PackageId</td>
+                                <td class="num">@p.Sites</td>
+                                <td class="nowrap"><span class="usage-bar" style="--w:@Model.Percent(p.Sites)%" aria-hidden="true"></span> @Model.Percent(p.Sites)%</td>
+                                <td>
+                                    <div class="chip-list">
+                                        @foreach (var v in p.Versions)
+                                        {
+                                            <span class="chip">@v.Name <span class="subtle">×@v.Count</span></span>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <div>
+                <section class="panel panel-flush" aria-labelledby="usage-umbraco">
+                    <div class="panel-head"><h2 id="usage-umbraco">Umbraco versions</h2></div>
+                    <table class="data-table">
+                        <thead><tr><th scope="col">Major version</th><th scope="col" class="num">Websites</th></tr></thead>
+                        <tbody>@foreach (var m in s.UmbracoMajors) { <tr><td>@m.Name</td><td class="num">@m.Count</td></tr> }</tbody>
+                    </table>
+                </section>
+                <section class="panel panel-flush" aria-labelledby="usage-env">
+                    <div class="panel-head"><h2 id="usage-env">Environments</h2></div>
+                    <table class="data-table">
+                        <thead><tr><th scope="col">Environment</th><th scope="col" class="num">Websites</th></tr></thead>
+                        <tbody>@foreach (var e in s.Environments) { <tr><td>@e.Name</td><td class="num">@e.Count</td></tr> }</tbody>
+                    </table>
+                </section>
+            </div>
+        </div>
+    }
+}

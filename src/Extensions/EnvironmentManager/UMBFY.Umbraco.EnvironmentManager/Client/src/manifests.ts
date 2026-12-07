@@ -191,6 +191,18 @@ export const manifests: Array<UmbExtensionManifest> = [
   // Modals
   {
     type: "modal",
+    alias: "UMBFY.EnvironmentManager.Modal.DifferenceDetails",
+    name: "Environment Manager Difference Details Modal",
+    element: () => import("./modals/difference-details.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: "UMBFY.EnvironmentManager.Modal.ConnectEnvironment",
+    name: "Environment Manager Connect Environment Modal",
+    element: () => import("./modals/connect-environment.modal.element.js"),
+  },
+  {
+    type: "modal",
     alias: "UMBFY.EnvironmentManager.Modal.EnvironmentForm",
     name: "Environment Manager Environment Form Modal",
     element: () => import("./modals/environment-form.modal.element.js"),

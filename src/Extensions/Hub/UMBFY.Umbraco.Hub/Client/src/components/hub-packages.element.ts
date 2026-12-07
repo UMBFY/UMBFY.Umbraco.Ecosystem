@@ -2,6 +2,8 @@ import { css, html, nothing, customElement, state } from "@umbraco-cms/backoffic
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { fetchHubPackages, type HubPackageDto } from "../api/hub.api.js";
+import { sortPackages } from "../api/dashboard.js";
+import { UMBFY_HUB_PACKAGE_ID } from "../constants.js";
 import "../ui/umbfy-hub-header.element.js";
 import "../ui/umbfy-hub-footer.element.js";
 import "../ui/umbfy-hub-package-card.element.js";
@@ -49,7 +51,7 @@ export class UmbfyHubPackagesElement extends UmbLitElement {
         async () => auth.getOpenApiConfiguration(),
         this.#abort.signal,
       );
-      this._packages = response.items;
+      this._packages = sortPackages(response.items, UMBFY_HUB_PACKAGE_ID);
     } catch (error) {
       if ((error as Error).name === "AbortError") {
         return;
@@ -73,9 +75,7 @@ export class UmbfyHubPackagesElement extends UmbLitElement {
           subtitle=${this.localize.term("umbfyHub_subtitle")}
         ></umbfy-hub-header>
 
-        ${this._loading
-          ? html`<p role="status">${this.localize.term("umbfyHub_loading")}</p>`
-          : nothing}
+        ${this._loading ? html`<uui-loader-bar></uui-loader-bar>` : nothing}
         ${this._error
           ? html`<uui-box>
               <p role="alert">${this.localize.term("umbfyHub_loadError")}</p>
@@ -139,7 +139,8 @@ export class UmbfyHubPackagesElement extends UmbLitElement {
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+      max-width: 1400px;
       gap: var(--uui-size-space-4);
     }
   `;

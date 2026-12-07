@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.EnvironmentManager.Configuration;
 using UMBFY.Umbraco.EnvironmentManager.Contracts;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
@@ -88,8 +87,8 @@ public sealed class RemoteEnvironmentClientTests
         var factory = new SimpleFactory(new HttpClient(pipeline));
         var client = new HttpRemoteEnvironmentClient(
             factory,
-            new RemoteEndpointValidator(Options.Create(new EnvironmentManagerOptions { LocalIdentity = "A", LocalEnvironmentType = "Local" })),
-            Options.Create(new EnvironmentManagerOptions { LocalIdentity = "A", LocalEnvironmentType = "Local", ConnectionTimeoutSeconds = 5 }),
+            new RemoteEndpointValidator(EnvironmentManagerOptionsFor(new EnvironmentManagerOptions { LocalIdentity = "A", LocalEnvironmentType = "Local" })),
+            EnvironmentManagerOptionsFor(new EnvironmentManagerOptions { LocalIdentity = "A", LocalEnvironmentType = "Local", ConnectionTimeoutSeconds = 5 }),
             NullLogger<HttpRemoteEnvironmentClient>.Instance);
 
         RemoteEnvironmentClientException ex = await Assert.ThrowsAsync<RemoteEnvironmentClientException>(() =>
@@ -181,13 +180,13 @@ public sealed class RemoteEnvironmentClientTests
         var client = new HttpClient(handler);
         return new HttpRemoteEnvironmentClient(
             new SimpleFactory(client),
-            new RemoteEndpointValidator(Options.Create(new EnvironmentManagerOptions
+            new RemoteEndpointValidator(EnvironmentManagerOptionsFor(new EnvironmentManagerOptions
             {
                 LocalIdentity = "ENV-A",
                 LocalEnvironmentType = "Local",
                 AllowHttpForLocalhost = true,
             })),
-            Options.Create(new EnvironmentManagerOptions
+            EnvironmentManagerOptionsFor(new EnvironmentManagerOptions
             {
                 LocalIdentity = "ENV-A",
                 LocalEnvironmentType = "Local",

@@ -33,6 +33,8 @@ New-Item -ItemType Directory -Force -Path $feedDir | Out-Null
 Copy-Item $NupkgPath $feedDir
 $snupkg = [System.IO.Path]::ChangeExtension($NupkgPath, '.snupkg')
 if (Test-Path $snupkg) { Copy-Item $snupkg $feedDir }
+# Shared and Hub are required published dependencies of every extension. Pack them into the local feed.
+Add-UmbfyDependenciesToFeed -FeedDir $feedDir
 
 $nugetConfig = @"
 <?xml version="1.0" encoding="utf-8"?>

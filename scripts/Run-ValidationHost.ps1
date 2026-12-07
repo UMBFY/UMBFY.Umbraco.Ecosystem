@@ -70,6 +70,17 @@ foreach ($relative in $hostGraphProjects) {
     }
 }
 
+# Orphan Clean*.dll from before the host dropped the third-party Clean starter kit still sit in
+# bin/ and Umbraco's assembly scanner loads them → FileNotFoundException for Clean.Core.
+$hostBin = Join-Path $repo 'src/Platform/UMBFY.Umbraco.Web/bin'
+if (Test-Path -LiteralPath $hostBin) {
+    $orphans = @(Get-ChildItem -LiteralPath $hostBin -Recurse -File -Filter 'Clean*.dll' -ErrorAction SilentlyContinue)
+    if ($orphans.Count -gt 0) {
+        Write-Host "Removing $($orphans.Count) orphan Clean starter-kit assembly(ies) from Web/bin"
+        $orphans | Remove-Item -Force
+    }
+}
+
 Write-Host "Host package pin: Umbraco $hostVersion (channel $Channel)"
 
 if ($Unattended) {

@@ -33,25 +33,9 @@ Remove-Item $workRoot -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $feedDir | Out-Null
 Copy-Item $NupkgPath $feedDir
 
-# Shared is a required published dependency. Pack into the local feed when missing.
-$sharedDir = Join-Path $repo 'artifacts/packages/Shared'
-if (-not (Test-Path $sharedDir) -or -not (Get-ChildItem $sharedDir -Filter 'UMBFY.Umbraco.Shared*.nupkg' -ErrorAction SilentlyContinue)) {
-    Invoke-Native -FilePath 'pwsh' -ArgumentList @(
-        (Join-Path $repo 'scripts/Pack-Extension.ps1'),
-        '-Name', 'Shared'
-    ) -WorkingDirectory $repo
-}
-Get-ChildItem $sharedDir -Filter 'UMBFY.Umbraco.Shared*.nupkg' |
-    Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
-    ForEach-Object { Copy-Item $_.FullName $feedDir }
+# Shared and Hub are required published dependencies of every extension. Pack them into the local feed.
+Add-UmbfyDependenciesToFeed -FeedDir $feedDir
 
-# Optional Hub integration scenario packages Hub beside EM when present.
-$hubDir = Join-Path $repo 'artifacts/packages/Hub'
-if (Test-Path $hubDir) {
-    Get-ChildItem $hubDir -Filter 'UMBFY.Umbraco.Hub*.nupkg' |
-        Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
-        ForEach-Object { Copy-Item $_.FullName $feedDir }
-}
 
 $nugetConfig = @"
 <?xml version="1.0" encoding="utf-8"?>
@@ -109,7 +93,7 @@ builder.Services.AddSingleton<IEnvironmentManagerModule, EnvironmentManagerModul
 builder.Services.AddSingleton<IUmbfyEntitlementService, EnvironmentManagerEntitlementService>();
 builder.Services.AddSingleton<IEnvironmentManagerLicenseStore, FileEnvironmentManagerLicenseStore>();
 builder.Services.AddSingleton<ISignedLicenseValidator>(_ =>
-    new RsaSignedLicenseValidator(EnvironmentManagerTrustedKeys.Load()));
+    new RsaSignedLicenseValidator(EnvironmentManagerTrustedKeys.Load(includeTestKey: false)));
 builder.Services.AddSingleton<UMBFY.Umbraco.Shared.Licensing.IUmbfyLicenseContext, FallbackUmbfyLicenseContext>();
 
 var app = builder.Build();
@@ -141,13 +125,13 @@ app.Run();
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('restore', 'CleanHost.csproj') -WorkingDirectory $hostDir
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('build', 'CleanHost.csproj', '-c', 'Release', '--no-restore') -WorkingDirectory $hostDir
 
-    # Confirm Shared restored and Hub is not a mandatory graph node.
+    # Confirm Shared and Hub restored as dependencies of Environment Manager alone.
     $assets = Get-Content (Join-Path $hostDir 'obj/project.assets.json') -Raw
     if ($assets -notmatch 'UMBFY\.Umbraco\.Shared/') {
         throw "$($Scenario.Name): UMBFY.Umbraco.Shared was not restored as a dependency"
     }
-    if ($assets -match '"UMBFY\.Umbraco\.Hub/') {
-        throw "$($Scenario.Name): UMBFY.Umbraco.Hub must not appear when only Environment Manager is installed"
+    if ($assets -notmatch '"UMBFY\.Umbraco\.Hub/') {
+        throw "$($Scenario.Name): UMBFY.Umbraco.Hub was not restored as a dependency of Environment Manager"
     }
 
     $urls = "http://127.0.0.1:$((Get-Random -Minimum 51000 -Maximum 58000))"
@@ -183,7 +167,7 @@ app.Run();
 
         $free = Invoke-RestMethod -Uri "$urls/environment-manager/entitlement/free" -TimeoutSec 5
         if (-not ($free.allowed -or $free.Allowed)) {
-            throw "$($Scenario.Name): free Dashboard entitlement must be allowed without Hub/license"
+            throw "$($Scenario.Name): free Dashboard entitlement must be allowed without a portal licence"
         }
 
         $paid = Invoke-RestMethod -Uri "$urls/environment-manager/entitlement/paid" -TimeoutSec 5
@@ -191,44 +175,13 @@ app.Run();
             throw "$($Scenario.Name): paid PromotionExecute entitlement must be denied without a valid license"
         }
 
-        Write-Host "CLEAN-INSTALL OK: $($Scenario.Label) restore/build/boot without Hub for EnvironmentManager $packageVersion"
+        Write-Host "CLEAN-INSTALL OK: $($Scenario.Label) restore/build/boot for EnvironmentManager $packageVersion (Hub installed with it)"
     }
     finally {
         if (-not $proc.HasExited) {
             $proc.Kill($true)
             $proc.WaitForExit(5000) | Out-Null
         }
-    }
-
-    # Optional Hub integration: install Hub beside EM when the local feed has it.
-    $hubNupkg = Get-ChildItem $feedDir -Filter 'UMBFY.Umbraco.Hub*.nupkg' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
-        Select-Object -First 1
-    if ($hubNupkg) {
-        $hubVersion = [regex]::Match($hubNupkg.Name, 'UMBFY\.Umbraco\.Hub\.(.+)\.nupkg').Groups[1].Value
-        $hubProj = @"
-<Project Sdk="Microsoft.NET.Sdk.Web">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Umbraco.Cms.Core" Version="$($Scenario.UmbracoVersion)" />
-    <PackageReference Include="Umbraco.Cms.Infrastructure" Version="$($Scenario.UmbracoVersion)" />
-    <PackageReference Include="Umbraco.Cms.Web.Common" Version="$($Scenario.UmbracoVersion)" />
-    <PackageReference Include="Umbraco.Cms.Api.Management" Version="$($Scenario.UmbracoVersion)" />
-    <PackageReference Include="UMBFY.Umbraco.EnvironmentManager" Version="$packageVersion" />
-    <PackageReference Include="UMBFY.Umbraco.Hub" Version="$hubVersion" />
-  </ItemGroup>
-</Project>
-"@
-        Set-Content -Path (Join-Path $hostDir 'CleanHost.WithHub.csproj') -Value $hubProj -Encoding UTF8
-        Invoke-Native -FilePath 'dotnet' -ArgumentList @('restore', 'CleanHost.WithHub.csproj') -WorkingDirectory $hostDir
-        Invoke-Native -FilePath 'dotnet' -ArgumentList @('build', 'CleanHost.WithHub.csproj', '-c', 'Release', '--no-restore') -WorkingDirectory $hostDir
-        Write-Host "OPTIONAL-HUB OK: $($Scenario.Label) restored EnvironmentManager + Hub $hubVersion"
     }
 }
 

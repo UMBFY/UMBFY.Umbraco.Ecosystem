@@ -25,6 +25,26 @@ namespace UMBFY.Umbraco.Hub.Tests;
 public sealed class HubControllerTests
 {
     [Fact]
+    public async Task An_unbought_package_links_to_the_product_that_sells_it()
+    {
+        HubController controller = CreateController(user: CreateUser());
+        OkObjectResult result = Assert.IsType<OkObjectResult>(await controller.GetPackages(CancellationToken.None));
+        HubPackagesResponseModel body = Assert.IsType<HubPackagesResponseModel>(result.Value);
+
+        HubPackageResponseModel package = Assert.Single(
+            body.Items,
+            item => item.Id == EnvironmentManagerConstants.PackageId);
+
+        // With no subscription to manage, nobody has bought this. The link used to go to /licenses,
+        // which is an empty page for exactly the person most likely to want to buy. The portal
+        // resolves the package id because the product page is addressed by product id and a package
+        // only knows its own id.
+        Assert.Equal(
+            "https://portal.umbfy.test/products/by-package/UMBFY.Umbraco.EnvironmentManager",
+            package.ManageSubscriptionUrl);
+    }
+
+    [Fact]
     public async Task Authenticated_List_Returns_Registered_Packages()
     {
         HubController controller = CreateController(user: CreateUser());
@@ -167,7 +187,21 @@ public sealed class HubControllerTests
             CancellationToken.None));
     }
 
-    private static HubController CreateController(IUser? user)
+    [Fact]
+    public async Task StartActivation_SendsTheSiteAddress_SoThePortalShowsTheDomain()
+    {
+        StubEcosystemClient client = new();
+        HubController controller = CreateController(user: CreateUser(), client);
+        controller.ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
+        controller.HttpContext.Request.Host = new Microsoft.AspNetCore.Http.HostString("www.client-site.com");
+
+        await controller.StartActivation(null, CancellationToken.None);
+
+        Assert.Equal("www.client-site.com", client.LastActivationRequest?.Domain);
+        Assert.Equal("www.client-site.com", client.LastActivationRequest?.DisplayName);
+    }
+
+    private static HubController CreateController(IUser? user, StubEcosystemClient? client = null)
     {
         IUmbfyPackageRegistry registry = new UmbfyPackageRegistry(
         [
@@ -191,7 +225,7 @@ public sealed class HubControllerTests
             registry,
             catalog,
             new FakeBackOfficeSecurityAccessor(user),
-            new StubEcosystemClient(),
+            client ?? new StubEcosystemClient(),
             new StubPackageUpdateService(),
             Options.Create(new UmbfyEcosystemOptions
             {

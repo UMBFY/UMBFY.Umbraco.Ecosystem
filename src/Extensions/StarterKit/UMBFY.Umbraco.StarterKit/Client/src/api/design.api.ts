@@ -1,0 +1,119 @@
+import { starterKitFetch, type StarterKitAuthConfigProvider } from "./starter-kit.api.js";
+
+/** One readability check of a colour scheme (WCAG 2.x contrast). */
+export interface DesignContrast {
+  pair: "text" | "muted" | "link" | "border" | string;
+  ratio: number;
+  required: number;
+  passes: boolean;
+  blocking: boolean;
+}
+
+/** A colour scheme of the theme: a background and the colours that read on it. */
+export interface DesignScheme {
+  id: string;
+  name: string;
+  builtIn: boolean;
+  background: string;
+  foreground: string;
+  muted: string;
+  link: string;
+  border: string;
+  hover: string;
+  checks: DesignContrast[];
+}
+
+export interface DesignButtonStyle {
+  id: string;
+  name: string;
+  builtIn: boolean;
+  base: "solid" | "outline" | "ghost" | "link" | string;
+  scheme?: string | null;
+}
+
+export interface DesignTextPreset {
+  id: string;
+  name: string;
+  roleId: string;
+  group: string;
+  size?: string | null;
+  weight?: string | null;
+  lineHeight?: string | null;
+  letterSpacing?: string | null;
+  textTransform?: string | null;
+  builtIn?: boolean;
+  baseRoleId?: string | null;
+  schemeId?: string | null;
+  gradientFrom?: string | null;
+  gradientTo?: string | null;
+  gradientAngle?: number | null;
+}
+
+/** What the design editors can offer for the theme of the document being edited (SK-08.12). */
+export interface DesignPalette {
+  themeKey?: string | null;
+  themeName: string;
+  schemes: DesignScheme[];
+  buttonStyles: DesignButtonStyle[];
+  textPresets: DesignTextPreset[];
+  headingFont: string;
+  bodyFont: string;
+}
+
+const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/**
+ * The document a design editor belongs to. Block settings open in a block workspace whose unique is the block,
+ * so prefer a document workspace, then the document id in the backoffice address (…/document/edit/{key}).
+ */
+export function documentKeyFrom(
+  workspace: { entityType?: string; unique?: string | null } | undefined,
+  pathname: string,
+): string | undefined {
+  if (workspace?.entityType === "document" && workspace.unique && GUID.test(workspace.unique)) {
+    return workspace.unique.toLowerCase();
+  }
+
+  const match = /\/document\/(?:edit\/)?([0-9a-f-]{36})/i.exec(pathname);
+  return match && GUID.test(match[1]) ? match[1].toLowerCase() : undefined;
+}
+
+const cache = new Map<string, Promise<DesignPalette>>();
+
+/** The design palette for a document (or the default theme), shared by every editor on the page. */
+export function loadDesignPalette(
+  getConfig: StarterKitAuthConfigProvider,
+  documentKey: string | undefined,
+): Promise<DesignPalette> {
+  const key = documentKey ?? "";
+  let pending = cache.get(key);
+  if (!pending) {
+    const query = documentKey ? `?documentKey=${encodeURIComponent(documentKey)}` : "";
+    pending = starterKitFetch<DesignPalette>(getConfig, `design/palette${query}`).catch((error: unknown) => {
+      cache.delete(key);
+      throw error;
+    });
+    cache.set(key, pending);
+  }
+
+  return pending;
+}
+
+/** Forget cached palettes (after a theme change, so the next editor sees it). */
+export function clearDesignPalettes(): void {
+  cache.clear();
+}
+
+/** WCAG 2.x relative luminance contrast of two hex colours (for previews of explicit text colours). */
+export function contrastRatio(a: string, b: string): number {
+  const lum = (hex: string): number => {
+    const h = hex.replace("#", "");
+    const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6);
+    const [r, g, bl] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255).map((c) =>
+      c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4),
+    );
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
+}

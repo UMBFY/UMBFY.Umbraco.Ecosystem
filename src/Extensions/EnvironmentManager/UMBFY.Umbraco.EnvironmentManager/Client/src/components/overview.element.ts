@@ -20,6 +20,8 @@ import {
 } from "../ui/status-copy.js";
 import { UMBFY_EM_ENVIRONMENT_FORM_MODAL } from "../modals/environment-form.modal.token.js";
 import { UMBFY_EM_SETUP_WIZARD_MODAL } from "../modals/setup-wizard.modal.token.js";
+import { fetchReadiness, type ReadinessReportDto } from "../api/readiness.api.js";
+import "../ui/readiness-panel.element.js";
 import { UMBFY_EM_ENVIRONMENT_DETAILS_MODAL } from "../modals/environment-details.modal.token.js";
 import { fetchEnvironments, type EnvironmentDto } from "../api/environments.api.js";
 import "../ui/page-header.element.js";
@@ -40,6 +42,8 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
   @state() private _refreshedAt = "";
   @state() private _activeDeployment?: DeploymentDto;
   @state() private _localEnsureError = "";
+  @state() private _readiness?: ReadinessReportDto;
+  @state() private _showReadiness = false;
   @state() private _envById: Record<string, EnvironmentDto> = {};
 
   #abort?: AbortController;
@@ -104,6 +108,7 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       } catch {
         this._envById = {};
       }
+      await this.#loadReadiness(getConfig, this.#abort.signal);
       await this.#refreshActiveTransfer(getConfig, data, this.#abort.signal);
       this.#stopPoll();
       this.#pollTimer = setInterval(() => void this.#pollActiveTransfer(), POLL_MS);
@@ -115,6 +120,15 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       this.#stopPoll();
     } finally {
       this._loading = false;
+    }
+  }
+
+  /** Readiness is advisory: a failure here never breaks the dashboard. */
+  async #loadReadiness(getConfig: () => Promise<OpenApiConfig>, signal?: AbortSignal): Promise<void> {
+    try {
+      this._readiness = await fetchReadiness(getConfig, signal);
+    } catch {
+      this._readiness = undefined;
     }
   }
 
@@ -196,6 +210,15 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
     return this._data?.environments.items.find((e) => e.id === id)?.name ?? id.slice(0, 8);
   }
 
+  /**
+   * Things an operator would actually act on.
+   *
+   * `setupIncomplete` used to count here, but it only records that nobody clicked through the
+   * setup guide to the end — not that anything is wrong. On a fresh install that put a warning
+   * "1" on the dashboard, linking to an Activity list with nothing in it, while the readiness
+   * check right beside it reported Ready. Whether the guide was finished belongs next to the
+   * guide, not in a count of problems.
+   */
   #needsAttention(data: DashboardSummaryDto): number {
     const unhealthy = Math.max(0, data.environments.total - data.environments.healthy);
     return (
@@ -203,9 +226,28 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       data.approvals.pending +
       data.deployments.failed +
       data.deployments.recoveryRequired +
-      data.deployments.verificationMismatch +
-      (data.setupIncomplete ? 1 : 0)
+      data.deployments.verificationMismatch
     );
+  }
+
+  /**
+   * One readiness verdict per screen. The header pill used a dashboard-local heuristic while the
+   * banner below it used the server's readiness report, so the two could disagree in the same
+   * glance. Prefer the server's report and keep the heuristic only as a fallback.
+   */
+  #readinessBadge(fallback: { label: string } | null) {
+    if (this._readiness) {
+      const label = this._readiness.isReady
+        ? "Ready"
+        : this._readiness.failCount > 0
+          ? "Action needed"
+          : "Review";
+      return html`<umbfy-em-status-badge status=${label} label=${label}></umbfy-em-status-badge>`;
+    }
+
+    return fallback
+      ? html`<umbfy-em-status-badge status=${fallback.label} label=${fallback.label}></umbfy-em-status-badge>`
+      : nothing;
   }
 
   override render() {
@@ -223,9 +265,7 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
           refreshed-at=${this._refreshedAt}
         >
           <div slot="actions">
-            ${readiness
-              ? html`<umbfy-em-status-badge status=${readiness.label} label=${readiness.label}></umbfy-em-status-badge>`
-              : nothing}
+            ${this.#readinessBadge(readiness)}
             <uui-button
               look="secondary"
               label=${this.localize.term("environmentManager_deploymentsRefresh")}
@@ -271,19 +311,43 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                     ? html`<p class="em-warn" role="status">${this._localEnsureError}</p>`
                     : nothing}
 
-                  ${data.setupIncomplete
+                  ${this._readiness && !this._readiness.isReady
                     ? html`
-                        <div class="alert">
-                          <span>${this.localize.term("environmentManager_overviewSetupHint")}</span>
+                        <div class="alert" data-testid="overview-readiness-alert">
+                          <span>${this._readiness.headline}</span>
                           <uui-button
                             look="secondary"
                             compact
-                            label="Open setup"
+                            label="Fix setup"
                             @click=${() => this.#openSetup()}
                           ></uui-button>
+                          <uui-button
+                            look="secondary"
+                            compact
+                            label=${this._showReadiness ? "Hide details" : "Show details"}
+                            @click=${() => (this._showReadiness = !this._showReadiness)}
+                          ></uui-button>
                         </div>
+                        ${this._showReadiness
+                          ? html`<umbfy-em-readiness-panel
+                              .report=${this._readiness}
+                              actionable-only
+                            ></umbfy-em-readiness-panel>`
+                          : nothing}
                       `
-                    : nothing}
+                    : data.setupIncomplete
+                      ? html`
+                          <div class="alert alert--quiet">
+                            <span>${this.localize.term("environmentManager_overviewSetupHint")}</span>
+                            <uui-button
+                              look="secondary"
+                              compact
+                              label=${this.localize.term("environmentManager_overviewOpenSetup")}
+                              @click=${() => this.#openSetup()}
+                            ></uui-button>
+                          </div>
+                        `
+                      : nothing}
 
                   <div class="metrics" data-testid="overview-metrics">
                     <umbfy-em-metric-card
@@ -297,14 +361,16 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                       icon="icon-truck"
                       label=${this.localize.term("environmentManager_overviewMetricActiveOps")}
                       value=${String(data.deployments.active)}
-                      meta=${`${data.deployments.active} in progress`}
+                      meta=${this.localize.term("environmentManager_overviewMetricActiveOpsMeta")}
                       href=${`${UMBFY_EM_SECTION_PATH}/view/activity`}
                     ></umbfy-em-metric-card>
                     <umbfy-em-metric-card
                       icon="icon-alert"
                       label=${this.localize.term("environmentManager_overviewMetricAttention")}
                       value=${String(this.#needsAttention(data))}
-                      meta=${data.approvals.pending ? `${data.approvals.pending} pending approvals` : "Issues & approvals"}
+                      meta=${data.approvals.pending
+                        ? `${data.approvals.pending} ${this.localize.term("environmentManager_overviewMetricPendingApprovals")}`
+                        : this.localize.term("environmentManager_overviewMetricAttentionMeta")}
                       href=${`${UMBFY_EM_SECTION_PATH}/view/activity`}
                       ?warn=${this.#needsAttention(data) > 0}
                     ></umbfy-em-metric-card>
@@ -431,7 +497,18 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                       ></uui-button>
                     </div>
                     ${data.recentActivity.length === 0
-                      ? html`<p class="em-muted">${this.localize.term("environmentManager_overviewActivityEmpty")}</p>`
+                      ? html`<umbfy-em-empty-state
+                          heading=${this.localize.term("environmentManager_overviewActivityEmpty")}
+                          detail="Snapshots, comparisons, promotions and verifications appear here as they run."
+                        >
+                          <div slot="actions">
+                            <uui-button
+                              look="secondary"
+                              href=${`${UMBFY_EM_SECTION_PATH}/view/sync-deploy`}
+                              label=${this.localize.term("environmentManager_navSyncDeploy")}
+                            ></uui-button>
+                          </div>
+                        </umbfy-em-empty-state>`
                       : html`
                           <ul class="activity">
                             ${repeat(
@@ -465,7 +542,7 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
 
       .alert {
         display: flex;
-        justify-content: space-between;
+        flex-wrap: wrap;
         align-items: center;
         gap: var(--uui-size-space-3);
         padding: var(--uui-size-space-3) var(--uui-size-space-4);
@@ -474,11 +551,28 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
         background: var(--uui-color-surface-alt, transparent);
       }
 
+      .alert span {
+        margin-right: auto;
+        font-weight: 600;
+      }
+
+      /* An unfinished setup guide is a suggestion, not a warning. In the warning colour, beside
+         a "Ready" badge, it read as a contradiction. */
+      .alert--quiet {
+        border-left-color: var(--uui-color-border-emphasis, var(--uui-color-border));
+      }
+
+      .alert--quiet span {
+        font-weight: 500;
+        color: var(--uui-color-text-alt);
+      }
+
+      /* auto-fit with a 340px cap left a single environment stranded beside a screen of
+         white. Let the cards share the row instead. */
       .env-grid {
         display: grid;
         gap: var(--uui-size-space-4);
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 340px));
-        justify-content: start;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
       }
 
       .env-card {

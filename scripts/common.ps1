@@ -10,6 +10,31 @@ function Test-IsSharedPackage {
     return $Name -eq 'Shared'
 }
 
+# Public dependency ranges every UMBFY extension package declares (keep in step with Directory.Build.targets).
+$UmbfySharedDependencyRange = '[1.1.0,2.0.0)'
+$UmbfyHubDependencyRange = '[1.0.0,2.0.0)'
+
+function Test-IsHubPackage {
+    param([Parameter(Mandatory)][string]$Name)
+    return $Name -eq 'Hub'
+}
+
+function Add-UmbfyDependenciesToFeed {
+    # Clean-install checks restore from a local feed: every extension needs Shared and Hub, so pack them when the
+    # artifacts are missing and copy the primary nupkgs into the feed.
+    param([Parameter(Mandatory)][string]$FeedDir)
+    $repo = Get-RepoRoot
+    foreach ($name in @('Shared', 'Hub')) {
+        $dir = Join-Path $repo "artifacts/packages/$name"
+        if (-not (Test-Path $dir) -or -not (Get-ChildItem $dir -Filter "UMBFY.Umbraco.$name*.nupkg" -ErrorAction SilentlyContinue)) {
+            Invoke-Native -FilePath 'pwsh' -ArgumentList @((Join-Path $repo 'scripts/Pack-Extension.ps1'), '-Name', $name) -WorkingDirectory $repo
+        }
+        Get-ChildItem $dir -Filter "UMBFY.Umbraco.$name*.nupkg" |
+            Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
+            ForEach-Object { Copy-Item $_.FullName $FeedDir }
+    }
+}
+
 function Get-ExtensionRoot {
     param([Parameter(Mandatory)][string]$Name)
     if (Test-IsSharedPackage $Name) {
@@ -47,6 +72,49 @@ function Get-ExtensionClient {
         throw "Client package.json was not found for '$Name'."
     }
     return $client
+}
+
+<#
+.SYNOPSIS
+    Finds a Python 3 interpreter on this machine.
+.DESCRIPTION
+    Pack-Extension.ps1 hard-coded 'python3', which does not exist on Windows: the launcher is 'py' and
+    the interpreter is usually 'python'. Packing therefore failed on the self-hosted Windows runner
+    with "The term 'python3' is not recognized". It went unnoticed because ci stopped at the test step
+    long before it ever reached packing.
+
+    Each candidate is run rather than merely located. On Windows, 'python' is often an App Execution
+    Alias that exists on PATH but only opens the Microsoft Store and exits non-zero, so Get-Command
+    finding it proves nothing.
+#>
+function Resolve-Python3 {
+    $candidates = @(
+        @{ File = 'python3'; Prefix = @() },
+        @{ File = 'python';  Prefix = @() },
+        @{ File = 'py';      Prefix = @('-3') }
+    )
+
+    foreach ($candidate in $candidates) {
+        if (-not (Get-Command $candidate.File -ErrorAction SilentlyContinue)) {
+            continue
+        }
+
+        try {
+            $version = & $candidate.File @($candidate.Prefix + '--version') 2>&1 | Out-String
+        }
+        catch {
+            continue
+        }
+
+        if ($LASTEXITCODE -eq 0 -and $version -match 'Python\s+3\.') {
+            return $candidate
+        }
+    }
+
+    throw ("Python 3 was not found. Tried: " +
+        (($candidates | ForEach-Object { ($_.File + ' ' + ($_.Prefix -join ' ')).Trim() }) -join ', ') +
+        ". Install Python 3 and make sure it is on PATH for the account running this script " +
+        "(on a self-hosted runner that is the runner service account, not your own).")
 }
 
 function Invoke-Native {

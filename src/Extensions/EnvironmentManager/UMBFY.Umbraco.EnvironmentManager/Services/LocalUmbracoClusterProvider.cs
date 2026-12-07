@@ -20,7 +20,7 @@ public sealed class LocalUmbracoClusterProvider : IEnvironmentClusterProvider
 {
     private readonly IClusterNodeStore _nodes;
     private readonly ILocalNodeIdentity _localNode;
-    private readonly IOptions<EnvironmentManagerOptions> _options;
+    private readonly IOptionsMonitor<EnvironmentManagerOptions> _options;
     private readonly IUmbracoVersion _umbracoVersion;
     private readonly IRuntimeState _runtimeState;
     private readonly IEnvironmentManagerModule _module;
@@ -31,7 +31,7 @@ public sealed class LocalUmbracoClusterProvider : IEnvironmentClusterProvider
     public LocalUmbracoClusterProvider(
         IClusterNodeStore nodes,
         ILocalNodeIdentity localNode,
-        IOptions<EnvironmentManagerOptions> options,
+        IOptionsMonitor<EnvironmentManagerOptions> options,
         IUmbracoVersion umbracoVersion,
         IRuntimeState runtimeState,
         IEnvironmentManagerModule module,
@@ -57,13 +57,21 @@ public sealed class LocalUmbracoClusterProvider : IEnvironmentClusterProvider
 
         IReadOnlyList<EnvironmentNode> stored = await _nodes.ListAsync(cancellationToken).ConfigureAwait(false);
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        var observed = stored.Select(n => ApplyStaleness(n, now)).ToList();
+
+        // A node that has not been heard from for an hour is gone, not restarting. Stale nodes used
+        // to stay in the count for ever, so a single site that had been restarted a few times —
+        // each start taking a new node identity from the hosting instance id — reported itself as a
+        // multi-node cluster with Partial confidence, and readiness then blocked every promotion.
+        var observed = stored
+            .Where(n => !ClusterNodeObservation.HasExpired(n, now))
+            .Select(n => ApplyStaleness(n, now))
+            .ToList();
         if (observed.All(n => n.NodeIdentity != self.NodeIdentity))
         {
             observed.Add(self);
         }
 
-        HostingProvider hosting = _options.Value.HostingProvider;
+        HostingProvider hosting = _options.CurrentValue.HostingProvider;
         TopologyConfidence confidence;
         ClusterMode mode;
         string detail;
@@ -71,7 +79,7 @@ public sealed class LocalUmbracoClusterProvider : IEnvironmentClusterProvider
         if (observed.Count == 0)
         {
             return ClusterTopologyResult.Unknown(
-                _options.Value.LocalIdentity,
+                _options.CurrentValue.LocalIdentity,
                 "No cluster nodes observed — TopologyUnknown.");
         }
 
@@ -95,7 +103,7 @@ public sealed class LocalUmbracoClusterProvider : IEnvironmentClusterProvider
             ?.NodeIdentity;
 
         return new ClusterTopologyResult(
-            _options.Value.LocalIdentity.Trim(),
+            _options.CurrentValue.LocalIdentity.Trim(),
             mode,
             confidence,
             hosting,
@@ -111,7 +119,7 @@ public sealed class LocalUmbracoClusterProvider : IEnvironmentClusterProvider
 
         DeploymentLock? activeLock = null;
         // Use empty Guid sentinel — callers pass logical target env; local cluster health uses local env id option.
-        Guid localEnvId = _options.Value.LiveValidation.LocalEnvironmentId;
+        Guid localEnvId = _options.CurrentValue.LiveValidation.LocalEnvironmentId;
         activeLock = await _deployments.GetLockAsync(localEnvId, cancellationToken).ConfigureAwait(false);
 
         ClusterConvergenceState convergence = EvaluateConvergence(topology);
@@ -156,7 +164,7 @@ public sealed class LocalUmbracoClusterProvider : IEnvironmentClusterProvider
             lastHeartbeatUtc: DateTimeOffset.UtcNow,
             healthStatus: status,
             cacheStatus: "Unknown",
-            hostingProvider: _options.Value.HostingProvider,
+            hostingProvider: _options.CurrentValue.HostingProvider,
             observationKind: NodeObservationKind.Confirmed);
     }
 

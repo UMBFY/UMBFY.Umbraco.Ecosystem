@@ -65,6 +65,7 @@ public sealed class InstallationLicenseQueryService : IInstallationLicenseQueryS
                     ManageSubscriptionUrl = string.IsNullOrEmpty(portalBase)
                         ? "/subscriptions"
                         : $"{portalBase}/subscriptions",
+                    Capabilities = AdminCatalogManagementService.DeserializeCapabilities(x.plan?.CapabilitiesJson),
                 };
             })
             .ToList();

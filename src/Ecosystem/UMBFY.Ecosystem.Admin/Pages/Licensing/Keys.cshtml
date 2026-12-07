@@ -1,0 +1,188 @@
+@page "/licensing/keys"
+@model UMBFY.Ecosystem.Admin.Pages.Licensing.KeysModel
+@inject AdminSession AdminSession
+@{
+    ViewData["Title"] = "Licence keys";
+    var data = Model.PageData;
+}
+
+<ui-alert tone="danger" message="@Model.ErrorMessage" />
+
+@if (Model.JustIssued is not null)
+{
+    <section class="panel" aria-labelledby="issued-heading">
+        <div class="panel-head">
+            <h2 id="issued-heading"><ui-icon name="circle-check" /> Key issued</h2>
+            <span class="mono subtle">@Model.JustIssued.LicenceId</span>
+        </div>
+        <p class="muted">Send this key to the customer. They paste it into the Starter Kit licence dashboard or set <code>Umbfy:StarterKit:Licence:Key</code>.</p>
+        <textarea id="issued-key" class="form-control mono" rows="5" readonly aria-label="Licence key">@Model.JustIssued.LicenceKey</textarea>
+        <div class="form-actions section-gap">
+            <button type="button" class="btn btn-secondary" data-copy-target="#issued-key"><ui-icon name="copy" /> <span data-copy-label aria-live="polite">Copy key</span></button>
+        </div>
+    </section>
+}
+
+@if (data is not null)
+{
+    <div class="dash-grid">
+        <div>
+            @if (AdminSession.CanMutateFinance)
+            {
+                <section class="panel" aria-labelledby="issue-heading">
+                    <div class="panel-head"><h2 id="issue-heading">Issue an offline key</h2></div>
+                    @if (!data.CanIssue)
+                    {
+                        @* Rendered even when it cannot be used: an operator looking for "where do I create a
+                           licence?" should find this panel and be told what is missing, not an empty page. *@
+                        <p class="muted">Not available until licence signing is configured (see Signing).</p>
+                    }
+                    else if (data.Plans.Count == 0)
+                    {
+                        <ui-alert tone="warning">
+                            <p>
+                                No plan can back an offline key yet. A plan is offered here only when it is
+                                <strong>Active</strong> and its product's package id ships a capability catalogue.
+                            </p>
+                            @if (data.CatalogPackageIds.Count > 0)
+                            {
+                                <p>
+                                    Package ids with a catalogue:
+                                    @foreach (var packageId in data.CatalogPackageIds)
+                                    {
+                                        <code>@packageId</code>
+                                    }
+                                    . Set one of these as the product's package id, then activate the product and a plan.
+                                </p>
+                            }
+                            else
+                            {
+                                <p>No package ships a capability catalogue in this build.</p>
+                            }
+                        </ui-alert>
+                    }
+                    else
+                    {
+                        <form method="post" asp-page-handler="Issue" class="form-stack">
+                            @Html.AntiForgeryToken()
+                            <div class="form-field">
+                                <label for="PlanId">Plan</label>
+                                <select id="PlanId" name="PlanId" class="form-select" required>
+                                    @foreach (var plan in data.Plans)
+                                    {
+                                        <option value="@plan.PlanId" selected="@(plan.PlanId == Model.PlanId)">@plan.ProductName — @plan.PlanName (@plan.FeatureSummary)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="form-grid cols-2">
+                                <div class="form-field"><label for="CustomerName">Customer</label><input id="CustomerName" name="CustomerName" class="form-control" value="@Model.CustomerName" maxlength="200" /></div>
+                                <div class="form-field"><label for="ExpiresOn">Expires (UTC)</label><input id="ExpiresOn" name="ExpiresOn" type="date" class="form-control" value="@Model.ExpiresOn.ToString("yyyy-MM-dd")" required /></div>
+                                <div class="form-field">
+                                    <label for="Domains">Production domains</label>
+                                    <textarea id="Domains" name="Domains" class="form-control mono" rows="3" required>@Model.Domains</textarea>
+                                    <p class="form-hint">One per line.</p>
+                                </div>
+                                <div class="form-field">
+                                    <label for="NonProductionHosts">Staging hosts (optional)</label>
+                                    <textarea id="NonProductionHosts" name="NonProductionHosts" class="form-control mono" rows="3">@Model.NonProductionHosts</textarea>
+                                    <p class="form-hint">One per line.</p>
+                                </div>
+                            </div>
+                            <div class="form-actions"><button type="submit" class="btn btn-primary"><ui-icon name="key" /> Issue key</button></div>
+                        </form>
+                    }
+                </section>
+            }
+
+            <section class="panel panel-flush" aria-labelledby="issued-list-heading">
+                <div class="panel-head"><h2 id="issued-list-heading">Issued keys <span class="subtle">@data.Issued.Count</span></h2></div>
+                @if (data.Issued.Count == 0)
+                {
+                    <ui-empty icon="key" title="No keys issued yet" level="3" compact="true" />
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Licence</th>
+                                    <th scope="col">Customer</th>
+                                    <th scope="col">Domains</th>
+                                    <th scope="col" class="num">Features</th>
+                                    <th scope="col">Issued</th>
+                                    <th scope="col">Expires</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var row in data.Issued)
+                            {
+                                <tr>
+                                    <td>
+                                        <span class="item-title">@row.ProductName — @row.PlanName</span>
+                                        <span class="cell-sub mono">@row.LicenceId · key @row.KeyId</span>
+                                    </td>
+                                    <td>@(row.CustomerName ?? "—")</td>
+                                    <td>
+                                        <ul class="chip-list">
+                                            @foreach (var domain in row.Domains)
+                                            {
+                                                <li class="chip">@domain</li>
+                                            }
+                                        </ul>
+                                        @if (row.NonProductionHosts.Count > 0)
+                                        {
+                                            <span class="cell-sub">+ @string.Join(", ", row.NonProductionHosts)</span>
+                                        }
+                                    </td>
+                                    <td class="num">@row.FeatureCount</td>
+                                    <td class="nowrap">@row.IssuedUtc.ToString("d MMM yyyy")<span class="cell-sub">@(row.IssuedByEmail ?? "—")</span></td>
+                                    <td class="nowrap">@row.ExpiresUtc.ToString("d MMM yyyy")</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
+
+        <aside>
+            <section class="panel" aria-labelledby="signing-heading">
+                <div class="panel-head">
+                    <h2 id="signing-heading">Signing</h2>
+                    @if (data.CanIssue)
+                    {
+                        <ui-status value="Ready" tone="ok" />
+                    }
+                    else
+                    {
+                        <ui-status value="Not configured" tone="warn" />
+                    }
+                </div>
+                @if (data.CanIssue)
+                {
+                    <dl class="kv-list">
+                        <dt>Key id</dt><dd class="mono">@data.KeyId</dd>
+                        <dt>Private key</dt><dd>@data.SignerDescription</dd>
+                    </dl>
+                }
+                else
+                {
+                    <p>@data.Problem</p>
+                    <p class="muted">
+                        Set <code>Ecosystem:LicenceSigning:KeyId</code> and
+                        <code>Ecosystem:LicenceSigning:KeyVaultKeyId</code> on the API, then restart it.
+                        Production accepts a Key Vault key only; a private key in configuration is refused
+                        outside Development. See <code>docs/packages/StarterKit/LICENSING.md</code>.
+                    </p>
+                }
+                <p class="muted section-gap">
+                    A signing key is only needed for <strong>offline</strong> keys. A site that can reach this API is
+                    licensed by <a asp-page="./Grant">granting its organization a plan</a> and assigning it to the installation,
+                    which needs no signing key. See <code>docs/ecosystem/LICENSING-AN-INSTALLATION.md</code>.
+                </p>
+            </section>
+        </aside>
+    </div>
+}
