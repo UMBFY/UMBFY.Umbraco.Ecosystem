@@ -18,6 +18,7 @@ import {
   validatePagePlanEdit,
   type PagePlanCapabilities,
   type PagePlanDocument,
+  type PagePlanEstimateRequest,
   type PagePlanIntentKind,
   type PagePlanSection,
   type PagePlanView,
@@ -113,6 +114,9 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   @state()
   private _estimateConfirmed = false;
 
+  private _pendingRequest?: PagePlanEstimateRequest;
+  #confirmationEpoch = 0;
+
   #studio?: ContentStudioStudioContext;
   #gate = new DestinationRequestGate();
   #lastScopeKey = "";
@@ -144,7 +148,9 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
 
   #invalidatePendingConfirmation() {
     this._pendingEstimate = undefined;
+    this._pendingRequest = undefined;
     this._estimateConfirmed = false;
+    this.#confirmationEpoch++;
   }
 
   override disconnectedCallback() {
@@ -248,7 +254,9 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       await this.#refreshScoped(req.signal);
       if (!req.isCurrent()) return;
       const connection = this._connections.find((c) => c.id === this._connectionId);
-      const estimateBody = {
+      const estimateBody: PagePlanEstimateRequest = {
+        pageName: this._pageName.trim() || undefined,
+        schemaFingerprint: this._scoped?.schemaFingerprint,
         siteRootKey: snap.selectedSiteRootKey,
         culture: snap.selectedCulture || undefined,
         intentKind: this._intent,
@@ -265,12 +273,22 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
         targetAudience: this._audience.trim() || undefined,
       };
 
-      // After explicit user confirmation, submit THAT estimate — do not silently re-estimate.
+      // A confirmed estimate must apply to the exact immutable request snapshot.
+      const epoch = this.#confirmationEpoch;
       let estimate = options?.useConfirmedEstimate ? this._pendingEstimate : undefined;
+      let submittedRequest: PagePlanEstimateRequest = Object.freeze({ ...estimateBody });
+      if (options?.useConfirmedEstimate) {
+        if (!estimate || !this._pendingRequest || JSON.stringify(this._pendingRequest) !== JSON.stringify(estimateBody)) {
+          this.#invalidatePendingConfirmation();
+          throw new Error("Page plan inputs changed. Request and confirm a fresh estimate.");
+        }
+        submittedRequest = this._pendingRequest;
+      }
       if (!estimate) {
-        estimate = await estimatePagePlan(estimateBody, () => this.#authConfig(), req.signal);
-        if (!req.isCurrent()) return;
+        estimate = await estimatePagePlan(submittedRequest, () => this.#authConfig(), req.signal);
+        if (!req.isCurrent() || epoch !== this.#confirmationEpoch) return;
         this._pendingEstimate = estimate;
+        this._pendingRequest = submittedRequest;
         this._estimateConfirmed = false;
         if (estimate.requiresConfirmation) {
           this._busy = false;
@@ -281,14 +299,11 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
         return;
       }
 
+      if (epoch !== this.#confirmationEpoch) return;
       const job = await startPagePlan(
         {
-          ...estimateBody,
-          pageName: this._pageName.trim() || undefined,
-          providerId: connection?.providerId,
-          modelId: connection?.modelId,
+          ...submittedRequest,
           idempotencyKey: createJobIdempotencyKey(),
-          schemaFingerprint: this._scoped?.schemaFingerprint,
           confirmationBound: estimate.requiresConfirmation ? estimate.confirmationBound : undefined,
         },
         () => this.#authConfig(),
@@ -659,6 +674,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
                     <uui-button
                       look="primary"
                       data-testid="cs-page-composer-confirm-estimate"
+                      ?disabled=${this._busy}
                       @click=${() => {
                         this._estimateConfirmed = true;
                         void this.#generate({ useConfirmedEstimate: true });

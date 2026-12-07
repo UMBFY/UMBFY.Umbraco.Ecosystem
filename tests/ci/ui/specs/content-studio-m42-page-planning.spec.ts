@@ -5,6 +5,9 @@ import {
   assertLoadedPackageVersion,
   ensureTransmissionConsent,
   ensureWebsiteSelected,
+  managementGet,
+  readDocumentJson,
+  readPublishedDocumentJson,
   STUDIO_SECTION_PATH,
 } from "../helpers/content-studio-journey";
 import { login } from "../helpers/backoffice";
@@ -196,7 +199,9 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     // Capture content state before the workflow (authority = selected parent label is non-GUID name).
     const beforeState = parentLabel;
 
-    // 3. Brief / objective / audience.
+    // 3. Name / brief / objective / audience.
+    const pageName = "Named services page";
+    await fillUuiField(page, "cs-page-composer-page-name", pageName);
     await fillUuiField(
       page,
       "cs-page-composer-brief",
@@ -210,9 +215,22 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     await expect(biCheckbox).toBeVisible();
     await biCheckbox.click({ force: true });
 
-    // 5. Generate — estimate confirmation is mandatory.
+    // 5. Generate — the BI estimate must require confirmation. Capture its real target
+    // and verify draft/published state using the Management API before provider execution.
+    const estimateRequest = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/page-plans/estimate"));
     await page.locator('[data-testid="cs-page-composer-generate"]').first().click({ force: true });
-    await confirmEstimateIfRequired(page);
+    const estimatePayload = (await estimateRequest).postDataJSON() as { pageName: string; parentDocumentKey: string; includeBusinessContext: boolean };
+    expect(estimatePayload.pageName).toBe(pageName);
+    expect(estimatePayload.includeBusinessContext).toBe(true);
+    expect(estimatePayload.parentDocumentKey).toMatch(/^[0-9a-f-]{36}$/i);
+    const parentKey = estimatePayload.parentDocumentKey;
+    await expect(page.locator('[data-testid="cs-page-composer-estimate"]')).toBeVisible({ timeout: 60_000 });
+    const draftBefore = await readDocumentJson(page, parentKey);
+    const publishedBefore = await readPublishedDocumentJson(page, parentKey);
+    expect(publishedBefore, "A published parent fixture is mandatory").not.toBeNull();
+    const proposalResponse = page.waitForResponse((r) => r.request().method() === "GET" && /\/page-plans\/[0-9a-f-]{36}$/i.test(r.url()) && r.status() === 200);
+    await page.locator('[data-testid="cs-page-composer-confirm-estimate"]').first().click();
+    const proposalUrl = new URL((await proposalResponse).url()).pathname;
 
     // 6. Job reaches successful terminal state with a plan.
     await expect(page.locator('[data-testid="cs-page-composer-plan"]').first()).toBeVisible({
@@ -230,13 +248,24 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     await expect(lifecycle).toContainText(/ready-for-review|requires-input/i);
     await expect(page.locator('[data-testid="cs-page-composer-no-write"]')).toBeVisible();
 
-    // 7. Section reorder (edit) — revision must increment on success.
-    const firstSection = sections.first();
-    const moveDown = firstSection.locator('[data-testid="cs-page-composer-section-down"]').first();
-    if ((await sections.count()) > 1 && (await moveDown.isVisible().catch(() => false))) {
-      await moveDown.click();
-      await page.waitForTimeout(1_000);
-    }
+    // 7. Read the persisted plan, then verify an actual edit and revision increment.
+    type StoredPlan = { proposalRevision: number; plan: { pageName: string; lifecycleState: string; sections: Array<{ clientTempId: string; sortOrder: number }> } };
+    const readPlan = async (): Promise<StoredPlan> => {
+      const response = await managementGet(page, proposalUrl);
+      expect(response.status, response.text).toBe(200);
+      return response.json as StoredPlan;
+    };
+    const original = await readPlan();
+    expect(original.plan.pageName).toBe(pageName);
+    expect(original.plan.sections.length).toBeGreaterThan(1);
+    const order = (p: StoredPlan) => [...p.plan.sections].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => s.clientTempId);
+    const expectedOrder = order(original);
+    [expectedOrder[0], expectedOrder[1]] = [expectedOrder[1]!, expectedOrder[0]!];
+    const moveDown = sections.first().locator('[data-testid="cs-page-composer-section-down"]').first();
+    await expect(moveDown).toBeEnabled();
+    await moveDown.click();
+    await expect.poll(async () => (await readPlan()).proposalRevision).toBe(original.proposalRevision + 1);
+    expect(order(await readPlan())).toEqual(expectedOrder);
 
     // 8. Approve and confirm via reload of the plan surface.
     const approveBtn = page.locator('[data-testid="cs-page-composer-approve"]').first();
@@ -245,9 +274,13 @@ test.describe("Content Studio M4.2 Page Planning", () => {
     await expect(lifecycle).toContainText(/approved/i, { timeout: 30_000 });
     await shot(page, "m42-plan-approved");
 
-    // 9. No content mutation signals.
-    await expect(page.locator('[data-testid="cs-page-composer"]')).not.toContainText(/published/i);
-    await expect(page.locator('[data-testid="cs-page-composer"]')).not.toContainText(/content saved/i);
+    // 9. Independently reload approval and compare actual parent draft and published state.
+    const approved = await readPlan();
+    expect(approved.plan.lifecycleState).toBe("approved");
+    expect(approved.proposalRevision).toBe(original.proposalRevision + 2);
+    expect(order(approved)).toEqual(expectedOrder);
+    expect(await readDocumentJson(page, parentKey)).toEqual(draftBefore);
+    expect(await readPublishedDocumentJson(page, parentKey)).toEqual(publishedBefore);
     expect(await documentLabel.textContent()).toContain(beforeState);
 
     await shot(page, "m42-full-cycle-complete");

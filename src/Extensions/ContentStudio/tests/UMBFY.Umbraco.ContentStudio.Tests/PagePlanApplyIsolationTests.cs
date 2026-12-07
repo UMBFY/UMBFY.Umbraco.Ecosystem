@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.DataProtection;
+using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Xunit;
@@ -129,62 +131,69 @@ public sealed class PagePlanApplyIsolationTests
     }
 
     [Fact]
-    public void BindConfirmation_RejectsChangedInputs_WhenSchemaPopulated()
+    public void Confirmation_RejectsChangedNameCataloguePrincipalAndContext()
     {
-        DateTime issued = new(2026, 12, 7, 8, 0, 0, DateTimeKind.Utc);
-        DateTime expires = issued.AddMinutes(15);
+        IDataProtector protector = new EphemeralDataProtectionProvider().CreateProtector(PagePlanConfirmation.Purpose);
+        DateTime issued = DateTime.UtcNow;
         Guid principal = Guid.NewGuid();
-
-        var r1 = MakeRequest();
-        r1.SchemaFingerprint = "fp-a";
-        r1.Culture = "en-US";
-        r1.ProviderId = "openai";
-        r1.ModelId = "gpt-4o";
-
-        var r2 = MakeRequest();
-        r2.SchemaFingerprint = "fp-a";
-        r2.Culture = "en-US";
-        r2.ProviderId = "openai";
-        r2.ModelId = "gpt-4o";
-        r2.Brief = "Changed brief text";
-
-        string b1 = PagePlanningService.BindConfirmationForTest(principal, r1, 1200, "cat-fp", issued, expires);
-        string b2 = PagePlanningService.BindConfirmationForTest(principal, r2, 1200, "cat-fp", issued, expires);
-        Assert.NotEqual(b1, b2);
+        var request = MakeRequest();
+        request.PageName = "Named services page";
+        request.IncludeBusinessContext = true;
+        var connection = new AiConnectionDto { ProviderId = "openai", ModelId = "model", Revision = 1 };
+        var context = new ContextIntelligenceJobContext { ProfileRevision = 1, IncludeBusinessContext = true };
+        string binding = PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", connection, context);
+        string token = PagePlanConfirmation.Issue(protector, binding, issued, issued.AddMinutes(15));
+        Assert.True(PagePlanConfirmation.TryValidate(protector, token, binding, issued.AddMinutes(1), out _));
+        Assert.False(PagePlanConfirmation.TryValidate(protector, token,
+            PagePlanConfirmation.Binding(Guid.NewGuid(), request, 2500, "cat-a", connection, context), issued, out _));
+        Assert.False(PagePlanConfirmation.TryValidate(protector, token,
+            PagePlanConfirmation.Binding(principal, request, 2500, "cat-b", connection, context), issued, out _));
+        request.PageName = "Changed name";
+        Assert.False(PagePlanConfirmation.TryValidate(protector, token,
+            PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", connection, context), issued, out _));
+        request.PageName = "Named services page";
+        context.ProfileRevision++;
+        Assert.False(PagePlanConfirmation.TryValidate(protector, token,
+            PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", connection, context), issued, out _));
+        context.ProfileRevision--;
+        connection.Revision++;
+        Assert.False(PagePlanConfirmation.TryValidate(protector, token,
+            PagePlanConfirmation.Binding(principal, request, 2500, "cat-a", connection, context), issued, out _));
     }
 
     [Fact]
-    public void BindConfirmation_UsesCatalogueFingerprint_NotSchemaSubstitute()
+    public void Confirmation_RejectsExpiredTamperedLegacyAndWrongKeyTokens()
     {
-        DateTime issued = new(2026, 12, 7, 8, 0, 0, DateTimeKind.Utc);
-        DateTime expires = issued.AddMinutes(15);
-        Guid principal = Guid.NewGuid();
-        var request = MakeRequest();
-        request.SchemaFingerprint = "schema-fp";
-
-        string withCatA = PagePlanningService.BindConfirmationForTest(principal, request, 2500, "catalogue-a", issued, expires);
-        string withCatB = PagePlanningService.BindConfirmationForTest(principal, request, 2500, "catalogue-b", issued, expires);
-        Assert.NotEqual(withCatA, withCatB);
-
-        Assert.True(PagePlanningService.TryValidateConfirmationForTest(
-            withCatA, principal, request, 2500, "catalogue-a", out _, issued.AddMinutes(1)));
-        Assert.False(PagePlanningService.TryValidateConfirmationForTest(
-            withCatA, principal, request, 2500, "catalogue-b", out string? failure, issued.AddMinutes(1)));
-        Assert.Contains("does not match", failure, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void BindConfirmation_RejectsExpiredToken()
-    {
-        DateTime issued = new(2026, 12, 7, 8, 0, 0, DateTimeKind.Utc);
-        DateTime expires = issued.AddMinutes(15);
-        Guid principal = Guid.NewGuid();
-        var request = MakeRequest();
-        string bound = PagePlanningService.BindConfirmationForTest(principal, request, 2500, "cat-fp", issued, expires);
-
-        Assert.False(PagePlanningService.TryValidateConfirmationForTest(
-            bound, principal, request, 2500, "cat-fp", out string? failure, expires.AddSeconds(1)));
+        IDataProtector protector = new EphemeralDataProtectionProvider().CreateProtector(PagePlanConfirmation.Purpose);
+        DateTime issued = DateTime.UtcNow;
+        string token = PagePlanConfirmation.Issue(protector, "binding", issued, issued.AddMinutes(15));
+        Assert.False(PagePlanConfirmation.TryValidate(protector, token, "binding", issued.AddMinutes(16), out string? failure));
         Assert.Contains("expired", failure, StringComparison.OrdinalIgnoreCase);
+        char replacement = token[10] == 'A' ? 'B' : 'A';
+        string tampered = token[..10] + replacement + token[11..];
+        Assert.False(PagePlanConfirmation.TryValidate(protector, tampered, "binding", issued, out _));
+        Assert.False(PagePlanConfirmation.TryValidate(protector, "1.2.unsigned", "binding", issued, out _));
+        IDataProtector different = new EphemeralDataProtectionProvider().CreateProtector(PagePlanConfirmation.Purpose);
+        Assert.False(PagePlanConfirmation.TryValidate(different, token, "binding", issued, out _));
+    }
+
+    [Fact]
+    public void Confirmation_SurvivesProviderRecreationWithPersistentKeyRing()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "umbfy-page-plan-confirmation-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        try
+        {
+            IDataProtector first = DataProtectionProvider.Create(new DirectoryInfo(path)).CreateProtector(PagePlanConfirmation.Purpose);
+            DateTime issued = DateTime.UtcNow;
+            string token = PagePlanConfirmation.Issue(first, "binding", issued, issued.AddMinutes(15));
+            IDataProtector second = DataProtectionProvider.Create(new DirectoryInfo(path)).CreateProtector(PagePlanConfirmation.Purpose);
+            Assert.True(PagePlanConfirmation.TryValidate(second, token, "binding", issued.AddMinutes(1), out _));
+        }
+        finally
+        {
+            Directory.Delete(path, recursive: true);
+        }
     }
 
     [Fact]

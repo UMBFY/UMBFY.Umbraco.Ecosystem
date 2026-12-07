@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.DataProtection;
+using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
@@ -33,6 +35,8 @@ public sealed class PagePlanningService : IPagePlanningService
     private readonly IKnowledgeExtractionStore _knowledge;
     private readonly IGenerationContentReader _contentReader;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
+    private readonly IAiKeyRingHealthService _keyRing;
+    private readonly IDataProtector _confirmationProtector;
 
     public PagePlanningService(
         IComponentIntelligenceService components,
@@ -47,7 +51,9 @@ public sealed class PagePlanningService : IPagePlanningService
         IBusinessProfileStore profiles,
         IKnowledgeExtractionStore knowledge,
         IGenerationContentReader contentReader,
-        IOptionsMonitor<ContentStudioAiJobsOptions> options)
+        IOptionsMonitor<ContentStudioAiJobsOptions> options,
+        IAiKeyRingHealthService keyRing,
+        IDataProtectionProvider dataProtection)
     {
         _components = components ?? throw new ArgumentNullException(nameof(components));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
@@ -62,6 +68,9 @@ public sealed class PagePlanningService : IPagePlanningService
         _knowledge = knowledge ?? throw new ArgumentNullException(nameof(knowledge));
         _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _keyRing = keyRing ?? throw new ArgumentNullException(nameof(keyRing));
+        ArgumentNullException.ThrowIfNull(dataProtection);
+        _confirmationProtector = dataProtection.CreateProtector(PagePlanConfirmation.Purpose);
     }
 
     public PagePlanCapabilitiesView GetCapabilities() =>
@@ -82,13 +91,20 @@ public sealed class PagePlanningService : IPagePlanningService
         EnsureJobsEnabled();
 
         PagePlanSubmitRequest submit = ToSubmit(request);
-        (ScopedComponentIntelligenceCatalogue scoped, _) =
+        (ScopedComponentIntelligenceCatalogue scoped, AiConnectionDto connection) =
             await PrepareAuthorizedRequestAsync(submit, user, cancellationToken).ConfigureAwait(false);
         (_, string catalogueFingerprint) = PagePlanPlanningCatalogue.Build(scoped, submit);
+        ContextIntelligenceJobContext? business = submit.IncludeBusinessContext
+            ? await FreezeBusinessContextAsync(submit, scoped, user, cancellationToken).ConfigureAwait(false)
+            : null;
         int estimated = EstimateUsage(submit, scoped);
+        await EnsureConfirmationKeyRingAsync(cancellationToken).ConfigureAwait(false);
         DateTime issuedUtc = DateTime.UtcNow;
         DateTime expiresUtc = issuedUtc.AddMinutes(15);
-        string bound = IssueConfirmation(user.Key, submit, estimated, catalogueFingerprint, issuedUtc, expiresUtc);
+        string bound = PagePlanConfirmation.Issue(
+            _confirmationProtector,
+            PagePlanConfirmation.Binding(user.Key, submit, estimated, catalogueFingerprint, connection, business),
+            issuedUtc, expiresUtc);
         return new GenerationJobEstimate
         {
             EstimatedUsage = estimated,
@@ -151,12 +167,12 @@ public sealed class PagePlanningService : IPagePlanningService
         int estimated = EstimateUsage(request, scoped);
         if (estimated >= 2_000)
         {
-            if (!TryValidateConfirmation(
+            await EnsureConfirmationKeyRingAsync(cancellationToken).ConfigureAwait(false);
+            if (!PagePlanConfirmation.TryValidate(
+                    _confirmationProtector,
                     request.ConfirmationBound,
-                    user.Key,
-                    request,
-                    estimated,
-                    catalogueFingerprint,
+                    PagePlanConfirmation.Binding(user.Key, request, estimated, catalogueFingerprint, connection, business),
+                    DateTime.UtcNow,
                     out string? confirmationFailure))
             {
                 throw new PagePlanningValidationException(
@@ -187,6 +203,8 @@ public sealed class PagePlanningService : IPagePlanningService
             ? request.ExistingDocumentKey!.Value
             : request.ParentDocumentKey!.Value;
 
+        // Confirmation is a short-lived authorization artifact, not durable job data.
+        request.ConfirmationBound = null;
         var envelope = new PagePlanJobContext
         {
             Request = request,
@@ -564,6 +582,11 @@ public sealed class PagePlanningService : IPagePlanningService
         IUser user,
         CancellationToken cancellationToken)
     {
+        request.IntentKind = NormalizeIntent(request.IntentKind);
+        if (request.IntentKind == PagePlanIntentKinds.ImproveExisting && !PagePlanImproveExistingPolicy.Enabled)
+            throw new PagePlanningValidationException(PagePlanImproveExistingPolicy.Message);
+        if (request.ReferenceDocumentKey is not null || request.ExistingDocumentKey is not null)
+            throw new PagePlanningValidationException("Reference and existing page planning are not supported in M4.2.");
         await AuthorizePlanningAsync(request, user, cancellationToken).ConfigureAwait(false);
 
         ScopedComponentIntelligenceCatalogue scoped = await LoadScopedAsync(request, user, cancellationToken)
@@ -583,12 +606,15 @@ public sealed class PagePlanningService : IPagePlanningService
 
         request.SchemaFingerprint = scoped.SchemaFingerprint;
         request.Culture = string.IsNullOrWhiteSpace(request.Culture) ? scoped.Culture : request.Culture.Trim();
-        request.ProviderId = string.IsNullOrWhiteSpace(request.ProviderId)
-            ? connection.ProviderId
-            : request.ProviderId.Trim();
-        request.ModelId = string.IsNullOrWhiteSpace(request.ModelId)
-            ? connection.ModelId
-            : request.ModelId.Trim();
+        if (!connection.Enabled
+            || (connection.SiteScopeKey != Guid.Empty && connection.SiteScopeKey != request.SiteRootKey)
+            || (connection.OwnerUserKey != Guid.Empty && connection.OwnerUserKey != user.Key))
+        {
+            throw new PagePlanningForbiddenException("The selected AI connection is not available for this scope.");
+        }
+        // Server-owned identity: client hints cannot override the selected connection.
+        request.ProviderId = connection.ProviderId;
+        request.ModelId = connection.ModelId;
 
         return (scoped, connection);
     }
@@ -891,8 +917,11 @@ public sealed class PagePlanningService : IPagePlanningService
             SiteRootKey = request.SiteRootKey,
             Culture = request.Culture,
             IntentKind = request.IntentKind,
+            PageName = request.PageName,
             ParentDocumentKey = request.ParentDocumentKey,
             ExistingDocumentKey = request.ExistingDocumentKey,
+            ReferenceDocumentKey = request.ReferenceDocumentKey,
+            SchemaFingerprint = request.SchemaFingerprint,
             TargetDocumentTypeKey = request.TargetDocumentTypeKey,
             TargetPropertyTypeKey = request.TargetPropertyTypeKey,
             ProviderConnectionId = request.ProviderConnectionId,
@@ -925,156 +954,20 @@ public sealed class PagePlanningService : IPagePlanningService
         return Math.Clamp(baseUsage, 256, 100_000);
     }
 
-    internal static string BindConfirmationForTest(
-        Guid principalKey,
-        PagePlanSubmitRequest request,
-        int estimatedTokens,
-        string catalogueFingerprint,
-        DateTime? issuedUtc = null,
-        DateTime? expiresUtc = null)
+    private async Task EnsureConfirmationKeyRingAsync(CancellationToken cancellationToken)
     {
-        DateTime issued = issuedUtc ?? DateTime.UtcNow;
-        DateTime expires = expiresUtc ?? issued.AddMinutes(15);
-        return IssueConfirmation(principalKey, request, estimatedTokens, catalogueFingerprint, issued, expires);
+        try
+        {
+            await _keyRing.EnsureCredentialOperationsAllowedAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (AiKeyRingUnavailableException)
+        {
+            throw new PagePlanningValidationException("The durable Data Protection key ring is unavailable. Configure or repair it before planning pages.");
+        }
     }
-
-    internal static bool TryValidateConfirmationForTest(
-        string? confirmationBound,
-        Guid principalKey,
-        PagePlanSubmitRequest request,
-        int estimatedTokens,
-        string catalogueFingerprint,
-        out string? failure,
-        DateTime? nowUtc = null) =>
-        TryValidateConfirmation(
-            confirmationBound,
-            principalKey,
-            request,
-            estimatedTokens,
-            catalogueFingerprint,
-            out failure,
-            nowUtc);
 
     internal static string DeriveIdempotencyKeyForTest(Guid userKey, PagePlanSubmitRequest request) =>
         DeriveIdempotencyKey(userKey, request);
-
-    /// <summary>
-    /// Issued confirmation contract: <c>{issuedTicks:x}.{expiresTicks:x}.{hash}</c>.
-    /// Hash binds principal, authorized request identity, real catalogue fingerprint, estimate, issued/expiry.
-    /// </summary>
-    private static string IssueConfirmation(
-        Guid principalKey,
-        PagePlanSubmitRequest request,
-        int estimatedTokens,
-        string catalogueFingerprint,
-        DateTime issuedUtc,
-        DateTime expiresUtc)
-    {
-        string hash = ComputeConfirmationHash(
-            principalKey,
-            request,
-            estimatedTokens,
-            catalogueFingerprint,
-            issuedUtc.Ticks,
-            expiresUtc.Ticks);
-        return $"{issuedUtc.Ticks:x}.{expiresUtc.Ticks:x}.{hash}";
-    }
-
-    private static bool TryValidateConfirmation(
-        string? confirmationBound,
-        Guid principalKey,
-        PagePlanSubmitRequest request,
-        int estimatedTokens,
-        string catalogueFingerprint,
-        out string? failure,
-        DateTime? nowUtc = null)
-    {
-        failure = null;
-        if (string.IsNullOrWhiteSpace(confirmationBound))
-        {
-            failure = "A confirmation bound to this estimate is required before enqueueing large page-plan jobs.";
-            return false;
-        }
-
-        string[] parts = confirmationBound.Trim().Split('.', 3, StringSplitOptions.None);
-        if (parts.Length != 3
-            || !long.TryParse(parts[0], System.Globalization.NumberStyles.HexNumber, null, out long issuedTicks)
-            || !long.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out long expiresTicks)
-            || string.IsNullOrWhiteSpace(parts[2]))
-        {
-            failure = "Confirmation token is malformed or incomplete.";
-            return false;
-        }
-
-        DateTime now = nowUtc ?? DateTime.UtcNow;
-        if (now.Ticks > expiresTicks)
-        {
-            failure = "Confirmation has expired. Request a fresh estimate and confirm again.";
-            return false;
-        }
-
-        if (expiresTicks < issuedTicks || issuedTicks > now.Ticks + TimeSpan.TicksPerMinute)
-        {
-            failure = "Confirmation token timestamps are invalid.";
-            return false;
-        }
-
-        string expected = ComputeConfirmationHash(
-            principalKey,
-            request,
-            estimatedTokens,
-            catalogueFingerprint,
-            issuedTicks,
-            expiresTicks);
-        if (!string.Equals(parts[2], expected, StringComparison.Ordinal))
-        {
-            failure = "Confirmation does not match the authorized page-plan request. Confirm the current estimate.";
-            return false;
-        }
-
-        return true;
-    }
-
-    private static string ComputeConfirmationHash(
-        Guid principalKey,
-        PagePlanSubmitRequest request,
-        int estimatedTokens,
-        string catalogueFingerprint,
-        long issuedTicks,
-        long expiresTicks)
-    {
-        string preferred = string.Join(
-            ',',
-            (request.PreferredComponentKeys ?? [])
-                .Where(k => k != Guid.Empty)
-                .OrderBy(k => k)
-                .Select(k => k.ToString("N")));
-        string material = string.Join(
-            '|',
-            principalKey.ToString("N"),
-            request.SiteRootKey.ToString("N"),
-            (request.ExistingDocumentKey ?? request.ParentDocumentKey ?? Guid.Empty).ToString("N"),
-            NormalizeCulture(request.Culture),
-            estimatedTokens.ToString(),
-            request.ProviderConnectionId.ToString("N"),
-            request.ProviderId?.Trim() ?? string.Empty,
-            request.ModelId?.Trim() ?? string.Empty,
-            request.SchemaFingerprint ?? string.Empty,
-            catalogueFingerprint ?? string.Empty,
-            request.TargetDocumentTypeKey.ToString("N"),
-            request.IncludeBusinessContext.ToString(),
-            NormalizeIntent(request.IntentKind),
-            (request.TargetPropertyTypeKey ?? Guid.Empty).ToString("N"),
-            request.Brief?.Trim() ?? string.Empty,
-            request.PageObjective?.Trim() ?? string.Empty,
-            request.TargetAudience?.Trim() ?? string.Empty,
-            request.PageName?.Trim() ?? string.Empty,
-            preferred,
-            issuedTicks.ToString(),
-            expiresTicks.ToString());
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
-        return Convert.ToHexString(hash).ToLowerInvariant();
-    }
 
     private static string DeriveIdempotencyKey(Guid userKey, PagePlanSubmitRequest request)
     {

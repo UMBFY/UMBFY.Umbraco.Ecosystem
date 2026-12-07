@@ -133,6 +133,9 @@ public sealed class PagePlanEditRequest
 
 public sealed class PagePlanEstimateRequest
 {
+    public string? PageName { get; set; }
+    public Guid? ReferenceDocumentKey { get; set; }
+    public string? SchemaFingerprint { get; set; }
     public Guid SiteRootKey { get; set; }
     public string? Culture { get; set; }
     public string IntentKind { get; set; } = PagePlanIntentKinds.NewPage;

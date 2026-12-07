@@ -99,6 +99,9 @@ export interface PagePlanSubmitRequest {
 }
 
 export interface PagePlanEstimateRequest {
+  pageName?: string;
+  referenceDocumentKey?: string;
+  schemaFingerprint?: string;
   siteRootKey: string;
   culture?: string;
   intentKind: PagePlanIntentKind;
