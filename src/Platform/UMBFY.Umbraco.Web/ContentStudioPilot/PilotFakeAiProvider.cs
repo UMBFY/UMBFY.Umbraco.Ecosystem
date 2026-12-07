@@ -272,6 +272,7 @@ public sealed class PilotFakeAiProvider :
         string? propertyTypeKey = string.Empty;
         string? dataTypeKey = string.Empty;
         string? settingsElementTypeKey = string.Empty;
+        int sectionCount = 1;
         if (segments is not null)
         {
             foreach (AiUntrustedSegment segment in segments)
@@ -286,7 +287,8 @@ public sealed class PilotFakeAiProvider :
                         ref componentKey,
                         ref propertyTypeKey,
                         ref dataTypeKey,
-                        ref settingsElementTypeKey);
+                        ref settingsElementTypeKey,
+                        ref sectionCount);
                     continue;
                 }
 
@@ -332,13 +334,17 @@ public sealed class PilotFakeAiProvider :
         if (string.IsNullOrWhiteSpace(componentKey))
             return [];
 
-        return
-        [
-            new JsonObject
+        // Exercise real section editing in the pilot whenever the selected editor allows it.
+        var sections = new JsonArray();
+        for (int index = 0; index < sectionCount; index++)
+        {
+            sections.Add(new JsonObject
             {
-                ["clientTempId"] = "section-1",
-                ["sortOrder"] = 0,
-                ["purpose"] = "Introduce the page with a hero that matches the brief.",
+                ["clientTempId"] = $"section-{index + 1}",
+                ["sortOrder"] = index,
+                ["purpose"] = index == 0
+                    ? "Introduce the page with a hero that matches the brief."
+                    : "Explain the page's services and supporting benefits.",
                 ["contentElementTypeKey"] = componentKey,
                 ["targetPropertyTypeKey"] = propertyTypeKey ?? string.Empty,
                 ["targetDataTypeKey"] = dataTypeKey ?? string.Empty,
@@ -353,8 +359,9 @@ public sealed class PilotFakeAiProvider :
                 ["requiredSettings"] = new JsonArray(),
                 ["requiredReferences"] = new JsonArray(),
                 ["unresolvedRequirements"] = new JsonArray(),
-            },
-        ];
+            });
+        }
+        return sections;
     }
 
     private static void TryReadPlanningCatalogue(
@@ -362,7 +369,8 @@ public sealed class PilotFakeAiProvider :
         ref string? componentKey,
         ref string? propertyTypeKey,
         ref string? dataTypeKey,
-        ref string? settingsElementTypeKey)
+        ref string? settingsElementTypeKey,
+        ref int sectionCount)
     {
         try
         {
@@ -390,6 +398,16 @@ public sealed class PilotFakeAiProvider :
                     {
                         continue;
                     }
+
+                    bool singleBlock = editor.TryGetProperty("useSingleBlockMode", out JsonElement singleEl)
+                        && singleEl.ValueKind == JsonValueKind.True;
+                    int maxBlocks = editor.TryGetProperty("maxBlocks", out JsonElement maxEl)
+                        && maxEl.ValueKind == JsonValueKind.Number && maxEl.TryGetInt32(out int max)
+                        ? max : int.MaxValue;
+                    int minBlocks = editor.TryGetProperty("minBlocks", out JsonElement minEl)
+                        && minEl.ValueKind == JsonValueKind.Number && minEl.TryGetInt32(out int min)
+                        ? min : 1;
+                    sectionCount = singleBlock ? 1 : Math.Clamp(Math.Max(2, minBlocks), 1, Math.Max(1, Math.Min(24, maxBlocks)));
 
                     if (!editor.TryGetProperty("blocks", out JsonElement blocks)
                         || blocks.ValueKind != JsonValueKind.Array)
