@@ -33,7 +33,8 @@ on SQLite with a clean unattended install and this package referenced.
 | M9 Block and culture verification | Verified for Block List, Block Grid, nested blocks, block settings, standard editing, culture variance and split view. Per-instance isolation: Verified by unit test and by Umbraco's own instantiation model; the browser check remains inconclusive, see below |
 | M10 Caching and invalidation | Implemented | 30 s client cache and payload cache refresher written; not yet measured under load |
 | M10 Benchmarks | Verified | Measured on both channels and in the browser evaluator; figures below |
-| M11 Integration, end-to-end, accessibility | In progress | Scripted browser verification against the live host is recorded below; no committed Playwright suite yet; accessibility review not started |
+| M11 Integration and end-to-end | Verified | A committed Playwright suite of 17 specs, green against a live host on **both** channels; see below |
+| M11 Accessibility review | Not started | Nothing audited yet, so no accessibility claim is made |
 | M12 Documentation and release candidate | In progress | [README.md](README.md) written; NuGet metadata and marketplace materials not started |
 
 ## Runtime evidence
@@ -116,6 +117,34 @@ so the engine is linear in the number of rules and there is no hidden quadratic.
 
 The assertions in those tests sit roughly two orders of magnitude above the measurements, so
 they fail on an algorithmic regression rather than on a busy runner.
+
+## Browser end-to-end suite
+
+`src/Extensions/PropertyRules/tests/e2e` is a committed Playwright suite, not a throwaway
+script: fixed identifiers, idempotent provisioning through the Management API, credentials
+from the environment only. It drives a host you start, on either channel.
+
+**17 specs, 17 passed, on Umbraco 17.6.2 and again on Umbraco 18.1.1**, in 4.8 minutes each
+run, with no console error from this package.
+
+| Spec | What it proves |
+| --- | --- |
+| `01-management-api` | Operators offered per property type (a True/False property is not offered `contains`, a text one is not offered `isTrue`); validation refuses a hidden-and-required rule; runtime feed; no diagnostics; an unauthenticated call returns 401 |
+| `02-standard-editing` | Appears and disappears as the condition changes, with no reload; a typed value survives being hidden and shown |
+| `03-publish-enforcement` | `400 CancelledByEvent` when a conditionally required property is empty; `200` once filled; `200` when the condition does not match; draft saving still works after a refused publish |
+| `04-blocks` | Block List, Block Grid, a block nested inside another block (depth 2, the outer workspace untouched), and a block's settings element type |
+| `05-management-ui` | The Property Rules tab lists the rule by name with its condition in words; the Settings dashboard renders; no raw localization key anywhere on screen; each culture resolves on its own in split view |
+
+Two things the suite had to solve, both documented in `helpers/backoffice.ts`: Umbraco keeps
+the backoffice access token in memory, so the suite captures the header the backoffice
+already sends rather than minting a credential; and every property renders inside an open
+shadow root, so the helpers walk shadow roots.
+
+Writing it surfaced one thing worth recording: the create endpoint assigns a rule's id
+itself and does not honour one supplied by the caller. That is correct for a server, but it
+means a fixed id in a fixture is not enough to make provisioning idempotent, so the suite
+keys rules on their name within the content type and removes duplicates an interrupted run
+left behind.
 
 ## Not yet verified
 
