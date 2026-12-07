@@ -91,6 +91,7 @@ const ids = {
   banner: randomUUID(),
   container: randomUUID(),
   settings: randomUUID(),
+  hardSettings: randomUUID(),
   textboxDt: null,
   unsupportedDt: null,
   gridA: randomUUID(),
@@ -168,6 +169,12 @@ async function ensureElement(alias, name, properties, preferredId) {
 }
 
 ids.settings = await ensureElement("acmeCiSettings", "ACME CI Settings", [prop("themeColor", "Theme color", ids.textboxDt, true)], ids.settings);
+ids.hardSettings = await ensureElement(
+  "acmeCiHardSettings",
+  "ACME CI Hard Settings",
+  [prop("legacyWidget", "Legacy widget", ids.unsupportedDt, true)],
+  ids.hardSettings,
+);
 ids.tile = await ensureElement("acmeCiTile", "ACME CI Tile", [prop("heading", "Heading", ids.textboxDt, true)], ids.tile);
 ids.banner = await ensureElement("acmeCiBanner", "ACME CI Banner", [
   prop("headline", "Headline", ids.textboxDt, true),
@@ -254,6 +261,7 @@ const gridBBlocks = [
   },
   {
     contentElementTypeKey: ids.tile,
+    settingsElementTypeKey: ids.hardSettings,
     label: "Tile root",
     allowAtRoot: true,
     allowInAreas: false,

@@ -165,19 +165,26 @@ public sealed class BlockEditorIntrospector
             areas = areaNodes.OfType<JsonObject>().Select(a => MapArea(a, elementAliasesByKey)).ToArray();
         }
 
+        int[] columnSpanOptions = [];
         int? minColumnSpan = null;
         int? maxColumnSpan = null;
-        if (block["columnSpanOptions"] is JsonArray opts && opts.Count > 0)
+        if (block["columnSpanOptions"] is JsonArray opts)
         {
-            int[] spans = opts.OfType<JsonObject>()
-                .Select(o => o["columnSpan"]?.GetValue<int>())
-                .Where(v => v.HasValue)
-                .Select(v => v!.Value)
-                .ToArray();
-            if (spans.Length > 0)
+            if (opts.Count > 0)
             {
-                minColumnSpan = spans.Min();
-                maxColumnSpan = spans.Max();
+                columnSpanOptions = opts.OfType<JsonObject>()
+                    .Select(o => o["columnSpan"]?.GetValue<int>())
+                    .Where(v => v.HasValue)
+                    .Select(v => v!.Value)
+                    .Distinct()
+                    .OrderBy(v => v)
+                    .ToArray();
+                // Malformed options (entries present but none parse) stay empty — fingerprint still sees the node via Unknown elsewhere.
+                if (columnSpanOptions.Length > 0)
+                {
+                    minColumnSpan = columnSpanOptions.Min();
+                    maxColumnSpan = columnSpanOptions.Max();
+                }
             }
         }
 
@@ -194,6 +201,9 @@ public sealed class BlockEditorIntrospector
             RowSpan = block["rowSpan"]?.GetValue<int>(),
             MinColumnSpan = minColumnSpan,
             MaxColumnSpan = maxColumnSpan,
+            ColumnSpanOptions = columnSpanOptions,
+            RowMinSpan = block["rowMinSpan"]?.GetValue<int>(),
+            RowMaxSpan = block["rowMaxSpan"]?.GetValue<int>(),
             AreaGridColumns = block["areaGridColumns"]?.GetValue<int>(),
             Areas = areas,
         };
@@ -204,22 +214,61 @@ public sealed class BlockEditorIntrospector
         IReadOnlyDictionary<Guid, string> elementAliasesByKey)
     {
         bool hasAllowanceProperty = area.ContainsKey("specifiedAllowance");
-        JsonArray allowance = area["specifiedAllowance"] as JsonArray ?? [];
-        Guid[] allowedKeys = allowance
-            .OfType<JsonObject>()
-            .Select(a => ReadGuid(a, "elementTypeKey"))
-            .Where(k => k is Guid g && g != Guid.Empty)
-            .Select(k => k!.Value)
-            .Distinct()
-            .ToArray();
-
+        JsonNode? allowanceNode = hasAllowanceProperty ? area["specifiedAllowance"] : null;
         string allowanceKind;
+        Guid[] allowedKeys = [];
+        BlockAreaElementAllowance[] elementAllowances = [];
+
         if (!hasAllowanceProperty)
+        {
             allowanceKind = AreaAllowanceKind.Unknown;
-        else if (allowedKeys.Length == 0)
-            allowanceKind = AreaAllowanceKind.Open; // native empty specifiedAllowance ⇒ open to AllowInAreas blocks
+        }
+        else if (allowanceNode is not JsonArray allowance)
+        {
+            // null / object / string / number — never treat as Open.
+            allowanceKind = AreaAllowanceKind.Unknown;
+        }
+        else if (allowance.Count == 0)
+        {
+            // Genuinely empty JSON array — native Umbraco open-to-AllowInAreas semantics.
+            allowanceKind = AreaAllowanceKind.Open;
+        }
         else
-            allowanceKind = AreaAllowanceKind.Restricted;
+        {
+            var parsed = new List<BlockAreaElementAllowance>();
+            foreach (JsonNode? entry in allowance)
+            {
+                if (entry is not JsonObject obj)
+                    continue;
+
+                Guid? key = ReadGuid(obj, "elementTypeKey");
+                if (key is null || key == Guid.Empty)
+                    continue;
+
+                parsed.Add(new BlockAreaElementAllowance
+                {
+                    ElementTypeKey = key.Value,
+                    ElementTypeAlias = AliasOrNull(elementAliasesByKey, key),
+                    MinAllowed = obj["minAllowed"]?.GetValue<int>(),
+                    MaxAllowed = obj["maxAllowed"]?.GetValue<int>(),
+                });
+            }
+
+            if (parsed.Count == 0)
+            {
+                // Entries present but none yielded a valid UUID — Unknown, not Open.
+                allowanceKind = AreaAllowanceKind.Unknown;
+            }
+            else
+            {
+                allowanceKind = AreaAllowanceKind.Restricted;
+                elementAllowances = parsed
+                    .GroupBy(p => p.ElementTypeKey)
+                    .Select(g => g.First())
+                    .ToArray();
+                allowedKeys = elementAllowances.Select(p => p.ElementTypeKey).ToArray();
+            }
+        }
 
         return new BlockAreaCapability
         {
@@ -239,6 +288,7 @@ public sealed class BlockEditorIntrospector
                 .Where(a => a is not null)
                 .Cast<string>()
                 .ToArray(),
+            ElementAllowances = elementAllowances,
         };
     }
 
@@ -276,6 +326,9 @@ public sealed class BlockEditorIntrospector
                 .Append(block.RowSpan).Append(':')
                 .Append(block.MinColumnSpan).Append(':')
                 .Append(block.MaxColumnSpan).Append(':')
+                .Append(string.Join(',', block.ColumnSpanOptions)).Append(':')
+                .Append(block.RowMinSpan).Append(':')
+                .Append(block.RowMaxSpan).Append(':')
                 .Append(block.AreaGridColumns).Append('|');
             foreach (BlockAreaCapability area in block.Areas.OrderBy(a => a.Key))
             {
@@ -285,7 +338,11 @@ public sealed class BlockEditorIntrospector
                     .Append(area.AllowanceKind).Append('/')
                     .Append(area.Min).Append('-').Append(area.Max).Append('/')
                     .Append(area.ColumnSpan).Append('x').Append(area.RowSpan).Append('/')
-                    .Append(string.Join(',', area.AllowedElementTypeKeys.OrderBy(k => k))).Append(';');
+                    .Append(area.MinColumnSpan).Append('-').Append(area.MaxColumnSpan).Append('/')
+                    .Append(string.Join(',', area.AllowedElementTypeKeys.OrderBy(k => k))).Append('/')
+                    .Append(string.Join(',', area.ElementAllowances
+                        .OrderBy(e => e.ElementTypeKey)
+                        .Select(e => $"{e.ElementTypeKey}:{e.MinAllowed}-{e.MaxAllowed}"))).Append(';');
             }
         }
 

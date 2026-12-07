@@ -73,7 +73,12 @@ export interface ComponentPlacementConstraint {
   rowSpan?: number | null;
   minColumnSpan?: number | null;
   maxColumnSpan?: number | null;
+  columnSpanOptions?: number[];
+  rowMinSpan?: number | null;
+  rowMaxSpan?: number | null;
   areaGridColumns?: number | null;
+  settingsElementTypeKey?: string | null;
+  readiness?: ComponentGenerationReadiness | null;
 }
 
 export interface ComponentDependencyNode {
@@ -134,6 +139,9 @@ export interface BlockEditorIntelligence {
     label?: string | null;
     allowAtRoot?: boolean | null;
     allowInAreas?: boolean | null;
+    columnSpanOptions?: number[];
+    rowMinSpan?: number | null;
+    rowMaxSpan?: number | null;
     areas?: Array<{
       key: string;
       alias: string;
@@ -146,6 +154,7 @@ export interface BlockEditorIntelligence {
       allowedElementTypeAliases: string[];
     }>;
     suggestedPurpose?: ComponentPurposeSuggestion | null;
+    readiness?: ComponentGenerationReadiness | null;
   }>;
 }
 

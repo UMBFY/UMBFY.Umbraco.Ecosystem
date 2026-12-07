@@ -105,6 +105,8 @@ type Catalogue = {
       allowAtRoot?: boolean;
       acceptedAreas?: Array<{ areaKey?: string; alias?: string; acceptance?: string }>;
       areaAliases?: string[];
+      readiness?: { overall?: string; settings?: string };
+      settingsElementTypeKey?: string | null;
     }>;
     dependencies?: Array<{ alias?: string; cycleDetected?: boolean; relationKind?: string }>;
     settingsElementTypeKey?: string | null;
@@ -118,6 +120,7 @@ type Catalogue = {
       contentElementTypeAlias?: string;
       settingsElementTypeKey?: string | null;
       areas?: Array<{ key?: string; alias?: string; allowanceKind?: string }>;
+      readiness?: { overall?: string; settings?: string };
     }>;
   }>;
 };
@@ -132,9 +135,12 @@ async function loadCatalogue(page: Page): Promise<Catalogue> {
 }
 
 test.describe("Content Studio M4.1 Component Intelligence", () => {
+  // Long signed-in journeys need headroom beyond the default 180s.
+  test.describe.configure({ timeout: 300_000 });
+
   test.afterEach(async ({ page }) => {
-    // Leave SignalR/collaboration hubs before the context fixture tears down; otherwise
-    // teardown can burn the remaining test timeout and fail a green assertion run.
+    // Leave the backoffice (and SignalR hubs) before the context fixture tears down.
+    // Do not context.close() here — that races Playwright's retain-on-failure tracing.
     await page.goto("about:blank", { waitUntil: "commit", timeout: 5_000 }).catch(() => undefined);
     await page.close().catch(() => undefined);
   });
@@ -279,30 +285,173 @@ test.describe("Content Studio M4.1 Component Intelligence", () => {
     // Purpose categories without relying on UI %
     expect(banner!.purpose?.matchStrength).toMatch(/strong-match|possible-match|ambiguous|unclassified/i);
 
-    // Nested dependencies present for container/settings graph
-    expect((container!.dependencies ?? []).length + (tile!.dependencies ?? []).length).toBeGreaterThanOrEqual(0);
+    // Container has no nested Block Grid property; settings bind via block registration, not Walk().
+    expect(containerBlock?.settingsElementTypeKey, "container settings element required").toBeTruthy();
+    expect(
+      (container!.placement ?? []).some((p) => p.dataTypeKey === gridAKey && !!p.settingsElementTypeKey),
+      "container placement on main grid must retain settingsElementTypeKey",
+    ).toBeTruthy();
 
-    const scoped = await managementGet(
+    // Same tile element: registration readiness differs across Data Types (soft vs hard settings).
+    const tilePlacementA = (tile!.placement ?? []).find((p) => p.dataTypeKey === gridAKey);
+    const tilePlacementB = (tile!.placement ?? []).find((p) => p.dataTypeKey === gridBKey);
+    expect(tilePlacementA, "tile placement on main grid").toBeTruthy();
+    expect(tilePlacementB, "tile placement on promo grid").toBeTruthy();
+    const tileBlockA = (editorA?.blocks ?? []).find((b) => b.contentElementTypeAlias === CUSTOM_TILE_ALIAS);
+    const tileBlockB = (editorB?.blocks ?? []).find((b) => b.contentElementTypeAlias === CUSTOM_TILE_ALIAS);
+    expect(tileBlockB?.settingsElementTypeKey, "promo grid tile must bind hard settings").toBeTruthy();
+    expect(tileBlockA?.settingsElementTypeKey ?? null).not.toBe(tileBlockB?.settingsElementTypeKey);
+    expect(tilePlacementB?.readiness?.overall, "promo registration readiness required").toMatch(/not-?ready/i);
+    expect(tileBlockB?.readiness?.overall ?? tilePlacementB?.readiness?.overall ?? "").toMatch(/not-?ready/i);
+
+    const scopedMain = await managementGet(
       page,
       `/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/scoped?siteRootKey=${site}&culture=en-US&targetDocumentTypeKey=${landing!.key}&targetPropertyTypeKey=${grids[0]!.key}`,
     );
-    expect(scoped.status, scoped.text).toBe(200);
-    const scopedBody = scoped.json as {
+    expect(scopedMain.status, scopedMain.text).toBe(200);
+    const scopedMainBody = scopedMain.json as {
       compositionProperties?: Array<{
         propertyAlias?: string;
         dataTypeKey?: string;
         allowedBlockContentTypeKeys?: string[];
         configurationFingerprint?: string;
       }>;
-      allowedComponents?: Array<{ alias?: string }>;
+      allowedComponents?: Array<{
+        alias?: string;
+        generationReadiness?: string;
+        readiness?: { overall?: string; settings?: string };
+        placement?: Array<{ dataTypeKey?: string; readiness?: { overall?: string } }>;
+      }>;
     };
-    expect(scopedBody.compositionProperties?.length).toBe(1);
-    expect(scopedBody.compositionProperties?.[0]?.dataTypeKey).toBe(grids[0]!.dataTypeKey);
-    const allowed = new Set((scopedBody.allowedComponents ?? []).map((c) => c.alias));
+    expect(scopedMainBody.compositionProperties?.length).toBe(1);
+    expect(scopedMainBody.compositionProperties?.[0]?.dataTypeKey).toBe(grids[0]!.dataTypeKey);
+    const allowed = new Set((scopedMainBody.allowedComponents ?? []).map((c) => c.alias));
     expect(allowed.has(CUSTOM_CONTAINER_ALIAS)).toBeTruthy();
-    // Promo-only exclusive set must not leak into main-grid scoped catalogue as if merged.
-    expect(scopedBody.compositionProperties?.[0]?.configurationFingerprint).toBe(grids[0]!.configurationFingerprint);
+    expect(scopedMainBody.compositionProperties?.[0]?.configurationFingerprint).toBe(grids[0]!.configurationFingerprint);
+    const scopedTileMain = scopedMainBody.allowedComponents?.find((c) => c.alias === CUSTOM_TILE_ALIAS);
+    expect(scopedTileMain?.generationReadiness ?? "").not.toMatch(/^not-?ready$/i);
+
+    const scopedPromo = await managementGet(
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/scoped?siteRootKey=${site}&culture=en-US&targetDocumentTypeKey=${landing!.key}&targetPropertyTypeKey=${grids[1]!.key}`,
+    );
+    expect(scopedPromo.status, scopedPromo.text).toBe(200);
+    const scopedPromoBody = scopedPromo.json as {
+      allowedComponents?: Array<{ alias?: string; generationReadiness?: string; readiness?: { settings?: string } }>;
+    };
+    const scopedTilePromo = scopedPromoBody.allowedComponents?.find((c) => c.alias === CUSTOM_TILE_ALIAS);
+    expect(scopedTilePromo?.generationReadiness ?? "").toMatch(/not-?ready/i);
+    expect(scopedTilePromo?.readiness?.settings ?? "").toMatch(/not-?ready/i);
+
+    const unknownTarget = await managementGet(
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/scoped?siteRootKey=${site}&culture=en-US&targetDocumentTypeKey=ffffffff-ffff-ffff-ffff-ffffffffffff`,
+    );
+    expect([400, 404], `unknown target document type must fail (status=${unknownTarget.status})`).toContain(
+      unknownTarget.status,
+    );
+
+    // Parent/child eligibility: ACME landing is not an allowed child of itself as a parent page type.
+    const siteDoc = await managementGet(page, `/umbraco/management/api/v1/document/${site}`);
+    expect(siteDoc.status, siteDoc.text).toBe(200);
+    const siteDocType = (siteDoc.json as { documentType?: { id?: string } })?.documentType?.id;
+    expect(siteDocType, "site root document type required").toMatch(/^[0-9a-f-]{36}$/i);
+    const prohibited = await managementGet(
+      page,
+      `/umbraco/management/api/v1/umbfy/content-studio/component-intelligence/scoped?siteRootKey=${site}&culture=en-US&parentDocumentKey=${site}&targetDocumentTypeKey=${landing!.key}`,
+    );
+    // Either rejected as not-allowed-child, or accepted only when the site root actually allows ACME landing.
+    if (prohibited.status === 200) {
+      const allowed = ((prohibited.json as { allowedChildDocumentTypes?: Array<{ key?: string }> })
+        .allowedChildDocumentTypes ?? []).some((c) => c.key?.toLowerCase() === landing!.key!.toLowerCase());
+      expect(allowed, "200 only when ACME landing is an allowed child of the site root").toBeTruthy();
+    } else {
+      expect([400, 404], `prohibited parent/child must fail (status=${prohibited.status})`).toContain(
+        prohibited.status,
+      );
+      expect(prohibited.text).toMatch(/allowed child|not found|parent/i);
+    }
+
+    // Malformed area allowance must not become Open (runtime mutation + restore).
+    const containerBlockIdx = (editorA?.blocks ?? []).findIndex((b) => b.contentElementTypeAlias === CUSTOM_CONTAINER_ALIAS);
+    expect(containerBlockIdx).toBeGreaterThanOrEqual(0);
+    const dtBefore = await managementGet(page, `/umbraco/management/api/v1/data-type/${gridAKey}`);
+    expect(dtBefore.status, dtBefore.text).toBe(200);
+    const dtBody = structuredClone(dtBefore.json) as {
+      name?: string;
+      editorAlias?: string;
+      editorUiAlias?: string;
+      values?: Array<{ alias?: string; value?: unknown }>;
+    };
+    const malformedValues = [...(dtBody.values ?? [])];
+    const malformedBlocksIdx = malformedValues.findIndex((v) => v.alias === "blocks");
+    expect(malformedBlocksIdx).toBeGreaterThanOrEqual(0);
+    const malformedBlocks = structuredClone(malformedValues[malformedBlocksIdx]!.value) as Array<
+      Record<string, unknown>
+    >;
+    const mutableAreas = structuredClone(
+      (malformedBlocks[containerBlockIdx]!.areas ?? []) as Array<Record<string, unknown>>,
+    );
+    const openAreaIdx = mutableAreas.findIndex(
+      (a) => Array.isArray(a.specifiedAllowance) && a.specifiedAllowance.length === 0,
+    );
+    expect(openAreaIdx, "open area fixture required for malformed mutation").toBeGreaterThanOrEqual(0);
+    const restoredArea = structuredClone(mutableAreas[openAreaIdx]!);
+    mutableAreas[openAreaIdx] = {
+      ...mutableAreas[openAreaIdx],
+      specifiedAllowance: [{ elementTypeKey: "not-a-uuid" }],
+    };
+    malformedBlocks[containerBlockIdx] = { ...malformedBlocks[containerBlockIdx], areas: mutableAreas };
+    malformedValues[malformedBlocksIdx] = { ...malformedValues[malformedBlocksIdx], value: malformedBlocks };
+    const putMalformed = await managementPut(page, `/umbraco/management/api/v1/data-type/${gridAKey}`, {
+      ...dtBody,
+      values: malformedValues,
+    });
+    expect(putMalformed.status, putMalformed.text).toBe(200);
+    let malformedSeen = false;
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(400);
+      const after = await loadCatalogue(page);
+      const ed = after.blockEditors?.find((e) => e.dataTypeKey === gridAKey);
+      const block = (ed?.blocks ?? []).find((b) => b.contentElementTypeAlias === CUSTOM_CONTAINER_ALIAS);
+      const kind = (block?.areas ?? []).find((a) => a.alias === (restoredArea.alias as string | undefined))
+        ?.allowanceKind;
+      if (kind && /unknown/i.test(kind)) {
+        malformedSeen = true;
+        break;
+      }
+    }
+    expect(malformedSeen, "malformed specifiedAllowance must classify as Unknown").toBeTruthy();
+    // Restore open allowance for later fingerprint tests.
+    mutableAreas[openAreaIdx] = restoredArea;
+    malformedBlocks[containerBlockIdx] = { ...malformedBlocks[containerBlockIdx], areas: mutableAreas };
+    malformedValues[malformedBlocksIdx] = { ...malformedValues[malformedBlocksIdx], value: malformedBlocks };
+    const putRestore = await managementPut(page, `/umbraco/management/api/v1/data-type/${gridAKey}`, {
+      ...dtBody,
+      values: malformedValues,
+    });
+    expect(putRestore.status, putRestore.text).toBe(200);
+
     await shot(page, "m41-custom-schema-multi-grid");
+  });
+
+  test("Component Explorer initial scoped load selects default document type without mode switching", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await login(page);
+    await assertLoadedPackageVersion(page, EXPECTED_PACKAGE_VERSION);
+    await ensureWebsiteSelected(page);
+    await openComponentExplorer(page);
+    await expect(page.locator('[data-testid="cs-component-explorer-mode-scoped"]').first()).toBeVisible();
+    const docSelect = page.locator('[data-testid="cs-component-explorer-doctype"]').first();
+    await expect(docSelect).toBeVisible({ timeout: 60_000 });
+    await expect(docSelect).not.toHaveValue("");
+    await expect(page.locator('[data-testid="cs-component-explorer-list"]').first()).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.locator('[data-testid="cs-component-row"]').first()).toBeVisible({ timeout: 60_000 });
+    await shot(page, "m41-explorer-initial-scoped");
   });
 
   test("schema modification refreshes catalogue fingerprint", async ({ page }) => {

@@ -3,6 +3,8 @@ using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Xunit;
 using AreaAllowanceKind = UMBFY.Umbraco.ContentStudio.Discovery.Models.AreaAllowanceKind;
@@ -849,14 +851,24 @@ public sealed class ComponentIntelligenceTests
         ComponentIntelligenceEntry entry = Assert.Single(
             ComponentIntelligenceService.Build(snapshot).ElementTypes,
             e => e.Alias == "outer");
-        Assert.NotEmpty(entry.Dependencies);
-        Assert.Contains(entry.Dependencies, d => d.Alias == "inner");
+        // Exact graph for outer→inner→outer:
+        // 1) nested-editor edge on outer, 2) content child inner,
+        // 3) nested-editor edge on inner, 4) cycle marker back to outer.
+        Assert.Equal(4, entry.Dependencies.Count);
         Assert.Contains(
             entry.Dependencies,
-            d => d.Alias == "inner" && d.RelationKind == "nested-editor");
-        // outer → inner → outer must surface cycle detection on the walk, not only a relation kind.
-        Assert.Contains(entry.Dependencies, d => d.CycleDetected);
-        Assert.True(ComponentIntelligenceService.MaxDependencyNodes > 0);
+            d => d.Alias == "outer" && d.RelationKind == "nested-editor" && !d.CycleDetected && !d.Truncated);
+        Assert.Contains(
+            entry.Dependencies,
+            d => d.Alias == "inner" && d.RelationKind == "content" && !d.CycleDetected);
+        Assert.Contains(
+            entry.Dependencies,
+            d => d.Alias == "inner" && d.RelationKind == "nested-editor" && !d.CycleDetected);
+        Assert.Contains(
+            entry.Dependencies,
+            d => d.Alias == "outer" && d.CycleDetected);
+        Assert.DoesNotContain(entry.Dependencies, d => d.Truncated);
+        Assert.Equal(ComponentDependencyWalker.MaxNodes, ComponentIntelligenceService.MaxDependencyNodes);
         Assert.Equal(ComponentDependencyWalker.MaxDepth, ComponentIntelligenceService.MaxCatalogueRecursionDepth);
     }
 
@@ -1008,22 +1020,647 @@ public sealed class ComponentIntelligenceTests
         Assert.Contains("website root", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void Catalogue_RegistrationReadiness_DiffersByDataTypeSettings()
+    {
+        Guid tileKey = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa10");
+        Guid softSettingsKey = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa11");
+        Guid hardSettingsKey = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa12");
+        Guid gridReady = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb10");
+        Guid gridBlocked = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb11");
+
+        var tile = new ContentTypeProfile
+        {
+            Key = tileKey,
+            Alias = "sharedTile",
+            Name = "Shared Tile",
+            IsElement = true,
+            Properties = [Prop("heading", PropertyEditorKind.ShortText, mandatory: true)],
+        };
+        var softSettings = new ContentTypeProfile
+        {
+            Key = softSettingsKey,
+            Alias = "softSettings",
+            Name = "Soft Settings",
+            IsElement = true,
+            Properties = [Prop("theme", PropertyEditorKind.ShortText, mandatory: false)],
+        };
+        var hardSettings = new ContentTypeProfile
+        {
+            Key = hardSettingsKey,
+            Alias = "hardSettings",
+            Name = "Hard Settings",
+            IsElement = true,
+            Properties =
+            [
+                new PropertyCapability
+                {
+                    Key = Guid.NewGuid(),
+                    Alias = "legacyWidget",
+                    Name = "Legacy widget",
+                    DataTypeKey = Guid.NewGuid(),
+                    PropertyEditorAlias = "Acme.Widget",
+                    Kind = PropertyEditorKind.Unknown,
+                    Supported = false,
+                    UnsupportedReason = "Custom",
+                    Mandatory = true,
+                },
+            ],
+        };
+
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-registration-readiness",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes = [],
+            ElementTypes = [tile, softSettings, hardSettings],
+            BlockEditors =
+            [
+                new BlockEditorProfile
+                {
+                    DataTypeKey = gridReady,
+                    DataTypeName = "Ready Grid",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    ConfigurationFingerprint = "fp-ready",
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = tileKey,
+                            ContentElementTypeAlias = "sharedTile",
+                            SettingsElementTypeKey = softSettingsKey,
+                            SettingsElementTypeAlias = "softSettings",
+                            AllowAtRoot = true,
+                            Areas = [],
+                        },
+                    ],
+                },
+                new BlockEditorProfile
+                {
+                    DataTypeKey = gridBlocked,
+                    DataTypeName = "Blocked Grid",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    ConfigurationFingerprint = "fp-blocked",
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = tileKey,
+                            ContentElementTypeAlias = "sharedTile",
+                            SettingsElementTypeKey = hardSettingsKey,
+                            SettingsElementTypeAlias = "hardSettings",
+                            AllowAtRoot = true,
+                            Areas = [],
+                        },
+                    ],
+                },
+            ],
+            Coverage = new CapabilityCoverage
+            {
+                PropertyCount = 3,
+                SupportedCount = 2,
+                UnsupportedCount = 1,
+                UnknownCount = 0,
+            },
+        };
+
+        ComponentIntelligenceCatalogue catalogue = ComponentIntelligenceService.Build(snapshot);
+        ComponentIntelligenceEntry entry = Assert.Single(catalogue.ElementTypes, e => e.Alias == "sharedTile");
+        Assert.Equal(2, entry.Placement.Count);
+        ComponentPlacementConstraint readyPlacement = Assert.Single(entry.Placement, p => p.DataTypeKey == gridReady);
+        ComponentPlacementConstraint blockedPlacement = Assert.Single(entry.Placement, p => p.DataTypeKey == gridBlocked);
+        Assert.NotNull(readyPlacement.Readiness);
+        Assert.NotNull(blockedPlacement.Readiness);
+        Assert.NotEqual(GenerationReadiness.NotReady, readyPlacement.Readiness!.Overall);
+        Assert.Equal(GenerationReadiness.NotReady, blockedPlacement.Readiness!.Overall);
+        Assert.Equal(GenerationReadiness.NotReady, blockedPlacement.Readiness.Settings);
+        Assert.Equal(GenerationReadiness.NotReady, entry.GenerationReadiness);
+
+        BlockTypeIntelligence readyBlock = Assert.Single(
+            Assert.Single(catalogue.BlockEditors, e => e.DataTypeKey == gridReady).Blocks);
+        BlockTypeIntelligence blockedBlock = Assert.Single(
+            Assert.Single(catalogue.BlockEditors, e => e.DataTypeKey == gridBlocked).Blocks);
+        Assert.Equal(readyPlacement.Readiness.Overall, readyBlock.Readiness?.Overall);
+        Assert.Equal(GenerationReadiness.NotReady, blockedBlock.Readiness?.Overall);
+    }
+
+    [Fact]
+    public void Dependencies_HighFanOut_HonorsSharedMaxNodesBudget()
+    {
+        Guid rootKey = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccc01");
+        var children = new List<ContentTypeProfile>();
+        var blocks = new List<BlockTypeCapability>();
+        for (int i = 0; i < ComponentDependencyWalker.MaxNodes + 40; i++)
+        {
+            Guid childKey = Guid.Parse($"dddddddd-dddd-dddd-dddd-{i:D12}");
+            children.Add(new ContentTypeProfile
+            {
+                Key = childKey,
+                Alias = $"leaf{i}",
+                Name = $"Leaf {i}",
+                IsElement = true,
+                Properties = [Prop("t", PropertyEditorKind.ShortText)],
+            });
+            blocks.Add(new BlockTypeCapability
+            {
+                ContentElementTypeKey = childKey,
+                ContentElementTypeAlias = $"leaf{i}",
+                Areas = [],
+            });
+        }
+
+        Guid dt = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+        var root = new ContentTypeProfile
+        {
+            Key = rootKey,
+            Alias = "fanOutRoot",
+            Name = "Fan out",
+            IsElement = true,
+            Properties =
+            [
+                new PropertyCapability
+                {
+                    Key = Guid.NewGuid(),
+                    Alias = "grid",
+                    Name = "Grid",
+                    DataTypeKey = dt,
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    Supported = true,
+                },
+            ],
+        };
+
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-fanout",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes = [],
+            ElementTypes = [root, .. children],
+            BlockEditors =
+            [
+                new BlockEditorProfile
+                {
+                    DataTypeKey = dt,
+                    DataTypeName = "Fan Grid",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    ConfigurationFingerprint = "fp-fan",
+                    Blocks = blocks,
+                },
+            ],
+            Coverage = new CapabilityCoverage
+            {
+                PropertyCount = 1 + children.Count,
+                SupportedCount = 1 + children.Count,
+                UnsupportedCount = 0,
+                UnknownCount = 0,
+            },
+        };
+
+        ComponentIntelligenceEntry entry = Assert.Single(
+            ComponentIntelligenceService.Build(snapshot).ElementTypes,
+            e => e.Alias == "fanOutRoot");
+        Assert.True(entry.Dependencies.Count <= ComponentDependencyWalker.MaxNodes);
+        Assert.Equal(ComponentDependencyWalker.MaxNodes, entry.Dependencies.Count);
+        Assert.Contains(entry.Dependencies, d => d.Truncated);
+    }
+
+    [Fact]
+    public async Task GetScopedCatalogueAsync_RejectsTargetPropertyWithoutDocumentType()
+    {
+        Guid root = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee19");
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        ComponentIntelligenceService service = CreateScopedService(roots: roots);
+        ComponentIntelligenceValidationException ex = await Assert.ThrowsAsync<ComponentIntelligenceValidationException>(() =>
+            service.GetScopedCatalogueAsync(
+                FakeUser.Instance,
+                new ScopedComponentIntelligenceRequest
+                {
+                    SiteRootKey = root,
+                    Culture = "en-US",
+                    TargetPropertyTypeKey = Guid.Parse("ffffffff-ffff-ffff-ffff-fffffffffffe"),
+                }));
+        Assert.Contains("Target document type is required", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task GetScopedCatalogueAsync_RejectsUnknownTargetDocumentType()
+    {
+        Guid root = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee20");
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        ComponentIntelligenceService service = CreateScopedService(
+            roots: roots,
+            schema: new SnapshotSchemaDiscovery(MinimalSnapshot("fp-unknown-target")));
+        ComponentIntelligenceValidationException ex = await Assert.ThrowsAsync<ComponentIntelligenceValidationException>(() =>
+            service.GetScopedCatalogueAsync(
+                FakeUser.Instance,
+                new ScopedComponentIntelligenceRequest
+                {
+                    SiteRootKey = root,
+                    Culture = "en-US",
+                    TargetDocumentTypeKey = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"),
+                }));
+        Assert.Contains("Target document type was not found", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task GetScopedCatalogueAsync_UsesRegistrationReadinessForScopedDataType()
+    {
+        Guid root = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee21");
+        Guid pageKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee22");
+        Guid tileKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee23");
+        Guid softSettings = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee24");
+        Guid hardSettings = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee25");
+        Guid gridA = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee26");
+        Guid gridB = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee27");
+        Guid propA = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee28");
+        Guid propB = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee29");
+
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-scoped-reg",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes =
+            [
+                new ContentTypeProfile
+                {
+                    Key = pageKey,
+                    Alias = "landing",
+                    Name = "Landing",
+                    IsElement = false,
+                    Properties =
+                    [
+                        new PropertyCapability
+                        {
+                            Key = propA,
+                            Alias = "mainGrid",
+                            Name = "Main",
+                            DataTypeKey = gridA,
+                            PropertyEditorAlias = "Umbraco.BlockGrid",
+                            Kind = PropertyEditorKind.BlockGrid,
+                            Supported = true,
+                        },
+                        new PropertyCapability
+                        {
+                            Key = propB,
+                            Alias = "promoGrid",
+                            Name = "Promo",
+                            DataTypeKey = gridB,
+                            PropertyEditorAlias = "Umbraco.BlockGrid",
+                            Kind = PropertyEditorKind.BlockGrid,
+                            Supported = true,
+                        },
+                    ],
+                },
+            ],
+            ElementTypes =
+            [
+                new ContentTypeProfile
+                {
+                    Key = tileKey,
+                    Alias = "sharedTile",
+                    Name = "Shared Tile",
+                    IsElement = true,
+                    Properties = [Prop("heading", PropertyEditorKind.ShortText, mandatory: true)],
+                },
+                new ContentTypeProfile
+                {
+                    Key = softSettings,
+                    Alias = "softSettings",
+                    Name = "Soft",
+                    IsElement = true,
+                    Properties = [Prop("theme", PropertyEditorKind.ShortText)],
+                },
+                new ContentTypeProfile
+                {
+                    Key = hardSettings,
+                    Alias = "hardSettings",
+                    Name = "Hard",
+                    IsElement = true,
+                    Properties =
+                    [
+                        new PropertyCapability
+                        {
+                            Key = Guid.NewGuid(),
+                            Alias = "legacyWidget",
+                            Name = "Legacy",
+                            DataTypeKey = Guid.NewGuid(),
+                            PropertyEditorAlias = "Acme.Widget",
+                            Kind = PropertyEditorKind.Unknown,
+                            Supported = false,
+                            UnsupportedReason = "Custom",
+                            Mandatory = true,
+                        },
+                    ],
+                },
+            ],
+            BlockEditors =
+            [
+                new BlockEditorProfile
+                {
+                    DataTypeKey = gridA,
+                    DataTypeName = "A",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    ConfigurationFingerprint = "a",
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = tileKey,
+                            ContentElementTypeAlias = "sharedTile",
+                            SettingsElementTypeKey = softSettings,
+                            AllowAtRoot = true,
+                            Areas = [],
+                        },
+                    ],
+                },
+                new BlockEditorProfile
+                {
+                    DataTypeKey = gridB,
+                    DataTypeName = "B",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    ConfigurationFingerprint = "b",
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = tileKey,
+                            ContentElementTypeAlias = "sharedTile",
+                            SettingsElementTypeKey = hardSettings,
+                            AllowAtRoot = true,
+                            Areas = [],
+                        },
+                    ],
+                },
+            ],
+            Coverage = new CapabilityCoverage
+            {
+                PropertyCount = 5,
+                SupportedCount = 4,
+                UnsupportedCount = 1,
+                UnknownCount = 0,
+            },
+        };
+
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        ComponentIntelligenceService service = CreateScopedService(
+            roots: roots,
+            schema: new SnapshotSchemaDiscovery(snapshot));
+
+        ScopedComponentIntelligenceCatalogue scopedA = await service.GetScopedCatalogueAsync(
+            FakeUser.Instance,
+            new ScopedComponentIntelligenceRequest
+            {
+                SiteRootKey = root,
+                Culture = "en-US",
+                TargetDocumentTypeKey = pageKey,
+                TargetPropertyTypeKey = propA,
+            });
+        ComponentIntelligenceEntry tileA = Assert.Single(scopedA.AllowedComponents);
+        Assert.NotEqual(GenerationReadiness.NotReady, tileA.GenerationReadiness);
+
+        ScopedComponentIntelligenceCatalogue scopedB = await service.GetScopedCatalogueAsync(
+            FakeUser.Instance,
+            new ScopedComponentIntelligenceRequest
+            {
+                SiteRootKey = root,
+                Culture = "en-US",
+                TargetDocumentTypeKey = pageKey,
+                TargetPropertyTypeKey = propB,
+            });
+        ComponentIntelligenceEntry tileB = Assert.Single(scopedB.AllowedComponents);
+        Assert.Equal(GenerationReadiness.NotReady, tileB.GenerationReadiness);
+        Assert.Equal(GenerationReadiness.NotReady, tileB.Readiness.Settings);
+    }
+
+    [Fact]
+    public async Task GetScopedCatalogueAsync_RejectsTargetDocumentTypeNotAllowedUnderParent()
+    {
+        Guid root = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee30");
+        Guid parentDoc = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee31");
+        Guid parentTypeKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee32");
+        Guid allowedChildKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee33");
+        Guid prohibitedChildKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee34");
+
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-parent-child-reject",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes =
+            [
+                new ContentTypeProfile
+                {
+                    Key = parentTypeKey,
+                    Alias = "folder",
+                    Name = "Folder",
+                    IsElement = false,
+                    AllowedChildAliases = ["landing"],
+                    Properties = [],
+                },
+                new ContentTypeProfile
+                {
+                    Key = allowedChildKey,
+                    Alias = "landing",
+                    Name = "Landing",
+                    IsElement = false,
+                    Properties = [],
+                },
+                new ContentTypeProfile
+                {
+                    Key = prohibitedChildKey,
+                    Alias = "blogPost",
+                    Name = "Blog Post",
+                    IsElement = false,
+                    Properties = [],
+                },
+            ],
+            ElementTypes = [],
+            BlockEditors = [],
+            Coverage = new CapabilityCoverage
+            {
+                PropertyCount = 0,
+                SupportedCount = 0,
+                UnsupportedCount = 0,
+                UnknownCount = 0,
+            },
+        };
+
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        FakeKnowledgeContentValidator scope = new();
+        scope.Existing.Add(parentDoc);
+        scope.ContentToSiteRoot[parentDoc] = root;
+
+        ComponentIntelligenceService service = CreateScopedService(
+            roots: roots,
+            contentScope: scope,
+            schema: new SnapshotSchemaDiscovery(snapshot),
+            content: ContentGraph.Create(parentDoc, parentTypeKey),
+            idKeys: ContentGraph.IdMap(parentDoc, id: 42));
+
+        ComponentIntelligenceValidationException ex = await Assert.ThrowsAsync<ComponentIntelligenceValidationException>(() =>
+            service.GetScopedCatalogueAsync(
+                FakeUser.Instance,
+                new ScopedComponentIntelligenceRequest
+                {
+                    SiteRootKey = root,
+                    Culture = "en-US",
+                    ParentDocumentKey = parentDoc,
+                    TargetDocumentTypeKey = prohibitedChildKey,
+                }));
+        Assert.Contains("not an allowed child", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task GetScopedCatalogueAsync_AcceptsAllowedParentChildTargetDocumentType()
+    {
+        Guid root = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee40");
+        Guid parentDoc = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee41");
+        Guid parentTypeKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee42");
+        Guid childTypeKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee43");
+        Guid gridKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee44");
+        Guid propKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee45");
+        Guid tileKey = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeee46");
+
+        SchemaSnapshot snapshot = new()
+        {
+            Fingerprint = "fp-parent-child-ok",
+            GeneratedUtc = DateTimeOffset.UtcNow,
+            Cultures = ["en"],
+            DocumentTypes =
+            [
+                new ContentTypeProfile
+                {
+                    Key = parentTypeKey,
+                    Alias = "folder",
+                    Name = "Folder",
+                    IsElement = false,
+                    AllowedChildAliases = ["landing"],
+                    Properties = [],
+                },
+                new ContentTypeProfile
+                {
+                    Key = childTypeKey,
+                    Alias = "landing",
+                    Name = "Landing",
+                    IsElement = false,
+                    Properties =
+                    [
+                        new PropertyCapability
+                        {
+                            Key = propKey,
+                            Alias = "mainGrid",
+                            Name = "Main",
+                            DataTypeKey = gridKey,
+                            PropertyEditorAlias = "Umbraco.BlockGrid",
+                            Kind = PropertyEditorKind.BlockGrid,
+                            Supported = true,
+                        },
+                    ],
+                },
+            ],
+            ElementTypes =
+            [
+                new ContentTypeProfile
+                {
+                    Key = tileKey,
+                    Alias = "tile",
+                    Name = "Tile",
+                    IsElement = true,
+                    Properties = [Prop("heading", PropertyEditorKind.ShortText, mandatory: true)],
+                },
+            ],
+            BlockEditors =
+            [
+                new BlockEditorProfile
+                {
+                    DataTypeKey = gridKey,
+                    DataTypeName = "Main",
+                    PropertyEditorAlias = "Umbraco.BlockGrid",
+                    Kind = PropertyEditorKind.BlockGrid,
+                    ConfigurationFingerprint = "grid",
+                    Blocks =
+                    [
+                        new BlockTypeCapability
+                        {
+                            ContentElementTypeKey = tileKey,
+                            ContentElementTypeAlias = "tile",
+                            AllowAtRoot = true,
+                            Areas = [],
+                        },
+                    ],
+                },
+            ],
+            Coverage = new CapabilityCoverage
+            {
+                PropertyCount = 2,
+                SupportedCount = 2,
+                UnsupportedCount = 0,
+                UnknownCount = 0,
+            },
+        };
+
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        FakeKnowledgeContentValidator scope = new();
+        scope.Existing.Add(parentDoc);
+        scope.ContentToSiteRoot[parentDoc] = root;
+
+        ComponentIntelligenceService service = CreateScopedService(
+            roots: roots,
+            contentScope: scope,
+            schema: new SnapshotSchemaDiscovery(snapshot),
+            content: ContentGraph.Create(parentDoc, parentTypeKey),
+            idKeys: ContentGraph.IdMap(parentDoc, id: 7));
+
+        ScopedComponentIntelligenceCatalogue scoped = await service.GetScopedCatalogueAsync(
+            FakeUser.Instance,
+            new ScopedComponentIntelligenceRequest
+            {
+                SiteRootKey = root,
+                Culture = "en-US",
+                ParentDocumentKey = parentDoc,
+                TargetDocumentTypeKey = childTypeKey,
+                TargetPropertyTypeKey = propKey,
+            });
+
+        Assert.Equal(childTypeKey, scoped.TargetDocumentTypeKey);
+        Assert.Contains(scoped.AllowedChildDocumentTypes, c => c.Key == childTypeKey);
+        Assert.DoesNotContain(scoped.AllowedChildDocumentTypes, c => c.Alias == "blogPost");
+        Assert.Single(scoped.AllowedComponents, c => c.Alias == "tile");
+        Assert.Single(scoped.CompositionProperties);
+    }
 
     private static ComponentIntelligenceService CreateScopedService(
         FakeWebsiteRootValidator? roots = null,
         FakeCultureCatalog? cultures = null,
         FakeKnowledgeContentValidator? contentScope = null,
-        FakeAccessService? access = null)
+        FakeAccessService? access = null,
+        ISchemaDiscoveryService? schema = null,
+        IContentService? content = null,
+        IIdKeyMap? idKeys = null)
     {
         return new ComponentIntelligenceService(
-            new EmptySchemaDiscovery(),
+            schema ?? new EmptySchemaDiscovery(),
             new ComponentIntelligenceCatalogueCache(),
             access ?? new FakeAccessService(),
             cultures ?? new FakeCultureCatalog(),
             roots ?? CreateDefaultRoots(),
             contentScope ?? new FakeKnowledgeContentValidator(),
-            Unused.Create<IContentService>(),
-            Unused.Create<IIdKeyMap>());
+            content ?? Unused.Create<IContentService>(),
+            idKeys ?? Unused.Create<IIdKeyMap>());
     }
 
     private static FakeWebsiteRootValidator CreateDefaultRoots()
@@ -1039,6 +1676,12 @@ public sealed class ComponentIntelligenceTests
             Task.FromResult(MinimalSnapshot("fp-scoped-auth"));
     }
 
+    private sealed class SnapshotSchemaDiscovery(SchemaSnapshot snapshot) : ISchemaDiscoveryService
+    {
+        public Task<SchemaSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(snapshot);
+    }
+
     /// <summary>Dispatch proxy that fails if an unused dependency is accidentally invoked.</summary>
     private class Unused : DispatchProxy
     {
@@ -1047,6 +1690,99 @@ public sealed class ComponentIntelligenceTests
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
             throw new InvalidOperationException($"Unexpected call to {targetMethod?.DeclaringType?.Name}.{targetMethod?.Name} in scoped-auth unit test.");
+    }
+
+    /// <summary>Minimal content graph for parent → document-type eligibility tests.</summary>
+    private static class ContentGraph
+    {
+        public static IIdKeyMap IdMap(Guid key, int id)
+        {
+            IdKeyMapProxy proxy = (IdKeyMapProxy)(object)(DispatchProxy.Create<IIdKeyMap, IdKeyMapProxy>()
+                ?? throw new InvalidOperationException("Unable to proxy IIdKeyMap."));
+            proxy.Key = key;
+            proxy.Id = id;
+            return (IIdKeyMap)(object)proxy;
+        }
+
+        public static IContentService Create(Guid parentKey, Guid contentTypeKey)
+        {
+            ContentServiceProxy proxy = (ContentServiceProxy)(object)(DispatchProxy.Create<IContentService, ContentServiceProxy>()
+                ?? throw new InvalidOperationException("Unable to proxy IContentService."));
+            proxy.ParentKey = parentKey;
+            proxy.ContentTypeKey = contentTypeKey;
+            return (IContentService)(object)proxy;
+        }
+
+        private class IdKeyMapProxy : DispatchProxy
+        {
+            public Guid Key { get; set; }
+            public int Id { get; set; }
+
+            protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            {
+                if (targetMethod?.Name == nameof(IIdKeyMap.GetIdForKey)
+                    && args is { Length: 2 }
+                    && args[0] is Guid key
+                    && key == Key)
+                {
+                    return Attempt<int>.Succeed(Id);
+                }
+
+                return Attempt<int>.Fail();
+            }
+        }
+
+        private class ContentServiceProxy : DispatchProxy
+        {
+            public Guid ParentKey { get; set; }
+            public Guid ContentTypeKey { get; set; }
+
+            protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            {
+                if (targetMethod?.Name == nameof(IContentService.GetById)
+                    && args is { Length: 1 }
+                    && args[0] is int)
+                {
+                    ContentProxy content = (ContentProxy)(object)(DispatchProxy.Create<IContent, ContentProxy>()
+                        ?? throw new InvalidOperationException("Unable to proxy IContent."));
+                    content.TypeKey = ContentTypeKey;
+                    return (IContent)(object)content;
+                }
+
+                throw new InvalidOperationException($"Unexpected IContentService call {targetMethod?.Name}.");
+            }
+        }
+
+        private class ContentProxy : DispatchProxy
+        {
+            public Guid TypeKey { get; set; }
+
+            protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            {
+                if (targetMethod?.Name == "get_ContentType")
+                {
+                    SimpleTypeProxy type = (SimpleTypeProxy)(object)(DispatchProxy.Create<ISimpleContentType, SimpleTypeProxy>()
+                        ?? throw new InvalidOperationException("Unable to proxy ISimpleContentType."));
+                    type.TypeKey = TypeKey;
+                    return (ISimpleContentType)(object)type;
+                }
+
+                throw new InvalidOperationException($"Unexpected IContent call {targetMethod?.Name}.");
+            }
+        }
+
+        private class SimpleTypeProxy : DispatchProxy
+        {
+            public Guid TypeKey { get; set; }
+
+            protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            {
+                if (targetMethod?.Name == "get_Key")
+                    return TypeKey;
+
+                throw new InvalidOperationException($"Unexpected ISimpleContentType call {targetMethod?.Name}.");
+            }
+        }
     }
 
     private static SchemaSnapshot MinimalSnapshot(string fingerprint) =>

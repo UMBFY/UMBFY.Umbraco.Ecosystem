@@ -19,8 +19,9 @@ internal static class ComponentDependencyWalker
     {
         ArgumentNullException.ThrowIfNull(root);
 
-        var results = new List<ComponentDependencyNode>();
+        var results = new List<ComponentDependencyNode>(Math.Min(MaxNodes, 32));
         var stack = new HashSet<Guid>();
+        bool budgetExhausted = false;
         Visit(
             root,
             typesByKey,
@@ -28,6 +29,7 @@ internal static class ComponentDependencyWalker
             depth: 0,
             stack,
             results,
+            ref budgetExhausted,
             viaPropertyTypeKey: null,
             viaPropertyAlias: null,
             viaDataTypeKey: null,
@@ -42,42 +44,33 @@ internal static class ComponentDependencyWalker
         int depth,
         HashSet<Guid> stack,
         List<ComponentDependencyNode> results,
+        ref bool budgetExhausted,
         Guid? viaPropertyTypeKey,
         string? viaPropertyAlias,
         Guid? viaDataTypeKey,
         string relationKind)
     {
-        if (results.Count >= MaxNodes)
-        {
-            results.Add(new ComponentDependencyNode
-            {
-                ContentTypeKey = type.Key,
-                Alias = type.Alias,
-                Name = type.Name,
-                RelationKind = relationKind,
-                ViaPropertyTypeKey = viaPropertyTypeKey,
-                ViaPropertyAlias = viaPropertyAlias,
-                ViaDataTypeKey = viaDataTypeKey,
-                Depth = depth,
-                Truncated = true,
-            });
+        // Shared budget: every parent loop checks this flag and stops expanding.
+        if (budgetExhausted)
             return;
-        }
 
         if (!stack.Add(type.Key))
         {
-            results.Add(new ComponentDependencyNode
-            {
-                ContentTypeKey = type.Key,
-                Alias = type.Alias,
-                Name = type.Name,
-                RelationKind = relationKind,
-                ViaPropertyTypeKey = viaPropertyTypeKey,
-                ViaPropertyAlias = viaPropertyAlias,
-                ViaDataTypeKey = viaDataTypeKey,
-                Depth = depth,
-                CycleDetected = true,
-            });
+            TryAdd(
+                results,
+                ref budgetExhausted,
+                new ComponentDependencyNode
+                {
+                    ContentTypeKey = type.Key,
+                    Alias = type.Alias,
+                    Name = type.Name,
+                    RelationKind = relationKind,
+                    ViaPropertyTypeKey = viaPropertyTypeKey,
+                    ViaPropertyAlias = viaPropertyAlias,
+                    ViaDataTypeKey = viaDataTypeKey,
+                    Depth = depth,
+                    CycleDetected = true,
+                });
             return;
         }
 
@@ -85,58 +78,82 @@ internal static class ComponentDependencyWalker
         {
             if (depth > 0)
             {
-                results.Add(new ComponentDependencyNode
+                if (!TryAdd(
+                        results,
+                        ref budgetExhausted,
+                        new ComponentDependencyNode
+                        {
+                            ContentTypeKey = type.Key,
+                            Alias = type.Alias,
+                            Name = type.Name,
+                            RelationKind = relationKind,
+                            ViaPropertyTypeKey = viaPropertyTypeKey,
+                            ViaPropertyAlias = viaPropertyAlias,
+                            ViaDataTypeKey = viaDataTypeKey,
+                            Depth = depth,
+                        }))
                 {
-                    ContentTypeKey = type.Key,
-                    Alias = type.Alias,
-                    Name = type.Name,
-                    RelationKind = relationKind,
-                    ViaPropertyTypeKey = viaPropertyTypeKey,
-                    ViaPropertyAlias = viaPropertyAlias,
-                    ViaDataTypeKey = viaDataTypeKey,
-                    Depth = depth,
-                });
+                    return;
+                }
             }
+
+            if (budgetExhausted)
+                return;
 
             if (depth >= MaxDepth)
             {
-                results.Add(new ComponentDependencyNode
-                {
-                    ContentTypeKey = type.Key,
-                    Alias = type.Alias,
-                    Name = type.Name,
-                    RelationKind = relationKind,
-                    ViaPropertyTypeKey = viaPropertyTypeKey,
-                    ViaPropertyAlias = viaPropertyAlias,
-                    ViaDataTypeKey = viaDataTypeKey,
-                    Depth = depth,
-                    Truncated = true,
-                });
+                TryAdd(
+                    results,
+                    ref budgetExhausted,
+                    new ComponentDependencyNode
+                    {
+                        ContentTypeKey = type.Key,
+                        Alias = type.Alias,
+                        Name = type.Name,
+                        RelationKind = relationKind,
+                        ViaPropertyTypeKey = viaPropertyTypeKey,
+                        ViaPropertyAlias = viaPropertyAlias,
+                        ViaDataTypeKey = viaDataTypeKey,
+                        Depth = depth,
+                        Truncated = true,
+                    });
                 return;
             }
 
             foreach (PropertyCapability property in type.Properties)
             {
+                if (budgetExhausted)
+                    break;
+
                 if (property.Kind is not (PropertyEditorKind.BlockGrid or PropertyEditorKind.BlockList))
                     continue;
 
                 if (!editorsByDataTypeKey.TryGetValue(property.DataTypeKey, out BlockEditorProfile? editor))
                     continue;
 
-                results.Add(new ComponentDependencyNode
+                if (!TryAdd(
+                        results,
+                        ref budgetExhausted,
+                        new ComponentDependencyNode
+                        {
+                            ContentTypeKey = type.Key,
+                            Alias = type.Alias,
+                            Name = type.Name,
+                            RelationKind = "nested-editor",
+                            ViaPropertyTypeKey = property.Key,
+                            ViaPropertyAlias = property.Alias,
+                            ViaDataTypeKey = property.DataTypeKey,
+                            Depth = depth + 1,
+                        }))
                 {
-                    ContentTypeKey = type.Key,
-                    Alias = type.Alias,
-                    Name = type.Name,
-                    RelationKind = "nested-editor",
-                    ViaPropertyTypeKey = property.Key,
-                    ViaPropertyAlias = property.Alias,
-                    ViaDataTypeKey = property.DataTypeKey,
-                    Depth = depth + 1,
-                });
+                    break;
+                }
 
                 foreach (BlockTypeCapability block in editor.Blocks)
                 {
+                    if (budgetExhausted)
+                        break;
+
                     if (block.ContentElementTypeKey != Guid.Empty
                         && typesByKey.TryGetValue(block.ContentElementTypeKey, out ContentTypeProfile? child))
                     {
@@ -147,11 +164,15 @@ internal static class ComponentDependencyWalker
                             depth + 1,
                             stack,
                             results,
+                            ref budgetExhausted,
                             property.Key,
                             property.Alias,
                             property.DataTypeKey,
                             "content");
                     }
+
+                    if (budgetExhausted)
+                        break;
 
                     if (block.SettingsElementTypeKey is Guid settingsKey
                         && typesByKey.TryGetValue(settingsKey, out ContentTypeProfile? settings))
@@ -163,6 +184,7 @@ internal static class ComponentDependencyWalker
                             depth + 1,
                             stack,
                             results,
+                            ref budgetExhausted,
                             property.Key,
                             property.Alias,
                             property.DataTypeKey,
@@ -175,5 +197,48 @@ internal static class ComponentDependencyWalker
         {
             stack.Remove(type.Key);
         }
+    }
+
+    /// <summary>
+    /// Enforces a genuine shared <see cref="MaxNodes"/> budget. When exhausted, sets
+    /// <paramref name="budgetExhausted"/> so all parent loops stop. Output never exceeds MaxNodes,
+    /// including truncation markers — the final accepted node is marked <c>Truncated</c>.
+    /// </summary>
+    private static bool TryAdd(
+        List<ComponentDependencyNode> results,
+        ref bool budgetExhausted,
+        ComponentDependencyNode node)
+    {
+        if (budgetExhausted)
+            return false;
+
+        if (results.Count >= MaxNodes)
+        {
+            budgetExhausted = true;
+            return false;
+        }
+
+        if (results.Count == MaxNodes - 1)
+        {
+            // Last available slot: emit truncation marker instead of a silent hard stop.
+            results.Add(new ComponentDependencyNode
+            {
+                ContentTypeKey = node.ContentTypeKey,
+                Alias = node.Alias,
+                Name = node.Name,
+                RelationKind = node.RelationKind,
+                ViaPropertyTypeKey = node.ViaPropertyTypeKey,
+                ViaPropertyAlias = node.ViaPropertyAlias,
+                ViaDataTypeKey = node.ViaDataTypeKey,
+                Depth = node.Depth,
+                CycleDetected = node.CycleDetected,
+                Truncated = true,
+            });
+            budgetExhausted = true;
+            return false;
+        }
+
+        results.Add(node);
+        return true;
     }
 }

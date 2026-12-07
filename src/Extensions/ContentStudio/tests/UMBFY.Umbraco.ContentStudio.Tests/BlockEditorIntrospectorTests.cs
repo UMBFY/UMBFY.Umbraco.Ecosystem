@@ -104,6 +104,116 @@ public sealed class BlockEditorIntrospectorTests
     }
 
     [Fact]
+    public void JsonMalformedAllowanceEntries_AreUnknown_NotOpen()
+    {
+        IDataType dataType = DataTypeProxy.CreateBlockGrid(new Dictionary<string, object>
+        {
+            ["blocks"] = JsonNode.Parse(
+                $$"""
+                [{
+                  "contentElementTypeKey": "{{ContentKey}}",
+                  "areas": [{
+                    "key": "{{AreaKey}}",
+                    "alias": "bad",
+                    "specifiedAllowance": [
+                      { "elementTypeKey": "not-a-uuid" },
+                      "plain-string"
+                    ]
+                  }]
+                }]
+                """)!,
+        });
+
+        BlockEditorProfile? profile = new BlockEditorIntrospector().TryCreate(
+            dataType,
+            new Dictionary<Guid, string> { [ContentKey] = "container" });
+
+        Assert.NotNull(profile);
+        BlockAreaCapability area = Assert.Single(Assert.Single(profile!.Blocks).Areas);
+        Assert.Equal(AreaAllowanceKind.Unknown, area.AllowanceKind);
+        Assert.Empty(area.AllowedElementTypeKeys);
+    }
+
+    [Fact]
+    public void JsonAllowanceObject_IsUnknown_NotOpen()
+    {
+        IDataType dataType = DataTypeProxy.CreateBlockGrid(new Dictionary<string, object>
+        {
+            ["blocks"] = JsonNode.Parse(
+                $$"""
+                [{
+                  "contentElementTypeKey": "{{ContentKey}}",
+                  "areas": [{
+                    "key": "{{AreaKey}}",
+                    "alias": "obj",
+                    "specifiedAllowance": { "elementTypeKey": "{{TileKey}}" }
+                  }]
+                }]
+                """)!,
+        });
+
+        BlockEditorProfile? profile = new BlockEditorIntrospector().TryCreate(
+            dataType,
+            new Dictionary<Guid, string> { [ContentKey] = "container", [TileKey] = "tile" });
+
+        Assert.NotNull(profile);
+        Assert.Equal(AreaAllowanceKind.Unknown, Assert.Single(Assert.Single(profile!.Blocks).Areas).AllowanceKind);
+    }
+
+    [Fact]
+    public void JsonColumnSpanOptions_ArePreservedExactly()
+    {
+        IDataType dataType = DataTypeProxy.CreateBlockGrid(new Dictionary<string, object>
+        {
+            ["blocks"] = JsonNode.Parse(
+                $$"""
+                [{
+                  "contentElementTypeKey": "{{ContentKey}}",
+                  "columnSpanOptions": [
+                    { "columnSpan": 4 },
+                    { "columnSpan": 8 },
+                    { "columnSpan": 12 }
+                  ],
+                  "rowMinSpan": 1,
+                  "rowMaxSpan": 3,
+                  "areas": []
+                }]
+                """)!,
+        });
+
+        BlockEditorProfile? profile = new BlockEditorIntrospector().TryCreate(
+            dataType,
+            new Dictionary<Guid, string> { [ContentKey] = "container" });
+
+        Assert.NotNull(profile);
+        BlockTypeCapability block = Assert.Single(profile!.Blocks);
+        Assert.Equal(new[] { 4, 8, 12 }, block.ColumnSpanOptions);
+        Assert.Equal(4, block.MinColumnSpan);
+        Assert.Equal(12, block.MaxColumnSpan);
+        Assert.Equal(1, block.RowMinSpan);
+        Assert.Equal(3, block.RowMaxSpan);
+
+        IDataType altered = DataTypeProxy.CreateBlockGrid(new Dictionary<string, object>
+        {
+            ["blocks"] = JsonNode.Parse(
+                $$"""
+                [{
+                  "contentElementTypeKey": "{{ContentKey}}",
+                  "columnSpanOptions": [{ "columnSpan": 6 }],
+                  "rowMinSpan": 1,
+                  "rowMaxSpan": 3,
+                  "areas": []
+                }]
+                """)!,
+        });
+        BlockEditorProfile? alteredProfile = new BlockEditorIntrospector().TryCreate(
+            altered,
+            new Dictionary<Guid, string> { [ContentKey] = "container" });
+        Assert.NotNull(alteredProfile);
+        Assert.NotEqual(profile.ConfigurationFingerprint, alteredProfile!.ConfigurationFingerprint);
+    }
+
+    [Fact]
     public void TypedFallbackWithoutJsonBlocks_MarksAreasUnknown()
     {
         // Empty ConfigurationData forces the typed BlockGridConfiguration path.

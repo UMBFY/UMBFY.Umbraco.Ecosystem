@@ -248,7 +248,19 @@ public sealed class ComponentPlacementConstraint
 
     public int? MaxColumnSpan { get; init; }
 
+    public IReadOnlyList<int> ColumnSpanOptions { get; init; } = [];
+
+    public int? RowMinSpan { get; init; }
+
+    public int? RowMaxSpan { get; init; }
+
     public int? AreaGridColumns { get; init; }
+
+    /// <summary>Registration-specific readiness for this Data Type placement.</summary>
+    public ComponentGenerationReadiness? Readiness { get; init; }
+
+    /// <summary>Settings element used for this registration's readiness evaluation.</summary>
+    public Guid? SettingsElementTypeKey { get; init; }
 }
 
 public sealed class ComponentAreaAcceptance
@@ -325,11 +337,20 @@ public sealed class BlockTypeIntelligence
 
     public int? MaxColumnSpan { get; init; }
 
+    public IReadOnlyList<int> ColumnSpanOptions { get; init; } = [];
+
+    public int? RowMinSpan { get; init; }
+
+    public int? RowMaxSpan { get; init; }
+
     public int? AreaGridColumns { get; init; }
 
     public IReadOnlyList<BlockAreaCapability> Areas { get; init; } = [];
 
     public ComponentPurposeSuggestion? SuggestedPurpose { get; init; }
+
+    /// <summary>Readiness for this exact Block Grid/List registration (Data Type + settings).</summary>
+    public ComponentGenerationReadiness? Readiness { get; init; }
 }
 
 public sealed class ComponentGenerationReadiness

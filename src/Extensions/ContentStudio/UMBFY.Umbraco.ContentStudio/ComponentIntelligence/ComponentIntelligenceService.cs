@@ -148,8 +148,15 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
             .Select(t => MapEntry(t, placements, editorsByKey, typesByKey, isElement: true))
             .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+        Dictionary<(Guid ContentKey, Guid DataTypeKey), ComponentGenerationReadiness> registrationReadiness =
+            documents.Concat(elements)
+                .SelectMany(e => e.Placement
+                    .Where(p => p.Readiness is not null)
+                    .Select(p => (Key: (e.Key, p.DataTypeKey), Readiness: p.Readiness!)))
+                .GroupBy(x => x.Key)
+                .ToDictionary(g => g.Key, g => g.First().Readiness);
         IReadOnlyList<BlockEditorIntelligence> editors = snapshot.BlockEditors
-            .Select(MapBlockEditor)
+            .Select(e => MapBlockEditor(e, registrationReadiness))
             .OrderBy(e => e.DataTypeName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
@@ -187,6 +194,7 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         cancellationToken.ThrowIfCancellationRequested();
 
         var allowedChildren = new List<AllowedChildDocumentType>();
+        bool parentTypeResolved = false;
         if (request.ParentDocumentKey is Guid parentKey && parentKey != Guid.Empty)
         {
             // Browse on parent for future page creation discovery (read-only; no writes).
@@ -202,6 +210,7 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                 .FirstOrDefault(d => d.Key == parent.ContentType.Key);
             if (parentType is not null)
             {
+                parentTypeResolved = true;
                 foreach (string childAlias in parentType.AllowedChildAliases)
                 {
                     ComponentIntelligenceEntry? child = catalogue.DocumentTypes
@@ -219,16 +228,35 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
             }
         }
 
-        ComponentIntelligenceEntry? targetDoc = request.TargetDocumentTypeKey is Guid docKey
-            ? catalogue.DocumentTypes.FirstOrDefault(d => d.Key == docKey)
-            : null;
+        ComponentIntelligenceEntry? targetDoc = null;
+        if (request.TargetDocumentTypeKey is Guid docKey && docKey != Guid.Empty)
+        {
+            targetDoc = catalogue.DocumentTypes.FirstOrDefault(d => d.Key == docKey);
+            if (targetDoc is null)
+            {
+                throw new ComponentIntelligenceValidationException(
+                    "Target document type was not found in the schema catalogue.");
+            }
+
+            if (parentTypeResolved && allowedChildren.All(c => c.Key != targetDoc.Key))
+            {
+                throw new ComponentIntelligenceValidationException(
+                    "Target document type is not an allowed child of the selected parent document.");
+            }
+        }
+
+        if (request.TargetPropertyTypeKey is Guid orphanProperty && orphanProperty != Guid.Empty && targetDoc is null)
+        {
+            throw new ComponentIntelligenceValidationException(
+                "Target document type is required when a target property is supplied.");
+        }
 
         IEnumerable<ComponentPropertyIntelligence> compositionSourceProperties =
             targetDoc?.Properties
                 .Where(p => p.Kind is PropertyEditorKind.BlockGrid or PropertyEditorKind.BlockList)
             ?? [];
 
-        if (request.TargetPropertyTypeKey is Guid propertyKey)
+        if (request.TargetPropertyTypeKey is Guid propertyKey && propertyKey != Guid.Empty)
         {
             compositionSourceProperties = compositionSourceProperties.Where(p => p.Key == propertyKey);
             if (targetDoc is not null && !compositionSourceProperties.Any())
@@ -290,6 +318,12 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
             ComponentIntelligenceEntry FilterPlacementToScopedEditors(ComponentIntelligenceEntry entry)
             {
                 HashSet<Guid> editorKeys = scopedEditors.Select(e => e.DataTypeKey).ToHashSet();
+                ComponentPlacementConstraint[] scopedPlacements = entry.Placement
+                    .Where(p => editorKeys.Contains(p.DataTypeKey))
+                    .ToArray();
+                // Registration-specific readiness for the selected Data Type(s) — never copy global aggregate.
+                ComponentGenerationReadiness readiness = ResolveRegistrationReadiness(scopedPlacements)
+                    ?? entry.Readiness;
                 return new ComponentIntelligenceEntry
                 {
                     Key = entry.Key,
@@ -303,10 +337,10 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                     AllowedChildAliases = entry.AllowedChildAliases,
                     Properties = entry.Properties,
                     Purpose = entry.Purpose,
-                    GenerationReadiness = entry.GenerationReadiness,
-                    ReadinessNotes = entry.ReadinessNotes,
-                    Readiness = entry.Readiness,
-                    Placement = entry.Placement.Where(p => editorKeys.Contains(p.DataTypeKey)).ToArray(),
+                    GenerationReadiness = readiness.Overall,
+                    ReadinessNotes = readiness.Reasons,
+                    Readiness = readiness,
+                    Placement = scopedPlacements,
                     Dependencies = entry.Dependencies,
                 };
             }
@@ -362,33 +396,31 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
 
         var properties = type.Properties.Select(p => MapProperty(p, editorsByKey)).ToArray();
         placements.TryGetValue(type.Key, out List<ComponentPlacementConstraint>? place);
-        IReadOnlyList<ComponentPlacementConstraint> placement = place ?? [];
 
         IReadOnlyList<ComponentDependencyNode> dependencies = ComponentDependencyWalker.Walk(
             type,
             typesByKey,
             editorsByKey);
 
-        ContentTypeProfile? settingsType = null;
-        foreach (ComponentPlacementConstraint constraint in placement)
-        {
-            if (editorsByKey.TryGetValue(constraint.DataTypeKey, out BlockEditorProfile? editor))
+        // Re-evaluate each registration with shared dependency traversal — never break on first settings.
+        IReadOnlyList<ComponentPlacementConstraint> placement = (place ?? [])
+            .Select(p =>
             {
-                BlockTypeCapability? block = editor.Blocks.FirstOrDefault(b => b.ContentElementTypeKey == type.Key);
-                if (block?.SettingsElementTypeKey is Guid settingsKey
-                    && typesByKey.TryGetValue(settingsKey, out ContentTypeProfile? settings))
-                {
-                    settingsType = settings;
-                    break;
-                }
-            }
-        }
+                ContentTypeProfile? settingsType = p.SettingsElementTypeKey is Guid settingsKey
+                    ? typesByKey.GetValueOrDefault(settingsKey)
+                    : null;
+                ComponentGenerationReadiness registrationReadiness = ComponentReadinessEvaluator.Evaluate(
+                    properties,
+                    [p],
+                    dependencies,
+                    settingsType);
+                return ClonePlacement(p, registrationReadiness);
+            })
+            .ToArray();
 
-        ComponentGenerationReadiness readiness = ComponentReadinessEvaluator.Evaluate(
-            properties,
-            placement,
-            dependencies,
-            settingsType);
+        // Entry-level readiness is the worst registration overall when placements exist.
+        ComponentGenerationReadiness readiness = ResolveRegistrationReadiness(placement)
+            ?? ComponentReadinessEvaluator.Evaluate(properties, placement, dependencies, settingsType: null);
 
         return new ComponentIntelligenceEntry
         {
@@ -410,6 +442,64 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
             Dependencies = dependencies,
         };
     }
+
+    /// <summary>
+    /// Picks registration readiness for scoped/global summaries. When multiple registrations are
+    /// in scope, the worst overall wins so Ready never hides a NotReady registration.
+    /// </summary>
+    private static ComponentGenerationReadiness? ResolveRegistrationReadiness(
+        IReadOnlyList<ComponentPlacementConstraint> placements)
+    {
+        ComponentGenerationReadiness[] readiness = placements
+            .Select(p => p.Readiness)
+            .Where(r => r is not null)
+            .Cast<ComponentGenerationReadiness>()
+            .ToArray();
+        if (readiness.Length == 0)
+            return null;
+        if (readiness.Length == 1)
+            return readiness[0];
+
+        return readiness
+            .OrderByDescending(r => Rank(r.Overall))
+            .First();
+
+        static int Rank(string overall) => overall switch
+        {
+            GenerationReadiness.NotReady => 3,
+            GenerationReadiness.Partial => 2,
+            GenerationReadiness.Ready => 1,
+            _ => 0,
+        };
+    }
+
+    private static ComponentPlacementConstraint ClonePlacement(
+        ComponentPlacementConstraint source,
+        ComponentGenerationReadiness readiness) =>
+        new()
+        {
+            DataTypeKey = source.DataTypeKey,
+            DataTypeName = source.DataTypeName,
+            EditorKind = source.EditorKind,
+            ConfigurationFingerprint = source.ConfigurationFingerprint,
+            AllowAtRoot = source.AllowAtRoot,
+            AllowInAreas = source.AllowInAreas,
+            AreaAliases = source.AreaAliases,
+            AcceptedAreas = source.AcceptedAreas,
+            GridColumns = source.GridColumns,
+            MinBlocks = source.MinBlocks,
+            MaxBlocks = source.MaxBlocks,
+            ColumnSpan = source.ColumnSpan,
+            RowSpan = source.RowSpan,
+            MinColumnSpan = source.MinColumnSpan,
+            MaxColumnSpan = source.MaxColumnSpan,
+            ColumnSpanOptions = source.ColumnSpanOptions,
+            RowMinSpan = source.RowMinSpan,
+            RowMaxSpan = source.RowMaxSpan,
+            AreaGridColumns = source.AreaGridColumns,
+            SettingsElementTypeKey = source.SettingsElementTypeKey,
+            Readiness = readiness,
+        };
 
     private static ComponentPropertyIntelligence MapProperty(
         PropertyCapability property,
@@ -494,6 +584,7 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                     map[block.ContentElementTypeKey] = list;
                 }
 
+                // Readiness is evaluated per registration in MapEntry (with dependency traversal).
                 list.Add(new ComponentPlacementConstraint
                 {
                     DataTypeKey = editor.DataTypeKey,
@@ -511,7 +602,11 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                     RowSpan = block.RowSpan,
                     MinColumnSpan = block.MinColumnSpan,
                     MaxColumnSpan = block.MaxColumnSpan,
+                    ColumnSpanOptions = block.ColumnSpanOptions,
+                    RowMinSpan = block.RowMinSpan,
+                    RowMaxSpan = block.RowMaxSpan,
                     AreaGridColumns = block.AreaGridColumns,
+                    SettingsElementTypeKey = block.SettingsElementTypeKey,
                 });
             }
         }
@@ -551,7 +646,9 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         return AreaAcceptanceKind.Prohibited;
     }
 
-    private static BlockEditorIntelligence MapBlockEditor(BlockEditorProfile editor) =>
+    private static BlockEditorIntelligence MapBlockEditor(
+        BlockEditorProfile editor,
+        IReadOnlyDictionary<(Guid ContentKey, Guid DataTypeKey), ComponentGenerationReadiness> registrationReadiness) =>
         new()
         {
             DataTypeKey = editor.DataTypeKey,
@@ -564,25 +661,33 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
             MaxBlocks = editor.MaxBlocks,
             UseInlineEditor = editor.UseInlineEditor,
             UseSingleBlockMode = editor.UseSingleBlockMode,
-            Blocks = editor.Blocks.Select(b => new BlockTypeIntelligence
+            Blocks = editor.Blocks.Select(b =>
             {
-                ContentElementTypeKey = b.ContentElementTypeKey,
-                ContentElementTypeAlias = b.ContentElementTypeAlias,
-                SettingsElementTypeKey = b.SettingsElementTypeKey,
-                SettingsElementTypeAlias = b.SettingsElementTypeAlias,
-                Label = b.Label,
-                AllowAtRoot = b.AllowAtRoot,
-                AllowInAreas = b.AllowInAreas,
-                ColumnSpan = b.ColumnSpan,
-                RowSpan = b.RowSpan,
-                MinColumnSpan = b.MinColumnSpan,
-                MaxColumnSpan = b.MaxColumnSpan,
-                AreaGridColumns = b.AreaGridColumns,
-                Areas = b.Areas,
-                SuggestedPurpose = ComponentPurposeSuggestor.SuggestForBlockLabel(
-                    b.Label,
-                    b.ContentElementTypeAlias,
-                    hasAreas: b.Areas.Count > 0),
+                registrationReadiness.TryGetValue((b.ContentElementTypeKey, editor.DataTypeKey), out ComponentGenerationReadiness? readiness);
+                return new BlockTypeIntelligence
+                {
+                    ContentElementTypeKey = b.ContentElementTypeKey,
+                    ContentElementTypeAlias = b.ContentElementTypeAlias,
+                    SettingsElementTypeKey = b.SettingsElementTypeKey,
+                    SettingsElementTypeAlias = b.SettingsElementTypeAlias,
+                    Label = b.Label,
+                    AllowAtRoot = b.AllowAtRoot,
+                    AllowInAreas = b.AllowInAreas,
+                    ColumnSpan = b.ColumnSpan,
+                    RowSpan = b.RowSpan,
+                    MinColumnSpan = b.MinColumnSpan,
+                    MaxColumnSpan = b.MaxColumnSpan,
+                    ColumnSpanOptions = b.ColumnSpanOptions,
+                    RowMinSpan = b.RowMinSpan,
+                    RowMaxSpan = b.RowMaxSpan,
+                    AreaGridColumns = b.AreaGridColumns,
+                    Areas = b.Areas,
+                    SuggestedPurpose = ComponentPurposeSuggestor.SuggestForBlockLabel(
+                        b.Label,
+                        b.ContentElementTypeAlias,
+                        hasAreas: b.Areas.Count > 0),
+                    Readiness = readiness,
+                };
             }).ToArray(),
         };
 }

@@ -64,6 +64,15 @@ public sealed class BlockTypeCapability
 
     public int? MaxColumnSpan { get; init; }
 
+    /// <summary>Exact discrete column-span options from configuration when discoverable.</summary>
+    public IReadOnlyList<int> ColumnSpanOptions { get; init; } = [];
+
+    /// <summary>Block Grid rowMinSpan when discoverable.</summary>
+    public int? RowMinSpan { get; init; }
+
+    /// <summary>Block Grid rowMaxSpan when discoverable.</summary>
+    public int? RowMaxSpan { get; init; }
+
     /// <summary>Block Grid: columns available inside this block's areas when discoverable.</summary>
     public int? AreaGridColumns { get; init; }
 
@@ -97,4 +106,19 @@ public sealed class BlockAreaCapability
     public IReadOnlyList<Guid> AllowedElementTypeKeys { get; init; } = [];
 
     public IReadOnlyList<string> AllowedElementTypeAliases { get; init; } = [];
+
+    /// <summary>Per-element restricted allowance constraints when discoverable.</summary>
+    public IReadOnlyList<BlockAreaElementAllowance> ElementAllowances { get; init; } = [];
+}
+
+/// <summary>One <c>specifiedAllowance</c> entry with optional min/max counts.</summary>
+public sealed class BlockAreaElementAllowance
+{
+    public required Guid ElementTypeKey { get; init; }
+
+    public string? ElementTypeAlias { get; init; }
+
+    public int? MinAllowed { get; init; }
+
+    public int? MaxAllowed { get; init; }
 }

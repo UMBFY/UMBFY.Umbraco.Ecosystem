@@ -107,6 +107,7 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
         if (!req.isCurrent()) return;
         this._catalogue = catalogue;
         this._scoped = undefined;
+        this.#resetInvalidSelections(catalogue);
         if (!this._selectedKey) {
           const first = this.#entriesFromCatalogue(catalogue)[0];
           this._selectedKey = first?.key;
@@ -115,30 +116,58 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
           this._documentTypeKey = catalogue.documentTypes[0].key;
         }
       } else {
+        // Schema catalogue drives document/property pickers; refresh when fingerprint drifts.
+        let catalogue = this._catalogue;
+        if (!catalogue) {
+          catalogue = await fetchComponentIntelligenceCatalogue(
+            () => this.#authConfig(),
+            req.signal,
+          );
+          if (!req.isCurrent()) return;
+          this._catalogue = catalogue;
+        }
+
+        // Default document type before the scoped fetch so initial load is not empty.
+        let documentTypeKey = this._documentTypeKey;
+        if (!documentTypeKey && catalogue.documentTypes[0]) {
+          documentTypeKey = catalogue.documentTypes[0].key;
+          this._documentTypeKey = documentTypeKey;
+        }
+        this.#resetInvalidSelections(catalogue);
+        documentTypeKey = this._documentTypeKey;
+        if (this._propertyTypeKey && !this.#compositionProperties().some((p) => p.key === this._propertyTypeKey)) {
+          this._propertyTypeKey = "";
+        }
+
         const scoped = await fetchScopedComponentIntelligence(
           {
             siteRootKey: snap.selectedSiteRootKey,
             culture: snap.selectedCulture || undefined,
-            targetDocumentTypeKey: this._documentTypeKey || undefined,
+            targetDocumentTypeKey: documentTypeKey || undefined,
             targetPropertyTypeKey: this._propertyTypeKey || undefined,
           },
           () => this.#authConfig(),
           req.signal,
         );
         if (!req.isCurrent()) return;
+
+        // Scoped mode never falls back to global component lists.
         this._scoped = scoped;
-        // Keep schema catalogue for document-type / property pickers.
-        if (!this._catalogue) {
-          this._catalogue = await fetchComponentIntelligenceCatalogue(
+        if (
+          catalogue.schemaFingerprint &&
+          scoped.schemaFingerprint &&
+          catalogue.schemaFingerprint !== scoped.schemaFingerprint
+        ) {
+          const refreshed = await fetchComponentIntelligenceCatalogue(
             () => this.#authConfig(),
             req.signal,
           );
           if (!req.isCurrent()) return;
+          this._catalogue = refreshed;
+          this.#resetInvalidSelections(refreshed);
         }
-        if (!this._documentTypeKey && this._catalogue.documentTypes[0]) {
-          this._documentTypeKey = this._catalogue.documentTypes[0].key;
-        }
-        if (!this._selectedKey) {
+
+        if (!this._selectedKey || !scoped.allowedComponents.some((c) => c.key === this._selectedKey)) {
           this._selectedKey = scoped.allowedComponents[0]?.key;
         }
       }
@@ -149,6 +178,20 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
       else this._scoped = undefined;
     } finally {
       if (req.isCurrent()) this._loading = false;
+    }
+  }
+
+  #resetInvalidSelections(catalogue: ComponentIntelligenceCatalogue) {
+    if (this._documentTypeKey && !catalogue.documentTypes.some((d) => d.key === this._documentTypeKey)) {
+      this._documentTypeKey = catalogue.documentTypes[0]?.key ?? "";
+      this._propertyTypeKey = "";
+      this._selectedKey = undefined;
+    }
+    if (this._propertyTypeKey) {
+      const props = this.#compositionProperties();
+      if (!props.some((p) => p.key === this._propertyTypeKey)) {
+        this._propertyTypeKey = "";
+      }
     }
   }
 
@@ -284,12 +327,14 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
                   <span>Document type</span>
                   <select
                     data-testid="cs-component-explorer-doctype"
-                    .value=${this._documentTypeKey}
                     @change=${this.#onDocumentTypeChange}
                   >
-                    <option value="">Select document type</option>
+                    <option value="" ?selected=${!this._documentTypeKey}>Select document type</option>
                     ${(this._catalogue?.documentTypes ?? []).map(
-                      (d) => html`<option value=${d.key}>${d.name} (${d.alias})</option>`,
+                      (d) => html`<option
+                        value=${d.key}
+                        ?selected=${d.key === this._documentTypeKey}
+                      >${d.name} (${d.alias})</option>`,
                     )}
                   </select>
                 </label>
@@ -297,13 +342,15 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
                   <span>Block Grid / List property</span>
                   <select
                     data-testid="cs-component-explorer-property"
-                    .value=${this._propertyTypeKey}
                     @change=${this.#onPropertyChange}
                     ?disabled=${compositionProperties.length === 0}
                   >
-                    <option value="">All composition properties</option>
+                    <option value="" ?selected=${!this._propertyTypeKey}>All composition properties</option>
                     ${compositionProperties.map(
-                      (p) => html`<option value=${p.key}>${p.name} (${p.alias})</option>`,
+                      (p) => html`<option
+                        value=${p.key}
+                        ?selected=${p.key === this._propertyTypeKey}
+                      >${p.name} (${p.alias})</option>`,
                     )}
                   </select>
                 </label>
@@ -476,8 +523,13 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
             <ul data-testid="cs-component-placement">
               ${entry.placement.map(
                 (p) => html`
-                  <li>
+                  <li data-testid="cs-component-placement-registration">
                     ${p.dataTypeName} (${p.editorKind})
+                    ${p.readiness
+                      ? html`<span class="pill readiness-${p.readiness.overall}"
+                          >${readinessLabel(p.readiness.overall)}</span
+                        >`
+                      : nothing}
                     ${p.gridColumns != null ? html`· ${p.gridColumns} columns` : nothing}
                     ${p.allowAtRoot === true ? html`· root` : nothing}
                     ${p.allowInAreas === true ? html`· may nest in areas` : nothing}
