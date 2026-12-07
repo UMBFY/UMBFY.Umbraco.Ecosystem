@@ -1,0 +1,152 @@
+namespace UMBFY.Umbraco.ContentStudio.PagePlanning;
+
+public static class PagePlanJobTypes
+{
+    public const string PagePlan = "page-plan";
+}
+
+/// <summary>Lifecycle of a page plan proposal (M4.2). Approval does not write content.</summary>
+public static class PagePlanLifecycleStates
+{
+    public const string Requested = "requested";
+    public const string Generating = "generating";
+    public const string ReadyForReview = "ready-for-review";
+    public const string RequiresInput = "requires-input";
+    public const string Invalid = "invalid";
+    public const string Stale = "stale";
+    public const string Failed = "failed";
+    public const string Cancelled = "cancelled";
+    public const string Approved = "approved";
+}
+
+public static class PagePlanIntentKinds
+{
+    public const string NewPage = "new-page";
+    public const string ImproveExisting = "improve-existing";
+}
+
+public static class PagePlanSectionActions
+{
+    public const string ProposeNew = "propose-new";
+    public const string Preserve = "preserve";
+    public const string Improve = "improve";
+    public const string Reorder = "reorder";
+    public const string RecommendRemoval = "recommend-removal";
+}
+
+public sealed class PagePlanSubmitRequest
+{
+    public Guid SiteRootKey { get; set; }
+    public string? Culture { get; set; }
+    public string IntentKind { get; set; } = PagePlanIntentKinds.NewPage;
+    public string? PageName { get; set; }
+    public string? PageObjective { get; set; }
+    public string? TargetAudience { get; set; }
+    public string? Brief { get; set; }
+    public Guid? ParentDocumentKey { get; set; }
+    public Guid? ExistingDocumentKey { get; set; }
+    public Guid? ReferenceDocumentKey { get; set; }
+    public Guid TargetDocumentTypeKey { get; set; }
+    public Guid? TargetPropertyTypeKey { get; set; }
+    public IReadOnlyList<Guid>? PreferredComponentKeys { get; set; }
+    public Guid ProviderConnectionId { get; set; }
+    public string? ProviderId { get; set; }
+    public string? ModelId { get; set; }
+    public string? IdempotencyKey { get; set; }
+    public string? SchemaFingerprint { get; set; }
+    public bool IncludeBusinessContext { get; set; }
+    public string? ConfirmationBound { get; set; }
+}
+
+public sealed record PagePlanDocument
+{
+    public required string LifecycleState { get; init; }
+    public required string SchemaFingerprint { get; init; }
+    public required Guid SiteRootKey { get; init; }
+    public required string Culture { get; init; }
+    public required string IntentKind { get; init; }
+    public string PageName { get; init; } = string.Empty;
+    public string PageObjective { get; init; } = string.Empty;
+    public string TargetAudience { get; init; } = string.Empty;
+    public string SeoIntent { get; init; } = string.Empty;
+    public Guid TargetDocumentTypeKey { get; init; }
+    public Guid? TargetPropertyTypeKey { get; init; }
+    public Guid? TargetDataTypeKey { get; init; }
+    public Guid? ParentDocumentKey { get; init; }
+    public Guid? ExistingDocumentKey { get; init; }
+    public Guid? ReferenceDocumentKey { get; init; }
+    public bool ExecutableComposition { get; init; }
+    public IReadOnlyList<PagePlanSection> Sections { get; init; } = [];
+    public IReadOnlyList<string> ValidationWarnings { get; init; } = [];
+    public IReadOnlyList<string> UnresolvedRequirements { get; init; } = [];
+}
+
+public sealed record PagePlanSection
+{
+    public required string ClientTempId { get; init; }
+    public required int SortOrder { get; init; }
+    public required string Purpose { get; init; }
+    public required Guid ContentElementTypeKey { get; init; }
+    public string ContentElementTypeName { get; init; } = string.Empty;
+    public string ContentElementTypeAlias { get; init; } = string.Empty;
+    public Guid? TargetPropertyTypeKey { get; init; }
+    public Guid? TargetDataTypeKey { get; init; }
+    public string PlacementKind { get; init; } = "root";
+    public Guid? AreaKey { get; init; }
+    public string? ParentClientTempId { get; init; }
+    public int? ColumnSpan { get; init; }
+    public int? RowSpan { get; init; }
+    public Guid? SettingsElementTypeKey { get; init; }
+    public string Action { get; init; } = PagePlanSectionActions.ProposeNew;
+    public string SelectionRationale { get; init; } = string.Empty;
+    public IReadOnlyList<string> RequiredSettings { get; init; } = [];
+    public IReadOnlyList<string> RequiredReferences { get; init; } = [];
+    public IReadOnlyList<string> UnresolvedRequirements { get; init; } = [];
+}
+
+public sealed class PagePlanValidationResult
+{
+    public required bool Accepted { get; init; }
+    public required PagePlanDocument? Plan { get; init; }
+    public required IReadOnlyList<string> Errors { get; init; }
+    public required bool ExecutableComposition { get; init; }
+    public required bool Retryable { get; init; }
+}
+
+public sealed class PagePlanView
+{
+    public required Guid JobId { get; init; }
+    public required Guid ProposalId { get; init; }
+    public required int ProposalRevision { get; init; }
+    public required string JobState { get; init; }
+    public required PagePlanDocument? Plan { get; init; }
+    public string? FailureKind { get; init; }
+    public string? FailureMessage { get; init; }
+}
+
+public sealed class PagePlanEditRequest
+{
+    public Guid ProposalId { get; set; }
+    public IReadOnlyList<PagePlanSection> Sections { get; set; } = [];
+}
+
+public class PagePlanningException : Exception
+{
+    public PagePlanningException(string message) : base(message)
+    {
+    }
+}
+
+public sealed class PagePlanningValidationException : PagePlanningException
+{
+    public PagePlanningValidationException(string message) : base(message)
+    {
+    }
+}
+
+public sealed class PagePlanningForbiddenException : PagePlanningException
+{
+    public PagePlanningForbiddenException(string message) : base(message)
+    {
+    }
+}

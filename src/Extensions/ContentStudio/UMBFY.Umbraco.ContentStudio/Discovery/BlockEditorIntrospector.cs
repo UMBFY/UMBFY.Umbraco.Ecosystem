@@ -168,10 +168,12 @@ public sealed class BlockEditorIntrospector
         int[] columnSpanOptions = [];
         int? minColumnSpan = null;
         int? maxColumnSpan = null;
+        bool columnSpanOptionsUnknown = false;
         if (block["columnSpanOptions"] is JsonArray opts)
         {
             if (opts.Count > 0)
             {
+                int entryCount = opts.Count;
                 columnSpanOptions = opts.OfType<JsonObject>()
                     .Select(o => o["columnSpan"]?.GetValue<int>())
                     .Where(v => v.HasValue)
@@ -179,8 +181,15 @@ public sealed class BlockEditorIntrospector
                     .Distinct()
                     .OrderBy(v => v)
                     .ToArray();
-                // Malformed options (entries present but none parse) stay empty — fingerprint still sees the node via Unknown elsewhere.
-                if (columnSpanOptions.Length > 0)
+                // Malformed / partially parsed options are Unknown — never invent permissive 1–12 defaults.
+                if (columnSpanOptions.Length == 0 || columnSpanOptions.Length < entryCount)
+                {
+                    columnSpanOptionsUnknown = true;
+                    columnSpanOptions = [];
+                    minColumnSpan = null;
+                    maxColumnSpan = null;
+                }
+                else
                 {
                     minColumnSpan = columnSpanOptions.Min();
                     maxColumnSpan = columnSpanOptions.Max();
@@ -202,6 +211,7 @@ public sealed class BlockEditorIntrospector
             MinColumnSpan = minColumnSpan,
             MaxColumnSpan = maxColumnSpan,
             ColumnSpanOptions = columnSpanOptions,
+            ColumnSpanOptionsUnknown = columnSpanOptionsUnknown,
             RowMinSpan = block["rowMinSpan"]?.GetValue<int>(),
             RowMaxSpan = block["rowMaxSpan"]?.GetValue<int>(),
             AreaGridColumns = block["areaGridColumns"]?.GetValue<int>(),
@@ -236,14 +246,22 @@ public sealed class BlockEditorIntrospector
         else
         {
             var parsed = new List<BlockAreaElementAllowance>();
+            bool anyMalformed = false;
             foreach (JsonNode? entry in allowance)
             {
                 if (entry is not JsonObject obj)
+                {
+                    // Partially malformed arrays must not silently drop bad entries.
+                    anyMalformed = true;
                     continue;
+                }
 
                 Guid? key = ReadGuid(obj, "elementTypeKey");
                 if (key is null || key == Guid.Empty)
+                {
+                    anyMalformed = true;
                     continue;
+                }
 
                 parsed.Add(new BlockAreaElementAllowance
                 {
@@ -254,10 +272,12 @@ public sealed class BlockEditorIntrospector
                 });
             }
 
-            if (parsed.Count == 0)
+            if (anyMalformed || parsed.Count == 0)
             {
-                // Entries present but none yielded a valid UUID — Unknown, not Open.
+                // Any malformed entry (or none parseable) ⇒ Unknown, never Open/Restricted.
                 allowanceKind = AreaAllowanceKind.Unknown;
+                elementAllowances = [];
+                allowedKeys = [];
             }
             else
             {
@@ -327,6 +347,7 @@ public sealed class BlockEditorIntrospector
                 .Append(block.MinColumnSpan).Append(':')
                 .Append(block.MaxColumnSpan).Append(':')
                 .Append(string.Join(',', block.ColumnSpanOptions)).Append(':')
+                .Append(block.ColumnSpanOptionsUnknown).Append(':')
                 .Append(block.RowMinSpan).Append(':')
                 .Append(block.RowMaxSpan).Append(':')
                 .Append(block.AreaGridColumns).Append('|');

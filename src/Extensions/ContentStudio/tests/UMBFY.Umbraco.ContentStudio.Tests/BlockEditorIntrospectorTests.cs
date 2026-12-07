@@ -135,6 +135,70 @@ public sealed class BlockEditorIntrospectorTests
     }
 
     [Fact]
+    public void JsonPartiallyMalformedAllowance_IsUnknown_NotRestricted()
+    {
+        IDataType dataType = DataTypeProxy.CreateBlockGrid(new Dictionary<string, object>
+        {
+            ["blocks"] = JsonNode.Parse(
+                $$"""
+                [{
+                  "contentElementTypeKey": "{{ContentKey}}",
+                  "areas": [{
+                    "key": "{{AreaKey}}",
+                    "alias": "mixed",
+                    "specifiedAllowance": [
+                      { "elementTypeKey": "{{TileKey}}" },
+                      { "elementTypeKey": "not-a-uuid" }
+                    ]
+                  }]
+                }]
+                """)!,
+        });
+
+        BlockEditorProfile? profile = new BlockEditorIntrospector().TryCreate(
+            dataType,
+            new Dictionary<Guid, string>
+            {
+                [ContentKey] = "container",
+                [TileKey] = "tile",
+            });
+
+        Assert.NotNull(profile);
+        BlockAreaCapability area = Assert.Single(Assert.Single(profile!.Blocks).Areas);
+        Assert.Equal(AreaAllowanceKind.Unknown, area.AllowanceKind);
+        Assert.Empty(area.AllowedElementTypeKeys);
+    }
+
+    [Fact]
+    public void JsonPartiallyMalformedColumnSpanOptions_AreUnknown_NotPermissive()
+    {
+        IDataType dataType = DataTypeProxy.CreateBlockGrid(new Dictionary<string, object>
+        {
+            ["blocks"] = JsonNode.Parse(
+                $$"""
+                [{
+                  "contentElementTypeKey": "{{ContentKey}}",
+                  "columnSpanOptions": [
+                    { "columnSpan": 6 },
+                    "bad-entry"
+                  ]
+                }]
+                """)!,
+        });
+
+        BlockEditorProfile? profile = new BlockEditorIntrospector().TryCreate(
+            dataType,
+            new Dictionary<Guid, string> { [ContentKey] = "tile" });
+
+        Assert.NotNull(profile);
+        BlockTypeCapability block = Assert.Single(profile!.Blocks);
+        Assert.True(block.ColumnSpanOptionsUnknown);
+        Assert.Empty(block.ColumnSpanOptions);
+        Assert.Null(block.MinColumnSpan);
+        Assert.Null(block.MaxColumnSpan);
+    }
+
+    [Fact]
     public void JsonAllowanceObject_IsUnknown_NotOpen()
     {
         IDataType dataType = DataTypeProxy.CreateBlockGrid(new Dictionary<string, object>

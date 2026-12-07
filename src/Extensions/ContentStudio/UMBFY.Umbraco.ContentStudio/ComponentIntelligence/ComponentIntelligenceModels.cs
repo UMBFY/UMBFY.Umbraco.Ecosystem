@@ -339,6 +339,9 @@ public sealed class BlockTypeIntelligence
 
     public IReadOnlyList<int> ColumnSpanOptions { get; init; } = [];
 
+    /// <summary>True when column-span options could not be fully interpreted.</summary>
+    public bool ColumnSpanOptionsUnknown { get; init; }
+
     public int? RowMinSpan { get; init; }
 
     public int? RowMaxSpan { get; init; }

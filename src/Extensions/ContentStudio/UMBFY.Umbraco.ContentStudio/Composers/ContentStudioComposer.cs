@@ -22,6 +22,7 @@ using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
+using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.Semantics;
@@ -103,6 +104,8 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IGenerationWorkspaceService, GenerationWorkspaceService>();
         builder.Services.TryAddSingleton<SchemaDrivenGenerationJobExecutor>();
         builder.Services.TryAddSingleton<BusinessDiscoveryJobExecutor>();
+        builder.Services.TryAddSingleton<PagePlanningJobExecutor>();
+        builder.Services.TryAddSingleton<IPagePlanningService, PagePlanningService>();
         builder.Services.TryAddSingleton<IGenerationJobExecutor, DispatchingGenerationJobExecutor>();
         builder.Services.AddHostedService<GenerationJobWorker>();
 

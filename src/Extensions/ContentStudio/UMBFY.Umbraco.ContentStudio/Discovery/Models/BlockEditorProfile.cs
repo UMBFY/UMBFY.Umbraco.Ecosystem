@@ -67,6 +67,12 @@ public sealed class BlockTypeCapability
     /// <summary>Exact discrete column-span options from configuration when discoverable.</summary>
     public IReadOnlyList<int> ColumnSpanOptions { get; init; } = [];
 
+    /// <summary>
+    /// True when <c>columnSpanOptions</c> was present but could not be fully parsed.
+    /// Unknown layout must not become permissive defaults during planning/composition.
+    /// </summary>
+    public bool ColumnSpanOptionsUnknown { get; init; }
+
     /// <summary>Block Grid rowMinSpan when discoverable.</summary>
     public int? RowMinSpan { get; init; }
 

@@ -12,7 +12,8 @@ internal static class ComponentReadinessEvaluator
         IReadOnlyList<ComponentPropertyIntelligence> properties,
         IReadOnlyList<ComponentPlacementConstraint> placements,
         IReadOnlyList<ComponentDependencyNode> dependencies,
-        ContentTypeProfile? settingsType = null)
+        ContentTypeProfile? settingsType = null,
+        bool settingsTypeMissing = false)
     {
         var reasons = new List<string>();
         var actions = new List<string>();
@@ -97,7 +98,13 @@ internal static class ComponentReadinessEvaluator
         }
 
         string settingsStatus = GenerationReadiness.NotApplicable;
-        if (settingsType is not null)
+        if (settingsTypeMissing)
+        {
+            settingsStatus = GenerationReadiness.NotReady;
+            reasons.Add("Referenced settings element type is missing from the schema catalogue.");
+            actions.Add("Restore the settings element type or remove the block settings binding before composing.");
+        }
+        else if (settingsType is not null)
         {
             var settingsProps = settingsType.Properties.Select(p =>
             {
@@ -141,7 +148,7 @@ internal static class ComponentReadinessEvaluator
             }
             else if (settingsProps.Length > 0)
             {
-                // M4.1 catalogues settings but does not resolve values — always Partial when present.
+                // Catalogue settings but do not resolve values — Partial when present.
                 settingsStatus = GenerationReadiness.Partial;
                 reasons.Add("Settings element is catalogued; values are not auto-resolved in M4.1.");
             }
@@ -220,6 +227,8 @@ internal static class ComponentReadinessEvaluator
             || unknownPlacement
             || prohibitedOnly
             || dependencyTruncated
+            || settingsTypeMissing
+            || settingsStatus == GenerationReadiness.NotReady
             || (text == GenerationReadiness.NotReady
                 && nested.Length == 0
                 && references.Length == 0
