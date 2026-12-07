@@ -76,6 +76,9 @@ public sealed class BlockAreaCapability
 
     public required string Alias { get; init; }
 
+    /// <summary>Editor create label when discoverable from Block Grid area configuration.</summary>
+    public string? CreateLabel { get; init; }
+
     public int? Min { get; init; }
 
     public int? Max { get; init; }

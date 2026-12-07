@@ -225,6 +225,7 @@ public sealed class BlockEditorIntrospector
         {
             Key = ReadGuid(area, "key") ?? Guid.Empty,
             Alias = area["alias"]?.GetValue<string>() ?? string.Empty,
+            CreateLabel = area["createLabel"]?.GetValue<string>(),
             Min = area["minAllowed"]?.GetValue<int>(),
             Max = area["maxAllowed"]?.GetValue<int>(),
             ColumnSpan = area["columnSpan"]?.GetValue<int>(),
@@ -264,8 +265,11 @@ public sealed class BlockEditorIntrospector
             .Append(profile.UseSingleBlockMode).Append(';');
         foreach (BlockTypeCapability block in profile.Blocks.OrderBy(b => b.ContentElementTypeKey))
         {
+            // Include label as configuration identity so editor renames invalidate fingerprints
+            // even when placement/allowance structure is otherwise unchanged.
             sb.Append(block.ContentElementTypeKey).Append(':')
                 .Append(block.SettingsElementTypeKey).Append(':')
+                .Append(block.Label ?? string.Empty).Append(':')
                 .Append(block.AllowAtRoot).Append(':')
                 .Append(block.AllowInAreas).Append(':')
                 .Append(block.ColumnSpan).Append(':')
@@ -277,6 +281,7 @@ public sealed class BlockEditorIntrospector
             {
                 sb.Append(area.Key).Append('/')
                     .Append(area.Alias).Append('/')
+                    .Append(area.CreateLabel ?? string.Empty).Append('/')
                     .Append(area.AllowanceKind).Append('/')
                     .Append(area.Min).Append('-').Append(area.Max).Append('/')
                     .Append(area.ColumnSpan).Append('x').Append(area.RowSpan).Append('/')

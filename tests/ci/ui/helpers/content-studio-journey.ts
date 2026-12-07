@@ -1,5 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 import {
+  clearRememberedBearer,
+  readRememberedBearer,
+  rememberBearer,
+  watchBackofficeToken,
+} from "./backoffice";
+import {
   selectStudioCulture,
   selectStudioWebsite,
   STUDIO_SECTION_PATH,
@@ -10,8 +16,6 @@ import {
   assertDraftNotPublishedMessaging,
   revertLastApply,
 } from "./content-studio";
-
-const bearerByPage = new WeakMap<Page, string>();
 
 const PILOT_FAKE_SEO_TITLE = "Umbraco Development | UMBFY Agency";
 const PILOT_FAKE_SEO_DESCRIPTION =
@@ -61,30 +65,32 @@ export async function assertLoadedPackageVersion(
 }
 
 export async function captureBearer(page: Page): Promise<string> {
-  const cached = bearerByPage.get(page);
+  const cached = readRememberedBearer(page);
   if (cached) return cached;
 
-  let bearer = "";
-  const onRequest = (req: { headers: () => Record<string, string> }) => {
-    const auth = req.headers()["authorization"];
-    if (auth?.startsWith("Bearer ")) bearer = auth.slice(7);
-  };
-  page.on("request", onRequest);
+  watchBackofficeToken(page);
   const current = page.url();
   if (/\/umbraco\//i.test(current) && !/\/login/i.test(current)) {
     await page.reload({ waitUntil: "domcontentloaded" });
   } else {
     await page.goto(`${STUDIO_SECTION_PATH}/view/overview`);
   }
-  await page.waitForTimeout(2500);
-  page.off("request", onRequest);
+  for (let i = 0; i < 40 && !readRememberedBearer(page); i++) {
+    if (i === 0 || i === 8 || i === 20) {
+      await page
+        .goto("/umbraco/section/content", { waitUntil: "commit", timeout: 15_000 })
+        .catch(() => undefined);
+    }
+    await page.waitForTimeout(250);
+  }
+  const bearer = readRememberedBearer(page);
   expect(bearer, "Management API bearer required for persisted-state assertions").toBeTruthy();
-  bearerByPage.set(page, bearer);
-  return bearer;
+  rememberBearer(page, bearer!);
+  return bearer!;
 }
 
 export function clearBearer(page: Page): void {
-  bearerByPage.delete(page);
+  clearRememberedBearer(page);
 }
 
 export async function managementGet(
@@ -117,26 +123,34 @@ async function managementRequest(
   body?: unknown,
 ): Promise<{ status: number; json: unknown; text: string }> {
   const token = await captureBearer(page);
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    Authorization: `Bearer ${token}`,
-  };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
   const url = apiPath.startsWith("/") ? apiPath : `/${apiPath}`;
-  const response =
-    method === "GET"
-      ? await page.request.get(url, { headers })
-      : method === "POST"
-        ? await page.request.post(url, { headers, data: body })
-        : await page.request.put(url, { headers, data: body });
-  const text = await response.text();
+  // Use in-page fetch: Playwright redacts JWTs in Node, but restores them when the
+  // captured handle is passed into page.evaluate. page.request cannot use the handle.
+  const response = await page.evaluate(
+    async ({ method, url, token, body }) => {
+      const headers: Record<string, string> = {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      };
+      if (body !== undefined) headers["Content-Type"] = "application/json";
+      const r = await fetch(url, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const text = await r.text();
+      return { status: r.status, text };
+    },
+    { method, url, token, body },
+  );
+  const text = response.text;
   let json: unknown = null;
   try {
     json = text ? JSON.parse(text) : null;
   } catch {
     json = null;
   }
-  return { status: response.status(), json, text };
+  return { status: response.status, json, text };
 }
 
 export type DocumentJson = {
@@ -686,12 +700,36 @@ export async function requireDeterministicMappingFixtures(
 
 export async function loginAs(page: Page, email: string, password: string): Promise<boolean> {
   clearBearer(page);
-  await page.goto("/umbraco/login");
-  await page.locator('uui-input[name="username"] input, input[name="username"]').first().fill(email);
-  await page.locator('uui-input[name="password"] input, input[name="password"]').first().fill(password);
-  await page.locator('uui-button[type="submit"], button[type="submit"]').first().click();
-  await page.waitForTimeout(5000);
-  return !/login/.test(page.url());
+  watchBackofficeToken(page);
+  await page.goto("/umbraco/login", { waitUntil: "domcontentloaded", timeout: 120_000 });
+  const username = page
+    .locator("#username-input, input[name='username'], uui-input[name='username'] input, input[type='email']")
+    .first();
+  // Prefer attached over visible — uui login inputs can report not-visible in a fresh context.
+  try {
+    await username.waitFor({ state: "attached", timeout: 30_000 });
+  } catch {
+    return false;
+  }
+  await username.fill(email);
+  await page
+    .locator("#password-input, input[name='password'], uui-input[name='password'] input, input[type='password']")
+    .first()
+    .fill(password);
+  await page.getByRole("button", { name: /login/i }).click().catch(async () => {
+    await page.locator('uui-button[type="submit"], button[type="submit"]').first().click();
+  });
+
+  // Do not treat a transient bare /umbraco flash as authenticated — wait for a token handle.
+  for (let i = 0; i < 80 && !(readRememberedBearer(page) && !/\/login/i.test(page.url())); i++) {
+    if (i === 4 || i === 16 || i === 32) {
+      await page
+        .goto("/umbraco/section/content", { waitUntil: "commit", timeout: 15_000 })
+        .catch(() => undefined);
+    }
+    await page.waitForTimeout(250);
+  }
+  return !/login/i.test(page.url()) && !!readRememberedBearer(page);
 }
 
 export async function setStudioSectionOnGroup(
@@ -699,31 +737,22 @@ export async function setStudioSectionOnGroup(
   groupAlias: string,
   grant: boolean,
 ): Promise<boolean> {
-  const token = await captureBearer(page);
-  const list = await page.request.get("/umbraco/management/api/v1/user-group?skip=0&take=100", {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-  });
-  if (!list.ok()) return false;
-  const payload = (await list.json()) as { items?: Array<{ id?: string; alias?: string }> };
+  const list = await managementGet(page, "/umbraco/management/api/v1/user-group?skip=0&take=100");
+  if (list.status < 200 || list.status >= 300) return false;
+  const payload = list.json as { items?: Array<{ id?: string; alias?: string }> };
   const group = payload.items?.find((g) => g.alias === groupAlias);
   if (!group?.id) return false;
-  const detail = await page.request.get(`/umbraco/management/api/v1/user-group/${group.id}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-  });
-  if (!detail.ok()) return false;
-  const body = (await detail.json()) as { sections?: string[]; [key: string]: unknown };
+  const detail = await managementGet(page, `/umbraco/management/api/v1/user-group/${group.id}`);
+  if (detail.status < 200 || detail.status >= 300) return false;
+  const body = detail.json as { sections?: string[]; [key: string]: unknown };
   const sections = new Set((body.sections ?? []).filter(Boolean));
   if (grant) sections.add("Umbfy.ContentStudio.Section");
   else sections.delete("Umbfy.ContentStudio.Section");
-  const put = await page.request.put(`/umbraco/management/api/v1/user-group/${group.id}`, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    data: { ...body, sections: [...sections] },
+  const put = await managementPut(page, `/umbraco/management/api/v1/user-group/${group.id}`, {
+    ...body,
+    sections: [...sections],
   });
-  return put.ok();
+  return put.status >= 200 && put.status < 300;
 }
 
 export async function revokeStudioSectionFromGroup(page: Page, groupAlias: string): Promise<boolean> {

@@ -23,6 +23,8 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
     private readonly ComponentIntelligenceCatalogueCache _cache;
     private readonly IContentStudioAccessService _access;
     private readonly IBusinessCultureCatalog _cultures;
+    private readonly IBusinessWebsiteRootValidator _websiteRoots;
+    private readonly IBusinessKnowledgeContentValidator _contentScope;
     private readonly IContentService _content;
     private readonly IIdKeyMap _idKeys;
 
@@ -31,6 +33,8 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         ComponentIntelligenceCatalogueCache cache,
         IContentStudioAccessService access,
         IBusinessCultureCatalog cultures,
+        IBusinessWebsiteRootValidator websiteRoots,
+        IBusinessKnowledgeContentValidator contentScope,
         IContentService content,
         IIdKeyMap idKeys)
     {
@@ -38,6 +42,8 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _cultures = cultures ?? throw new ArgumentNullException(nameof(cultures));
+        _websiteRoots = websiteRoots ?? throw new ArgumentNullException(nameof(websiteRoots));
+        _contentScope = contentScope ?? throw new ArgumentNullException(nameof(contentScope));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _idKeys = idKeys ?? throw new ArgumentNullException(nameof(idKeys));
     }
@@ -73,19 +79,37 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         if (request.SiteRootKey == Guid.Empty)
             throw new ComponentIntelligenceValidationException("siteRootKey is required.");
 
-        if (!await _access.CanBrowseAsync(user, request.SiteRootKey, cancellationToken).ConfigureAwait(false))
-            throw new ComponentIntelligenceForbiddenException("Browse permission is required on the website root.");
-
         string cultureKey = string.IsNullOrWhiteSpace(request.Culture)
             ? ContentStudioPersistenceConstants.AllCulturesSentinel
             : request.Culture.Trim();
         try
         {
+            // Match sibling Content Studio APIs: only true website roots may authorize scoped composition.
+            await _websiteRoots.EnsureWebsiteRootAsync(request.SiteRootKey, cancellationToken).ConfigureAwait(false);
+
+            if (!await _access.CanBrowseAsync(user, request.SiteRootKey, cancellationToken).ConfigureAwait(false))
+                throw new ComponentIntelligenceForbiddenException("Browse permission is required on the website root.");
+
             if (!string.Equals(cultureKey, ContentStudioPersistenceConstants.AllCulturesSentinel, StringComparison.Ordinal))
                 cultureKey = await _cultures.NormalizeConfiguredCultureAsync(cultureKey, cancellationToken).ConfigureAwait(false);
             await _cultures.EnsureUserMayAccessCultureAsync(user, cultureKey, cancellationToken).ConfigureAwait(false);
             await _cultures.EnsureCultureAllowedForSiteAsync(request.SiteRootKey, cultureKey, cancellationToken)
                 .ConfigureAwait(false);
+
+            if (request.ParentDocumentKey is Guid parentKey && parentKey != Guid.Empty)
+            {
+                await _contentScope
+                    .EnsureContentScopedToSiteAsync(user, parentKey, request.SiteRootKey, cultureKey, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (ComponentIntelligenceForbiddenException)
+        {
+            throw;
+        }
+        catch (ComponentIntelligenceValidationException)
+        {
+            throw;
         }
         catch (BusinessProfileForbiddenException ex)
         {

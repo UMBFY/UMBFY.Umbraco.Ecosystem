@@ -1,6 +1,9 @@
+using System.Reflection;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.Tests.Helpers;
+using Umbraco.Cms.Core.Services;
 using Xunit;
 using AreaAllowanceKind = UMBFY.Umbraco.ContentStudio.Discovery.Models.AreaAllowanceKind;
 
@@ -906,6 +909,106 @@ public sealed class ComponentIntelligenceTests
         Assert.NotEqual(GenerationReadiness.Ready, entry.Readiness.MandatoryProperties);
         Assert.Contains(entry.Readiness.Reasons, r => r.Contains("deterministic", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(entry.Properties, p => p.DataTypeKey != Guid.Empty);
+    }
+
+
+    [Fact]
+    public async Task GetScopedCatalogueAsync_RejectsNestedSiteRootKey()
+    {
+        Guid nested = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee1");
+        Guid root = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee2");
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        roots.InvalidRoots.Add(nested);
+
+        ComponentIntelligenceService service = CreateScopedService(roots: roots);
+        ComponentIntelligenceValidationException ex = await Assert.ThrowsAsync<ComponentIntelligenceValidationException>(() =>
+            service.GetScopedCatalogueAsync(
+                FakeUser.Instance,
+                new ScopedComponentIntelligenceRequest { SiteRootKey = nested, Culture = "en-US" }));
+        Assert.Contains("website root", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task GetScopedCatalogueAsync_RejectsUnauthorizedCultureForSite()
+    {
+        Guid root = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee3");
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        FakeCultureCatalog cultures = new();
+        cultures.SiteCultures[root] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "en-US" };
+
+        ComponentIntelligenceService service = CreateScopedService(roots: roots, cultures: cultures);
+        ComponentIntelligenceValidationException ex = await Assert.ThrowsAsync<ComponentIntelligenceValidationException>(() =>
+            service.GetScopedCatalogueAsync(
+                FakeUser.Instance,
+                new ScopedComponentIntelligenceRequest { SiteRootKey = root, Culture = "da-DK" }));
+        Assert.Contains("not configured for the selected website root", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task GetScopedCatalogueAsync_RejectsParentOutsideWebsiteRoot()
+    {
+        Guid root = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee4");
+        Guid parent = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee5");
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(root);
+        FakeKnowledgeContentValidator scope = new();
+        scope.Existing.Add(parent);
+        scope.ContentToSiteRoot[parent] = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeee6");
+
+        ComponentIntelligenceService service = CreateScopedService(roots: roots, contentScope: scope);
+        ComponentIntelligenceForbiddenException ex = await Assert.ThrowsAsync<ComponentIntelligenceForbiddenException>(() =>
+            service.GetScopedCatalogueAsync(
+                FakeUser.Instance,
+                new ScopedComponentIntelligenceRequest
+                {
+                    SiteRootKey = root,
+                    Culture = "en-US",
+                    ParentDocumentKey = parent,
+                }));
+        Assert.Contains("website root", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+
+    private static ComponentIntelligenceService CreateScopedService(
+        FakeWebsiteRootValidator? roots = null,
+        FakeCultureCatalog? cultures = null,
+        FakeKnowledgeContentValidator? contentScope = null,
+        FakeAccessService? access = null)
+    {
+        return new ComponentIntelligenceService(
+            new EmptySchemaDiscovery(),
+            new ComponentIntelligenceCatalogueCache(),
+            access ?? new FakeAccessService(),
+            cultures ?? new FakeCultureCatalog(),
+            roots ?? CreateDefaultRoots(),
+            contentScope ?? new FakeKnowledgeContentValidator(),
+            Unused.Create<IContentService>(),
+            Unused.Create<IIdKeyMap>());
+    }
+
+    private static FakeWebsiteRootValidator CreateDefaultRoots()
+    {
+        FakeWebsiteRootValidator roots = new();
+        roots.ValidRoots.Add(Guid.NewGuid());
+        return roots;
+    }
+
+    private sealed class EmptySchemaDiscovery : ISchemaDiscoveryService
+    {
+        public Task<SchemaSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(MinimalSnapshot("fp-scoped-auth"));
+    }
+
+    /// <summary>Dispatch proxy that fails if an unused dependency is accidentally invoked.</summary>
+    private class Unused : DispatchProxy
+    {
+        public static T Create<T>() where T : class =>
+            Create<T, Unused>() ?? throw new InvalidOperationException($"Unable to proxy {typeof(T).Name}.");
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            throw new InvalidOperationException($"Unexpected call to {targetMethod?.DeclaringType?.Name}.{targetMethod?.Name} in scoped-auth unit test.");
     }
 
     private static SchemaSnapshot MinimalSnapshot(string fingerprint) =>
