@@ -118,6 +118,31 @@ so the engine is linear in the number of rules and there is no hidden quadratic.
 The assertions in those tests sit roughly two orders of magnitude above the measurements, so
 they fail on an algorithmic regression rather than on a busy runner.
 
+## Repository-wide verification
+
+`scripts/verify.sh` on this branch (its full run: every affected area, both channels,
+architecture, hygiene):
+
+- Hygiene: clean — no secrets, forbidden files or model ids.
+- Every client workspace: build, lint, check, test — all green, including this package's.
+- `UMBFY.Umbraco.PropertyRules.Tests`: **124/124** on both channels.
+- `UMBFY.Umbraco.Architecture.Tests`: **61/61**, including the standalone-boundary assertions.
+- Root `npm run lint`, `npm run check`, `npm test`: clean; **632** client tests across every
+  package.
+
+Three suites fail in this container and none is this package's:
+
+| Suite | Why |
+| --- | --- |
+| `UMBFY.Ecosystem.Infrastructure.Tests` (16) | `SqlServerPersistenceTests` — no SQL Server in this container |
+| `UMBFY.Umbraco.Collaboration.Tests` / `.IntegrationTests` (14) | `RedisPresenceStore` and multi-node hardening — no Redis in this container |
+| `UMBFY.Umbraco.Web.Tests` (1) | **Fixed on this branch.** The host channel assertion expected 18 unconditionally, so it failed on every `-p:UmbracoChannel=17` run; it now expects the channel the run asked for |
+
+Neither Collaboration nor the Ecosystem projects are touched by this branch: the whole diff
+against `develop` outside the package is one project reference in the validation host, the
+lock entries that follow from it, the architecture-test registration, the solution entries
+and documentation.
+
 ## Browser end-to-end suite
 
 `src/Extensions/PropertyRules/tests/e2e` is a committed Playwright suite, not a throwaway
