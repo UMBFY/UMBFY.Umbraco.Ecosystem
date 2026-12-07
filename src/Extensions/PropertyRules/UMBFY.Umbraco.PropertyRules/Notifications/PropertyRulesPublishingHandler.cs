@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.PropertyRules.Configuration;
 using UMBFY.Umbraco.PropertyRules.Internal;
 using UMBFY.Umbraco.PropertyRules.Validation;
 using Umbraco.Cms.Core.Events;
@@ -19,15 +21,18 @@ namespace UMBFY.Umbraco.PropertyRules.Notifications;
 /// </summary>
 public sealed class PropertyRulesPublishingHandler : INotificationAsyncHandler<ContentPublishingNotification>
 {
-    private readonly ContentRuleValidator _validator;
+    private readonly IContentRuleValidator _validator;
+    private readonly IOptionsMonitor<PropertyRulesOptions> _options;
     private readonly ILogger<PropertyRulesPublishingHandler> _logger;
 
     /// <summary>Creates the handler.</summary>
     public PropertyRulesPublishingHandler(
-        ContentRuleValidator validator,
+        IContentRuleValidator validator,
+        IOptionsMonitor<PropertyRulesOptions> options,
         ILogger<PropertyRulesPublishingHandler> logger)
     {
         _validator = Guard.NotNull(validator);
+        _options = Guard.NotNull(options);
         _logger = Guard.NotNull(logger);
     }
 
@@ -50,15 +55,34 @@ public sealed class PropertyRulesPublishingHandler : INotificationAsyncHandler<C
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // A fault in rule evaluation must not become a site-wide publish outage.
-                // Log it and let the publish through: failing open is the right call for an
-                // editing affordance, and the rules were never a security boundary
-                // (ADR-0019 D7).
+                // Rule enforcement could not be completed. Which way this goes is the
+                // site's decision, not ours, and the default is to block: a conditional
+                // mandatory that silently stops being enforced publishes incomplete content
+                // with nobody told, which is the worse of the two failures. Draft saving is
+                // untouched either way — this handler only sees publishes.
+                PropertyRulesOptions options = _options.CurrentValue;
+
+                if (options.OnValidationFailure == ValidationFailurePolicy.Allow)
+                {
+                    _logger.LogError(
+                        ex,
+                        "Property Rules could not validate {ContentKey} for publish. "
+                        + "UMBFY:PropertyRules:OnValidationFailure is Allow, so the publish was not blocked "
+                        + "and any conditional requirement on this document went unenforced.",
+                        content.Key);
+                    continue;
+                }
+
                 _logger.LogError(
                     ex,
-                    "Property Rules could not validate {ContentKey} for publish and did not block it.",
+                    "Property Rules could not validate {ContentKey} for publish and blocked it. "
+                    + "Fix the rule set, or set UMBFY:PropertyRules:OnValidationFailure to Allow to publish "
+                    + "without conditional enforcement, or UMBFY:PropertyRules:EnforceOnPublish to false to "
+                    + "stop enforcing altogether.",
                     content.Key);
-                continue;
+
+                notification.CancelOperation(BuildFailureMessage(content, ex));
+                return;
             }
 
             if (violations.Count == 0)
@@ -123,6 +147,28 @@ public sealed class PropertyRulesPublishingHandler : INotificationAsyncHandler<C
             ? publishing
             : content.AvailableCultures.ToArray();
     }
+
+    /// <summary>
+    /// The message an editor sees when enforcement could not run. It has to be actionable
+    /// without being an incident report: it names what failed, the document, and the two
+    /// settings that change the outcome. The exception <em>type</em> is included because it
+    /// is what an administrator greps the log for; the message is not, because an
+    /// exception from a value parse could carry a property value and content values never
+    /// leave this package (§23 of the specification).
+    /// </summary>
+    private static EventMessage BuildFailureMessage(IContent content, Exception failure) =>
+        new(
+            $"\"{content.Name}\" cannot be published yet",
+            "UMBFY Property Rules could not check this document's conditional requirements, so "
+            + "publishing was stopped rather than letting an unchecked document go live."
+            + Environment.NewLine
+            + $"The failure was a {failure.GetType().Name}; the server log has the detail, under "
+            + "UMBFY.Umbraco.PropertyRules."
+            + Environment.NewLine
+            + "Saving a draft still works. An administrator can set "
+            + "UMBFY:PropertyRules:OnValidationFailure to Allow to publish without conditional "
+            + "enforcement, or UMBFY:PropertyRules:EnforceOnPublish to false to stop enforcing.",
+            EventMessageType.Error);
 
     private static EventMessage BuildMessage(
         IContent content,

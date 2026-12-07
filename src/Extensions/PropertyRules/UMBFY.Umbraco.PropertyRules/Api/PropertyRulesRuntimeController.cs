@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.PropertyRules.Api.Models;
 using UMBFY.Umbraco.PropertyRules.Domain.Rules;
+using UMBFY.Umbraco.PropertyRules.Domain.Schema;
 using UMBFY.Umbraco.PropertyRules.Internal;
 using UMBFY.Umbraco.PropertyRules.Services;
 using Umbraco.Cms.Api.Management.Controllers;
@@ -30,9 +31,14 @@ namespace UMBFY.Umbraco.PropertyRules.Api;
 public sealed class PropertyRulesRuntimeController : ManagementApiControllerBase
 {
     private readonly IPropertyRuleService _rules;
+    private readonly IContentTypeSchemaProvider _schema;
 
     /// <summary>Creates the controller.</summary>
-    public PropertyRulesRuntimeController(IPropertyRuleService rules) => _rules = Guard.NotNull(rules);
+    public PropertyRulesRuntimeController(IPropertyRuleService rules, IContentTypeSchemaProvider schema)
+    {
+        _rules = Guard.NotNull(rules);
+        _schema = Guard.NotNull(schema);
+    }
 
     /// <summary>
     /// The enabled rules for one content type. Returns an empty list — never a 404 — for a
@@ -41,7 +47,7 @@ public sealed class PropertyRulesRuntimeController : ManagementApiControllerBase
     /// </summary>
     [HttpGet("{contentTypeKey:guid}")]
     [MapToApiVersion("1.0")]
-    [ProducesResponseType(typeof(PropertyRuleListResponseModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(RuntimeRuleSetResponseModel), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetForContentType(
         Guid contentTypeKey,
         CancellationToken cancellationToken = default)
@@ -50,10 +56,35 @@ public sealed class PropertyRulesRuntimeController : ManagementApiControllerBase
             .GetActiveForContentTypeAsync(contentTypeKey, cancellationToken)
             .ConfigureAwait(false);
 
-        return Ok(new PropertyRuleListResponseModel
+        // The property editors travel with the rules so the client can apply the same
+        // editor-aware emptiness semantics the publish validator applies. Fetched only when
+        // there is at least one rule: a workspace with no rules costs one cheap query.
+        IReadOnlyList<RuntimePropertyModel> properties = Array.Empty<RuntimePropertyModel>();
+
+        if (rules.Count > 0)
+        {
+            ContentTypeSchema? schema = await _schema
+                .GetAsync(contentTypeKey, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (schema is not null)
+            {
+                properties = schema.Properties
+                    .Select(property => new RuntimePropertyModel
+                    {
+                        PropertyKey = property.Key,
+                        Alias = property.Alias,
+                        EditorAlias = property.EditorAlias,
+                    })
+                    .ToArray();
+            }
+        }
+
+        return Ok(new RuntimeRuleSetResponseModel
         {
             Total = rules.Count,
             Items = rules.Select(PropertyRuleMapper.Map).ToArray(),
+            Properties = properties,
         });
     }
 }

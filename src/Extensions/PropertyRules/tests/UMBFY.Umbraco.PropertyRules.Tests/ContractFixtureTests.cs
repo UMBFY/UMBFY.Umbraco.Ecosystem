@@ -22,6 +22,8 @@ public sealed class ContractFixtureTests
 
     public static TheoryData<string> ResolutionCases => CaseNames("resolution.json");
 
+    public static TheoryData<string> EmptinessCases => CaseNames("emptiness.json");
+
     [Theory]
     [MemberData(nameof(NormalizationCases))]
     public void Normalization_MatchesFixture(string caseName)
@@ -221,6 +223,26 @@ public sealed class ContractFixtureTests
             new PropertyReference(FixtureLoader.KeyForAlias(alias), alias),
             BuildActions(node["onMatch"]),
             BuildActions(node["onMismatch"]));
+    }
+
+    /// <summary>
+    /// Property-editor-aware emptiness. The same corpus runs in Vitest, so an editor family
+    /// handled on one side and not the other fails CI.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(EmptinessCases))]
+    public void Emptiness_MatchesFixture(string caseName)
+    {
+        JsonNode node = Case("emptiness.json", caseName);
+
+        string? editor = node["editor"] is JsonValue value && value.TryGetValue(out string? alias)
+            ? alias
+            : null;
+
+        bool expected = node["expect"]!.GetValue<bool>();
+        bool actual = PropertyValueEmptiness.IsEmpty(editor, FixtureLoader.ToRawValue(node["raw"]));
+
+        Assert.Equal(expected, actual);
     }
 
     private static PropertyActionSet BuildActions(JsonNode? node)

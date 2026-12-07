@@ -1,8 +1,8 @@
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.PropertyRules.Configuration;
 using UMBFY.Umbraco.PropertyRules.Domain.Rules;
 using UMBFY.Umbraco.PropertyRules.Domain.Schema;
+using UMBFY.Umbraco.PropertyRules.Domain.ValueNormalization;
 using UMBFY.Umbraco.PropertyRules.Evaluation;
 using UMBFY.Umbraco.PropertyRules.Internal;
 using UMBFY.Umbraco.PropertyRules.Services;
@@ -20,7 +20,7 @@ namespace UMBFY.Umbraco.PropertyRules.Validation;
 /// (ADR-0019 D3).
 /// </para>
 /// </summary>
-public sealed class ContentRuleValidator
+public sealed class ContentRuleValidator : IContentRuleValidator
 {
     /// <summary>
     /// How deep nested blocks are followed. Beyond this the validator stops rather than
@@ -44,16 +44,7 @@ public sealed class ContentRuleValidator
         _options = Guard.NotNull(options);
     }
 
-    /// <summary>
-    /// Validates one document for the cultures being published.
-    /// </summary>
-    /// <param name="content">The content being published.</param>
-    /// <param name="cultures">
-    /// Cultures being published. Pass an empty list for invariant content; a variant
-    /// document is only validated for the cultures actually going live, so publishing
-    /// English is not blocked by an incomplete Arabic variant.
-    /// </param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <inheritdoc />
     public async Task<IReadOnlyList<PropertyRuleViolation>> ValidateAsync(
         IContent content,
         IReadOnlyList<string> cultures,
@@ -69,6 +60,11 @@ public sealed class ContentRuleValidator
         }
 
         var violations = new List<PropertyRuleViolation>();
+
+        // Deduplicates across culture passes. Keyed by where the property is, not by which
+        // pass found it, so a block exposed only to the last culture published still reports
+        // its invariant properties exactly once.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
 
         // An invariant document is validated once with a null culture. A variant document is
         // validated once per culture going live.
@@ -90,6 +86,7 @@ public sealed class ContentRuleValidator
                     blockSettings: null,
                     depth: 0,
                     violations,
+                    seen,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -107,6 +104,7 @@ public sealed class ContentRuleValidator
         IPropertyValueLookup? blockSettings,
         int depth,
         List<PropertyRuleViolation> violations,
+        HashSet<string> seen,
         CancellationToken cancellationToken)
     {
         if (depth > MaxBlockDepth)
@@ -147,8 +145,22 @@ public sealed class ContentRuleValidator
                     continue;
                 }
 
+                // An invariant property holds one value however many cultures are going
+                // live, so its violation carries no culture and is reported once. Reporting
+                // it per culture made one problem look like three.
+                string? reportedCulture = property.VariesByCulture ? culture : null;
+
+                if (!seen.Add(ViolationKey(blockPath, inBlockSettings, property.Key, reportedCulture)))
+                {
+                    continue;
+                }
+
                 object? raw = valueByAlias(property.Alias);
-                if (!ValueIsEmpty(raw))
+
+                // Emptiness is decided per property editor: an empty Multi URL Picker
+                // persists as the string "[]" and an emptied Rich Text editor as
+                // "<p></p>", both of which a blank-string test accepts.
+                if (!PropertyValueEmptiness.IsEmpty(property.EditorAlias, raw))
                 {
                     continue;
                 }
@@ -157,7 +169,7 @@ public sealed class ContentRuleValidator
                 {
                     ContentKey = content.Key,
                     ContentName = content.Name,
-                    Culture = culture,
+                    Culture = reportedCulture,
                     PropertyAlias = property.Alias,
                     PropertyKey = property.Key,
                     RuleId = state.RequiredByRuleId ?? Guid.Empty,
@@ -177,14 +189,23 @@ public sealed class ContentRuleValidator
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            IReadOnlyList<BlockElement> blocks = BlockValueReader.Read(valueByAlias(property.Alias));
-            if (blocks.Count == 0)
+            BlockReadResult read = BlockValueReader.ReadDetailed(valueByAlias(property.Alias));
+            if (read.Elements.Count == 0)
             {
                 continue;
             }
 
-            foreach (BlockElement block in blocks)
+            foreach (BlockElement block in read.Elements)
             {
+                // A block the culture being published does not have is not this publish's
+                // business. Umbraco keeps every variant's blocks in one contentData bag, so
+                // without this check publishing English reported requirements against
+                // blocks that only exist in the Arabic variant.
+                if (!block.IsExposedTo(culture))
+                {
+                    continue;
+                }
+
                 await ValidateBlockAsync(
                         content,
                         block,
@@ -193,11 +214,26 @@ public sealed class ContentRuleValidator
                         blockPath,
                         depth,
                         violations,
+                        seen,
                         cancellationToken)
                     .ConfigureAwait(false);
             }
         }
     }
+
+    /// <summary>
+    /// Identity of a reported violation: which dataset, which property, which variant. Two
+    /// culture passes that reach the same invariant property produce the same key.
+    /// </summary>
+    private static string ViolationKey(
+        IReadOnlyList<string> blockPath,
+        bool inBlockSettings,
+        Guid propertyKey,
+        string? culture) =>
+        string.Join('\u001f', blockPath)
+        + (inBlockSettings ? "\u001fsettings" : string.Empty)
+        + '\u001f' + propertyKey.ToString("D")
+        + '\u001f' + (culture ?? string.Empty);
 
     private async Task ValidateBlockAsync(
         IContent content,
@@ -207,6 +243,7 @@ public sealed class ContentRuleValidator
         IReadOnlyList<string> blockPath,
         int depth,
         List<PropertyRuleViolation> violations,
+        HashSet<string> seen,
         CancellationToken cancellationToken)
     {
         ContentTypeSchema? blockSchema = await _schema
@@ -247,6 +284,7 @@ public sealed class ContentRuleValidator
                 settingsLookup,
                 depth + 1,
                 violations,
+                seen,
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -258,42 +296,14 @@ public sealed class ContentRuleValidator
                     settingsElement.ContentTypeKey,
                     alias => BlockValueReader.ReadValue(settingsElement.Values, alias, culture, segment: null),
                     culture,
-                    path,
+                        path,
                     inBlockSettings: true,
                     blockSettings: null,
                     depth + 1,
                     violations,
+                    seen,
                     cancellationToken)
                 .ConfigureAwait(false);
         }
-    }
-
-    /// <summary>
-    /// Whether a value counts as "not filled in" for a conditional requirement.
-    /// <para>
-    /// Deliberately stricter than <c>ValueNormalizer</c>'s notion of empty in one respect: a
-    /// boolean <c>false</c> is a real answer to a yes/no question, so a required True/False
-    /// property is satisfied by false. Treating false as empty would make "required" mean
-    /// "must be ticked", which is not what the action says.
-    /// </para>
-    /// </summary>
-    private static bool ValueIsEmpty(object? raw)
-    {
-        switch (raw)
-        {
-            case null:
-                return true;
-            case bool:
-                return false;
-            case string text:
-                return string.IsNullOrWhiteSpace(text);
-            case JsonArray array:
-                return array.Count == 0;
-        }
-
-        Domain.ValueNormalization.NormalizedValue normalized =
-            Domain.ValueNormalization.ValueNormalizer.Normalize(raw);
-
-        return normalized.IsEmpty;
     }
 }

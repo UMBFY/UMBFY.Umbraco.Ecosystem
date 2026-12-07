@@ -9,15 +9,27 @@
 
 import { mapRules } from "./rule-mapper.js";
 import { requestJson, type UmbfyApiConfigurationProvider } from "./http.js";
-import type { PropertyRuleListResponseModel } from "./wire-types.js";
+import type { RuntimeRuleSetResponseModel } from "./wire-types.js";
 import type { PropertyRule } from "../evaluation/types.js";
 
 /** How long a fetched rule set is reused. Short: a rule change should show up promptly. */
 const CACHE_TTL_MS = 30_000;
 
+/**
+ * A content type's rules together with the property editor of each of its properties, keyed
+ * by property key. Emptiness semantics depend on the editor, and the client has no other
+ * source for it.
+ */
+export interface RuntimeRuleSet {
+  readonly rules: readonly PropertyRule[];
+  readonly editorAliases: ReadonlyMap<string, string>;
+}
+
+const EMPTY_SET: RuntimeRuleSet = { rules: [], editorAliases: new Map() };
+
 interface CacheEntry {
   readonly fetchedAt: number;
-  readonly rules: Promise<readonly PropertyRule[]>;
+  readonly ruleSet: Promise<RuntimeRuleSet>;
 }
 
 const cache = new Map<string, CacheEntry>();
@@ -46,32 +58,39 @@ export async function getRulesForContentType(
   configuration: UmbfyApiConfigurationProvider,
   contentTypeKey: string,
   options: { readonly signal?: AbortSignal; readonly onError?: (error: unknown) => void } = {},
-): Promise<readonly PropertyRule[]> {
+): Promise<RuntimeRuleSet> {
   const now = Date.now();
   const cached = cache.get(contentTypeKey);
 
   if (cached !== undefined && now - cached.fetchedAt < CACHE_TTL_MS) {
-    return cached.rules;
+    return cached.ruleSet;
   }
 
-  const rules = (async (): Promise<readonly PropertyRule[]> => {
+  const ruleSet = (async (): Promise<RuntimeRuleSet> => {
     try {
-      const response = await requestJson<PropertyRuleListResponseModel>(
+      const response = await requestJson<RuntimeRuleSetResponseModel>(
         configuration,
         `runtime/${encodeURIComponent(contentTypeKey)}`,
         { signal: options.signal },
       );
 
-      return mapRules(response?.items ?? []);
+      const editorAliases = new Map<string, string>();
+      for (const property of response?.properties ?? []) {
+        if (property.propertyKey !== undefined && property.editorAlias !== undefined) {
+          editorAliases.set(property.propertyKey.toLowerCase(), property.editorAlias);
+        }
+      }
+
+      return { rules: mapRules(response?.items ?? []), editorAliases };
     } catch (error) {
       // Drop the failed entry so the next workspace retries rather than caching the
       // failure for the whole TTL.
       cache.delete(contentTypeKey);
       options.onError?.(error);
-      return [];
+      return EMPTY_SET;
     }
   })();
 
-  cache.set(contentTypeKey, { fetchedAt: now, rules });
-  return rules;
+  cache.set(contentTypeKey, { fetchedAt: now, ruleSet });
+  return ruleSet;
 }

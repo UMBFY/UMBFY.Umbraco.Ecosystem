@@ -93,6 +93,45 @@ public sealed class PropertyRuleListResponseModel
     public int Total { get; set; }
 }
 
+/// <summary>
+/// The runtime's view of one content type: its enabled rules plus the property editor of
+/// each property a rule can target.
+/// <para>
+/// The editor alias is included because the backoffice's own
+/// <c>UmbPropertyTypeModel</c> carries only <c>dataType.unique</c>, not the editor's schema
+/// alias, so the client cannot work out on its own that a property is a Multi URL Picker
+/// and that <c>"[]"</c> therefore means empty. Without it the client and the server would
+/// disagree about emptiness, which is exactly what the shared emptiness contract exists to
+/// prevent.
+/// </para>
+/// </summary>
+public sealed class RuntimeRuleSetResponseModel
+{
+    /// <summary>The enabled rules for the content type.</summary>
+    public IReadOnlyList<PropertyRuleResponseModel> Items { get; set; } =
+        Array.Empty<PropertyRuleResponseModel>();
+
+    /// <summary>Number of rules returned.</summary>
+    public int Total { get; set; }
+
+    /// <summary>The content type's properties, for emptiness semantics.</summary>
+    public IReadOnlyList<RuntimePropertyModel> Properties { get; set; } =
+        Array.Empty<RuntimePropertyModel>();
+}
+
+/// <summary>A property as the content editor runtime needs to know it.</summary>
+public sealed class RuntimePropertyModel
+{
+    /// <summary>Stable property type key.</summary>
+    public Guid PropertyKey { get; set; }
+
+    /// <summary>Property alias.</summary>
+    public string Alias { get; set; } = string.Empty;
+
+    /// <summary>Property editor schema alias, e.g. <c>Umbraco.MultiUrlPicker</c>.</summary>
+    public string EditorAlias { get; set; } = string.Empty;
+}
+
 /// <summary>A diagnostic finding.</summary>
 public sealed class RuleDiagnosticModel
 {

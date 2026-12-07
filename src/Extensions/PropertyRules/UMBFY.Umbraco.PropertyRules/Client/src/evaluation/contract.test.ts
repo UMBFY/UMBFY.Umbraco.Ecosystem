@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import { caseName, keyForAlias, loadCases, requiredString, ruleIdForFixture, stringArray } from "./fixtures.test-support.js";
+import { isValueEmptyForEditor } from "./emptiness.js";
 import { asText, normalizeValue, type NormalizedValue } from "./normalize.js";
 import { evaluateOperator } from "./operators.js";
 import { lookupFrom, resolveRules } from "./resolve.js";
@@ -205,4 +206,15 @@ describe("text projection", () => {
     // always emit ".000" and the two sides' contains/startsWith would disagree.
     expect(asText(normalizeValue("2026-03-01T09:30:00Z"))).toBe("2026-03-01T09:30:00Z");
   });
+});
+
+describe("emptiness fixtures", () => {
+  // Property-editor-aware emptiness. The same corpus runs in xUnit, so an editor family
+  // handled on one side and not the other fails CI.
+  for (const node of loadCases("emptiness.json")) {
+    it(caseName(node), () => {
+      const editor = typeof node["editor"] === "string" ? node["editor"] : null;
+      expect(isValueEmptyForEditor(editor, node["raw"])).toBe(node["expect"]);
+    });
+  }
 });

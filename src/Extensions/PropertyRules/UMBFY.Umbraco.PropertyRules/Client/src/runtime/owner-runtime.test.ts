@@ -69,6 +69,12 @@ async function harness(
   rules: readonly PropertyRule[],
   displayLink: unknown,
   link: unknown,
+  /**
+   * Property editor of the `link` property, as the runtime feed supplies it. Left out by
+   * most tests, which only care about visibility; set by the emptiness tests, because
+   * whether `"[]"` counts as filled in depends on the editor.
+   */
+  linkEditorAlias?: string,
 ): Promise<Harness> {
   const host = new UmbfyTestControllerHost();
   const viewGuard = new UmbVariantPropertyGuardManager(host);
@@ -108,6 +114,9 @@ async function harness(
     // The rule set normally comes from the Management API; injected here so the test
     // exercises the guard and validation behaviour rather than the fetch.
     loadRules: async () => rules,
+    editorAliases: linkEditorAlias === undefined
+      ? new Map()
+      : new Map([[LINK.toLowerCase(), linkEditorAlias]]),
     scopeLabel: "test",
   });
 
@@ -245,5 +254,62 @@ describe("UmbfyPropertyRuleOwnerRuntime", () => {
 
     expect(first.linkVisible()).toBe(false);
     expect(second.linkVisible()).toBe(false);
+  });
+});
+
+describe("editor-aware emptiness", () => {
+  // A Multi URL Picker with nothing chosen persists as the string "[]". Before the shared
+  // emptiness contract this counted as filled in, so a conditional requirement on a link
+  // picker passed with no link chosen — on the client and on the server.
+  it("treats an empty Multi URL Picker as unfilled", async () => {
+    const scenario = await harness([displayLinkRule()], true, "[]", "Umbraco.MultiUrlPicker");
+
+    expect(scenario.linkVisible()).toBe(true);
+    expect(scenario.messageBodies()).toHaveLength(1);
+  });
+
+  it("treats a picker item with no identity as unfilled", async () => {
+    const scenario = await harness(
+      [displayLinkRule()],
+      true,
+      '[{"url":"","name":""}]',
+      "Umbraco.MultiUrlPicker",
+    );
+
+    expect(scenario.messageBodies()).toHaveLength(1);
+  });
+
+  it("accepts a chosen link", async () => {
+    const scenario = await harness(
+      [displayLinkRule()],
+      true,
+      '[{"name":"Docs","url":"https://umbraco.com"}]',
+      "Umbraco.MultiUrlPicker",
+    );
+
+    expect(scenario.messageBodies()).toEqual([]);
+  });
+
+  it("treats cleared rich text markup as unfilled", async () => {
+    const scenario = await harness([displayLinkRule()], true, "<p>&nbsp;</p>", "Umbraco.RichText");
+
+    expect(scenario.messageBodies()).toHaveLength(1);
+  });
+
+  it("treats an emptied Block List as unfilled", async () => {
+    const scenario = await harness(
+      [displayLinkRule()],
+      true,
+      '{"layout":{"Umbraco.BlockList":[]},"contentData":[],"settingsData":[]}',
+      "Umbraco.BlockList",
+    );
+
+    expect(scenario.messageBodies()).toHaveLength(1);
+  });
+
+  it("accepts a number of zero", async () => {
+    const scenario = await harness([displayLinkRule()], true, 0, "Umbraco.Integer");
+
+    expect(scenario.messageBodies()).toEqual([]);
   });
 });

@@ -41,6 +41,8 @@ public sealed class PropertyRulesComposer : IComposer
         builder.Services.AddSingleton<IPropertyRuleService, PropertyRuleService>();
         builder.Services.AddSingleton<IRuleTransferService, RuleTransferService>();
         builder.Services.AddSingleton<ContentRuleValidator>();
+        builder.Services.AddSingleton<IContentRuleValidator>(
+            provider => provider.GetRequiredService<ContentRuleValidator>());
 
         // Distributed invalidation rides Umbraco's own cache refresher infrastructure, so a
         // load-balanced installation needs no extra infrastructure.

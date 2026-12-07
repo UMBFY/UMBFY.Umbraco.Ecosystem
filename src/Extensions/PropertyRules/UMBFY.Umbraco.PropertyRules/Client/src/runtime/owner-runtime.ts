@@ -34,8 +34,8 @@ import {
   UMBFY_PROPERTY_RULES_VALIDATION_TYPE,
 } from "../constants.js";
 import { getRulesForContentType } from "../api/rule-repository.js";
+import { isValueEmptyForEditor } from "../evaluation/emptiness.js";
 import type { UmbfyApiConfigurationProvider } from "../api/http.js";
-import { normalizeValue } from "../evaluation/normalize.js";
 import { relevantProperties, resolveRules, type PropertyValueLookup } from "../evaluation/resolve.js";
 import type { PropertyReference, PropertyRule, ResolvedPropertyState } from "../evaluation/types.js";
 
@@ -91,6 +91,12 @@ export interface PropertyRuleOwnerContext {
    */
   readonly loadRules?: (contentTypeKeys: readonly string[]) => Promise<readonly PropertyRule[]>;
 
+  /**
+   * Property editor schema alias per property key, lower-cased. Supplied by the runtime
+   * feed in production; a test can pass it alongside `loadRules`.
+   */
+  readonly editorAliases?: ReadonlyMap<string, string>;
+
   /** A label for diagnostics. Never carries a content value. */
   readonly scopeLabel: string;
 }
@@ -100,6 +106,13 @@ interface PropertyMeta {
   readonly alias: string;
   readonly variesByCulture: boolean;
   readonly variesBySegment: boolean;
+  /**
+   * Property editor schema alias, or null when the runtime feed did not carry one.
+   * Umbraco's own property model has only `dataType.unique`, so this comes from the
+   * package's runtime endpoint; without it the client could not tell that an empty Multi
+   * URL Picker persists as `"[]"`.
+   */
+  readonly editorAlias: string | null;
 }
 
 /** Guard axis, used to build a rule unique. */
@@ -118,6 +131,7 @@ export class UmbfyPropertyRuleOwnerRuntime extends UmbControllerBase {
   #rules: readonly PropertyRule[] = [];
   #properties = new Map<string, PropertyMeta>();
   #settingsProperties = new Map<string, PropertyMeta>();
+  #editorAliases: ReadonlyMap<string, string> = new Map();
   #values: readonly OwnerPropertyValue[] = [];
   #settingsValues: readonly OwnerPropertyValue[] = [];
   #variantIds: readonly UmbVariantId[] = [UmbVariantId.CreateInvariant()];
@@ -168,7 +182,7 @@ export class UmbfyPropertyRuleOwnerRuntime extends UmbControllerBase {
     this.observe(
       context.owner.structure.contentTypeProperties,
       (properties) => {
-        this.#properties = toPropertyMap(properties ?? []);
+        this.#properties = toPropertyMap(properties ?? [], this.#editorAliases);
         this.#reevaluate({ force: true });
       },
       `${UMBFY_PROPERTY_RULES_GUARD_PREFIX}-properties-${context.scopeLabel}`,
@@ -199,7 +213,7 @@ export class UmbfyPropertyRuleOwnerRuntime extends UmbControllerBase {
       this.observe(
         context.settingsOwner.structure.contentTypeProperties,
         (properties) => {
-          this.#settingsProperties = toPropertyMap(properties ?? []);
+          this.#settingsProperties = toPropertyMap(properties ?? [], this.#editorAliases);
           this.#reevaluate({ force: true });
         },
         `${UMBFY_PROPERTY_RULES_GUARD_PREFIX}-settingsProperties-${context.scopeLabel}`,
@@ -225,26 +239,42 @@ export class UmbfyPropertyRuleOwnerRuntime extends UmbControllerBase {
 
     this.#contentTypeKeys = [...uniques];
 
-    const load =
-      this.#context.loadRules
-      ?? (async (keys: readonly string[]) => {
-        const sets = await Promise.all(
-          keys.map((key) =>
-            getRulesForContentType(this.#context.configuration, key, {
-              onError: (error) => this.#reportLoadFailure(error),
-            }),
-          ),
-        );
-        return sets.flat();
-      });
+    let rules: readonly PropertyRule[];
+    let editorAliases: ReadonlyMap<string, string>;
 
-    const rules = await load(this.#contentTypeKeys);
+    if (this.#context.loadRules !== undefined) {
+      rules = await this.#context.loadRules(this.#contentTypeKeys);
+      editorAliases = this.#context.editorAliases ?? new Map();
+    } else {
+      const sets = await Promise.all(
+        this.#contentTypeKeys.map((key) =>
+          getRulesForContentType(this.#context.configuration, key, {
+            onError: (error) => this.#reportLoadFailure(error),
+          }),
+        ),
+      );
+
+      // The owner content type and its compositions each return their own properties;
+      // merging them is safe because a property key identifies a property globally.
+      const merged = new Map<string, string>();
+      for (const set of sets) {
+        for (const [key, alias] of set.editorAliases) {
+          merged.set(key, alias);
+        }
+      }
+
+      rules = sets.flatMap((set) => set.rules);
+      editorAliases = merged;
+    }
 
     // A later emission may have superseded this load while it was in flight.
     if (!sameKeys(this.#contentTypeKeys, uniques)) {
       return;
     }
 
+    this.#editorAliases = editorAliases;
+    this.#properties = toPropertyMap([...this.#properties.values()], editorAliases);
+    this.#settingsProperties = toPropertyMap([...this.#settingsProperties.values()], editorAliases);
     this.#rules = rules;
     this.#reevaluate({ force: true });
     this.#markReady();
@@ -385,7 +415,10 @@ export class UmbfyPropertyRuleOwnerRuntime extends UmbControllerBase {
     const unmet =
       state.required
       && !state.hidden
-      && valueIsEmpty(this.#rawValue(this.#values, meta, propertyVariantId));
+      && isValueEmptyForEditor(
+        meta.editorAlias,
+        this.#rawValue(this.#values, meta, propertyVariantId),
+      );
 
     if (!unmet) {
       controller.messages.removeMessageByKey(key);
@@ -508,7 +541,10 @@ export class UmbfyPropertyRuleOwnerRuntime extends UmbControllerBase {
   }
 }
 
-function toPropertyMap(properties: readonly UmbPropertyTypeModel[]): Map<string, PropertyMeta> {
+function toPropertyMap(
+  properties: readonly (UmbPropertyTypeModel | PropertyMeta)[],
+  editorAliases: ReadonlyMap<string, string>,
+): Map<string, PropertyMeta> {
   const map = new Map<string, PropertyMeta>();
 
   for (const property of properties) {
@@ -517,24 +553,11 @@ function toPropertyMap(properties: readonly UmbPropertyTypeModel[]): Map<string,
       alias: property.alias,
       variesByCulture: property.variesByCulture === true,
       variesBySegment: property.variesBySegment === true,
+      editorAlias: editorAliases.get(property.unique.toLowerCase()) ?? null,
     });
   }
 
   return map;
-}
-
-/**
- * Whether a value counts as filled in for a conditional requirement.
- *
- * A boolean `false` is a real answer, not a missing one: "required" must never mean "must
- * be ticked". The server's `ContentRuleValidator` applies the same rule.
- */
-function valueIsEmpty(raw: unknown): boolean {
-  if (typeof raw === "boolean") {
-    return false;
-  }
-
-  return normalizeValue(raw).kind === "empty";
 }
 
 function sameKeys(left: readonly string[], right: readonly string[]): boolean {

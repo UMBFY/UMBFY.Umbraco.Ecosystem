@@ -73,6 +73,25 @@ export interface PropertyRuleListResponseModel {
   readonly total: number;
 }
 
+/** One property as the content editor runtime needs to know it. */
+export interface RuntimePropertyModel {
+  readonly propertyKey: string;
+  readonly alias: string;
+  readonly editorAlias: string;
+}
+
+/**
+ * The runtime feed: a content type's enabled rules plus the property editor of each of its
+ * properties. The editor aliases are needed because Umbraco's own `UmbPropertyTypeModel`
+ * carries only `dataType.unique`, so the client cannot otherwise tell that a property is a
+ * Multi URL Picker and that `"[]"` therefore means empty.
+ */
+export interface RuntimeRuleSetResponseModel {
+  readonly items: readonly PropertyRuleResponseModel[];
+  readonly total: number;
+  readonly properties?: readonly RuntimePropertyModel[];
+}
+
 /** One diagnostic from the validator. */
 export interface RuleDiagnosticModel {
   readonly code: string;

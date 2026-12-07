@@ -20,6 +20,76 @@ public sealed record BlockElement
 
     /// <summary>Zero-based position among the blocks in its property, for addressing in messages.</summary>
     public int Index { get; init; }
+
+    /// <summary>
+    /// The cultures this block instance is exposed to, or null when the value carries no
+    /// exposure information.
+    /// <para>
+    /// Umbraco records exposure per block per culture: a block added while editing one
+    /// variant exists in <c>contentData</c> but is not part of another variant until it is
+    /// exposed there. Publishing a culture must not validate a block that culture does not
+    /// have, and a null entry in the exposure list means "every culture".
+    /// </para>
+    /// </summary>
+    public IReadOnlyList<string?>? ExposedCultures { get; init; }
+
+    /// <summary>
+    /// Whether this block takes part in the given culture's variant. True when the value
+    /// carries no exposure information, because older values and invariant properties have
+    /// none and under-validating is the worse failure.
+    /// </summary>
+    public bool IsExposedTo(string? culture)
+    {
+        if (ExposedCultures is null)
+        {
+            return true;
+        }
+
+        foreach (string? exposed in ExposedCultures)
+        {
+            // A null exposure culture means the block is part of every variant.
+            if (exposed is null
+                || string.Equals(exposed, culture, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+/// <summary>
+/// The blocks a property value holds, and what reading its layout established.
+/// </summary>
+public sealed record BlockReadResult
+{
+    /// <summary>The blocks that are actually placed, in layout order.</summary>
+    public required IReadOnlyList<BlockElement> Elements { get; init; }
+
+    /// <summary>
+    /// True when the value carried a usable layout, so <see cref="Elements"/> is the set of
+    /// blocks that are really placed. False when no layout could be read, in which case
+    /// every <c>contentData</c> entry is returned instead — under-validating is the worse
+    /// failure, so an unreadable layout falls back to validating everything.
+    /// </summary>
+    public required bool LayoutResolved { get; init; }
+
+    /// <summary>
+    /// <c>contentData</c> entries the layout does not place: blocks an editor deleted whose
+    /// data Umbraco has not pruned yet, and blocks left behind by an exposure change. They
+    /// are not validated — an editor cannot see or fix them, so a violation against one
+    /// would be an unfixable publish block.
+    /// </summary>
+    public required int OrphanedCount { get; init; }
+
+    /// <summary>An empty result.</summary>
+    public static BlockReadResult Empty { get; } = new()
+    {
+        Elements = Array.Empty<BlockElement>(),
+        LayoutResolved = false,
+        OrphanedCount = 0,
+    };
 }
 
 /// <summary>
@@ -39,46 +109,108 @@ public sealed record BlockElement
 public static class BlockValueReader
 {
     /// <summary>
-    /// Returns the block instances held by a property value, or an empty list when the value
-    /// is not a block editor value.
+    /// Returns the block instances a property value actually places, or an empty list when
+    /// the value is not a block editor value.
     /// </summary>
-    public static IReadOnlyList<BlockElement> Read(object? rawValue)
+    public static IReadOnlyList<BlockElement> Read(object? rawValue) => ReadDetailed(rawValue).Elements;
+
+    /// <summary>
+    /// Returns the blocks a property value places, in layout order, plus what reading the
+    /// layout established.
+    /// <para>
+    /// Only blocks the layout places are returned. A block editor's <c>contentData</c> is a
+    /// flat bag that can outlive the layout entry that referenced it: deleting a block, or
+    /// changing which cultures a block is exposed to, can leave data behind. Validating
+    /// every <c>contentData</c> entry would raise a conditional requirement against a block
+    /// no editor can see, and no amount of editing would clear it — the document simply
+    /// could not be published. Resolving the layout first is what stops that.
+    /// </para>
+    /// <para>
+    /// When no layout can be read at all, every entry is returned and
+    /// <see cref="BlockReadResult.LayoutResolved"/> is false. Skipping blocks because the
+    /// layout was unreadable would silently stop enforcing rules, which is the worse
+    /// failure of the two.
+    /// </para>
+    /// </summary>
+    public static BlockReadResult ReadDetailed(object? rawValue)
     {
         JsonObject? root = AsObject(rawValue);
-        if (root is null)
+        if (root is null || root["contentData"] is not JsonArray contentData)
         {
-            return Array.Empty<BlockElement>();
-        }
-
-        if (root["contentData"] is not JsonArray contentData)
-        {
-            return Array.Empty<BlockElement>();
+            return BlockReadResult.Empty;
         }
 
         Dictionary<Guid, BlockElement> settings = ReadSettings(root);
-        Dictionary<Guid, Guid> settingsKeyByContentKey = ReadLayoutPairs(root);
+        LayoutIndex layout = ReadLayout(root);
+        Dictionary<Guid, List<string?>>? exposure = ReadExposure(root);
 
-        var elements = new List<BlockElement>();
-        int index = 0;
+        // Index contentData by key so the layout can drive the order.
+        var byKey = new Dictionary<Guid, JsonObject>();
+        var inFileOrder = new List<(Guid Key, JsonObject Node)>();
 
         foreach (JsonNode? node in contentData)
         {
-            if (node is not JsonObject block)
+            if (node is not JsonObject block || !TryGuid(block, "key", out Guid key))
             {
                 continue;
             }
 
-            if (!TryGuid(block, "key", out Guid key)
-                || !TryGuid(block, "contentTypeKey", out Guid contentTypeKey))
+            // A duplicated key is data corruption; the first wins, which is what Umbraco's
+            // own lookup does.
+            if (byKey.TryAdd(key, block))
+            {
+                inFileOrder.Add((key, block));
+            }
+        }
+
+        IReadOnlyList<(Guid Key, JsonObject Node)> ordered;
+        int orphaned;
+
+        if (layout.Resolved)
+        {
+            var placed = new List<(Guid, JsonObject)>();
+            foreach (Guid contentKey in layout.ContentKeys)
+            {
+                if (byKey.TryGetValue(contentKey, out JsonObject? node))
+                {
+                    placed.Add((contentKey, node));
+                }
+            }
+
+            ordered = placed;
+            orphaned = inFileOrder.Count - placed.Count;
+        }
+        else
+        {
+            ordered = inFileOrder;
+            orphaned = 0;
+        }
+
+        var elements = new List<BlockElement>(ordered.Count);
+        int index = 0;
+
+        foreach ((Guid key, JsonObject block) in ordered)
+        {
+            if (!TryGuid(block, "contentTypeKey", out Guid contentTypeKey))
             {
                 continue;
             }
 
             BlockElement? blockSettings = null;
-            if (settingsKeyByContentKey.TryGetValue(key, out Guid settingsKey)
+            if (layout.SettingsKeyByContentKey.TryGetValue(key, out Guid settingsKey)
                 && settings.TryGetValue(settingsKey, out BlockElement? resolved))
             {
                 blockSettings = resolved;
+            }
+
+            IReadOnlyList<string?>? exposedCultures = null;
+            if (exposure is not null)
+            {
+                // A value that carries an exposure list but no entry for this block means
+                // the block is exposed nowhere, which is different from "no information".
+                exposedCultures = exposure.TryGetValue(key, out List<string?>? cultures)
+                    ? cultures
+                    : Array.Empty<string?>();
             }
 
             elements.Add(new BlockElement
@@ -88,10 +220,16 @@ public static class BlockValueReader
                 Values = block["values"] as JsonArray ?? [],
                 Settings = blockSettings,
                 Index = index++,
+                ExposedCultures = exposedCultures,
             });
         }
 
-        return elements;
+        return new BlockReadResult
+        {
+            Elements = elements,
+            LayoutResolved = layout.Resolved,
+            OrphanedCount = Math.Max(0, orphaned),
+        };
     }
 
     /// <summary>
@@ -171,7 +309,51 @@ public static class BlockValueReader
     }
 
     /// <summary>
-    /// Maps each block's content key to its settings key, from the layout.
+    /// Reads the per-block, per-culture exposure list, or null when the value carries none.
+    /// <para>
+    /// Umbraco 15 added <c>expose</c> to block editor values so a block can exist in
+    /// <c>contentData</c> without being part of every variant. Returning null for a value
+    /// that has no such list keeps older values and invariant properties validating exactly
+    /// as before.
+    /// </para>
+    /// </summary>
+    private static Dictionary<Guid, List<string?>>? ReadExposure(JsonObject root)
+    {
+        if (root["expose"] is not JsonArray expose)
+        {
+            return null;
+        }
+
+        var map = new Dictionary<Guid, List<string?>>();
+
+        foreach (JsonNode? node in expose)
+        {
+            if (node is not JsonObject entry || !TryGuid(entry, "contentKey", out Guid contentKey))
+            {
+                continue;
+            }
+
+            if (!map.TryGetValue(contentKey, out List<string?>? cultures))
+            {
+                cultures = [];
+                map[contentKey] = cultures;
+            }
+
+            cultures.Add(Text(entry, "culture"));
+        }
+
+        return map;
+    }
+
+    /// <summary>The layout's content keys, in order, and their settings pairings.</summary>
+    private readonly record struct LayoutIndex(
+        bool Resolved,
+        IReadOnlyList<Guid> ContentKeys,
+        Dictionary<Guid, Guid> SettingsKeyByContentKey);
+
+    /// <summary>
+    /// Reads the layout: which blocks are placed, in which order, and which settings entry
+    /// each is paired with.
     /// <para>
     /// Block Grid nests layout entries in <c>areas</c>, so the walk is recursive. Both
     /// editors keep their layout under a single property of the <c>layout</c> object named
@@ -179,27 +361,37 @@ public static class BlockValueReader
     /// either name.
     /// </para>
     /// </summary>
-    private static Dictionary<Guid, Guid> ReadLayoutPairs(JsonObject root)
+    private static LayoutIndex ReadLayout(JsonObject root)
     {
+        var contentKeys = new List<Guid>();
         var pairs = new Dictionary<Guid, Guid>();
 
         if (root["layout"] is not JsonObject layout)
         {
-            return pairs;
+            return new LayoutIndex(false, contentKeys, pairs);
         }
+
+        bool sawArray = false;
 
         foreach (KeyValuePair<string, JsonNode?> entry in layout)
         {
             if (entry.Value is JsonArray items)
             {
-                CollectLayout(items, pairs, depth: 0);
+                sawArray = true;
+                CollectLayout(items, contentKeys, pairs, depth: 0);
             }
         }
 
-        return pairs;
+        // An empty layout array is a real answer: the editor cleared every block. An absent
+        // or unrecognised layout is not, and falls back to validating everything.
+        return new LayoutIndex(sawArray, contentKeys, pairs);
     }
 
-    private static void CollectLayout(JsonArray items, Dictionary<Guid, Guid> pairs, int depth)
+    private static void CollectLayout(
+        JsonArray items,
+        List<Guid> contentKeys,
+        Dictionary<Guid, Guid> pairs,
+        int depth)
     {
         // Block Grid areas nest. Bound the walk so a hand-edited or imported value cannot
         // drive unbounded recursion.
@@ -215,10 +407,14 @@ public static class BlockValueReader
                 continue;
             }
 
-            if (TryGuid(item, "contentKey", out Guid contentKey)
-                && TryGuid(item, "settingsKey", out Guid settingsKey))
+            if (TryGuid(item, "contentKey", out Guid contentKey))
             {
-                pairs[contentKey] = settingsKey;
+                contentKeys.Add(contentKey);
+
+                if (TryGuid(item, "settingsKey", out Guid settingsKey))
+                {
+                    pairs[contentKey] = settingsKey;
+                }
             }
 
             if (item["areas"] is not JsonArray areas)
@@ -230,7 +426,7 @@ public static class BlockValueReader
             {
                 if (areaNode is JsonObject area && area["items"] is JsonArray areaItems)
                 {
-                    CollectLayout(areaItems, pairs, depth + 1);
+                    CollectLayout(areaItems, contentKeys, pairs, depth + 1);
                 }
             }
         }
@@ -244,6 +440,14 @@ public static class BlockValueReader
                 return null;
             case JsonObject obj:
                 return obj;
+
+            // A nested block value arrives as a JSON string *inside* the outer block's
+            // values array, so it reaches here as a JsonValue rather than a C# string.
+            // Missing this meant a block nested inside a block was never read, and its
+            // rules silently did not run at publish.
+            case JsonValue value when value.TryGetValue(out string? nested) && nested is not null:
+                return AsObject(nested);
+
             case string text when LooksLikeBlockValue(text):
                 try
                 {
