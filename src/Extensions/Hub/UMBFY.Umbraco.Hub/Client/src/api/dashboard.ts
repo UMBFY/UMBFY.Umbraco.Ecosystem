@@ -95,7 +95,9 @@ export function attentionItems(packages: HubPackageDto[], summary?: HubSummaryDt
     }
   }
 
-  if (summary && !summary.isConnected && summary.portalBaseUrl) {
+  // Not on a development host: everything is enabled there and no licence applies, so asking to
+  // connect would invite spending a site of the allowance on a machine that never needed one.
+  if (summary && !summary.isConnected && !summary.isDevelopmentHost && summary.portalBaseUrl) {
     items.push({
       id: "account",
       tone: "default",

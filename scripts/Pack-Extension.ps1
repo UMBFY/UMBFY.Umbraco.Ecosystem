@@ -90,7 +90,11 @@ elseif ($nupkg.Name -notlike "$expectedPackageId.*.nupkg") {
 }
 
 # ProjectReferences pack as minimum versions; rewrite Shared and Hub to the compatible public ranges.
-if (-not $isShared) {
+# ADR-0019 D1: a free standalone package has no UMBFY dependency to rewrite, so skip it rather than require
+# Python 3 on the publishing machine for a no-op.
+if (-not $isShared -and -not (Test-IsStandalonePackage $Name)) {
+    # 'python3' is not a command on Windows; Resolve-Python3 finds whichever name this machine uses.
+    $python = Resolve-Python3
     $rewriteArgs = @(
         (Join-Path $repo 'scripts/rewrite-nupkg-shared-range.py'),
         '--dep', "UMBFY.Umbraco.Hub=$UmbfyHubDependencyRange"
@@ -104,7 +108,7 @@ if (-not $isShared) {
         )
     }
     $rewriteArgs += @($UmbfySharedDependencyRange, $nupkg.FullName)
-    Invoke-Native -FilePath 'python3' -ArgumentList $rewriteArgs -WorkingDirectory $repo
+    Invoke-Native -FilePath $python.File -ArgumentList ($python.Prefix + $rewriteArgs) -WorkingDirectory $repo
 }
 
 Write-Host "PACKAGE: $($nupkg.FullName)"

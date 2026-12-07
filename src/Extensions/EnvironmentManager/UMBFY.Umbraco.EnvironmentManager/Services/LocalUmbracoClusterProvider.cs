@@ -57,7 +57,15 @@ public sealed class LocalUmbracoClusterProvider : IEnvironmentClusterProvider
 
         IReadOnlyList<EnvironmentNode> stored = await _nodes.ListAsync(cancellationToken).ConfigureAwait(false);
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        var observed = stored.Select(n => ApplyStaleness(n, now)).ToList();
+
+        // A node that has not been heard from for an hour is gone, not restarting. Stale nodes used
+        // to stay in the count for ever, so a single site that had been restarted a few times —
+        // each start taking a new node identity from the hosting instance id — reported itself as a
+        // multi-node cluster with Partial confidence, and readiness then blocked every promotion.
+        var observed = stored
+            .Where(n => !ClusterNodeObservation.HasExpired(n, now))
+            .Select(n => ApplyStaleness(n, now))
+            .ToList();
         if (observed.All(n => n.NodeIdentity != self.NodeIdentity))
         {
             observed.Add(self);

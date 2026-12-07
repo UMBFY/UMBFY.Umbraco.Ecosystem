@@ -23,6 +23,22 @@ function Test-IsHubPackage {
     return $Name -eq 'Hub'
 }
 
+# ADR-0019 D1: a free standalone package ships without UMBFY.Umbraco.Shared, UMBFY.Umbraco.Hub or any other
+# UMBFY assembly, so installing it never pulls in the Hub, licensing or portal connectivity. The release
+# checks must therefore require the ABSENCE of those dependencies for these packages, not their presence.
+# Keep in step with the architecture test PropertyRules_MustNotReferenceAnyUmbfyAssembly.
+function Test-IsStandalonePackage {
+    param([Parameter(Mandatory)][string]$Name)
+    return @('PropertyRules') -contains $Name
+}
+
+function Test-IsStandalonePackageId {
+    param([Parameter(Mandatory)][string]$PackageId)
+    $prefix = 'UMBFY.Umbraco.'
+    if (-not $PackageId.StartsWith($prefix, [System.StringComparison]::Ordinal)) { return $false }
+    return (Test-IsStandalonePackage $PackageId.Substring($prefix.Length))
+}
+
 function Add-UmbfyDependenciesToFeed {
     # Clean-install checks restore from a local feed: every extension needs Shared and Hub, so pack them when the
     # artifacts are missing and copy the primary nupkgs into the feed.
@@ -76,6 +92,49 @@ function Get-ExtensionClient {
         throw "Client package.json was not found for '$Name'."
     }
     return $client
+}
+
+<#
+.SYNOPSIS
+    Finds a Python 3 interpreter on this machine.
+.DESCRIPTION
+    Pack-Extension.ps1 hard-coded 'python3', which does not exist on Windows: the launcher is 'py' and
+    the interpreter is usually 'python'. Packing therefore failed on the self-hosted Windows runner
+    with "The term 'python3' is not recognized". It went unnoticed because ci stopped at the test step
+    long before it ever reached packing.
+
+    Each candidate is run rather than merely located. On Windows, 'python' is often an App Execution
+    Alias that exists on PATH but only opens the Microsoft Store and exits non-zero, so Get-Command
+    finding it proves nothing.
+#>
+function Resolve-Python3 {
+    $candidates = @(
+        @{ File = 'python3'; Prefix = @() },
+        @{ File = 'python';  Prefix = @() },
+        @{ File = 'py';      Prefix = @('-3') }
+    )
+
+    foreach ($candidate in $candidates) {
+        if (-not (Get-Command $candidate.File -ErrorAction SilentlyContinue)) {
+            continue
+        }
+
+        try {
+            $version = & $candidate.File @($candidate.Prefix + '--version') 2>&1 | Out-String
+        }
+        catch {
+            continue
+        }
+
+        if ($LASTEXITCODE -eq 0 -and $version -match 'Python\s+3\.') {
+            return $candidate
+        }
+    }
+
+    throw ("Python 3 was not found. Tried: " +
+        (($candidates | ForEach-Object { ($_.File + ' ' + ($_.Prefix -join ' ')).Trim() }) -join ', ') +
+        ". Install Python 3 and make sure it is on PATH for the account running this script " +
+        "(on a self-hosted runner that is the runner service account, not your own).")
 }
 
 function Invoke-Native {

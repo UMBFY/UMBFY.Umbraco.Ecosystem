@@ -111,6 +111,28 @@ else
                             <span>not activated on this site</span>
                         }
                     </p>
+                    @{
+                        Model.PurchasableByPackageId.TryGetValue(pkg.PackageId, out var buyable);
+                    }
+                    @if (activatable is null && buyable is not null)
+                    {
+                        <p class="item-meta">
+                            @if (buyable.FreePlan is not null)
+                            {
+                                <span class="chip">Free plan available</span>
+                            }
+                            @if (buyable.CheapestPrice is { } cheapest && cheapest.AmountMinorUnits > 0)
+                            {
+                                <span>
+                                    from @UiFormat.Money(cheapest.AmountMinorUnits, cheapest.Currency)
+                                    @if (!string.IsNullOrWhiteSpace(cheapest.BillingInterval))
+                                    {
+                                        <span class="muted">/ @cheapest.BillingInterval.ToLowerInvariant()</span>
+                                    }
+                                </span>
+                            }
+                        </p>
+                    }
                     <div class="card-actions">
                         @if (activatable is not null)
                         {
@@ -120,8 +142,72 @@ else
                                 <button type="submit" class="btn btn-primary btn-sm"><ui-icon name="key" /> Activate</button>
                             </form>
                         }
+                        else if (buyable?.OnlyPlan is { } onlyPlan && onlyPlan.Prices.Count > 0)
+                        {
+                            @* One plan, so there is nothing to choose: straight to checkout. *@
+                            <form method="post" asp-page-handler="Buy" class="form-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="planId" value="@onlyPlan.Id" />
+                                <input type="hidden" name="priceId" value="@onlyPlan.Prices.OrderBy(p => p.AmountMinorUnits).First().Id" />
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <ui-icon name="shopping-cart" />
+                                    @(onlyPlan.Prices.Min(p => p.AmountMinorUnits) == 0 ? "Get it free" : "Buy a licence")
+                                </button>
+                            </form>
+                        }
                         <a class="btn btn-ghost btn-sm" asp-page="/Packages/Details" asp-route-packageId="@pkg.PackageId">Details</a>
                     </div>
+                    @if (activatable is null && buyable is not null && buyable.OnlyPlan is null)
+                    {
+                        @* Several plans: ask which one here rather than send them away to decide. *@
+                        <details class="plan-choice">
+                            <summary>Choose a plan to buy</summary>
+                            @foreach (var plan in buyable.Plans)
+                            {
+                                var price = plan.Prices.OrderBy(p => p.AmountMinorUnits).FirstOrDefault();
+                                <div class="plan-choice-row">
+                                    <div>
+                                        <strong>@plan.Name</strong>
+                                        @if (price is not null)
+                                        {
+                                            <span class="muted">
+                                                @(price.AmountMinorUnits == 0
+                                                    ? "Free"
+                                                    : UiFormat.Money(price.AmountMinorUnits, price.Currency))
+                                                @if (price.AmountMinorUnits > 0 && !string.IsNullOrWhiteSpace(price.BillingInterval))
+                                                {
+                                                    <text>/ @price.BillingInterval.ToLowerInvariant()</text>
+                                                }
+                                            </span>
+                                        }
+                                        @if (plan.Features.Count > 0)
+                                        {
+                                            <details class="plan-features">
+                                                <summary>What's included</summary>
+                                                <ul>
+                                                    @foreach (var feature in plan.Features)
+                                                    {
+                                                        <li>@feature</li>
+                                                    }
+                                                </ul>
+                                            </details>
+                                        }
+                                    </div>
+                                    @if (price is not null)
+                                    {
+                                        <form method="post" asp-page-handler="Buy" class="form-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="planId" value="@plan.Id" />
+                                            <input type="hidden" name="priceId" value="@price.Id" />
+                                            <button type="submit" class="btn btn-primary btn-sm">
+                                                @(price.AmountMinorUnits == 0 ? "Get it free" : "Buy")
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            }
+                        </details>
+                    }
                 </article>
             }
             </div>

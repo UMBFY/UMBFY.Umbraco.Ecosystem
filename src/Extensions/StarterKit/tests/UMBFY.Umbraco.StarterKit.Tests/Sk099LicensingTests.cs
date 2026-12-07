@@ -418,6 +418,12 @@ public sealed class Sk099LicensingTests
                 Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
                 DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
             }) + "\n";
+        // WriteIndented breaks lines with Environment.NewLine, so the serializer emits CRLF on
+        // Windows and LF elsewhere. The committed catalogue is LF and the comparison below already
+        // normalises the file it reads; without the same treatment here the expected side is the one
+        // carrying CRLF, and the difference is reported at position 1 with nothing else wrong. This
+        // also keeps UMBFY_UPDATE_GENERATED=1 writing the same bytes whichever host regenerates it.
+        expected = expected.Replace("\r\n", "\n");
         string path = Path.Combine(RepoRoot(), "src", "Ecosystem", "UMBFY.Ecosystem.Application", "Catalog", StarterKitConstants.PackageId + ".capabilities.json");
         if (Environment.GetEnvironmentVariable("UMBFY_UPDATE_GENERATED") == "1")
         {

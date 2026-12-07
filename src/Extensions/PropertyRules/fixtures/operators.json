@@ -1,0 +1,141 @@
+{
+  "$comment": "One operator applied to one normalized value. Mirrored by OperatorEvaluator (C#) and evaluateOperator (TS). See README.md.",
+  "cases": [
+    { "name": "isEmpty on null", "raw": null, "operator": "isEmpty", "values": [], "expect": true },
+    { "name": "isEmpty on text", "raw": "x", "operator": "isEmpty", "values": [], "expect": false },
+    { "name": "isNotEmpty on text", "raw": "x", "operator": "isNotEmpty", "values": [], "expect": true },
+    { "name": "isEmpty on empty array", "raw": [], "operator": "isEmpty", "values": [], "expect": true },
+
+    { "name": "isTrue on boolean true", "raw": true, "operator": "isTrue", "values": [], "expect": true },
+    { "name": "isTrue on persisted \"1\"", "raw": "1", "operator": "isTrue", "values": [], "expect": true },
+    { "name": "isFalse on persisted \"0\"", "raw": "0", "operator": "isFalse", "values": [], "expect": true },
+    {
+      "name": "isFalse on an unsaved checkbox",
+      "$comment": "A True/False never saved is null. An editor sees an unticked box, so isFalse must match.",
+      "raw": null,
+      "operator": "isFalse",
+      "values": [],
+      "expect": true
+    },
+    { "name": "isTrue on null", "raw": null, "operator": "isTrue", "values": [], "expect": false },
+
+    { "name": "equals text", "raw": "alpha", "operator": "equals", "values": ["alpha"], "expect": true },
+    { "name": "equals text is case insensitive", "raw": "Alpha", "operator": "equals", "values": ["alpha"], "expect": true },
+    { "name": "equals any of several", "raw": "beta", "operator": "equals", "values": ["alpha", "beta"], "expect": true },
+    { "name": "equals none of several", "raw": "gamma", "operator": "equals", "values": ["alpha", "beta"], "expect": false },
+    {
+      "name": "equals compares boolean against \"1\"",
+      "raw": true,
+      "operator": "equals",
+      "values": ["1"],
+      "expect": true
+    },
+    {
+      "name": "equals compares number 5 against \"5.0\"",
+      "raw": 5,
+      "operator": "equals",
+      "values": ["5.0"],
+      "expect": true
+    },
+    { "name": "notEquals", "raw": "alpha", "operator": "notEquals", "values": ["beta"], "expect": true },
+    {
+      "name": "notEquals with no comparison value is false",
+      "$comment": "An ill-formed condition must not match. Matching would reveal or require a property by accident.",
+      "raw": "alpha",
+      "operator": "notEquals",
+      "values": [],
+      "expect": false
+    },
+
+    { "name": "contains", "raw": "Hello world", "operator": "contains", "values": ["WORLD"], "expect": true },
+    { "name": "notContains", "raw": "Hello world", "operator": "notContains", "values": ["bye"], "expect": true },
+    { "name": "startsWith", "raw": "Hello world", "operator": "startsWith", "values": ["hello"], "expect": true },
+    { "name": "endsWith", "raw": "Hello world", "operator": "endsWith", "values": ["WORLD"], "expect": true },
+    { "name": "contains with no value is false", "raw": "x", "operator": "contains", "values": [], "expect": false },
+
+    { "name": "matchesRegex", "raw": "AB-1234", "operator": "matchesRegex", "values": ["^[A-Z]{2}-\\d{4}$"], "expect": true },
+    { "name": "matchesRegex no match", "raw": "nope", "operator": "matchesRegex", "values": ["^[A-Z]{2}-\\d{4}$"], "expect": false },
+    {
+      "name": "invalid regex does not match",
+      "$comment": "An unclosed group is a configuration error, reported by the validator. It must never match.",
+      "raw": "anything",
+      "operator": "matchesRegex",
+      "values": ["([a-z"],
+      "expect": false
+    },
+
+    { "name": "greaterThan", "raw": 10, "operator": "greaterThan", "values": ["5"], "expect": true },
+    { "name": "greaterThanOrEqual at boundary", "raw": 5, "operator": "greaterThanOrEqual", "values": ["5"], "expect": true },
+    { "name": "lessThan", "raw": 3, "operator": "lessThan", "values": ["5"], "expect": true },
+    { "name": "lessThanOrEqual at boundary", "raw": 5, "operator": "lessThanOrEqual", "values": ["5"], "expect": true },
+    {
+      "name": "greaterThan on an empty value is false",
+      "$comment": "Nothing is not greater than five. An empty numeric property must not satisfy an ordered comparison.",
+      "raw": null,
+      "operator": "greaterThan",
+      "values": ["5"],
+      "expect": false
+    },
+    {
+      "name": "canonical numeric text: \"3.50\" ends with 5, not 0",
+      "$comment": "The text projection of a number strips trailing zeros on both sides, so endsWith agrees between the editor and publish.",
+      "raw": "3.50",
+      "operator": "endsWith",
+      "values": ["5"],
+      "expect": true
+    },
+    { "name": "between inclusive lower", "raw": 5, "operator": "between", "values": ["5", "10"], "expect": true },
+    { "name": "between inclusive upper", "raw": 10, "operator": "between", "values": ["5", "10"], "expect": true },
+    { "name": "between outside", "raw": 11, "operator": "between", "values": ["5", "10"], "expect": false },
+    {
+      "name": "between tolerates reversed bounds",
+      "$comment": "Authored the wrong way round is a slip, not a different question.",
+      "raw": 7,
+      "operator": "between",
+      "values": ["10", "5"],
+      "expect": true
+    },
+    { "name": "between needs two bounds", "raw": 7, "operator": "between", "values": ["5"], "expect": false },
+
+    { "name": "before", "raw": "2026-01-01", "operator": "before", "values": ["2026-06-01"], "expect": true },
+    { "name": "after", "raw": "2026-09-01", "operator": "after", "values": ["2026-06-01"], "expect": true },
+    { "name": "before with a non-date comparison is false", "raw": "2026-01-01", "operator": "before", "values": ["banana"], "expect": false },
+    { "name": "date between", "raw": "2026-03-01", "operator": "between", "values": ["2026-01-01", "2026-06-01"], "expect": true },
+
+    { "name": "containsAny hit", "raw": ["a", "b"], "operator": "containsAny", "values": ["b", "c"], "expect": true },
+    { "name": "containsAny miss", "raw": ["a", "b"], "operator": "containsAny", "values": ["c"], "expect": false },
+    { "name": "containsAll hit", "raw": ["a", "b", "c"], "operator": "containsAll", "values": ["a", "c"], "expect": true },
+    { "name": "containsAll miss", "raw": ["a", "b"], "operator": "containsAll", "values": ["a", "z"], "expect": false },
+    { "name": "containsNone hit", "raw": ["a", "b"], "operator": "containsNone", "values": ["y", "z"], "expect": true },
+    { "name": "containsNone miss", "raw": ["a", "b"], "operator": "containsNone", "values": ["b"], "expect": false },
+    {
+      "name": "a single value behaves as a one-item collection",
+      "$comment": "Lets a single-select dropdown use the collection operators without a special case.",
+      "raw": "a",
+      "operator": "containsAny",
+      "values": ["a", "b"],
+      "expect": true
+    },
+
+    { "name": "countEquals", "raw": ["a", "b"], "operator": "countEquals", "values": ["2"], "expect": true },
+    { "name": "countGreaterThan", "raw": ["a", "b", "c"], "operator": "countGreaterThan", "values": ["2"], "expect": true },
+    { "name": "countLessThan", "raw": ["a"], "operator": "countLessThan", "values": ["2"], "expect": true },
+    { "name": "countEquals zero on empty", "raw": [], "operator": "countEquals", "values": ["0"], "expect": true },
+    { "name": "countEquals with a non-numeric value is false", "raw": ["a"], "operator": "countEquals", "values": ["many"], "expect": false },
+
+    {
+      "name": "picker has value",
+      "raw": [{ "url": "/contact/" }],
+      "operator": "isNotEmpty",
+      "values": [],
+      "expect": true
+    },
+    {
+      "name": "picker selected item equals",
+      "raw": [{ "key": "44444444-4444-4444-8444-444444444444" }],
+      "operator": "containsAny",
+      "values": ["44444444-4444-4444-8444-444444444444"],
+      "expect": true
+    }
+  ]
+}

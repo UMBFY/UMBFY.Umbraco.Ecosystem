@@ -5,6 +5,14 @@ export type EmStatusTone = "neutral" | "success" | "warning" | "danger" | "info"
 
 function toneFromStatus(status: string): EmStatusTone {
   const s = (status ?? "").toLowerCase();
+
+  // "Ready" used to fall through to the info tone, which the backoffice theme paints the same
+  // pink-red as the active tab. A healthy system therefore announced itself in the colour
+  // everything else uses for trouble. Matched exactly, because "not ready" is the opposite.
+  if (s.trim() === "ready") {
+    return "success";
+  }
+
   if (["succeeded", "verified", "healthy", "connected", "restored", "approved", "eligible"].some((x) => s.includes(x))) {
     return "success";
   }
@@ -21,7 +29,7 @@ function toneFromStatus(status: string): EmStatusTone {
   ) {
     return "warning";
   }
-  if (["info", "draft", "ready"].some((x) => s.includes(x))) {
+  if (["info", "draft"].some((x) => s.includes(x))) {
     return "info";
   }
   return "neutral";
