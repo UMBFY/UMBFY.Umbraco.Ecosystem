@@ -15,6 +15,15 @@ import type {
   RuleDiagnosticModel,
 } from "./wire-types.js";
 
+/**
+ * The configuration controller's route. The runtime feed sits beside it under `runtime/`
+ * and is reached by `rule-repository.ts`; everything here is the `rules` controller, whose
+ * own route segment the client must spell out.
+ */
+function rules(suffix = ""): string {
+  return suffix === "" ? "rules" : `rules/${suffix}`;
+}
+
 /** The schema of one content type, with the operators applicable to each property. */
 export function getContentTypeSchema(
   configuration: UmbfyApiConfigurationProvider,
@@ -23,7 +32,7 @@ export function getContentTypeSchema(
 ): Promise<ContentTypeSchemaResponseModel> {
   return requestJson<ContentTypeSchemaResponseModel>(
     configuration,
-    `schema/${encodeURIComponent(contentTypeKey)}`,
+    rules(`schema/${encodeURIComponent(contentTypeKey)}`),
     { signal },
   );
 }
@@ -33,7 +42,7 @@ export function getContentTypes(
   configuration: UmbfyApiConfigurationProvider,
   signal?: AbortSignal,
 ): Promise<readonly ContentTypeSchemaResponseModel[]> {
-  return requestJson<readonly ContentTypeSchemaResponseModel[]>(configuration, "schema", { signal });
+  return requestJson<readonly ContentTypeSchemaResponseModel[]>(configuration, rules("schema"), { signal });
 }
 
 /** Options for listing rules. */
@@ -50,7 +59,7 @@ export function listRules(
   configuration: UmbfyApiConfigurationProvider,
   options: ListRulesOptions = {},
 ): Promise<PropertyRuleListResponseModel> {
-  return requestJson<PropertyRuleListResponseModel>(configuration, "", {
+  return requestJson<PropertyRuleListResponseModel>(configuration, rules(), {
     query: {
       contentTypeKey: options.contentTypeKey,
       search: options.search,
@@ -67,7 +76,7 @@ export function getRule(
   id: string,
   signal?: AbortSignal,
 ): Promise<PropertyRuleResponseModel> {
-  return requestJson<PropertyRuleResponseModel>(configuration, encodeURIComponent(id), { signal });
+  return requestJson<PropertyRuleResponseModel>(configuration, rules(encodeURIComponent(id)), { signal });
 }
 
 /** Creates a rule. The server always assigns a fresh id, so this cannot overwrite. */
@@ -76,7 +85,7 @@ export function createRule(
   body: unknown,
   signal?: AbortSignal,
 ): Promise<PropertyRuleWriteResponseModel> {
-  return requestJson<PropertyRuleWriteResponseModel>(configuration, "", {
+  return requestJson<PropertyRuleWriteResponseModel>(configuration, rules(), {
     method: "POST",
     body,
     signal,
@@ -93,7 +102,7 @@ export function updateRule(
   body: unknown,
   signal?: AbortSignal,
 ): Promise<PropertyRuleWriteResponseModel> {
-  return requestJson<PropertyRuleWriteResponseModel>(configuration, encodeURIComponent(id), {
+  return requestJson<PropertyRuleWriteResponseModel>(configuration, rules(encodeURIComponent(id)), {
     method: "PUT",
     body,
     signal,
@@ -106,7 +115,7 @@ export function deleteRule(
   id: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  return requestJson<void>(configuration, encodeURIComponent(id), { method: "DELETE", signal });
+  return requestJson<void>(configuration, rules(encodeURIComponent(id)), { method: "DELETE", signal });
 }
 
 /** Copies a rule. The copy is created disabled, so a duplicate never takes effect by accident. */
@@ -117,7 +126,7 @@ export function duplicateRule(
 ): Promise<PropertyRuleWriteResponseModel> {
   return requestJson<PropertyRuleWriteResponseModel>(
     configuration,
-    `${encodeURIComponent(id)}/duplicate`,
+    rules(`${encodeURIComponent(id)}/duplicate`),
     { method: "POST", signal },
   );
 }
@@ -131,7 +140,7 @@ export function setRuleEnabled(
 ): Promise<PropertyRuleWriteResponseModel> {
   return requestJson<PropertyRuleWriteResponseModel>(
     configuration,
-    `${encodeURIComponent(id)}/enabled`,
+    rules(`${encodeURIComponent(id)}/enabled`),
     { method: "PUT", body: { enabled }, signal },
   );
 }
@@ -142,7 +151,7 @@ export function validateRule(
   body: unknown,
   signal?: AbortSignal,
 ): Promise<readonly RuleDiagnosticModel[]> {
-  return requestJson<readonly RuleDiagnosticModel[]>(configuration, "validate", {
+  return requestJson<readonly RuleDiagnosticModel[]>(configuration, rules("validate"), {
     method: "POST",
     body,
     signal,
@@ -154,5 +163,5 @@ export function getDiagnostics(
   configuration: UmbfyApiConfigurationProvider,
   signal?: AbortSignal,
 ): Promise<readonly RuleDiagnosticModel[]> {
-  return requestJson<readonly RuleDiagnosticModel[]>(configuration, "diagnostics", { signal });
+  return requestJson<readonly RuleDiagnosticModel[]>(configuration, rules("diagnostics"), { signal });
 }

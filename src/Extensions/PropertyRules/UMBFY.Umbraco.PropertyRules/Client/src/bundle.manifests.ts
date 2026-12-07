@@ -2,6 +2,10 @@
  * The package's extension bundle. Vite builds this into
  * `wwwroot/App_Plugins/UMBFY.PropertyRules/umbfy-property-rules.js`, which
  * `umbraco-package.json` points at.
+ *
+ * One named export only: Umbraco's bundle loader registers every manifest array a bundle
+ * module exports, so also exporting this array as the default registered each extension
+ * twice and the backoffice console reported the duplicate aliases.
  */
 
 import { manifests as dashboardManifests } from "./dashboards/manifests.js";
@@ -17,5 +21,3 @@ export const manifests: Array<UmbExtensionManifest> = [
   ...viewManifests,
   ...dashboardManifests,
 ];
-
-export default manifests;

@@ -82,4 +82,9 @@
     <Exec Command="npm run build --workspace @umbfy/umbraco-property-rules" WorkingDirectory="$(RepoRoot)" />
     <Error Text="Client build did not produce $(ClientEntryJs)." Condition="!Exists('$(ClientEntryJs)')" />
   </Target>
+  <ItemGroup>
+    <!-- The tests cover internal helpers such as PublishedCultureReader directly. -->
+    <InternalsVisibleTo Include="UMBFY.Umbraco.PropertyRules.Tests" />
+  </ItemGroup>
+
 </Project>
