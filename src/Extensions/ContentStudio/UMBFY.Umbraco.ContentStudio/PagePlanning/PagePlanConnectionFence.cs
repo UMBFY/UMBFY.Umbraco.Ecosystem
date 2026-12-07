@@ -11,9 +11,16 @@ internal static class PagePlanConnectionFence
     internal static string Capture(AiConnectionDto connection)
     {
         // Stored connection settings are the same string dictionary resolved for outbound use.
-        IReadOnlyDictionary<string, string> settings =
-            JsonSerializer.Deserialize<Dictionary<string, string>>(connection.SettingsJson)
-            ?? new Dictionary<string, string>();
+        IReadOnlyDictionary<string, string> settings;
+        try
+        {
+            settings = JsonSerializer.Deserialize<Dictionary<string, string>>(connection.SettingsJson)
+                ?? new Dictionary<string, string>();
+        }
+        catch (JsonException)
+        {
+            throw new PagePlanningValidationException("AI connection settings are invalid. Repair the connection before requesting a plan.");
+        }
         if (!Enum.TryParse(connection.AuthenticationMode, true, out AiAuthenticationMode mode))
             mode = AiAuthenticationMode.None;
         return Fingerprint(connection.Id.ToString("D"), connection.ProviderId, connection.EndpointBaseUrl,

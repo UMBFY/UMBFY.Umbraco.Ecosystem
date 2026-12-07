@@ -100,6 +100,9 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   private _busy = false;
 
   @state()
+  private _cancelling = false;
+
+  @state()
   private _error?: string;
 
   @state()
@@ -137,6 +140,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
           this.#gate.abort();
           this.#lastScopeKey = scopeKey;
           this._busy = false;
+          this._cancelling = false;
           this._scoped = undefined;
           this._compositionChoices = [];
           this._connections = [];
@@ -384,18 +388,34 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   }
 
   async #cancel() {
-    if (!this._job?.id) return;
+    if (!this._job?.id || this._cancelling) return;
     const id = this._job.id;
     const req = this.#gate.begin(this.#studio?.createScopeSignal());
     this._busy = true;
+    this._cancelling = true;
     try {
       const job = await cancelPagePlanJob(id, () => this.#authConfig(), req.signal);
-      if (req.isCurrent()) this._job = job;
+      if (!req.isCurrent()) return;
+      this._job = job;
+      const terminal = await pollGenerationJobUntilTerminal(
+        () => this.#authConfig(), id,
+        { signal: req.signal, onUpdate: (update) => { if (req.isCurrent()) this._job = update; } },
+      );
+      if (!req.isCurrent()) return;
+      this._job = terminal;
+      // A job may complete before the cancellation request wins. Show only its authorized current-scope proposal.
+      if (terminal.proposalId && terminal.proposalId !== EMPTY_GUID) {
+        const view = await fetchPagePlan(terminal.proposalId, () => this.#authConfig(), req.signal);
+        if (req.isCurrent()) this._planView = view;
+      }
     } catch (error) {
       if (req.isCurrent())
         this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
     } finally {
-      if (this.#gate.currentSeq === req.seq) this._busy = false;
+      if (this.#gate.currentSeq === req.seq) {
+        this._busy = false;
+        this._cancelling = false;
+      }
     }
   }
 
@@ -649,6 +669,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
             <uui-input
               id="cs-pc-name"
               data-testid="cs-page-composer-page-name"
+              ?disabled=${this._busy}
               .value=${this._pageName}
               @input=${(e: Event) => {
                 this._pageName = (e.target as HTMLInputElement).value;
@@ -662,6 +683,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
             <uui-textarea
               id="cs-pc-objective"
               data-testid="cs-page-composer-objective"
+              ?disabled=${this._busy}
               .value=${this._objective}
               @input=${(e: Event) => {
                 this._objective = (e.target as HTMLTextAreaElement).value;
@@ -675,6 +697,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
             <uui-input
               id="cs-pc-audience"
               data-testid="cs-page-composer-audience"
+              ?disabled=${this._busy}
               .value=${this._audience}
               @input=${(e: Event) => {
                 this._audience = (e.target as HTMLInputElement).value;
@@ -688,6 +711,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
             <uui-textarea
               id="cs-pc-brief"
               data-testid="cs-page-composer-brief"
+              ?disabled=${this._busy}
               rows="5"
               .value=${this._brief}
               @input=${(e: Event) => {
@@ -702,6 +726,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
             <uui-select
               id="cs-pc-connection"
               data-testid="cs-page-composer-connection"
+              ?disabled=${this._busy}
               .options=${connectionOptions}
               @change=${(e: Event) => {
                 this._connectionId = (e.target as HTMLSelectElement).value;
@@ -713,6 +738,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
           <uui-form-layout-item>
             <uui-checkbox
               data-testid="cs-page-composer-business-context"
+              ?disabled=${this._busy}
               .checked=${this._includeBusinessContext}
               @change=${(e: Event) => {
                 this._includeBusinessContext = (e.target as HTMLInputElement).checked;
@@ -763,7 +789,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               >${this.localize.term("contentStudio_pageComposerGenerate")}</uui-button
             >
             ${this._job && (this._job.state === "Queued" || this._job.state === "Running")
-              ? html`<uui-button look="secondary" data-testid="cs-page-composer-cancel" ?disabled=${this._busy} @click=${() => void this.#cancel()}
+              ? html`<uui-button look="secondary" data-testid="cs-page-composer-cancel" ?disabled=${this._cancelling} @click=${() => void this.#cancel()}
                   >${this.localize.term("contentStudio_aiStudioCancel")}</uui-button
                 >`
               : nothing}

@@ -436,9 +436,8 @@ public sealed class PilotFakeAiProvider :
                             ? settingsEl.GetString() ?? string.Empty
                             : string.Empty;
 
-                        bool autoReady = false;
-                        if (block.TryGetProperty("blocksAutomaticComposition", out JsonElement autoEl))
-                            autoReady = autoEl.ValueKind is JsonValueKind.True;
+                        bool autoReady = block.TryGetProperty("blocksAutomaticComposition", out JsonElement autoEl)
+                            && autoEl.ValueKind is JsonValueKind.False;
 
                         if (autoReady && preferred is null)
                         {
