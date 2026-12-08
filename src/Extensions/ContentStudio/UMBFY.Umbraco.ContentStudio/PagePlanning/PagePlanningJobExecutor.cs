@@ -681,6 +681,10 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
             DateTime now = DateTime.UtcNow;
             Guid proposalId = Guid.NewGuid();
             string planJson = JsonSerializer.Serialize(validation.Plan, JsonOptions);
+            // Persist the same non-null model identity for the proposal and usage record.
+            string effectiveModelId = string.IsNullOrWhiteSpace(providerResult.ModelUsed)
+                ? job.ModelId ?? string.Empty
+                : providerResult.ModelUsed;
             var proposal = new ProposalDto
             {
                 Id = proposalId,
@@ -697,7 +701,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 MappingRevision = job.MappingRevision,
                 PromptTemplateVersion = PagePlanPromptTemplates.Version,
                 ProviderId = job.ProviderId,
-                ModelId = string.IsNullOrWhiteSpace(providerResult.ModelUsed) ? job.ModelId : providerResult.ModelUsed!,
+                ModelId = effectiveModelId,
                 SupersedesProposalId = Guid.Empty,
                 CorrelationId = job.CorrelationId,
                 CreatedUtc = now,
@@ -746,7 +750,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                 PrincipalKey = job.RequestedByPrincipalKey,
                 DayUtc = now.Date,
                 ProviderId = job.ProviderId,
-                ModelId = proposal.ModelId,
+                ModelId = effectiveModelId,
                 InputTokens = totalInputTokens,
                 OutputTokens = totalOutputTokens,
                 Estimated = usageEstimated,
