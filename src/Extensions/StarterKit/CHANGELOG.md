@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**The Help guide now describes the theme an editor actually sees.** V1 issue #267. The native theme tabs landed in
+#448/#450/#451, but the Getting Started Help guide and the checklist's *Choose the look* step still sent people to
+"the Theme Designer" and said nothing about the tabs, the read-only `Stored design`, the named section and button
+styles or the spacing step. The `look` topic now names the tabs and `Based on`; two topics were added — reusable
+section and button styles, and spacing across the website, including that **None** means no space at all while an
+empty value means follow the theme's own default. Tests tie the text to the schema, so renaming or adding a theme
+tab fails until the guide is updated with it.
+
 **A clean-host run now tests the package you just packed.** V1 issue #266. NuGet prefers a package it has already
 extracted into the global packages folder over one in a local feed, so re-packing the same version number and
 re-running the clean-host validation silently tested the previous binaries — a PASS that proved nothing about the

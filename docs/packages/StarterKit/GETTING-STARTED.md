@@ -35,9 +35,16 @@ site, by hand, by a clone or by a script. Partial progress is therefore always s
 
 ## Help guide
 
-Seven short topics, kept inside the package so they work offline and in every installation: building pages with blocks,
-changing the look, menus/header/footer, forms and enquiries, search engines and sharing, several websites and domains,
-upgrades and installation status. Each topic is a disclosure button (`aria-expanded`, keyboard operable).
+Nine short topics, kept inside the package so they work offline and in every installation: building pages with blocks,
+changing the look, reusable section and button styles, spacing across the website, menus/header/footer, forms and
+enquiries, search engines and sharing, several websites and domains, upgrades and installation status. Each topic is a
+disclosure button (`aria-expanded`, keyboard operable).
+
+The three theme topics (`look`, `styles`, `spacing`) describe the native theme tabs as they actually are, so they must
+stay in step with the schema: `GettingStartedHelpTests` fails if a tab in `NativeThemeProperties.Tabs` is renamed or
+added without the guide naming it, if the names an editor sees on a theme (`Based on`, the read-only `Stored design`,
+`Base Content Section`, `Base Button`, `Section style`) stop being explained, or if the guide stops drawing the
+distinction between **None** (no space at all) and an empty value (follow the theme's own default).
 
 ## API
 
@@ -67,5 +74,5 @@ Step ids: `branding`, `look`, `menu`, `header-footer`, `homepage`, `domain`, `pu
 - `SiteBuilder/Onboarding/WebsiteSetupGuide.cs`: the rules (pure, unit-tested in `Sk103GettingStartedTests`).
 - `SiteBuilder/Onboarding/WebsiteSetupStatusService.cs`: reads the facts from content; `WebsiteSetupAccess` filters by
   start nodes.
-- `Api/StarterKitGettingStartedController.cs`, `Client/src/api/getting-started.api.ts` (help topics),
+- `Api/StarterKitGettingStartedController.cs`, `Client/src/api/getting-started.api.ts` (help topics; `getting-started.api.test.ts` and `GettingStartedHelpTests` guard them),
   `Client/src/dashboards/getting-started.element.ts`.
