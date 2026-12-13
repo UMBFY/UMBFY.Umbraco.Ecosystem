@@ -31,6 +31,8 @@
     <PackageReference Include="Umbraco.Cms.Infrastructure" />
     <PackageReference Include="Umbraco.Cms.Web.Common" />
     <PackageReference Include="Umbraco.Cms.Api.Management" />
+    <!-- Security pin, see Directory.Packages.props. Host only; never in a packed extension. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(UmbracoUseAppLocalIcu)' == 'true'">
