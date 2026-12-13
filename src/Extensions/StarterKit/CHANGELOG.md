@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Section styles are edited on the theme's Sections tab.** V1 issue #433, ADR-0020. A native Block List of
+Section Style elements: Name, Colours, Padding, Frame, Corners, Shadow and Text alignment, with an empty field
+inheriting the Base Content Section. A style's id is the Block List entry's own key, so renaming or reordering a
+style never changes what a page already using it renders, and no id is ever written back into editor content.
+The projection reads the collection on save; nothing backfills it, and an empty collection clears the registry.
+Colours are the twelve built-in schemes for now — a theme's own custom schemes follow with the visual pickers.
+
 **Section styles.** V1 issue #433. The theme now carries a bounded registry of section styles — the band a
 component sits in: background, vertical padding, frame and alignment. The Base Content Section
 (`umbfy-section-default`) is permanent and is what every named style inherits from; named styles get stable

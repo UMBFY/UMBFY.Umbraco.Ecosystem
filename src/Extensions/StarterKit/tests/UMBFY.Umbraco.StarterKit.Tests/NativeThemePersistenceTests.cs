@@ -94,13 +94,24 @@ public sealed class NativeThemePersistenceTests
     };
 
     [Fact]
-    public void Flatten_covers_exactly_the_native_property_catalogue()
+    public void Flatten_covers_exactly_the_scalar_native_property_catalogue()
     {
         IReadOnlyDictionary<string, string?> flattened = ThemeRecipeProjection.Flatten(new ThemeRecipe());
 
+        // Flatten exists for the one-time backfill, which writes a value into an empty native property. A
+        // native collection cannot be written from a scalar, and there is nothing to backfill one from, so a
+        // collection is deliberately outside it — every other property must be inside.
         Assert.Equal(
-            NativeThemeProperties.Aliases.OrderBy(a => a, StringComparer.Ordinal),
+            NativeThemeProperties.All
+                .Where(p => p.Kind != NativeThemeValueKind.Collection)
+                .Select(p => p.Alias)
+                .OrderBy(a => a, StringComparer.Ordinal),
             flattened.Keys.OrderBy(a => a, StringComparer.Ordinal));
+
+        foreach (NativeThemeProperty collection in NativeThemeProperties.All.Where(p => p.Kind == NativeThemeValueKind.Collection))
+        {
+            Assert.DoesNotContain(collection.Alias, flattened.Keys);
+        }
     }
 
     [Fact]

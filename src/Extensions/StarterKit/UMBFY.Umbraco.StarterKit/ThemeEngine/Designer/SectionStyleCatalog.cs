@@ -106,11 +106,9 @@ public sealed class RecipeSections
 
             RecipeSectionStyle fields = raw.NormalizeFields();
             string candidate = fields.Id;
-            bool isDefault = candidate == StyleRegistry.SectionDefaultId;
-            bool isSequential = StyleRegistry.ParseSequentialNumber(candidate, StyleRegistry.SectionPrefix) is not null;
-
-            // Section styles are new in THEME-R05: only the default and umbfy-sN ids exist, no legacy slugs.
-            if (!isDefault && !isSequential)
+            // The base, a key-derived id from the theme's native collection, or the sequential form. No legacy
+            // slugs: section styles are new in THEME-R05.
+            if (!StyleRegistry.IsSectionId(fields.Id))
             {
                 continue;
             }

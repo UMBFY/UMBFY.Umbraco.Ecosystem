@@ -283,6 +283,31 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   `--umbfy-section-space`, the variable a block's own `umbfy-pad-*` choice overrides — so the block still wins.
   Alignment is written behind `:where()` so a block's `umbfy-text-*` class wins. Colours are not emitted at all.
 
-Still to come in a follow-up: the Sections tab collection that creates and edits styles (ADR-0020: a native
-collection, projected into the recipe — until it lands the projection carries the registry forward unchanged),
-the block setting that picks a style, and the renderer that puts the classes on the section.
+### Editing them (the Sections tab)
+
+Section styles are edited on the theme's own **Sections** tab, as a native Umbraco Block List of *Section Style*
+elements (`umbfyThemeSectionStyle`) — ADR-0020: native properties persist, the recipe compiles, `design` is the
+derived snapshot. Each entry has Name, Colours, Padding, Frame, Corners, Shadow and Text alignment; leaving a
+field empty inherits the Base Content Section.
+
+- **A style's id is the Block List entry's own key**, `umbfy-s{key:N}`. A key is unique, never reused, and
+  unaffected by renaming or reordering, so a page referencing a style keeps its look — and nothing has to write
+  an id back into the editor's content. The sequential form (`umbfy-s1`) stays valid for a registry stored
+  before the collection existed.
+- **The projection reads the collection; nothing backfills it.** `ThemeRecipeProjection` parses the block value
+  into the registry on save. `Flatten`, which exists for the one-time backfill of native properties from an
+  existing `design`, deliberately omits collections: a collection cannot be written from a scalar, and there is
+  nothing to backfill one from. A pre-0.69 `sections` payload therefore stays in the snapshot until the theme is
+  next saved, at which point the collection becomes the owner.
+- **An empty collection is a value**: remove every entry and the registry goes away. An unset or unreadable
+  property keeps the stored registry, like every other native value.
+- **Tab order is reconciled on upgrade.** The installer adds a property group after the groups already there, so
+  a tab introduced later would otherwise sit at the end of an upgraded site's Theme. The install step writes the
+  declared sort order onto the package's own tabs, which puts Sections between Buttons and Effects; a tab a site
+  added itself keeps its position.
+- **Colours are the built-in schemes for now.** The field is a dropdown of the twelve built-in scheme ids; a
+  theme's own custom schemes cannot be picked yet. #434 replaces it with a visual scheme picker that lists the
+  theme's schemes.
+
+Still to come in a follow-up: the block setting that picks a style, and the renderer that puts
+`SectionStyleCatalog.ClassesFor` on the section.
