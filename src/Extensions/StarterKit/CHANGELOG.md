@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Button styles are edited on the theme's Buttons tab.** V1 issue #433, ADR-0020. A native Block List of Button
+Style elements: Name, Kind, Colours, Corners, Padding, Label case and Label weight, with an empty field
+inheriting the Base Button. A style's id is the Block List entry's own key (`umbfy-btn-{key:N}`), so renaming or
+reordering a style never changes what a page already using it renders. The projection reads the collection on
+save; nothing backfills it, and an empty collection leaves the six built-in styles and the permanent Base
+Button, which `ButtonStyleCatalog.For` now supplies even for a theme that has never defined one. This restores
+editing of the registry, which had no surface of its own once `design` became read-only in #432.
+
 **A block picks its section style.** V1 issue #433, ADR-0022. Every block with the shared chrome has a Section
 style setting at the top of its Design tab, listing the styles of the page's own theme drawn as the band each
 produces. A block stores only the style's id, so the look stays in one place: change the style on the theme and

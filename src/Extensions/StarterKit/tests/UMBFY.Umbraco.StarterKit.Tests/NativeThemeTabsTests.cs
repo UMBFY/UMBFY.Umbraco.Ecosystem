@@ -52,7 +52,12 @@ public sealed class NativeThemeTabsTests
     /// at install time; this list is what keeps the coverage test honest about them.
     /// </summary>
     private static readonly string[] ElementChoiceSets =
-        ["section-style-scheme", "section-style-padding", "border-width", "section-style-corners", "section-style-shadow", "align"];
+    [
+        "section-style-scheme", "section-style-padding", "border-width", "section-style-corners",
+        "section-style-shadow", "align",
+        "button-style-base", "button-style-scheme", "button-style-size", "button-corners", "text-case",
+        "text-weight",
+    ];
 
     [Fact]
     public void Every_set_is_used_by_at_least_one_property_or_collection_field()

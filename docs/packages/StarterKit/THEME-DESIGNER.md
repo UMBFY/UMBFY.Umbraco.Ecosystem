@@ -315,6 +315,38 @@ field empty inherits the Base Content Section.
   theme's own custom schemes cannot be picked yet. #434 replaces it with a visual scheme picker that lists the
   theme's schemes.
 
+## Button styles (V1, issue #433)
+
+A **button style** is a reusable button look: kind, colour scheme, corners, padding, label case and label
+weight. The theme owns a bounded registry of them, the same shape as the section style registry.
+
+- **The Base Button is permanent.** `umbfy-button-default` is always in the registry and is what every named
+  style inherits from; `ButtonStyleCatalog.For` supplies it even for a theme that has never defined one, so a
+  stored id never points at nothing.
+- **The six built-in styles stay** — Primary, Secondary, Outline, Ghost, Text link and Destructive — and are
+  what a theme starts from. Named styles are added on top, up to the soft maximum (`StyleRegistry.SoftMaxStyles`).
+- **Hover and focus are derived**, not configured: the compiler takes them from the chosen colour scheme, so the
+  contrast guarantees that already shipped still hold.
+
+### Editing them (the Buttons tab)
+
+Button styles are edited on the theme's own **Buttons** tab, as a native Umbraco Block List of *Button Style*
+elements (`umbfyThemeButtonStyle`) — ADR-0020: native properties persist, the recipe compiles, `design` is the
+derived snapshot. Each entry has Name, Kind, Colours, Corners, Padding, Label case and Label weight; leaving a
+field empty inherits the Base Button.
+
+- **A style's id is the Block List entry's own key**, `umbfy-btn-{key:N}` (`StyleRegistry.ButtonIdFor`). A key is
+  unique, never reused, and unaffected by renaming or reordering, so a page referencing a style keeps its look,
+  and no id is written back into editor content. The sequential form (`umbfy-btn-1`) stays valid for a registry
+  stored before the collection existed, and `umbfy-button-default` is always accepted.
+- **The projection reads the collection; nothing backfills it.** `ThemeRecipeProjection` parses the block value
+  into `recipe.Buttons` on save, exactly as it does for sections; `Flatten` omits collections.
+- **An empty collection is a value**: remove every entry and the theme's own styles go, leaving the built-ins and
+  the permanent Base Button. An unset or unreadable property keeps the stored registry, like every other native
+  value.
+- **Colours are the built-in schemes for now.** The field is a dropdown of the twelve built-in scheme ids; #434
+  replaces it with the visual scheme picker.
+
 ### Using them on a block (the Section style setting)
 
 Every block that carries the Block Chrome composition has a **Section style** setting at the top of its Design
