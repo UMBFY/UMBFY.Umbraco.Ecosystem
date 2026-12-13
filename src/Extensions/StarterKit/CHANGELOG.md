@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Parallax depth has one source of truth.** V1 issue #433. `umbfy-motion.js` read the three depth numbers from
+its own copy while the stylesheet declared them in `--umbfy-parallax-strength`, where nothing read them. The
+runtime now reads that variable once per element as it collects the targets — never inside the scroll tick — so
+the stylesheet is the one place the numbers live and a theme can override them. The P0 motion criteria are now
+locked by tests: every hover effect answers keyboard focus as well as the pointer, every hover family is
+neutralised under reduced motion, parallax stops for reduced motion and without the runtime, nothing is hidden
+without JavaScript, and the motion layer only animates opacity and transform.
+
 **One editable spacing scale, and none means none.** V1 issue #433. The theme sets the size of one spacing step
 — *Spacing step (px)* on the Spaces tab, 2 to 8, default 4 — and the whole `--umbfy-space-*` scale is built from
 it, so every role moves together; layout density and overall tightness still scale the large and small steps on
