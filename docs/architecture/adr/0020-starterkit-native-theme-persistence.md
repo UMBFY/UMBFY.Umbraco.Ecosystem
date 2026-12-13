@@ -59,12 +59,26 @@ Rules that follow:
 - **Migration is additive and idempotent** (ADR-0011). On upgrade, native properties are backfilled from the
   existing `design` JSON, per culture, for draft and published versions, and **only where the native property is
   empty**. Running it twice changes nothing. An explicit zero or an explicit "none" is a value, not emptiness.
+  <br>This includes the named style registries, which are collections rather than scalars: the upgrade writes the
+  stored Section and Button Style registries into their native collections. It has to, because the node's other
+  native values make an empty collection read as "the editor deleted every style"; until the registry is in the
+  collection, that reading would be wrong and the styles would be lost on the first save (V1 issue #432).
 - **Nothing is deleted in V1.** `design` is not removed, not renamed and not emptied. `theme-designer.element.ts`
   and its property editor alias stay registered so a site mid-upgrade still renders, and so that rolling the
   package back restores the old editor over data it still understands.
-- **Stable ids are unchanged.** `StyleRegistry` keeps allocating `umbfy-c{n}`, `umbfy-btn-{n}` sequentially,
-  immutably and monotonically, with its soft limit of 48 per registry. Native Block List items carry those ids;
-  the item's own Umbraco key is not the style id, and a reorder or rename must not change a style id.
+- **Stable ids survive, and the Block List item's key is what carries them.** A style's id must not change when
+  it is renamed or reordered. The implementation takes the item's own Umbraco key as the style's identity
+  (`StyleRegistry.SectionIdFor`, `ButtonIdFor`), because a key is unique, never reused and untouched by a rename
+  or a reorder — so nothing has to allocate an id or write one back into the editor's content. The Content Style
+  registry, which has no native collection yet, still uses the sequential `umbfy-c{n}` allocator, and the soft
+  limit of 48 per registry is unchanged.
+  <br>Registries written before the collections existed numbered their styles (`umbfy-s1`, `umbfy-btn-1`) and
+  pages hold those numbers. Each such id maps to a fixed, derived key (`StyleRegistry.SectionKeyFor`), so the
+  upgrade writes a legacy style into the collection under a key that resolves back to the id its pages
+  reference. Renumbering a page's stored value is never necessary and never done.
+  <br>*(This paragraph replaces the original wording, "the item's own Umbraco key is not the style id". That was
+  the intent before the collections were built; the delivered design is the opposite and is the stronger
+  guarantee, because an id derived from the key cannot drift from the item it names. V1 issue #432.)*
 - **Scope and culture isolation.** A theme is content. Per-site and per-page theme assignment
   (`siteTheme`, `pageTheme`) is unchanged, variant values stay per culture, and draft stays separate from
   published: the projection runs on the version being saved, and the compiler keeps publishing from the published
