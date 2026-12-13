@@ -283,6 +283,27 @@ Every space on a site is a multiple of one step, so the whole system scales from
   (`--umbfy-section-mobile-factor`) and gutters resolve per breakpoint. Local overrides remain token-based —
   a block sets `--umbfy-block-pad`, a section style the `--umbfy-section-space` it falls back to.
 
+## Effects and motion (V1, issue #433, P0)
+
+The Effects tab's surfaces, shadows and motion settings are unchanged; what #433 adds is proof that the P0
+criteria hold, and one source of truth for parallax depth.
+
+- **Depth is declared in the stylesheet.** `.umbfy-cd--parallax-{subtle|medium|strong}` set
+  `--umbfy-parallax-strength` (8 / 16 / 28) and `umbfy-motion.js` reads that variable once per element when it
+  collects the targets — never inside the scroll tick. The runtime no longer carries its own copy of the three
+  numbers, and a theme can override the strength in CSS.
+- **Reduced motion**: the runtime returns before it adds `html.umbfy-motion-on` or writes `--umbfy-parallax`, and
+  the stylesheet neutralises transforms and transitions for entrances, hovers and parallax as well.
+- **No JavaScript**: every "before" state (`opacity: 0`) lives under `html.umbfy-motion-on`, which only the
+  runtime sets, so a page without JavaScript shows everything.
+- **Keyboard parity**: every `umbfy-cd--hover-*` rule reacts to `:focus-within` as well as `:hover`, and the
+  runtime reveals an entrance on `focusin`, so tabbing into a component never lands on invisible content.
+- **No layout shift**: the motion layer only transitions `opacity` and `transform`; parallax moves media with
+  `translate3d` and a background with `background-position`.
+
+These are locked by `EffectsMotionP0Tests` and were checked in a real browser (Chromium, with and without
+reduced motion, and with JavaScript disabled).
+
 ## Section styles (V1, issue #433)
 
 A **section style** is the band a component sits in: background, vertical padding, frame and alignment. The theme
