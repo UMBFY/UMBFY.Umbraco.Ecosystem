@@ -31,8 +31,8 @@
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <!-- Restore/build with -p:UmbracoChannel=17 to retarget the host. Default is 18. Isolated bin/obj per channel. -->
     <UmbracoChannel Condition="'$(UmbracoChannel)' == ''">18</UmbracoChannel>
-    <Umbraco17HostVersion>17.6.2</Umbraco17HostVersion>
-    <Umbraco18HostVersion>18.1.1</Umbraco18HostVersion>
+    <Umbraco17HostVersion>17.9.0</Umbraco17HostVersion>
+    <Umbraco18HostVersion>18.4.0</Umbraco18HostVersion>
     <UmbracoHostVersion Condition="'$(UmbracoChannel)' == '17'">$(Umbraco17HostVersion)</UmbracoHostVersion>
     <UmbracoHostVersion Condition="'$(UmbracoChannel)' != '17'">$(Umbraco18HostVersion)</UmbracoHostVersion>
     <UmbracoPackageMinVersion>17.0.0</UmbracoPackageMinVersion>

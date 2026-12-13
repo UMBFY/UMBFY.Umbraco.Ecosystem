@@ -554,3 +554,4 @@ deploy/docker/.env
 App_Data/
 *.db
 *.dll
+*lock.json
