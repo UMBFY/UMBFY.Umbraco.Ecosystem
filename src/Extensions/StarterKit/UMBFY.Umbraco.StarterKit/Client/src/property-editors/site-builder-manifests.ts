@@ -1,4 +1,4 @@
-import { PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_CHOICE, PE_COLUMNS_PICKER, PE_COMPONENT_DESIGNER, PE_DROPDOWN_CHIP_PICKER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER, PE_VISUAL_CHOICE } from "../constants.js";
+import { PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_CHOICE, PE_COLUMNS_PICKER, PE_COMPONENT_DESIGNER, PE_DESIGN_SNAPSHOT, PE_THEME_PRESET_PICKER, PE_DROPDOWN_CHIP_PICKER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER, PE_VISUAL_CHOICE } from "../constants.js";
 
 /**
  * Site Builder editors. Unlike the styling editors (Umbraco.Plain.Json), these run on built-in
@@ -41,6 +41,32 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
     meta: {
       label: "Theme Designer",
       icon: "icon-brush",
+      group: "Common",
+      propertyEditorSchemaAlias: "Umbraco.Plain.Json",
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_THEME_PRESET_PICKER,
+    name: "UMBFY Theme Preset Picker",
+    elementName: "umbfy-sk-theme-preset-picker",
+    element: () => import("./theme-preset-picker.element.js"),
+    meta: {
+      label: "Theme Preset Picker",
+      icon: "icon-palette",
+      group: "Common",
+      propertyEditorSchemaAlias: "Umbraco.Plain.String",
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_DESIGN_SNAPSHOT,
+    name: "UMBFY Design Snapshot",
+    elementName: "umbfy-sk-design-snapshot",
+    element: () => import("./design-snapshot.element.js"),
+    meta: {
+      label: "Design Snapshot",
+      icon: "icon-document",
       group: "Common",
       propertyEditorSchemaAlias: "Umbraco.Plain.Json",
     },

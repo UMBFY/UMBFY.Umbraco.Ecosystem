@@ -15,12 +15,31 @@ namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 /// values always give the same recipe, therefore the same JSON and the same CSS hash.
 /// </para>
 /// <para>
-/// An empty native value means "not set": the value falls back to <c>previous</c>, the recipe already stored on
-/// the node. That is what makes partial adoption and the one-time backfill safe, and it carries forward every
-/// part of the recipe that does not yet have a native owner — the colour schemes, text styles and button styles
-/// collections, header and footer appearance, token overrides and panel locks — so nothing is lost before #433
-/// brings them onto native properties. An explicit <c>"none"</c>, <c>"0"</c> or <c>"off"</c> is a value, not
-/// emptiness.
+/// Value semantics, in full (one case per row — an empty native value is not the same as a missing one):
+/// <list type="table">
+/// <item><term>alias absent from the values</term><description>the property does not exist on
+/// this node: not installed yet, or an older document type. Unmigrated, so the value falls back to
+/// <c>previous</c>.</description></item>
+/// <item><term>alias present, value empty or white space, on a theme whose native properties hold nothing at
+/// all</term><description>also unmigrated — the properties exist but no value has ever been written to them (the
+/// backfill has not run, or failed for this theme). Falls back to <c>previous</c> so an upgrade never resets a
+/// theme to defaults.</description></item>
+/// <item><term>alias present, value empty or white space, on a theme that holds at least one native
+/// value</term><description>an explicit clear: the editor emptied the field. The recipe value becomes unset, so
+/// the theme falls back to the package default — it does <b>not</b> keep what <c>previous</c> had. This is what
+/// lets Custom CSS, Custom JavaScript, a colour or a font be removed again.</description></item>
+/// <item><term>alias present with <c>"none"</c>, <c>"0"</c>, <c>"off"</c> or any other
+/// text</term><description>a value, not emptiness: <c>none</c> and zero are real choices and are carried into
+/// the recipe as written.</description></item>
+/// <item><term>alias present with text a number or toggle cannot read</term><description>kept as
+/// <c>previous</c>: a corrupt or hand-edited value never silently clears a setting or turns it off.</description>
+/// </item>
+/// </list>
+/// </para>
+/// <para>
+/// Whatever the values say, every part of the recipe that has no native owner — the colour schemes, text styles,
+/// button styles and section styles collections, header and footer appearance, token overrides and panel locks —
+/// is carried forward from <c>previous</c> untouched, so nothing is lost before those parts get native owners.
 /// </para>
 /// </summary>
 public static class ThemeRecipeProjection
@@ -38,7 +57,19 @@ public static class ThemeRecipeProjection
     {
         ArgumentNullException.ThrowIfNull(values);
 
+        NativeValues native = new(values);
         ThemeRecipe prior = previous ?? new ThemeRecipe();
+
+        // A property the recipe declares non-nullable has a package default; clearing it returns to that
+        // default rather than to what the stored recipe happened to hold.
+        ThemeRecipe fresh = new();
+        RecipeColors freshColors = new();
+        RecipeFonts freshFonts = new();
+        RecipeFont freshFont = new();
+        RecipeType freshType = new();
+        RecipeShape freshShape = new();
+        RecipeLayout freshLayout = new();
+        RecipeLogo freshLogo = new();
         RecipeColors priorColors = prior.Colors ?? new RecipeColors();
         RecipeFonts priorFonts = prior.Fonts ?? new RecipeFonts();
         RecipeFont priorHeadingFont = priorFonts.Heading ?? new RecipeFont();
@@ -66,116 +97,116 @@ public static class ThemeRecipeProjection
             Overrides = prior.Overrides,
             Locks = prior.Locks,
 
-            BasedOn = Text(values, "basedOn") ?? prior.BasedOn,
-            DarkMode = Text(values, "darkMode") ?? prior.DarkMode,
+            BasedOn = native.Text("basedOn", prior.BasedOn),
+            DarkMode = native.Text("darkMode", prior.DarkMode, fresh.DarkMode),
 
             Colors = new RecipeColors
             {
-                Primary = Text(values, "colorPrimary") ?? priorColors.Primary,
-                PrimaryHover = Text(values, "colorPrimaryHover") ?? priorColors.PrimaryHover,
-                Secondary = Text(values, "colorSecondary") ?? priorColors.Secondary,
-                Accent = Text(values, "colorAccent") ?? priorColors.Accent,
-                Background = Text(values, "colorBackground") ?? priorColors.Background,
-                Text = Text(values, "colorText") ?? priorColors.Text,
-                Heading = Text(values, "colorHeading") ?? priorColors.Heading,
-                LinkHover = Text(values, "colorLinkHover") ?? priorColors.LinkHover,
-                Dark = Text(values, "colorDark") ?? priorColors.Dark,
+                Primary = native.Text("colorPrimary", priorColors.Primary, freshColors.Primary),
+                PrimaryHover = native.Text("colorPrimaryHover", priorColors.PrimaryHover),
+                Secondary = native.Text("colorSecondary", priorColors.Secondary),
+                Accent = native.Text("colorAccent", priorColors.Accent),
+                Background = native.Text("colorBackground", priorColors.Background, freshColors.Background),
+                Text = native.Text("colorText", priorColors.Text),
+                Heading = native.Text("colorHeading", priorColors.Heading),
+                LinkHover = native.Text("colorLinkHover", priorColors.LinkHover),
+                Dark = native.Text("colorDark", priorColors.Dark),
             },
 
             Fonts = new RecipeFonts
             {
                 Heading = new RecipeFont
                 {
-                    Id = Text(values, "fontHeadingId") ?? priorHeadingFont.Id,
-                    Name = Text(values, "fontHeadingName") ?? priorHeadingFont.Name,
-                    Category = Text(values, "fontHeadingCategory") ?? priorHeadingFont.Category,
+                    Id = native.Text("fontHeadingId", priorHeadingFont.Id, freshFont.Id),
+                    Name = native.Text("fontHeadingName", priorHeadingFont.Name),
+                    Category = native.Text("fontHeadingCategory", priorHeadingFont.Category),
                     Files = priorHeadingFont.Files,
                 },
                 Body = new RecipeFont
                 {
-                    Id = Text(values, "fontBodyId") ?? priorBodyFont.Id,
-                    Name = Text(values, "fontBodyName") ?? priorBodyFont.Name,
-                    Category = Text(values, "fontBodyCategory") ?? priorBodyFont.Category,
+                    Id = native.Text("fontBodyId", priorBodyFont.Id, freshFont.Id),
+                    Name = native.Text("fontBodyName", priorBodyFont.Name),
+                    Category = native.Text("fontBodyCategory", priorBodyFont.Category),
                     Files = priorBodyFont.Files,
                 },
-                Hosting = Text(values, "fontHosting") ?? priorFonts.Hosting,
+                Hosting = native.Text("fontHosting", priorFonts.Hosting, freshFonts.Hosting),
             },
 
             Type = new RecipeType
             {
-                BaseSize = Integer(values, "typeBaseSize") ?? priorType.BaseSize,
-                Scale = Text(values, "typeScale") ?? priorType.Scale,
-                HeadingWeight = Integer(values, "typeHeadingWeight") ?? priorType.HeadingWeight,
-                UppercaseHeadings = Boolean(values, "typeUppercaseHeadings") ?? priorType.UppercaseHeadings,
-                LineHeight = Text(values, "typeLineHeight") ?? priorType.LineHeight,
-                HeadingLineHeight = Text(values, "typeHeadingLineHeight") ?? priorType.HeadingLineHeight,
-                HeadingTracking = Text(values, "typeHeadingTracking") ?? priorType.HeadingTracking,
-                BodyTracking = Text(values, "typeBodyTracking") ?? priorType.BodyTracking,
-                ParagraphSpacing = Text(values, "typeParagraphSpacing") ?? priorType.ParagraphSpacing,
-                BodyWeight = Text(values, "typeBodyWeight") ?? priorType.BodyWeight,
-                StrongWeight = Text(values, "typeStrongWeight") ?? priorType.StrongWeight,
-                ListIndent = Text(values, "typeListIndent") ?? priorType.ListIndent,
-                ListItemSpace = Text(values, "typeListItemSpace") ?? priorType.ListItemSpace,
-                TableHeadWeight = Text(values, "typeTableHeadWeight") ?? priorType.TableHeadWeight,
-                LinkUnderline = Text(values, "typeLinkUnderline") ?? priorType.LinkUnderline,
+                BaseSize = native.Integer("typeBaseSize", priorType.BaseSize, freshType.BaseSize),
+                Scale = native.Text("typeScale", priorType.Scale, freshType.Scale),
+                HeadingWeight = native.Integer("typeHeadingWeight", priorType.HeadingWeight, freshType.HeadingWeight),
+                UppercaseHeadings = native.Boolean("typeUppercaseHeadings", priorType.UppercaseHeadings, freshType.UppercaseHeadings),
+                LineHeight = native.Text("typeLineHeight", priorType.LineHeight, freshType.LineHeight),
+                HeadingLineHeight = native.Text("typeHeadingLineHeight", priorType.HeadingLineHeight),
+                HeadingTracking = native.Text("typeHeadingTracking", priorType.HeadingTracking),
+                BodyTracking = native.Text("typeBodyTracking", priorType.BodyTracking),
+                ParagraphSpacing = native.Text("typeParagraphSpacing", priorType.ParagraphSpacing),
+                BodyWeight = native.Text("typeBodyWeight", priorType.BodyWeight),
+                StrongWeight = native.Text("typeStrongWeight", priorType.StrongWeight),
+                ListIndent = native.Text("typeListIndent", priorType.ListIndent),
+                ListItemSpace = native.Text("typeListItemSpace", priorType.ListItemSpace),
+                TableHeadWeight = native.Text("typeTableHeadWeight", priorType.TableHeadWeight),
+                LinkUnderline = native.Text("typeLinkUnderline", priorType.LinkUnderline),
             },
 
             Shape = new RecipeShape
             {
-                Corners = Text(values, "shapeCorners") ?? priorShape.Corners,
-                Buttons = Text(values, "shapeButtons") ?? priorShape.Buttons,
-                ButtonCase = Text(values, "shapeButtonCase") ?? priorShape.ButtonCase,
-                Shadows = Text(values, "shapeShadows") ?? priorShape.Shadows,
-                Cards = Text(values, "shapeCards") ?? priorShape.Cards,
-                Images = Text(values, "shapeImages") ?? priorShape.Images,
-                Inputs = Text(values, "shapeInputs") ?? priorShape.Inputs,
-                Dropdowns = Text(values, "shapeDropdowns") ?? priorShape.Dropdowns,
-                BorderWidth = Text(values, "shapeBorderWidth") ?? priorShape.BorderWidth,
-                CardShadow = Text(values, "shapeCardShadow") ?? priorShape.CardShadow,
-                DropdownShadow = Text(values, "shapeDropdownShadow") ?? priorShape.DropdownShadow,
-                HeaderShadow = Text(values, "shapeHeaderShadow") ?? priorShape.HeaderShadow,
+                Corners = native.Text("shapeCorners", priorShape.Corners, freshShape.Corners),
+                Buttons = native.Text("shapeButtons", priorShape.Buttons, freshShape.Buttons),
+                ButtonCase = native.Text("shapeButtonCase", priorShape.ButtonCase, freshShape.ButtonCase),
+                Shadows = native.Text("shapeShadows", priorShape.Shadows, freshShape.Shadows),
+                Cards = native.Text("shapeCards", priorShape.Cards),
+                Images = native.Text("shapeImages", priorShape.Images),
+                Inputs = native.Text("shapeInputs", priorShape.Inputs),
+                Dropdowns = native.Text("shapeDropdowns", priorShape.Dropdowns),
+                BorderWidth = native.Text("shapeBorderWidth", priorShape.BorderWidth),
+                CardShadow = native.Text("shapeCardShadow", priorShape.CardShadow),
+                DropdownShadow = native.Text("shapeDropdownShadow", priorShape.DropdownShadow),
+                HeaderShadow = native.Text("shapeHeaderShadow", priorShape.HeaderShadow),
             },
 
             Layout = new RecipeLayout
             {
-                Width = Text(values, "layoutWidth") ?? priorLayout.Width,
-                Density = Text(values, "layoutDensity") ?? priorLayout.Density,
-                SectionWidth = Text(values, "layoutSectionWidth") ?? priorLayout.SectionWidth,
-                HeadingAlign = Text(values, "layoutHeadingAlign") ?? priorLayout.HeadingAlign,
+                Width = native.Text("layoutWidth", priorLayout.Width, freshLayout.Width),
+                Density = native.Text("layoutDensity", priorLayout.Density, freshLayout.Density),
+                SectionWidth = native.Text("layoutSectionWidth", priorLayout.SectionWidth),
+                HeadingAlign = native.Text("layoutHeadingAlign", priorLayout.HeadingAlign),
             },
 
             Spacing = new RecipeSpacing
             {
-                Unit = Text(values, "spacingUnit") ?? priorSpacing.Unit,
-                Section = Text(values, "spacingSection") ?? priorSpacing.Section,
-                Mobile = Text(values, "spacingMobile") ?? priorSpacing.Mobile,
-                Gutter = Text(values, "spacingGutter") ?? priorSpacing.Gutter,
-                CardPadding = Text(values, "spacingCardPadding") ?? priorSpacing.CardPadding,
-                Gap = Text(values, "spacingGap") ?? priorSpacing.Gap,
-                Rhythm = Text(values, "spacingRhythm") ?? priorSpacing.Rhythm,
+                Unit = native.Text("spacingUnit", priorSpacing.Unit),
+                Section = native.Text("spacingSection", priorSpacing.Section),
+                Mobile = native.Text("spacingMobile", priorSpacing.Mobile),
+                Gutter = native.Text("spacingGutter", priorSpacing.Gutter),
+                CardPadding = native.Text("spacingCardPadding", priorSpacing.CardPadding),
+                Gap = native.Text("spacingGap", priorSpacing.Gap),
+                Rhythm = native.Text("spacingRhythm", priorSpacing.Rhythm),
             },
 
             Motion = new RecipeMotion
             {
-                Speed = Text(values, "motionSpeed") ?? priorMotion.Speed,
-                Easing = Text(values, "motionEasing") ?? priorMotion.Easing,
-                HoverLift = Text(values, "motionHoverLift") ?? priorMotion.HoverLift,
+                Speed = native.Text("motionSpeed", priorMotion.Speed),
+                Easing = native.Text("motionEasing", priorMotion.Easing),
+                HoverLift = native.Text("motionHoverLift", priorMotion.HoverLift),
             },
 
             Logo = new RecipeLogo
             {
-                Size = Text(values, "logoSize") ?? priorLogo.Size,
-                Height = Integer(values, "logoHeight") ?? priorLogo.Height,
-                ShowName = Boolean(values, "logoShowName") ?? priorLogo.ShowName,
+                Size = native.Text("logoSize", priorLogo.Size),
+                Height = native.Integer("logoHeight", priorLogo.Height),
+                ShowName = native.Boolean("logoShowName", priorLogo.ShowName, freshLogo.ShowName),
             },
 
             Breakpoints = new RecipeBreakpoints
             {
-                Preset = Text(values, "breakpointPreset") ?? priorBreakpoints.Preset,
+                Preset = native.Text("breakpointPreset", priorBreakpoints.Preset),
             },
 
-            CustomCss = Text(values, "customCss") ?? prior.CustomCss,
-            CustomJs = Text(values, "customJs") ?? prior.CustomJs,
+            CustomCss = native.Text("customCss", prior.CustomCss),
+            CustomJs = native.Text("customJs", prior.CustomJs),
         }.Normalize();
     }
 
@@ -279,27 +310,109 @@ public static class ThemeRecipeProjection
         };
     }
 
-    /// <summary>A trimmed value, or null when the property is not set.</summary>
-    private static string? Text(IReadOnlyDictionary<string, string?> values, string alias) =>
-        values.TryGetValue(alias, out string? raw) && !string.IsNullOrWhiteSpace(raw) ? raw.Trim() : null;
-
-    private static int? Integer(IReadOnlyDictionary<string, string?> values, string alias) =>
-        Text(values, alias) is { } raw
-        && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
-            ? parsed
-            : null;
-
     /// <summary>
-    /// Umbraco stores a toggle as "1"/"0"; a blueprint or an import may carry "true"/"false". Anything else is
-    /// treated as not set rather than as false, so an unreadable value never silently turns a setting off.
+    /// Resolves one native property against the recipe already stored, with the value semantics documented on
+    /// <see cref="ThemeRecipeProjection"/>: a property the node does not declare is unmigrated, an empty one is
+    /// an explicit clear once the node holds any native value at all, and anything else is a value.
     /// </summary>
-    private static bool? Boolean(IReadOnlyDictionary<string, string?> values, string alias) =>
-        Text(values, alias)?.ToLowerInvariant() switch
+    private readonly struct NativeValues
+    {
+        private readonly IReadOnlyDictionary<string, string?> _values;
+
+        /// <summary>
+        /// True once any native property on this node holds something: the node has been migrated (or was
+        /// written natively from the start), so an empty field is a choice rather than an absence.
+        /// </summary>
+        private readonly bool _adopted;
+
+        public NativeValues(IReadOnlyDictionary<string, string?> values)
         {
-            "1" or "true" => true,
-            "0" or "false" => false,
-            _ => null,
-        };
+            _values = values;
+            _adopted = values.Any(v => !string.IsNullOrWhiteSpace(v.Value));
+        }
+
+        /// <summary>The stored text, <see langword="null"/> for an explicit clear, or <paramref name="prior"/>.</summary>
+        public string? Text(string alias, string? prior) =>
+            Read(alias, prior, out string? raw) ? raw!.Trim() : raw is null ? prior : null;
+
+        /// <summary>
+        /// The same, for a value the recipe declares non-nullable: an explicit clear returns
+        /// <paramref name="cleared"/>, the package default, rather than null.
+        /// </summary>
+        public string Text(string alias, string prior, string cleared) =>
+            Read(alias, prior, out string? raw) ? raw!.Trim() : raw is null ? prior : cleared;
+
+        /// <inheritdoc cref="Text(string, string, string)" />
+        public int Integer(string alias, int prior, int cleared) =>
+            Read(alias, prior, out string? raw)
+                ? int.TryParse(raw!.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                    ? parsed
+                    : prior
+                : raw is null
+                    ? prior
+                    : cleared;
+
+        /// <inheritdoc cref="Text(string, string, string)" />
+        public bool Boolean(string alias, bool prior, bool cleared) =>
+            Read(alias, prior, out string? raw)
+                ? raw!.Trim().ToLowerInvariant() switch
+                {
+                    "1" or "true" => true,
+                    "0" or "false" => false,
+                    _ => prior,
+                }
+                : raw is null
+                    ? prior
+                    : cleared;
+
+        public int? Integer(string alias, int? prior) =>
+            Read(alias, prior, out string? raw)
+                ? int.TryParse(raw!.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                    ? parsed
+                    : prior
+                : raw is null
+                    ? prior
+                    : null;
+
+        /// <summary>
+        /// Umbraco stores a toggle as "1"/"0"; a blueprint or an import may carry "true"/"false". Anything else
+        /// keeps the stored value, so an unreadable toggle never silently turns a setting off.
+        /// </summary>
+        public bool? Boolean(string alias, bool? prior) =>
+            Read(alias, prior, out string? raw)
+                ? raw!.Trim().ToLowerInvariant() switch
+                {
+                    "1" or "true" => true,
+                    "0" or "false" => false,
+                    _ => prior,
+                }
+                : raw is null
+                    ? prior
+                    : null;
+
+        /// <summary>
+        /// True when the alias carries text to read. Otherwise <paramref name="raw"/> is set to null for
+        /// "unmigrated, use <paramref name="prior"/>" and to the empty string for "explicitly cleared".
+        /// </summary>
+        private bool Read<T>(string alias, T prior, out string? raw)
+        {
+            _ = prior;
+            if (!_values.TryGetValue(alias, out string? stored))
+            {
+                raw = null;
+                return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(stored))
+            {
+                raw = stored;
+                return true;
+            }
+
+            raw = _adopted ? string.Empty : null;
+            return false;
+        }
+    }
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 

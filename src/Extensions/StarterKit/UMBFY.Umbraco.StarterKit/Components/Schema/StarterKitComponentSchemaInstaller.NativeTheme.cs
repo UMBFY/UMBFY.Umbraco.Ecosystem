@@ -31,6 +31,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// </summary>
     private async Task<SchemaPropertyDefinition[]> BuildNativeThemePropertiesAsync(
         StarterKitDataTypeSet dts,
+        IDataType preset,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -82,7 +83,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .Select(p => Prop(
                 p.Alias,
                 p.Label,
-                DataTypeFor(p, dts, color, choices),
+                DataTypeFor(p, dts, color, choices, preset),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -105,9 +106,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         NativeThemeProperty property,
         StarterKitDataTypeSet dts,
         IDataType color,
-        IReadOnlyDictionary<string, IDataType> choices) =>
+        IReadOnlyDictionary<string, IDataType> choices,
+        IDataType preset) =>
         property.Kind switch
         {
+            NativeThemeValueKind.Preset => preset,
             NativeThemeValueKind.Color => color,
             NativeThemeValueKind.Integer => dts.Integer,
             NativeThemeValueKind.Boolean => dts.TrueFalse,

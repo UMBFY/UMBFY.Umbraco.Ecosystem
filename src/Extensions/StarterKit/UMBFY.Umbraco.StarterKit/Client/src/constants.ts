@@ -59,6 +59,10 @@ export const PE_CHOICE = "Umbfy.StarterKit.PropertyEditorUi.Choice";
 export const PE_DROPDOWN_CHIP_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.DropdownChipPicker";
 export const PE_THEME_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
+/** ADR-0020: the theme's "Based on" field, which fills the other tabs in from a preset. */
+export const PE_THEME_PRESET_PICKER = "Umbfy.StarterKit.PropertyEditorUi.ThemePresetPicker";
+/** ADR-0020: read-only view of the design the theme's tabs compile to. */
+export const PE_DESIGN_SNAPSHOT = "Umbfy.StarterKit.PropertyEditorUi.DesignSnapshot";
 export const PE_NEWSLETTER_TARGET = "Umbfy.StarterKit.PropertyEditorUi.NewsletterTarget";
 export const PE_HEADER_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.HeaderDesigner";
 export const PE_MENU_DESIGNER = "Umbfy.StarterKit.PropertyEditorUi.MenuDesigner";
@@ -70,4 +74,4 @@ export const PE_VISUAL_CHOICE = "Umbfy.StarterKit.PropertyEditorUi.VisualChoice"
 /** 0.76: grid columns (a number) as pictures. */
 export const PE_COLUMNS_PICKER = "Umbfy.StarterKit.PropertyEditorUi.ColumnsPicker";
 
-export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_NEWSLETTER_TARGET, PE_HEADER_DESIGNER, PE_MENU_DESIGNER, PE_FOOTER_DESIGNER, PE_COMPONENT_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_CHOICE, PE_DROPDOWN_CHIP_PICKER, PE_VISUAL_CHOICE, PE_COLUMNS_PICKER] as const;
+export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_THEME_PRESET_PICKER, PE_DESIGN_SNAPSHOT, PE_NEWSLETTER_TARGET, PE_HEADER_DESIGNER, PE_MENU_DESIGNER, PE_FOOTER_DESIGNER, PE_COMPONENT_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_CHOICE, PE_DROPDOWN_CHIP_PICKER, PE_VISUAL_CHOICE, PE_COLUMNS_PICKER] as const;

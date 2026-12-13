@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v32";
+    public const string SchemaVersion = "starter-kit-site-builder-v33";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -312,6 +312,18 @@ public static class SiteBuilderAliases
     public static readonly Guid MenuSubItemsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000012");
     public static readonly Guid ThemePickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000013");
     public static readonly Guid ThemeDesignerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000014");
+
+    /// <summary>
+    /// ADR-0020: the preset picker on the theme's General tab. Picking a preset fills in the native tabs, so
+    /// the properties stay the one owner of every value; it stores the preset id in <c>basedOn</c>.
+    /// </summary>
+    public static readonly Guid ThemePresetDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000050");
+
+    /// <summary>
+    /// ADR-0020: the read-only editor the derived <c>design</c> snapshot uses, so a theme has no second
+    /// editable copy of its design. The Theme Designer data type above stays installed for rollback.
+    /// </summary>
+    public static readonly Guid ThemeDesignSnapshotDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000049");
     public static readonly Guid NewsletterTargetDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000015");
     public static readonly Guid HeaderDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000018");
     public static readonly Guid MenuDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000019");

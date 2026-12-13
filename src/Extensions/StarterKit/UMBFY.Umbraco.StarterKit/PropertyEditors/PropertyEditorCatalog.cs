@@ -34,6 +34,18 @@ public static class PropertyEditorCatalog
     public const string SectionAppearance = "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";
     public const string ButtonStylePicker = "Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker";
     public const string ThemeDesigner = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
+
+    /// <summary>
+    /// ADR-0020: the theme's "Based on" field. Lists the package presets and fills the theme's own tabs in from
+    /// the one picked, so no preset is applied behind the properties' back.
+    /// </summary>
+    public const string ThemePresetPicker = "Umbfy.StarterKit.PropertyEditorUi.ThemePresetPicker";
+
+    /// <summary>
+    /// ADR-0020: shows the derived <c>design</c> snapshot without letting anyone edit it. The native tabs are
+    /// the editing surface; the snapshot is written by the projection on save.
+    /// </summary>
+    public const string DesignSnapshot = "Umbfy.StarterKit.PropertyEditorUi.DesignSnapshot";
     public const string HeaderDesigner = "Umbfy.StarterKit.PropertyEditorUi.HeaderDesigner";
     public const string MenuDesigner = "Umbfy.StarterKit.PropertyEditorUi.MenuDesigner";
     public const string FooterDesigner = "Umbfy.StarterKit.PropertyEditorUi.FooterDesigner";
@@ -82,6 +94,8 @@ public static class PropertyEditorCatalog
         new(VariantPicker, "Style Picker", GroupLayout, "icon-thumbnails-small", "variant", "Choose a component's Style, with previews."),
         new(IconPicker, "Icon Picker", GroupAdvanced, "icon-favorite", "icon", "Choose an icon from the package icon set."),
         new(ThemeDesigner, "Theme Designer", GroupTheme, "icon-palette", "themeRecipe", "Design a theme: colours, fonts, buttons, text and section styles."),
+        new(ThemePresetPicker, "Theme Preset Picker", GroupTheme, "icon-palette", "basedOn", "Start a theme from a ready-made design; it fills in the theme's tabs."),
+        new(DesignSnapshot, "Design Snapshot", GroupTheme, "icon-document", "themeRecipe", "Read-only view of the design the theme's tabs compile to."),
         new(HeaderDesigner, "Header Designer", GroupLayout, "icon-navigation-top", "headerDesign", "Header layout, behaviour and look."),
         new(MenuDesigner, "Menu Designer", GroupLayout, "icon-navigation", "menuDesign", "Menu look and mega-menu options."),
         new(FooterDesigner, "Footer Designer", GroupLayout, "icon-navigation-bottom", "footerDesign", "Footer layout and look."),

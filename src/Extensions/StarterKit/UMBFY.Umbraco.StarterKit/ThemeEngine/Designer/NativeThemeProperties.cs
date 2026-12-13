@@ -17,6 +17,12 @@ public enum NativeThemeValueKind
 
     /// <summary>One of <see cref="NativeThemeProperty.Allowed"/>, or empty to inherit.</summary>
     Choice,
+
+    /// <summary>
+    /// A theme preset id, stored as text. The editor fills the other tabs in from the preset, so the native
+    /// properties stay the one owner of every value (ADR-0020).
+    /// </summary>
+    Preset,
 }
 
 /// <summary>A tab of the Theme document type. Aliases and sort orders are a public contract (ADR-0020).</summary>
@@ -76,6 +82,10 @@ public sealed record NativeThemeProperty(
     public static NativeThemeProperty Boolean(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.Boolean, recipePath, null);
+
+    public static NativeThemeProperty Preset(
+        string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Preset, recipePath, null);
 }
 
 /// <summary>
@@ -118,8 +128,10 @@ public static class NativeThemeProperties
     public static IReadOnlyList<NativeThemeProperty> All { get; } =
     [
         // --- General ---
-        NativeThemeProperty.Text(
-            "basedOn", "Based on", "Preset this theme started from. Kept for reference; changing it restyles nothing.",
+        NativeThemeProperty.Preset(
+            "basedOn", "Based on",
+            "Start from a ready-made design. Picking one fills in the tabs below, which you can then change; "
+            + "it is saved with the rest of the theme.",
             GeneralTab, "general", 0, "BasedOn"),
         NativeThemeProperty.Choice(
             "darkMode", "Dark mode", "Follow the visitor's system setting, or stay light.",

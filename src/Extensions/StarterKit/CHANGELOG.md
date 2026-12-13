@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**One owner per theme value.** V1 issue #432, [ADR-0020](../../../docs/architecture/adr/0020-starterkit-native-theme-persistence.md).
+The theme's native properties are now the only editable copy of its design. `design` keeps the recipe the tabs
+compile to, but is bound to a read-only snapshot editor and is written by the save handler alone; an upgraded site
+is re-pointed off the Theme Designer editor without touching the stored JSON, which a package rollback still
+reads. "Based on" became a preset picker: choosing a design fills in the theme's own tabs (the server projects
+each preset through the same mapping the save path uses) instead of writing a recipe behind the properties' back,
+and starter-site creation seeds native properties rather than the snapshot. Clearing a native property now clears
+the value instead of falling back to the previous recipe — so custom CSS and JavaScript can be removed — while a
+theme whose properties have never been written still keeps everything it had.
+
 **Section styles.** V1 issue #433. The theme now carries a bounded registry of section styles — the band a
 component sits in: background, vertical padding, frame and alignment. The Base Content Section
 (`umbfy-section-default`) is permanent and is what every named style inherits from; named styles get stable
