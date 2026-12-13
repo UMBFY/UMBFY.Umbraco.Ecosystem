@@ -6,6 +6,10 @@ Reusable website-building platform for Umbraco. The official UMBFY company websi
 
 **V1 release programme (epic [#430](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues/430)):** scope freeze, component acceptance matrix and the binding migration contract live in [SK-R01-AUDIT-MATRIX.md](./SK-R01-AUDIT-MATRIX.md). Read it before changing theme persistence, headings, section styles or component schema.
 
+The editor-side contract these milestones build against is
+[VISUAL-EDITOR-CONTRACT.md](VISUAL-EDITOR-CONTRACT.md) (ADR-0021), alongside
+[NATIVE-THEME-PERSISTENCE.md](NATIVE-THEME-PERSISTENCE.md) (ADR-0020) for where theme values live.
+
 **Start here:** [GETTING-STARTED.md](./GETTING-STARTED.md) (setup checklist and Help) · [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
 ## Product purpose

@@ -28,6 +28,7 @@ where it came from and what enforces it.
 | [0018](0018-content-generation-schema-driven-byok.md) | Content generation: schema-driven, customer-held credentials, proposal-based | Repo, Shared, Starter Kit |
 | [0019](0019-property-rules-standalone-conditional-engine.md) | Property Rules: standalone, free conditional-behaviour engine on native property guards | Repo, Property Rules |
 | [0020](0020-starterkit-native-theme-persistence.md) | Starter Kit theme: native properties persist, the recipe compiles, `design` is derived | Starter Kit |
+| [0021](0021-starterkit-visual-editor-contract.md) | Starter Kit visual property editors: one primitive, stable ids, server-side validation | Starter Kit |
 
 ## Writing a new ADR
 
