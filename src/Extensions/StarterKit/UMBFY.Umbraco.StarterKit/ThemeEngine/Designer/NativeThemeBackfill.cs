@@ -120,7 +120,44 @@ public sealed class NativeThemeBackfill : INativeThemeBackfill
             writes[alias] = value;
         }
 
+        // The named style registries are collections, not scalars, so Flatten does not carry them. Without this
+        // an upgraded theme keeps its styles in `design` while the new collection sits empty, and because the
+        // scalars above make the node count as migrated, the next save reads that empty collection as "the
+        // editor deleted every style" and the registry is lost (V1 issue #432). Writing the registry into the
+        // collection is what makes an empty collection mean a deletion.
+        AddCollection(
+            writes,
+            SiteBuilderAliases.ThemeSectionStyles,
+            current,
+            declares,
+            () => NativeStyleCollections.Sections(recipe.Sections));
+
+        AddCollection(
+            writes,
+            SiteBuilderAliases.ThemeButtonStyles,
+            current,
+            declares,
+            () => NativeStyleCollections.Buttons(recipe.Buttons));
+
         return writes;
+    }
+
+    private static void AddCollection(
+        Dictionary<string, string?> writes,
+        string alias,
+        Func<string, string?> current,
+        Func<string, bool> declares,
+        Func<string?> build)
+    {
+        if (!declares(alias) || !string.IsNullOrWhiteSpace(current(alias)))
+        {
+            return;
+        }
+
+        if (build() is { } json)
+        {
+            writes[alias] = json;
+        }
     }
 
     private bool Backfill(IContent theme)

@@ -360,6 +360,9 @@ public static class ThemeRecipeProjection
                 Id = StyleRegistry.SectionIdFor(key),
                 Name = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleName) ?? string.Empty,
                 Scheme = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleScheme),
+                GradientFrom = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientFrom),
+                GradientTo = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientTo),
+                GradientAngle = Degrees(Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientAngle)),
                 Padding = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStylePadding),
                 Border = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleBorder),
                 Radius = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleRadius),
@@ -442,6 +445,10 @@ public static class ThemeRecipeProjection
         new RecipeSections { Styles = [], NextId = previous?.NextId ?? 1 }.Normalize();
 
     /// <summary>One field of a Block List entry, as Umbraco stores it: a value in the entry's values array.</summary>
+    /// <summary>A gradient angle as stored in the collection: absent, or out of range, is no angle at all.</summary>
+    private static int? Degrees(string? stored) =>
+        int.TryParse(stored, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : null;
+
     private static string? Field(JsonObject entry, string alias)
     {
         JsonNode? value = (entry["values"] as JsonArray ?? [])

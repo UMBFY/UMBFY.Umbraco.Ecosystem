@@ -194,6 +194,19 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         "style", "Style", 10,
                         "Colour scheme painted behind the section. Empty keeps the page background."),
                     Prop(
+                        SiteBuilderAliases.SectionStyleGradientFrom, "Gradient from",
+                        choices["section-style-scheme"], "style", "Style", 11,
+                        "Start of a gradient background. Set both ends to paint a gradient instead of the flat "
+                        + "colour scheme; leave either empty for no gradient."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleGradientTo, "Gradient to",
+                        choices["section-style-scheme"], "style", "Style", 12,
+                        "End of the gradient."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleGradientAngle, "Gradient angle",
+                        dts.Integer, "style", "Style", 13,
+                        "Direction in degrees, 0 to 360. Empty uses 135, a diagonal."),
+                    Prop(
                         SiteBuilderAliases.SectionStylePadding, "Padding", choices["section-style-padding"],
                         "style", "Style", 20, "Vertical space inside the band."),
                     Prop(

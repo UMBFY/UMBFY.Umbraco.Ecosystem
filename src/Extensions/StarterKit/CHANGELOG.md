@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**An upgraded theme keeps its named styles.** V1 issue #432. A theme stored before the native Section and Button
+Style collections existed kept its styles in `design`, and the upgrade added the collections empty. Because the
+node's other native values make an empty field read as a deliberate choice, the next save of that theme read the
+empty collection as "the editor deleted every style" and the registry was lost, taking every page that referenced
+one of its styles with it. The upgrade now writes the stored registries into the collections, under keys derived
+from each style's existing id, so a page referencing `umbfy-s1` still resolves and an empty collection afterwards
+genuinely means a deletion. The Section Style collection also gained the gradient fields (`from`, `to`, `angle`)
+the recipe has carried since schema 3: without them a gradient band came back from a native save as a flat one.
+
 **The Help guide now describes the theme an editor actually sees.** V1 issue #267. The native theme tabs landed in
 #448/#450/#451, but the Getting Started Help guide and the checklist's *Choose the look* step still sent people to
 "the Theme Designer" and said nothing about the tabs, the read-only `Stored design`, the named section and button
