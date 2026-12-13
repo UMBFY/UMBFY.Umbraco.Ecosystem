@@ -10,6 +10,13 @@ section and button styles, and spacing across the website, including that **None
 empty value means follow the theme's own default. Tests tie the text to the schema, so renaming or adding a theme
 tab fails until the guide is updated with it.
 
+**The Umbraco host bump is finished off.** V1 issue #268. Raising the hosts to 17.9.0 / 18.4.0 left the second pin
+file, the validation scripts and the architecture pins behind, and made `Umbraco.Cms` 18.4.0 ask for EF Core 10.0.14
+(10.0.11 for Relational, via OpenIddict) while the central pins stayed at 10.0.10 — restore failed with NU1109 across
+the whole solution. The five EF Core pins now follow the host, `build/ChannelVersions.props`, the four clean-host and
+live-validation scripts and the architecture docs name the same versions, and a test fails if the two pin files ever
+disagree again.
+
 **A clean-host run now tests the package you just packed.** V1 issue #266. NuGet prefers a package it has already
 extracted into the global packages folder over one in a local feed, so re-packing the same version number and
 re-running the clean-host validation silently tested the previous binaries — a PASS that proved nothing about the

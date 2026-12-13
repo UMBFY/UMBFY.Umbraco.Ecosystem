@@ -25,7 +25,7 @@ Set-StrictMode -Version Latest
 $repo = Get-RepoRoot
 $templatesRoot = Join-Path $repo 'tests/StarterKit/CleanHost'
 $channelKey = "u$Channel"
-$hostVersion = if ($Channel -eq '17') { '17.6.2' } else { '18.1.1' }
+$hostVersion = if ($Channel -eq '17') { '17.9.0' } else { '18.4.0' }
 $runRoot = Join-Path $repo "artifacts/starter-kit/runs/$RunId"
 $scenarioRoot = Join-Path $runRoot "$channelKey/$Scenario"
 $initPath = Join-Path $scenarioRoot 'db-init.json'
