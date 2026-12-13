@@ -11,9 +11,11 @@ public static partial class StyleRegistry
 {
     public const string ContentDefaultId = "umbfy-content-default";
     public const string ButtonDefaultId = "umbfy-button-default";
+    public const string SectionDefaultId = "umbfy-section-default";
 
     public const string ContentPrefix = "umbfy-c";
     public const string ButtonPrefix = "umbfy-btn-";
+    public const string SectionPrefix = "umbfy-s";
 
     /// <summary>Practical soft limit per registry (payload / CSS size); not a product max of 6/8.</summary>
     public const int SoftMaxStyles = 48;
@@ -27,6 +29,11 @@ public static partial class StyleRegistry
 
     public static bool IsButtonId(string? id) =>
         id is ButtonDefaultId || ButtonIdPattern().IsMatch(id ?? string.Empty);
+
+    public static string SectionId(int n) => SectionPrefix + n.ToString(CultureInfo.InvariantCulture);
+
+    public static bool IsSectionId(string? id) =>
+        id is SectionDefaultId || SectionIdPattern().IsMatch(id ?? string.Empty);
 
     public static int? ParseSequentialNumber(string? id, string prefix)
     {
@@ -63,4 +70,7 @@ public static partial class StyleRegistry
 
     [GeneratedRegex(@"^umbfy-btn-([1-9][0-9]{0,5})$", RegexOptions.CultureInvariant)]
     private static partial Regex ButtonIdPattern();
+
+    [GeneratedRegex(@"^umbfy-s([1-9][0-9]{0,5})$", RegexOptions.CultureInvariant)]
+    private static partial Regex SectionIdPattern();
 }

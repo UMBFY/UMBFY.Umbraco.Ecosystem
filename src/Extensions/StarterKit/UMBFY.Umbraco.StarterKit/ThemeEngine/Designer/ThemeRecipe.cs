@@ -14,7 +14,7 @@ public sealed class ThemeRecipe
 {
     /// <summary>
     /// 2 (SK-08.4.1) adds spacing, motion and per-element shape/type choices.
-    /// 3 (THEME-R03+) adds Content/Button Style registries with sequential IDs, defaults, and <c>nextId</c>.
+    /// 3 (THEME-R03+) adds Content/Button/Section Style registries with sequential IDs, defaults, and <c>nextId</c>.
     /// Optional schema-2 fields still use <c>null</c> = inherit.
     /// </summary>
     public const int CurrentSchemaVersion = 3;
@@ -34,6 +34,9 @@ public sealed class ThemeRecipe
 
     /// <summary>THEME-R03: Content Style registry (always includes <c>umbfy-content-default</c> after normalize).</summary>
     public RecipeTextStyles? Text { get; init; }
+
+    /// <summary>THEME-R05: Section Style registry (always includes <c>umbfy-section-default</c> after normalize).</summary>
+    public RecipeSections? Sections { get; init; }
 
     /// <summary>THEME-R06: Header appearance palette (null inherits chrome defaults).</summary>
     public RecipeHeaderAppearance? Header { get; init; }
@@ -122,6 +125,7 @@ public sealed class ThemeRecipe
         Palette = Palette?.Normalize() is { IsEmpty: false } palette ? palette : null,
         Buttons = (Buttons ?? new RecipeButtons()).Normalize(),
         Text = (Text ?? new RecipeTextStyles()).Normalize(),
+        Sections = Sections?.Normalize() is { IsEmpty: false } sections ? sections : null,
         Header = Header?.Normalize() is { IsEmpty: false } header ? header : null,
         Footer = Footer?.Normalize() is { IsEmpty: false } footer ? footer : null,
         Fonts = (Fonts ?? new RecipeFonts()).Normalize(),

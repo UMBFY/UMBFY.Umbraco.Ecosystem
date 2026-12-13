@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Section styles.** V1 issue #433. The theme now carries a bounded registry of section styles — the band a
+component sits in: background, vertical padding, frame and alignment. The Base Content Section
+(`umbfy-section-default`) is permanent and is what every named style inherits from; named styles get stable
+sequential ids (`umbfy-s1`, …) that are never reused. A style states only what it changes, colour comes from the
+existing colour schemes rather than a second colour model, and each property is declared at the precedence it
+needs (ADR-0022): padding beats the theme but not a block's own padding choice, alignment loses to a block's
+alignment class. The designer panel, the block setting and the renderer follow. See
+`docs/packages/StarterKit/THEME-DESIGNER.md`.
+
 **Tag-based typography.** V1 issue #433. Every HTML tag — `h1`–`h6`, `p`, `small`, `strong`/`em`, lists,
 links, `blockquote`, tables, captions and `code`/`pre` — takes its size, weight, line height and rhythm from the
 theme's type roles, in components and in rich text alike. Rich text no longer carries hard-coded sizes, so one

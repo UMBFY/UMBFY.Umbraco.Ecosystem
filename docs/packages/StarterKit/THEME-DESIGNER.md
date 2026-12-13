@@ -255,3 +255,34 @@ code span looks the same whether it came from a component or from rich text.
 Five settings were added to the Fonts tab, each a theme-controlled semantic token with its previous value as the
 CSS fallback: bold text weight (`strong.weight`), list indent (`list.indent`), list item spacing
 (`list.item-space`), table header weight (`table.head-weight`) and link underline (`link.decoration`).
+
+## Section styles (V1, issue #433)
+
+A **section style** is the band a component sits in: background, vertical padding, frame and alignment. The theme
+owns a bounded registry of them, like Content Styles and Button Styles.
+
+- **The Base Content Section is permanent, and it is not stored.** `umbfy-section-default` always resolves
+  (`SectionStyleCatalog.Find` / `For` supply it), so a block that references it never loses its band, but nothing
+  is written into a theme that has not customised it — a theme that defines no section style compiles to
+  byte-identical CSS, which the schema-1 CSS hash tests hold us to. Customise it and it is stored like any other
+  style, and keeps being the one every named style inherits from.
+- **Named styles have stable ids.** `umbfy-s1`, `umbfy-s2`, … allocated by `StyleRegistry` with a monotonic
+  `nextId`; a deleted style's number is never reused, so stored content never silently picks up a different look.
+  The soft limit is 48 per registry; renaming a style does not change its id.
+- **Inheritance is "state only what changes".** Every field is nullable and `null` means *inherit the Base
+  Content Section*. There is no second resolver: inheritance is the CSS cascade, which is why a style only emits
+  the properties it declares.
+- **Colour comes from colour schemes, not a second colour model.** A style names a scheme and renders with
+  `umbfy-scheme umbfy-scheme--{id}` (`SectionStyleCatalog.ClassesFor`), so the text, muted, link, border and
+  hover colours — and the contrast guarantees behind them — are the ones that already shipped. Section Styles
+  were retired in 0.69 for duplicating that model; this registry adds the band's *structure* on top of it, and
+  reuses no retired data type. Pre-0.69 recipes that still carry a `sections` payload parse into it again; since
+  those styles only ever held a scheme, and schemes now come from the scheme classes, they emit no CSS.
+- **Each property is declared where it must win** (ADR-0022): padding, frame and gradient sit on the style class
+  (`.umbfy-section-style--{id}`, one class) so they beat the theme root, and padding is written as
+  `--umbfy-section-space`, the variable a block's own `umbfy-pad-*` choice overrides — so the block still wins.
+  Alignment is written behind `:where()` so a block's `umbfy-text-*` class wins. Colours are not emitted at all.
+
+Still to come in a follow-up: the Sections tab collection that creates and edits styles (ADR-0020: a native
+collection, projected into the recipe — until it lands the projection carries the registry forward unchanged),
+the block setting that picks a style, and the renderer that puts the classes on the section.

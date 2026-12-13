@@ -58,6 +58,9 @@ public static class ThemeRecipeProjection
             Palette = prior.Palette,
             Buttons = prior.Buttons,
             Text = prior.Text,
+            // ADR-0020 puts the repeating collections on a native Sections tab; until that lands the registry is
+            // carried forward unchanged, like the other registries above.
+            Sections = prior.Sections,
             Header = prior.Header,
             Footer = prior.Footer,
             Overrides = prior.Overrides,
