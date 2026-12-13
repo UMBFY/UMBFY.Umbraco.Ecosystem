@@ -17,6 +17,14 @@ public enum NativeThemeValueKind
 
     /// <summary>One of <see cref="NativeThemeProperty.Allowed"/>, or empty to inherit.</summary>
     Choice,
+
+    /// <summary>
+    /// A native collection (Block List) of repeating entries, such as the Section Style registry. Its value is
+    /// block JSON, so <see cref="ThemeRecipeProjection"/> reads it with its own reader and
+    /// <see cref="ThemeRecipeProjection.Flatten"/> does not emit it: there is nothing to backfill a collection
+    /// from, and a scalar write-back could not describe one.
+    /// </summary>
+    Collection,
 }
 
 /// <summary>A tab of the Theme document type. Aliases and sort orders are a public contract (ADR-0020).</summary>
@@ -73,6 +81,10 @@ public sealed record NativeThemeProperty(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.Integer, recipePath, null);
 
+    public static NativeThemeProperty Collection(
+        string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Collection, recipePath, null);
+
     public static NativeThemeProperty Boolean(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.Boolean, recipePath, null);
@@ -101,6 +113,7 @@ public static class NativeThemeProperties
     public const string FontsTab = "themeFonts";
     public const string SpacesTab = "themeSpaces";
     public const string ButtonsTab = "themeButtons";
+    public const string SectionsTab = "themeSections";
     public const string EffectsTab = "themeEffects";
     public const string AdvancedTab = "themeAdvanced";
 
@@ -111,6 +124,7 @@ public static class NativeThemeProperties
         new(FontsTab, "Fonts", 20),
         new(SpacesTab, "Spaces", 30),
         new(ButtonsTab, "Buttons", 40),
+        new(SectionsTab, "Sections", 50),
         new(EffectsTab, "Effects", 60),
         new(AdvancedTab, "Advanced", 90),
     ];
@@ -264,6 +278,18 @@ public static class NativeThemeProperties
         NativeThemeProperty.Choice(
             "shapeButtonCase", "Button text case", "Render button labels in capitals.",
             ButtonsTab, "shape", 10, "Shape.ButtonCase", "text-case"),
+
+        // --- Sections ---
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,
+            "Section styles",
+            "Named bands a component can sit in: background, padding, frame and alignment. Leave a field empty "
+            + "to inherit the Base Content Section. Every style keeps its own identity, so a page using one "
+            + "keeps its look when the style is renamed.",
+            SectionsTab,
+            "styles",
+            0,
+            "Sections"),
 
         // --- Effects ---
         NativeThemeProperty.Choice(

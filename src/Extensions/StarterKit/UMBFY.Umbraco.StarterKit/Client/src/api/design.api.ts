@@ -49,6 +49,23 @@ export interface DesignTextPreset {
   gradientAngle?: number | null;
 }
 
+/** A band style of the theme (Theme, Sections tab): its colours and frame. */
+export interface DesignSectionStyle {
+  id: string;
+  name: string;
+  builtIn: boolean;
+  scheme?: string | null;
+  isDefault: boolean;
+  padding?: string | null;
+  radius?: string | null;
+  shadow?: string | null;
+  border?: string | null;
+  align?: string | null;
+  gradientFrom?: string | null;
+  gradientTo?: string | null;
+  gradientAngle?: number | null;
+}
+
 /** What the design editors can offer for the theme of the document being edited (SK-08.12). */
 export interface DesignPalette {
   themeKey?: string | null;
@@ -58,6 +75,7 @@ export interface DesignPalette {
   textPresets: DesignTextPreset[];
   headingFont: string;
   bodyFont: string;
+  sectionStyles?: DesignSectionStyle[];
 }
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;

@@ -69,6 +69,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        IDataType sectionStyles = await EnsureSectionStyleCollectionAsync(
+                dts, choices, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
         Dictionary<string, string> tabNames = NativeThemeProperties.Tabs
             .ToDictionary(t => t.Alias, t => t.Name, StringComparer.Ordinal);
         Dictionary<string, int> tabOrder = NativeThemeProperties.Tabs
@@ -82,7 +86,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .Select(p => Prop(
                 p.Alias,
                 p.Label,
-                DataTypeFor(p, dts, color, choices),
+                DataTypeFor(p, dts, color, choices, sectionStyles),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -92,6 +96,106 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 LabelOnTop = IsLongText(p),
             })
             .ToArray();
+    }
+
+    /// <summary>
+    /// THEME-R05: the element type of one section style and the Block List that holds the theme's registry.
+    /// A style's identity is the Block List entry's own key, so renaming a style or reordering the list never
+    /// changes what a page already referencing it renders.
+    /// </summary>
+    private async Task<IDataType> EnsureSectionStyleCollectionAsync(
+        StarterKitDataTypeSet dts,
+        IReadOnlyDictionary<string, IDataType> choices,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        await EnsureElementAsync(
+                SiteBuilderAliases.ThemeSectionStyleKey,
+                SiteBuilderAliases.ThemeSectionStyle,
+                "Section Style",
+                "A named band a component can sit in. Leave a field empty to inherit the Base Content Section.",
+                "icon-layout",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop(
+                        SiteBuilderAliases.SectionStyleName, "Name", dts.TextBox, "style", "Style", 0,
+                        "What editors see when they pick this style, e.g. \"Dark band\"."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleScheme, "Colours", choices["section-style-scheme"],
+                        "style", "Style", 10,
+                        "Colour scheme painted behind the section. Empty keeps the page background."),
+                    Prop(
+                        SiteBuilderAliases.SectionStylePadding, "Padding", choices["section-style-padding"],
+                        "style", "Style", 20, "Vertical space inside the band."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleBorder, "Frame", choices["border-width"],
+                        "style", "Style", 30, "Border drawn around the band."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleRadius, "Corners", choices["section-style-corners"],
+                        "style", "Style", 40, "Corner radius of the band."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleShadow, "Shadow", choices["section-style-shadow"],
+                        "style", "Style", 50, "Elevation under the band."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleAlign, "Text alignment", choices["align"],
+                        "style", "Style", 60,
+                        "Alignment inside the band. A block's own alignment still wins."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType collection = await _dataTypes.EnsureBlockListAsync(
+                SiteBuilderAliases.ThemeSectionStylesDataTypeKey,
+                "UMBFY - Theme Section Styles",
+                SiteBuilderAliases.ThemeSectionStyleKey,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken,
+                blockLabel: "{{" + SiteBuilderAliases.SectionStyleName + "}}",
+                maxBlocks: SectionStyleCatalog.MaxCustom)
+            .ConfigureAwait(false);
+
+        return collection;
+    }
+
+    /// <summary>
+    /// Puts the Theme's tabs in the order <see cref="NativeThemeProperties.Tabs"/> declares. The installer adds
+    /// a property group the first time it sees one, which lands it after the groups already there: on an
+    /// upgraded site a tab added later (Sections, added after Advanced had shipped) would otherwise sit at the
+    /// end rather than in its declared place. Only the package's own tabs are touched, and only their sort
+    /// order; a tab a site added keeps its position. Idempotent.
+    /// </summary>
+    private async Task EnsureNativeThemeTabOrderAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_contentTypes.Get(SiteBuilderAliases.ThemeDocumentTypeKey) is not { } theme)
+        {
+            return;
+        }
+
+        Dictionary<string, int> declared = NativeThemeProperties.Tabs
+            .ToDictionary(t => t.Alias, t => t.SortOrder, StringComparer.OrdinalIgnoreCase);
+
+        bool changed = false;
+        foreach (PropertyGroup group in theme.PropertyGroups)
+        {
+            if (group.Alias is { } alias
+                && declared.TryGetValue(alias, out int sortOrder)
+                && group.SortOrder != sortOrder)
+            {
+                group.SortOrder = sortOrder;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Display name of the Advanced tab, where the derived snapshot lives.</summary>
@@ -105,9 +209,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         NativeThemeProperty property,
         StarterKitDataTypeSet dts,
         IDataType color,
-        IReadOnlyDictionary<string, IDataType> choices) =>
+        IReadOnlyDictionary<string, IDataType> choices,
+        IDataType sectionStyles) =>
         property.Kind switch
         {
+            NativeThemeValueKind.Collection => sectionStyles,
             NativeThemeValueKind.Color => color,
             NativeThemeValueKind.Integer => dts.Integer,
             NativeThemeValueKind.Boolean => dts.TrueFalse,

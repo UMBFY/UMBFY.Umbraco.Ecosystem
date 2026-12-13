@@ -679,6 +679,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         new Dictionary<string, (string Name, string Description)>(StringComparer.Ordinal)
         {
             ["variant"] = ("Style", "How this block is laid out. Pick the card that looks closest to what you want."),
+            ["sectionStyle"] = ("Section style", "A band style from the theme (Theme, Sections tab): its colours, padding, corners, shadow and border. Empty: the theme's Base Content Section."),
             ["background"] = ("Background", "Colour or image behind the block. Theme colours keep the site consistent."),
             ["spacing"] = ("Spacing", "Space above and below the block."),
             ["alignment"] = ("Width & Alignment", "Content width and text alignment."),

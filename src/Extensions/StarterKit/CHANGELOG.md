@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**A block picks its section style.** V1 issue #433, ADR-0022. Every block with the shared chrome has a Section
+style setting at the top of its Design tab, listing the styles of the page's own theme drawn as the band each
+produces. A block stores only the style's id, so the look stays in one place: change the style on the theme and
+every block using it follows. The renderer resolves the id against the theme actually rendering the page, and an
+id that theme does not define renders as the base band rather than a class no stylesheet has. The block's own
+settings still win — a Background replaces the style's colours, a Spacing choice its padding — and a dark band
+switches text to the inverse colour just as a dark background does. The picker is a new data type and editor UI;
+the retired 0.69 Section Style Picker stays retired. See `docs/packages/StarterKit/THEME-DESIGNER.md`.
+
+**Section styles are edited on the theme's Sections tab.** V1 issue #433, ADR-0020. A native Block List of
+Section Style elements: Name, Colours, Padding, Frame, Corners, Shadow and Text alignment, with an empty field
+inheriting the Base Content Section. A style's id is the Block List entry's own key, so renaming or reordering a
+style never changes what a page already using it renders, and no id is ever written back into editor content.
+The projection reads the collection on save; nothing backfills it, and an empty collection clears the registry.
+Colours are the twelve built-in schemes for now — a theme's own custom schemes follow with the visual pickers.
+
 **Section styles.** V1 issue #433. The theme now carries a bounded registry of section styles — the band a
 component sits in: background, vertical padding, frame and alignment. The Base Content Section
 (`umbfy-section-default`) is permanent and is what every named style inherits from; named styles get stable

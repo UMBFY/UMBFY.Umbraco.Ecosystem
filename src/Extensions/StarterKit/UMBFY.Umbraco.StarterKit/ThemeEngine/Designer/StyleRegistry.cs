@@ -32,8 +32,21 @@ public static partial class StyleRegistry
 
     public static string SectionId(int n) => SectionPrefix + n.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// The id of a section style held in the theme's native collection: the Block List entry's own key. A key
+    /// is unique, never reused and unaffected by renaming or reordering, so a style's identity needs no
+    /// allocator and no counter — which is why nothing writes an id back into the editor's content.
+    /// </summary>
+    public static string SectionIdFor(Guid entryKey) => SectionPrefix + entryKey.ToString("N", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A section style id: the permanent base, a key-derived id from the native collection, or the sequential
+    /// form a registry stored before the collection existed.
+    /// </summary>
     public static bool IsSectionId(string? id) =>
-        id is SectionDefaultId || SectionIdPattern().IsMatch(id ?? string.Empty);
+        id is SectionDefaultId
+        || SectionIdPattern().IsMatch(id ?? string.Empty)
+        || SectionKeyIdPattern().IsMatch(id ?? string.Empty);
 
     public static int? ParseSequentialNumber(string? id, string prefix)
     {
@@ -73,4 +86,7 @@ public static partial class StyleRegistry
 
     [GeneratedRegex(@"^umbfy-s([1-9][0-9]{0,5})$", RegexOptions.CultureInvariant)]
     private static partial Regex SectionIdPattern();
+
+    [GeneratedRegex("^umbfy-s([0-9a-f]{32})$", RegexOptions.CultureInvariant)]
+    private static partial Regex SectionKeyIdPattern();
 }

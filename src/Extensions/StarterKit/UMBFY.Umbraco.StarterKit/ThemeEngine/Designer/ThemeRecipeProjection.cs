@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 
@@ -58,9 +60,7 @@ public static class ThemeRecipeProjection
             Palette = prior.Palette,
             Buttons = prior.Buttons,
             Text = prior.Text,
-            // ADR-0020 puts the repeating collections on a native Sections tab; until that lands the registry is
-            // carried forward unchanged, like the other registries above.
-            Sections = prior.Sections,
+            Sections = Sections(values, prior.Sections),
             Header = prior.Header,
             Footer = prior.Footer,
             Overrides = prior.Overrides,
@@ -280,6 +280,79 @@ public static class ThemeRecipeProjection
     }
 
     /// <summary>A trimmed value, or null when the property is not set.</summary>
+    /// <summary>
+    /// THEME-R05: the Section Style registry, read from the native Block List on the Sections tab. Each entry's
+    /// own key is its style id (<see cref="StyleRegistry.SectionIdFor"/>), so a style keeps its identity when it
+    /// is renamed or reordered and nothing has to be written back into the editor's content. An unreadable or
+    /// absent value falls back to the stored registry, like every other native value.
+    /// </summary>
+    private static RecipeSections? Sections(IReadOnlyDictionary<string, string?> values, RecipeSections? previous)
+    {
+        if (Text(values, SiteBuilder.SiteBuilderAliases.ThemeSectionStyles) is not { } raw)
+        {
+            return previous;
+        }
+
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(raw);
+        }
+        catch (JsonException)
+        {
+            return previous;
+        }
+
+        // A value that is valid JSON but not a block value (a bare string, a number) is not indexable: match the
+        // object first rather than let indexing throw.
+        if (parsed is not JsonObject value || value["contentData"] is not JsonArray entries)
+        {
+            return previous;
+        }
+
+        List<RecipeSectionStyle> styles = [];
+        foreach (JsonObject entry in entries.OfType<JsonObject>())
+        {
+            if (!Guid.TryParse(entry["key"]?.GetValue<string>(), out Guid key))
+            {
+                continue;
+            }
+
+            styles.Add(new RecipeSectionStyle
+            {
+                Id = StyleRegistry.SectionIdFor(key),
+                Name = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleName) ?? string.Empty,
+                Scheme = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleScheme),
+                Padding = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStylePadding),
+                Border = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleBorder),
+                Radius = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleRadius),
+                Shadow = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleShadow),
+                Align = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleAlign),
+            });
+        }
+
+        // An empty collection is a value: the editor removed every style, so the registry goes away. The styles
+        // the previous registry held under the sequential ids are not merged back in.
+        return new RecipeSections { Styles = styles, NextId = previous?.NextId ?? 1 }.Normalize();
+    }
+
+    /// <summary>One field of a Block List entry, as Umbraco stores it: a value in the entry's values array.</summary>
+    private static string? Field(JsonObject entry, string alias)
+    {
+        JsonNode? value = (entry["values"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .FirstOrDefault(v => string.Equals(v["alias"]?.GetValue<string>(), alias, StringComparison.Ordinal))?["value"];
+
+        string? text = value switch
+        {
+            null => null,
+            JsonValue v when v.TryGetValue(out string? s) => s,
+            _ => value.ToJsonString(),
+        };
+
+        return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    }
+
     private static string? Text(IReadOnlyDictionary<string, string?> values, string alias) =>
         values.TryGetValue(alias, out string? raw) && !string.IsNullOrWhiteSpace(raw) ? raw.Trim() : null;
 

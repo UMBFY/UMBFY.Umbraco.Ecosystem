@@ -55,6 +55,8 @@ public static class StarterKitDataTypeCatalog
     public const string MediaSourceName = "UMBFY - Media Source";
     public const string BackgroundEditorName = "UMBFY - Background Editor";
     public const string ButtonStylePickerName = "UMBFY - Button Style Picker";
+    /// <summary>0.104: the block-level picker for the theme's section styles (not the retired 0.69 picker).</summary>
+    public const string SectionStyleName = "UMBFY - Section Style";
     public const string SpacingPickerName = "UMBFY - Spacing Picker";
     public const string LayoutPickerName = "UMBFY - Layout Picker";
     public const string SectionAppearanceName = "UMBFY - Section Appearance";
@@ -118,6 +120,12 @@ public static class StarterKitDataTypeCatalog
     public static readonly Guid ResponsiveSettingsKey = Guid.Parse("a1000001-4444-4000-8000-000000000039");
     public static readonly Guid TrackingSettingsKey = Guid.Parse("a1000001-4444-4000-8000-00000000003a");
 
+    /// <summary>
+    /// 0.104: block-level Section Style picker. A new key: <c>…3e</c> (the 0.69 Section Style Picker) is retired
+    /// and would be deleted again by <see cref="StarterKitSchemaRetirement"/>.
+    /// </summary>
+    public static readonly Guid SectionStyleKey = Guid.Parse("a1000001-4444-4000-8000-000000000053");
+
     public static readonly Guid FeatureItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000041");
     public static readonly Guid CardItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000042");
     public static readonly Guid FaqItemsKey = Guid.Parse("a1000001-4444-4000-8000-000000000043");
@@ -165,6 +173,7 @@ public static class StarterKitDataTypeCatalog
         (MediaSourceName, MediaSourceKey),
         (BackgroundEditorName, BackgroundEditorKey),
         (ButtonStylePickerName, ButtonStylePickerKey),
+        (SectionStyleName, SectionStyleKey),
         (SpacingPickerName, SpacingPickerKey),
         (LayoutPickerName, LayoutPickerKey),
         (ResponsiveSettingsName, ResponsiveSettingsKey),
@@ -199,6 +208,7 @@ public static class StarterKitDataTypeCatalog
             [MediaSourceName] = PropertyEditorCatalog.MediaSource,
             [BackgroundEditorName] = PropertyEditorCatalog.BackgroundEditor,
             [ButtonStylePickerName] = PropertyEditorCatalog.ButtonStylePicker,
+            [SectionStyleName] = PropertyEditorCatalog.SectionStylePicker,
             [SpacingPickerName] = PropertyEditorCatalog.SpacingPicker,
             [LayoutPickerName] = PropertyEditorCatalog.LayoutPicker,
             [ResponsiveSettingsName] = PropertyEditorCatalog.ResponsiveEditor,

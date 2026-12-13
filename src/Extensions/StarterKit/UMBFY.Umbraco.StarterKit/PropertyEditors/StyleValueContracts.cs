@@ -214,6 +214,23 @@ public sealed record ButtonStyleValue(
             Size: "medium");
 }
 
+/// <summary>
+/// Section style chosen for one block: the id of a style in the page theme's Sections registry (ADR-0022
+/// level 3). <see cref="StyleValueMode.Inherit"/> (or an empty value) leaves the block on the theme's
+/// Base Content Section.
+/// </summary>
+public sealed record SectionStyleValue(
+    string SchemaVersion,
+    StyleValueMode Mode,
+    string? StyleId = null)
+{
+    public static SectionStyleValue Inherit() =>
+        new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Inherit);
+
+    public static SectionStyleValue Named(string styleId) =>
+        new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Preset, StyleId: styleId);
+}
+
 /// <summary>Page-level theme selection (not global activation).</summary>
 public sealed record ThemeSelectorValue(
     string SchemaVersion,

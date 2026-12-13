@@ -46,13 +46,27 @@ public sealed class NativeThemeTabsTests
         }
     }
 
+    /// <summary>
+    /// Sets behind the fields of a native collection's element type, which are not properties of the Theme
+    /// document type itself. The schema installer reads them by id, so an unused or misspelled set would throw
+    /// at install time; this list is what keeps the coverage test honest about them.
+    /// </summary>
+    private static readonly string[] ElementChoiceSets =
+        ["section-style-scheme", "section-style-padding", "border-width", "section-style-corners", "section-style-shadow", "align"];
+
     [Fact]
-    public void Every_set_is_used_by_at_least_one_property()
+    public void Every_set_is_used_by_at_least_one_property_or_collection_field()
     {
         HashSet<string> used = NativeThemeProperties.All
             .Where(p => p.ChoiceSetId is not null)
             .Select(p => p.ChoiceSetId!)
             .ToHashSet(StringComparer.Ordinal);
+
+        foreach (string set in ElementChoiceSets)
+        {
+            Assert.NotNull(ThemeChoiceSets.TryById(set));
+            used.Add(set);
+        }
 
         Assert.DoesNotContain(ThemeChoiceSets.All, set => !used.Contains(set.Id));
     }

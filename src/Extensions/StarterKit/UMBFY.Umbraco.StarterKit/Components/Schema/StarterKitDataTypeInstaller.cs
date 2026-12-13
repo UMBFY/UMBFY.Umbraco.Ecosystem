@@ -80,6 +80,7 @@ public sealed class StarterKitDataTypeSet
     public required IDataType Typography { get; init; }
     public required IDataType Background { get; init; }
     public required IDataType ButtonStyle { get; init; }
+    public required IDataType SectionStyle { get; init; }
     public required IDataType Spacing { get; init; }
     public required IDataType Layout { get; init; }
     public required IDataType Responsive { get; init; }
@@ -392,6 +393,15 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
+        IDataType sectionStyle = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.SectionStyleKey,
+                StarterKitDataTypeCatalog.SectionStyleName,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         IDataType spacing = await EnsureUmbFyJsonAsync(
                 StarterKitDataTypeCatalog.SpacingPickerKey,
                 StarterKitDataTypeCatalog.SpacingPickerName,
@@ -466,6 +476,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             Typography = typography,
             Background = background,
             ButtonStyle = buttonStyle,
+            SectionStyle = sectionStyle,
             Spacing = spacing,
             Layout = layout,
             Responsive = responsive,

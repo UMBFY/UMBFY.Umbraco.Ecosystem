@@ -127,6 +127,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
     private readonly ILogger<UmbfySiteContextFactory> _logger;
     private readonly Themes.IUmbfyThemeAssets? _designedThemes;
     private readonly Themes.ThemePreviewStore? _previews;
+    private readonly Design.IActiveSectionStyles? _sections;
 
     public UmbfySiteContextFactory(
         IBuiltInThemes builtIn,
@@ -142,10 +143,12 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         IHttpContextAccessor http,
         ILogger<UmbfySiteContextFactory> logger,
         Themes.IUmbfyThemeAssets? designedThemes = null,
-        Themes.ThemePreviewStore? previews = null)
+        Themes.ThemePreviewStore? previews = null,
+        Design.IActiveSectionStyles? sections = null)
     {
         _designedThemes = designedThemes;
         _previews = previews;
+        _sections = sections;
         _builtIn = builtIn;
         _compiler = compiler;
         _cache = cache;
@@ -313,6 +316,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         if (_previews?.Find(_http.HttpContext?.Request.Query[Themes.ThemePreviewStore.QueryKey].ToString()) is { } preview)
         {
             _http.HttpContext!.Items[Themes.ThemePreviewStore.QueryKey] = true;
+            _sections?.Set(preview.Sections);
             return (preview.Theme, new UmbfyThemeStylesheet(null, preview.Css, preview.FontsHref));
         }
 
@@ -323,6 +327,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
                 if (ThemeNodeFor(page, root, values) is { } themeNode &&
                     await _designedThemes.ForThemeNodeAsync(themeNode, cancellationToken).ConfigureAwait(false) is { } designed)
                 {
+                    // The blocks of this page are mapped after this: they resolve a stored section style id
+                    // against the theme actually in use (ADR-0022 level 3).
+                    _sections?.Set(designed.Sections);
                     return (designed.Theme, new UmbfyThemeStylesheet(
                         designed.StylesheetHref,
                         null,

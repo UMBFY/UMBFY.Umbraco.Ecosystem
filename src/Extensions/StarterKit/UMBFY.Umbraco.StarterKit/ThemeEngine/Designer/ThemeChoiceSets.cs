@@ -73,6 +73,17 @@ public static class ThemeChoiceSets
         new("list-indent", "UMBFY - List Indent", Key("23"), ["compact", "standard", "wide"]),
         new("list-item-space", "UMBFY - List Item Spacing", Key("24"), ["tight", "normal", "relaxed"]),
         new("link-underline", "UMBFY - Link Underline", Key("25"), ["underline", "none"]),
+
+        // Section styles (THEME-R05). Their own sets: a section's padding adds "none" to the theme's section
+        // padding, and its corners and shadow name what a band can be rather than what a button or a card can.
+        new(
+            "section-style-padding",
+            "UMBFY - Section Style Padding",
+            Key("26"),
+            ["none", "compact", "comfortable", "spacious", "extra"]),
+        new("section-style-corners", "UMBFY - Section Style Corners", Key("27"), ["square", "small", "rounded", "large"]),
+        new("section-style-shadow", "UMBFY - Section Style Shadow", Key("28"), ["none", "soft", "medium", "strong"]),
+        new("section-style-scheme", "UMBFY - Section Style Colours", Key("29"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)]),
     ];
 
     /// <summary>
