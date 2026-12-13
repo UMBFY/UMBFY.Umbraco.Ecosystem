@@ -262,6 +262,27 @@ Five settings were added to the Fonts tab, each a theme-controlled semantic toke
 CSS fallback: bold text weight (`strong.weight`), list indent (`list.indent`), list item spacing
 (`list.item-space`), table header weight (`table.head-weight`) and link underline (`link.decoration`).
 
+## The spacing scale (V1, issue #433)
+
+Every space on a site is a multiple of one step, so the whole system scales from a single value.
+
+- **The step is editable**: *Spacing step (px)* on the **Spaces** tab (`spacingBase` → `Spacing.BaseStep`), 2 to
+  8, default 4 (`0.25rem`). `ThemeRecipeBuilder.Spacing(density, unit, baseStep)` builds the `--umbfy-space-*`
+  scale from it, so a theme that leaves it unset compiles to exactly the canonical scale it always did.
+- **Density and tightness still apply on top**: *Layout density* scales the large steps (sections), *Spacing
+  scale* the small ones (inside components). The step is the base both multiply.
+- **Role defaults come off the same scale.** Section padding, container gutters, card padding, grid gap and
+  vertical rhythm each pick a step (`SemanticValues`), so changing the step moves every role together while a
+  role setting still says what that role does differently.
+- **An explicit none is a value, not an absence** (acceptance criterion of #433). Section padding, container
+  gutters, card padding, grid gap and vertical rhythm each offer `none`, which compiles to `0`. Leaving the
+  property empty is *inherit*: the role contributes no token at all and the stylesheet's own default stands. The
+  two are distinguishable in the projection as well — clearing the step returns it to inheriting the canonical 4,
+  and an unreadable value changes nothing (ADR-0020 value semantics).
+- **Responsive defaults** stay where they were: *Section padding on mobile* scales section padding on phones
+  (`--umbfy-section-mobile-factor`) and gutters resolve per breakpoint. Local overrides remain token-based —
+  a block sets `--umbfy-block-pad`, a section style the `--umbfy-section-space` it falls back to.
+
 ## Section styles (V1, issue #433)
 
 A **section style** is the band a component sits in: background, vertical padding, frame and alignment. The theme

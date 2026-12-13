@@ -177,6 +177,7 @@ public static class ThemeRecipeProjection
 
             Spacing = new RecipeSpacing
             {
+                BaseStep = native.Integer("spacingBase", priorSpacing.BaseStep),
                 Unit = native.Text("spacingUnit", priorSpacing.Unit),
                 Section = native.Text("spacingSection", priorSpacing.Section),
                 Mobile = native.Text("spacingMobile", priorSpacing.Mobile),
@@ -272,6 +273,7 @@ public static class ThemeRecipeProjection
             ["typeTableHeadWeight"] = type.TableHeadWeight,
             ["typeLinkUnderline"] = type.LinkUnderline,
 
+            ["spacingBase"] = spacing.BaseStep?.ToString(CultureInfo.InvariantCulture),
             ["spacingUnit"] = spacing.Unit,
             ["spacingSection"] = spacing.Section,
             ["spacingMobile"] = spacing.Mobile,
@@ -488,6 +490,7 @@ public static class ThemeRecipeProjection
         public string Text(string alias, string prior, string cleared) =>
             Read(alias, prior, out string? raw) ? raw!.Trim() : raw is null ? prior : cleared;
 
+        /// <inheritdoc cref="Text(string, string, string)" />
         /// <inheritdoc cref="Text(string, string, string)" />
         public int Integer(string alias, int prior, int cleared) =>
             Read(alias, prior, out string? raw)
