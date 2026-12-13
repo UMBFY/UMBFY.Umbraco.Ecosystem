@@ -232,3 +232,26 @@ Two libraries live under **Colours → Advanced** (Simple mode links across so e
 
 Both are stored in the recipe (`palette.schemes`, `buttons.styles`) and compiled into the theme's stylesheet;
 the preview API returns the resolved schemes.
+
+## Tag-based typography (SK-R02B, V1 issue #433)
+
+Typography is set once per theme and applies by HTML tag, so a heading, a list, a quote, a caption, a table or a
+code span looks the same whether it came from a component or from rich text.
+
+- **Every tag reads its type role.** `h1`–`h6` take size, weight and line height from `--umbfy-type-h{n}-*`;
+  `small` and table cells from `type-body-small`, `li` from `type-body`, `blockquote` from `type-body-large`,
+  `figcaption`/`caption` from `type-caption`, and `code`/`kbd`/`samp`/`pre` from the mono family. Each fallback is
+  the value that shipped before, so a theme that sets nothing looks unchanged.
+- **Rich text shares the same tokens.** Long-form text keeps its own rhythm (heading margins, quote rules, table
+  borders) but no longer carries hard-coded sizes, so one global typography change moves components and rich text
+  together.
+- **A tag is not a size.** The semantic tag and the visual size are separate: a component's typography value
+  stores `Element` (the tag) and `RoleId` (the visual size), and `UmbfyTextStyle` emits the size as a
+  `umbfy-type-*` class on whichever tag was chosen — with `umbfy-md-type-*` and `umbfy-sm-type-*` for tablet and
+  phone. A tag outside the allowed set falls back to the component's default, so markup stays valid.
+- **No unlimited named presets.** Content Styles remain a bounded registry (`StyleRegistry`, stable ids), on top
+  of the tag layer rather than instead of it.
+
+Five settings were added to the Fonts tab, each a theme-controlled semantic token with its previous value as the
+CSS fallback: bold text weight (`strong.weight`), list indent (`list.indent`), list item spacing
+(`list.item-space`), table header weight (`table.head-weight`) and link underline (`link.decoration`).

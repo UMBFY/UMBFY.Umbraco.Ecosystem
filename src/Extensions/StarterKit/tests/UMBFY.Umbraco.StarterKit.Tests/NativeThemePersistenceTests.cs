@@ -48,6 +48,11 @@ public sealed class NativeThemePersistenceTests
             BodyTracking = "wide",
             ParagraphSpacing = "relaxed",
             BodyWeight = "medium",
+            StrongWeight = "bold",
+            ListIndent = "wide",
+            ListItemSpace = "relaxed",
+            TableHeadWeight = "semibold",
+            LinkUnderline = "none",
         },
         Shape = new RecipeShape
         {

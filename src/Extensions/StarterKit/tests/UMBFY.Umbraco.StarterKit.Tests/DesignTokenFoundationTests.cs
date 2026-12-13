@@ -135,6 +135,11 @@ public sealed class DesignTokenFoundationTests
                         BodyTracking = new[] { "normal", "wide" }[i % 2],
                         ParagraphSpacing = new[] { "compact", "normal", "relaxed" }[i % 3],
                         BodyWeight = new[] { "light", "regular", "medium" }[i % 3],
+                        StrongWeight = new[] { "regular", "semibold", "bold" }[i % 3],
+                        ListIndent = new[] { "compact", "standard", "wide" }[i % 3],
+                        ListItemSpace = new[] { "tight", "normal", "relaxed" }[i % 3],
+                        TableHeadWeight = new[] { "regular", "semibold", "bold" }[(i + 1) % 3],
+                        LinkUnderline = new[] { "underline", "none" }[i % 2],
                     },
                     Motion = new RecipeMotion
                     {

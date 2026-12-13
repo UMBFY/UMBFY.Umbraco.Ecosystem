@@ -176,6 +176,9 @@ public static class ThemeRecipeBuilder
 
     private static int BodyWeightValue(string bodyWeight) => bodyWeight switch { "light" => 300, "medium" => 500, _ => 400 };
 
+    /// <summary>Weight of a text role an editor picks by name (bold text, table headers).</summary>
+    private static int TextWeightValue(string weight) => weight switch { "semibold" => 600, "bold" => 700, _ => 400 };
+
     // ------------------------------------------------------------------ colours
 
     /// <summary>Every colour the theme uses, derived from the editor's few choices.</summary>
@@ -683,6 +686,31 @@ public static class ThemeRecipeBuilder
         if (type.BodyWeight is { } bodyWeight)
         {
             Add(SemanticTokens.BodyWeight, BodyWeightValue(bodyWeight).ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (type.StrongWeight is { } strongWeight)
+        {
+            Add(SemanticTokens.StrongWeight, TextWeightValue(strongWeight).ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (type.TableHeadWeight is { } tableHeadWeight)
+        {
+            Add(SemanticTokens.TableHeadWeight, TextWeightValue(tableHeadWeight).ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (type.ListIndent is { } listIndent)
+        {
+            Add(SemanticTokens.ListIndent, listIndent switch { "compact" => "1em", "wide" => "1.75em", _ => "1.25em" });
+        }
+
+        if (type.ListItemSpace is { } listItemSpace)
+        {
+            Add(SemanticTokens.ListItemSpace, listItemSpace switch { "tight" => "0.2em", "relaxed" => "0.6em", _ => "0.35em" });
+        }
+
+        if (type.LinkUnderline is { } linkUnderline)
+        {
+            Add(SemanticTokens.LinkDecoration, linkUnderline);
         }
 
         if (type.ParagraphSpacing is { } paragraphs)

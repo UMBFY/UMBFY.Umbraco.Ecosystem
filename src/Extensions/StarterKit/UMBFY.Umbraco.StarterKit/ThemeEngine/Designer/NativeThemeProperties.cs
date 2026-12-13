@@ -206,6 +206,21 @@ public static class NativeThemeProperties
         NativeThemeProperty.Choice(
             "typeBodyWeight", "Body weight", "Leave empty for the font's regular weight.",
             FontsTab, "rhythm", 160, "Type.BodyWeight", "body-weight"),
+        NativeThemeProperty.Choice(
+            "typeStrongWeight", "Bold text weight", "How heavy bold text is, in text and rich text.",
+            FontsTab, "tags", 170, "Type.StrongWeight", "text-weight"),
+        NativeThemeProperty.Choice(
+            "typeListIndent", "List indent", "How far bulleted and numbered lists are indented.",
+            FontsTab, "tags", 180, "Type.ListIndent", "list-indent"),
+        NativeThemeProperty.Choice(
+            "typeListItemSpace", "List item spacing", "Gap between items in a list.",
+            FontsTab, "tags", 190, "Type.ListItemSpace", "list-item-space"),
+        NativeThemeProperty.Choice(
+            "typeTableHeadWeight", "Table header weight", "How heavy table header cells are.",
+            FontsTab, "tags", 200, "Type.TableHeadWeight", "text-weight"),
+        NativeThemeProperty.Choice(
+            "typeLinkUnderline", "Link underline", "Whether links in text are underlined.",
+            FontsTab, "tags", 210, "Type.LinkUnderline", "link-underline"),
 
         // --- Spaces ---
         NativeThemeProperty.Choice(

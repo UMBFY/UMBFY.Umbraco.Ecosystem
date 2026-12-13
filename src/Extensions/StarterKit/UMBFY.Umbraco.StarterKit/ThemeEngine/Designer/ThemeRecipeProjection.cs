@@ -110,6 +110,11 @@ public static class ThemeRecipeProjection
                 BodyTracking = Text(values, "typeBodyTracking") ?? priorType.BodyTracking,
                 ParagraphSpacing = Text(values, "typeParagraphSpacing") ?? priorType.ParagraphSpacing,
                 BodyWeight = Text(values, "typeBodyWeight") ?? priorType.BodyWeight,
+                StrongWeight = Text(values, "typeStrongWeight") ?? priorType.StrongWeight,
+                ListIndent = Text(values, "typeListIndent") ?? priorType.ListIndent,
+                ListItemSpace = Text(values, "typeListItemSpace") ?? priorType.ListItemSpace,
+                TableHeadWeight = Text(values, "typeTableHeadWeight") ?? priorType.TableHeadWeight,
+                LinkUnderline = Text(values, "typeLinkUnderline") ?? priorType.LinkUnderline,
             },
 
             Shape = new RecipeShape
@@ -227,6 +232,11 @@ public static class ThemeRecipeProjection
             ["typeBodyTracking"] = type.BodyTracking,
             ["typeParagraphSpacing"] = type.ParagraphSpacing,
             ["typeBodyWeight"] = type.BodyWeight,
+            ["typeStrongWeight"] = type.StrongWeight,
+            ["typeListIndent"] = type.ListIndent,
+            ["typeListItemSpace"] = type.ListItemSpace,
+            ["typeTableHeadWeight"] = type.TableHeadWeight,
+            ["typeLinkUnderline"] = type.LinkUnderline,
 
             ["spacingUnit"] = spacing.Unit,
             ["spacingSection"] = spacing.Section,

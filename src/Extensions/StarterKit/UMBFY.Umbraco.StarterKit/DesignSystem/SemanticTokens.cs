@@ -93,6 +93,11 @@ public static partial class SemanticTokens
     public const string BodyLetterSpacing = "body.letter-spacing";
     public const string ParagraphSpace = "paragraph.space";
     public const string BodyWeight = "body.weight";
+    public const string StrongWeight = "strong.weight";
+    public const string ListIndent = "list.indent";
+    public const string ListItemSpace = "list.item-space";
+    public const string TableHeadWeight = "table.head-weight";
+    public const string LinkDecoration = "link.decoration";
 
     // Motion
     public const string MotionHover = "motion.hover";
@@ -133,6 +138,11 @@ public static partial class SemanticTokens
         new(BodyLetterSpacing, SemanticTokenKind.LetterSpacing, "normal", "Letter spacing of body text."),
         new(ParagraphSpace, SemanticTokenKind.Length, "var(--umbfy-space-4, 1rem)", "Space between paragraphs."),
         new(BodyWeight, SemanticTokenKind.Weight, "400", "Weight of body text."),
+        new(StrongWeight, SemanticTokenKind.Weight, "650", "Weight of bold text."),
+        new(ListIndent, SemanticTokenKind.Length, "1.25em", "Indent of bulleted and numbered lists."),
+        new(ListItemSpace, SemanticTokenKind.Length, "0.35em", "Space between list items."),
+        new(TableHeadWeight, SemanticTokenKind.Weight, "650", "Weight of table header cells."),
+        new(LinkDecoration, SemanticTokenKind.Keyword, "underline", "Underline of links in text.", ["underline", "none"]),
 
         new(MotionHover, SemanticTokenKind.Duration, "var(--umbfy-motion-duration-normal, 200ms)", "Duration of hover effects (cards, logos)."),
         new(MotionMenu, SemanticTokenKind.Duration, "var(--umbfy-motion-duration-fast, 150ms)", "Duration of opening and closing menus."),

@@ -69,6 +69,10 @@ public static class ThemeChoiceSets
         new("hover-lift", "UMBFY - Hover Lift", Key("1f"), ["none", "subtle", "normal", "strong"]),
         new("breakpoints", "UMBFY - Breakpoints", Key("20"), ["compact", "standard", "wide"]),
         new("logo-size", "UMBFY - Logo Size", Key("21"), ["small", "medium", "large", "xlarge"]),
+        new("text-weight", "UMBFY - Text Weight", Key("22"), ["regular", "semibold", "bold"]),
+        new("list-indent", "UMBFY - List Indent", Key("23"), ["compact", "standard", "wide"]),
+        new("list-item-space", "UMBFY - List Item Spacing", Key("24"), ["tight", "normal", "relaxed"]),
+        new("link-underline", "UMBFY - Link Underline", Key("25"), ["underline", "none"]),
     ];
 
     /// <summary>
