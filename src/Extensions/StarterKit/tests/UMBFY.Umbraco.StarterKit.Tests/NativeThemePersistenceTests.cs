@@ -10,11 +10,14 @@ namespace UMBFY.Umbraco.StarterKit.Tests;
 /// </summary>
 public sealed class NativeThemePersistenceTests
 {
-    /// <summary>A recipe whose every natively owned value differs from the defaults.</summary>
+    /// <summary>
+    /// A recipe whose every natively owned value differs from the defaults. Shared with
+    /// <see cref="NativeThemeValueSemanticsTests"/>.
+    /// </summary>
     /// <param name="logo">
     /// Logo settings. Size and Height are mutually exclusive after Normalize, so each has its own case.
     /// </param>
-    private static ThemeRecipe FullyCustomised(RecipeLogo? logo = null) => new()
+    internal static ThemeRecipe FullyCustomised(RecipeLogo? logo = null) => new()
     {
         BasedOn = "corporate",
         DarkMode = "auto",
@@ -217,8 +220,10 @@ public sealed class NativeThemePersistenceTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(null)]
-    public void An_empty_value_is_not_set_rather_than_a_value(string? raw)
+    public void An_empty_value_on_an_unmigrated_theme_is_not_set_rather_than_a_value(string? raw)
     {
+        // Nothing else on this node holds a native value, so the theme has not been migrated: an empty field is
+        // an absence, not a clear. The clear case is in NativeThemeValueSemanticsTests.
         ThemeRecipe previous = FullyCustomised().Normalize();
 
         ThemeRecipe actual = ThemeRecipeProjection.Project(

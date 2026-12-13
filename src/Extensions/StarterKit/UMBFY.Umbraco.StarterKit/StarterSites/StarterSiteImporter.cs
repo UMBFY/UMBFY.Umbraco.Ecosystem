@@ -210,7 +210,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             if (ThemeRecipePresets.Find(theme.Metadata.Id) is { } preset)
             {
                 themeNode = _content.Create($"{siteName} theme", folders.Designs.Id, SiteBuilderAliases.ThemeDocumentType, userId);
-                themeNode.SetValue(SiteBuilderAliases.ThemeDesign, preset.Recipe.Normalize().ToJson());
+                SeedThemeDesign(themeNode, preset.Recipe.Normalize());
                 _content.Save(themeNode, userId);
                 settings.SetValue(SiteBuilderAliases.SiteTheme, WebsiteSettingsProvisioner.Udi(themeNode.Key));
             }
@@ -458,4 +458,36 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
 
     [GeneratedRegex(@"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$", RegexOptions.CultureInvariant)]
     private static partial Regex HostPattern();
+
+    /// <summary>
+    /// ADR-0020: a new site's theme is seeded by writing the preset onto the Theme node's <b>native</b>
+    /// properties, so the design tabs open on the values the site actually uses. The derived <c>design</c>
+    /// snapshot is left to <c>ThemeNotificationHandler</c>, which projects it on save and stays its only writer;
+    /// seeding it here as well would leave two writers and let the snapshot drift from the tabs.
+    /// <para>
+    /// A preset that carried a part of the recipe no native property owns yet could not be seeded this way, so
+    /// the snapshot is written as a fallback when the native properties are not installed (a host whose schema
+    /// install has not run). <c>StarterSiteThemeSeedTests</c> holds every preset to the native route.
+    /// </para>
+    /// </summary>
+    private static void SeedThemeDesign(IContent themeNode, ThemeRecipe recipe)
+    {
+        bool wroteNative = false;
+        foreach ((string alias, string? value) in ThemeRecipeProjection.Flatten(recipe))
+        {
+            if (value is null || !themeNode.HasProperty(alias))
+            {
+                continue;
+            }
+
+            themeNode.SetValue(alias, value);
+            wroteNative = true;
+        }
+
+        if (!wroteNative)
+        {
+            themeNode.SetValue(SiteBuilderAliases.ThemeDesign, recipe.ToJson());
+        }
+    }
+
 }

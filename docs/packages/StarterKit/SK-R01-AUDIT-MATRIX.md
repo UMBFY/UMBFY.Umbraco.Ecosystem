@@ -103,7 +103,7 @@ defaults.
 
 | Contract | Today | Target (#432/#433) | Class |
 | --- | --- | --- | --- |
-| Theme persistence | **one** property `themeDesign` on `umbfyTheme`, one JSON `ThemeRecipe` (`SchemaVersion`, 11 sub-records), edited by a **2,079-line** single Lit editor `theme-designer.element.ts` | native Umbraco tabs/groups (General, Colours, Fonts, Spaces, Buttons, Sections, Effects, Components, Advanced) projecting onto the **same** `ThemeRecipe` contract | Refactor |
+| Theme persistence | **one** property `themeDesign` on `umbfyTheme`, one JSON `ThemeRecipe` (`SchemaVersion`, 11 sub-records), edited by a **2,079-line** single Lit editor `theme-designer.element.ts` | native Umbraco tabs/groups (General, Colours, Fonts, Spaces, Buttons, Sections, Effects, Components, Advanced) as the authoritative values, projected onto the **same** `ThemeRecipe` compiler contract; `themeDesign` becomes the derived snapshot (ADR-0020, §5.2) | Refactor |
 | Colour tokens | `DesignTokenIds` colour ids (brand, surface, text, border, status, button) + `RecipeColors` (primary/secondary/accent/background/text/heading/hover/dark) | add customer-defined colours and shades; keep ids | Refactor |
 | Palettes | `ColorSchemes.BuiltIn`, `DesignPresets`, `ThemeRecipePresets`, `BrandThemes`, `BuiltInThemes` | Corporate/Modern/Minimal/Creative/Technology/Luxury as editable starting configurations | Consolidate (5 preset sources) |
 | Typography | `RecipeTextStyles` = **unlimited named presets** keyed to a `RoleId` (`type.h2`), plus `TypographyScale`, 14 `type.*` roles | HTML tag-driven global typography (h1–h6, p, small, strong, em, ul, ol, li, a, blockquote, table, caption, code, pre) + eyebrow and button roles | Retire named presets after migration |
@@ -177,8 +177,25 @@ Contract:
 
 ### 5.2 Theme
 
-`themeDesign` (one JSON `ThemeRecipe`) stays the canonical persisted contract. Native tabs read and write
-projections of the same object; `ThemeRecipe.SchemaVersion` gates the upgrade. `RecipeTextStyles.Styles`
+> **Superseded by [ADR-0020](../../architecture/adr/0020-starterkit-native-theme-persistence.md).** The audit, written
+> before that ADR was accepted, called `themeDesign` the canonical persisted contract. It is not. The accepted
+> model is: **the Theme node's native properties are the authoritative persisted values**, `ThemeRecipe` is the
+> **compiler contract** that `ThemeRecipeBuilder` and the CSS pipeline consume, and the `design` property
+> (alias `themeDesign`) is a **derived compatibility snapshot** — written only by
+> `ThemeNotificationHandler` from the projection on save, and read only as the migration input for values whose
+> native owner does not exist yet. Nothing else writes it.
+>
+> What follows from that, and holds for the rest of this document:
+>
+> - An empty native property is a value, not an absence, once the theme holds any native value: it clears the
+>   setting (`ThemeRecipeProjection` documents all five states). Before #432 this fell back to the snapshot, so
+>   Custom CSS and Custom JavaScript could not be removed.
+> - A new theme is seeded by writing native properties (starter-site import, theme presets), never by writing
+>   the snapshot.
+> - `ThemeRecipe.SchemaVersion` still gates the recipe's own shape; the one-time backfill from the snapshot to
+>   the native properties is gated by the `UMBFY.StarterKit.NativeTheme` stamp and is idempotent.
+
+`RecipeTextStyles.Styles`
 (named typography presets) are mapped onto HTML tag roles by `RoleId`, kept in the payload during V1 and
 resolved last in precedence so existing sites render identically. `Locks` and `LockablePanels`
 (`colors, fonts, type, shape, layout, motion, advanced`) must gain `sections` and `buttons` entries if those

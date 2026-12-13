@@ -40,11 +40,39 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        IDataType snapshotEditor = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.ThemeDesignSnapshotDataTypeKey,
+                "UMBFY - Theme Design Snapshot",
+                Constants.PropertyEditors.Aliases.PlainJson,
+                PropertyEditorCatalog.DesignSnapshot,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         // ADR-0020: the native tabs are the editing surface; `design` stays as the derived snapshot the
-        // projection writes, and moves to Advanced below. The designer data type is still ensured so the
-        // property keeps its editor, its stored JSON stays readable and a package rollback still works.
+        // projection writes, bound to the read-only editor above so there is no second editable copy of the
+        // design, and moved to Advanced below. The Theme Designer data type is still ensured so its stored JSON
+        // stays readable and a package rollback still works.
+        IDataType presetEditor = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.ThemePresetDataTypeKey,
+                "UMBFY - Theme Preset",
+                Constants.PropertyEditors.Aliases.PlainString,
+                PropertyEditorCatalog.ThemePresetPicker,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         SchemaPropertyDefinition[] nativeProperties =
-            await BuildNativeThemePropertiesAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
+            await BuildNativeThemePropertiesAsync(dts, presetEditor, created, skipped, cancellationToken)
+                .ConfigureAwait(false);
 
         IContentType theme = await EnsureElementAsync(
                 SiteBuilderAliases.ThemeDocumentTypeKey, SiteBuilderAliases.ThemeDocumentType, "Theme",
@@ -54,7 +82,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     // The snapshot comes last: ApplyProperties orders the tabs by first appearance, so listing
                     // Advanced first would put it before General.
                     .. nativeProperties,
-                    Prop(SiteBuilderAliases.ThemeDesign, SnapshotName, designer, NativeThemeProperties.AdvancedTab,
+                    Prop(SiteBuilderAliases.ThemeDesign, SnapshotName, snapshotEditor, NativeThemeProperties.AdvancedTab,
                             AdvancedTabName, SnapshotSortOrder, SnapshotDescription)
                         with { LabelOnTop = true },
                 ],
@@ -62,6 +90,27 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         await EnsureDesignerFullWidthAsync(theme, cancellationToken).ConfigureAwait(false);
         await MoveRecipeSnapshotToAdvancedAsync(cancellationToken).ConfigureAwait(false);
+
+        // An upgraded site still has `design` on the Theme Designer: re-point it at the read-only editor. The
+        // stored JSON is untouched (both are Plain.Json over Ntext), so no theme loses its design.
+        await RepointPropertyAsync(
+                SiteBuilderAliases.ThemeDocumentTypeKey,
+                SiteBuilderAliases.ThemeDesign,
+                snapshotEditor,
+                [SiteBuilderAliases.ThemeDesignerDataTypeKey],
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
+        // "Based on" shipped as a plain text box in 0.103: re-point it at the preset picker. Both store text,
+        // so a theme keeps the preset id it already has.
+        await RepointPropertyAsync(
+                SiteBuilderAliases.ThemeDocumentTypeKey,
+                "basedOn",
+                presetEditor,
+                [dts.TextBox.Key],
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
         await EnsureNativeThemeTabOrderAsync(cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(designsFolder, [], [theme], created, cancellationToken).ConfigureAwait(false);
 

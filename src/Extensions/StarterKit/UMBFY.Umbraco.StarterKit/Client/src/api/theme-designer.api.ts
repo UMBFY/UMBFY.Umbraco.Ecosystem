@@ -7,6 +7,11 @@ export interface ThemeDesignerPreset {
   name: string;
   description: string;
   recipe: ThemeRecipe;
+  /**
+   * ADR-0020: the preset as native theme property values (alias to stored value). The "Based on" picker writes
+   * these into the theme's own properties, so the properties stay the one owner of the design.
+   */
+  values?: Record<string, string>;
 }
 
 export interface ThemeDesignerFont {

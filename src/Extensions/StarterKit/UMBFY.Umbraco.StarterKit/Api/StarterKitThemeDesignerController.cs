@@ -103,7 +103,7 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         }
 
         return Ok(new ThemeDesignerOptions(
-            ThemeRecipePresets.All.Select(p => new ThemeDesignerPreset(p.Id, p.Name, p.Description, p.Recipe.Normalize())).ToArray(),
+            ThemeRecipePresets.All.Select(Describe).ToArray(),
             ThemeFontCatalog.All.Select(f => new ThemeDesignerFont(f.Id, f.Name, f.Source, f.Category, f.Stack)).ToArray(),
             ThemeRecipe.LockablePanels.ToArray(),
             _authorization.CanPublish(_authorization.CurrentUser),
@@ -188,6 +188,25 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         _versions.Update(settings, userId, (content, _) =>
             content.SetValue(SiteBuilderAliases.SiteTheme, WebsiteSettingsProvisioner.Udi(theme.Key)));
         return NoContent();
+    }
+
+    /// <summary>
+    /// ADR-0020: a preset is offered as the native property values it fills in, projected with the same
+    /// <see cref="ThemeRecipeProjection"/> the save path uses, so one mapping serves both directions.
+    /// </summary>
+    private static ThemeDesignerPreset Describe(ThemeRecipePreset preset)
+    {
+        ThemeRecipe recipe = preset.Recipe.Normalize();
+        Dictionary<string, string> values = new(StringComparer.Ordinal);
+        foreach ((string alias, string? value) in ThemeRecipeProjection.Flatten(recipe))
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                values[alias] = value;
+            }
+        }
+
+        return new ThemeDesignerPreset(preset.Id, preset.Name, preset.Description, recipe, values);
     }
 
     private static Guid? ActiveThemeKey(IContent? settings)
@@ -293,7 +312,21 @@ public sealed record ThemeDesignerOptions(
     bool CanManageLocks,
     IReadOnlyList<ThemeDesignerSite> Sites);
 
-public sealed record ThemeDesignerPreset(string Id, string Name, string Description, ThemeRecipe Recipe);
+/// <param name="Id">The preset's id.</param>
+/// <param name="Name">Its display name.</param>
+/// <param name="Description">One line about what it looks like.</param>
+/// <param name="Recipe">The normalised recipe, for the preview.</param>
+/// <param name="Values">
+/// ADR-0020: the preset as native theme property values (alias to stored value), so the backoffice fills in the
+/// theme's own tabs and the properties stay the one owner of the design. Aliases the preset does not set are
+/// absent, so picking a preset never clears what it has no opinion about.
+/// </param>
+public sealed record ThemeDesignerPreset(
+    string Id,
+    string Name,
+    string Description,
+    ThemeRecipe Recipe,
+    IReadOnlyDictionary<string, string> Values);
 
 public sealed record ThemeDesignerFont(string Id, string Name, string Source, string Category, string Stack);
 

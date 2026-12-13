@@ -8,6 +8,11 @@
 > site's Theme is chosen on its **Design** tab. The pre-0.15 selector is labelled **Fallback Style**.
 > See [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md).
 
+> **ADR-0020 (0.104.0):** a theme is edited on **native Umbraco tabs**, one property per setting. Those
+> properties are the only place a value is stored; `design` is the snapshot they compile to, written by the save
+> handler and read-only in the backoffice, and the Theme Designer property editor is no longer bound to it.
+> An empty native property on a migrated theme means *cleared*, not *inherit the old recipe*.
+
 SK-08.3 builds on [Website Settings](./WEBSITE-SETTINGS.md). A website's look (colours, fonts, text,
 buttons, spacing) is a **Theme** node under its Website Settings. Editors design it visually and see
 their own pages update as they go. Pages can use another Theme, for example for a campaign.
@@ -30,8 +35,9 @@ Website Settings
 
 | Type / property | Alias | Notes |
 | --- | --- | --- |
-| Theme | `umbfyTheme` | Allowed under Site Settings (Designs). One property: `design`. |
-| Design | `design` | `Umbraco.Plain.Json` with the **Theme Designer** UI (`Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner`). Stores a *theme recipe*. |
+| Theme | `umbfyTheme` | Allowed under Site Settings (Designs). Designed on its own native tabs (General, Colours, Fonts, …). |
+| Based on | `basedOn` | General tab. The **Theme Preset Picker** (`Umbfy.StarterKit.PropertyEditorUi.ThemePresetPicker`): picking a design fills in the tabs below, as ordinary unsaved property values. |
+| Design | `design` | Advanced tab, **read-only** (`Umbfy.StarterKit.PropertyEditorUi.DesignSnapshot`). The *theme recipe* the tabs compile to, derived on save — see [ADR-0020](../../architecture/adr/0020-starterkit-native-theme-persistence.md). |
 | Theme (site) | `siteTheme` | On the website's Site Settings, **Design** tab. Picker limited to Theme nodes. |
 | Built-in Theme | `theme` | The pre-0.15 theme selector, now the fallback when no Theme is picked. |
 | Theme (page) | `pageTheme` | **Layout** tab on pages and articles. Applies to the page and the pages below it. |
