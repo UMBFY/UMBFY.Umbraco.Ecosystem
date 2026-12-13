@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.StarterSites;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
 
@@ -14,6 +15,7 @@ namespace UMBFY.Umbraco.StarterKit.Composers;
 /// <item>Runs after boot (no background polling, no race with the first-boot cache rebuild).</item>
 /// <item>Runs only on the scheduling publisher / single server — never on load-balanced subscribers.</item>
 /// <item>Skips entirely when the stored schema stamp matches this package version, so normal restarts do no schema work.</item>
+/// <item>0.104: then creates the <c>UMBFY:StarterKit:FirstBoot</c> website once, behind the same gate.</item>
 /// </list>
 /// </summary>
 public sealed class StarterKitSchemaStartupHandler :
@@ -37,15 +39,18 @@ public sealed class StarterKitSchemaStartupHandler :
     public const string NativeThemeComplete = "v1-complete";
 
     private readonly IStarterKitSchemaUpgrader _upgrader;
+    private readonly IStarterSiteFirstBoot _firstBoot;
     private readonly StarterKitProvisioningGate _gate;
     private readonly ILogger<StarterKitSchemaStartupHandler> _logger;
 
     public StarterKitSchemaStartupHandler(
         IStarterKitSchemaUpgrader upgrader,
+        IStarterSiteFirstBoot firstBoot,
         StarterKitProvisioningGate gate,
         ILogger<StarterKitSchemaStartupHandler> logger)
     {
         _upgrader = upgrader;
+        _firstBoot = firstBoot;
         _gate = gate;
         _logger = logger;
     }
@@ -72,7 +77,7 @@ public sealed class StarterKitSchemaStartupHandler :
     {
         try
         {
-            if (_upgrader.IsPending())
+            if (_upgrader.IsPending() || _firstBoot.IsPending())
             {
                 _gate.Close();
                 _logger.LogInformation("UMBFY Starter Kit: upgrading; requests get 503 (Retry-After) until it is done");
@@ -94,6 +99,14 @@ public sealed class StarterKitSchemaStartupHandler :
                 _gate.Close(); // usually closed already (Starting); covers hosts that skip that notification
                 closed = true;
                 await _upgrader.RunAsync(force: false, cancellationToken).ConfigureAwait(false);
+            }
+
+            // 0.104: after the schema exists, create the configured first-boot website once.
+            if (_firstBoot.IsPending())
+            {
+                _gate.Close();
+                closed = true;
+                await _firstBoot.RunAsync(cancellationToken).ConfigureAwait(false);
             }
         }
         finally
