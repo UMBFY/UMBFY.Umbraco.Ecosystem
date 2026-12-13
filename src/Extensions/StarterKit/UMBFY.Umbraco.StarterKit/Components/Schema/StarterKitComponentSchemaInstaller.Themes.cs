@@ -51,10 +51,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "Colours, fonts, buttons and spacing of a website, designed visually. Choose it on Settings › Design, or on a page's Layout tab for that page and the pages below it.",
                 "icon-brush", SchemaFolderCatalog.DocSiteSettingsKey,
                 [
+                    // The snapshot comes last: ApplyProperties orders the tabs by first appearance, so listing
+                    // Advanced first would put it before General.
+                    .. nativeProperties,
                     Prop(SiteBuilderAliases.ThemeDesign, SnapshotName, designer, NativeThemeProperties.AdvancedTab,
                             AdvancedTabName, SnapshotSortOrder, SnapshotDescription)
                         with { LabelOnTop = true },
-                    .. nativeProperties,
                 ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 

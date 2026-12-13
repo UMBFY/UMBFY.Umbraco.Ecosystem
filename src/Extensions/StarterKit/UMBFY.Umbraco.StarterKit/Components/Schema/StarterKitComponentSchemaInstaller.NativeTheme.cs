@@ -71,8 +71,14 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         Dictionary<string, string> tabNames = NativeThemeProperties.Tabs
             .ToDictionary(t => t.Alias, t => t.Name, StringComparer.Ordinal);
+        Dictionary<string, int> tabOrder = NativeThemeProperties.Tabs
+            .ToDictionary(t => t.Alias, t => t.SortOrder, StringComparer.Ordinal);
 
+        // ApplyProperties orders the tabs by the first appearance of their alias, so the declared tab order has
+        // to drive the order of the definitions: sorting here is what makes Tabs' SortOrder mean anything.
         return NativeThemeProperties.All
+            .OrderBy(p => tabOrder[p.Tab])
+            .ThenBy(p => p.SortOrder)
             .Select(p => Prop(
                 p.Alias,
                 p.Label,

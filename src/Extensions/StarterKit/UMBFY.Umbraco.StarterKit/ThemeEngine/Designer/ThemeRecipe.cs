@@ -320,6 +320,21 @@ public sealed class RecipeType
     /// <summary>Weight of body text: <c>light</c> (300), <c>regular</c> (400) or <c>medium</c> (500) (null inherits).</summary>
     public string? BodyWeight { get; init; }
 
+    /// <summary>Weight of bold text: <c>regular</c>, <c>semibold</c> or <c>bold</c> (null inherits).</summary>
+    public string? StrongWeight { get; init; }
+
+    /// <summary>Indent of bulleted and numbered lists: <c>compact</c>, <c>standard</c> or <c>wide</c> (null inherits).</summary>
+    public string? ListIndent { get; init; }
+
+    /// <summary>Space between list items: <c>tight</c>, <c>normal</c> or <c>relaxed</c> (null inherits).</summary>
+    public string? ListItemSpace { get; init; }
+
+    /// <summary>Weight of table header cells: <c>regular</c>, <c>semibold</c> or <c>bold</c> (null inherits).</summary>
+    public string? TableHeadWeight { get; init; }
+
+    /// <summary>Underline of links in text: <c>underline</c> or <c>none</c> (null inherits).</summary>
+    public string? LinkUnderline { get; init; }
+
     public RecipeType Normalize() => new()
     {
         BaseSize = Math.Clamp(BaseSize, 15, 20),
@@ -332,6 +347,11 @@ public sealed class RecipeType
         BodyTracking = ThemeRecipe.Optional(BodyTracking, "normal", "wide"),
         ParagraphSpacing = ThemeRecipe.Optional(ParagraphSpacing, "compact", "normal", "relaxed"),
         BodyWeight = ThemeRecipe.Optional(BodyWeight, "light", "regular", "medium"),
+        StrongWeight = ThemeRecipe.Optional(StrongWeight, "regular", "semibold", "bold"),
+        ListIndent = ThemeRecipe.Optional(ListIndent, "compact", "standard", "wide"),
+        ListItemSpace = ThemeRecipe.Optional(ListItemSpace, "tight", "normal", "relaxed"),
+        TableHeadWeight = ThemeRecipe.Optional(TableHeadWeight, "regular", "semibold", "bold"),
+        LinkUnderline = ThemeRecipe.Optional(LinkUnderline, "underline", "none"),
     };
 }
 

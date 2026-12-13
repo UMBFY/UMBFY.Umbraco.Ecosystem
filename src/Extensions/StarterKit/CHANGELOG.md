@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Tag-based typography.** V1 issue #433. Every HTML tag — `h1`–`h6`, `p`, `small`, `strong`/`em`, lists,
+links, `blockquote`, tables, captions and `code`/`pre` — takes its size, weight, line height and rhythm from the
+theme's type roles, in components and in rich text alike. Rich text no longer carries hard-coded sizes, so one
+global typography change moves everything together. A tag stays a tag: the visual size is a `umbfy-type-*` class,
+with tablet and phone variants, and never changes the element. Five new Fonts-tab settings (bold text weight,
+list indent, list item spacing, table header weight, link underline), each a semantic token whose CSS fallback is
+the value that shipped before, so an existing site looks unchanged until the theme says otherwise. See
+`docs/packages/StarterKit/THEME-DESIGNER.md`.
+
 **The theme's design is edited in native Umbraco tabs.** V1 issue #432, ADR-0020.
 
 - **Theme document type gains 60 native properties** across General, Colours, Fonts, Spaces, Buttons, Effects and
@@ -15,7 +24,7 @@
   change native properties rather than JSON.
 - **One-time additive backfill on upgrade** fills empty native properties from the recipe already stored, never
   overwrites an editor's value, and republishes a theme that had no pending changes. Stamped, so it runs once.
-- Site-builder schema version `starter-kit-site-builder-v31` (was v30), so the schema step re-runs on upgrade.
+- Site-builder schema version `starter-kit-site-builder-v32` (was v30), so the schema step re-runs on upgrade.
 - Docs: `docs/packages/StarterKit/NATIVE-THEME-PERSISTENCE.md`.
 
 ## 0.103.0

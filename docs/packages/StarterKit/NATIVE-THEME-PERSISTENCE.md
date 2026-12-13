@@ -107,7 +107,7 @@ limit 48 per registry; an item's Umbraco key is not its style id, and a reorder 
 
 ## The property catalogue
 
-60 native properties across 7 tabs. The Sections and Components tabs arrive with the section-style and
+65 native properties across 7 tabs. The Sections and Components tabs arrive with the section-style and
 component-default work.
 
 ### General
@@ -152,6 +152,11 @@ component-default work.
 | `typeBodyTracking` | Body letter spacing | Choice | `Type.BodyTracking` | `normal`, `wide` |
 | `typeParagraphSpacing` | Paragraph spacing | Choice | `Type.ParagraphSpacing` | `compact`, `normal`, `relaxed` |
 | `typeBodyWeight` | Body weight | Choice | `Type.BodyWeight` | `light`, `regular`, `medium` |
+| `typeStrongWeight` | Bold text weight | Choice | `Type.StrongWeight` | `regular`, `semibold`, `bold` |
+| `typeListIndent` | List indent | Choice | `Type.ListIndent` | `compact`, `standard`, `wide` |
+| `typeListItemSpace` | List item spacing | Choice | `Type.ListItemSpace` | `tight`, `normal`, `relaxed` |
+| `typeTableHeadWeight` | Table header weight | Choice | `Type.TableHeadWeight` | `regular`, `semibold`, `bold` |
+| `typeLinkUnderline` | Link underline | Choice | `Type.LinkUnderline` | `underline`, `none` |
 
 ### Spaces
 

@@ -80,6 +80,30 @@ public sealed class NativeThemeTabsTests
         }
     }
 
+    /// <summary>
+    /// The installer orders the Theme type's tabs by the first appearance of their alias, so the catalogue has to
+    /// be ordered by the declared tab order. Found on a real host: the Advanced tab (the read-only snapshot) came
+    /// out first, before General.
+    /// </summary>
+    [Fact]
+    public void The_catalogue_is_ordered_by_the_declared_tab_order()
+    {
+        Dictionary<string, int> order = NativeThemeProperties.Tabs
+            .ToDictionary(t => t.Alias, t => t.SortOrder, StringComparer.Ordinal);
+
+        List<string> firstAppearance = [];
+        foreach (NativeThemeProperty property in NativeThemeProperties.All)
+        {
+            if (!firstAppearance.Contains(property.Tab, StringComparer.Ordinal))
+            {
+                firstAppearance.Add(property.Tab);
+            }
+        }
+
+        Assert.Equal(firstAppearance.OrderBy(a => order[a]).ToArray(), firstAppearance.ToArray());
+        Assert.Equal(NativeThemeProperties.AdvancedTab, NativeThemeProperties.Tabs.MaxBy(t => t.SortOrder)!.Alias);
+    }
+
     [Fact]
     public void Every_property_declares_a_group_and_a_label()
     {
