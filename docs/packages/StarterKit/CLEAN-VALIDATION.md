@@ -73,6 +73,19 @@ Credentials come from test-only env vars (never hardcoded into committed config)
 
 `Run-StarterKitCleanHost.ps1` copies the Starter Kit + Shared nupkgs into an isolated `local-feed` and generates a consumer `nuget.config` with `<clear />` + nuget.org.
 
+It then **drops the matching entries from the NuGet global packages folder** (`Clear-UmbfyGlobalPackageCache`), and
+only those: NuGet prefers a package it has already extracted there over one in a local feed, so a rebuild packed
+under a version that was validated before would be silently ignored and the run would test the older binaries — a
+PASS proving nothing about the change in hand. Everything else, Umbraco included, stays cached, so restores stay
+fast. If it cannot find the global packages folder it says so and carries on; check the stamp in that case.
+
+A run is only evidence for the code you packed. Confirm it with the schema stamp:
+
+```bash
+sqlite3 artifacts/starter-kit/runs/<runId>/u18/installed/db/umbraco-u18-installed.sqlite.db \
+  "select value from umbracoKeyValue where key = 'UMBFY.StarterKit.SchemaStamp'"
+```
+
 ### Full CMS validation (Umbraco 17 + 18)
 
 ```powershell
@@ -140,6 +153,7 @@ What the "pending" list here used to cover is now in the package and validated e
 | --- | --- | --- |
 | Host never reaches `Run` | Restore/build failed or unattended credentials rejected | Inspect `artifacts/starter-kit/runs/.../host.log` + `host.err.log` |
 | `NU1101` Starter Kit | Package not packed / feed missing | Pack Shared + StarterKit; re-run |
+| Run passes but the schema is the previous one | A cached package of the same version was restored | The run now drops those cache entries itself; if the warning about the global packages folder appeared, clear `~/.nuget/packages/umbfy.umbraco.*/<version>` and re-run |
 | Cleanup refused | Path not disposable / missing marker | Only delete under `artifacts/starter-kit` or `umbfy-sk001-*` |
 | Clean aliases detected | Third-party Clean still referenced | Ensure Web host has no `Clean` PackageReference |
 

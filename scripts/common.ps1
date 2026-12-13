@@ -51,6 +51,34 @@ function Add-UmbfyDependenciesToFeed {
     }
 }
 
+function Clear-UmbfyGlobalPackageCache {
+    # NuGet prefers a package it has already extracted into the global packages folder over one in a local feed,
+    # so a freshly packed build published under a version that was validated before would be silently ignored and
+    # the run would test the older binaries. Drop exactly the ids and versions this run feeds, and nothing else:
+    # every other package (Umbraco itself) stays cached, so restores stay fast.
+    param([Parameter(Mandatory)][string]$FeedDir)
+
+    $listed = & dotnet nuget locals global-packages --list 2>$null
+    $globalPackages = $null
+    foreach ($line in @($listed)) {
+        if ($line -match 'global-packages:\s*(?<path>.+)$') { $globalPackages = $Matches['path'].Trim() }
+    }
+
+    if (-not $globalPackages -or -not (Test-Path -LiteralPath $globalPackages)) {
+        Write-Warning "Could not locate the NuGet global packages folder; a stale cached package may be used."
+        return
+    }
+
+    foreach ($package in Get-ChildItem $FeedDir -Filter 'UMBFY.Umbraco.*.nupkg' -ErrorAction SilentlyContinue) {
+        if ($package.Name -notmatch '^(?<id>UMBFY\.Umbraco\.[^.]+)\.(?<version>[0-9].*)\.nupkg$') { continue }
+        $cached = Join-Path $globalPackages (Join-Path $Matches['id'].ToLowerInvariant() $Matches['version'])
+        if (Test-Path -LiteralPath $cached) {
+            Remove-Item -LiteralPath $cached -Recurse -Force
+            Write-Host "Dropped cached $($Matches['id']) $($Matches['version']) so the local feed is used"
+        }
+    }
+}
+
 function Get-ExtensionRoot {
     param([Parameter(Mandatory)][string]$Name)
     if (Test-IsSharedPackage $Name) {

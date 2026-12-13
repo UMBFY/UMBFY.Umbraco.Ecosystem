@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**A clean-host run now tests the package you just packed.** V1 issue #266. NuGet prefers a package it has already
+extracted into the global packages folder over one in a local feed, so re-packing the same version number and
+re-running the clean-host validation silently tested the previous binaries — a PASS that proved nothing about the
+change in hand. `Run-StarterKitCleanHost.ps1` now drops exactly the ids and versions it feeds from that folder,
+and nothing else, so Umbraco and every other package stay cached and restores stay fast. See
+`docs/packages/StarterKit/CLEAN-VALIDATION.md`.
+
 **The theme engine's compilation guarantees are tested.** V1 issue #433. Three properties now have tests behind
 them: the same recipe compiles to the same stylesheet byte for byte, whatever order the native values arrive in
 and whatever culture the server runs under (`tr-TR`, `de-DE`, `ar-SA`); a preview and a published page are the
