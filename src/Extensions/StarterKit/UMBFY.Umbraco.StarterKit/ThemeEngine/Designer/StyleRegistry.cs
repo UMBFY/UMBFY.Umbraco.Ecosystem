@@ -27,8 +27,21 @@ public static partial class StyleRegistry
     public static bool IsContentId(string? id) =>
         id is ContentDefaultId || ContentIdPattern().IsMatch(id ?? string.Empty);
 
+    /// <summary>
+    /// The id of a button style held in the theme's native collection: the Block List entry's own key, for the
+    /// same reason as <see cref="SectionIdFor"/> — a key is unique, never reused, and survives a rename or a
+    /// reorder, so nothing has to be written back into the editor's content.
+    /// </summary>
+    public static string ButtonIdFor(Guid entryKey) => ButtonPrefix + entryKey.ToString("N", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A button style id: the permanent base, a key-derived id from the native collection, or the sequential
+    /// form a registry stored before the collection existed.
+    /// </summary>
     public static bool IsButtonId(string? id) =>
-        id is ButtonDefaultId || ButtonIdPattern().IsMatch(id ?? string.Empty);
+        id is ButtonDefaultId
+        || ButtonIdPattern().IsMatch(id ?? string.Empty)
+        || ButtonKeyIdPattern().IsMatch(id ?? string.Empty);
 
     public static string SectionId(int n) => SectionPrefix + n.ToString(CultureInfo.InvariantCulture);
 
@@ -89,4 +102,7 @@ public static partial class StyleRegistry
 
     [GeneratedRegex("^umbfy-s([0-9a-f]{32})$", RegexOptions.CultureInvariant)]
     private static partial Regex SectionKeyIdPattern();
+
+    [GeneratedRegex("^umbfy-btn-([0-9a-f]{32})$", RegexOptions.CultureInvariant)]
+    private static partial Regex ButtonKeyIdPattern();
 }

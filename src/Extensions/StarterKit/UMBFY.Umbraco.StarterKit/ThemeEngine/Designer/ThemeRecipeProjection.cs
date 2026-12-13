@@ -89,9 +89,9 @@ public static class ThemeRecipeProjection
             // Not owned by a native property: carried forward untouched.
             SchemaVersion = ThemeRecipe.CurrentSchemaVersion,
             Palette = prior.Palette,
-            Buttons = prior.Buttons,
             Text = prior.Text,
             Sections = Sections(native, prior.Sections),
+            Buttons = Buttons(native, prior.Buttons),
             Header = prior.Header,
             Footer = prior.Footer,
             Overrides = prior.Overrides,
@@ -370,6 +370,67 @@ public static class ThemeRecipeProjection
         // the previous registry held under the sequential ids are not merged back in.
         return new RecipeSections { Styles = styles, NextId = previous?.NextId ?? 1 }.Normalize();
     }
+
+    /// <summary>
+    /// THEME-R04: the Button Style registry, read from the native Block List on the Buttons tab. Each entry's
+    /// own key is its style id (<see cref="StyleRegistry.ButtonIdFor"/>), so a style keeps its identity when it
+    /// is renamed or reordered.
+    ///
+    /// Value semantics are the Section Style collection's: an absent or unmigrated value keeps the stored
+    /// registry, an emptied collection on a migrated theme clears it, and JSON that will not parse keeps the
+    /// registry rather than throwing a theme's buttons away.
+    /// </summary>
+    private static RecipeButtons? Buttons(NativeValues native, RecipeButtons? previous)
+    {
+        if (!native.TryRead(SiteBuilder.SiteBuilderAliases.ThemeButtonStyles, out string? stored))
+        {
+            return stored is null ? previous : EmptyButtons(previous);
+        }
+
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(stored!);
+        }
+        catch (JsonException)
+        {
+            return previous;
+        }
+
+        if (parsed is not JsonObject value || value["contentData"] is not JsonArray entries)
+        {
+            return previous;
+        }
+
+        List<RecipeButtonStyle> styles = [];
+        foreach (JsonObject entry in entries.OfType<JsonObject>())
+        {
+            if (!Guid.TryParse(entry["key"]?.GetValue<string>(), out Guid key))
+            {
+                continue;
+            }
+
+            styles.Add(new RecipeButtonStyle
+            {
+                Id = StyleRegistry.ButtonIdFor(key),
+                Name = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleName) ?? string.Empty,
+                // Base and Scheme are not nullable on the recipe: an empty field normalises to the model's
+                // default (a solid brand button), which is what the Base Button is.
+                Base = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBase) ?? "solid",
+                Scheme = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleScheme) ?? "brand",
+                Shape = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleShape),
+                Size = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleSize),
+                Case = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleCase),
+                Weight = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleWeight),
+            });
+        }
+
+        return new RecipeButtons { Styles = styles, NextId = previous?.NextId ?? 1 }.Normalize();
+    }
+
+    /// <summary>The button registry an explicit clear leaves behind: no styles, the counter carried on.</summary>
+    private static RecipeButtons EmptyButtons(RecipeButtons? previous) =>
+        new RecipeButtons { Styles = [], NextId = previous?.NextId ?? 1 }.Normalize();
 
     /// <summary>
     /// The registry an explicit clear leaves behind: no styles, and the next id carried on so an id that was

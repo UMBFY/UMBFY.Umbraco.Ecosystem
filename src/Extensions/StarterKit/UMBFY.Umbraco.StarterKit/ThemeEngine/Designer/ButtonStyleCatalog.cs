@@ -83,8 +83,12 @@ public sealed class RecipeButtons
                 && !isDefault
                 && !ButtonStyleCatalog.IsBuiltIn(candidate);
 
-            // Keep legacy slug IDs (content compat); new styles from the designer use umbfy-btn-N.
-            if (!isDefault && !isSequential && !isLegacySlug)
+            // A style from the theme's native collection carries the entry's own key (THEME-R04).
+            bool isKeyDerived = !isDefault && !isSequential && StyleRegistry.IsButtonId(candidate);
+
+            // Keep legacy slug IDs (content compat); styles from the native collection use the entry key, and
+            // ones a pre-collection registry allocated use umbfy-btn-N.
+            if (!isDefault && !isSequential && !isLegacySlug && !isKeyDerived)
             {
                 continue;
             }
@@ -157,12 +161,26 @@ public static class ButtonStyleCatalog
 
     public static bool IsBuiltIn(string? id) => id is not null && BuiltIn.Any(b => b.Id == id);
 
-    public static IReadOnlyList<DesignButtonStyle> For(ThemeRecipe recipe) =>
-    [
-        .. BuiltIn,
-        .. (recipe.Buttons?.Styles ?? []).Select(s =>
-            new DesignButtonStyle(s.Id, s.Name, BuiltIn: s.Id == DefaultId, s.Base, s.Scheme, IsDefault: s.Id == DefaultId)),
-    ];
+    /// <summary>
+    /// Every button style a theme offers: the built-in variants, the permanent Base Button, and the theme's own
+    /// registry. The Base Button is supplied here when the registry does not hold it, so it is always pickable
+    /// without a theme having to store it (THEME-R04).
+    /// </summary>
+    public static IReadOnlyList<DesignButtonStyle> For(ThemeRecipe recipe)
+    {
+        IReadOnlyList<RecipeButtonStyle> styles = recipe.Buttons?.Styles ?? [];
+        bool hasBase = styles.Any(s => s.Id == DefaultId);
+
+        return
+        [
+            .. BuiltIn,
+            .. hasBase ? [] : new[] { Describe(CreateDefault()) },
+            .. styles.Select(Describe),
+        ];
+    }
+
+    private static DesignButtonStyle Describe(RecipeButtonStyle s) =>
+        new(s.Id, s.Name, BuiltIn: s.Id == DefaultId, s.Base, s.Scheme, IsDefault: s.Id == DefaultId);
 
     /// <summary>The CSS of a theme's Button Style registry.</summary>
     public static string Css(RecipeButtons? buttons)

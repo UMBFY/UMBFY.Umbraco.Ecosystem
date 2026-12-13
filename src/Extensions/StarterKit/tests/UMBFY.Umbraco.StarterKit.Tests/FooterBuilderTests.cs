@@ -45,7 +45,7 @@ public sealed class FooterBuilderTests
     {
         Assert.Contains(FooterBuilderAliases.FooterLayout, SiteBuilderAliases.FooterProperties);
         Assert.Contains(FooterBuilderAliases.FooterLayout, SiteBuilderAliases.SiteConfigurationProperties);
-        Assert.Equal("starter-kit-site-builder-v35", SiteBuilderAliases.SchemaVersion);
+        Assert.Equal("starter-kit-site-builder-v36", SiteBuilderAliases.SchemaVersion);
     }
 
     [Fact]

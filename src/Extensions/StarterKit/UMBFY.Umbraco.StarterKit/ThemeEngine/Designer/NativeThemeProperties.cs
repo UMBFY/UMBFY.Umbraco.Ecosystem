@@ -290,6 +290,16 @@ public static class NativeThemeProperties
         NativeThemeProperty.Choice(
             "shapeButtonCase", "Button text case", "Render button labels in capitals.",
             ButtonsTab, "shape", 10, "Shape.ButtonCase", "text-case"),
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeButtonStyles,
+            "Button styles",
+            "Named looks a button can take: base, colours, corners, padding and label. Leave a field empty to "
+            + "follow the Base Button and the settings above. Every style keeps its own identity, so a button "
+            + "using one keeps its look when the style is renamed.",
+            ButtonsTab,
+            "styles",
+            20,
+            "Buttons"),
 
         // --- Sections ---
         NativeThemeProperty.Collection(

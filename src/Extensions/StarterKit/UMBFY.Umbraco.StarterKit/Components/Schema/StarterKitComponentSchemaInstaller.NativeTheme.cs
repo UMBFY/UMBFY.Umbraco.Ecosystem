@@ -70,6 +70,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        IDataType buttonStyles = await EnsureButtonStyleCollectionAsync(
+                dts, choices, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
         IDataType sectionStyles = await EnsureSectionStyleCollectionAsync(
                 dts, choices, created, skipped, cancellationToken)
             .ConfigureAwait(false);
@@ -87,7 +91,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .Select(p => Prop(
                 p.Alias,
                 p.Label,
-                DataTypeFor(p, dts, color, choices, preset, sectionStyles),
+                DataTypeFor(p, dts, color, choices, preset, sectionStyles, buttonStyles),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -97,6 +101,69 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 LabelOnTop = IsLongText(p),
             })
             .ToArray();
+    }
+
+    /// <summary>
+    /// THEME-R04: the element type of one button style and the Block List that holds the theme's registry. Like
+    /// the section styles, a style's identity is the Block List entry's own key, so renaming or reordering never
+    /// changes what a button already referencing it renders.
+    /// </summary>
+    private async Task<IDataType> EnsureButtonStyleCollectionAsync(
+        StarterKitDataTypeSet dts,
+        IReadOnlyDictionary<string, IDataType> choices,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        await EnsureElementAsync(
+                SiteBuilderAliases.ThemeButtonStyleKey,
+                SiteBuilderAliases.ThemeButtonStyle,
+                "Button Style",
+                "A named look a button can take. Leave a field empty to follow the Base Button and the theme's "
+                + "own button settings.",
+                "icon-tab",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleName, "Name", dts.TextBox, "style", "Style", 0,
+                        "What editors see when they pick this style, e.g. \"Call to action\"."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleBase, "Base", choices["button-style-base"],
+                        "style", "Style", 10,
+                        "Solid fills the button, outline draws its edge, ghost shows on hover, link reads as text."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleScheme, "Colours", choices["button-style-scheme"],
+                        "style", "Style", 20,
+                        "Colour scheme the button paints with, in every state."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleShape, "Corners", choices["button-corners"],
+                        "style", "Style", 30, "Corner shape. Empty follows the theme's button corners."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleSize, "Padding", choices["button-style-size"],
+                        "style", "Style", 40, "Space inside the button. Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleCase, "Label case", choices["text-case"],
+                        "style", "Style", 50, "Empty follows the theme's button text case."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleWeight, "Label weight", choices["text-weight"],
+                        "style", "Style", 60, "Empty follows the theme's body weight."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return await _dataTypes.EnsureBlockListAsync(
+                SiteBuilderAliases.ThemeButtonStylesDataTypeKey,
+                "UMBFY - Theme Button Styles",
+                SiteBuilderAliases.ThemeButtonStyleKey,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken,
+                blockLabel: "{{" + SiteBuilderAliases.ButtonStyleName + "}}",
+                maxBlocks: ButtonStyleCatalog.MaxCustom)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -212,11 +279,14 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType color,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType preset,
-        IDataType sectionStyles) =>
+        IDataType sectionStyles,
+        IDataType buttonStyles) =>
         property.Kind switch
         {
             NativeThemeValueKind.Preset => preset,
-            NativeThemeValueKind.Collection => sectionStyles,
+            NativeThemeValueKind.Collection => property.Alias == SiteBuilderAliases.ThemeButtonStyles
+                ? buttonStyles
+                : sectionStyles,
             NativeThemeValueKind.Color => color,
             NativeThemeValueKind.Integer => dts.Integer,
             NativeThemeValueKind.Boolean => dts.TrueFalse,
