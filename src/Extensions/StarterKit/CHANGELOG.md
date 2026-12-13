@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+**The theme's design is edited in native Umbraco tabs.** V1 issue #432, ADR-0020.
+
+- **Theme document type gains 60 native properties** across General, Colours, Fonts, Spaces, Buttons, Effects and
+  Advanced. They are the authoritative persisted values; the recipe stays the compiled contract.
+- **`design` becomes a derived snapshot**, renamed "Stored design (read-only)" and moved to the Advanced tab. It
+  is written only by the save-time projection, so every existing reader, import/export, blueprints and rollback
+  keep working.
+- **Dropdowns are provisioned from a stable-keyed choice-set catalogue**; colour uses the stock eye-dropper
+  picker, and text/number/toggle data types are reused. No new custom property editor.
+- **Administrator panel locks are enforced against the projected recipe**, so they keep working now that editors
+  change native properties rather than JSON.
+- **One-time additive backfill on upgrade** fills empty native properties from the recipe already stored, never
+  overwrites an editor's value, and republishes a theme that had no pending changes. Stamped, so it runs once.
+- Site-builder schema version `starter-kit-site-builder-v31` (was v30), so the schema step re-runs on upgrade.
+- Docs: `docs/packages/StarterKit/NATIVE-THEME-PERSISTENCE.md`.
+
 ## 0.103.0
 
 **Getting Started: a setup checklist for every website and a Help guide, in a Content dashboard you can reopen any

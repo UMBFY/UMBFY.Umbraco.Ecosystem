@@ -42,16 +42,51 @@ public sealed class ThemeNotificationHandler :
         _logger = logger;
     }
 
+    /// <summary>
+    /// ADR-0020: projects the theme's native properties onto a <see cref="ThemeRecipe"/> and writes it to the
+    /// derived <c>design</c> snapshot. This is the only writer of that property, which is what keeps the native
+    /// tabs the single editing surface. Locked panels are checked against the projected recipe, so an
+    /// administrator's lock still holds now that editors change native properties rather than the JSON.
+    /// </summary>
     public void Handle(ContentSavingNotification notification)
     {
         foreach (IContent content in notification.SavedEntities.Where(IsTheme))
         {
-            if (LockViolation(content) is { } message)
+            ThemeRecipe projected = Project(content);
+
+            if (LockViolation(content, projected) is { } message)
             {
                 notification.CancelOperation(new EventMessage(Category, message, EventMessageType.Error));
                 return;
             }
+
+            content.SetValue(SiteBuilderAliases.ThemeDesign, projected.ToJson());
         }
+    }
+
+    /// <summary>
+    /// Reads the theme's native property values and projects them. Theme nodes are invariant — every reader of
+    /// <c>design</c> reads it without a culture, and a test holds the document type invariant — so the values
+    /// are read without a culture too.
+    /// </summary>
+    private static ThemeRecipe Project(IContent content)
+    {
+        Dictionary<string, string?> values = new(StringComparer.Ordinal);
+        foreach (string alias in NativeThemeProperties.Aliases)
+        {
+            if (content.HasProperty(alias))
+            {
+                values[alias] = content.GetValue(alias)?.ToString();
+            }
+        }
+
+        ThemeRecipe? previous = ThemeRecipe.Parse(content.GetValue<string>(SiteBuilderAliases.ThemeDesign));
+
+        // Before the native properties are installed there is nothing to project from; leave the snapshot as it
+        // is rather than overwrite a theme with defaults.
+        return values.Count == 0 && previous is not null
+            ? previous
+            : ThemeRecipeProjection.Project(values, previous);
     }
 
     public void Handle(ContentPublishingNotification notification)
@@ -122,8 +157,9 @@ public sealed class ThemeNotificationHandler :
     /// <summary>
     /// A message when a non-administrator changes a locked panel (or the locks), else null. Changes
     /// made by code (imports, migrations) have no backoffice user and are not restricted.
+    /// <paramref name="after"/> is the recipe projected from the native properties being saved.
     /// </summary>
-    private string? LockViolation(IContent content)
+    private string? LockViolation(IContent content, ThemeRecipe after)
     {
         if (!content.HasIdentity || _authorization.CurrentUser is not { } user || _authorization.CanPublish(user))
         {
@@ -136,8 +172,6 @@ public sealed class ThemeNotificationHandler :
         {
             return null;
         }
-
-        ThemeRecipe after = ThemeRecipe.Parse(content.GetValue<string>(SiteBuilderAliases.ThemeDesign)) ?? new ThemeRecipe();
         if (!SameSet(before.Locks, after.Locks))
         {
             return "Only administrators can change which parts of a theme are locked.";

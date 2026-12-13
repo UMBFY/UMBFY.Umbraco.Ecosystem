@@ -33,6 +33,8 @@ public sealed class StarterKitSchemaStartupHandler :
     public const string CountdownDatesComplete = "v1-complete";
     public const string LegacyEyebrowsStampKey = "UMBFY.StarterKit.LegacyEyebrows";
     public const string LegacyEyebrowsComplete = "v1-complete";
+    public const string NativeThemeStampKey = "UMBFY.StarterKit.NativeTheme";
+    public const string NativeThemeComplete = "v1-complete";
 
     private readonly IStarterKitSchemaUpgrader _upgrader;
     private readonly StarterKitProvisioningGate _gate;

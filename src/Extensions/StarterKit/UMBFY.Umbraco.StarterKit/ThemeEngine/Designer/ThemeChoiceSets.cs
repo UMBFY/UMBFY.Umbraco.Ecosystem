@@ -1,0 +1,93 @@
+namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
+
+/// <summary>
+/// A named set of allowed values behind a native theme dropdown, with the fixed key of the data type that
+/// provisions it (ADR-0011: fixed keys, additive, idempotent).
+/// <para>
+/// Sets are shared where the values and the meaning are both the same — three shadow properties share one
+/// preset list. Two properties that happen to have the same words but mean different things keep their own set,
+/// so the data-type name an editor sees stays truthful.
+/// </para>
+/// </summary>
+/// <param name="Id">Stable set id, referenced by <see cref="NativeThemeProperty.ChoiceSetId"/>.</param>
+/// <param name="Name">Data type name shown in the backoffice.</param>
+/// <param name="Key">Fixed data type key. Never changes once shipped.</param>
+/// <param name="Values">Allowed values, in the order editors see them.</param>
+public sealed record ThemeChoiceSet(string Id, string Name, Guid Key, IReadOnlyList<string> Values);
+
+/// <summary>
+/// The allowed-value sets of the native theme dropdowns. Each one mirrors what
+/// <see cref="ThemeRecipe"/>'s own <c>Normalize</c> accepts for that value, so a value an editor can pick is
+/// never silently discarded by the compiler — a test holds the two in step.
+/// </summary>
+public static class ThemeChoiceSets
+{
+    private const string Prefix = "a1000001-0020-4000-8000-0000000000";
+
+    private static Guid Key(string suffix) => Guid.Parse(Prefix + suffix);
+
+    public static IReadOnlyList<ThemeChoiceSet> All { get; } =
+    [
+        new("dark-mode", "UMBFY - Dark Mode", Key("01"), ["off", "auto"]),
+        new("font-hosting", "UMBFY - Font Hosting", Key("02"), ["google", "self"]),
+        new("type-scale", "UMBFY - Heading Scale", Key("03"), ["compact", "balanced", "dramatic"]),
+        new("line-height", "UMBFY - Line Height", Key("04"), ["tight", "normal", "relaxed"]),
+        new("heading-tracking", "UMBFY - Heading Letter Spacing", Key("05"), ["tight", "normal", "wide"]),
+        new("body-tracking", "UMBFY - Body Letter Spacing", Key("06"), ["normal", "wide"]),
+        new("paragraph-spacing", "UMBFY - Paragraph Spacing", Key("07"), ["compact", "normal", "relaxed"]),
+        new("body-weight", "UMBFY - Body Weight", Key("08"), ["light", "regular", "medium"]),
+        new("spacing-unit", "UMBFY - Spacing Scale", Key("09"), ["compact", "standard", "roomy"]),
+        new("section-padding", "UMBFY - Section Padding", Key("0a"), ["compact", "comfortable", "spacious", "extra"]),
+        new("mobile-padding", "UMBFY - Mobile Section Padding", Key("0b"), ["same", "reduced", "compact"]),
+        new("gutter", "UMBFY - Container Gutters", Key("0c"), ["tight", "standard", "roomy"]),
+        new("card-padding", "UMBFY - Card Padding", Key("0d"), ["compact", "comfortable", "spacious"]),
+        new("grid-gap", "UMBFY - Grid Gap", Key("0e"), ["tight", "standard", "loose"]),
+        new("rhythm", "UMBFY - Vertical Rhythm", Key("0f"), ["tight", "normal", "relaxed"]),
+        new("content-width", "UMBFY - Content Width", Key("10"), ["narrow", "standard", "wide", "fluid"]),
+        new("density", "UMBFY - Layout Density", Key("11"), ["compact", "balanced", "airy"]),
+        new("section-width", "UMBFY - Section Width", Key("12"), ["standard", "wide", "extra-wide", "full"]),
+        new("align", "UMBFY - Heading Alignment", Key("13"), ["start", "center", "end"]),
+        new("button-corners", "UMBFY - Button Corners", Key("14"), ["square", "rounded", "pill"]),
+        new("text-case", "UMBFY - Text Case", Key("15"), ["normal", "uppercase"]),
+        new("corners", "UMBFY - Corner Radius", Key("16"), ["sharp", "subtle", "soft", "rounded", "extra", "pill"]),
+        new(
+            "element-corners",
+            "UMBFY - Element Corners",
+            Key("17"),
+            ["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"]),
+        new("input-corners", "UMBFY - Field Corners", Key("18"), ["sharp", "subtle", "soft", "rounded", "pill"]),
+        new("menu-corners", "UMBFY - Menu Corners", Key("19"), ["sharp", "subtle", "soft", "rounded", "extra"]),
+        new("border-width", "UMBFY - Border Width", Key("1a"), ["none", "thin", "medium", "thick"]),
+        new("shadow-strength", "UMBFY - Shadow Strength", Key("1b"), ["none", "subtle", "strong"]),
+        new(
+            "shadow-preset",
+            "UMBFY - Shadow Preset",
+            Key("1c"),
+            ["none", "subtle", "soft", "elevated", "floating", "strong"]),
+        new("motion-speed", "UMBFY - Motion Speed", Key("1d"), ["instant", "fast", "normal", "slow"]),
+        new("motion-easing", "UMBFY - Motion Easing", Key("1e"), ["standard", "smooth", "snappy", "gentle"]),
+        new("hover-lift", "UMBFY - Hover Lift", Key("1f"), ["none", "subtle", "normal", "strong"]),
+        new("breakpoints", "UMBFY - Breakpoints", Key("20"), ["compact", "standard", "wide"]),
+        new("logo-size", "UMBFY - Logo Size", Key("21"), ["small", "medium", "large", "xlarge"]),
+    ];
+
+    /// <summary>
+    /// The theme's colour data type. Text, long text, whole numbers and toggles reuse the package's existing
+    /// shared data types, so this is the only non-dropdown one the theme adds.
+    /// </summary>
+    public static Guid ColorKey { get; } = Key("92");
+
+    public const string ColorName = "UMBFY - Theme Colour";
+
+    /// <summary>Core eye-dropper colour picker; present in both supported Umbraco channels.</summary>
+    public const string ColorEditorAlias = "Umbraco.ColorPicker.EyeDropper";
+
+    public const string ColorEditorUiAlias = "Umb.PropertyEditorUi.EyeDropper";
+
+    public static ThemeChoiceSet ById(string id) =>
+        All.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal))
+        ?? throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown theme choice set.");
+
+    public static ThemeChoiceSet? TryById(string? id) =>
+        id is null ? null : All.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal));
+}

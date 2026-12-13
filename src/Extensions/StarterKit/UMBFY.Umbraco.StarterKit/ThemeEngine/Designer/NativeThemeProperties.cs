@@ -37,7 +37,11 @@ public sealed record NativeThemeTab(string Alias, string Name, int SortOrder);
 /// Dotted path of the recipe value this property owns, e.g. <c>Colors.Primary</c>. Exactly one property owns a
 /// path, and <see cref="ThemeRecipeProjection"/> is the only writer of that path.
 /// </param>
-/// <param name="Allowed">Allowed values for <see cref="NativeThemeValueKind.Choice"/>; empty otherwise.</param>
+/// <param name="ChoiceSetId">
+/// For <see cref="NativeThemeValueKind.Choice"/>, the <see cref="ThemeChoiceSets"/> entry whose data type backs
+/// this property; null otherwise. The set owns the allowed values, so one dropdown data type serves every
+/// property that means the same thing.
+/// </param>
 public sealed record NativeThemeProperty(
     string Alias,
     string Label,
@@ -47,28 +51,31 @@ public sealed record NativeThemeProperty(
     int SortOrder,
     NativeThemeValueKind Kind,
     string RecipePath,
-    IReadOnlyList<string> Allowed)
+    string? ChoiceSetId)
 {
+    /// <summary>Allowed values, from the choice set; empty for every other kind.</summary>
+    public IReadOnlyList<string> Allowed => ThemeChoiceSets.TryById(ChoiceSetId)?.Values ?? [];
+
     public static NativeThemeProperty Choice(
         string alias, string label, string description, string tab, string group, int sort, string recipePath,
-        params string[] allowed) =>
-        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Choice, recipePath, allowed);
+        string choiceSetId) =>
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Choice, recipePath, choiceSetId);
 
     public static NativeThemeProperty Color(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
-        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Color, recipePath, []);
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Color, recipePath, null);
 
     public static NativeThemeProperty Text(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
-        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Text, recipePath, []);
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Text, recipePath, null);
 
     public static NativeThemeProperty Integer(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
-        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Integer, recipePath, []);
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Integer, recipePath, null);
 
     public static NativeThemeProperty Boolean(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
-        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Boolean, recipePath, []);
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Boolean, recipePath, null);
 }
 
 /// <summary>
@@ -116,7 +123,7 @@ public static class NativeThemeProperties
             GeneralTab, "general", 0, "BasedOn"),
         NativeThemeProperty.Choice(
             "darkMode", "Dark mode", "Follow the visitor's system setting, or stay light.",
-            GeneralTab, "general", 10, "DarkMode", "off", "auto"),
+            GeneralTab, "general", 10, "DarkMode", "dark-mode"),
 
         // --- Colours ---
         NativeThemeProperty.Color(
@@ -168,13 +175,13 @@ public static class NativeThemeProperties
             FontsTab, "families", 50, "Fonts.Body.Category"),
         NativeThemeProperty.Choice(
             "fontHosting", "Font hosting", "Self-hosted fonts mean visitors never contact Google.",
-            FontsTab, "families", 60, "Fonts.Hosting", "google", "self"),
+            FontsTab, "families", 60, "Fonts.Hosting", "font-hosting"),
         NativeThemeProperty.Integer(
             "typeBaseSize", "Base text size", "Body text size in pixels, 15 to 20.",
             FontsTab, "scale", 70, "Type.BaseSize"),
         NativeThemeProperty.Choice(
             "typeScale", "Heading scale", "How much bigger each heading level is than the last.",
-            FontsTab, "scale", 80, "Type.Scale", "compact", "balanced", "dramatic"),
+            FontsTab, "scale", 80, "Type.Scale", "type-scale"),
         NativeThemeProperty.Integer(
             "typeHeadingWeight", "Heading weight", "400 to 900, in hundreds.",
             FontsTab, "scale", 90, "Type.HeadingWeight"),
@@ -183,119 +190,114 @@ public static class NativeThemeProperties
             FontsTab, "scale", 100, "Type.UppercaseHeadings"),
         NativeThemeProperty.Choice(
             "typeLineHeight", "Body line height", "Space between lines of body text.",
-            FontsTab, "rhythm", 110, "Type.LineHeight", "tight", "normal", "relaxed"),
+            FontsTab, "rhythm", 110, "Type.LineHeight", "line-height"),
         NativeThemeProperty.Choice(
             "typeHeadingLineHeight", "Heading line height", "Leave empty to follow the body line height.",
-            FontsTab, "rhythm", 120, "Type.HeadingLineHeight", "tight", "normal", "relaxed"),
+            FontsTab, "rhythm", 120, "Type.HeadingLineHeight", "line-height"),
         NativeThemeProperty.Choice(
             "typeHeadingTracking", "Heading letter spacing", "Leave empty for the font's own spacing.",
-            FontsTab, "rhythm", 130, "Type.HeadingTracking", "tight", "normal", "wide"),
+            FontsTab, "rhythm", 130, "Type.HeadingTracking", "heading-tracking"),
         NativeThemeProperty.Choice(
             "typeBodyTracking", "Body letter spacing", "Leave empty for the font's own spacing.",
-            FontsTab, "rhythm", 140, "Type.BodyTracking", "normal", "wide"),
+            FontsTab, "rhythm", 140, "Type.BodyTracking", "body-tracking"),
         NativeThemeProperty.Choice(
             "typeParagraphSpacing", "Paragraph spacing", "Gap between paragraphs.",
-            FontsTab, "rhythm", 150, "Type.ParagraphSpacing", "compact", "normal", "relaxed"),
+            FontsTab, "rhythm", 150, "Type.ParagraphSpacing", "paragraph-spacing"),
         NativeThemeProperty.Choice(
             "typeBodyWeight", "Body weight", "Leave empty for the font's regular weight.",
-            FontsTab, "rhythm", 160, "Type.BodyWeight", "light", "regular", "medium"),
+            FontsTab, "rhythm", 160, "Type.BodyWeight", "body-weight"),
 
         // --- Spaces ---
         NativeThemeProperty.Choice(
             "spacingUnit", "Spacing scale", "Overall tightness of the whole site.",
-            SpacesTab, "scale", 0, "Spacing.Unit", "compact", "standard", "roomy"),
+            SpacesTab, "scale", 0, "Spacing.Unit", "spacing-unit"),
         NativeThemeProperty.Choice(
             "spacingSection", "Section padding", "Space above and below each section.",
-            SpacesTab, "sections", 10, "Spacing.Section", "compact", "comfortable", "spacious", "extra"),
+            SpacesTab, "sections", 10, "Spacing.Section", "section-padding"),
         NativeThemeProperty.Choice(
             "spacingMobile", "Section padding on mobile", "Reduce section padding on small screens.",
-            SpacesTab, "sections", 20, "Spacing.Mobile", "same", "reduced", "compact"),
+            SpacesTab, "sections", 20, "Spacing.Mobile", "mobile-padding"),
         NativeThemeProperty.Choice(
             "spacingGutter", "Container gutters", "Space between content and the edge of the screen.",
-            SpacesTab, "sections", 30, "Spacing.Gutter", "tight", "standard", "roomy"),
+            SpacesTab, "sections", 30, "Spacing.Gutter", "gutter"),
         NativeThemeProperty.Choice(
             "spacingCardPadding", "Card padding", "Space inside cards and panels.",
-            SpacesTab, "components", 40, "Spacing.CardPadding", "compact", "comfortable", "spacious"),
+            SpacesTab, "components", 40, "Spacing.CardPadding", "card-padding"),
         NativeThemeProperty.Choice(
             "spacingGap", "Grid gap", "Space between columns and grid items.",
-            SpacesTab, "components", 50, "Spacing.Gap", "tight", "standard", "loose"),
+            SpacesTab, "components", 50, "Spacing.Gap", "grid-gap"),
         NativeThemeProperty.Choice(
             "spacingRhythm", "Vertical rhythm", "Space between headings, text and buttons inside a section.",
-            SpacesTab, "components", 60, "Spacing.Rhythm", "tight", "normal", "relaxed"),
+            SpacesTab, "components", 60, "Spacing.Rhythm", "rhythm"),
         NativeThemeProperty.Choice(
             "layoutWidth", "Content width", "Maximum width of page content.",
-            SpacesTab, "layout", 70, "Layout.Width", "narrow", "standard", "wide", "fluid"),
+            SpacesTab, "layout", 70, "Layout.Width", "content-width"),
         NativeThemeProperty.Choice(
             "layoutDensity", "Layout density", "How tightly components pack together.",
-            SpacesTab, "layout", 80, "Layout.Density", "compact", "balanced", "airy"),
+            SpacesTab, "layout", 80, "Layout.Density", "density"),
         NativeThemeProperty.Choice(
             "layoutSectionWidth", "Section width", "Default container width for sections.",
-            SpacesTab, "layout", 90, "Layout.SectionWidth", "standard", "wide", "extra-wide", "full"),
+            SpacesTab, "layout", 90, "Layout.SectionWidth", "section-width"),
         NativeThemeProperty.Choice(
             "layoutHeadingAlign", "Heading alignment", "Default alignment of section headings.",
-            SpacesTab, "layout", 100, "Layout.HeadingAlign", "start", "center", "end"),
+            SpacesTab, "layout", 100, "Layout.HeadingAlign", "align"),
 
         // --- Buttons ---
         NativeThemeProperty.Choice(
             "shapeButtons", "Button corners", "Corner shape of every button.",
-            ButtonsTab, "shape", 0, "Shape.Buttons", "square", "rounded", "pill"),
+            ButtonsTab, "shape", 0, "Shape.Buttons", "button-corners"),
         NativeThemeProperty.Choice(
             "shapeButtonCase", "Button text case", "Render button labels in capitals.",
-            ButtonsTab, "shape", 10, "Shape.ButtonCase", "normal", "uppercase"),
+            ButtonsTab, "shape", 10, "Shape.ButtonCase", "text-case"),
 
         // --- Effects ---
         NativeThemeProperty.Choice(
             "shapeCorners", "Corner radius", "Default corner shape across the site.",
-            EffectsTab, "surfaces", 0, "Shape.Corners", "sharp", "subtle", "soft", "rounded", "extra", "pill"),
+            EffectsTab, "surfaces", 0, "Shape.Corners", "corners"),
         NativeThemeProperty.Choice(
             "shapeCards", "Card corners", "Leave empty to follow the default corner radius.",
-            EffectsTab, "surfaces", 10, "Shape.Cards",
-            "sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"),
+            EffectsTab, "surfaces", 10, "Shape.Cards", "element-corners"),
         NativeThemeProperty.Choice(
             "shapeImages", "Image corners", "Leave empty to follow the default corner radius.",
-            EffectsTab, "surfaces", 20, "Shape.Images",
-            "sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"),
+            EffectsTab, "surfaces", 20, "Shape.Images", "element-corners"),
         NativeThemeProperty.Choice(
             "shapeInputs", "Field corners", "Corner shape of form fields.",
-            EffectsTab, "surfaces", 30, "Shape.Inputs", "sharp", "subtle", "soft", "rounded", "pill"),
+            EffectsTab, "surfaces", 30, "Shape.Inputs", "input-corners"),
         NativeThemeProperty.Choice(
             "shapeDropdowns", "Menu corners", "Corner shape of dropdown menus.",
-            EffectsTab, "surfaces", 40, "Shape.Dropdowns", "sharp", "subtle", "soft", "rounded", "extra"),
+            EffectsTab, "surfaces", 40, "Shape.Dropdowns", "menu-corners"),
         NativeThemeProperty.Choice(
             "shapeBorderWidth", "Border width", "Thickness of borders on cards, fields and sections.",
-            EffectsTab, "surfaces", 50, "Shape.BorderWidth", "none", "thin", "medium", "thick"),
+            EffectsTab, "surfaces", 50, "Shape.BorderWidth", "border-width"),
         NativeThemeProperty.Choice(
             "shapeShadows", "Shadows", "Overall shadow strength.",
-            EffectsTab, "shadows", 60, "Shape.Shadows", "none", "subtle", "strong"),
+            EffectsTab, "shadows", 60, "Shape.Shadows", "shadow-strength"),
         NativeThemeProperty.Choice(
             "shapeCardShadow", "Card shadow", "Leave empty to follow the overall shadow strength.",
-            EffectsTab, "shadows", 70, "Shape.CardShadow",
-            "none", "subtle", "soft", "elevated", "floating", "strong"),
+            EffectsTab, "shadows", 70, "Shape.CardShadow", "shadow-preset"),
         NativeThemeProperty.Choice(
             "shapeDropdownShadow", "Menu shadow", "Leave empty to follow the overall shadow strength.",
-            EffectsTab, "shadows", 80, "Shape.DropdownShadow",
-            "none", "subtle", "soft", "elevated", "floating", "strong"),
+            EffectsTab, "shadows", 80, "Shape.DropdownShadow", "shadow-preset"),
         NativeThemeProperty.Choice(
             "shapeHeaderShadow", "Header shadow", "Leave empty to follow the overall shadow strength.",
-            EffectsTab, "shadows", 90, "Shape.HeaderShadow",
-            "none", "subtle", "soft", "elevated", "floating", "strong"),
+            EffectsTab, "shadows", 90, "Shape.HeaderShadow", "shadow-preset"),
         NativeThemeProperty.Choice(
             "motionSpeed", "Motion speed", "How fast transitions and animations run.",
-            EffectsTab, "motion", 100, "Motion.Speed", "instant", "fast", "normal", "slow"),
+            EffectsTab, "motion", 100, "Motion.Speed", "motion-speed"),
         NativeThemeProperty.Choice(
             "motionEasing", "Motion easing", "The curve transitions follow.",
-            EffectsTab, "motion", 110, "Motion.Easing", "standard", "smooth", "snappy", "gentle"),
+            EffectsTab, "motion", 110, "Motion.Easing", "motion-easing"),
         NativeThemeProperty.Choice(
             "motionHoverLift", "Hover lift", "How far cards and buttons rise on hover.",
-            EffectsTab, "motion", 120, "Motion.HoverLift", "none", "subtle", "normal", "strong"),
+            EffectsTab, "motion", 120, "Motion.HoverLift", "hover-lift"),
 
         // --- Advanced ---
         NativeThemeProperty.Choice(
             "breakpointPreset", "Breakpoints", "Screen widths the responsive layout switches at.",
-            AdvancedTab, "responsive", 0, "Breakpoints.Preset", "compact", "standard", "wide"),
+            AdvancedTab, "responsive", 0, "Breakpoints.Preset", "breakpoints"),
         NativeThemeProperty.Choice(
             "logoSize", "Logo size", "Ignored when a logo height is set.",
-            AdvancedTab, "logo", 10, "Logo.Size", "small", "medium", "large", "xlarge"),
+            AdvancedTab, "logo", 10, "Logo.Size", "logo-size"),
         NativeThemeProperty.Integer(
             "logoHeight", "Logo height", "Height in pixels, 20 to 120. Overrides the logo size.",
             AdvancedTab, "logo", 20, "Logo.Height"),
