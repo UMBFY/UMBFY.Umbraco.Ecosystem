@@ -92,8 +92,12 @@ body.umbfy-site {
 .umbfy-site th { font-weight: var(--umbfy-table-head-weight, 650); }
 .umbfy-site :is(code, kbd, samp, pre) { font-family: var(--umbfy-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace); font-size: var(--umbfy-code-size, .9em); }
 .umbfy-site pre { overflow-x: auto; line-height: var(--umbfy-type-body-small-line-height, 1.5); }
-/* Link underline is a theme choice; the colour rules above stay as they are. */
-.umbfy-site a:not(.umbfy-btn) { text-decoration-line: var(--umbfy-link-decoration, underline); text-decoration-thickness: var(--umbfy-link-decoration-thickness, from-font); }
+/* Link underline is a theme choice, in rich text only: navigation, footer and utility links set their own
+   decoration at lower specificity, so a rule on every link would outrank them (ADR-0022). */
+.umbfy-site :is(.umbfy-prose, .umbfy-text-section__body, .umbfy-richtext) a:not(.umbfy-btn) {
+  text-decoration-line: var(--umbfy-link-decoration, underline);
+  text-decoration-thickness: var(--umbfy-link-decoration-thickness, from-font);
+}
 
 .umbfy-visually-hidden {
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;

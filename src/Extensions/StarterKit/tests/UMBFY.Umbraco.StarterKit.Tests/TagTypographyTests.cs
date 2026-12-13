@@ -73,6 +73,24 @@ public sealed class TagTypographyTests
         }
     }
 
+    /// <summary>
+    /// Found on a real host: a decoration rule on every link outranked `.umbfy-nav__link`'s own
+    /// `text-decoration: none` and underlined the whole main menu. The theme's link underline is a rich-text
+    /// setting, and a lower level must never out-specify a higher one (ADR-0022).
+    /// </summary>
+    [Fact]
+    public void The_link_underline_setting_does_not_reach_navigation()
+    {
+        string css = SiteStylesheet();
+        int rule = css.IndexOf("var(--umbfy-link-decoration,", StringComparison.Ordinal);
+        Assert.True(rule > 0);
+
+        string selector = css[..rule];
+        selector = selector[(selector.LastIndexOf('\n', selector.LastIndexOf('{')) + 1)..];
+        Assert.Contains(".umbfy-richtext", selector, StringComparison.Ordinal);
+        Assert.DoesNotContain(".umbfy-site a:not(.umbfy-btn) { text-decoration-line", css, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Rich_text_and_components_share_the_same_type_tokens()
     {
