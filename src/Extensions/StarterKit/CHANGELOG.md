@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**The theme engine's compilation guarantees are tested.** V1 issue #433. Three properties now have tests behind
+them: the same recipe compiles to the same stylesheet byte for byte, whatever order the native values arrive in
+and whatever culture the server runs under (`tr-TR`, `de-DE`, `ar-SA`); a preview and a published page are the
+same stylesheet, and a theme's display name never reaches the CSS; and a recipe stored by any shipped schema
+version — from stored JSON as that version wrote it, not an object built with today's model — parses, backfills
+the native properties, reads back identical, compiles the same and backfills idempotently.
+
 **Parallax depth has one source of truth.** V1 issue #433. `umbfy-motion.js` read the three depth numbers from
 its own copy while the stylesheet declared them in `--umbfy-parallax-strength`, where nothing read them. The
 runtime now reads that variable once per element as it collects the targets — never inside the scroll tick — so
