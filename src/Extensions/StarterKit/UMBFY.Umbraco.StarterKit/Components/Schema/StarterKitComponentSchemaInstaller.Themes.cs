@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services.OperationStatus;
@@ -19,6 +20,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             SiteBuilderAliases.ThemePickerDataTypeKey, "UMBFY - Theme Picker", SiteBuilderAliases.ThemeDocumentTypeKey, created, skipped, cancellationToken);
 
     private async Task EnsureThemeTypesAsync(
+        StarterKitDataTypeSet dts,
         IContentType siteConfiguration,
         IContentType designsFolder,
         List<string> created,
@@ -38,14 +40,26 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // ADR-0020: the native tabs are the editing surface; `design` stays as the derived snapshot the
+        // projection writes, and moves to Advanced below. The designer data type is still ensured so the
+        // property keeps its editor, its stored JSON stays readable and a package rollback still works.
+        SchemaPropertyDefinition[] nativeProperties =
+            await BuildNativeThemePropertiesAsync(dts, created, skipped, cancellationToken).ConfigureAwait(false);
+
         IContentType theme = await EnsureElementAsync(
                 SiteBuilderAliases.ThemeDocumentTypeKey, SiteBuilderAliases.ThemeDocumentType, "Theme",
                 "Colours, fonts, buttons and spacing of a website, designed visually. Choose it on Settings › Design, or on a page's Layout tab for that page and the pages below it.",
                 "icon-brush", SchemaFolderCatalog.DocSiteSettingsKey,
-                [Prop(SiteBuilderAliases.ThemeDesign, "Design", designer, "design", "Design", 0) with { LabelOnTop = true }],
+                [
+                    Prop(SiteBuilderAliases.ThemeDesign, SnapshotName, designer, NativeThemeProperties.AdvancedTab,
+                            AdvancedTabName, SnapshotSortOrder, SnapshotDescription)
+                        with { LabelOnTop = true },
+                    .. nativeProperties,
+                ],
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
         await EnsureDesignerFullWidthAsync(theme, cancellationToken).ConfigureAwait(false);
+        await MoveRecipeSnapshotToAdvancedAsync(cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(designsFolder, [], [theme], created, cancellationToken).ConfigureAwait(false);
 
         // Before 0.15 the built-in theme selector was the only "Theme" field; it is now the fallback.

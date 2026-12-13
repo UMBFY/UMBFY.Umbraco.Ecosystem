@@ -565,7 +565,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsureNavigationNodeTypesAsync(
                 dts, headerVariant, footerVariant, footerColumns, nav, themePicker, pageLayout, navigationFolder, [page, article], created, skipped, cancellationToken)
             .ConfigureAwait(false);
-        await EnsureThemeTypesAsync(siteConfiguration, designsFolder, created, skipped, cancellationToken).ConfigureAwait(false);
+        await EnsureThemeTypesAsync(dts, siteConfiguration, designsFolder, created, skipped, cancellationToken).ConfigureAwait(false);
         await ReconcileConfigurationLayoutAsync(siteSettings, created, cancellationToken).ConfigureAwait(false);
 
         diagnostics.Add("site-builder:" + SiteBuilderAliases.SchemaVersion);

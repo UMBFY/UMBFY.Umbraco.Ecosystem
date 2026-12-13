@@ -38,8 +38,36 @@ the native property values keyed by alias, exactly as Umbraco stores them.
 `ThemeRecipeProjection.Flatten(recipe)` is the reverse, used once per theme by the upgrade to backfill native
 properties from the recipe already in `design`. It returns a value for every alias; an alias whose recipe value is
 unset maps to `null`, which the backfill leaves alone rather than writing as empty. The backfill is additive and
-idempotent (ADR-0011): it only fills a native property that is empty, per culture, on draft and published alike,
-and running it twice changes nothing.
+idempotent (ADR-0011): it only fills a native property that is empty, and running it twice changes nothing. The
+Theme document type is invariant, so values are read and written invariantly; a test holds the Starter Kit schema
+free of culture variance so that assumption cannot drift. A theme that was published with no pending changes is
+republished after the backfill, so an upgrade does not leave every theme showing as edited.
+
+## The editing surface
+
+- **Who writes `design`.** `ThemeNotificationHandler` is the only writer. On every theme save it projects the
+  native properties into a recipe, checks the administrator panel locks against that projection, and then writes
+  the recipe to `design`. A theme saved before the native properties existed (no native values at all) keeps its
+  stored recipe untouched rather than being overwritten with defaults.
+- **The snapshot is out of the way.** `design` is renamed "Stored design (read-only)" and moved to the **Advanced**
+  tab at sort order 1000 by the installer, idempotently. It stays a real property, so import/export, blueprints,
+  rollback and the six existing readers keep working.
+- **Dropdowns come from `ThemeChoiceSets`.** Each set has a stable id, a backoffice data-type name and a fixed
+  data-type key in the `a1000001-0020-…` series, and owns its allowed values. A property references a set by id
+  (`NativeThemeProperty.ChoiceSetId`); `Allowed` resolves through the set, so one data type serves every property
+  that means the same thing. Sets are shared only where the values *and* the meaning match, so the data-type name
+  an editor sees stays truthful.
+- **Colours use a stock control.** The eye-dropper colour picker (`Umbraco.ColorPicker.EyeDropper`, UI
+  `Umb.PropertyEditorUi.EyeDropper`) is provisioned once under the design data-type folder — present in both
+  Umbraco channels — so no custom property editor is needed for colour in this step.
+- **Text, long text, number and toggle data types are reused** from `StarterKitDataTypeSet`. Colour and the
+  dropdowns are the only data types this step adds.
+- **Validation at the boundary.** The projection always `Normalize()`s, so an out-of-range or unsafe value is
+  clamped or dropped before it reaches the compiler, and a value offered in a dropdown is never discarded — a test
+  pairs every offered value with the projection's own normalisation.
+- **The upgrade.** `StarterKitSchemaUpgrader` runs `INativeThemeBackfill` once, stamped under
+  `UMBFY.StarterKit.NativeTheme`; the stamp is only set when every theme was filled without an error, so a failed
+  run is retried on the next startup.
 
 ## Guarantees held by tests
 
@@ -54,9 +82,22 @@ and running it twice changes nothing.
 - Every property belongs to a declared tab and every tab owns at least one property, so no empty backoffice panel
   ships.
 
+`NativeThemeTabsTests` holds:
+
+- Every Choice property resolves to a set and no other kind declares one; every set is used by at least one
+  property; ids, names and data-type keys are unique and distinct from the colour data type.
+- **Every value an editor can pick survives the projection** — `Project` then `Flatten` returns the same value,
+  so a dropdown can never offer something the recipe discards.
+- Every property declares a label, description and group.
+- The schema installer never makes a type culture-variant, which is what lets the projection and the backfill
+  read invariant values.
+- The backfill plan (`NativeThemeBackfill.Plan`, pure) fills only empty declared properties, never overwrites an
+  editor's value, and yields nothing on a second run.
+
 ## Adding a theme setting
 
 1. Add a `NativeThemeProperty` to `NativeThemeProperties.All` with a stable alias and the recipe path it owns.
+   For a dropdown, add or reuse a `ThemeChoiceSet` (new set ⇒ a new fixed key in the series) and reference its id.
 2. Read it in `ThemeRecipeProjection.Project` and write it in `Flatten`.
 3. Add the token and the CSS, as ADR-0013 already requires.
 

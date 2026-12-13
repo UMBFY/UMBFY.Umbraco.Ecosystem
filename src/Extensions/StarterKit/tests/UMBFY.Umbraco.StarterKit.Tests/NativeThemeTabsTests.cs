@@ -1,0 +1,179 @@
+using System.Reflection;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
+using Xunit;
+
+namespace UMBFY.Umbraco.StarterKit.Tests;
+
+/// <summary>
+/// ADR-0020, editing surface: the dropdowns an editor sees on the Theme tabs offer exactly what the recipe
+/// accepts, the data types behind them have fixed keys, and the upgrade backfill is additive and idempotent.
+/// </summary>
+public sealed class NativeThemeTabsTests
+{
+    [Fact]
+    public void Every_choice_property_resolves_to_a_set_and_no_other_kind_does()
+    {
+        foreach (NativeThemeProperty property in NativeThemeProperties.All)
+        {
+            if (property.Kind == NativeThemeValueKind.Choice)
+            {
+                Assert.NotNull(property.ChoiceSetId);
+                Assert.NotNull(ThemeChoiceSets.TryById(property.ChoiceSetId));
+                Assert.NotEmpty(property.Allowed);
+            }
+            else
+            {
+                Assert.Null(property.ChoiceSetId);
+                Assert.Empty(property.Allowed);
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_choice_set_has_a_unique_id_key_and_distinct_values()
+    {
+        Assert.Equal(ThemeChoiceSets.All.Count, ThemeChoiceSets.All.Select(s => s.Id).Distinct().Count());
+        Assert.Equal(ThemeChoiceSets.All.Count, ThemeChoiceSets.All.Select(s => s.Key).Distinct().Count());
+        Assert.Equal(ThemeChoiceSets.All.Count, ThemeChoiceSets.All.Select(s => s.Name).Distinct().Count());
+        Assert.DoesNotContain(ThemeChoiceSets.ColorKey, ThemeChoiceSets.All.Select(s => s.Key));
+
+        foreach (ThemeChoiceSet set in ThemeChoiceSets.All)
+        {
+            Assert.NotEqual(Guid.Empty, set.Key);
+            Assert.NotEmpty(set.Values);
+            Assert.Equal(set.Values.Count, set.Values.Distinct(StringComparer.Ordinal).Count());
+            Assert.DoesNotContain(set.Values, v => string.IsNullOrWhiteSpace(v));
+        }
+    }
+
+    [Fact]
+    public void Every_set_is_used_by_at_least_one_property()
+    {
+        HashSet<string> used = NativeThemeProperties.All
+            .Where(p => p.ChoiceSetId is not null)
+            .Select(p => p.ChoiceSetId!)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.DoesNotContain(ThemeChoiceSets.All, set => !used.Contains(set.Id));
+    }
+
+    /// <summary>
+    /// The guarantee that matters to an editor: nothing offered in a dropdown is discarded by the recipe's own
+    /// normalisation, so a picked value survives save → compile → reopen.
+    /// </summary>
+    [Fact]
+    public void Every_offered_value_survives_the_projection()
+    {
+        foreach (NativeThemeProperty property in
+                 NativeThemeProperties.All.Where(p => p.Kind == NativeThemeValueKind.Choice))
+        {
+            foreach (string value in property.Allowed)
+            {
+                ThemeRecipe projected = ThemeRecipeProjection.Project(
+                    new Dictionary<string, string?> { [property.Alias] = value },
+                    null);
+
+                Assert.Equal(
+                    value,
+                    ThemeRecipeProjection.Flatten(projected)[property.Alias]);
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_property_declares_a_group_and_a_label()
+    {
+        foreach (NativeThemeProperty property in NativeThemeProperties.All)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(property.Group));
+            Assert.False(string.IsNullOrWhiteSpace(property.Label));
+            Assert.False(string.IsNullOrWhiteSpace(property.Description));
+        }
+    }
+
+    /// <summary>
+    /// The projection and the backfill read and write invariant values. Nothing in the Starter Kit schema makes a
+    /// type culture-variant; this holds that true, because a variant Theme would need per-culture reads.
+    /// </summary>
+    [Fact]
+    public void The_schema_installer_never_makes_a_type_culture_variant()
+    {
+        string schema = Path.Combine(
+            Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Components/Schema");
+
+        foreach (string file in Directory.GetFiles(schema, "*.cs", SearchOption.AllDirectories))
+        {
+            string source = File.ReadAllText(file);
+            Assert.DoesNotContain("VariesByCulture", source, StringComparison.Ordinal);
+            Assert.DoesNotContain("ContentVariation.Culture", source, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void The_backfill_fills_only_empty_declared_properties()
+    {
+        ThemeRecipe recipe = ThemeRecipeProjection.Project(
+            new Dictionary<string, string?>
+            {
+                ["colorPrimary"] = "#abcdef",
+                ["fontHeadingId"] = "system:serif",
+                ["fontBodyId"] = "system:geometric",
+            },
+            null);
+
+        IReadOnlyDictionary<string, string?> stored = ThemeRecipeProjection.Flatten(recipe);
+        Assert.Equal("system:serif", stored["fontHeadingId"]);
+
+        // Heading font already set by an editor, body font blank, primary colour not declared on this type.
+        Dictionary<string, string?> current = new()
+        {
+            ["fontHeadingId"] = "editor-choice",
+            ["fontBodyId"] = "   ",
+        };
+
+        IReadOnlyDictionary<string, string?> writes = NativeThemeBackfill.Plan(
+            recipe,
+            alias => current.GetValueOrDefault(alias),
+            current.ContainsKey);
+
+        Assert.Equal("system:geometric", Assert.Contains("fontBodyId", writes));
+        Assert.DoesNotContain("fontHeadingId", writes);
+        Assert.DoesNotContain("colorPrimary", writes);
+    }
+
+    [Fact]
+    public void The_backfill_is_idempotent()
+    {
+        ThemeRecipe recipe = ThemeRecipeProjection.Project(
+            new Dictionary<string, string?> { ["fontBodyId"] = "system:geometric" },
+            null);
+
+        Dictionary<string, string?> current = NativeThemeProperties.Aliases
+            .ToDictionary(alias => alias, _ => (string?)null);
+
+        IReadOnlyDictionary<string, string?> first = NativeThemeBackfill.Plan(
+            recipe, alias => current.GetValueOrDefault(alias), current.ContainsKey);
+
+        Assert.NotEmpty(first);
+        foreach ((string alias, string? value) in first)
+        {
+            current[alias] = value;
+        }
+
+        IReadOnlyDictionary<string, string?> second = NativeThemeBackfill.Plan(
+            recipe, alias => current.GetValueOrDefault(alias), current.ContainsKey);
+
+        Assert.Empty(second);
+    }
+
+    private static string Root()
+    {
+        string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = Path.GetDirectoryName(dir)!;
+        }
+
+        return dir!;
+    }
+}
