@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**The Help guide now describes the theme an editor actually sees.** V1 issue #267. The native theme tabs landed in
+#448/#450/#451, but the Getting Started Help guide and the checklist's *Choose the look* step still sent people to
+"the Theme Designer" and said nothing about the tabs, the read-only `Stored design`, the named section and button
+styles or the spacing step. The `look` topic now names the tabs and `Based on`; two topics were added — reusable
+section and button styles, and spacing across the website, including that **None** means no space at all while an
+empty value means follow the theme's own default. Tests tie the text to the schema, so renaming or adding a theme
+tab fails until the guide is updated with it.
+
 **The Umbraco host bump is finished off.** V1 issue #268. Raising the hosts to 17.9.0 / 18.4.0 left the second pin
 file, the validation scripts and the architecture pins behind, and made `Umbraco.Cms` 18.4.0 ask for EF Core 10.0.14
 (10.0.11 for Relational, via OpenIddict) while the central pins stayed at 10.0.10 — restore failed with NU1109 across

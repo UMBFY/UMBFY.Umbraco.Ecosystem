@@ -81,11 +81,34 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   {
     id: "look",
     title: "Change the look",
-    summary: "A theme sets colours, fonts, buttons and spacing for the whole website.",
+    summary: "A theme sets colours, fonts, buttons, spacing and effects for the whole website.",
     points: [
       "Site Settings › Design › Theme picks the theme; a page can use another one on its Layout tab.",
-      "Designs (under the website's settings) holds the themes; open one to change it with the Theme Designer.",
-      "Changes preview live and only reach visitors when you save and publish the theme.",
+      "Designs (under the website's settings) holds the themes; open one and edit its tabs: General, Colours, Fonts, Spaces, Buttons, Sections, Effects.",
+      "Based on fills every tab from a ready-made design, which you then adjust; Stored design on Advanced is what the tabs compile to and is read-only.",
+      "Changes reach visitors when you save and publish the theme.",
+    ],
+  },
+  {
+    id: "styles",
+    title: "Reusable section and button styles",
+    summary: "Name a band or a button once on the theme and use it on any block, instead of styling each block by hand.",
+    points: [
+      "Theme › Sections holds the section styles: colours, padding, frame, corners, shadow and text alignment. Leave a field empty to follow the Base Content Section.",
+      "Theme › Buttons holds the button styles: kind, colours, corners, padding, label case and weight. Leave a field empty to follow the Base Button; hover and focus come from the colours.",
+      "A block picks a style with Design › Section style, and stores only its name — change the style on the theme and every block using it follows.",
+      "Renaming or reordering a style never changes the pages already using it.",
+    ],
+  },
+  {
+    id: "spacing",
+    title: "Spacing across the website",
+    summary: "Every space is a multiple of one step, so the whole website loosens or tightens together.",
+    points: [
+      "Theme › Spaces sets the step in pixels, then section padding, container gutters, card padding, grid gap and vertical rhythm.",
+      "Choosing None is a decision — no space at all. Leaving a setting empty means follow the theme's own default.",
+      "Section padding on mobile reduces the bands on phones without touching the desktop layout.",
+      "A block can still override its own padding on its Design tab.",
     ],
   },
   {
