@@ -309,5 +309,27 @@ field empty inherits the Base Content Section.
   theme's own custom schemes cannot be picked yet. #434 replaces it with a visual scheme picker that lists the
   theme's schemes.
 
-Still to come in a follow-up: the block setting that picks a style, and the renderer that puts
-`SectionStyleCatalog.ClassesFor` on the section.
+### Using them on a block (the Section style setting)
+
+Every block that carries the Block Chrome composition has a **Section style** setting at the top of its Design
+tab, above Background. It lists the styles of the page's theme, drawn as the band each one produces, and stores
+nothing but the style's id (`SectionStyleValue`): the look stays in the theme, so changing a style there changes
+every block using it.
+
+- **`UMBFY - Section Style`** (`a1000001-4444-4000-8000-000000000053`) is a new data type with its own editor UI,
+  `Umbfy.StarterKit.PropertyEditorUi.SectionStylePicker`. The 0.69 *Section Style Picker* (`…3e`) is retired and
+  stays retired; reusing its key would have it deleted again by the retirement step.
+- **The choices come from the design palette.** `design/palette` gained `sectionStyles`
+  (`SectionStyleCatalog.For(recipe)`), so the picker offers exactly the styles of the theme that will render the
+  page — the same source the button and text pickers use.
+- **The renderer resolves the id against the theme in use.** `IActiveSectionStyles` is a scoped service the site
+  context fills as soon as the page's theme is resolved (the designed theme, or a Theme Designer preview), and
+  `BlockAppearanceMapper` turns a stored id into `SectionStyleCatalog.ClassesFor`. An id the theme does not
+  define, an empty value, or the Base Content Section add no class at all: the block renders as the base band
+  rather than reference a class no stylesheet defines.
+- **A block's own settings still win (ADR-0022).** A Background on the block (level 5) keeps the style's padding,
+  frame and alignment but replaces its colour scheme, so one element never carries two `umbfy-scheme--*` classes.
+  A Spacing choice wins through the var chain: the block sets `--umbfy-block-pad`, the style sets the
+  `--umbfy-section-space` it falls back to.
+- **A dark band reads like a dark background.** A style whose scheme is one of the dark built-ins adds
+  `umbfy-on-dark` and the inverse text colour, exactly as picking that scheme as a Background does.

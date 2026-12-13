@@ -78,12 +78,18 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
     private readonly IUmbfyMediaResolver _media;
     private readonly IComponentVariantResolver _variants;
     private readonly IHttpContextAccessor? _http;
+    private readonly IActiveSectionStyles? _sections;
 
-    public BlockAppearanceMapper(IUmbfyMediaResolver media, IComponentVariantResolver variants, IHttpContextAccessor? http = null)
+    public BlockAppearanceMapper(
+        IUmbfyMediaResolver media,
+        IComponentVariantResolver variants,
+        IHttpContextAccessor? http = null,
+        IActiveSectionStyles? sections = null)
     {
         _media = media;
         _variants = variants;
         _http = http;
+        _sections = sections;
     }
 
     public string ResolveVariant(IComponentDescriptor? component, string? stored)
@@ -130,6 +136,16 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         StringBuilder style = new();
 
         bool darkSurface = ApplyBackground(settings, classes, style);
+
+        // ADR-0022: the block's section style (level 3) is the band it starts from, its own Background
+        // (level 5) wins. A block that paints its own surface keeps the style's padding, frame and alignment
+        // but not its colour scheme, so the two never put competing scheme classes on one element.
+        bool ownSurface = classes.Contains("umbfy-has-bg");
+        if (ApplySectionStyle(settings, classes, ownSurface) && !ownSurface)
+        {
+            darkSurface = true;
+        }
+
         if (darkSurface)
         {
             // Dark/brand/image background: accents follow the text colour and text switches to the theme's
@@ -170,6 +186,40 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             style.Length == 0 ? null : style.ToString(),
             anchor,
             hidden);
+    }
+
+    /// <summary>
+    /// The band style the editor picked from the theme (Theme, Sections tab), and whether its colour scheme is a
+    /// dark one. An unknown or empty id adds nothing: the block renders as the Base Content Section.
+    /// </summary>
+    private bool ApplySectionStyle(IPublishedElement settings, List<string> classes, bool ownSurface)
+    {
+        if (_sections is null)
+        {
+            return false;
+        }
+
+        SectionStyleValue? value = PublishedValues.Json<SectionStyleValue>(settings, "sectionStyle");
+        if (value is null || value.Mode == StyleValueMode.Inherit || string.IsNullOrWhiteSpace(value.StyleId))
+        {
+            return false;
+        }
+
+        IReadOnlyList<string> styleClasses = _sections.ClassesFor(value.StyleId);
+        if (styleClasses.Count == 0)
+        {
+            return false;
+        }
+
+        if (ownSurface)
+        {
+            classes.Add(styleClasses[0]);
+            return false;
+        }
+
+        classes.AddRange(styleClasses);
+        return styleClasses.Any(c => c.StartsWith("umbfy-scheme--", StringComparison.Ordinal) &&
+                                     IsDarkScheme(c["umbfy-scheme--".Length..]));
     }
 
     /// <summary>Background tokens that need light text in every UMBFY theme.</summary>

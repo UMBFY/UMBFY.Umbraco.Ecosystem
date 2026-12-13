@@ -169,7 +169,8 @@ public sealed record DesignPalette(
     IReadOnlyList<DesignButtonStyle> ButtonStyles,
     IReadOnlyList<DesignTextPreset> TextPresets,
     string HeadingFont,
-    string BodyFont)
+    string BodyFont,
+    IReadOnlyList<DesignSectionStyle>? SectionStyles = null)
 {
     public static DesignPalette From(IContent? theme, ThemeBuildResult built, ThemeRecipe recipe) =>
         From(theme?.Key, theme?.Name ?? "Default theme", TokenReferenceResolver.Resolve(built.Effective.Tokens.ToFlatTokenMap(), out _), built.Schemes ?? [], recipe);
@@ -191,7 +192,8 @@ public sealed record DesignPalette(
             ButtonStyleCatalog.For(recipe),
             TextPresetsFor(recipe, tokens),
             T("font.family.heading", "inherit"),
-            T("font.family.body", "inherit"));
+            T("font.family.body", "inherit"),
+            SectionStyleCatalog.For(recipe));
     }
 
     private static IReadOnlyList<DesignTextPreset> TextPresetsFor(

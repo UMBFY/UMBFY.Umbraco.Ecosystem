@@ -22,6 +22,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "mediaSource",
         "variant",
         "background",
+        "sectionStyle",
         "alignment",
         "spacing",
         "gap",
@@ -164,6 +165,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "icon-palette",
                 SchemaFolderCatalog.DocCompositionsKey,
                 [
+                    FullWidthProp("sectionStyle", "Section style", dts.SectionStyle, "appearance", "Design", 0),
                     FullWidthProp("background", "Background", dts.Background, "appearance", "Design", 1),
                     FullWidthProp("spacing", "Spacing", dts.Spacing, "layout", "Layout", 10),
                     FullWidthProp("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0),
@@ -188,7 +190,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         foreach (Guid key in ChromeCompositionTargets)
         {
-            await AttachCompositionAsync(key, chrome, ["background", "spacing", "responsive"], created, cancellationToken)
+            await AttachCompositionAsync(key, chrome, ["sectionStyle", "background", "spacing", "responsive"], created, cancellationToken)
                 .ConfigureAwait(false);
         }
     }

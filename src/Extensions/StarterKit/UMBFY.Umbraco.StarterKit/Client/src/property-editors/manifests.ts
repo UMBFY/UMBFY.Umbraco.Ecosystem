@@ -1,6 +1,7 @@
 import {
   PE_BACKGROUND_EDITOR,
   PE_BUTTON_STYLE_PICKER,
+  PE_SECTION_STYLE_PICKER,
   PE_COLOR_TOKEN_PICKER,
   PE_HEADING_EDITOR,
   PE_MEDIA_SOURCE,
@@ -162,6 +163,19 @@ export const manifests: Array<UmbExtensionManifest> = [
       label: "Button Style Picker",
       icon: "icon-button",
       group: "Buttons",
+      propertyEditorSchemaAlias: SCHEMA,
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_SECTION_STYLE_PICKER,
+    name: "UMBFY Section Style Picker",
+    elementName: "umbfy-sk-section-style-picker",
+    element: () => import("./section-style-picker.element.js"),
+    meta: {
+      label: "Section Style Picker",
+      icon: "icon-layout",
+      group: "Layout",
       propertyEditorSchemaAlias: SCHEMA,
     },
   },
