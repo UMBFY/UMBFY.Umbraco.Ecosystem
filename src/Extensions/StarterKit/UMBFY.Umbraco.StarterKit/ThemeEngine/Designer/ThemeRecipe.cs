@@ -478,40 +478,56 @@ public sealed class RecipeLogo
 /// </summary>
 public sealed class RecipeSpacing
 {
+    /// <summary>
+    /// The size of one step of the spacing scale, in pixels (4 by default, 2 to 8). Every space in the site is a
+    /// multiple of this step, so it is the one value that scales the whole system. Null inherits the canonical 4.
+    /// </summary>
+    public int? BaseStep { get; init; }
+
     /// <summary>Spacing inside components: <c>compact</c> (×0.875), <c>standard</c> or <c>roomy</c> (×1.125).</summary>
     public string? Unit { get; init; }
 
-    /// <summary>Default section padding: <c>compact</c>, <c>comfortable</c>, <c>spacious</c> or <c>extra</c>.</summary>
+    /// <summary>Default section padding: <c>none</c>, <c>compact</c>, <c>comfortable</c>, <c>spacious</c> or <c>extra</c>.</summary>
     public string? Section { get; init; }
 
     /// <summary>Section padding on phones: <c>same</c> as desktop, <c>reduced</c> (70 %) or <c>compact</c> (55 %).</summary>
     public string? Mobile { get; init; }
 
-    /// <summary>Space at the page edges: <c>tight</c>, <c>standard</c> or <c>roomy</c>.</summary>
+    /// <summary>Space at the page edges: <c>none</c>, <c>tight</c>, <c>standard</c> or <c>roomy</c>.</summary>
     public string? Gutter { get; init; }
 
-    /// <summary>Inner padding of cards: <c>compact</c>, <c>comfortable</c> or <c>spacious</c>.</summary>
+    /// <summary>Inner padding of cards: <c>none</c>, <c>compact</c>, <c>comfortable</c> or <c>spacious</c>.</summary>
     public string? CardPadding { get; init; }
 
-    /// <summary>Gap between cards and columns: <c>tight</c>, <c>standard</c> or <c>loose</c>.</summary>
+    /// <summary>Gap between cards and columns: <c>none</c>, <c>tight</c>, <c>standard</c> or <c>loose</c>.</summary>
     public string? Gap { get; init; }
 
-    /// <summary>Space between stacked blocks: <c>tight</c>, <c>normal</c> or <c>relaxed</c>.</summary>
+    /// <summary>Space between stacked blocks: <c>none</c>, <c>tight</c>, <c>normal</c> or <c>relaxed</c>.</summary>
     public string? Rhythm { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool IsEmpty => Unit is null && Section is null && Mobile is null && Gutter is null && CardPadding is null && Gap is null && Rhythm is null;
+    public bool IsEmpty => BaseStep is null && Unit is null && Section is null && Mobile is null && Gutter is null && CardPadding is null && Gap is null && Rhythm is null;
 
     public RecipeSpacing Normalize() => new()
     {
+        BaseStep = BaseStep is { } step ? Math.Clamp(step, MinBaseStep, MaxBaseStep) : null,
         Unit = ThemeRecipe.Optional(Unit, "compact", "standard", "roomy"),
-        Section = ThemeRecipe.Optional(Section, "compact", "comfortable", "spacious", "extra"),
+        Section = ThemeRecipe.Optional(Section, "none", "compact", "comfortable", "spacious", "extra"),
         Mobile = ThemeRecipe.Optional(Mobile, "same", "reduced", "compact"),
-        Gutter = ThemeRecipe.Optional(Gutter, "tight", "standard", "roomy"),
-        CardPadding = ThemeRecipe.Optional(CardPadding, "compact", "comfortable", "spacious"),
-        Gap = ThemeRecipe.Optional(Gap, "tight", "standard", "loose"),
-        Rhythm = ThemeRecipe.Optional(Rhythm, "tight", "normal", "relaxed"),
+        Gutter = ThemeRecipe.Optional(Gutter, "none", "tight", "standard", "roomy"),
+        CardPadding = ThemeRecipe.Optional(CardPadding, "none", "compact", "comfortable", "spacious"),
+        Gap = ThemeRecipe.Optional(Gap, "none", "tight", "standard", "loose"),
+        Rhythm = ThemeRecipe.Optional(Rhythm, "none", "tight", "normal", "relaxed"),
     };
+
+    /// <summary>The canonical step the scale has always used, in pixels.</summary>
+    public const int CanonicalBaseStep = 4;
+
+    /// <summary>The smallest step a theme may set, in pixels.</summary>
+    public const int MinBaseStep = 2;
+
+    /// <summary>The largest step a theme may set, in pixels.</summary>
+    public const int MaxBaseStep = 8;
 }
 
 /// <summary>Motion choices (schema 2). Visitors who prefer reduced motion always get none. Null values inherit.</summary>

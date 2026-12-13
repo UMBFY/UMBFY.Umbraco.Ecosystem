@@ -262,6 +262,63 @@ Five settings were added to the Fonts tab, each a theme-controlled semantic toke
 CSS fallback: bold text weight (`strong.weight`), list indent (`list.indent`), list item spacing
 (`list.item-space`), table header weight (`table.head-weight`) and link underline (`link.decoration`).
 
+## The spacing scale (V1, issue #433)
+
+Every space on a site is a multiple of one step, so the whole system scales from a single value.
+
+- **The step is editable**: *Spacing step (px)* on the **Spaces** tab (`spacingBase` → `Spacing.BaseStep`), 2 to
+  8, default 4 (`0.25rem`). `ThemeRecipeBuilder.Spacing(density, unit, baseStep)` builds the `--umbfy-space-*`
+  scale from it, so a theme that leaves it unset compiles to exactly the canonical scale it always did.
+- **Density and tightness still apply on top**: *Layout density* scales the large steps (sections), *Spacing
+  scale* the small ones (inside components). The step is the base both multiply.
+- **Role defaults come off the same scale.** Section padding, container gutters, card padding, grid gap and
+  vertical rhythm each pick a step (`SemanticValues`), so changing the step moves every role together while a
+  role setting still says what that role does differently.
+- **An explicit none is a value, not an absence** (acceptance criterion of #433). Section padding, container
+  gutters, card padding, grid gap and vertical rhythm each offer `none`, which compiles to `0`. Leaving the
+  property empty is *inherit*: the role contributes no token at all and the stylesheet's own default stands. The
+  two are distinguishable in the projection as well — clearing the step returns it to inheriting the canonical 4,
+  and an unreadable value changes nothing (ADR-0020 value semantics).
+- **Responsive defaults** stay where they were: *Section padding on mobile* scales section padding on phones
+  (`--umbfy-section-mobile-factor`) and gutters resolve per breakpoint. Local overrides remain token-based —
+  a block sets `--umbfy-block-pad`, a section style the `--umbfy-section-space` it falls back to.
+
+## Compilation guarantees (V1, issue #433)
+
+Three properties the theme engine has to keep, each held by `ThemeCompilationGatesTests`:
+
+- **Determinism.** The same recipe compiles to the same stylesheet, byte for byte — including when the native
+  values arrive in a different order, and whatever culture the server runs under (checked in `tr-TR`, `de-DE` and
+  `ar-SA`, so a comma decimal separator or a dotless *i* in a class name can never ship).
+- **Preview parity.** A preview and a published page are the same stylesheet: both go through
+  `ThemeRecipeBuilder.Build` and the same compiler, and the theme's display name never reaches the CSS, so the
+  only thing that differs between them is which theme a request resolves.
+- **Migration.** A recipe stored by any shipped schema version (1, 2 or 3) parses, backfills the native
+  properties, reads back identical and compiles to the same stylesheet — tested from stored JSON as each version
+  actually wrote it, not from an object built with today's model, so a renamed or moved property is caught. The
+  backfill is idempotent.
+
+## Effects and motion (V1, issue #433, P0)
+
+The Effects tab's surfaces, shadows and motion settings are unchanged; what #433 adds is proof that the P0
+criteria hold, and one source of truth for parallax depth.
+
+- **Depth is declared in the stylesheet.** `.umbfy-cd--parallax-{subtle|medium|strong}` set
+  `--umbfy-parallax-strength` (8 / 16 / 28) and `umbfy-motion.js` reads that variable once per element when it
+  collects the targets — never inside the scroll tick. The runtime no longer carries its own copy of the three
+  numbers, and a theme can override the strength in CSS.
+- **Reduced motion**: the runtime returns before it adds `html.umbfy-motion-on` or writes `--umbfy-parallax`, and
+  the stylesheet neutralises transforms and transitions for entrances, hovers and parallax as well.
+- **No JavaScript**: every "before" state (`opacity: 0`) lives under `html.umbfy-motion-on`, which only the
+  runtime sets, so a page without JavaScript shows everything.
+- **Keyboard parity**: every `umbfy-cd--hover-*` rule reacts to `:focus-within` as well as `:hover`, and the
+  runtime reveals an entrance on `focusin`, so tabbing into a component never lands on invisible content.
+- **No layout shift**: the motion layer only transitions `opacity` and `transform`; parallax moves media with
+  `translate3d` and a background with `background-position`.
+
+These are locked by `EffectsMotionP0Tests` and were checked in a real browser (Chromium, with and without
+reduced motion, and with JavaScript disabled).
+
 ## Section styles (V1, issue #433)
 
 A **section style** is the band a component sits in: background, vertical padding, frame and alignment. The theme

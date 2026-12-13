@@ -92,6 +92,9 @@ if ($needsMaterialize -or -not $SkipRestoreBuild) {
 
         # Shared and Hub are required published dependencies of every extension. Pack them into the local feed.
         Add-UmbfyDependenciesToFeed -FeedDir $feedDir
+
+        # ... and make sure the feed is what restore actually reads.
+        Clear-UmbfyGlobalPackageCache -FeedDir $feedDir
     }
 
     $nugetConfig = @"

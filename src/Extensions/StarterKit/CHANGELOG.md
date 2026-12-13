@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+**A clean-host run now tests the package you just packed.** V1 issue #266. NuGet prefers a package it has already
+extracted into the global packages folder over one in a local feed, so re-packing the same version number and
+re-running the clean-host validation silently tested the previous binaries — a PASS that proved nothing about the
+change in hand. `Run-StarterKitCleanHost.ps1` now drops exactly the ids and versions it feeds from that folder,
+and nothing else, so Umbraco and every other package stay cached and restores stay fast. See
+`docs/packages/StarterKit/CLEAN-VALIDATION.md`.
+
+**The theme engine's compilation guarantees are tested.** V1 issue #433. Three properties now have tests behind
+them: the same recipe compiles to the same stylesheet byte for byte, whatever order the native values arrive in
+and whatever culture the server runs under (`tr-TR`, `de-DE`, `ar-SA`); a preview and a published page are the
+same stylesheet, and a theme's display name never reaches the CSS; and a recipe stored by any shipped schema
+version — from stored JSON as that version wrote it, not an object built with today's model — parses, backfills
+the native properties, reads back identical, compiles the same and backfills idempotently.
+
+**Parallax depth has one source of truth.** V1 issue #433. `umbfy-motion.js` read the three depth numbers from
+its own copy while the stylesheet declared them in `--umbfy-parallax-strength`, where nothing read them. The
+runtime now reads that variable once per element as it collects the targets — never inside the scroll tick — so
+the stylesheet is the one place the numbers live and a theme can override them. The P0 motion criteria are now
+locked by tests: every hover effect answers keyboard focus as well as the pointer, every hover family is
+neutralised under reduced motion, parallax stops for reduced motion and without the runtime, nothing is hidden
+without JavaScript, and the motion layer only animates opacity and transform.
+
+**One editable spacing scale, and none means none.** V1 issue #433. The theme sets the size of one spacing step
+— *Spacing step (px)* on the Spaces tab, 2 to 8, default 4 — and the whole `--umbfy-space-*` scale is built from
+it, so every role moves together; layout density and overall tightness still scale the large and small steps on
+top of it. A theme that leaves the step unset compiles to exactly the canonical scale it always did. Section
+padding, container gutters, card padding, grid gap and vertical rhythm each gained an explicit **none**, which
+compiles to `0` and is distinct from leaving the setting empty: empty inherits, so the role emits no token at all
+and the stylesheet's default stands. Clearing the step returns it to inheriting the canonical 4 and an unreadable
+value changes nothing, as for every other native value.
+
 **Button styles are edited on the theme's Buttons tab.** V1 issue #433, ADR-0020. A native Block List of Button
 Style elements: Name, Kind, Colours, Corners, Padding, Label case and Label weight, with an empty field
 inheriting the Base Button. A style's id is the Block List entry's own key (`umbfy-btn-{key:N}`), so renaming or
