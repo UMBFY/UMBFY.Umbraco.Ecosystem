@@ -61,7 +61,7 @@ public static class ThemeRecipeBuilder
         ThemeFont body = r.Fonts.Body.Resolve();
 
         BorderRadiusScale radii = Radii(r.Shape.Corners);
-        SpacingScale spacing = Spacing(r.Layout.Density, r.Spacing?.Unit);
+        SpacingScale spacing = Spacing(r.Layout.Density, r.Spacing?.Unit, r.Spacing?.BaseStep);
         ShadowScale shadows = Shadows(r.Shape.Shadows, palette.Text);
         ContainerSettings containers = Containers(r.Layout.Width, r.Spacing?.Gutter);
         Dictionary<string, string> extensions = new(StringComparer.Ordinal)
@@ -399,15 +399,19 @@ public static class ThemeRecipeBuilder
     /// Density scales the large steps (8 and up: sections); the spacing unit scales the small ones
     /// (inside components). Both at their defaults give the canonical scale.
     /// </summary>
-    internal static SpacingScale Spacing(string density, string? unit = null)
+    internal static SpacingScale Spacing(string density, string? unit = null, int? baseStep = null)
     {
         double f = density switch { "compact" => 0.8, "airy" => 1.25, _ => 1 };
         double u = unit switch { "compact" => 0.875, "roomy" => 1.125, _ => 1 };
+        // The theme's own step, in rem: the one value the whole scale is built from (0.25rem = 4px by default).
+        int px = Math.Clamp(baseStep ?? RecipeSpacing.CanonicalBaseStep, RecipeSpacing.MinBaseStep, RecipeSpacing.MaxBaseStep);
+        double b = px / 16d;
+        bool canonical = px == RecipeSpacing.CanonicalBaseStep;
         string S(int step) => step switch
         {
             0 => "0",
-            < 8 => u == 1 ? SpacingScale.CanonicalRemMap[step] : Num(step * 0.25 * u) + "rem",
-            _ => Num(step * 0.25 * f) + "rem",
+            < 8 => canonical && u == 1 ? SpacingScale.CanonicalRemMap[step] : Num(step * b * u) + "rem",
+            _ => canonical && f == 1 ? SpacingScale.CanonicalRemMap[step] : Num(step * b * f) + "rem",
         };
         return new SpacingScale(S(1), S(2), S(3), S(4), S(6), S(8), S(0), S(10), S(12), S(16), S(20), S(24), S(32));
     }
@@ -415,6 +419,8 @@ public static class ThemeRecipeBuilder
     /// <summary>Page gutters by breakpoint: (phones, desktop, wide desktop).</summary>
     private static (string Base, string Desktop, string Wide) Gutters(string? gutter) => gutter switch
     {
+        // An explicit none is a value: the content runs to the edge of the screen.
+        "none" => ("0", "0", "0"),
         "tight" => ("0.75rem", "1rem", "1.25rem"),
         "roomy" => ("1.5rem", "2.5rem", "3.5rem"),
         _ => ("1rem", "1.5rem", "2rem"),
@@ -578,7 +584,7 @@ public static class ThemeRecipeBuilder
         {
             if (sp.Section is { } section)
             {
-                Add(SemanticTokens.SectionSpace, space.ResolveStep(section switch { "compact" => 12, "spacious" => 20, "extra" => 24, _ => 16 }));
+                Add(SemanticTokens.SectionSpace, space.ResolveStep(section switch { "none" => 0, "compact" => 12, "spacious" => 20, "extra" => 24, _ => 16 }));
             }
 
             if (sp.Mobile is { } mobile)
@@ -588,21 +594,21 @@ public static class ThemeRecipeBuilder
 
             if (sp.CardPadding is { } padding)
             {
-                (int normal, int large) = padding switch { "compact" => (4, 6), "spacious" => (8, 10), _ => (6, 8) };
+                (int normal, int large) = padding switch { "none" => (0, 0), "compact" => (4, 6), "spacious" => (8, 10), _ => (6, 8) };
                 Add(SemanticTokens.CardPadding, space.ResolveStep(normal));
                 Add(SemanticTokens.CardPaddingLarge, space.ResolveStep(large));
             }
 
             if (sp.Gap is { } gap)
             {
-                (int cardGap, int columns) = gap switch { "tight" => (4, 6), "loose" => (8, 12), _ => (6, 8) };
+                (int cardGap, int columns) = gap switch { "none" => (0, 0), "tight" => (4, 6), "loose" => (8, 12), _ => (6, 8) };
                 Add(SemanticTokens.CardGap, space.ResolveStep(cardGap));
                 Add(SemanticTokens.ColumnsGap, space.ResolveStep(columns));
             }
 
             if (sp.Rhythm is { } rhythm)
             {
-                Add(SemanticTokens.StackGap, space.ResolveStep(rhythm switch { "tight" => 6, "relaxed" => 12, _ => 8 }));
+                Add(SemanticTokens.StackGap, space.ResolveStep(rhythm switch { "none" => 0, "tight" => 6, "relaxed" => 12, _ => 8 }));
             }
         }
 

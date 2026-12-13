@@ -249,6 +249,10 @@ public static class NativeThemeProperties
             FontsTab, "tags", 210, "Type.LinkUnderline", "link-underline"),
 
         // --- Spaces ---
+        NativeThemeProperty.Integer(
+            "spacingBase", "Spacing step (px)",
+            "The size of one step of the spacing scale, 2 to 8. Every space on the site is a multiple of it.",
+            SpacesTab, "scale", 0, "Spacing.BaseStep"),
         NativeThemeProperty.Choice(
             "spacingUnit", "Spacing scale", "Overall tightness of the whole site.",
             SpacesTab, "scale", 0, "Spacing.Unit", "spacing-unit"),

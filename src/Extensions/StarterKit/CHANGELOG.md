@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**One editable spacing scale, and none means none.** V1 issue #433. The theme sets the size of one spacing step
+— *Spacing step (px)* on the Spaces tab, 2 to 8, default 4 — and the whole `--umbfy-space-*` scale is built from
+it, so every role moves together; layout density and overall tightness still scale the large and small steps on
+top of it. A theme that leaves the step unset compiles to exactly the canonical scale it always did. Section
+padding, container gutters, card padding, grid gap and vertical rhythm each gained an explicit **none**, which
+compiles to `0` and is distinct from leaving the setting empty: empty inherits, so the role emits no token at all
+and the stylesheet's default stands. Clearing the step returns it to inheriting the canonical 4 and an unreadable
+value changes nothing, as for every other native value.
+
 **Button styles are edited on the theme's Buttons tab.** V1 issue #433, ADR-0020. A native Block List of Button
 Style elements: Name, Kind, Colours, Corners, Padding, Label case and Label weight, with an empty field
 inheriting the Base Button. A style's id is the Block List entry's own key (`umbfy-btn-{key:N}`), so renaming or
