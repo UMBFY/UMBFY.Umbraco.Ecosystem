@@ -131,34 +131,64 @@ else {
 }
 
 # Isolate env mutations to this process launch via a wrapper script so the parent shell is untouched.
-$launcher = Join-Path $hostScratch 'run-host.sh'
-$launcherBody = @"
-#!/usr/bin/env bash
-set -euo pipefail
-export ASPNETCORE_ENVIRONMENT=Development
-export ASPNETCORE_URLS='$Urls'
-export DOTNET_LAUNCH_PROFILE=
-export ConnectionStrings__umbracoDbDSN='Data Source=$dbFile;Cache=Shared;Foreign Keys=True;Pooling=True'
-export ConnectionStrings__umbracoDbDSN_ProviderName='Microsoft.Data.Sqlite'
-export Umbraco__CMS__Unattended__InstallUnattended=true
-export Umbraco__CMS__Unattended__UpgradeUnattended=true
-export Umbraco__CMS__Global__InstallMissingDatabase=true
-export Umbraco__CMS__Unattended__UnattendedUserName='$adminName'
-export Umbraco__CMS__Unattended__UnattendedUserEmail='$adminUser'
-export Umbraco__CMS__Unattended__UnattendedUserPassword='$adminPassword'
-export Umbraco__CMS__Unattended__UnattendedTelemetryLevel=Minimal
-export Umbraco__CMS__WebRouting__UmbracoApplicationUrl='$($Urls.TrimEnd('/'))/'
-export UMBFY__StarterKit__ActiveThemeId='umbfy.theme.neutral'
-cd '$hostScratch'
-exec dotnet run --project CleanHost.csproj -c Release --no-build --no-launch-profile
-"@
-Set-Content -Path $launcher -Value $launcherBody -Encoding UTF8
-& chmod +x $launcher
+# The runner is Windows for the self-hosted CMS validation job and Linux/macOS locally, so the launcher is
+# written in the shell of whichever host we are on; the environment and the command are the same either way.
+$hostEnv = [ordered]@{
+    ASPNETCORE_ENVIRONMENT                           = 'Development'
+    ASPNETCORE_URLS                                  = $Urls
+    DOTNET_LAUNCH_PROFILE                            = ''
+    ConnectionStrings__umbracoDbDSN                  = "Data Source=$dbFile;Cache=Shared;Foreign Keys=True;Pooling=True"
+    ConnectionStrings__umbracoDbDSN_ProviderName     = 'Microsoft.Data.Sqlite'
+    Umbraco__CMS__Unattended__InstallUnattended      = 'true'
+    Umbraco__CMS__Unattended__UpgradeUnattended      = 'true'
+    Umbraco__CMS__Global__InstallMissingDatabase     = 'true'
+    Umbraco__CMS__Unattended__UnattendedUserName     = $adminName
+    Umbraco__CMS__Unattended__UnattendedUserEmail    = $adminUser
+    Umbraco__CMS__Unattended__UnattendedUserPassword = $adminPassword
+    Umbraco__CMS__Unattended__UnattendedTelemetryLevel = 'Minimal'
+    Umbraco__CMS__WebRouting__UmbracoApplicationUrl  = "$($Urls.TrimEnd('/'))/"
+    UMBFY__StarterKit__ActiveThemeId                 = 'umbfy.theme.neutral'
+}
+
+$dotnetArgs = 'run --project CleanHost.csproj -c Release --no-build --no-launch-profile'
+
+if ($IsWindows) {
+    $launcher = Join-Path $hostScratch 'run-host.cmd'
+    $lines = @('@echo off', 'setlocal')
+    foreach ($pair in $hostEnv.GetEnumerator()) {
+        # Inside a quoted set, a batch file reads %% as one literal % and leaves ! alone (no delayed expansion).
+        $lines += 'set "{0}={1}"' -f $pair.Key, ($pair.Value -replace '%', '%%')
+    }
+
+    $lines += 'cd /d "{0}"' -f $hostScratch
+    $lines += "dotnet $dotnetArgs"
+    Set-Content -Path $launcher -Value $lines -Encoding ASCII
+
+    $shell = $env:ComSpec
+    if ([string]::IsNullOrWhiteSpace($shell)) { $shell = 'cmd.exe' }
+
+    $shellArgs = @('/c', $launcher)
+}
+else {
+    $launcher = Join-Path $hostScratch 'run-host.sh'
+    $lines = @('#!/usr/bin/env bash', 'set -euo pipefail')
+    foreach ($pair in $hostEnv.GetEnumerator()) {
+        $lines += "export {0}='{1}'" -f $pair.Key, ($pair.Value -replace "'", "'\''")
+    }
+
+    $lines += "cd '{0}'" -f $hostScratch
+    $lines += "exec dotnet $dotnetArgs"
+    Set-Content -Path $launcher -Value $lines -Encoding UTF8
+    & chmod +x $launcher
+
+    $shell = '/bin/bash'
+    $shellArgs = @($launcher)
+}
 
 if (Test-Path $logFile) { Remove-Item -LiteralPath $logFile -Force }
 if (Test-Path $errLogFile) { Remove-Item -LiteralPath $errLogFile -Force }
 
-$proc = Start-Process -FilePath '/bin/bash' -ArgumentList @($launcher) `
+$proc = Start-Process -FilePath $shell -ArgumentList $shellArgs `
     -WorkingDirectory $hostScratch `
     -PassThru `
     -RedirectStandardOutput $logFile `
