@@ -33,6 +33,9 @@ public static class PropertyEditorCatalog
     public const string ResponsiveEditor = "Umbfy.StarterKit.PropertyEditorUi.ResponsiveEditor";
     public const string SectionAppearance = "Umbfy.StarterKit.PropertyEditorUi.SectionAppearance";
     public const string ButtonStylePicker = "Umbfy.StarterKit.PropertyEditorUi.ButtonStylePicker";
+
+    /// <summary>0.104: picks one of the page theme's section styles for a block (ADR-0022 level 3).</summary>
+    public const string SectionStylePicker = "Umbfy.StarterKit.PropertyEditorUi.SectionStylePicker";
     public const string ThemeDesigner = "Umbfy.StarterKit.PropertyEditorUi.ThemeDesigner";
 
     /// <summary>
@@ -84,6 +87,7 @@ public static class PropertyEditorCatalog
         new(ResponsiveEditor, "Responsive Settings", GroupResponsive, "icon-phone", "responsive", "Override values per breakpoint."),
         new(SectionAppearance, "Section Appearance", GroupAdvanced, "icon-browser-window", "sectionAppearance", "Composite section appearance settings."),
         new(ButtonStylePicker, "Button Style Picker", GroupButtons, "icon-button", "buttonStyle", "Choose button appearance presets."),
+        new(SectionStylePicker, "Section Style Picker", GroupLayout, "icon-layout", "sectionStyle", "Choose one of the theme's section styles for this block."),
         new(TrackingSettings, "Tracking Settings", GroupTracking, "icon-chart", "tracking", "Configure interaction tracking metadata."),
         new(PageLayoutPicker, "Page Layout Picker", GroupLayout, "icon-layout", "pageLayout", "Page width preset (default, narrow, wide, full, landing)."),
         new(AnalyticsProviderPicker, "Analytics Provider Picker", GroupTracking, "icon-chart", "analyticsProvider", "Choose the website's analytics provider."),

@@ -5,7 +5,7 @@ using UMBFY.Umbraco.StarterKit.ThemeEngine;
 namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Themes;
 
 /// <summary>An unsaved design shown in the Theme Designer's live preview.</summary>
-public sealed record ThemePreview(EffectiveTheme Theme, string Css, string? FontsHref);
+public sealed record ThemePreview(EffectiveTheme Theme, string Css, string? FontsHref, ThemeEngine.Designer.RecipeSections? Sections = null);
 
 /// <summary>
 /// Short-lived, unguessable preview tokens for the Theme Designer. A site page requested with

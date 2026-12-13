@@ -115,6 +115,13 @@ export interface ButtonStyleValue {
   fullWidthMobile?: boolean;
 }
 
+/** Section style chosen for one block: the id of a style in the page theme's Sections registry. */
+export interface SectionStyleValue {
+  schemaVersion: typeof SCHEMA_VERSION | string;
+  mode: StyleValueMode;
+  styleId?: string;
+}
+
 export interface ThemeSelectorValue {
   schemaVersion: typeof SCHEMA_VERSION | string;
   mode: StyleValueMode;
@@ -141,5 +148,6 @@ export type StarterKitPropertyValue =
   | ResponsiveStyleValue
   | SectionAppearanceStyleValue
   | ButtonStyleValue
+  | SectionStyleValue
   | ThemeSelectorValue
   | TrackingSettingsValue;

@@ -289,6 +289,53 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   `--umbfy-section-space`, the variable a block's own `umbfy-pad-*` choice overrides — so the block still wins.
   Alignment is written behind `:where()` so a block's `umbfy-text-*` class wins. Colours are not emitted at all.
 
-Still to come in a follow-up: the Sections tab collection that creates and edits styles (ADR-0020: a native
-collection, projected into the recipe — until it lands the projection carries the registry forward unchanged),
-the block setting that picks a style, and the renderer that puts the classes on the section.
+### Editing them (the Sections tab)
+
+Section styles are edited on the theme's own **Sections** tab, as a native Umbraco Block List of *Section Style*
+elements (`umbfyThemeSectionStyle`) — ADR-0020: native properties persist, the recipe compiles, `design` is the
+derived snapshot. Each entry has Name, Colours, Padding, Frame, Corners, Shadow and Text alignment; leaving a
+field empty inherits the Base Content Section.
+
+- **A style's id is the Block List entry's own key**, `umbfy-s{key:N}`. A key is unique, never reused, and
+  unaffected by renaming or reordering, so a page referencing a style keeps its look — and nothing has to write
+  an id back into the editor's content. The sequential form (`umbfy-s1`) stays valid for a registry stored
+  before the collection existed.
+- **The projection reads the collection; nothing backfills it.** `ThemeRecipeProjection` parses the block value
+  into the registry on save. `Flatten`, which exists for the one-time backfill of native properties from an
+  existing `design`, deliberately omits collections: a collection cannot be written from a scalar, and there is
+  nothing to backfill one from. A pre-0.69 `sections` payload therefore stays in the snapshot until the theme is
+  next saved, at which point the collection becomes the owner.
+- **An empty collection is a value**: remove every entry and the registry goes away. An unset or unreadable
+  property keeps the stored registry, like every other native value.
+- **Tab order is reconciled on upgrade.** The installer adds a property group after the groups already there, so
+  a tab introduced later would otherwise sit at the end of an upgraded site's Theme. The install step writes the
+  declared sort order onto the package's own tabs, which puts Sections between Buttons and Effects; a tab a site
+  added itself keeps its position.
+- **Colours are the built-in schemes for now.** The field is a dropdown of the twelve built-in scheme ids; a
+  theme's own custom schemes cannot be picked yet. #434 replaces it with a visual scheme picker that lists the
+  theme's schemes.
+
+### Using them on a block (the Section style setting)
+
+Every block that carries the Block Chrome composition has a **Section style** setting at the top of its Design
+tab, above Background. It lists the styles of the page's theme, drawn as the band each one produces, and stores
+nothing but the style's id (`SectionStyleValue`): the look stays in the theme, so changing a style there changes
+every block using it.
+
+- **`UMBFY - Section Style`** (`a1000001-4444-4000-8000-000000000053`) is a new data type with its own editor UI,
+  `Umbfy.StarterKit.PropertyEditorUi.SectionStylePicker`. The 0.69 *Section Style Picker* (`…3e`) is retired and
+  stays retired; reusing its key would have it deleted again by the retirement step.
+- **The choices come from the design palette.** `design/palette` gained `sectionStyles`
+  (`SectionStyleCatalog.For(recipe)`), so the picker offers exactly the styles of the theme that will render the
+  page — the same source the button and text pickers use.
+- **The renderer resolves the id against the theme in use.** `IActiveSectionStyles` is a scoped service the site
+  context fills as soon as the page's theme is resolved (the designed theme, or a Theme Designer preview), and
+  `BlockAppearanceMapper` turns a stored id into `SectionStyleCatalog.ClassesFor`. An id the theme does not
+  define, an empty value, or the Base Content Section add no class at all: the block renders as the base band
+  rather than reference a class no stylesheet defines.
+- **A block's own settings still win (ADR-0022).** A Background on the block (level 5) keeps the style's padding,
+  frame and alignment but replaces its colour scheme, so one element never carries two `umbfy-scheme--*` classes.
+  A Spacing choice wins through the var chain: the block sets `--umbfy-block-pad`, the style sets the
+  `--umbfy-section-space` it falls back to.
+- **A dark band reads like a dark background.** A style whose scheme is one of the dark built-ins adds
+  `umbfy-on-dark` and the inverse text colour, exactly as picking that scheme as a Background does.

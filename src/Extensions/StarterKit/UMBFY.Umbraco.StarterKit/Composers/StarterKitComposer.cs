@@ -115,6 +115,7 @@ public sealed class StarterKitComposer : IComposer
         // Site Builder: published content -> components -> HTML (request-scoped; uses the published cache).
         builder.Services.AddSingleton<ISiteBuilderMarkupRenderer, SiteBuilderMarkupRenderer>();
         builder.Services.AddScoped<IUmbfyMediaResolver, UmbfyMediaResolver>();
+        builder.Services.AddScoped<SiteBuilder.Design.IActiveSectionStyles, SiteBuilder.Design.ActiveSectionStyles>();
         builder.Services.AddScoped<IBlockAppearanceMapper, BlockAppearanceMapper>();
         builder.Services.AddScoped<BlockMappingServices>();
         builder.Services.AddScoped<IUmbfyBlockMapper, TextSectionBlockMapper>();

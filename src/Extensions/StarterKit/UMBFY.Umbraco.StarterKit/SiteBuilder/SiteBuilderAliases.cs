@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v33";
+    public const string SchemaVersion = "starter-kit-site-builder-v35";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -190,6 +190,20 @@ public static class SiteBuilderAliases
 
     // Themes (SK-08.3): Theme nodes, the site's theme and per-page overrides
     public const string ThemeDesign = "design";
+
+    /// <summary>THEME-R05: the theme's Section Style collection (a Block List of section style elements).</summary>
+    public const string ThemeSectionStyles = "themeSectionStyles";
+
+    /// <summary>Element type of one section style, and the aliases of its fields.</summary>
+    public const string ThemeSectionStyle = "umbfyThemeSectionStyle";
+
+    public const string SectionStyleName = "styleName";
+    public const string SectionStyleScheme = "styleScheme";
+    public const string SectionStylePadding = "stylePadding";
+    public const string SectionStyleBorder = "styleBorder";
+    public const string SectionStyleRadius = "styleRadius";
+    public const string SectionStyleShadow = "styleShadow";
+    public const string SectionStyleAlign = "styleAlign";
     public const string SiteTheme = "siteTheme";
     public const string PageTheme = "pageTheme";
 
@@ -324,6 +338,9 @@ public static class SiteBuilderAliases
     /// editable copy of its design. The Theme Designer data type above stays installed for rollback.
     /// </summary>
     public static readonly Guid ThemeDesignSnapshotDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000049");
+
+    public static readonly Guid ThemeSectionStyleKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c0");
+    public static readonly Guid ThemeSectionStylesDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000048");
     public static readonly Guid NewsletterTargetDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000015");
     public static readonly Guid HeaderDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000018");
     public static readonly Guid MenuDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000019");

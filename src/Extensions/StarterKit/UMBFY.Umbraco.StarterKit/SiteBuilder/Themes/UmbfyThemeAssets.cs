@@ -19,13 +19,15 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder.Themes;
 /// <param name="StylesheetIntegrity">Subresource Integrity hash of the CSS file.</param>
 /// <param name="ScriptHref">The theme's Custom JavaScript file, or null (none, or AllowThemeScripts is off).</param>
 /// <param name="ScriptIntegrity">Subresource Integrity hash of the script file.</param>
+/// <param name="Sections">The theme's Section Style registry, so blocks can resolve a stored style id.</param>
 public sealed record UmbfyThemeAssetSet(
     EffectiveTheme Theme,
     string StylesheetHref,
     string? FontsHref,
     string? StylesheetIntegrity = null,
     string? ScriptHref = null,
-    string? ScriptIntegrity = null);
+    string? ScriptIntegrity = null,
+    RecipeSections? Sections = null);
 
 public interface IUmbfyThemeAssets
 {
@@ -132,7 +134,8 @@ public sealed partial class UmbfyThemeAssets : IUmbfyThemeAssets
             fontsHref,
             CssContentHasher.ToIntegrity(cssHash),
             scriptHref,
-            scriptIntegrity);
+            scriptIntegrity,
+            recipe.Sections);
         // After a failed font copy, try again soon rather than linking Google for the whole cache lifetime.
         _cache.Set(cacheKey, result, fontsCopyFailed ? FontRetryDelay : CacheLifetime);
         return result;

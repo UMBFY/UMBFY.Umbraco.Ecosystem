@@ -266,7 +266,7 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
         string css = _assets.CompilePreviewCss(recipe, themeId);
         // Self-hosted fonts are copied on first real use; the preview loads them from Google.
         string? fonts = build.GoogleFontsUrl ?? (build.SelfHostedGoogleFonts.Count > 0 ? ThemeRecipeBuilder.GoogleStylesheetUrl(recipe) : null);
-        ThemePreview preview = new(build.Effective, css, fonts);
+        ThemePreview preview = new(build.Effective, css, fonts, recipe.Sections);
         IReadOnlyDictionary<string, string> tokens = TokenReferenceResolver.Resolve(build.Effective.Tokens.ToFlatTokenMap(), out _);
 
         string token = request.Token is { } existing && _previews.Update(existing, preview) ? existing : _previews.Create(preview);

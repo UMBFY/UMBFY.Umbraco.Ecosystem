@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Xunit;
 
@@ -243,5 +244,35 @@ public sealed class NativeThemeValueSemanticsTests
 
             Assert.Equal(expected.ToJson(), actual.ToJson());
         }
+    }
+
+    /// <summary>
+    /// THEME-R05 meets ADR-0020: the Section Style collection follows the same three states as every scalar —
+    /// absent or unmigrated keeps the stored registry, an emptied collection on a migrated theme clears it.
+    /// </summary>
+    [Fact]
+    public void ClearingTheSectionStyleCollection_EmptiesTheRegistry_OnlyOnAMigratedTheme()
+    {
+        ThemeRecipe previous = new ThemeRecipe
+        {
+            Sections = new RecipeSections { Styles = [new RecipeSectionStyle { Id = "umbfy-s1", Name = "Old" }] },
+        }.Normalize();
+
+        // Nothing written natively: the collection is unmigrated, so the stored registry stands.
+        ThemeRecipe unmigrated = ThemeRecipeProjection.Project(
+            new Dictionary<string, string?> { [SiteBuilderAliases.ThemeSectionStyles] = string.Empty },
+            previous);
+        Assert.Equal("umbfy-s1", Assert.Single(unmigrated.Sections!.Styles!).Id);
+
+        // One native value makes the theme migrated: the emptied collection is now a choice.
+        ThemeRecipe cleared = ThemeRecipeProjection.Project(
+            new Dictionary<string, string?>
+            {
+                ["colorPrimary"] = "#123456",
+                [SiteBuilderAliases.ThemeSectionStyles] = string.Empty,
+            },
+            previous);
+        // Normalize folds an empty registry to null — that is how "no section styles" is stored.
+        Assert.True(cleared.Sections is null || cleared.Sections.IsEmpty);
     }
 }

@@ -4,7 +4,20 @@ using System.Text;
 namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 
 /// <summary>A section style as the pickers list it.</summary>
-public sealed record DesignSectionStyle(string Id, string Name, bool BuiltIn, string? Scheme, bool IsDefault = false);
+public sealed record DesignSectionStyle(
+    string Id,
+    string Name,
+    bool BuiltIn,
+    string? Scheme,
+    bool IsDefault = false,
+    string? Padding = null,
+    string? Radius = null,
+    string? Shadow = null,
+    string? Border = null,
+    string? Align = null,
+    string? GradientFrom = null,
+    string? GradientTo = null,
+    int? GradientAngle = null);
 
 /// <summary>
 /// A Section Style defined in a theme (THEME-R05). It is the band a component sits in: background, padding,
@@ -106,11 +119,9 @@ public sealed class RecipeSections
 
             RecipeSectionStyle fields = raw.NormalizeFields();
             string candidate = fields.Id;
-            bool isDefault = candidate == StyleRegistry.SectionDefaultId;
-            bool isSequential = StyleRegistry.ParseSequentialNumber(candidate, StyleRegistry.SectionPrefix) is not null;
-
-            // Section styles are new in THEME-R05: only the default and umbfy-sN ids exist, no legacy slugs.
-            if (!isDefault && !isSequential)
+            // The base, a key-derived id from the theme's native collection, or the sequential form. No legacy
+            // slugs: section styles are new in THEME-R05.
+            if (!StyleRegistry.IsSectionId(fields.Id))
             {
                 continue;
             }
@@ -188,7 +199,20 @@ public static class SectionStyleCatalog
     }
 
     private static DesignSectionStyle Describe(RecipeSectionStyle s) =>
-        new(s.Id, s.Name, BuiltIn: s.Id == DefaultId, s.Scheme, IsDefault: s.Id == DefaultId);
+        new(
+            s.Id,
+            s.Name,
+            BuiltIn: s.Id == DefaultId,
+            s.Scheme,
+            IsDefault: s.Id == DefaultId,
+            s.Padding,
+            s.Radius,
+            s.Shadow,
+            s.Border,
+            s.Align,
+            s.GradientFrom,
+            s.GradientTo,
+            s.GradientAngle);
 
     /// <summary>A theme's section style by id, or null when the id is unknown (the section then renders unstyled).</summary>
     internal static RecipeSectionStyle? Find(string? id, RecipeSections? sections)
@@ -223,10 +247,19 @@ public static class SectionStyleCatalog
     /// scheme classes rather than a second colour model (SK-08.12), so a style that names a scheme renders
     /// <c>umbfy-scheme umbfy-scheme--{scheme}</c> next to its own class.
     /// </summary>
-    public static IReadOnlyList<string> ClassesFor(RecipeSectionStyle style) =>
-        style.Scheme is { } scheme
+    public static IReadOnlyList<string> ClassesFor(RecipeSectionStyle style)
+    {
+        if (style.Scheme is not { } scheme)
+        {
+            return [ClassFor(style.Id)];
+        }
+
+        // A scheme the theme defines itself also carries the marker the component stylesheet reads for
+        // "this band is not one of the twelve built-ins" (eyebrow and stat colours, print rules).
+        return ColorSchemes.IsBuiltIn(scheme)
             ? [ClassFor(style.Id), "umbfy-scheme", "umbfy-scheme--" + scheme]
-            : [ClassFor(style.Id)];
+            : [ClassFor(style.Id), "umbfy-scheme", "umbfy-scheme--" + scheme, "umbfy-scheme--custom"];
+    }
 
     /// <summary>
     /// One style's rules, split by what each property competes with (ADR-0022, property-specific declaration):
