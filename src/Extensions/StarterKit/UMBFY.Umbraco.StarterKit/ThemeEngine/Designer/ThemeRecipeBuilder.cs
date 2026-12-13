@@ -777,6 +777,7 @@ public static class ThemeRecipeBuilder
 
         css.Append(ButtonStyleCatalog.Css(r.Buttons));
         css.Append(TextStyleCatalog.Css(r.Text));
+        css.Append(SectionStyleCatalog.Css(r.Sections));
         css.Append(ChromeAppearanceCss.Css(r.Header, r.Footer, themeId, schemes, r.Buttons));
 
         if (r.Overrides is { Count: > 0 } overrides)
