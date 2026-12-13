@@ -283,6 +283,21 @@ Every space on a site is a multiple of one step, so the whole system scales from
   (`--umbfy-section-mobile-factor`) and gutters resolve per breakpoint. Local overrides remain token-based —
   a block sets `--umbfy-block-pad`, a section style the `--umbfy-section-space` it falls back to.
 
+## Compilation guarantees (V1, issue #433)
+
+Three properties the theme engine has to keep, each held by `ThemeCompilationGatesTests`:
+
+- **Determinism.** The same recipe compiles to the same stylesheet, byte for byte — including when the native
+  values arrive in a different order, and whatever culture the server runs under (checked in `tr-TR`, `de-DE` and
+  `ar-SA`, so a comma decimal separator or a dotless *i* in a class name can never ship).
+- **Preview parity.** A preview and a published page are the same stylesheet: both go through
+  `ThemeRecipeBuilder.Build` and the same compiler, and the theme's display name never reaches the CSS, so the
+  only thing that differs between them is which theme a request resolves.
+- **Migration.** A recipe stored by any shipped schema version (1, 2 or 3) parses, backfills the native
+  properties, reads back identical and compiles to the same stylesheet — tested from stored JSON as each version
+  actually wrote it, not from an object built with today's model, so a renamed or moved property is caught. The
+  backfill is idempotent.
+
 ## Effects and motion (V1, issue #433, P0)
 
 The Effects tab's surfaces, shadows and motion settings are unchanged; what #433 adds is proof that the P0
