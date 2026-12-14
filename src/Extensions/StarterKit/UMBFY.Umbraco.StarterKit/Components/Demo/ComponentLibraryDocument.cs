@@ -412,6 +412,48 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
                 _marketing.RenderSchedule(new(new ScheduleContent($"Schedule · {variant.Name}", Sessions(), Description: "Event agenda."), variant.Id, theme, css)),
             var id when id == StarterKitConstants.CaseStudyComponentId =>
                 _marketing.RenderCaseStudy(new(new CaseStudyContent($"Case Studies · {variant.Name}", CaseStudies(), Description: "Selected work.", Columns: 3), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.MapComponentId =>
+                _marketing.RenderMap(new(new MapContent(
+                    $"Map \u00b7 {variant.Name}",
+                    Description: "Where to find us.",
+                    LocationName: "UMBFY Studio",
+                    Address: ["1 Example Street", "Sample City"],
+                    OpeningHours: ["Mon-Fri 9-17"]), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.EmbedComponentId =>
+                _marketing.RenderEmbed(new(new EmbedContent(
+                    $"Embed \u00b7 {variant.Name}",
+                    new EmbedSource("https://example.com/embedded", "example.com", null),
+                    "Sample embedded page",
+                    Description: "Loads only when a visitor asks for it."), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.HtmlEmbedComponentId =>
+                _marketing.RenderHtmlEmbed(new(new HtmlEmbedContent(
+                    $"HTML Embed \u00b7 {variant.Name}",
+                    "<p>Sample embedded markup.</p>",
+                    "Sample embedded markup",
+                    ["example.com"],
+                    Description: "Markup an editor pasted, sandboxed."), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.SiteMapComponentId =>
+                _marketing.RenderSiteMap(new(new SiteMapContent(
+                    $"Site Map \u00b7 {variant.Name}",
+                    [
+                        new SiteMapLink("Home", "/", "The front page", []),
+                        new SiteMapLink("Services", "/services/", "What we do",
+                        [
+                            new SiteMapLink("Design", "/services/design/", null, []),
+                            new SiteMapLink("Build", "/services/build/", null, []),
+                        ]),
+                        new SiteMapLink("Contact", "/contact/", "Get in touch", []),
+                    ],
+                    Description: "Every page a visitor can reach.",
+                    ShowDescriptions: true), variant.Id, theme, css)),
+            var id when id == StarterKitConstants.CodeComponentId =>
+                _marketing.RenderCode(new(new CodeContent(
+                    $"Code \u00b7 {variant.Name}",
+                    ["public sealed record Example(string Name);", string.Empty, "Example sample = new(\"UMBFY\");"],
+                    Language: "csharp",
+                    Description: "A snippet with its own styling.",
+                    FileName: "Example.cs",
+                    LineNumbers: true), variant.Id, theme, css)),
             _ when IsSiteScoped(component.Id) =>
                 $"<div class=\"umbfy-component\" data-umbfy-component=\"{WebUtility.HtmlEncode(ComponentKey(component))}\" data-umbfy-variant=\"{WebUtility.HtmlEncode(variant.Id)}\"><p class=\"lib-meta\">Site-scoped / layout component — configure on Navigation nodes or Block Grid. Variant <code>{WebUtility.HtmlEncode(variant.Id)}</code> ({WebUtility.HtmlEncode(variant.Name)}).</p></div>",
             _ => $"<p class=\"lib-meta\">No markup sample for {WebUtility.HtmlEncode(component.Id)} / {WebUtility.HtmlEncode(variant.Id)}.</p>",
@@ -581,6 +623,14 @@ body { margin: 0; font-family: var(--umbfy-font-body, system-ui, sans-serif); ba
         SocialLinksComponent.Instance,
         BreadcrumbsComponent.Instance,
         BrandingComponent.Instance,
+
+        // 0.104 (#436): previously missing, so the playground showed nothing for them and the render coverage
+        // tests skipped them.
+        MapComponent.Instance,
+        EmbedComponent.Instance,
+        HtmlEmbedComponent.Instance,
+        SiteMapComponent.Instance,
+        CodeBlockComponent.Instance,
     ];
 
     private static string ComponentKey(IComponentDescriptor component)
