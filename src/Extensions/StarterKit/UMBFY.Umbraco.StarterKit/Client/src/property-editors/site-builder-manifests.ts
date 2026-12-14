@@ -1,4 +1,4 @@
-import { PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_CHOICE, PE_COLUMNS_PICKER, PE_COMPONENT_DESIGNER, PE_DESIGN_SNAPSHOT, PE_THEME_PRESET_PICKER, PE_DROPDOWN_CHIP_PICKER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER, PE_VISUAL_CHOICE } from "../constants.js";
+import { PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_CHOICE, PE_COLUMNS_PICKER, PE_COMPONENT_DESIGNER, PE_DESIGN_SNAPSHOT, PE_THEME_PRESET_PICKER, PE_DROPDOWN_CHIP_PICKER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER, PE_VISUAL_CHOICE, PE_STYLE_ID_PICKER } from "../constants.js";
 
 /**
  * Site Builder editors. Unlike the styling editors (Umbraco.Plain.Json), these run on built-in
@@ -253,6 +253,29 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
             alias: "visual",
             label: "Pictures",
             description: "card-type, image-position, aspect-ratio, card-width or card-height. Empty: recognised from the options.",
+            propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox",
+          },
+        ],
+      },
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_STYLE_ID_PICKER,
+    name: "UMBFY Style Id Picker",
+    elementName: "umbfy-sk-style-id-picker",
+    element: () => import("./style-id-picker.element.js"),
+    meta: {
+      label: "Style Id Picker (theme styles)",
+      icon: "icon-palette",
+      group: "Pickers",
+      propertyEditorSchemaAlias: "Umbraco.Plain.String",
+      settings: {
+        properties: [
+          {
+            alias: "registry",
+            label: "Registry",
+            description: "buttons (default) or sections: which of the theme's style registries the field names.",
             propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox",
           },
         ],

@@ -135,3 +135,57 @@ describe("logo cloud choices (0.89)", () => {
     expect(visualOptions(size, ["small", "medium", "large"]).map((o) => o.value)).toEqual(["small", "large"]);
   });
 });
+
+describe("theme design language (V1 issue #434)", () => {
+  const sets = [
+    "section-space",
+    "section-gap",
+    "section-corners",
+    "section-shadow",
+    "border-width",
+    "eyebrow-position",
+    "eyebrow-rule",
+    "button-kind",
+    "button-corners",
+    "button-padding",
+    "button-mobile-width",
+  ];
+
+  it("has a picture set for every theme drop-down that is drawn", () => {
+    for (const id of sets) {
+      const set = visualChoiceSet(id, []);
+      expect(set, id).toBeDefined();
+      expect(set!.options.length, id).toBeGreaterThan(1);
+      for (const option of set!.options) {
+        expect(option.visual, `${id}/${option.value}`).toBeDefined();
+      }
+    }
+  });
+
+  /**
+   * A theme field empty means "follow the theme", never a value: none of these sets may fold a stored value into
+   * the Default tile, or an editor who picked None would see Default and the compiler would be told nothing.
+   */
+  it("keeps Default meaning empty, so no stored value is folded into it", () => {
+    for (const id of sets) {
+      const set = visualChoiceSet(id, [])!;
+      expect(set.defaultValues ?? [], id).toEqual([]);
+      expect(set.inherit.label, id).toBe("Default");
+    }
+  });
+
+  it("offers every value the data type allows, in the set's order", () => {
+    expect(visualOptions(visualChoiceSet("button-kind", []), ["solid", "outline", "ghost", "link"]).map((o) => o.value))
+      .toEqual(["solid", "outline", "ghost", "link"]);
+    expect(visualOptions(visualChoiceSet("section-space", []), ["none", "compact", "comfortable", "spacious", "extra"]).map((o) => o.value))
+      .toEqual(["none", "compact", "comfortable", "spacious", "extra"]);
+    expect(visualOptions(visualChoiceSet("eyebrow-rule", []), ["none", "above", "below"]).map((o) => o.label))
+      .toEqual(["None", "Above", "Below"]);
+  });
+
+  it("shows the stored value as selected rather than as Default", () => {
+    expect(selectedVisual(visualChoiceSet("section-space", []), "none")).toBe("none");
+    expect(selectedVisual(visualChoiceSet("button-mobile-width", []), "full")).toBe("full");
+    expect(selectedVisual(visualChoiceSet("button-kind", []), undefined)).toBeNull();
+  });
+});

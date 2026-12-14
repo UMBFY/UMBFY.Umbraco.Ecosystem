@@ -13,7 +13,17 @@ namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 /// <param name="Name">Data type name shown in the backoffice.</param>
 /// <param name="Key">Fixed data type key. Never changes once shipped.</param>
 /// <param name="Values">Allowed values, in the order editors see them.</param>
-public sealed record ThemeChoiceSet(string Id, string Name, Guid Key, IReadOnlyList<string> Values);
+/// <param name="Visual">
+/// V1 issue #434: the picture set the Visual Choice editor draws for this drop-down
+/// (<c>visual-choices.ts</c>). <c>null</c> renders the plain core drop-down, which is right where the values are
+/// words with nothing to draw (a colour scheme id, a style id, a font name).
+/// </param>
+public sealed record ThemeChoiceSet(
+    string Id,
+    string Name,
+    Guid Key,
+    IReadOnlyList<string> Values,
+    string? Visual = null);
 
 /// <summary>
 /// The allowed-value sets of the native theme dropdowns. Each one mirrors what
@@ -47,7 +57,7 @@ public static class ThemeChoiceSets
         new("density", "UMBFY - Layout Density", Key("11"), ["compact", "balanced", "airy"]),
         new("section-width", "UMBFY - Section Width", Key("12"), ["standard", "wide", "extra-wide", "full"]),
         new("align", "UMBFY - Heading Alignment", Key("13"), ["start", "center", "end"]),
-        new("button-corners", "UMBFY - Button Corners", Key("14"), ["square", "rounded", "pill"]),
+        new("button-corners", "UMBFY - Button Corners", Key("14"), ["square", "rounded", "pill"], "button-corners"),
         new("text-case", "UMBFY - Text Case", Key("15"), ["normal", "uppercase"]),
         new("corners", "UMBFY - Corner Radius", Key("16"), ["sharp", "subtle", "soft", "rounded", "extra", "pill"]),
         new(
@@ -57,7 +67,7 @@ public static class ThemeChoiceSets
             ["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"]),
         new("input-corners", "UMBFY - Field Corners", Key("18"), ["sharp", "subtle", "soft", "rounded", "pill"]),
         new("menu-corners", "UMBFY - Menu Corners", Key("19"), ["sharp", "subtle", "soft", "rounded", "extra"]),
-        new("border-width", "UMBFY - Border Width", Key("1a"), ["none", "thin", "medium", "thick"]),
+        new("border-width", "UMBFY - Border Width", Key("1a"), ["none", "thin", "medium", "thick"], "border-width"),
         new("shadow-strength", "UMBFY - Shadow Strength", Key("1b"), ["none", "subtle", "strong"]),
         new(
             "shadow-preset",
@@ -80,27 +90,55 @@ public static class ThemeChoiceSets
             "section-style-padding",
             "UMBFY - Section Style Padding",
             Key("26"),
-            ["none", "compact", "comfortable", "spacious", "extra"]),
-        new("section-style-corners", "UMBFY - Section Style Corners", Key("27"), ["square", "small", "rounded", "large"]),
-        new("section-style-shadow", "UMBFY - Section Style Shadow", Key("28"), ["none", "soft", "medium", "strong"]),
-        new("section-style-scheme", "UMBFY - Section Style Colours", Key("29"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)]),
-        new("section-style-gap", "UMBFY - Section Style Inner Spacing", Key("2d"), ["none", "tight", "normal", "relaxed"]),
-        new("section-style-eyebrow", "UMBFY - Section Style Eyebrow Position", Key("2e"), ["above", "below"]),
-        new("section-style-eyebrow-line", "UMBFY - Section Style Eyebrow Rule", Key("2f"), ["none", "above", "below"]),
-
-        // The band's own button style. The Base Button and the six built-in variants are a fixed list, so this
-        // is a dropdown; picking one of the theme's own named styles waits for the shared style picker (#434).
+            ["none", "compact", "comfortable", "spacious", "extra"],
+            "section-space"),
         new(
-            "section-style-buttons",
-            "UMBFY - Section Style Buttons",
-            Key("30"),
-            [StyleRegistry.ButtonDefaultId, .. ButtonStyleCatalog.BuiltIn.Select(b => b.Id)]),
+            "section-style-corners",
+            "UMBFY - Section Style Corners",
+            Key("27"),
+            ["square", "small", "rounded", "large"],
+            "section-corners"),
+        new(
+            "section-style-shadow",
+            "UMBFY - Section Style Shadow",
+            Key("28"),
+            ["none", "soft", "medium", "strong"],
+            "section-shadow"),
+        new("section-style-scheme", "UMBFY - Section Style Colours", Key("29"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)]),
+        new(
+            "section-style-gap",
+            "UMBFY - Section Style Inner Spacing",
+            Key("2d"),
+            ["none", "tight", "normal", "relaxed"],
+            "section-gap"),
+        new(
+            "section-style-eyebrow",
+            "UMBFY - Section Style Eyebrow Position",
+            Key("2e"),
+            ["above", "below"],
+            "eyebrow-position"),
+        new(
+            "section-style-eyebrow-line",
+            "UMBFY - Section Style Eyebrow Rule",
+            Key("2f"),
+            ["none", "above", "below"],
+            "eyebrow-rule"),
 
         // Button styles (THEME-R04). The base decides which parts of the scheme a button paints with; padding
         // and colours get their own sets so a button's wording does not read as a section's.
-        new("button-style-base", "UMBFY - Button Style Base", Key("2a"), ["solid", "outline", "ghost", "link"]),
+        new(
+            "button-style-base",
+            "UMBFY - Button Style Base",
+            Key("2a"),
+            ["solid", "outline", "ghost", "link"],
+            "button-kind"),
         new("button-style-scheme", "UMBFY - Button Style Colours", Key("2b"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)]),
-        new("button-style-size", "UMBFY - Button Style Padding", Key("2c"), ["compact", "normal", "roomy"]),
+        new(
+            "button-style-size",
+            "UMBFY - Button Style Padding",
+            Key("2c"),
+            ["compact", "normal", "roomy"],
+            "button-padding"),
         new("button-style-font", "UMBFY - Button Style Font", Key("31"), ["heading", "body"]),
         new(
             "button-style-tracking",
@@ -109,6 +147,12 @@ public static class ThemeChoiceSets
             ["tight", "normal", "wide", "wider"]),
         new("button-style-icon-size", "UMBFY - Button Style Icon Size", Key("33"), ["small", "normal", "large"]),
         new("button-style-icon-gap", "UMBFY - Button Style Icon Spacing", Key("34"), ["tight", "normal", "wide"]),
+        new(
+            "button-style-mobile-width",
+            "UMBFY - Button Style Mobile Width",
+            Key("35"),
+            ["auto", "full"],
+            "button-mobile-width"),
     ];
 
     /// <summary>
@@ -123,6 +167,24 @@ public static class ThemeChoiceSets
     public const string ColorEditorAlias = "Umbraco.ColorPicker.EyeDropper";
 
     public const string ColorEditorUiAlias = "Umb.PropertyEditorUi.EyeDropper";
+
+    /// <summary>
+    /// V1 issue #434: the data type behind a field that names one of the theme's own button styles. Its options
+    /// cannot be a fixed value list — a theme defines its own styles — so it stores a plain string id and the
+    /// shared Style Id Picker fills the options from the scoped design API.
+    /// </summary>
+    public static Guid ButtonStylePickerKey { get; } = Key("93");
+
+    public const string ButtonStylePickerName = "UMBFY - Theme Button Style";
+
+    /// <summary>Plain string storage, so the stored value is the style's id and nothing else.</summary>
+    public const string StylePickerEditorAlias = "Umbraco.Plain.String";
+
+    /// <summary>
+    /// The drop-down this picker replaced (schema v43-v45, never released). Kept so an install provisioned with
+    /// it can be repointed; nothing is deleted on upgrade (ADR-0011).
+    /// </summary>
+    public static Guid RetiredSectionButtonsDropdownKey { get; } = Key("30");
 
     public static ThemeChoiceSet ById(string id) =>
         All.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal))

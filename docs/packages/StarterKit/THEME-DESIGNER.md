@@ -362,6 +362,32 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   `.umbfy-btn__icon` rather than the button, because that is where the shipped stylesheet sets
   `--umbfy-icon-size`; icon spacing sets the button's own `gap`. All four inherit the Base Button when empty,
   and a style that sets none of them compiles exactly the CSS it compiled before.
+- **A style says what changes on a small screen (V1 issue #433).** Padding and text alignment on mobile compile
+  inside `@media (max-width:39.99rem)`, the width the site stylesheet already switches at. Mobile padding also
+  sets `--umbfy-section-mobile-factor:1` for that band, because an explicit mobile value is the value the
+  editor picked, not a fraction of it; mobile alignment sits behind `:where()` for the same reason the desktop
+  one does. Both inherit the Base Content Section when empty, and a style that sets neither compiles no media
+  query at all. A button style does the same with padding and width on mobile — **Full** makes the button span
+  its container — and a link button takes no mobile padding, the same exception its desktop padding makes.
+- **Focus follows the band (V1 issue #433).** `.umbfy-scheme` maps `--umbfy-focus-ring-color` and
+  `--umbfy-color-focus-ring` to the scheme's foreground. The ring sits outside the control
+  (`outline-offset: 2px`), so the colour it has to be told apart from is the band's, and the scheme's
+  foreground is already held to 4.5:1 against it. `ButtonStateContrastTests` measures the resting, hover,
+  inverted-hover and focus pairs across twenty backgrounds.
+- **The choices are pictures (V1 issue #434).** A `ThemeChoiceSet` may name a picture set in
+  `Client/src/shared/visual-choices.ts`; the installer then provisions that drop-down with the shared Visual
+  Choice editor (`Umbfy.StarterKit.PropertyEditorUi.VisualChoice`) and its `visual` setting, exactly as a
+  block's settings are provisioned. The stored value is unchanged — the same id in the same field, reconciled
+  on the next schema run — so this is a rendering choice, not a schema one. A theme field's **Default** tile
+  means empty, so none of these sets folds a stored value into it; a test holds both halves in step.
+- **A field that names a style is a picker, not a drop-down (V1 issue #434).** `NativeThemeValueKind.StyleId`
+  stores a plain id (`Umbraco.Plain.String`) and is drawn by `Umbfy.StarterKit.PropertyEditorUi.StyleIdPicker`,
+  whose options come from the scoped design API for the document being edited — a theme node resolves to itself,
+  so the tiles are this theme's own styles with a preview of each. Its `registry` setting chooses `buttons`
+  (default) or `sections`. A stored id the theme no longer defines is kept and reported: `optionGrid` renders it
+  as the current value and the picker says so, so save and reload never lose it. The drop-down this replaced is
+  retired, its key kept for the repoint, and the compiler still validates the id — a value it does not know is
+  dropped at compile time, not silently rendered.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to

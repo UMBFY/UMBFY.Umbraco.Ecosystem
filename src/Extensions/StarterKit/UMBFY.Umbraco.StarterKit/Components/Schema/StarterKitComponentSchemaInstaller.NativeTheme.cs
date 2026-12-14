@@ -53,20 +53,42 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // V1 issue #434: a field that names one of the theme's own button styles. A theme defines its own, so
+        // there is no fixed value list to provision: the id is stored as plain text and the shared Style Id
+        // Picker fills its options from the scoped design API, showing each style as it actually looks.
+        IDataType buttonStylePicker = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                ThemeChoiceSets.ButtonStylePickerKey,
+                ThemeChoiceSets.ButtonStylePickerName,
+                ThemeChoiceSets.StylePickerEditorAlias,
+                PropertyEditors.PropertyEditorCatalog.StyleIdPicker,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(StringComparer.Ordinal) { ["registry"] = "buttons" },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         Dictionary<string, IDataType> choices = new(StringComparer.Ordinal);
         foreach (ThemeChoiceSet set in ThemeChoiceSets.All)
         {
             // reconcile: the item list is package-owned, so an upgrade that adds a value updates the data type.
+            // V1 issue #434: a set with a picture set is drawn by the shared Visual Choice editor — the same
+            // tiles a block's settings use — and the rest keep the plain core drop-down, which is right where
+            // the values are words with nothing to draw (a colour scheme, a style id, a font).
             choices[set.Id] = await _siteDataTypes.EnsureDropdownAsync(
                     set.Key,
                     set.Name,
                     SchemaFolderCatalog.DtThemeAppearanceKey,
                     set.Values,
-                    StarterKitDataTypeCatalog.DropdownUiAlias,
+                    set.Visual is null
+                        ? StarterKitDataTypeCatalog.DropdownUiAlias
+                        : PropertyEditors.PropertyEditorCatalog.VisualChoice,
                     reconcile: true,
                     created,
                     skipped,
-                    cancellationToken)
+                    cancellationToken,
+                    visual: set.Visual)
                 .ConfigureAwait(false);
         }
 
@@ -75,7 +97,27 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
 
         IDataType sectionStyles = await EnsureSectionStyleCollectionAsync(
-                dts, choices, color, created, skipped, cancellationToken)
+                dts, choices, color, buttonStylePicker, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        // The drop-down the picker replaced (schema v43-v45, never released): an install provisioned with it
+        // keeps its stored ids and gets the picker instead.
+        Guid[] fromDropdown = [ThemeChoiceSets.RetiredSectionButtonsDropdownKey];
+        await RepointPropertyAsync(
+                SiteBuilderAliases.ThemeDocumentTypeKey,
+                SiteBuilderAliases.SectionBaseButtons,
+                buttonStylePicker,
+                fromDropdown,
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await RepointPropertyAsync(
+                SiteBuilderAliases.ThemeSectionStyleKey,
+                SiteBuilderAliases.SectionStyleButtons,
+                buttonStylePicker,
+                fromDropdown,
+                created,
+                cancellationToken)
             .ConfigureAwait(false);
 
         Dictionary<string, string> tabNames = NativeThemeProperties.Tabs
@@ -91,7 +133,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .Select(p => Prop(
                 p.Alias,
                 p.Label,
-                DataTypeFor(p, dts, color, choices, preset, sectionStyles, buttonStyles),
+                DataTypeFor(p, dts, color, choices, preset, sectionStyles, buttonStyles, buttonStylePicker),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -166,6 +208,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.ButtonStyleIconGap, "Icon spacing", choices["button-style-icon-gap"],
                         "style", "Style", 110, "Space between the icon and the label. Empty follows the theme."),
                     Prop(
+                        SiteBuilderAliases.ButtonStyleMobileSize, "Padding on mobile",
+                        choices["button-style-size"],
+                        "mobile", "Mobile", 0, "Empty keeps the padding the style already has."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleMobileWidth, "Width on mobile",
+                        choices["button-style-mobile-width"],
+                        "mobile", "Mobile", 10,
+                        "Full makes the button span the width of its container on a small screen."),
+                    Prop(
                         SiteBuilderAliases.ButtonStyleBackgroundColor, "Fill", color,
                         "ink", "Colours", 0,
                         "Empty derives the fill from the kind and colour scheme, as it always has."),
@@ -215,6 +266,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType color,
+        IDataType buttonStylePicker,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -277,10 +329,20 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         choices["section-style-eyebrow-line"], "style", "Style", 90,
                         "A short decorative rule above or below the eyebrow."),
                     Prop(
-                        SiteBuilderAliases.SectionStyleButtons, "Buttons", choices["section-style-buttons"],
+                        SiteBuilderAliases.SectionStyleButtons, "Buttons", buttonStylePicker,
                         "style", "Style", 100,
                         "The button style this band's own buttons use. A button that already carries a style of "
                         + "its own keeps it."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleMobilePadding, "Padding on mobile",
+                        choices["section-style-padding"],
+                        "mobile", "Mobile", 0,
+                        "Vertical space inside the band on a small screen. Empty follows the padding above and "
+                        + "the theme's own mobile reduction."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleMobileAlign, "Text alignment on mobile", choices["align"],
+                        "mobile", "Mobile", 10,
+                        "Alignment on a small screen. A block's own alignment still wins."),
                     Prop(
                         SiteBuilderAliases.SectionStyleHeadingColor, "Heading colour", color,
                         "ink", "Colours", 0,
@@ -379,9 +441,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType preset,
         IDataType sectionStyles,
-        IDataType buttonStyles) =>
+        IDataType buttonStyles,
+        IDataType buttonStylePicker) =>
         property.Kind switch
         {
+            NativeThemeValueKind.StyleId => buttonStylePicker,
             NativeThemeValueKind.Preset => preset,
             NativeThemeValueKind.Collection => property.Alias == SiteBuilderAliases.ThemeButtonStyles
                 ? buttonStyles

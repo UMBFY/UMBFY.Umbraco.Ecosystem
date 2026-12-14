@@ -74,6 +74,12 @@ public static class PropertyEditorCatalog
     /// <summary>0.76: grid columns (Umbraco.Integer) drawn as pictures.</summary>
     public const string ColumnsPicker = "Umbfy.StarterKit.PropertyEditorUi.ColumnsPicker";
 
+    /// <summary>
+    /// V1 issue #434: a field naming one of the theme's own styles, stored as its stable id and shown as the
+    /// style actually looks. The options come from the scoped design API, so they cannot be a fixed value list.
+    /// </summary>
+    public const string StyleIdPicker = "Umbfy.StarterKit.PropertyEditorUi.StyleIdPicker";
+
     public static IReadOnlyList<PropertyEditorDescriptor> All { get; } =
     [
         new(ThemeSelector, "Theme Selector", GroupTheme, "icon-palette", "themeSelector", "Select a permitted theme for this content item."),
@@ -108,5 +114,6 @@ public static class PropertyEditorCatalog
         new(NewsletterTarget, "Newsletter Target", GroupAdvanced, "icon-message", "newsletterTarget", "Choose the newsletter connection and list."),
         new(VisualChoice, "Visual Choice", GroupLayout, "icon-thumbnails-small", "dropdown", "A short list of choices drawn as pictures."),
         new(ColumnsPicker, "Columns Picker", GroupLayout, "icon-columns", "integer", "Items per row drawn as pictures."),
+        new(StyleIdPicker, "Style Id Picker", GroupTheme, "icon-palette", "styleId", "One of this theme's own styles, with a preview of each."),
     ];
 }

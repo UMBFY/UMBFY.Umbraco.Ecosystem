@@ -353,12 +353,196 @@ export const ICON_STYLES: VisualChoiceSet = firstIsDefault("icon-style", "Icon s
   { value: "square", label: "Square", help: "In a tinted square", visual: iconRows("square") },
 ]);
 
+// ------------------------------------------------------------------ theme design language (V1 issue #434)
+//
+// The Theme Designer's own drop-downs. These set the look of every band and every button on the site, so they
+// are picked by sight like a block's settings: the same Visual Choice editor, the same tiles, the same Default
+// tile meaning "follow the theme".
+
+/** A band with text inside it: `pad` of space above and below, `gap` between the lines. */
+const band = (pad: number, gap = 6, extra = "") =>
+  draw(svg`<rect class=${"cell" + (extra === "on" ? " cell--on" : "")} x="2" y=${pad} width="56" height=${H - pad * 2} rx="3" />
+    ${title(10, pad + 4, 28)}${line(10, pad + 4 + gap, 40)}`);
+
+export const SECTION_PADDINGS: VisualChoiceSet = {
+  id: "section-space",
+  label: "Padding",
+  inherit: { label: "Default", detail: "Follows the theme", visual: band(8) },
+  options: [
+    { value: "none", label: "None", help: "Edge to edge", visual: band(1) },
+    { value: "compact", label: "Compact", visual: band(5) },
+    { value: "comfortable", label: "Comfortable", visual: band(8) },
+    { value: "spacious", label: "Spacious", visual: band(12) },
+    { value: "extra", label: "Extra", visual: band(16) },
+  ],
+};
+
+export const SECTION_GAPS: VisualChoiceSet = {
+  id: "section-gap",
+  label: "Inner spacing",
+  inherit: { label: "Default", detail: "Follows the theme", visual: band(6, 8) },
+  options: [
+    { value: "none", label: "None", help: "No space between them", visual: band(6, 4) },
+    { value: "tight", label: "Tight", visual: band(6, 7) },
+    { value: "normal", label: "Normal", visual: band(6, 11) },
+    { value: "relaxed", label: "Relaxed", visual: band(6, 16) },
+  ],
+};
+
+/** A band whose corners are `r` round. */
+const corners = (r: number) => draw(svg`<rect class="cell cell--on" x="3" y="6" width="54" height="32" rx=${r} />`);
+
+export const SECTION_CORNERS: VisualChoiceSet = {
+  id: "section-corners",
+  label: "Corners",
+  inherit: { label: "Default", detail: "Follows the theme", visual: corners(5) },
+  options: [
+    { value: "square", label: "Square", visual: corners(0) },
+    { value: "small", label: "Small", visual: corners(3) },
+    { value: "rounded", label: "Rounded", visual: corners(7) },
+    { value: "large", label: "Large", visual: corners(13) },
+  ],
+};
+
+/** A band with a shadow of the given depth under it. */
+const shadow = (depth: number) =>
+  draw(svg`${depth > 0 ? svg`<rect class="shade-soft" x=${4 + depth / 2} y=${8 + depth} width="52" height="30" rx="4" />` : svg``}
+    <rect class="cell" x="4" y="8" width="52" height="30" rx="4" />`);
+
+export const SECTION_SHADOWS: VisualChoiceSet = {
+  id: "section-shadow",
+  label: "Shadow",
+  inherit: { label: "Default", detail: "Follows the theme", visual: shadow(2) },
+  options: [
+    { value: "none", label: "None", visual: shadow(0) },
+    { value: "soft", label: "Soft", visual: shadow(2) },
+    { value: "medium", label: "Medium", visual: shadow(4) },
+    { value: "strong", label: "Strong", visual: shadow(7) },
+  ],
+};
+
+/** A band framed by a border `w` thick. */
+const framed = (w: number) =>
+  draw(svg`<rect class="cell" x=${3 + w / 2} y=${6 + w / 2} width=${54 - w} height=${32 - w} rx="4"
+    style=${w === 0 ? "stroke:none" : `stroke-width:${w}`} />`);
+
+export const BORDER_WIDTHS: VisualChoiceSet = {
+  id: "border-width",
+  label: "Border",
+  inherit: { label: "Default", detail: "Follows the theme", visual: framed(1) },
+  options: [
+    { value: "none", label: "None", visual: framed(0) },
+    { value: "thin", label: "Thin", visual: framed(1) },
+    { value: "medium", label: "Medium", visual: framed(2.5) },
+    { value: "thick", label: "Thick", visual: framed(4.5) },
+  ],
+};
+
+/** A heading with its eyebrow above or below it, optionally with a short rule. */
+const eyebrow = (where: "above" | "below", rule?: "above" | "below") => {
+  const eyeY = where === "above" ? 10 : 30;
+  const headY = where === "above" ? 22 : 12;
+  const ruleY = rule === "above" ? eyeY - 5 : eyeY + 7;
+  return draw(svg`${frame("frame frame--page")}
+    ${rule ? svg`<rect class="accent-line" x="10" y=${ruleY} width="14" height="2" rx="1" />` : svg``}
+    <rect class="line line--title" x="10" y=${eyeY} width="16" height="3" rx="1.5" style="fill:var(--uui-color-selected)" />
+    ${title(10, headY, 34)}${line(10, headY + 7, 40)}`);
+};
+
+export const EYEBROW_POSITIONS: VisualChoiceSet = {
+  id: "eyebrow-position",
+  label: "Eyebrow position",
+  inherit: { label: "Default", detail: "Above the heading", visual: eyebrow("above") },
+  options: [
+    { value: "above", label: "Above", visual: eyebrow("above") },
+    { value: "below", label: "Below", help: "Under the heading", visual: eyebrow("below") },
+  ],
+};
+
+export const EYEBROW_RULES: VisualChoiceSet = {
+  id: "eyebrow-rule",
+  label: "Eyebrow rule",
+  inherit: { label: "Default", detail: "No rule", visual: eyebrow("above") },
+  options: [
+    { value: "none", label: "None", visual: eyebrow("above") },
+    { value: "above", label: "Above", help: "A short rule over the eyebrow", visual: eyebrow("above", "above") },
+    { value: "below", label: "Below", help: "A short rule under the eyebrow", visual: eyebrow("above", "below") },
+  ],
+};
+
+/** A button drawn the way the style paints it. */
+const button = (opts: { kind?: "solid" | "outline" | "ghost" | "link"; r?: number; w?: number; h?: number }) => {
+  const w = opts.w ?? 34;
+  const h = opts.h ?? 14;
+  const x = (W - w) / 2;
+  const y = (H - h) / 2;
+  const kind = opts.kind ?? "solid";
+  const label = svg`<rect class=${kind === "solid" ? "line line--light line--title" : "line line--title"}
+    x=${x + w / 2 - 8} y=${y + h / 2 - 1.5} width="16" height="3" rx="1.5" />`;
+  const shell =
+    kind === "solid"
+      ? svg`<rect class="button" x=${x} y=${y} width=${w} height=${h} rx=${opts.r ?? 4} />`
+      : kind === "outline"
+        ? svg`<rect class="field" x=${x} y=${y} width=${w} height=${h} rx=${opts.r ?? 4}
+            style="stroke:var(--uui-color-selected);stroke-width:1.5" />`
+        : kind === "ghost"
+          ? svg`<rect class="icon-bg" x=${x} y=${y} width=${w} height=${h} rx=${opts.r ?? 4} />`
+          : svg`<rect class="accent-line" x=${x + w / 2 - 8} y=${y + h / 2 + 3} width="16" height="1.4" rx=".7" />`;
+  return draw(svg`${shell}${label}`);
+};
+
+export const BUTTON_KINDS: VisualChoiceSet = {
+  id: "button-kind",
+  label: "Base",
+  inherit: { label: "Default", detail: "Follows the Base Button", visual: button({}) },
+  options: [
+    { value: "solid", label: "Solid", help: "Filled with the colour scheme", visual: button({ kind: "solid" }) },
+    { value: "outline", label: "Outline", help: "Its edge only", visual: button({ kind: "outline" }) },
+    { value: "ghost", label: "Ghost", help: "Shows on hover", visual: button({ kind: "ghost" }) },
+    { value: "link", label: "Link", help: "Reads as text", visual: button({ kind: "link" }) },
+  ],
+};
+
+export const BUTTON_CORNERS: VisualChoiceSet = {
+  id: "button-corners",
+  label: "Corners",
+  inherit: { label: "Default", detail: "Follows the theme", visual: button({ r: 4 }) },
+  options: [
+    { value: "square", label: "Square", visual: button({ r: 0 }) },
+    { value: "rounded", label: "Rounded", visual: button({ r: 4 }) },
+    { value: "pill", label: "Pill", visual: button({ r: 7 }) },
+  ],
+};
+
+export const BUTTON_PADDINGS: VisualChoiceSet = {
+  id: "button-padding",
+  label: "Padding",
+  inherit: { label: "Default", detail: "Follows the theme", visual: button({}) },
+  options: [
+    { value: "compact", label: "Compact", visual: button({ w: 26, h: 10 }) },
+    { value: "normal", label: "Normal", visual: button({ w: 34, h: 14 }) },
+    { value: "roomy", label: "Roomy", visual: button({ w: 44, h: 20 }) },
+  ],
+};
+
+export const BUTTON_MOBILE_WIDTHS: VisualChoiceSet = {
+  id: "button-mobile-width",
+  label: "Width on mobile",
+  inherit: { label: "Default", detail: "As wide as its label", visual: button({ w: 34 }) },
+  options: [
+    { value: "auto", label: "As its label", visual: button({ w: 34 }) },
+    { value: "full", label: "Full width", help: "Spans its container", visual: button({ w: 54 }) },
+  ],
+};
+
 /** Every set by its id (the data type's `visual` setting). */
 export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Object.fromEntries(
   [
     CARD_TYPES, IMAGE_POSITIONS, ASPECT_RATIOS, CARD_WIDTHS, CARD_HEIGHTS, GRID_COLUMNS,
     COLUMN_RATIOS, MEDIA_WIDTHS, FOOTER_COLUMN_WIDTHS, FOOTER_PHONE_LAYOUTS, ITEM_ALIGNMENTS,
     HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, LOGO_COLOURS, LOGO_SIZES, PHOTO_SHAPES, ICON_STYLES,
+    SECTION_PADDINGS, SECTION_GAPS, SECTION_CORNERS, SECTION_SHADOWS, BORDER_WIDTHS, EYEBROW_POSITIONS, EYEBROW_RULES,
+    BUTTON_KINDS, BUTTON_CORNERS, BUTTON_PADDINGS, BUTTON_MOBILE_WIDTHS,
   ].map((s) => [s.id, s]),
 );
 

@@ -31,6 +31,13 @@ public enum NativeThemeValueKind
     /// from, and a scalar write-back could not describe one.
     /// </summary>
     Collection,
+
+    /// <summary>
+    /// V1 issue #434: a stable id of one of the theme's own styles (a button style, a band style), stored as
+    /// plain text. Its options come from the theme itself through the scoped design API, so there is no fixed
+    /// value list to provision; the compiler validates the id and drops one it does not know.
+    /// </summary>
+    StyleId,
 }
 
 /// <summary>A tab of the Theme document type. Aliases and sort orders are a public contract (ADR-0020).</summary>
@@ -94,6 +101,11 @@ public sealed record NativeThemeProperty(
     public static NativeThemeProperty Boolean(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.Boolean, recipePath, null);
+
+    /// <summary>A field naming one of the theme's own styles, stored as its id (V1 issue #434).</summary>
+    public static NativeThemeProperty StyleId(
+        string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.StyleId, recipePath, null);
 
     public static NativeThemeProperty Preset(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
@@ -344,6 +356,16 @@ public static class NativeThemeProperties
             "Base button icon spacing",
             "Space between the icon and the label. Empty follows the theme.",
             ButtonsTab, "base", 16, "Buttons.Base.IconGap", "button-style-icon-gap"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileSize,
+            "Base button padding on mobile",
+            "Empty keeps the padding the base button already has.",
+            ButtonsTab, "base", 17, "Buttons.Base.MobileSize", "button-style-size"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileWidth,
+            "Base button width on mobile",
+            "Full makes the button span the width of its container on a small screen.",
+            ButtonsTab, "base", 18, "Buttons.Base.MobileWidth", "button-style-mobile-width"),
         NativeThemeProperty.Color(
             SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor,
             "Base button fill",
@@ -496,12 +518,23 @@ public static class NativeThemeProperties
             "Base eyebrow rule",
             "A short decorative rule above or below the eyebrow.",
             SectionsTab, "base", 19, "Sections.Base.EyebrowLine", "section-style-eyebrow-line"),
-        NativeThemeProperty.Choice(
+        NativeThemeProperty.StyleId(
             SiteBuilder.SiteBuilderAliases.SectionBaseButtons,
             "Base buttons",
             "The button style the band's own buttons use. A button that already carries a style of its own "
                 + "keeps it.",
-            SectionsTab, "base", 20, "Sections.Base.Buttons", "section-style-buttons"),
+            SectionsTab, "base", 20, "Sections.Base.Buttons"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMobilePadding,
+            "Base padding on mobile",
+            "Vertical space inside the band on a small screen. Empty follows the padding above and the theme's "
+                + "own mobile reduction.",
+            SectionsTab, "base", 21, "Sections.Base.MobilePadding", "section-style-padding"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMobileAlign,
+            "Base text alignment on mobile",
+            "Alignment on a small screen. A block's own alignment still wins.",
+            SectionsTab, "base", 22, "Sections.Base.MobileAlign", "align"),
 
         NativeThemeProperty.Collection(
             SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,

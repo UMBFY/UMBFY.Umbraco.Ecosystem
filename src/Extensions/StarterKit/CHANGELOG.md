@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+**A band's buttons are picked from the theme's own styles, with a preview of each.** V1 issue #434. The field
+offered the Base Button and the six built-in variants as words, because a drop-down's values have to be a fixed
+list and a theme defines its own button styles. It is now a shared Style Id Picker: a plain id stored as text,
+with the options and their previews coming from the scoped design API for the theme being edited, so a theme's
+own named styles are pickable and each tile shows what the style actually looks like. A stored id the theme no
+longer defines is kept and reported rather than dropped, so nothing is lost by saving. The same picker serves a
+band-style field with `registry: sections`. An install provisioned with the old drop-down is repointed on its
+next schema run; its stored ids are untouched.
+
+**The Theme Designer's own choices are now pictures, not word lists.** V1 issue #434. Eleven of its drop-downs —
+button base, corners, padding and width on mobile; section padding, inner spacing, corners, shadow, border, and
+the eyebrow's position and rule — are drawn by the same shared Visual Choice editor a block's settings already
+use, with the same tiles, the same keyboard behaviour and the same **Default** tile meaning "follow the theme".
+Nothing about what is stored changes: the values are the same stable ids in the same fields, and an existing
+install picks the editor up on its next schema run. The sets whose values are words with nothing to draw — a
+colour scheme, a style id, a font — keep the plain drop-down.
+
+**The keyboard focus ring now follows the band it is in, and button states are measured.** V1 issue #433. The
+theme's focus ring is its link colour, which all but disappears on a brand or dark band — a WCAG 2.1 SC 1.4.11
+failure anywhere a coloured band carried a focusable control. A band's colour scheme now maps the ring to its
+own foreground, which is held to 4.5:1 against that band, so the ring can be seen wherever the band is used.
+The resting, hover, inverted-hover and focus pairs are measured across twenty backgrounds spanning what a
+palette can produce, rather than assumed from the scheme's resting guarantee.
+
+**Section and button styles now say what they change on a small screen.** V1 issue #433. A style decided one
+look for every screen, so an editor who wanted less padding or a full-width button on mobile had to write CSS.
+A section style and the Base Content Section take padding and text alignment on mobile; a button style and the
+Base Button take padding and width. They compile into the same query the site stylesheet already switches at.
+An explicit mobile padding is the value the editor picked rather than a fraction of it, so it also neutralises
+the theme's own mobile reduction for that band. A style that sets nothing for mobile compiles no media query at
+all.
+
 **A button style now owns its label font and its icon.** V1 issue #433. A style could set the label's case and
 weight but not which of the theme's two fonts it used, its tracking, or the size of and space around an icon
 beside the label — so a display-font call to action meant hand-written CSS. All four are now fields on the

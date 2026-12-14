@@ -3,6 +3,7 @@ using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Footers;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Header;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Xunit;
 
 namespace UMBFY.Umbraco.StarterKit.Tests;
@@ -25,6 +26,36 @@ public sealed partial class Sk077SettingsTests
         foreach (string visual in visuals)
         {
             Assert.True(Pictures.Contains($"\"{visual}\"", StringComparison.Ordinal), $"No picture set \"{visual}\" in visual-choices.ts");
+        }
+    }
+
+    /// <summary>
+    /// V1 issue #434: the Theme Designer's own drop-downs are drawn by the same shared Visual Choice editor as a
+    /// block's settings. A set that names a picture set must have one, and a theme field's Default tile must
+    /// mean empty — folding a stored value into it would tell the compiler nothing where the editor picked one.
+    /// </summary>
+    [Fact]
+    public void EveryThemeChoiceSetWithPictures_HasThem_AndKeepsDefaultMeaningEmpty()
+    {
+        string[] drawn = ThemeChoiceSets.All
+            .Where(s => s.Visual is not null)
+            .Select(s => s.Visual!)
+            .ToArray();
+
+        Assert.Equal(drawn.Length, drawn.Distinct(StringComparer.Ordinal).Count());
+        Assert.Superset(
+            new HashSet<string>(["button-kind", "button-corners", "button-padding", "section-space", "border-width"]),
+            drawn.ToHashSet(StringComparer.Ordinal));
+
+        foreach (string visual in drawn)
+        {
+            int at = Pictures.IndexOf($"id: \"{visual}\"", StringComparison.Ordinal);
+            Assert.True(at >= 0, $"No picture set \"{visual}\" in visual-choices.ts");
+
+            // The set declares no defaultValues, i.e. nothing folds into the Default tile, which for a theme
+            // field means "follow the theme" rather than a value of its own.
+            string block = Pictures[at..Pictures.IndexOf("\n};", at, StringComparison.Ordinal)];
+            Assert.DoesNotContain("defaultValues", block, StringComparison.Ordinal);
         }
     }
 
