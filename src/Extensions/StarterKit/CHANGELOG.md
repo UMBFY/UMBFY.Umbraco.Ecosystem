@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**The keyboard focus ring now follows the band it is in, and button states are measured.** V1 issue #433. The
+theme's focus ring is its link colour, which all but disappears on a brand or dark band — a WCAG 2.1 SC 1.4.11
+failure anywhere a coloured band carried a focusable control. A band's colour scheme now maps the ring to its
+own foreground, which is held to 4.5:1 against that band, so the ring can be seen wherever the band is used.
+The resting, hover, inverted-hover and focus pairs are measured across twenty backgrounds spanning what a
+palette can produce, rather than assumed from the scheme's resting guarantee.
+
 **Section and button styles now say what they change on a small screen.** V1 issue #433. A style decided one
 look for every screen, so an editor who wanted less padding or a full-width button on mobile had to write CSS.
 A section style and the Base Content Section take padding and text alignment on mobile; a button style and the

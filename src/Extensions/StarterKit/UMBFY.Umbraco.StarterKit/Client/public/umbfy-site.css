@@ -241,6 +241,11 @@ body.umbfy-site {
   --umbfy-color-text-heading: var(--umbfy-s-fg);
   --umbfy-color-text-link: var(--umbfy-s-link); --umbfy-color-text-link-hover: var(--umbfy-s-fg);
   --umbfy-color-border-default: var(--umbfy-s-border); --umbfy-color-border-subtle: var(--umbfy-s-border); --umbfy-color-border-strong: var(--umbfy-s-fg);
+  /* 0.104 (#433): the keyboard focus ring follows the band. The theme's ring colour is its link colour, which
+     all but disappears on a brand or dark band; the scheme's foreground is held to 4.5:1 against the band, so
+     the ring is visible wherever the band is used. The ring sits outside the control (outline-offset), i.e. on
+     the band itself, which is the colour it has to be told apart from. */
+  --umbfy-focus-ring-color: var(--umbfy-s-fg); --umbfy-color-focus-ring: var(--umbfy-s-fg);
 }
 /* A scheme the editor picked beats a component's own default surface (the Hero's tinted band, the theme's
    component contract and Minimal's transparent band painted over it before 0.72). */

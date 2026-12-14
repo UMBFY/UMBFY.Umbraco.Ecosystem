@@ -369,6 +369,11 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   one does. Both inherit the Base Content Section when empty, and a style that sets neither compiles no media
   query at all. A button style does the same with padding and width on mobile — **Full** makes the button span
   its container — and a link button takes no mobile padding, the same exception its desktop padding makes.
+- **Focus follows the band (V1 issue #433).** `.umbfy-scheme` maps `--umbfy-focus-ring-color` and
+  `--umbfy-color-focus-ring` to the scheme's foreground. The ring sits outside the control
+  (`outline-offset: 2px`), so the colour it has to be told apart from is the band's, and the scheme's
+  foreground is already held to 4.5:1 against it. `ButtonStateContrastTests` measures the resting, hover,
+  inverted-hover and focus pairs across twenty backgrounds.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to
