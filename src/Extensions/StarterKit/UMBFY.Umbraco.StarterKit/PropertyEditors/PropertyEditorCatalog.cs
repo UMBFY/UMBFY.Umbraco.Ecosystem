@@ -75,6 +75,13 @@ public static class PropertyEditorCatalog
     public const string ColumnsPicker = "Umbfy.StarterKit.PropertyEditorUi.ColumnsPicker";
 
     /// <summary>
+    /// V1 issue #435: a True/False switch whose empty (never saved) value counts as on. `showIntro` was added
+    /// to blocks that had always shown their intro, so Umbraco's own toggle drew it off while the page showed
+    /// the intro; a data type preset only covers new content, not an empty stored value.
+    /// </summary>
+    public const string DefaultOnToggle = "Umbfy.StarterKit.PropertyEditorUi.DefaultOnToggle";
+
+    /// <summary>
     /// V1 issue #434: a field naming one of the theme's own styles, stored as its stable id and shown as the
     /// style actually looks. The options come from the scoped design API, so they cannot be a fixed value list.
     /// </summary>
@@ -115,5 +122,6 @@ public static class PropertyEditorCatalog
         new(VisualChoice, "Visual Choice", GroupLayout, "icon-thumbnails-small", "dropdown", "A short list of choices drawn as pictures."),
         new(ColumnsPicker, "Columns Picker", GroupLayout, "icon-columns", "integer", "Items per row drawn as pictures."),
         new(StyleIdPicker, "Style Id Picker", GroupTheme, "icon-palette", "styleId", "One of this theme's own styles, with a preview of each."),
+        new(DefaultOnToggle, "Default-On Toggle", GroupAdvanced, "icon-checkbox", "defaultOnToggle", "A switch that reads an empty value as on, for a field added to content that already behaved that way."),
     ];
 }

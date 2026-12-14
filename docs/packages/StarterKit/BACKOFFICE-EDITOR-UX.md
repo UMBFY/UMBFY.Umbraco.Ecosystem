@@ -93,3 +93,33 @@ keep the full picker (their text has no editor of its own).
 **Marketing › Newsletter** shows every shipped provider as toggleable cards. Selecting one reveals API key
 (and provider-specific) fields, then **Load lists**. Credentials are stored on the content value; named
 `UMBFY:StarterKit:Marketing:Connections` entries remain optional for secrets outside content.
+
+## Block intro and outro switches (0.104, #435)
+
+A section block's **Show intro** switch hides the heading, eyebrow and description the Heading composition owns;
+**Show outro** adds a closing block under the section. The two are independent and neither clears what it hides.
+
+**Show intro reads an empty value as on.** Every block saved before the switch existed shows its intro, so the
+renderer treats a missing value as "show". Umbraco's own toggle draws a missing value as off, which made the
+editor disagree with the page: the switch read off while the intro was visible, and the first click appeared to
+do nothing (it stored `true`, which was already the behaviour). The switch therefore uses the package's
+**Default-On Toggle** editor UI (`Umbfy.StarterKit.PropertyEditorUi.DefaultOnToggle`) on the data type
+*UMBFY - Show (on unless turned off)*: the same `Umbraco.TrueFalse` schema and integer storage, so existing
+values are kept, drawn as on when nothing is stored, and written as an explicit `true` or `false` on every
+change. A data type's `default` configuration cannot do this on its own: it is a preset for new content, not a
+fallback for an empty value.
+
+**Show outro stays on the plain True/False**, because the outro is new: nothing shows it until an editor turns
+it on, so an empty value must read as off.
+
+### Conditional visibility: what Umbraco offers and what we do instead
+
+Umbraco 17 and 18 have no native per-property conditional visibility on a document or element type: a property
+type's `visibility` is only `memberCanEdit` / `memberCanView`. The fields the switch governs therefore stay on
+the tab when it is off, by design:
+
+- the field descriptions say what the switch does ("Off hides the heading, eyebrow and description without
+  clearing them"), so nothing silently disappears;
+- values are kept, so turning the switch back on restores the block exactly as it was;
+- the rendering decision is taken in the renderer, which is the same on both channels, so there is no
+  channel-specific backoffice behaviour to maintain.

@@ -31,6 +31,7 @@ describe("site builder editors", () => {
       "Umbraco.DropDown.Flexible",
       "Umbraco.Plain.String",
       "Umbraco.Integer",
+      "Umbraco.TrueFalse",
     ]);
   });
 

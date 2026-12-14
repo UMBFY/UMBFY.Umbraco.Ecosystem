@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Exceptions;
 using Umbraco.Cms.Core.Models;
@@ -325,6 +327,33 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     cancellationToken)
                 .ConfigureAwait(false);
         }
+
+        // 0.104 (#435): the intro switch is drawn by the Default-On Toggle, because an empty value means "show"
+        // — the state of every block saved before the switch existed. Umbraco's own toggle draws an empty value
+        // off, so the editor disagreed with the page and the first click appeared to do nothing. Same editor
+        // schema and the same integer storage, so saved choices are kept; only properties still on the package's
+        // True/False are moved (a site's own data type is left alone).
+        IDataType showIntroToggle = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.ShowIntroToggleDataTypeKey,
+                "UMBFY - Show (on unless turned off)",
+                Constants.PropertyEditors.Aliases.Boolean,
+                PropertyEditorCatalog.DefaultOnToggle,
+                SchemaFolderCatalog.DtContentKey,
+                ValueStorageType.Integer,
+                new Dictionary<string, object> { ["default"] = true },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        await RepointPropertyAsync(
+                ComponentSchemaAliases.BlockIntroCompositionKey,
+                ComponentSchemaAliases.ShowIntroAlias,
+                showIntroToggle,
+                [dts.TrueFalse.Key],
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
 
         foreach (Guid key in IntroOutroCompositionTargets)
         {

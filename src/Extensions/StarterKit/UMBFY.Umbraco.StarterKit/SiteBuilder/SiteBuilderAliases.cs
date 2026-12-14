@@ -583,6 +583,12 @@ public static class SiteBuilderAliases
     public static readonly Guid AnalyticsProviderDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000b");
     public static readonly Guid SiteSettingsPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000c");
     public static readonly Guid ToggleOnDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000d");
+
+    /// <summary>
+    /// V1 issue #435: the switch for a block intro, drawn by the Default-On Toggle so that a block saved before
+    /// the switch existed shows as on, which is how the renderer reads an empty value.
+    /// </summary>
+    public static readonly Guid ShowIntroToggleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000052");
     public static readonly Guid MenuPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000e");
     public static readonly Guid HeaderPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000f");
     public static readonly Guid FooterPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000010");
