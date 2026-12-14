@@ -9,7 +9,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import type { UmbPropertyEditorConfigCollection } from "@umbraco-cms/backoffice/property-editor";
 import { editorStyles } from "../shared/styles.js";
-import { componentFor, describeVariant } from "../shared/variants.js";
+import { componentFor, describeVariant, registeredVariants, type RegisteredVariant } from "../shared/variants.js";
 
 /**
  * Visual variant picker for UMBFY components.
@@ -43,6 +43,9 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
           .map((i) => (typeof i === "string" ? i : (i as { value?: string })?.value))
           .filter((i): i is string => typeof i === "string" && i.length > 0)
       : [];
+
+    // #438: names and lines for the layouts a developer registered, written onto the data type by the installer.
+    this._registered = registeredVariants(config?.getValueByAlias<unknown>("customVariants"));
   }
 
   @property({ type: Boolean, reflect: true })
@@ -53,6 +56,9 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
 
   @state()
   private _selected?: string;
+
+  @state()
+  private _registered: RegisteredVariant[] = [];
 
   #select(id: string): void {
     if (this.readonly) return;
@@ -71,7 +77,7 @@ export class UmbfySkVariantPickerElement extends UmbLitElement {
     return html`
       <div class="grid" role="radiogroup" aria-label="Style">
         ${this._items.map((id) => {
-          const variant = describeVariant(id, component);
+          const variant = describeVariant(id, component, this._registered);
           const checked = id === active;
           return html`
             <button

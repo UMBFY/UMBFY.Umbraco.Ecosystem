@@ -69,8 +69,11 @@ cross-site leakage, same caching and invalidation.
 
 ## What an editor sees
 
-The style picker shows the layout half of the id as its name, with "Added by {vendor}" underneath — a registered
-layout is listed beside the packaged ones and chosen the same way.
+The style picker shows the `Name` and `Description` from the registration, listed beside the packaged layouts and
+chosen the same way. The installer writes them onto the component's variant data type when it provisions the
+schema, so the picker reads them with the rest of its configuration and needs no extra request. A layout that
+somehow reaches the picker without a registration (an id left in content after the registration was removed, say)
+falls back to the layout half of the id as its name with "Added by {vendor}" underneath.
 
 ## What is not supported
 

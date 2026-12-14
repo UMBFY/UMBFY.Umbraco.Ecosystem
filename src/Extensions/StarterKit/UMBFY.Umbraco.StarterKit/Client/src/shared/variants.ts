@@ -216,7 +216,35 @@ export function layoutFor(id: string, component?: string): VariantLayout {
 }
 
 /** Friendly name/description for a variant id, in the component's own words when known (falls back to a humanised id). */
-export function describeVariant(id: string, component?: string): VariantDescription {
+/** A layout a developer registered: the name and line they gave it, from the data type's configuration. */
+export interface RegisteredVariant {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+/** Reads the `customVariants` the schema installer writes onto a style picker's data type. */
+export function registeredVariants(raw: unknown): RegisteredVariant[] {
+  const list = typeof raw === "string" ? safeParse(raw) : raw;
+  if (!Array.isArray(list)) return [];
+  return list.filter(
+    (v): v is RegisteredVariant =>
+      !!v && typeof (v as RegisteredVariant).id === "string" && typeof (v as RegisteredVariant).name === "string",
+  );
+}
+
+function safeParse(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+export function describeVariant(id: string, component?: string, registered?: readonly RegisteredVariant[]): VariantDescription {
+  const own = registered?.find((v) => v.id === id);
+  if (own) return { id, name: own.name, description: own.description ?? "", layout: layoutFor(id, component) };
+
   const known = (component ? UMBFY_COMPONENT_VARIANTS[component]?.find((v) => v.id === id) : undefined) ?? UMBFY_VARIANTS[id];
   if (known) return { id, name: known.name, description: known.description, layout: layoutFor(id, component) };
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { siteBuilderManifests } from "./site-builder-manifests.js";
 import { SITE_BUILDER_EDITOR_ALIASES } from "../constants.js";
-import { componentFor, describeVariant, layoutFor } from "../shared/variants.js";
+import { componentFor, describeVariant, layoutFor, registeredVariants } from "../shared/variants.js";
 import { UMBFY_ICONS } from "../shared/icons.generated.js";
 
 describe("site builder editors", () => {
@@ -40,6 +40,16 @@ describe("site builder editors", () => {
     // #438: a registered layout is namespaced; the editor sees the layout name, with the vendor underneath.
     expect(describeVariant("acme.split-hero").name).toBe("Split hero");
     expect(describeVariant("acme.split-hero").description).toBe("Added by acme");
+
+    // With the names the installer wrote onto the data type, the editor sees what the developer wrote.
+    const registered = registeredVariants('[{"id":"acme.split-hero","name":"Split hero","description":"Beside a photo."}]');
+    expect(describeVariant("acme.split-hero", undefined, registered).name).toBe("Split hero");
+    expect(describeVariant("acme.split-hero", undefined, registered).description).toBe("Beside a photo.");
+
+    // Anything else in that configuration value is ignored rather than trusted.
+    expect(registeredVariants("not json")).toEqual([]);
+    expect(registeredVariants('[{"id":"x"},{"name":"y"},{"id":"a.b","name":"Ok"}]')).toEqual([{ id: "a.b", name: "Ok" }]);
+    expect(describeVariant("acme.split-hero", undefined, registeredVariants("[]")).name).toBe("Split hero");
     expect(layoutFor("split-right")).toBe("split-right");
     expect(layoutFor("background")).toBe("background");
     // SK-08.4.5 footer layouts get their own schematics.

@@ -22,7 +22,8 @@ public interface IStarterKitSiteBuilderDataTypes
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken = default,
-        string? visual = null);
+        string? visual = null,
+        IReadOnlyDictionary<string, string>? extras = null);
 
     Task<IDataType> EnsureStringEditorAsync(
         Guid key,
@@ -87,19 +88,39 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilder
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken = default,
-        string? visual = null)
+        string? visual = null,
+        IReadOnlyDictionary<string, string>? extras = null)
     {
         IDataType dataType = await EnsureDropdownCoreAsync(key, name, folderKey, items, editorUiAlias, reconcile, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
-        // 0.76: which pictures the Visual Choice editor draws. Not part of the typed drop-down configuration, so it is
-        // kept in the stored configuration (and put back when a reconcile rebuilt it from the item list).
-        if (visual is null || (dataType.ConfigurationData.TryGetValue("visual", out object? current) && Equals(current?.ToString(), visual)))
+        // 0.76: which pictures the Visual Choice editor draws, and 0.104 (#438) the names of the layouts a developer
+        // registered. Neither is part of the typed drop-down configuration, so both are kept in the stored
+        // configuration (and put back when a reconcile rebuilt it from the item list).
+        Dictionary<string, string> wanted = new(StringComparer.Ordinal);
+        if (visual is not null)
+        {
+            wanted["visual"] = visual;
+        }
+
+        foreach ((string extraKey, string extraValue) in extras ?? new Dictionary<string, string>(StringComparer.Ordinal))
+        {
+            wanted[extraKey] = extraValue;
+        }
+
+        if (wanted.Count == 0 ||
+            wanted.All(pair => dataType.ConfigurationData.TryGetValue(pair.Key, out object? current)
+                && Equals(current?.ToString(), pair.Value)))
         {
             return dataType;
         }
 
-        Dictionary<string, object> configuration = new(dataType.ConfigurationData, StringComparer.Ordinal) { ["visual"] = visual };
+        Dictionary<string, object> configuration = new(dataType.ConfigurationData, StringComparer.Ordinal);
+        foreach ((string extraKey, string extraValue) in wanted)
+        {
+            configuration[extraKey] = extraValue;
+        }
+
         return await ReplaceConfigurationAsync(dataType, configuration, created, cancellationToken).ConfigureAwait(false);
     }
 

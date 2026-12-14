@@ -2,6 +2,8 @@ using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Composers;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
+using System.Text.Json;
 using System.Reflection;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using Xunit;
@@ -141,6 +143,35 @@ public sealed class CustomComponentVariantTests
         Assert.Equal(
             $"~/Views/Partials/Umbfy/Components/{hero.ViewFolder}/Centered.cshtml",
             resolver.ResolveViewName(hero, new ComponentVariant("centered", "Centered", "")));
+    }
+
+    // ---------------------------------------------------------------- what the picker is told
+
+    [Fact]
+    public void ThePicker_IsGivenTheNameTheDeveloperWrote()
+    {
+        ComponentRegistry probe = new();
+        FoundationComponentRegistration.RegisterAll(probe);
+        IComponentDescriptor extended = CustomComponentVariants.Extend(
+            probe.GetRequired(Hero),
+            [new CustomComponentVariant(Hero, "acme.split", "Split hero", "Beside a photo.")]);
+
+        IReadOnlyDictionary<string, string> labels =
+            StarterKitComponentSchemaInstaller.RegisteredLayoutLabels(extended)!;
+
+        using JsonDocument written = JsonDocument.Parse(labels["customVariants"]);
+        JsonElement only = Assert.Single(written.RootElement.EnumerateArray().ToArray());
+        Assert.Equal("acme.split", only.GetProperty("id").GetString());
+        Assert.Equal("Split hero", only.GetProperty("name").GetString());
+        Assert.Equal("Beside a photo.", only.GetProperty("description").GetString());
+    }
+
+    [Fact]
+    public void AComponentWithNoRegisteredLayout_TellsThePickerNothingExtra()
+    {
+        ComponentRegistry probe = new();
+        FoundationComponentRegistration.RegisterAll(probe);
+        Assert.Null(StarterKitComponentSchemaInstaller.RegisteredLayoutLabels(probe.GetRequired(Hero)));
     }
 
     // ---------------------------------------------------------------- the schema stamp

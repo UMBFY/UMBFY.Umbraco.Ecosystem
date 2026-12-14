@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
@@ -88,11 +89,34 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     reconcile: true,
                     created,
                     skipped,
-                    cancellationToken)
+                    cancellationToken,
+                    extras: RegisteredLayoutLabels(component))
                 .ConfigureAwait(false);
         }
 
         return variantPickers;
+    }
+
+    /// <summary>
+    /// 0.104 (#438): the names and lines a developer gave the layouts they registered, so the style picker shows
+    /// what they wrote rather than a name worked out from the id. Only namespaced ids are sent: a packaged layout's
+    /// name already ships with the backoffice.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string>? RegisteredLayoutLabels(IComponentDescriptor component)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+
+        var registered = component.SupportedVariants
+            .Where(v => v.Id.Contains('.', StringComparison.Ordinal))
+            .Select(v => new { id = v.Id, name = v.Name, description = v.Description ?? string.Empty })
+            .ToArray();
+
+        return registered.Length == 0
+            ? null
+            : new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["customVariants"] = JsonSerializer.Serialize(registered),
+            };
     }
 
     private async Task EnsureSiteBuilderAsync(
