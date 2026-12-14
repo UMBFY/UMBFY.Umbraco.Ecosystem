@@ -170,6 +170,23 @@ describe("theme design language (V1 issue #434)", () => {
     "list-indent",
     "list-item-space",
     "heading-align",
+    "type-scale",
+    "line-height",
+    "heading-tracking",
+    "body-tracking",
+    "button-tracking",
+    "content-width",
+    "section-measure",
+    "density",
+    "breakpoints",
+    "theme-logo-size",
+    "motion-speed",
+    "motion-easing",
+    "hover-lift",
+    "dark-mode",
+    "button-icon-size",
+    "button-icon-gap",
+    "button-font",
   ];
 
   it("has a picture set for every theme drop-down that is drawn", () => {

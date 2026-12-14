@@ -823,6 +823,270 @@ export const THEME_HEADING_ALIGNMENTS: VisualChoiceSet = {
   ],
 };
 
+// ------------------------------------------------------------------ theme type, size and motion (V1 issue #434)
+//
+// The last of the Theme Designer's drawable drop-downs. What stays a plain drop-down after this is only what has
+// nothing to draw: a colour scheme id (the palettes are the picture), a style id, and where fonts are hosted.
+
+/** Three headings stepping by `ratio`, over a line of body text: the type scale. */
+const typeScale = (ratio: number) =>
+  draw(svg`${[0, 1, 2].map((i) => {
+    const h = 3 + (2 - i) * ratio;
+    return svg`<rect class="line line--title" x="8" y=${8 + i * 9} width=${44 - i * 8} height=${h} rx=${h / 2} />`;
+  })}${line(8, 36, 44)}`);
+
+export const THEME_TYPE_SCALES: VisualChoiceSet = {
+  id: "type-scale",
+  label: "Type scale",
+  inherit: { label: "Default", detail: "Follows the theme", visual: typeScale(1.6) },
+  options: [
+    { value: "compact", label: "Compact", help: "Sizes close together", visual: typeScale(0.8) },
+    { value: "balanced", label: "Balanced", visual: typeScale(1.6) },
+    { value: "dramatic", label: "Dramatic", help: "A big step each level", visual: typeScale(2.8) },
+  ],
+};
+
+/** Lines of text `gap` apart: line height and, with a wider gap, paragraph rhythm. */
+const lines = (gap: number) =>
+  draw(svg`${[0, 1, 2, 3].map((i) => svg`<rect class="line" x="8" y=${Math.round(H / 2 - 1.5 * gap) + i * gap} width=${i === 3 ? 30 : 44} height="3" rx="1.5" />`)}`);
+
+export const THEME_LINE_HEIGHTS: VisualChoiceSet = {
+  id: "line-height",
+  label: "Line height",
+  inherit: { label: "Default", detail: "Follows the theme", visual: lines(9) },
+  options: [
+    { value: "tight", label: "Tight", visual: lines(6) },
+    { value: "normal", label: "Normal", visual: lines(9) },
+    { value: "relaxed", label: "Relaxed", visual: lines(12) },
+  ],
+};
+
+/** Letters `space` apart: letter spacing. */
+const tracking = (space: number) =>
+  draw(svg`${[0, 1, 2, 3, 4].map((i) =>
+    svg`<rect class="line line--title" x=${8 + i * (5 + space)} y="16" width="4" height="12" rx="1" />`)}`);
+
+export const THEME_HEADING_TRACKINGS: VisualChoiceSet = {
+  id: "heading-tracking",
+  label: "Heading letter spacing",
+  inherit: { label: "Default", detail: "Follows the theme", visual: tracking(2) },
+  options: [
+    { value: "tight", label: "Tight", visual: tracking(0) },
+    { value: "normal", label: "Normal", visual: tracking(2) },
+    { value: "wide", label: "Wide", visual: tracking(4.5) },
+  ],
+};
+
+export const THEME_BODY_TRACKINGS: VisualChoiceSet = {
+  id: "body-tracking",
+  label: "Body letter spacing",
+  inherit: { label: "Default", detail: "Follows the theme", visual: tracking(2) },
+  options: [
+    { value: "normal", label: "Normal", visual: tracking(2) },
+    { value: "wide", label: "Wide", visual: tracking(4.5) },
+  ],
+};
+
+export const THEME_BUTTON_TRACKINGS: VisualChoiceSet = {
+  id: "button-tracking",
+  label: "Letter spacing",
+  inherit: { label: "Default", detail: "Follows the theme", visual: tracking(2) },
+  options: [
+    { value: "tight", label: "Tight", visual: tracking(0) },
+    { value: "normal", label: "Normal", visual: tracking(2) },
+    { value: "wide", label: "Wide", visual: tracking(4) },
+    { value: "wider", label: "Wider", visual: tracking(6) },
+  ],
+};
+
+/** Content `w` wide inside the page; `w` of 56 fills it edge to edge. */
+const measure = (w: number) =>
+  draw(svg`${frame("frame frame--page")}<rect class="cell cell--on" x=${(W - w) / 2} y="8" width=${w} height="28" rx="3" />`);
+
+export const THEME_CONTENT_WIDTHS: VisualChoiceSet = {
+  id: "content-width",
+  label: "Content width",
+  inherit: { label: "Default", detail: "Follows the theme", visual: measure(40) },
+  options: [
+    { value: "narrow", label: "Narrow", visual: measure(28) },
+    { value: "standard", label: "Standard", visual: measure(40) },
+    { value: "wide", label: "Wide", visual: measure(50) },
+    { value: "fluid", label: "Fluid", help: "Follows the window", visual: measure(58) },
+  ],
+};
+
+export const THEME_SECTION_WIDTHS: VisualChoiceSet = {
+  id: "section-measure",
+  label: "Section width",
+  inherit: { label: "Default", detail: "Follows the theme", visual: measure(40) },
+  options: [
+    { value: "standard", label: "Standard", visual: measure(40) },
+    { value: "wide", label: "Wide", visual: measure(48) },
+    { value: "extra-wide", label: "Extra wide", visual: measure(54) },
+    { value: "full", label: "Full", help: "Edge to edge", visual: measure(58) },
+  ],
+};
+
+export const THEME_DENSITIES: VisualChoiceSet = {
+  id: "density",
+  label: "Density",
+  inherit: { label: "Default", detail: "Follows the theme", visual: band(6, 9) },
+  options: [
+    { value: "compact", label: "Compact", visual: band(3, 6) },
+    { value: "balanced", label: "Balanced", visual: band(6, 9) },
+    { value: "airy", label: "Airy", visual: band(10, 13) },
+  ],
+};
+
+/** Phone, tablet and desktop frames; the widest one is filled to show where the layout changes. */
+const breakpointView = (step: 0 | 1 | 2) => {
+  const widths = [10, 18, 26];
+  let x = 3;
+  const parts = widths.map((w, i) => {
+    const cell = svg`<rect class=${i <= step ? "cell cell--on" : "cell"} x=${x} y=${H / 2 - 9 - i * 2} width=${w} height=${18 + i * 4} rx="2" />`;
+    x += w + 3;
+    return cell;
+  });
+  return draw(svg`${parts}`);
+};
+
+export const THEME_BREAKPOINTS: VisualChoiceSet = {
+  id: "breakpoints",
+  label: "Breakpoints",
+  inherit: { label: "Default", detail: "Follows the theme", visual: breakpointView(1) },
+  options: [
+    { value: "compact", label: "Compact", help: "Layout changes sooner", visual: breakpointView(0) },
+    { value: "standard", label: "Standard", visual: breakpointView(1) },
+    { value: "wide", label: "Wide", help: "Layout changes later", visual: breakpointView(2) },
+  ],
+};
+
+/** A header bar with a logo block `h` tall in it. */
+const logoHeight = (h: number) =>
+  draw(svg`<rect class="bar" x="1" y=${H / 2 - 11} width=${W - 2} height="22" rx="3" />
+    <rect class="cell cell--on" x="6" y=${H / 2 - h / 2} width=${h * 2.4} height=${h} rx="2" />
+    ${line(W - 22, H / 2 - 1.5, 16)}`);
+
+export const THEME_LOGO_SIZES: VisualChoiceSet = {
+  id: "theme-logo-size",
+  label: "Logo size",
+  inherit: { label: "Default", detail: "Follows the theme", visual: logoHeight(9) },
+  options: [
+    { value: "small", label: "Small", visual: logoHeight(6) },
+    { value: "medium", label: "Medium", visual: logoHeight(9) },
+    { value: "large", label: "Large", visual: logoHeight(13) },
+    { value: "xlarge", label: "Extra large", visual: logoHeight(17) },
+  ],
+};
+
+/** Trailing marks behind a moving block: more and longer marks read as slower. */
+const speed = (trail: number) =>
+  draw(svg`${Array.from({ length: trail }, (_, i) =>
+    svg`<rect class="line" x=${8 + i * 7} y=${H / 2 - 1.5} width=${4 + i} height="3" rx="1.5" />`)}
+    <rect class="cell cell--on" x=${10 + trail * 7} y=${H / 2 - 7} width="14" height="14" rx="3" />`);
+
+export const THEME_MOTION_SPEEDS: VisualChoiceSet = {
+  id: "motion-speed",
+  label: "Motion speed",
+  inherit: { label: "Default", detail: "Follows the theme", visual: speed(2) },
+  options: [
+    { value: "instant", label: "Instant", help: "No animation", visual: speed(0) },
+    { value: "fast", label: "Fast", visual: speed(1) },
+    { value: "normal", label: "Normal", visual: speed(2) },
+    { value: "slow", label: "Slow", visual: speed(4) },
+  ],
+};
+
+/** The easing curve itself, drawn from bottom left to top right. */
+const easing = (d: string) =>
+  draw(svg`<path class="accent-curve" d=${d} />`);
+
+export const THEME_MOTION_EASINGS: VisualChoiceSet = {
+  id: "motion-easing",
+  label: "Motion easing",
+  inherit: { label: "Default", detail: "Follows the theme", visual: easing("M6 38 C 24 38, 36 6, 54 6") },
+  options: [
+    { value: "standard", label: "Standard", visual: easing("M6 38 C 24 38, 36 6, 54 6") },
+    { value: "smooth", label: "Smooth", visual: easing("M6 38 C 30 38, 30 6, 54 6") },
+    { value: "snappy", label: "Snappy", visual: easing("M6 38 C 12 10, 20 6, 54 6") },
+    { value: "gentle", label: "Gentle", visual: easing("M6 38 C 34 34, 44 14, 54 6") },
+  ],
+};
+
+export const THEME_HOVER_LIFTS: VisualChoiceSet = {
+  id: "hover-lift",
+  label: "Hover lift",
+  inherit: { label: "Default", detail: "Follows the theme", visual: shadow(3) },
+  options: [
+    { value: "none", label: "None", help: "Stays flat", visual: shadow(0) },
+    { value: "subtle", label: "Subtle", visual: shadow(2) },
+    { value: "normal", label: "Normal", visual: shadow(4) },
+    { value: "strong", label: "Strong", visual: shadow(7) },
+  ],
+};
+
+/** Light on the left, dark on the right: the site's colour mode. */
+const colourMode = (auto: boolean) =>
+  draw(svg`<rect class="frame frame--page" x="1" y="1" width=${W - 2} height=${H - 2} rx="5" />
+    ${auto ? svg`<path class="shade" d="M30 1 H54 Q59 1 59 6 V38 Q59 43 54 43 H30 Z" />` : svg``}
+    ${title(7, 14, 18)}${line(7, 21, 18)}
+    ${auto ? svg`${line(35, 14, 18, "line line--light line--title")}${line(35, 21, 18, "line line--light")}` : svg`${title(35, 14, 18)}${line(35, 21, 18)}`}`);
+
+export const THEME_DARK_MODES: VisualChoiceSet = {
+  id: "dark-mode",
+  label: "Dark mode",
+  inherit: { label: "Default", detail: "Follows the theme", visual: colourMode(false) },
+  options: [
+    { value: "off", label: "Off", help: "Light only", visual: colourMode(false) },
+    { value: "auto", label: "Automatic", help: "Follows the visitor's device", visual: colourMode(true) },
+  ],
+};
+
+/** A button with an icon `r` across, `gap` from its label. */
+const buttonIcon = (r: number, gap: number) =>
+  draw(svg`<rect class="cell cell--on" x="6" y=${H / 2 - 9} width="48" height="18" rx="4" />
+    <circle class="icon" cx=${13 + r} cy=${H / 2} r=${r} />
+    ${line(13 + r * 2 + gap, H / 2 - 1.5, Math.max(8, 36 - r * 2 - gap), "line line--light")}`);
+
+export const THEME_BUTTON_ICON_SIZES: VisualChoiceSet = {
+  id: "button-icon-size",
+  label: "Icon size",
+  inherit: { label: "Default", detail: "Follows the theme", visual: buttonIcon(3.5, 4) },
+  options: [
+    { value: "small", label: "Small", visual: buttonIcon(2.5, 4) },
+    { value: "normal", label: "Normal", visual: buttonIcon(3.5, 4) },
+    { value: "large", label: "Large", visual: buttonIcon(5, 4) },
+  ],
+};
+
+export const THEME_BUTTON_ICON_GAPS: VisualChoiceSet = {
+  id: "button-icon-gap",
+  label: "Icon gap",
+  inherit: { label: "Default", detail: "Follows the theme", visual: buttonIcon(3.5, 4) },
+  options: [
+    { value: "tight", label: "Tight", visual: buttonIcon(3.5, 1) },
+    { value: "normal", label: "Normal", visual: buttonIcon(3.5, 4) },
+    { value: "wide", label: "Wide", visual: buttonIcon(3.5, 8) },
+  ],
+};
+
+/** Which family the button's label is set in: the heading face, or the body face. */
+const labelFace = (heading: boolean) =>
+  draw(svg`<rect class="cell cell--on" x="6" y=${H / 2 - 9} width="48" height="18" rx="4" />
+    ${heading
+      ? svg`<rect class="line line--light" x="16" y=${H / 2 - 3} width="28" height="6" rx="1.5" />`
+      : svg`<rect class="line line--light" x="16" y=${H / 2 - 2} width="28" height="4" rx="2" />`}`);
+
+export const THEME_BUTTON_FONTS: VisualChoiceSet = {
+  id: "button-font",
+  label: "Label font",
+  inherit: { label: "Default", detail: "Follows the theme", visual: labelFace(false) },
+  options: [
+    { value: "heading", label: "Heading font", visual: labelFace(true) },
+    { value: "body", label: "Body font", visual: labelFace(false) },
+  ],
+};
+
 export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Object.fromEntries(
   [
     CARD_TYPES, IMAGE_POSITIONS, ASPECT_RATIOS, CARD_WIDTHS, CARD_HEIGHTS, GRID_COLUMNS,
@@ -836,6 +1100,11 @@ export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Obj
     THEME_MOBILE_PADDINGS, THEME_CARD_PADDINGS, THEME_RHYTHMS, THEME_PARAGRAPH_SPACINGS,
     THEME_GUTTERS, THEME_GRID_GAPS, THEME_LIST_INDENTS, THEME_LIST_ITEM_SPACES,
     THEME_HEADING_ALIGNMENTS,
+    THEME_TYPE_SCALES, THEME_LINE_HEIGHTS, THEME_HEADING_TRACKINGS, THEME_BODY_TRACKINGS,
+    THEME_BUTTON_TRACKINGS, THEME_CONTENT_WIDTHS, THEME_SECTION_WIDTHS, THEME_DENSITIES,
+    THEME_BREAKPOINTS, THEME_LOGO_SIZES, THEME_MOTION_SPEEDS, THEME_MOTION_EASINGS,
+    THEME_HOVER_LIFTS, THEME_DARK_MODES, THEME_BUTTON_ICON_SIZES, THEME_BUTTON_ICON_GAPS,
+    THEME_BUTTON_FONTS,
   ].map((s) => [s.id, s]),
 );
 
@@ -895,6 +1164,7 @@ export const visualChoiceDrawingStyles = `
   .vcd .bar { fill: color-mix(in srgb, var(--uui-color-selected) 22%, var(--uui-color-surface)); }
   .vcd .bar--float { stroke: color-mix(in srgb, currentColor 30%, transparent); stroke-width: .75; }
   .vcd .accent-line { fill: color-mix(in srgb, currentColor 55%, transparent); }
+  .vcd .accent-curve { fill: none; stroke: var(--uui-color-selected); stroke-width: 2.5; stroke-linecap: round; }
   .vcd .shade-soft { fill: color-mix(in srgb, #0f172a 16%, transparent); }
   .vcd .field { fill: var(--uui-color-surface); stroke: color-mix(in srgb, currentColor 35%, transparent); stroke-width: .75; }
   .vcd .field--light { stroke: none; fill: rgba(255, 255, 255, .9); }

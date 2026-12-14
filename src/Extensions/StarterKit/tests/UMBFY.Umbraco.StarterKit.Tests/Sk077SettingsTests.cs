@@ -68,6 +68,20 @@ public sealed partial class Sk077SettingsTests
     /// the values it adds, so it checks that direction only; the client's own test reads the built sets and holds
     /// the full lists in step.
     /// </summary>
+    /// <summary>
+    /// V1 issue #434: the end state. Every theme drop-down an editor meets is a selector with pictures, except the
+    /// three whose values are words with nothing to draw — a colour scheme id (the palettes themselves are the
+    /// picture), a style id, and where the fonts are hosted.
+    /// </summary>
+    [Fact]
+    public void OnlyTheChoicesWithNothingToDraw_AreStillPlainDropdowns()
+    {
+        string[] plain = [.. ThemeChoiceSets.All.Where(s => s.Visual is null).Select(s => s.Id).Order(StringComparer.Ordinal)];
+
+        Assert.Equal(["button-style-scheme", "font-hosting", "section-style-scheme"], plain);
+        Assert.Equal(ThemeChoiceSets.All.Count - plain.Length, ThemeChoiceSets.All.Count(s => s.Visual is not null));
+    }
+
     [Fact]
     public void NoPictureSet_OffersAValueItsDropdownRejects()
     {
