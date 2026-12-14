@@ -344,6 +344,16 @@ public static class NativeThemeProperties
             "Base button icon spacing",
             "Space between the icon and the label. Empty follows the theme.",
             ButtonsTab, "base", 16, "Buttons.Base.IconGap", "button-style-icon-gap"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileSize,
+            "Base button padding on mobile",
+            "Empty keeps the padding the base button already has.",
+            ButtonsTab, "base", 17, "Buttons.Base.MobileSize", "button-style-size"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileWidth,
+            "Base button width on mobile",
+            "Full makes the button span the width of its container on a small screen.",
+            ButtonsTab, "base", 18, "Buttons.Base.MobileWidth", "button-style-mobile-width"),
         NativeThemeProperty.Color(
             SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor,
             "Base button fill",
@@ -502,6 +512,17 @@ public static class NativeThemeProperties
             "The button style the band's own buttons use. A button that already carries a style of its own "
                 + "keeps it.",
             SectionsTab, "base", 20, "Sections.Base.Buttons", "section-style-buttons"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMobilePadding,
+            "Base padding on mobile",
+            "Vertical space inside the band on a small screen. Empty follows the padding above and the theme's "
+                + "own mobile reduction.",
+            SectionsTab, "base", 21, "Sections.Base.MobilePadding", "section-style-padding"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMobileAlign,
+            "Base text alignment on mobile",
+            "Alignment on a small screen. A block's own alignment still wins.",
+            SectionsTab, "base", 22, "Sections.Base.MobileAlign", "align"),
 
         NativeThemeProperty.Collection(
             SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,

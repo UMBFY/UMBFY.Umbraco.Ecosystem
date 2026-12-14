@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v44";
+    public const string SchemaVersion = "starter-kit-site-builder-v45";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -298,6 +298,21 @@ public static class SiteBuilderAliases
     /// <inheritdoc cref="SectionStyleButtons" />
     public const string SectionBaseButtons = "sectionBaseButtons";
 
+    /// <summary>
+    /// V1 issue #433: what the style changes on a small screen. Empty means the band looks on mobile the way it
+    /// looks everywhere else, which is what every style did before.
+    /// </summary>
+    public const string SectionStyleMobilePadding = "styleMobilePadding";
+
+    /// <inheritdoc cref="SectionStyleMobilePadding" />
+    public const string SectionStyleMobileAlign = "styleMobileAlign";
+
+    /// <inheritdoc cref="SectionStyleMobilePadding" />
+    public const string SectionBaseMobilePadding = "sectionBaseMobilePadding";
+
+    /// <inheritdoc cref="SectionStyleMobilePadding" />
+    public const string SectionBaseMobileAlign = "sectionBaseMobileAlign";
+
     /// <inheritdoc cref="SectionStyleGap" />
     public const string SectionBaseGap = "sectionBaseGap";
 
@@ -391,6 +406,21 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="ButtonStyleFont" />
     public const string ButtonStyleIconGap = "buttonIconGap";
+
+    /// <summary>
+    /// V1 issue #433: what the button style changes on a small screen. Empty means it looks on mobile the way it
+    /// looks everywhere else, which is what every style did before.
+    /// </summary>
+    public const string ButtonStyleMobileSize = "buttonMobileSize";
+
+    /// <inheritdoc cref="ButtonStyleMobileSize" />
+    public const string ButtonStyleMobileWidth = "buttonMobileWidth";
+
+    /// <inheritdoc cref="ButtonStyleMobileSize" />
+    public const string ButtonBaseMobileSize = "buttonBaseMobileSize";
+
+    /// <inheritdoc cref="ButtonStyleMobileSize" />
+    public const string ButtonBaseMobileWidth = "buttonBaseMobileWidth";
 
     /// <inheritdoc cref="ButtonStyleFont" />
     public const string ButtonBaseFont = "buttonBaseFont";

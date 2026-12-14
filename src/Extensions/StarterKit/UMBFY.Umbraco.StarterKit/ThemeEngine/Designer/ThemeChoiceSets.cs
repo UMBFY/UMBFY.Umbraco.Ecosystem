@@ -109,6 +109,7 @@ public static class ThemeChoiceSets
             ["tight", "normal", "wide", "wider"]),
         new("button-style-icon-size", "UMBFY - Button Style Icon Size", Key("33"), ["small", "normal", "large"]),
         new("button-style-icon-gap", "UMBFY - Button Style Icon Spacing", Key("34"), ["tight", "normal", "wide"]),
+        new("button-style-mobile-width", "UMBFY - Button Style Mobile Width", Key("35"), ["auto", "full"]),
     ];
 
     /// <summary>

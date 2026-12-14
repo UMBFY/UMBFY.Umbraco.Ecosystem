@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Section and button styles now say what they change on a small screen.** V1 issue #433. A style decided one
+look for every screen, so an editor who wanted less padding or a full-width button on mobile had to write CSS.
+A section style and the Base Content Section take padding and text alignment on mobile; a button style and the
+Base Button take padding and width. They compile into the same query the site stylesheet already switches at.
+An explicit mobile padding is the value the editor picked rather than a fraction of it, so it also neutralises
+the theme's own mobile reduction for that band. A style that sets nothing for mobile compiles no media query at
+all.
+
 **A button style now owns its label font and its icon.** V1 issue #433. A style could set the label's case and
 weight but not which of the theme's two fonts it used, its tracking, or the size of and space around an icon
 beside the label — so a display-font call to action meant hand-written CSS. All four are now fields on the

@@ -60,6 +60,16 @@ public sealed record RecipeSectionStyle
     public string? Align { get; init; }
 
     /// <summary>
+    /// V1 issue #433: vertical padding on a small screen, overriding <see cref="Padding" /> and the theme's own
+    /// mobile reduction for this band. <c>null</c> keeps the band looking on mobile the way it looks everywhere
+    /// else, which is what every style did before.
+    /// </summary>
+    public string? MobilePadding { get; init; }
+
+    /// <summary>Text alignment on a small screen (null follows <see cref="Align" />).</summary>
+    public string? MobileAlign { get; init; }
+
+    /// <summary>
     /// V1 issue #433: the style's own ink — the colours of the text roles inside the band. Each is a theme colour
     /// token (<c>color.text.heading</c>), a colour scheme id or a hex colour; anything else is dropped, so a
     /// value can never break out of the generated CSS. <c>null</c> inherits the Base Content Section, and then
@@ -138,6 +148,14 @@ public sealed record RecipeSectionStyle
             Radius = ThemeRecipe.Optional(Radius, "square", "small", "rounded", "large"),
             Shadow = ThemeRecipe.Optional(Shadow, "none", "soft", "medium", "strong"),
             Align = ThemeRecipe.Optional(Align, "start", "center", "end"),
+            MobilePadding = ThemeRecipe.Optional(
+                MobilePadding,
+                "none",
+                "compact",
+                "comfortable",
+                "spacious",
+                "extra"),
+            MobileAlign = ThemeRecipe.Optional(MobileAlign, "start", "center", "end"),
             HeadingColor = RecipeHeaderAppearance.ColorToken(HeadingColor),
             TextColor = RecipeHeaderAppearance.ColorToken(TextColor),
             MutedColor = RecipeHeaderAppearance.ColorToken(MutedColor),
@@ -401,7 +419,9 @@ public static class SectionStyleCatalog
             || style.Border is not null
             || style.Radius is not null
             || style.Shadow is not null
-            || style.Align is not null;
+            || style.Align is not null
+            || style.MobilePadding is not null
+            || style.MobileAlign is not null;
     }
 
     /// <summary>Whether the theme stores an edited Base Content Section, so picking it styles anything.</summary>
@@ -424,6 +444,8 @@ public static class SectionStyleCatalog
             Radius = style.Radius ?? @base.Radius,
             Shadow = style.Shadow ?? @base.Shadow,
             Align = style.Align ?? @base.Align,
+            MobilePadding = style.MobilePadding ?? @base.MobilePadding,
+            MobileAlign = style.MobileAlign ?? @base.MobileAlign,
             HeadingColor = style.HeadingColor ?? @base.HeadingColor,
             TextColor = style.TextColor ?? @base.TextColor,
             MutedColor = style.MutedColor ?? @base.MutedColor,
@@ -542,6 +564,7 @@ public static class SectionStyleCatalog
             css.Append('.').Append(ClassFor(s.Id)).Append('{').Append(body).Append("}\n");
         }
 
+        AppendMobile(css, s);
         AppendEyebrow(css, s);
         AppendInk(css, s);
 
@@ -549,6 +572,41 @@ public static class SectionStyleCatalog
         {
             css.Append(":where(.").Append(ClassFor(s.Id)).Append("){text-align:")
                 .Append(align == "start" ? "start" : align == "end" ? "end" : "center").Append(";}\n");
+        }
+    }
+
+    /// <summary>
+    /// The small-screen query the site stylesheet already uses for its own mobile rules, so a style's mobile
+    /// values and the stylesheet's switch at the same width (V1 issue #433).
+    /// </summary>
+    private const string MobileQuery = "@media (max-width:39.99rem){";
+
+    /// <summary>
+    /// What the style changes on a small screen (V1 issue #433). Mobile padding sets the band's own padding and
+    /// neutralises the theme's mobile reduction, so an explicit mobile choice is the value an editor picked
+    /// rather than a fraction of it; mobile alignment sits behind <c>:where()</c> for the same reason the
+    /// desktop one does, so a block's own alignment still wins.
+    /// </summary>
+    private static void AppendMobile(StringBuilder css, RecipeSectionStyle s)
+    {
+        if (s.MobilePadding is { } padding)
+        {
+            css.Append(MobileQuery).Append('.').Append(ClassFor(s.Id)).Append('{')
+                .Append(padding switch
+                {
+                    "none" => "--umbfy-section-space:0;",
+                    "compact" => "--umbfy-section-space:var(--umbfy-space-8, 2rem);",
+                    "comfortable" => "--umbfy-section-space:var(--umbfy-space-16, 4rem);",
+                    "spacious" => "--umbfy-section-space:var(--umbfy-space-24, 6rem);",
+                    _ => "--umbfy-section-space:var(--umbfy-space-32, 8rem);",
+                })
+                .Append("--umbfy-section-mobile-factor:1;}}\n");
+        }
+
+        if (s.MobileAlign is { } align)
+        {
+            css.Append(MobileQuery).Append(":where(.").Append(ClassFor(s.Id)).Append("){text-align:")
+                .Append(align == "start" ? "start" : align == "end" ? "end" : "center").Append(";}}\n");
         }
     }
 

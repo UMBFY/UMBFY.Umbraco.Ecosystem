@@ -327,6 +327,8 @@ public static class ThemeRecipeProjection
             ["buttonBaseLetterSpacing"] = buttonBase.LetterSpacing,
             ["buttonBaseIconSize"] = buttonBase.IconSize,
             ["buttonBaseIconGap"] = buttonBase.IconGap,
+            ["buttonBaseMobileSize"] = buttonBase.MobileSize,
+            ["buttonBaseMobileWidth"] = buttonBase.MobileWidth,
             ["buttonBaseTextColor"] = buttonBase.TextColor,
             ["buttonBaseBackgroundColor"] = buttonBase.BackgroundColor,
             ["buttonBaseBorderColor"] = buttonBase.BorderColor,
@@ -355,6 +357,8 @@ public static class ThemeRecipeProjection
             ["sectionBaseEyebrowPosition"] = sectionBase.EyebrowPosition,
             ["sectionBaseEyebrowLine"] = sectionBase.EyebrowLine,
             ["sectionBaseButtons"] = sectionBase.Buttons,
+            ["sectionBaseMobilePadding"] = sectionBase.MobilePadding,
+            ["sectionBaseMobileAlign"] = sectionBase.MobileAlign,
 
             ["customCss"] = r.CustomCss,
             ["customJs"] = r.CustomJs,
@@ -429,6 +433,8 @@ public static class ThemeRecipeProjection
                 EyebrowPosition = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowPosition),
                 EyebrowLine = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowLine),
                 Buttons = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleButtons),
+                MobilePadding = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleMobilePadding),
+                MobileAlign = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleMobileAlign),
             });
         }
 
@@ -499,6 +505,10 @@ public static class ThemeRecipeProjection
                 SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowPosition, prior.EyebrowPosition),
             EyebrowLine = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowLine, prior.EyebrowLine),
             Buttons = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseButtons, prior.Buttons),
+            MobilePadding = native.Text(
+                SiteBuilder.SiteBuilderAliases.SectionBaseMobilePadding,
+                prior.MobilePadding),
+            MobileAlign = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseMobileAlign, prior.MobileAlign),
         };
     }
 
@@ -560,6 +570,10 @@ public static class ThemeRecipeProjection
                     ?? @base.LetterSpacing,
                 IconSize = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleIconSize) ?? @base.IconSize,
                 IconGap = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleIconGap) ?? @base.IconGap,
+                MobileSize = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleMobileSize)
+                    ?? @base.MobileSize,
+                MobileWidth = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleMobileWidth)
+                    ?? @base.MobileWidth,
                 BorderWidth = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBorderWidth)
                     ?? @base.BorderWidth,
                 TextColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleTextColor) ?? @base.TextColor,
@@ -606,6 +620,8 @@ public static class ThemeRecipeProjection
                 prior.LetterSpacing),
             IconSize = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseIconSize, prior.IconSize),
             IconGap = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseIconGap, prior.IconGap),
+            MobileSize = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseMobileSize, prior.MobileSize),
+            MobileWidth = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseMobileWidth, prior.MobileWidth),
             TextColor = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseTextColor, prior.TextColor),
             BackgroundColor = native.Text(
                 SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor, prior.BackgroundColor),

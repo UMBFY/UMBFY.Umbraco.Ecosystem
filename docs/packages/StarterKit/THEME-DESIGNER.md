@@ -362,6 +362,13 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   `.umbfy-btn__icon` rather than the button, because that is where the shipped stylesheet sets
   `--umbfy-icon-size`; icon spacing sets the button's own `gap`. All four inherit the Base Button when empty,
   and a style that sets none of them compiles exactly the CSS it compiled before.
+- **A style says what changes on a small screen (V1 issue #433).** Padding and text alignment on mobile compile
+  inside `@media (max-width:39.99rem)`, the width the site stylesheet already switches at. Mobile padding also
+  sets `--umbfy-section-mobile-factor:1` for that band, because an explicit mobile value is the value the
+  editor picked, not a fraction of it; mobile alignment sits behind `:where()` for the same reason the desktop
+  one does. Both inherit the Base Content Section when empty, and a style that sets neither compiles no media
+  query at all. A button style does the same with padding and width on mobile — **Full** makes the button span
+  its container — and a link button takes no mobile padding, the same exception its desktop padding makes.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to

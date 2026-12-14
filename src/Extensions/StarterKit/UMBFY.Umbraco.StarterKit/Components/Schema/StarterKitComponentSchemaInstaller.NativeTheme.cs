@@ -166,6 +166,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.ButtonStyleIconGap, "Icon spacing", choices["button-style-icon-gap"],
                         "style", "Style", 110, "Space between the icon and the label. Empty follows the theme."),
                     Prop(
+                        SiteBuilderAliases.ButtonStyleMobileSize, "Padding on mobile",
+                        choices["button-style-size"],
+                        "mobile", "Mobile", 0, "Empty keeps the padding the style already has."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleMobileWidth, "Width on mobile",
+                        choices["button-style-mobile-width"],
+                        "mobile", "Mobile", 10,
+                        "Full makes the button span the width of its container on a small screen."),
+                    Prop(
                         SiteBuilderAliases.ButtonStyleBackgroundColor, "Fill", color,
                         "ink", "Colours", 0,
                         "Empty derives the fill from the kind and colour scheme, as it always has."),
@@ -281,6 +290,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         "style", "Style", 100,
                         "The button style this band's own buttons use. A button that already carries a style of "
                         + "its own keeps it."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleMobilePadding, "Padding on mobile",
+                        choices["section-style-padding"],
+                        "mobile", "Mobile", 0,
+                        "Vertical space inside the band on a small screen. Empty follows the padding above and "
+                        + "the theme's own mobile reduction."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleMobileAlign, "Text alignment on mobile", choices["align"],
+                        "mobile", "Mobile", 10,
+                        "Alignment on a small screen. A block's own alignment still wins."),
                     Prop(
                         SiteBuilderAliases.SectionStyleHeadingColor, "Heading colour", color,
                         "ink", "Colours", 0,

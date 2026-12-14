@@ -55,6 +55,8 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.SectionStyleEyebrowPosition, s.EyebrowPosition),
                 (SiteBuilderAliases.SectionStyleEyebrowLine, s.EyebrowLine),
                 (SiteBuilderAliases.SectionStyleButtons, s.Buttons),
+                (SiteBuilderAliases.SectionStyleMobilePadding, s.MobilePadding),
+                (SiteBuilderAliases.SectionStyleMobileAlign, s.MobileAlign),
             });
     }
 
@@ -83,6 +85,8 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.ButtonStyleLetterSpacing, s.LetterSpacing),
                 (SiteBuilderAliases.ButtonStyleIconSize, s.IconSize),
                 (SiteBuilderAliases.ButtonStyleIconGap, s.IconGap),
+                (SiteBuilderAliases.ButtonStyleMobileSize, s.MobileSize),
+                (SiteBuilderAliases.ButtonStyleMobileWidth, s.MobileWidth),
                 (SiteBuilderAliases.ButtonStyleTextColor, s.TextColor),
                 (SiteBuilderAliases.ButtonStyleBackgroundColor, s.BackgroundColor),
                 (SiteBuilderAliases.ButtonStyleBorderColor, s.BorderColor),

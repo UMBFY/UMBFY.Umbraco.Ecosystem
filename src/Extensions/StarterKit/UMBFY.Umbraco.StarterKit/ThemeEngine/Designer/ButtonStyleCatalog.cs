@@ -72,6 +72,15 @@ public sealed record RecipeButtonStyle
     /// <summary><c>tight</c>, <c>normal</c> or <c>wide</c> space between icon and label (null follows the theme).</summary>
     public string? IconGap { get; init; }
 
+    /// <summary>
+    /// V1 issue #433: padding on a small screen, overriding <see cref="Size" /> there. <c>null</c> keeps the
+    /// button looking on mobile the way it looks everywhere else, which is what every style did before.
+    /// </summary>
+    public string? MobileSize { get; init; }
+
+    /// <summary><c>auto</c> or <c>full</c> width on a small screen (null keeps the width it already had).</summary>
+    public string? MobileWidth { get; init; }
+
     public RecipeButtonStyle NormalizeFields()
     {
         string scheme = (Scheme ?? string.Empty).Trim().ToLowerInvariant();
@@ -94,6 +103,8 @@ public sealed record RecipeButtonStyle
             LetterSpacing = ThemeRecipe.Optional(LetterSpacing, "tight", "normal", "wide", "wider"),
             IconSize = ThemeRecipe.Optional(IconSize, "small", "normal", "large"),
             IconGap = ThemeRecipe.Optional(IconGap, "tight", "normal", "wide"),
+            MobileSize = ThemeRecipe.Optional(MobileSize, "compact", "normal", "roomy"),
+            MobileWidth = ThemeRecipe.Optional(MobileWidth, "auto", "full"),
             TextColor = RecipeHeaderAppearance.ColorToken(TextColor),
             BackgroundColor = RecipeHeaderAppearance.ColorToken(BackgroundColor),
             BorderColor = RecipeHeaderAppearance.ColorToken(BorderColor),
@@ -241,7 +252,9 @@ public static class ButtonStyleCatalog
             || style.Font is not null
             || style.LetterSpacing is not null
             || style.IconSize is not null
-            || style.IconGap is not null;
+            || style.IconGap is not null
+            || style.MobileSize is not null
+            || style.MobileWidth is not null;
     }
 
     /// <summary>
@@ -393,6 +406,8 @@ public static class ButtonStyleCatalog
             css.Append(sel).Append(" .umbfy-btn__icon{--umbfy-icon-size:").Append(icon).Append("}\n");
         }
 
+        AppendMobile(css, sel, s);
+
         css.Append(sel).Append(":hover{");
         css.Append(s.Base == "link"
             ? "color:var(--umbfy-color-text-link-hover,var(--umbfy-color-text-link));"
@@ -415,6 +430,37 @@ public static class ButtonStyleCatalog
         {
             css.Append(sel).Append(":focus-visible,").Append(sel).Append(":active{")
                 .Append(states).Append("}\n");
+        }
+    }
+
+    /// <summary>
+    /// What the style changes on a small screen (V1 issue #433), at the width the site stylesheet already
+    /// switches at. A link button has no padding to change, the same exception the desktop padding makes.
+    /// </summary>
+    private static void AppendMobile(StringBuilder css, string sel, RecipeButtonStyle s)
+    {
+        StringBuilder body = new();
+        if (s.Base != "link")
+        {
+            body.Append(s.MobileSize switch
+            {
+                "compact" => "padding:.5em 1em;",
+                "normal" => "padding:.7em 1.4em;",
+                "roomy" => "padding:.9em 1.8em;",
+                _ => string.Empty,
+            });
+        }
+
+        body.Append(s.MobileWidth switch
+        {
+            "full" => "width:100%;",
+            "auto" => "width:auto;",
+            _ => string.Empty,
+        });
+
+        if (body.Length > 0)
+        {
+            css.Append("@media (max-width:39.99rem){").Append(sel).Append('{').Append(body).Append("}}\n");
         }
     }
 
