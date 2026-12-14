@@ -67,6 +67,25 @@ public static partial class ThemeFontCatalog
         Google("Noto Sans", "sans"),
         Google("Space Grotesk", "sans"),
 
+        Google("Mulish", "sans"),
+        Google("Barlow", "sans"),
+        Google("Quicksand", "sans"),
+        Google("Urbanist", "sans"),
+        Google("Sora", "sans"),
+        Google("Albert Sans", "sans"),
+        Google("Lexend", "sans"),
+        Google("Jost", "sans"),
+        Google("Cabin", "sans"),
+        Google("Heebo", "sans"),
+        Google("Public Sans", "sans"),
+        Google("Assistant", "sans"),
+        Google("PT Sans", "sans"),
+        Google("Titillium Web", "sans"),
+        Google("Nunito Sans", "sans"),
+        Google("Red Hat Display", "sans"),
+        Google("Schibsted Grotesk", "sans"),
+        Google("Onest", "sans"),
+
         // Google Fonts: serif.
         Google("Playfair Display", "serif"),
         Google("Merriweather", "serif"),
@@ -79,11 +98,39 @@ public static partial class ThemeFontCatalog
         Google("Cormorant Garamond", "serif"),
         Google("Crimson Pro", "serif"),
 
+        Google("Bitter", "serif"),
+        Google("Spectral", "serif"),
+        Google("Newsreader", "serif"),
+        Google("Instrument Serif", "serif"),
+        Google("PT Serif", "serif"),
+        Google("Noto Serif", "serif"),
+        Google("Roboto Slab", "serif"),
+        Google("Zilla Slab", "serif"),
+        Google("Cardo", "serif"),
+        Google("Literata", "serif"),
+
         // Google Fonts: display.
         Google("Oswald", "display"),
         Google("Bebas Neue", "display"),
         Google("Archivo", "display"),
         Google("Syne", "display"),
+        Google("Anton", "display"),
+        Google("Abril Fatface", "display"),
+        Google("Alfa Slab One", "display"),
+        Google("Unbounded", "display"),
+        Google("Prata", "display"),
+        Google("Righteous", "display"),
+        Google("Caveat", "display"),
+        Google("Dancing Script", "display"),
+        Google("Pacifico", "display"),
+
+        // Google Fonts: monospace.
+        Google("JetBrains Mono", "mono"),
+        Google("Fira Code", "mono"),
+        Google("IBM Plex Mono", "mono"),
+        Google("Source Code Pro", "mono"),
+        Google("Roboto Mono", "mono"),
+        Google("Space Mono", "mono"),
     ];
 
     public static ThemeFont? Find(string? id) =>

@@ -79,6 +79,28 @@ export function fetchThemeDesignerOptions(
   return starterKitFetch<ThemeDesignerOptions>(getConfig, `theme-designer/options${query}`, { signal });
 }
 
+/** A font file picked in the Media library, as the server reads it (SK-08.3.1). */
+export interface ThemeDesignerFontFile {
+  url: string;
+  format: "woff2" | "woff";
+  suggestedName: string;
+  weight: number;
+  style: "normal" | "italic";
+}
+
+/** Resolves a Media item to a usable font file, or throws with the server's reason (.ttf, no file, …). */
+export function fetchThemeFontFile(
+  getConfig: StarterKitAuthConfigProvider,
+  mediaKey: string,
+  signal?: AbortSignal,
+): Promise<ThemeDesignerFontFile> {
+  return starterKitFetch<ThemeDesignerFontFile>(
+    getConfig,
+    `theme-designer/font-file?mediaKey=${encodeURIComponent(mediaKey)}`,
+    { signal },
+  );
+}
+
 export function requestThemePreview(
   getConfig: StarterKitAuthConfigProvider,
   recipe: ThemeRecipe,

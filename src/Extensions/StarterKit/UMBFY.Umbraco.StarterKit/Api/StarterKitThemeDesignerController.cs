@@ -152,6 +152,32 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
             _authorization.CanPublish(_authorization.CurrentUser)));
     }
 
+    /// <summary>
+    /// Resolves a font file picked in the Media library: its URL plus the family name, weight and style its
+    /// file name suggests. Only .woff2/.woff are accepted; anything else comes back as a message to show.
+    /// </summary>
+    [HttpGet("font-file")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(FontFileDescription), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult FontFile([FromQuery] Guid mediaKey)
+    {
+        if (mediaKey == Guid.Empty)
+        {
+            return BadRequest();
+        }
+
+        string? url = _media.UrlForKey(mediaKey);
+        if (string.IsNullOrEmpty(url))
+        {
+            return NotFound();
+        }
+
+        FontFileDescription? described = FontFileNaming.Describe(url, out string? error);
+        return described is null ? BadRequest(new { error }) : Ok(described);
+    }
+
     /// <summary>Assign a Theme as the site theme on the Designs folder's parent Site Settings.</summary>
     [HttpPost("gallery/assign")]
     [MapToApiVersion("1.0")]
