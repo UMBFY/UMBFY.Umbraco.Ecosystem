@@ -150,7 +150,7 @@ public sealed class IntroOutroCompositionTests
 
     [Fact]
     public void TheSchemaStamp_MovedWithTheCompositions() =>
-        Assert.Equal("starter-kit-site-builder-v48", UMBFY.Umbraco.StarterKit.SiteBuilder.SiteBuilderAliases.SchemaVersion);
+        Assert.Equal("starter-kit-site-builder-v49", UMBFY.Umbraco.StarterKit.SiteBuilder.SiteBuilderAliases.SchemaVersion);
 
     // ---------------------------------------------------------------- the intro switch
 

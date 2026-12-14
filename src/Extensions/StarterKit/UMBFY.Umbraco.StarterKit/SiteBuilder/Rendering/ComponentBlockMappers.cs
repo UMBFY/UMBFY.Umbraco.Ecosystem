@@ -1241,7 +1241,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 order++,
                 Appearance: _services.CardAppearance(settings, 1),
                 Location: PublishedValues.Text(item, "location"),
-                Link: PublishedValues.Link(item, "link"),
+                Link: BlockMappingServices.ItemLink(item),
                 Tag: PublishedValues.Text(item, "tag")));
         }
 

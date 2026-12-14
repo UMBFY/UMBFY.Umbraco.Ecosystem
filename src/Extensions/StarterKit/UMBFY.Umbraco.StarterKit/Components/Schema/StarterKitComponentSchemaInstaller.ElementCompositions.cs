@@ -85,6 +85,21 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// field is shown in the backoffice that the front end would ignore. Their heading is the block's content
     /// rather than an intro above a body, so the intro switch would have nothing meaningful to hide there either.
     /// </summary>
+    /// <summary>
+    /// 0.104 (#435): item types that carry a link and whose rendered link honours an accessible label. The team's
+    /// social links build their own label from the member's name, and the header, footer and gallery items render
+    /// through other paths, so none of them gets a field that would do nothing.
+    /// </summary>
+    internal static readonly Guid[] ItemAccessibilityTargets =
+    [
+        ComponentSchemaAliases.FeatureItemKey,
+        ComponentSchemaAliases.CardItemKey,
+        ComponentSchemaAliases.LogoItemKey,
+        ComponentSchemaAliases.TeamMemberKey,
+        ComponentSchemaAliases.ScheduleSessionKey,
+        ComponentSchemaAliases.CaseStudyItemKey,
+    ];
+
     internal static readonly Guid[] IntroOutroCompositionTargets =
     [
         ComponentSchemaAliases.FeatureGridContentKey,
@@ -208,6 +223,28 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsurePropertyLabelsAsync(ComponentSchemaAliases.BlockChromeCompositionKey, SettingsLabels, created, cancellationToken).ConfigureAwait(false);
         chrome = _contentTypes.Get(ComponentSchemaAliases.BlockChromeCompositionKey) ?? chrome;
 
+        IContentType accessibility = await EnsureElementAsync(
+                ComponentSchemaAliases.ItemAccessibilityCompositionKey,
+                ComponentSchemaAliases.ItemAccessibilityComposition,
+                "UMBFY Item Accessibility",
+                "Shared accessible label for a linked item (composition).",
+                "icon-eye",
+                SchemaFolderCatalog.DocCompositionsKey,
+                [
+                    Prop(
+                        ComponentSchemaAliases.AccessibleLabelAlias,
+                        "Accessible Label",
+                        dts.TextBox,
+                        "content",
+                        "Content",
+                        20,
+                        "What a screen reader announces instead of the link text, e.g. \"Read the Northwind case study\" where the link reads \"Read more\". Leave empty to announce the link text."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         IContentType intro = await EnsureElementAsync(
                 ComponentSchemaAliases.BlockIntroCompositionKey,
                 ComponentSchemaAliases.BlockIntroComposition,
@@ -282,6 +319,17 @@ public sealed partial class StarterKitComponentSchemaInstaller
         foreach (Guid key in HeadingCompositionTargets)
         {
             await AttachCompositionAsync(key, heading, ["heading"], created, cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (Guid key in ItemAccessibilityTargets)
+        {
+            await AttachCompositionAsync(
+                    key,
+                    accessibility,
+                    [ComponentSchemaAliases.AccessibleLabelAlias],
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
 
         foreach (Guid key in IntroOutroCompositionTargets)
