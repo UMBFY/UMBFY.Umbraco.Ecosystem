@@ -1,0 +1,241 @@
+using System.Text;
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Tracking;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
+using Xunit;
+
+namespace UMBFY.Umbraco.StarterKit.Tests;
+
+/// <summary>
+/// V1 issue #435: the shared Intro and Outro compositions. The intro keeps a single owner — the Heading
+/// composition — and gains only its own switch; the outro is a new closing block that renders nothing unless an
+/// editor turned it on and filled something in.
+/// </summary>
+public sealed class IntroOutroCompositionTests
+{
+    private static HeadingValue Heading(string text = "", string element = "h2", string? eyebrow = null, string align = "start") =>
+        new(text, element, eyebrow, EyebrowAlign: align);
+
+    private static UmbfyButton Button() =>
+        new(
+            new UmbfyLink(UmbfyLinkKind.External, "Contact us", "/contact"),
+            StyleVariant: "primary",
+            ColorTokenId: null,
+            Size: "m",
+            Shape: "rounded",
+            Icon: null,
+            IconPosition: "start",
+            Tracking: ComponentTrackingMetadata.Disabled,
+            CssModifier: string.Empty);
+
+    private static string Render(OutroValue? outro, string? sectionAlign = null)
+    {
+        StringBuilder sb = new();
+        if (OutroMarkup.TryOpen(sb, outro, null, null, sectionAlign))
+        {
+            sb.Append(OutroMarkup.CloseTag);
+        }
+
+        return sb.ToString();
+    }
+
+    // ---------------------------------------------------------------- aliases and keys
+
+    [Fact]
+    public void TheIntroAndOutroAliases_AreDistinct_AndStable()
+    {
+        Assert.Equal("showIntro", ComponentSchemaAliases.ShowIntroAlias);
+        Assert.Equal("showOutro", ComponentSchemaAliases.ShowOutroAlias);
+        Assert.Equal("outroHeading", ComponentSchemaAliases.OutroHeadingAlias);
+        Assert.Equal("outroDescription", ComponentSchemaAliases.OutroDescriptionAlias);
+        Assert.Equal("outroButtons", ComponentSchemaAliases.OutroButtonsAlias);
+
+        string[] all =
+        [
+            ComponentSchemaAliases.ShowIntroAlias,
+            ComponentSchemaAliases.ShowOutroAlias,
+            ComponentSchemaAliases.OutroHeadingAlias,
+            ComponentSchemaAliases.OutroDescriptionAlias,
+            ComponentSchemaAliases.OutroButtonsAlias,
+            // The intro's own content stays where it already lives, so these must never collide with it.
+            "heading",
+            "description",
+            "buttons",
+        ];
+        Assert.Equal(all.Length, all.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void TheCompositionKeys_AreFixed_AndDoNotCollide()
+    {
+        Assert.Equal(Guid.Parse("a1000001-0007-4000-8000-000000000050"), ComponentSchemaAliases.BlockOutroCompositionKey);
+        Assert.Equal(Guid.Parse("a1000001-0007-4000-8000-000000000051"), ComponentSchemaAliases.BlockIntroCompositionKey);
+        Assert.Equal("umbfyBlockOutro", ComponentSchemaAliases.BlockOutroComposition);
+        Assert.Equal("umbfyBlockIntro", ComponentSchemaAliases.BlockIntroComposition);
+
+        Guid[] compositions =
+        [
+            ComponentSchemaAliases.BlockHeadingCompositionKey,
+            ComponentSchemaAliases.BlockActionsCompositionKey,
+            ComponentSchemaAliases.BlockChromeCompositionKey,
+            ComponentSchemaAliases.BlockIntroCompositionKey,
+            ComponentSchemaAliases.BlockOutroCompositionKey,
+        ];
+        Assert.Equal(compositions.Length, compositions.Distinct().Count());
+    }
+
+    [Fact]
+    public void TheCompositionsAttach_ByCapability_NotToEveryBlock()
+    {
+        Guid[] targets = StarterKitComponentSchemaInstaller.IntroOutroCompositionTargets;
+        Assert.Equal(targets.Length, targets.Distinct().Count());
+
+        // Sections with a body worth closing.
+        Assert.Contains(ComponentSchemaAliases.CardGridContentKey, targets);
+        Assert.Contains(ComponentSchemaAliases.FeatureGridContentKey, targets);
+        Assert.Contains(ComponentSchemaAliases.FaqContentKey, targets);
+        Assert.Contains(ComponentSchemaAliases.PricingContentKey, targets);
+
+        // A hero opens a page; a banner, a map or an embed is the closing block. None of them gets one.
+        Assert.DoesNotContain(ComponentSchemaAliases.HeroContentKey, targets);
+        Assert.DoesNotContain(ComponentSchemaAliases.CtaBannerContentKey, targets);
+        Assert.DoesNotContain(ComponentSchemaAliases.MapContentKey, targets);
+        Assert.DoesNotContain(ComponentSchemaAliases.CodeContentKey, targets);
+
+        // Text Section and Hero render through their own markup renderers; they join under #436.
+        Assert.DoesNotContain(ComponentSchemaAliases.TextSectionContentKey, targets);
+    }
+
+    [Fact]
+    public void TheSchemaStamp_MovedWithTheCompositions() =>
+        Assert.Equal("starter-kit-site-builder-v48", UMBFY.Umbraco.StarterKit.SiteBuilder.SiteBuilderAliases.SchemaVersion);
+
+    // ---------------------------------------------------------------- the intro switch
+
+    [Fact]
+    public void AnElementWithoutTheIntroSwitch_StillShowsItsIntro() =>
+        Assert.True(BlockMappingServices.ShowIntro(null));
+
+    [Fact]
+    public void TheRenderModel_ShowsItsIntroByDefault()
+    {
+        MarketingRenderModel<string> model = new("body", "standard", "theme", "umbfy-section");
+        Assert.True(model.ShowIntro);
+        Assert.Null(model.Outro);
+    }
+
+    // ---------------------------------------------------------------- the outro
+
+    [Fact]
+    public void ABlockWithoutTheOutroComposition_RendersNothing() =>
+        Assert.Equal(string.Empty, Render(null));
+
+    [Fact]
+    public void AnOutroThatIsOff_RendersNothing_AndKeepsWhatItHolds()
+    {
+        OutroValue outro = new(Show: false, Heading("Ready to start?"), "<p>Talk to us.</p>");
+        Assert.Equal(string.Empty, Render(outro));
+
+        // Hidden, not cleared: the values are still on the model for the editor to switch back on.
+        Assert.Equal("Ready to start?", outro.Heading.Text);
+        Assert.Equal("<p>Talk to us.</p>", outro.DescriptionHtml);
+    }
+
+    [Fact]
+    public void AnOutroThatIsOnButEmpty_RendersNoWrapperAndNoSpacing()
+    {
+        Assert.Equal(string.Empty, Render(new OutroValue(Show: true, Heading())));
+        Assert.Equal(string.Empty, Render(new OutroValue(Show: true, Heading(), "   ")));
+        Assert.Equal(string.Empty, Render(new OutroValue(Show: true, Heading(), null, new UmbfyButtonGroup([]))));
+    }
+
+    [Fact]
+    public void AnOutroWithOnlyButtons_OpensTheWrapperWithoutAHeading()
+    {
+        // The caller appends the buttons, so TryOpen writes the wrapper alone.
+        string html = Render(new OutroValue(
+            Show: true,
+            Heading(),
+            null,
+            new UmbfyButtonGroup([Button()])));
+
+        Assert.Equal("<footer class=\"umbfy-section-outro\"></footer>", html);
+    }
+
+    [Fact]
+    public void TheOutroHeading_KeepsItsOwnTag_AndItsOwnClass()
+    {
+        string html = Render(new OutroValue(Show: true, Heading("Still deciding?", "h3")));
+
+        Assert.Contains("<h3 class=\"umbfy-section-outro__heading\">Still deciding?</h3>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-section-header", html, StringComparison.Ordinal);
+        Assert.StartsWith("<footer class=\"umbfy-section-outro\">", html, StringComparison.Ordinal);
+        Assert.EndsWith("</footer>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheOutroHeading_IsEncoded()
+    {
+        string html = Render(new OutroValue(Show: true, Heading("Tom & Jerry <script>", "h3")));
+
+        Assert.Contains("Tom &amp; Jerry &lt;script&gt;", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheOutroEyebrow_RendersWithTheSharedHeadingChrome()
+    {
+        string html = Render(new OutroValue(Show: true, Heading("Next steps", "h3", "What now")));
+
+        Assert.Contains("umbfy-eyebrow", html, StringComparison.Ordinal);
+        Assert.Contains("What now", html, StringComparison.Ordinal);
+        // One heading renderer: the chrome wrapper is the same one the intro uses.
+        Assert.Contains("umbfy-heading", html, StringComparison.Ordinal);
+        Assert.True(html.IndexOf("What now", StringComparison.Ordinal) < html.IndexOf("Next steps", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheOutroText_IsWrittenAsMarkup_NotEscapedAgain()
+    {
+        string html = Render(new OutroValue(Show: true, Heading(), "<p>Read the <strong>guide</strong>.</p>"));
+
+        Assert.Contains("<p>Read the <strong>guide</strong>.</p>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("&lt;strong&gt;", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnOutroWithTextButNoHeading_RendersTheTextAlone()
+    {
+        string html = Render(new OutroValue(Show: true, Heading(), "<p>Prices exclude VAT.</p>"));
+
+        Assert.Contains("<p>Prices exclude VAT.</p>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-section-outro__heading", html, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("umbfy-section umbfy-text-center", "center")]
+    [InlineData("umbfy-section umbfy-text-end", "end")]
+    public void TheOutro_FollowsTheSectionsAlignment(string cssClasses, string expected)
+    {
+        string? align = HeadingMarkup.SectionAlign(cssClasses);
+        Assert.Equal(expected, align);
+
+        string html = Render(new OutroValue(Show: true, Heading("Next steps", "h3", "What now")), align);
+        Assert.Contains("umbfy-heading__eyebrow--" + expected, html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnOutroHeadingWithItsOwnAlignment_WinsOverTheSection()
+    {
+        string html = Render(
+            new OutroValue(Show: true, Heading("Next steps", "h3", "What now") with { Align = "start" }),
+            "center");
+
+        Assert.Contains("umbfy-heading__eyebrow--start", html, StringComparison.Ordinal);
+    }
+}

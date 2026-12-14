@@ -802,7 +802,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 heading.Element,
                 UmbfyTextStyle.HeadingElements),
             LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements),
-            Heading: heading);
+            Heading: heading,
+            ShowIntro: BlockMappingServices.ShowIntro(context.Content),
+            Outro: _services.Outro(context.Content));
 
         string folder = component?.ViewFolder ?? kind;
         return new UmbfyBlockView(component, folder, look.VariantId, model, () => fallback(model));

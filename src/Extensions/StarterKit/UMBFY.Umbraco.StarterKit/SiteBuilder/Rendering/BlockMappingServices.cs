@@ -2,6 +2,8 @@ using System.Text.Json;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using Umbraco.Cms.Core.Models.PublishedContent;
@@ -160,6 +162,33 @@ public sealed class BlockMappingServices
         classes.AddRange(extra.Where(c => !string.IsNullOrWhiteSpace(c)));
         classes.AddRange(appearance.Classes);
         return string.Join(' ', classes.Distinct(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// 0.104 (#435): the intro switch of the Intro composition. An element without the property — every block
+    /// before the composition, and every block outside the intro/outro capability set — reads true, so existing
+    /// sites keep showing their heading, eyebrow and description.
+    /// </summary>
+    public static bool ShowIntro(IPublishedElement? element) =>
+        PublishedValues.Bool(element, ComponentSchemaAliases.ShowIntroAlias, defaultValue: true);
+
+    /// <summary>
+    /// 0.104 (#435): the closing block of the Outro composition. Null when the element has no outro at all, so a
+    /// block without the composition renders byte-for-byte as before.
+    /// </summary>
+    public OutroValue? Outro(IPublishedElement? element)
+    {
+        if (element is null || !PublishedValues.Has(element, ComponentSchemaAliases.ShowOutroAlias))
+        {
+            return null;
+        }
+
+        string? description = RichText.Sanitize(PublishedValues.Html(element, ComponentSchemaAliases.OutroDescriptionAlias));
+        return new OutroValue(
+            PublishedValues.Bool(element, ComponentSchemaAliases.ShowOutroAlias),
+            HeadingValue.Read(element, ComponentSchemaAliases.OutroHeadingAlias),
+            string.IsNullOrWhiteSpace(description) ? null : description,
+            ButtonGroup(element, ComponentSchemaAliases.OutroButtonsAlias, legacyAlias: string.Empty));
     }
 
     /// <summary>

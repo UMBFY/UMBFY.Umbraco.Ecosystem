@@ -30,6 +30,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "responsive",
         "design",
         "appearance",
+        "outroHeading",
+        "outroDescription",
+        "outroButtons",
     };
 
     private static readonly Guid[] HeadingCompositionTargets =
@@ -72,6 +75,33 @@ public sealed partial class StarterKitComponentSchemaInstaller
         ComponentSchemaAliases.ContentMediaContentKey,
         ComponentSchemaAliases.CtaBannerContentKey,
         ComponentSchemaAliases.PricingContentKey,
+    ];
+
+    /// <summary>
+    /// 0.104 (#435): blocks that can carry a closing block. A section with a body worth closing (items, plans,
+    /// questions, a story) gets the Outro composition; the Hero opens a page and never closes one, and the
+    /// single-purpose embeds (Map, Embed, HTML, Site Map, Code, Countdown, Video) keep their own minimal Content tab.
+    /// Hero and Text Section render through their own markup renderers and join under #436, not here, so that no
+    /// field is shown in the backoffice that the front end would ignore. Their heading is the block's content
+    /// rather than an intro above a body, so the intro switch would have nothing meaningful to hide there either.
+    /// </summary>
+    internal static readonly Guid[] IntroOutroCompositionTargets =
+    [
+        ComponentSchemaAliases.FeatureGridContentKey,
+        ComponentSchemaAliases.CardGridContentKey,
+        ComponentSchemaAliases.ContentMediaContentKey,
+        ComponentSchemaAliases.FaqContentKey,
+        ComponentSchemaAliases.TestimonialsContentKey,
+        ComponentSchemaAliases.StatisticsContentKey,
+        ComponentSchemaAliases.LogoCloudContentKey,
+        ComponentSchemaAliases.PricingContentKey,
+        ComponentSchemaAliases.ImageGalleryContentKey,
+        ComponentSchemaAliases.IconListContentKey,
+        ComponentSchemaAliases.RelatedContentKey,
+        ComponentSchemaAliases.TabsContentKey,
+        ComponentSchemaAliases.TeamContentKey,
+        ComponentSchemaAliases.ProcessContentKey,
+        ComponentSchemaAliases.CaseStudyContentKey,
     ];
 
     private static readonly Guid[] ChromeCompositionTargets =
@@ -178,9 +208,98 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await EnsurePropertyLabelsAsync(ComponentSchemaAliases.BlockChromeCompositionKey, SettingsLabels, created, cancellationToken).ConfigureAwait(false);
         chrome = _contentTypes.Get(ComponentSchemaAliases.BlockChromeCompositionKey) ?? chrome;
 
+        IContentType intro = await EnsureElementAsync(
+                ComponentSchemaAliases.BlockIntroCompositionKey,
+                ComponentSchemaAliases.BlockIntroComposition,
+                "UMBFY Block Intro",
+                "Shared switch for the section intro the Heading composition owns (composition).",
+                "icon-arrow-up",
+                SchemaFolderCatalog.DocCompositionsKey,
+                [
+                    // The heading stays owned by the Heading composition; only the switch is new, so there is no
+                    // second heading in Content. Before the switch existed the intro always showed, so an empty
+                    // value means "show" wherever it is read.
+                    Prop(
+                        ComponentSchemaAliases.ShowIntroAlias,
+                        "Show intro",
+                        dts.TrueFalse,
+                        "content",
+                        "Content",
+                        -1,
+                        "Off hides the heading, eyebrow and description without clearing them."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IContentType outro = await EnsureElementAsync(
+                ComponentSchemaAliases.BlockOutroCompositionKey,
+                ComponentSchemaAliases.BlockOutroComposition,
+                "UMBFY Block Outro",
+                "Shared closing block under a section: heading, description and buttons (composition).",
+                "icon-arrow-down",
+                SchemaFolderCatalog.DocCompositionsKey,
+                [
+                    Prop(
+                        ComponentSchemaAliases.ShowOutroAlias,
+                        "Show outro",
+                        dts.TrueFalse,
+                        "content",
+                        "Content",
+                        90,
+                        "Adds a closing block under this section. Off hides it without clearing what it holds."),
+                    FullWidthProp(
+                        ComponentSchemaAliases.OutroHeadingAlias,
+                        "Outro heading",
+                        dts.Heading,
+                        "content",
+                        "Content",
+                        91,
+                        "Title, HTML tag, optional eyebrow, weight and line for the closing block."),
+                    FullWidthProp(
+                        ComponentSchemaAliases.OutroDescriptionAlias,
+                        "Outro text",
+                        dts.RichText,
+                        "content",
+                        "Content",
+                        92,
+                        "Rich text under the closing heading."),
+                    FullWidthProp(
+                        ComponentSchemaAliases.OutroButtonsAlias,
+                        "Outro buttons",
+                        buttonGroup,
+                        "content",
+                        "Content",
+                        93,
+                        "Call-to-action buttons for the closing block."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         foreach (Guid key in HeadingCompositionTargets)
         {
             await AttachCompositionAsync(key, heading, ["heading"], created, cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (Guid key in IntroOutroCompositionTargets)
+        {
+            await AttachCompositionAsync(key, intro, [ComponentSchemaAliases.ShowIntroAlias], created, cancellationToken)
+                .ConfigureAwait(false);
+            await AttachCompositionAsync(
+                    key,
+                    outro,
+                    [
+                        ComponentSchemaAliases.ShowOutroAlias,
+                        ComponentSchemaAliases.OutroHeadingAlias,
+                        ComponentSchemaAliases.OutroDescriptionAlias,
+                        ComponentSchemaAliases.OutroButtonsAlias,
+                    ],
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
 
         foreach (Guid key in ActionsCompositionTargets)
