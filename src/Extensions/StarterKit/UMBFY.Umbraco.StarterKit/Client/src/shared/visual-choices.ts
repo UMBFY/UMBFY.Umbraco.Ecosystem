@@ -536,6 +536,293 @@ export const BUTTON_MOBILE_WIDTHS: VisualChoiceSet = {
 };
 
 /** Every set by its id (the data type's `visual` setting). */
+// ------------------------------------------------------------------ theme geometry, space and text (V1 issue #434)
+//
+// The rest of the Theme Designer's drop-downs that have something to draw. Each one reuses a helper from the set
+// above, so a corner is drawn the same way wherever corners are chosen. Sets whose values are words with nothing
+// to draw (a colour scheme id, a font name, where fonts are hosted) stay plain drop-downs on purpose.
+
+/**
+ * The corner options a set offers. The id and label stay written out at each set, so a reader (and the test that
+ * holds the pictures in step with the theme's drop-downs) can see every picture set's id in this file.
+ */
+const cornerOptions = (values: ReadonlyArray<[string, string, number]>): VisualOption[] =>
+  values.map(([value, label, r]) => ({ value, label, visual: corners(r) }));
+
+const cornerInherit = { label: "Default", detail: "Follows the theme", visual: corners(5) };
+
+/** "leaf" rounds one diagonal pair only, so it needs a path rather than a rounded rect. */
+const leaf = () =>
+  draw(svg`<path class="cell cell--on" d="M15 6 H57 V32 Q57 38 51 38 H9 V12 Q9 6 15 6 Z" />`);
+
+const CORNER_STEPS: ReadonlyArray<[string, string, number]> = [
+  ["sharp", "Sharp", 0],
+  ["subtle", "Subtle", 2],
+  ["soft", "Soft", 5],
+  ["rounded", "Rounded", 9],
+  ["extra", "Extra", 14],
+  ["pill", "Pill", 16],
+];
+
+export const THEME_CORNERS: VisualChoiceSet = {
+  id: "theme-corners",
+  label: "Corners",
+  inherit: cornerInherit,
+  options: cornerOptions(CORNER_STEPS),
+};
+
+export const THEME_ELEMENT_CORNERS: VisualChoiceSet = {
+  id: "element-corners",
+  label: "Corners",
+  inherit: cornerInherit,
+  options: [
+    ...cornerOptions(CORNER_STEPS),
+    { value: "leaf", label: "Leaf", help: "Two corners rounded", visual: leaf() },
+  ],
+};
+
+export const THEME_INPUT_CORNERS: VisualChoiceSet = {
+  id: "input-corners",
+  label: "Field corners",
+  inherit: cornerInherit,
+  options: cornerOptions(CORNER_STEPS.filter(([value]) => value !== "extra")),
+};
+
+export const THEME_MENU_CORNERS: VisualChoiceSet = {
+  id: "menu-corners",
+  label: "Menu corners",
+  inherit: cornerInherit,
+  options: cornerOptions(CORNER_STEPS.filter(([value]) => value !== "pill")),
+};
+
+export const THEME_SHADOW_STRENGTHS: VisualChoiceSet = {
+  id: "shadow-strength",
+  label: "Shadow",
+  inherit: { label: "Default", detail: "Follows the theme", visual: shadow(2) },
+  options: [
+    { value: "none", label: "None", visual: shadow(0) },
+    { value: "subtle", label: "Subtle", visual: shadow(2) },
+    { value: "strong", label: "Strong", visual: shadow(6) },
+  ],
+};
+
+export const THEME_SHADOW_PRESETS: VisualChoiceSet = {
+  id: "shadow-preset",
+  label: "Shadow",
+  inherit: { label: "Default", detail: "Follows the theme", visual: shadow(3) },
+  options: [
+    { value: "none", label: "None", visual: shadow(0) },
+    { value: "subtle", label: "Subtle", visual: shadow(1) },
+    { value: "soft", label: "Soft", visual: shadow(3) },
+    { value: "elevated", label: "Elevated", visual: shadow(5) },
+    { value: "floating", label: "Floating", visual: shadow(7) },
+    { value: "strong", label: "Strong", visual: shadow(9) },
+  ],
+};
+
+/** Three lines of text drawn `weight` thick. */
+const weight = (thickness: number) =>
+  draw(svg`${[12, 22, 32].map((y, i) =>
+    svg`<rect class="line line--title" x="8" y=${y} width=${i === 2 ? 30 : 44} height=${thickness} rx=${thickness / 2} />`)}`);
+
+export const THEME_BODY_WEIGHTS: VisualChoiceSet = {
+  id: "body-weight",
+  label: "Body weight",
+  inherit: { label: "Default", detail: "Follows the theme", visual: weight(3) },
+  options: [
+    { value: "light", label: "Light", visual: weight(2) },
+    { value: "regular", label: "Regular", visual: weight(3) },
+    { value: "medium", label: "Medium", visual: weight(4.5) },
+  ],
+};
+
+export const THEME_TEXT_WEIGHTS: VisualChoiceSet = {
+  id: "text-weight",
+  label: "Weight",
+  inherit: { label: "Default", detail: "Follows the theme", visual: weight(3.5) },
+  options: [
+    { value: "regular", label: "Regular", visual: weight(3) },
+    { value: "semibold", label: "Semibold", visual: weight(4.5) },
+    { value: "bold", label: "Bold", visual: weight(6) },
+  ],
+};
+
+/** Mixed-height blocks read as sentence case; equal-height blocks as capitals. */
+const letterCase = (upper: boolean) =>
+  draw(svg`${[0, 1, 2, 3, 4].map((i) => {
+    const h = upper || i === 0 ? 16 : i % 2 === 0 ? 11 : 16;
+    return svg`<rect class="line line--title" x=${8 + i * 9} y=${14 + (16 - h)} width="6" height=${h} rx="1.5" />`;
+  })}`);
+
+export const THEME_TEXT_CASES: VisualChoiceSet = {
+  id: "text-case",
+  label: "Letter case",
+  inherit: { label: "Default", detail: "Follows the theme", visual: letterCase(false) },
+  options: [
+    { value: "normal", label: "As typed", visual: letterCase(false) },
+    { value: "uppercase", label: "CAPITALS", visual: letterCase(true) },
+  ],
+};
+
+/** A line of text with or without a rule under it. */
+const underlined = (on: boolean) =>
+  draw(svg`${title(10, 18, 40)}${on ? line(10, 26, 40, "accent-line") : svg``}`);
+
+export const THEME_LINK_UNDERLINES: VisualChoiceSet = {
+  id: "link-underline",
+  label: "Links",
+  inherit: { label: "Default", detail: "Follows the theme", visual: underlined(true) },
+  options: [
+    { value: "underline", label: "Underlined", visual: underlined(true) },
+    { value: "none", label: "Plain", help: "Colour only", visual: underlined(false) },
+  ],
+};
+
+export const THEME_SPACING_UNITS: VisualChoiceSet = {
+  id: "spacing-scale",
+  label: "Spacing scale",
+  inherit: { label: "Default", detail: "Follows the theme", visual: band(6, 8) },
+  options: [
+    { value: "compact", label: "Compact", visual: band(3, 6) },
+    { value: "standard", label: "Standard", visual: band(6, 9) },
+    { value: "roomy", label: "Roomy", visual: band(10, 13) },
+  ],
+};
+
+export const THEME_SECTION_PADDINGS: VisualChoiceSet = {
+  id: "theme-section-space",
+  label: "Section padding",
+  inherit: { label: "Default", detail: "Follows the theme", visual: band(8) },
+  options: [
+    { value: "none", label: "None", help: "Edge to edge", visual: band(1) },
+    { value: "compact", label: "Compact", visual: band(5) },
+    { value: "comfortable", label: "Comfortable", visual: band(8) },
+    { value: "spacious", label: "Spacious", visual: band(12) },
+    { value: "extra", label: "Extra", visual: band(16) },
+  ],
+};
+
+export const THEME_MOBILE_PADDINGS: VisualChoiceSet = {
+  id: "mobile-space",
+  label: "On phones",
+  inherit: { label: "Default", detail: "Follows the theme", visual: band(8) },
+  options: [
+    { value: "same", label: "Same", help: "As on a desktop", visual: band(12) },
+    { value: "reduced", label: "Reduced", visual: band(8) },
+    { value: "compact", label: "Compact", visual: band(4) },
+  ],
+};
+
+export const THEME_CARD_PADDINGS: VisualChoiceSet = {
+  id: "card-space",
+  label: "Card padding",
+  inherit: { label: "Default", detail: "Follows the theme", visual: band(6) },
+  options: [
+    { value: "none", label: "None", visual: band(1) },
+    { value: "compact", label: "Compact", visual: band(4) },
+    { value: "comfortable", label: "Comfortable", visual: band(7) },
+    { value: "spacious", label: "Spacious", visual: band(11) },
+  ],
+};
+
+export const THEME_RHYTHMS: VisualChoiceSet = {
+  id: "rhythm",
+  label: "Vertical rhythm",
+  inherit: { label: "Default", detail: "Follows the theme", visual: band(6, 10) },
+  options: [
+    { value: "none", label: "None", visual: band(6, 5) },
+    { value: "tight", label: "Tight", visual: band(6, 8) },
+    { value: "normal", label: "Normal", visual: band(6, 11) },
+    { value: "relaxed", label: "Relaxed", visual: band(6, 15) },
+  ],
+};
+
+export const THEME_PARAGRAPH_SPACINGS: VisualChoiceSet = {
+  id: "paragraph-space",
+  label: "Paragraph spacing",
+  inherit: { label: "Default", detail: "Follows the theme", visual: band(6, 10) },
+  options: [
+    { value: "compact", label: "Compact", visual: band(6, 7) },
+    { value: "normal", label: "Normal", visual: band(6, 10) },
+    { value: "relaxed", label: "Relaxed", visual: band(6, 14) },
+  ],
+};
+
+/** Content held `inset` from the band's edges: the container's side gutters. */
+const gutters = (inset: number) =>
+  draw(svg`${frame()}<rect class="cell cell--on" x=${2 + inset} y="8" width=${56 - inset * 2} height="28" rx="3" />`);
+
+export const THEME_GUTTERS: VisualChoiceSet = {
+  id: "gutters",
+  label: "Side gutters",
+  inherit: { label: "Default", detail: "Follows the theme", visual: gutters(6) },
+  options: [
+    { value: "none", label: "None", help: "Edge to edge", visual: gutters(0) },
+    { value: "tight", label: "Tight", visual: gutters(3) },
+    { value: "standard", label: "Standard", visual: gutters(6) },
+    { value: "roomy", label: "Roomy", visual: gutters(10) },
+  ],
+};
+
+/** Three columns with `gap` between them. */
+const gridGap = (gap: number) => {
+  const w = (56 - gap * 2) / 3;
+  return draw(svg`${[0, 1, 2].map((i) =>
+    svg`<rect class="cell cell--on" x=${2 + i * (w + gap)} y="8" width=${w} height="28" rx="3" />`)}`);
+};
+
+export const THEME_GRID_GAPS: VisualChoiceSet = {
+  id: "grid-gap",
+  label: "Grid gap",
+  inherit: { label: "Default", detail: "Follows the theme", visual: gridGap(4) },
+  options: [
+    { value: "none", label: "None", visual: gridGap(0) },
+    { value: "tight", label: "Tight", visual: gridGap(2) },
+    { value: "standard", label: "Standard", visual: gridGap(5) },
+    { value: "loose", label: "Loose", visual: gridGap(9) },
+  ],
+};
+
+/** A bulleted list indented by `x`, with `gap` between the items. */
+const listView = (x: number, gap: number) =>
+  draw(svg`${[0, 1, 2].map((i) => {
+    const y = 10 + i * gap;
+    return svg`<circle class="icon" cx=${x} cy=${y + 1.5} r="2" /><rect class="line" x=${x + 6} y=${y} width=${44 - x} height="3" rx="1.5" />`;
+  })}`);
+
+export const THEME_LIST_INDENTS: VisualChoiceSet = {
+  id: "list-indent",
+  label: "List indent",
+  inherit: { label: "Default", detail: "Follows the theme", visual: listView(10, 11) },
+  options: [
+    { value: "compact", label: "Compact", visual: listView(5, 11) },
+    { value: "standard", label: "Standard", visual: listView(10, 11) },
+    { value: "wide", label: "Wide", visual: listView(17, 11) },
+  ],
+};
+
+export const THEME_LIST_ITEM_SPACES: VisualChoiceSet = {
+  id: "list-item-space",
+  label: "List item spacing",
+  inherit: { label: "Default", detail: "Follows the theme", visual: listView(10, 11) },
+  options: [
+    { value: "tight", label: "Tight", visual: listView(10, 8) },
+    { value: "normal", label: "Normal", visual: listView(10, 11) },
+    { value: "relaxed", label: "Relaxed", visual: listView(10, 15) },
+  ],
+};
+
+export const THEME_HEADING_ALIGNMENTS: VisualChoiceSet = {
+  id: "heading-align",
+  label: "Heading alignment",
+  inherit: { label: "Default", detail: "Follows the theme", visual: aligned("start") },
+  options: [
+    { value: "start", label: "Left", visual: aligned("start") },
+    { value: "center", label: "Centre", visual: aligned("center") },
+    { value: "end", label: "Right", visual: aligned("end") },
+  ],
+};
+
 export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Object.fromEntries(
   [
     CARD_TYPES, IMAGE_POSITIONS, ASPECT_RATIOS, CARD_WIDTHS, CARD_HEIGHTS, GRID_COLUMNS,
@@ -543,6 +830,12 @@ export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Obj
     HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, LOGO_COLOURS, LOGO_SIZES, PHOTO_SHAPES, ICON_STYLES,
     SECTION_PADDINGS, SECTION_GAPS, SECTION_CORNERS, SECTION_SHADOWS, BORDER_WIDTHS, EYEBROW_POSITIONS, EYEBROW_RULES,
     BUTTON_KINDS, BUTTON_CORNERS, BUTTON_PADDINGS, BUTTON_MOBILE_WIDTHS,
+    THEME_CORNERS, THEME_ELEMENT_CORNERS, THEME_INPUT_CORNERS, THEME_MENU_CORNERS,
+    THEME_SHADOW_STRENGTHS, THEME_SHADOW_PRESETS, THEME_BODY_WEIGHTS, THEME_TEXT_WEIGHTS,
+    THEME_TEXT_CASES, THEME_LINK_UNDERLINES, THEME_SPACING_UNITS, THEME_SECTION_PADDINGS,
+    THEME_MOBILE_PADDINGS, THEME_CARD_PADDINGS, THEME_RHYTHMS, THEME_PARAGRAPH_SPACINGS,
+    THEME_GUTTERS, THEME_GRID_GAPS, THEME_LIST_INDENTS, THEME_LIST_ITEM_SPACES,
+    THEME_HEADING_ALIGNMENTS,
   ].map((s) => [s.id, s]),
 );
 

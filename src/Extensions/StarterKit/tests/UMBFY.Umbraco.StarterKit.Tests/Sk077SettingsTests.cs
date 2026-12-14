@@ -34,6 +34,9 @@ public sealed partial class Sk077SettingsTests
     /// block's settings. A set that names a picture set must have one, and a theme field's Default tile must
     /// mean empty — folding a stored value into it would tell the compiler nothing where the editor picked one.
     /// </summary>
+    [GeneratedRegex("value: \"([a-z0-9-]+)\"")]
+    private static partial Regex DrawnValues();
+
     [Fact]
     public void EveryThemeChoiceSetWithPictures_HasThem_AndKeepsDefaultMeaningEmpty()
     {
@@ -56,6 +59,29 @@ public sealed partial class Sk077SettingsTests
             // field means "follow the theme" rather than a value of its own.
             string block = Pictures[at..Pictures.IndexOf("\n};", at, StringComparison.Ordinal)];
             Assert.DoesNotContain("defaultValues", block, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// V1 issue #434: a picture set must never offer a value its drop-down does not allow, or an editor could pick
+    /// something the compiler discards. This reads the source, where a set built from a shared step list names only
+    /// the values it adds, so it checks that direction only; the client's own test reads the built sets and holds
+    /// the full lists in step.
+    /// </summary>
+    [Fact]
+    public void NoPictureSet_OffersAValueItsDropdownRejects()
+    {
+        foreach (ThemeChoiceSet set in ThemeChoiceSets.All.Where(s => s.Visual is not null))
+        {
+            int at = Pictures.IndexOf($"id: \"{set.Visual}\"", StringComparison.Ordinal);
+            Assert.True(at >= 0, $"No picture set \"{set.Visual}\" in visual-choices.ts");
+
+            string block = Pictures[at..Pictures.IndexOf("\n};", at, StringComparison.Ordinal)];
+            string[] drawn = [.. DrawnValues()
+                .Matches(block)
+                .Select(m => m.Groups[1].Value)];
+
+            Assert.All(drawn, value => Assert.Contains(value, set.Values));
         }
     }
 

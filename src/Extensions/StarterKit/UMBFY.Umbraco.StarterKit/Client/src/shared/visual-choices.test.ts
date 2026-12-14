@@ -149,6 +149,27 @@ describe("theme design language (V1 issue #434)", () => {
     "button-corners",
     "button-padding",
     "button-mobile-width",
+    "theme-corners",
+    "element-corners",
+    "input-corners",
+    "menu-corners",
+    "shadow-strength",
+    "shadow-preset",
+    "body-weight",
+    "text-weight",
+    "text-case",
+    "link-underline",
+    "spacing-scale",
+    "theme-section-space",
+    "mobile-space",
+    "card-space",
+    "rhythm",
+    "paragraph-space",
+    "gutters",
+    "grid-gap",
+    "list-indent",
+    "list-item-space",
+    "heading-align",
   ];
 
   it("has a picture set for every theme drop-down that is drawn", () => {
@@ -181,6 +202,21 @@ describe("theme design language (V1 issue #434)", () => {
       .toEqual(["none", "compact", "comfortable", "spacious", "extra"]);
     expect(visualOptions(visualChoiceSet("eyebrow-rule", []), ["none", "above", "below"]).map((o) => o.label))
       .toEqual(["None", "Above", "Below"]);
+  });
+
+  /**
+   * The corner, shadow and spacing families are built from shared step lists, so this is where their full value
+   * lists are held in step with the theme's drop-downs: the C# guard can only see the values a set writes out.
+   */
+  it("draws exactly the corners each drop-down allows", () => {
+    expect(visualChoiceSet("theme-corners", [])!.options.map((o) => o.value))
+      .toEqual(["sharp", "subtle", "soft", "rounded", "extra", "pill"]);
+    expect(visualChoiceSet("element-corners", [])!.options.map((o) => o.value))
+      .toEqual(["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"]);
+    expect(visualChoiceSet("input-corners", [])!.options.map((o) => o.value))
+      .toEqual(["sharp", "subtle", "soft", "rounded", "pill"]);
+    expect(visualChoiceSet("menu-corners", [])!.options.map((o) => o.value))
+      .toEqual(["sharp", "subtle", "soft", "rounded", "extra"]);
   });
 
   it("shows the stored value as selected rather than as Default", () => {
