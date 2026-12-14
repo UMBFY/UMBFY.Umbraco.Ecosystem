@@ -74,6 +74,13 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.ButtonStyleSize, s.Size),
                 (SiteBuilderAliases.ButtonStyleCase, s.Case),
                 (SiteBuilderAliases.ButtonStyleWeight, s.Weight),
+                (SiteBuilderAliases.ButtonStyleBorderWidth, s.BorderWidth),
+                (SiteBuilderAliases.ButtonStyleTextColor, s.TextColor),
+                (SiteBuilderAliases.ButtonStyleBackgroundColor, s.BackgroundColor),
+                (SiteBuilderAliases.ButtonStyleBorderColor, s.BorderColor),
+                (SiteBuilderAliases.ButtonStyleHoverTextColor, s.HoverTextColor),
+                (SiteBuilderAliases.ButtonStyleHoverBackgroundColor, s.HoverBackgroundColor),
+                (SiteBuilderAliases.ButtonStyleHoverBorderColor, s.HoverBorderColor),
             });
     }
 

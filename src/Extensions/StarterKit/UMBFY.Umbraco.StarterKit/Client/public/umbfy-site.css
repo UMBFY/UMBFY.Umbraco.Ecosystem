@@ -312,6 +312,14 @@ body.umbfy-site {
   text-decoration: none; border: 1px solid transparent; border-radius: var(--umbfy-button-radius, var(--umbfy-radius-medium, .5rem)); cursor: pointer;
   text-transform: var(--umbfy-button-text-transform, none);
 }
+/* Disabled buttons (V1 issue #433). One rule for every style, so a theme that sets no colours of its own still
+   shows the state; pointer events stay on so the cursor reads, and the contrast loss is bounded at 55%. */
+.umbfy-btn:is(:disabled, [aria-disabled="true"], .umbfy-btn--disabled) {
+  opacity: .55; cursor: not-allowed; box-shadow: none;
+}
+.umbfy-btn:is(:disabled, [aria-disabled="true"], .umbfy-btn--disabled):hover {
+  background: inherit; color: inherit; border-color: inherit;
+}
 /* 0.87: the transparent border above hid the theme's Outline border (both rules are one class; this file loads
    last). Outline buttons show the theme's outline border colour again; the other variants keep a border that
    matches their background. */

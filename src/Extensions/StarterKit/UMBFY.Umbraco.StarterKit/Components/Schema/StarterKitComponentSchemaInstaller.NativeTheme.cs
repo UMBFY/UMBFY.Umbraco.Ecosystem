@@ -71,7 +71,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         IDataType buttonStyles = await EnsureButtonStyleCollectionAsync(
-                dts, choices, created, skipped, cancellationToken)
+                dts, choices, color, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         IDataType sectionStyles = await EnsureSectionStyleCollectionAsync(
@@ -111,6 +111,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private async Task<IDataType> EnsureButtonStyleCollectionAsync(
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
+        IDataType color,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -147,6 +148,31 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(
                         SiteBuilderAliases.ButtonStyleWeight, "Label weight", choices["text-weight"],
                         "style", "Style", 60, "Empty follows the theme's body weight."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleBorderWidth, "Border width", choices["border-width"],
+                        "style", "Style", 70, "Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleBackgroundColor, "Fill", color,
+                        "ink", "Colours", 0,
+                        "Empty derives the fill from the kind and colour scheme, as it always has."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleTextColor, "Label colour", color,
+                        "ink", "Colours", 10, "Empty derives the label colour from the colour scheme."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleBorderColor, "Border colour", color,
+                        "ink", "Colours", 20, "Empty derives the border colour from the colour scheme."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleHoverBackgroundColor,
+                        "Fill on hover, focus and press", color,
+                        "ink", "Colours", 30, "One value for all three states, so they cannot disagree."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleHoverTextColor,
+                        "Label on hover, focus and press", color,
+                        "ink", "Colours", 40, "One value for all three states, so they cannot disagree."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleHoverBorderColor,
+                        "Border on hover, focus and press", color,
+                        "ink", "Colours", 50, "One value for all three states, so they cannot disagree."),
                 ],
                 created,
                 skipped,

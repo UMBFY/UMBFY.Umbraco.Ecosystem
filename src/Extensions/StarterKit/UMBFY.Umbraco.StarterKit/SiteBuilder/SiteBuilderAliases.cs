@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v40";
+    public const string SchemaVersion = "starter-kit-site-builder-v41";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -322,6 +322,51 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="ButtonBaseBase" />
     public const string ButtonBaseWeight = "buttonBaseWeight";
+
+    /// <summary>
+    /// V1 issue #433: a button style's own colours and border width, overriding what its kind and colour scheme
+    /// derive. Empty inherits the Base Button, then the derived colour.
+    /// </summary>
+    public const string ButtonStyleTextColor = "buttonTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleBackgroundColor = "buttonBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleBorderColor = "buttonBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleHoverTextColor = "buttonHoverTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleHoverBackgroundColor = "buttonHoverBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleHoverBorderColor = "buttonHoverBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleBorderWidth = "buttonBorderWidth";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseTextColor = "buttonBaseTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseBackgroundColor = "buttonBaseBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseBorderColor = "buttonBaseBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseHoverTextColor = "buttonBaseHoverTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseHoverBackgroundColor = "buttonBaseHoverBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseHoverBorderColor = "buttonBaseHoverBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseBorderWidth = "buttonBaseBorderWidth";
 
     /// <summary>THEME-R05: the theme's Button Style collection (a Block List of button style elements).</summary>
     public const string ThemeButtonStyles = "themeButtonStyles";

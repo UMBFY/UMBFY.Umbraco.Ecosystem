@@ -320,6 +320,41 @@ public static class NativeThemeProperties
             "Label weight of the base button. Empty follows the theme.",
             ButtonsTab, "base", 5, "Buttons.Base.Weight", "text-weight"),
         NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBorderWidth,
+            "Base button border width",
+            "Border drawn around the base button. Empty follows the theme.",
+            ButtonsTab, "base", 6, "Buttons.Base.BorderWidth", "border-width"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor,
+            "Base button fill",
+            "Empty derives the fill from the button's kind and colour scheme, as it always has.",
+            ButtonsTab, "base", 7, "Buttons.Base.BackgroundColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseTextColor,
+            "Base button label colour",
+            "Empty derives the label colour from the colour scheme.",
+            ButtonsTab, "base", 8, "Buttons.Base.TextColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBorderColor,
+            "Base button border colour",
+            "Empty derives the border colour from the colour scheme.",
+            ButtonsTab, "base", 9, "Buttons.Base.BorderColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBackgroundColor,
+            "Base button fill on hover, focus and press",
+            "One value for all three states, so they cannot disagree.",
+            ButtonsTab, "base", 10, "Buttons.Base.HoverBackgroundColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverTextColor,
+            "Base button label on hover, focus and press",
+            "One value for all three states, so they cannot disagree.",
+            ButtonsTab, "base", 11, "Buttons.Base.HoverTextColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBorderColor,
+            "Base button border on hover, focus and press",
+            "One value for all three states, so they cannot disagree.",
+            ButtonsTab, "base", 12, "Buttons.Base.HoverBorderColor"),
+        NativeThemeProperty.Choice(
             "shapeButtons", "Button corners", "Corner shape of every button.",
             ButtonsTab, "shape", 100, "Shape.Buttons", "button-corners"),
         NativeThemeProperty.Choice(

@@ -322,6 +322,13 @@ public static class ThemeRecipeProjection
             ["buttonBaseSize"] = buttonBase.Size,
             ["buttonBaseCase"] = buttonBase.Case,
             ["buttonBaseWeight"] = buttonBase.Weight,
+            ["buttonBaseBorderWidth"] = buttonBase.BorderWidth,
+            ["buttonBaseTextColor"] = buttonBase.TextColor,
+            ["buttonBaseBackgroundColor"] = buttonBase.BackgroundColor,
+            ["buttonBaseBorderColor"] = buttonBase.BorderColor,
+            ["buttonBaseHoverTextColor"] = buttonBase.HoverTextColor,
+            ["buttonBaseHoverBackgroundColor"] = buttonBase.HoverBackgroundColor,
+            ["buttonBaseHoverBorderColor"] = buttonBase.HoverBorderColor,
 
             ["sectionBaseScheme"] = sectionBase.Scheme,
             ["sectionBaseGradientFrom"] = sectionBase.GradientFrom,
@@ -531,6 +538,19 @@ public static class ThemeRecipeProjection
                 Size = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleSize) ?? @base.Size,
                 Case = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleCase) ?? @base.Case,
                 Weight = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleWeight) ?? @base.Weight,
+                BorderWidth = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBorderWidth)
+                    ?? @base.BorderWidth,
+                TextColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleTextColor) ?? @base.TextColor,
+                BackgroundColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBackgroundColor)
+                    ?? @base.BackgroundColor,
+                BorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBorderColor)
+                    ?? @base.BorderColor,
+                HoverTextColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverTextColor)
+                    ?? @base.HoverTextColor,
+                HoverBackgroundColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverBackgroundColor)
+                    ?? @base.HoverBackgroundColor,
+                HoverBorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverBorderColor)
+                    ?? @base.HoverBorderColor,
             });
         }
 
@@ -557,6 +577,17 @@ public static class ThemeRecipeProjection
             Size = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseSize, prior.Size),
             Case = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseCase, prior.Case),
             Weight = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseWeight, prior.Weight),
+            BorderWidth = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseBorderWidth, prior.BorderWidth),
+            TextColor = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseTextColor, prior.TextColor),
+            BackgroundColor = native.Text(
+                SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor, prior.BackgroundColor),
+            BorderColor = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseBorderColor, prior.BorderColor),
+            HoverTextColor = native.Text(
+                SiteBuilder.SiteBuilderAliases.ButtonBaseHoverTextColor, prior.HoverTextColor),
+            HoverBackgroundColor = native.Text(
+                SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBackgroundColor, prior.HoverBackgroundColor),
+            HoverBorderColor = native.Text(
+                SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBorderColor, prior.HoverBorderColor),
         };
     }
 

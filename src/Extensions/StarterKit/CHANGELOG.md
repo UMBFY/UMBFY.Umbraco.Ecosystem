@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**A button style now owns its colours and its states.** V1 issue #433. A style could pick a kind and a colour
+scheme, and every colour was derived from them: there was no way to name a button's fill, label or border
+colour, or its border width, and the only state the compiler emitted was hover. A style — and the Base Button —
+now names all three colours, the same three for hover, keyboard focus and press (one set, so those three states
+cannot disagree), and a border width. Each takes a theme colour token, a colour scheme id or a hex colour;
+anything else is dropped, so a value can never break out of the generated CSS. The focus and press rule is
+emitted only for a style that names its own colours, so a theme that names none compiles byte-identical CSS and
+focus stays visible through the stylesheet's own focus ring. Disabled buttons finally have a state of their own,
+as one rule for every style: dimmed, not-allowed, and no hover change.
+
 **A section style now owns the colours inside its band.** V1 issue #433. A style could paint the band and shape
 it, but every colour inside it came from the colour scheme: there was no way to set the heading, body, muted
 text, eyebrow, link, link hover, list marker or border colour of a band, which the issue requires. Each is now a

@@ -28,7 +28,7 @@ public sealed class BaseButtonStyleTests
         Assert.Single(recipe.Buttons?.Styles ?? [], s => s.Id == id);
 
     /// <summary>A Button Style collection holding one entry, with only the fields given set.</summary>
-    private static string Collection(Guid key, string name, params (string Alias, string Value)[] fields)
+    internal static string Collection(Guid key, string name, params (string Alias, string Value)[] fields)
     {
         JsonArray values = [new JsonObject { ["alias"] = SiteBuilderAliases.ButtonStyleName, ["value"] = name }];
         foreach ((string alias, string value) in fields)

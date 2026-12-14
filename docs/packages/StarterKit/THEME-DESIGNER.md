@@ -414,8 +414,19 @@ weight. The theme owns a bounded registry of them, the same shape as the section
   "no uppercase" is a decision, not an absence.
 - **The six built-in styles stay** — Primary, Secondary, Outline, Ghost, Text link and Destructive — and are
   what a theme starts from. Named styles are added on top, up to the soft maximum (`StyleRegistry.SoftMaxStyles`).
-- **Hover and focus are derived**, not configured: the compiler takes them from the chosen colour scheme, so the
-  contrast guarantees that already shipped still hold.
+- **A style can name its own colours (V1 issue #433).** Fill, label and border, plus the same three for hover,
+  keyboard focus and press — one set for all three states, so an editor cannot leave focus looking like the
+  resting state while hover changes — and a border width. Each takes a theme colour token, a colour scheme id or
+  a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They are written
+  last in the style's own block, so they override what its kind and colour scheme derived.
+- **Hover and focus are still derived when a style names nothing**: the compiler takes them from the chosen
+  colour scheme, so the contrast guarantees that already shipped still hold. The focus and press rule is emitted
+  only for a style that names its own colours, so a theme that names none compiles byte-identical CSS — the
+  guarantee the schema-1 CSS hash fixtures exist for — and focus stays visible through the site stylesheet's own
+  `:focus-visible` ring.
+- **Disabled is one rule for every style**, in the site stylesheet rather than the theme's: 55% opacity, the
+  not-allowed cursor, no shadow, and no hover change, for `:disabled`, `[aria-disabled="true"]` and
+  `.umbfy-btn--disabled`.
 
 ### Editing them (the Buttons tab)
 
