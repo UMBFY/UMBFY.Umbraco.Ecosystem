@@ -1,0 +1,16 @@
+@*
+    Sample of a second registered layout (#438), this one for the Card Grid, with a stylesheet of its own. The
+    file it needs is named on the registration (/App_Plugins/Sample/sample-layouts.css) and the page links it
+    only when a block actually renders this layout.
+*@
+@model UMBFY.Umbraco.StarterKit.Components.Marketing.MarketingRenderModel<UMBFY.Umbraco.StarterKit.Components.Marketing.CardGridContent>
+@{
+    var renderer = Context.RequestServices.GetService(typeof(UMBFY.Umbraco.StarterKit.Components.Marketing.IMarketingMarkupRenderer))
+        as UMBFY.Umbraco.StarterKit.Components.Marketing.IMarketingMarkupRenderer;
+}
+<div class="sample-wide-cards" data-sample-layout="sample.wide-cards">
+    @if (renderer is not null)
+    {
+        @Html.Raw(renderer.RenderCardGrid(Model))
+    }
+</div>

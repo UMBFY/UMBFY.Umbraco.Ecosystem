@@ -15,12 +15,19 @@ namespace UMBFY.Umbraco.StarterKit.Components;
 /// <param name="AssetDependencies">
 /// Logical stylesheet keys the layout needs, added to the component's own. Deduplicated at render time.
 /// </param>
+/// <param name="Stylesheet">
+/// A stylesheet of the layout's own, as an app-rooted path under <c>/App_Plugins/</c>, e.g.
+/// <c>/App_Plugins/Acme/acme-hero.css</c>. It is linked in the head of a page that actually renders the layout,
+/// once however many blocks use it, after the theme stylesheet so it can override theme defaults. The file is the
+/// developer's to deploy and to version (a query string is kept as written); the package never writes it.
+/// </param>
 public sealed record CustomComponentVariant(
     string ComponentId,
     string Id,
     string Name,
     string Description = "",
-    IReadOnlyList<string>? AssetDependencies = null)
+    IReadOnlyList<string>? AssetDependencies = null,
+    string? Stylesheet = null)
 {
     /// <summary>The vendor part of the id: the folder its partial lives in.</summary>
     public string Vendor => Id[..Id.IndexOf('.', StringComparison.Ordinal)];
@@ -48,6 +55,9 @@ public static partial class CustomComponentVariantRules
     /// <summary>The vendor prefix the package keeps for itself.</summary>
     public const string ReservedVendor = "umbfy";
 
+    /// <summary>The only folder a registered stylesheet may come from.</summary>
+    public const string AppPluginsRoot = "/App_Plugins/";
+
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*\\.[a-z0-9]+(-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
     private static partial Regex NamespacedId();
 
@@ -74,6 +84,44 @@ public static partial class CustomComponentVariantRules
         if (string.IsNullOrWhiteSpace(variant.Name))
         {
             return $"'{variant.Id}' has no name to show an editor";
+        }
+
+        if (variant.Stylesheet is { Length: > 0 } sheet && RejectStylesheet(variant.Id, sheet) is { } sheetRefusal)
+        {
+            return sheetRefusal;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Says why a layout's stylesheet path cannot be used, or null when it can. The path goes into a
+    /// <c>&lt;link href&gt;</c>, so only an app-rooted path under <c>/App_Plugins/</c> is taken: no scheme, no
+    /// network-path reference, no traversal, no backslashes, and it must be a <c>.css</c> file.
+    /// </summary>
+    public static string? RejectStylesheet(string id, string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        string trimmed = path.Trim();
+        if (!trimmed.StartsWith(AppPluginsRoot, StringComparison.Ordinal))
+        {
+            return $"'{id}' points its stylesheet at '{path}': put it under {AppPluginsRoot} and give the path from the site root";
+        }
+
+        if (trimmed.Contains("..", StringComparison.Ordinal)
+            || trimmed.Contains('\\', StringComparison.Ordinal)
+            || trimmed.Contains("//", StringComparison.Ordinal)
+            || trimmed.Contains(':', StringComparison.Ordinal)
+            || trimmed.Any(char.IsControl))
+        {
+            return $"'{id}' has a stylesheet path that is not a plain path under the site: '{path}'";
+        }
+
+        string file = trimmed.Split('?', 2)[0].Split('#', 2)[0];
+        if (!file.EndsWith(".css", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"'{id}' points its stylesheet at '{path}', which is not a .css file";
         }
 
         return null;

@@ -63,9 +63,40 @@ If the registration itself disappears, the id stays on the block and the compone
 
 ## Stylesheets
 
-`AssetDependencies` are logical stylesheet keys, merged into the component's own and deduplicated at render time,
-in the component's order first and yours after. They go through the same asset pipeline as packaged styles: no
-cross-site leakage, same caching and invalidation.
+A layout that needs CSS of its own names one file on the registration:
+
+```csharp
+builder.Services.AddUmbfyComponentVariant(new CustomComponentVariant(
+    ComponentId: "umbfy.component.card-grid",
+    Id: "acme.wide-cards",
+    Name: "Wide cards",
+    Description: "Three wide cards on a tinted panel.",
+    Stylesheet: "/App_Plugins/Acme/acme-layouts.css"));
+```
+
+What the package does with it:
+
+- **Scoped to the page that uses it.** The renderer notes each registered layout as it renders, and the head links
+  the stylesheets of the layouts that page actually rendered — a view's body runs before its layout, so the set is
+  complete by the time the head is written. A page with no `acme.` block links nothing of Acme's.
+- **Once per file.** Several layouts may name the same file; it is linked once, however many blocks use them.
+- **In a fixed order**, by layout id, so two requests for the same page produce the same head.
+- **Last of the stylesheets** — after the theme's and after the packaged component chrome (`umbfy-site.css`) — so
+  a layout can override either without fighting specificity. Build on the theme's custom properties
+  (`--umbfy-color-accent`, `--umbfy-space-6`, …) and the layout inherits the site's real palette and spacing.
+- **Checked once, at start-up.** The path must be a plain app-rooted path under `/App_Plugins/` ending in `.css`;
+  an off-site URL, a network-path reference (`//host/…`), a traversal, a backslash or any other file type is
+  refused, the layout is left out with the reason in the log, and the page links nothing. A query string is kept
+  as written, so versioning the file (`?v=3`) is yours to do — the package adds no cache-busting of its own.
+
+`AssetDependencies` is a different thing: logical keys describing which packaged stylesheets a layout depends on,
+merged into the component's own and deduplicated (component's order first, yours after). They are metadata — the
+backoffice reads them in the component playground — and are **not** turned into `<link>` elements. Use
+`Stylesheet` for a file to load.
+
+A worked example of both ships in the validation host: `SampleCustomLayoutComposer` registers `sample.split-hero`
+and `sample.wide-cards`, both naming `/App_Plugins/Sample/sample-layouts.css`, with their partials under
+`Views/Partials/Umbfy/Components/{Hero,CardGrid}/sample/`.
 
 ## What an editor sees
 
