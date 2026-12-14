@@ -342,6 +342,14 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   style then emits the properties it declares *and* the ones it inherited. An explicit choice always wins,
   `none` included — "no padding at all" is a decision, not an absence. A theme that has not edited the base
   inherits nothing and renders exactly as it did before.
+- **A style lays out what sits inside the band (V1 issue #433).** Inner spacing sets `--umbfy-stack-gap`, the
+  variable the stack already reads, so it overrides the theme's vertical rhythm for this band only and a block's
+  own spacing still wins through the same chain; **None** means no space at all, empty means follow the theme.
+  The eyebrow can sit above the heading (the default) or below it — the heading components lay their parts out
+  in a grid, so position is `order` — and can carry a short decorative rule above or below itself, mirroring
+  what the heading's own `umbfy-heading--line-eyebrow-*` classes draw but scoped to the band, so a band can
+  decorate an eyebrow without every block being set up for it. The rule paints with `currentColor`, so it
+  follows the band's eyebrow colour.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to

@@ -250,6 +250,19 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         "style", "Style", 60,
                         "Alignment inside the band. A block's own alignment still wins."),
                     Prop(
+                        SiteBuilderAliases.SectionStyleGap, "Inner spacing", choices["section-style-gap"],
+                        "style", "Style", 70,
+                        "Space between a heading, its text and its buttons. Empty follows the theme; None means "
+                        + "no space at all."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleEyebrowPosition, "Eyebrow position",
+                        choices["section-style-eyebrow"], "style", "Style", 80,
+                        "Where the small label sits: above the heading, or below it."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleEyebrowLine, "Eyebrow rule",
+                        choices["section-style-eyebrow-line"], "style", "Style", 90,
+                        "A short decorative rule above or below the eyebrow."),
+                    Prop(
                         SiteBuilderAliases.SectionStyleHeadingColor, "Heading colour", color,
                         "ink", "Colours", 0,
                         "Empty inherits the Base Content Section, then the band's colour scheme."),

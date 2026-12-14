@@ -84,6 +84,9 @@ public static class ThemeChoiceSets
         new("section-style-corners", "UMBFY - Section Style Corners", Key("27"), ["square", "small", "rounded", "large"]),
         new("section-style-shadow", "UMBFY - Section Style Shadow", Key("28"), ["none", "soft", "medium", "strong"]),
         new("section-style-scheme", "UMBFY - Section Style Colours", Key("29"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)]),
+        new("section-style-gap", "UMBFY - Section Style Inner Spacing", Key("2d"), ["none", "tight", "normal", "relaxed"]),
+        new("section-style-eyebrow", "UMBFY - Section Style Eyebrow Position", Key("2e"), ["above", "below"]),
+        new("section-style-eyebrow-line", "UMBFY - Section Style Eyebrow Rule", Key("2f"), ["none", "above", "below"]),
 
         // Button styles (THEME-R04). The base decides which parts of the scheme a button paints with; padding
         // and colours get their own sets so a button's wording does not read as a section's.

@@ -51,6 +51,9 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.SectionStyleLinkHoverColor, s.LinkHoverColor),
                 (SiteBuilderAliases.SectionStyleMarkerColor, s.MarkerColor),
                 (SiteBuilderAliases.SectionStyleBorderColor, s.BorderColor),
+                (SiteBuilderAliases.SectionStyleGap, s.Gap),
+                (SiteBuilderAliases.SectionStyleEyebrowPosition, s.EyebrowPosition),
+                (SiteBuilderAliases.SectionStyleEyebrowLine, s.EyebrowLine),
             });
     }
 

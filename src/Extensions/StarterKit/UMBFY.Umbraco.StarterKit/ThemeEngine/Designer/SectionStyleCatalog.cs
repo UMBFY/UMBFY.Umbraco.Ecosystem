@@ -88,6 +88,19 @@ public sealed record RecipeSectionStyle
     /// <summary>Colour of borders and rules inside the band, including the band's own frame.</summary>
     public string? BorderColor { get; init; }
 
+    /// <summary>
+    /// V1 issue #433: the vertical rhythm between a heading, its text and its buttons inside the band —
+    /// <c>none</c>, <c>tight</c>, <c>normal</c> or <c>relaxed</c>. It overrides the theme's own vertical rhythm
+    /// for this band only, by setting the same variable the stack already reads.
+    /// </summary>
+    public string? Gap { get; init; }
+
+    /// <summary>Where the eyebrow sits: <c>above</c> the heading (the default) or <c>below</c> it.</summary>
+    public string? EyebrowPosition { get; init; }
+
+    /// <summary>A decorative rule on the eyebrow: <c>none</c>, <c>above</c> it or <c>below</c> it.</summary>
+    public string? EyebrowLine { get; init; }
+
     public RecipeSectionStyle NormalizeFields()
     {
         string id = (Id ?? string.Empty).Trim().ToLowerInvariant();
@@ -126,6 +139,9 @@ public sealed record RecipeSectionStyle
             LinkHoverColor = RecipeHeaderAppearance.ColorToken(LinkHoverColor),
             MarkerColor = RecipeHeaderAppearance.ColorToken(MarkerColor),
             BorderColor = RecipeHeaderAppearance.ColorToken(BorderColor),
+            Gap = ThemeRecipe.Optional(Gap, "none", "tight", "normal", "relaxed"),
+            EyebrowPosition = ThemeRecipe.Optional(EyebrowPosition, "above", "below"),
+            EyebrowLine = ThemeRecipe.Optional(EyebrowLine, "none", "above", "below"),
         };
     }
 }
@@ -337,6 +353,9 @@ public static class SectionStyleCatalog
 
         return style.Scheme is not null
             || HasInk(style)
+            || style.Gap is not null
+            || style.EyebrowPosition is not null
+            || style.EyebrowLine is not null
             || style.GradientFrom is not null
             || style.GradientTo is not null
             || style.GradientAngle is not null
@@ -375,6 +394,9 @@ public static class SectionStyleCatalog
             LinkHoverColor = style.LinkHoverColor ?? @base.LinkHoverColor,
             MarkerColor = style.MarkerColor ?? @base.MarkerColor,
             BorderColor = style.BorderColor ?? @base.BorderColor,
+            Gap = style.Gap ?? @base.Gap,
+            EyebrowPosition = style.EyebrowPosition ?? @base.EyebrowPosition,
+            EyebrowLine = style.EyebrowLine ?? @base.EyebrowLine,
         };
     }
 
@@ -456,6 +478,17 @@ public static class SectionStyleCatalog
             _ => string.Empty,
         });
 
+        // The band's own vertical rhythm: the same variable the stack already reads, so nothing new resolves it
+        // and a block's own spacing choice still wins through that chain (ADR-0022).
+        body.Append(s.Gap switch
+        {
+            "none" => "--umbfy-stack-gap:0;",
+            "tight" => "--umbfy-stack-gap:var(--umbfy-space-4, 1rem);",
+            "normal" => "--umbfy-stack-gap:var(--umbfy-space-8, 2rem);",
+            "relaxed" => "--umbfy-stack-gap:var(--umbfy-space-12, 3rem);",
+            _ => string.Empty,
+        });
+
         body.Append(s.Shadow switch
         {
             "none" => "box-shadow:none;",
@@ -470,12 +503,41 @@ public static class SectionStyleCatalog
             css.Append('.').Append(ClassFor(s.Id)).Append('{').Append(body).Append("}\n");
         }
 
+        AppendEyebrow(css, s);
         AppendInk(css, s);
 
         if (s.Align is { } align)
         {
             css.Append(":where(.").Append(ClassFor(s.Id)).Append("){text-align:")
                 .Append(align == "start" ? "start" : align == "end" ? "end" : "center").Append(";}\n");
+        }
+    }
+
+    /// <summary>The eyebrow selector: every component's eyebrow sits inside the band.</summary>
+    private const string EyebrowSelector = " :is(.umbfy-eyebrow,.umbfy-hero__eyebrow)";
+
+    /// <summary>
+    /// Where the eyebrow sits in the band and whether it carries a rule (V1 issue #433). The heading components
+    /// lay their parts out in a grid, so the position is <c>order</c>; the rule mirrors what the heading's own
+    /// <c>umbfy-heading--line-eyebrow-*</c> classes draw, scoped to this band, so a band can decorate an eyebrow
+    /// without every block having to be set up for it.
+    /// </summary>
+    private static void AppendEyebrow(StringBuilder css, RecipeSectionStyle s)
+    {
+        if (s.EyebrowPosition == "below")
+        {
+            css.Append('.').Append(ClassFor(s.Id)).Append(EyebrowSelector)
+                .Append("{order:2;margin-top:var(--umbfy-space-2, .5rem);margin-bottom:0;}\n");
+        }
+
+        if (s.EyebrowLine is "above" or "below")
+        {
+            css.Append('.').Append(ClassFor(s.Id)).Append(EyebrowSelector)
+                .Append(s.EyebrowLine == "above" ? "::before{" : "::after{")
+                .Append("content:\"\";display:block;width:var(--umbfy-heading-line-width, 48px);max-width:100%;")
+                .Append("height:2px;border-radius:1px;background:currentColor;")
+                .Append(s.EyebrowLine == "above" ? "margin-bottom:.35rem;" : "margin-top:.35rem;")
+                .Append("}\n");
         }
     }
 
