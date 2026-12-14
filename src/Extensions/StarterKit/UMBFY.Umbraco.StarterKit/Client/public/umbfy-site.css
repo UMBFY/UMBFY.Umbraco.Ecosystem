@@ -289,6 +289,16 @@ body.umbfy-site {
 /* End: the (max 48rem) heading box moves to the end too; with margin 0 end-aligned text sat mid-page. */
 .umbfy-text-end .umbfy-section-header { margin-inline: auto 0; }
 .umbfy-text-center .umbfy-section-header { margin-inline: auto; }
+/* ---------------------------------------------------------------- shared section outro (0.104, #435)
+   The closing block mirrors the header: same 48rem measure and the same alignment rules, spaced above instead of
+   below. It only exists in the DOM when the editor turned it on and filled something in. */
+.umbfy-section-outro { max-width: 48rem; margin-top: var(--umbfy-space-10, 2.5rem); }
+.umbfy-section-outro { text-align: var(--umbfy-section-header-align); margin-inline: var(--umbfy-section-header-margin); }
+:is(.umbfy-text-start, .umbfy-text-center, .umbfy-text-end) .umbfy-section-outro { text-align: inherit; }
+.umbfy-text-start .umbfy-section-outro { margin-inline: 0; }
+.umbfy-text-end .umbfy-section-outro { margin-inline: auto 0; }
+.umbfy-text-center .umbfy-section-outro { margin-inline: auto; }
+.umbfy-section-outro > .umbfy-btn-group { margin-top: var(--umbfy-space-6, 1.5rem); }
 .umbfy-eyebrow {
   margin: 0 0 var(--umbfy-space-2, .5rem) !important;
   font-size: var(--umbfy-type-label-size, .8rem); font-weight: var(--umbfy-type-label-weight, 600);
