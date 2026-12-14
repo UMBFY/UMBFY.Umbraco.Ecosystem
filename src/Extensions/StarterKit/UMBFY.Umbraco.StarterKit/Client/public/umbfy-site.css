@@ -690,8 +690,9 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header--gap-loose { --umbfy-header-menu-gap: 2.5rem; }
 
 /* Appearance (layout stays on the Header Style / variant). Paint goes through --umbfy-header-bg;
-   the live surface is --umbfy-header-surface so scroll behaviour can swap it without fighting theme vars. */
-.umbfy-component--header { --umbfy-header-surface: var(--umbfy-header-bg, var(--umbfy-color-surface-primary, #fff)); }
+   the live surface is --umbfy-header-surface so scroll behaviour can swap it without fighting theme vars.
+   The default surface is declared once, in the base `.umbfy-component--header` block near the top: repeating
+   it here would come after `.umbfy-header--transparent` at equal specificity and paint overlay headers solid. */
 .umbfy-component--header.umbfy-header--bg-solid { --umbfy-header-bg: var(--umbfy-color-surface-primary, #fff); --umbfy-header-surface: var(--umbfy-header-bg); }
 .umbfy-component--header.umbfy-header--bg-transparent { --umbfy-header-bg: transparent; --umbfy-header-surface: transparent; }
 .umbfy-component--header.umbfy-header--bg-gradient {
