@@ -30,6 +30,32 @@ public sealed record RecipeButtonStyle
     /// <summary><c>regular</c>, <c>semibold</c> or <c>bold</c> (null follows the theme).</summary>
     public string? Weight { get; init; }
 
+    /// <summary>
+    /// V1 issue #433: the style's own colours, overriding what its kind and colour scheme derive. Each is a theme
+    /// colour token (<c>color.primary</c>), a colour scheme id or a hex colour; anything else is dropped, so a
+    /// value can never break out of the generated CSS. <c>null</c> inherits the Base Button, then the derived
+    /// colour, which is what a button without its own colours has always used.
+    /// </summary>
+    public string? TextColor { get; init; }
+
+    /// <inheritdoc cref="TextColor" />
+    public string? BackgroundColor { get; init; }
+
+    /// <inheritdoc cref="TextColor" />
+    public string? BorderColor { get; init; }
+
+    /// <summary>Label colour on hover, on keyboard focus and while pressed, so the three never disagree.</summary>
+    public string? HoverTextColor { get; init; }
+
+    /// <inheritdoc cref="HoverTextColor" />
+    public string? HoverBackgroundColor { get; init; }
+
+    /// <inheritdoc cref="HoverTextColor" />
+    public string? HoverBorderColor { get; init; }
+
+    /// <summary><c>none</c>, <c>thin</c>, <c>medium</c> or <c>thick</c> (null follows the theme).</summary>
+    public string? BorderWidth { get; init; }
+
     public RecipeButtonStyle NormalizeFields()
     {
         string scheme = (Scheme ?? string.Empty).Trim().ToLowerInvariant();
@@ -39,7 +65,7 @@ public sealed record RecipeButtonStyle
         {
             Id = id,
             Name = name.Length == 0
-                ? (id == StyleRegistry.ButtonDefaultId ? "Default Button" : id)
+                ? (id == StyleRegistry.ButtonDefaultId ? ButtonStyleCatalog.DefaultName : id)
                 : name[..Math.Min(name.Length, 40)],
             Base = ThemeRecipe.OneOf(Base, "solid", "solid", "outline", "ghost", "link"),
             Scheme = ColorSchemes.IsValidId(scheme) ? scheme : "brand",
@@ -47,6 +73,13 @@ public sealed record RecipeButtonStyle
             Size = ThemeRecipe.Optional(Size, "compact", "normal", "roomy"),
             Case = ThemeRecipe.Optional(Case, "normal", "uppercase"),
             Weight = ThemeRecipe.Optional(Weight, "regular", "semibold", "bold"),
+            BorderWidth = ThemeRecipe.Optional(BorderWidth, "none", "thin", "medium", "thick"),
+            TextColor = RecipeHeaderAppearance.ColorToken(TextColor),
+            BackgroundColor = RecipeHeaderAppearance.ColorToken(BackgroundColor),
+            BorderColor = RecipeHeaderAppearance.ColorToken(BorderColor),
+            HoverTextColor = RecipeHeaderAppearance.ColorToken(HoverTextColor),
+            HoverBackgroundColor = RecipeHeaderAppearance.ColorToken(HoverBackgroundColor),
+            HoverBorderColor = RecipeHeaderAppearance.ColorToken(HoverBorderColor),
         };
     }
 }
@@ -151,15 +184,41 @@ public static class ButtonStyleCatalog
         new(ButtonStylePreset.VariantDestructive, "Destructive", true, "solid", "error"),
     ];
 
+    /// <summary>Name of the permanent Base Button, as the pickers and the docs call it.</summary>
+    public const string DefaultName = "Base Button";
+
     public static RecipeButtonStyle CreateDefault() => new()
     {
         Id = DefaultId,
-        Name = "Default Button",
+        Name = DefaultName,
         Base = "solid",
         Scheme = "brand",
     };
 
     public static bool IsBuiltIn(string? id) => id is not null && BuiltIn.Any(b => b.Id == id);
+
+    /// <summary>
+    /// Whether a style declares any value at all. The Base Button is stored only once the theme has edited it, so
+    /// a theme that never touched the Buttons tab keeps the registry, and the CSS, it already had (issue #433).
+    /// </summary>
+    internal static bool DeclaresAnything(RecipeButtonStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+
+        return !string.IsNullOrEmpty(style.Base)
+            || !string.IsNullOrEmpty(style.Scheme)
+            || style.BorderWidth is not null
+            || style.TextColor is not null
+            || style.BackgroundColor is not null
+            || style.BorderColor is not null
+            || style.HoverTextColor is not null
+            || style.HoverBackgroundColor is not null
+            || style.HoverBorderColor is not null
+            || style.Shape is not null
+            || style.Size is not null
+            || style.Case is not null
+            || style.Weight is not null;
+    }
 
     /// <summary>
     /// Every button style a theme offers: the built-in variants, the permanent Base Button, and the theme's own
@@ -257,12 +316,63 @@ public static class ButtonStyleCatalog
         });
         css.Append(s.Case switch { "uppercase" => "text-transform:uppercase;letter-spacing:.04em;", "normal" => "text-transform:none;", _ => string.Empty });
         css.Append(s.Weight switch { "regular" => "font-weight:400;", "semibold" => "font-weight:600;", "bold" => "font-weight:700;", _ => string.Empty });
+        css.Append(s.BorderWidth switch
+        {
+            "none" => "border-width:0;",
+            "thin" => "border-width:1px;",
+            "medium" => "border-width:2px;",
+            "thick" => "border-width:4px;",
+            _ => string.Empty,
+        });
+
+        // The style's own colours come last, so they override whatever its kind and colour scheme derived above
+        // (V1 issue #433). Each was validated on the way into the recipe, so none can be arbitrary CSS.
+        Declare(css, "background", Color(s.BackgroundColor));
+        Declare(css, "color", Color(s.TextColor));
+        Declare(css, "border-color", Color(s.BorderColor));
         css.Append("}\n");
 
         css.Append(sel).Append(":hover{");
         css.Append(s.Base == "link"
             ? "color:var(--umbfy-color-text-link-hover,var(--umbfy-color-text-link));"
             : "background:" + (s.Base == "solid" ? hover : bg) + ";color:" + fg + ";border-color:" + (s.Base == "solid" ? hover : bg) + ";");
+        Declare(css, "background", Color(s.HoverBackgroundColor));
+        Declare(css, "color", Color(s.HoverTextColor));
+        Declare(css, "border-color", Color(s.HoverBorderColor));
         css.Append("}\n");
+
+        // A style's own hover colours are also its keyboard-focus and pressed colours, so an editor cannot leave
+        // focus looking like the resting state while hover changes (V1 issue #433). Only the style's own colours
+        // go here: the derived hover above stays where it was, so a theme that sets none compiles the CSS it
+        // already compiled, which the schema-1 CSS hash tests hold us to. Focus also keeps the global
+        // :focus-visible ring, which is what makes focus visible on a style with no colours of its own.
+        StringBuilder states = new();
+        Declare(states, "background", Color(s.HoverBackgroundColor));
+        Declare(states, "color", Color(s.HoverTextColor));
+        Declare(states, "border-color", Color(s.HoverBorderColor));
+        if (states.Length > 0)
+        {
+            css.Append(sel).Append(":focus-visible,").Append(sel).Append(":active{")
+                .Append(states).Append("}\n");
+        }
     }
+
+    private static void Declare(StringBuilder css, string property, string? value)
+    {
+        if (value is not null)
+        {
+            css.Append(property).Append(':').Append(value).Append(';');
+        }
+    }
+
+    /// <summary>A validated button colour as CSS: a scheme's background, a theme colour token or a hex colour.</summary>
+    private static string? Color(string? value) => value switch
+    {
+        null => null,
+        _ when ColorSchemes.IsValidId(value) => "var(" + ColorSchemes.Var(value, "bg") + ")",
+        _ when value.StartsWith("color.", StringComparison.Ordinal) =>
+            "var(--umbfy-" + value.Replace('.', '-') + ")",
+        _ when value.StartsWith('#') => value,
+        _ => null,
+    };
 }

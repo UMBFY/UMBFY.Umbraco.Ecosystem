@@ -90,8 +90,10 @@ public static class ThemeRecipeProjection
             SchemaVersion = ThemeRecipe.CurrentSchemaVersion,
             Palette = prior.Palette,
             Text = prior.Text,
-            Sections = Sections(native, prior.Sections),
-            Buttons = Buttons(native, prior.Buttons),
+            Sections = WithBase(Sections(native, prior.Sections), Base(native, prior.Sections)),
+            Buttons = WithButtonBase(
+                Buttons(native, prior.Buttons, ButtonBase(native, prior.Buttons)),
+                ButtonBase(native, prior.Buttons)),
             Header = prior.Header,
             Footer = prior.Footer,
             Overrides = prior.Overrides,
@@ -234,6 +236,13 @@ public static class ThemeRecipeProjection
         RecipeLogo logo = r.Logo ?? new RecipeLogo();
         RecipeBreakpoints breakpoints = r.Breakpoints ?? new RecipeBreakpoints();
 
+        // The permanent Base Content Section is stored as the registry's first entry, so the upgrade has to carry
+        // it into the native scalars that now own it; the named styles travel as a collection (NativeThemeBackfill).
+        RecipeSectionStyle sectionBase = r.Sections?.Styles?.FirstOrDefault(s => s.Id == StyleRegistry.SectionDefaultId)
+            ?? new RecipeSectionStyle();
+        RecipeButtonStyle buttonBase = r.Buttons?.Styles?.FirstOrDefault(s => s.Id == StyleRegistry.ButtonDefaultId)
+            ?? new RecipeButtonStyle { Base = string.Empty, Scheme = string.Empty };
+
         return new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["basedOn"] = r.BasedOn,
@@ -307,6 +316,38 @@ public static class ThemeRecipeProjection
             ["logoSize"] = logo.Size,
             ["logoHeight"] = logo.Height is { } px ? Number(px) : null,
             ["logoShowName"] = Flag(logo.ShowName),
+            ["buttonBaseBase"] = Set(buttonBase.Base),
+            ["buttonBaseScheme"] = Set(buttonBase.Scheme),
+            ["buttonBaseShape"] = buttonBase.Shape,
+            ["buttonBaseSize"] = buttonBase.Size,
+            ["buttonBaseCase"] = buttonBase.Case,
+            ["buttonBaseWeight"] = buttonBase.Weight,
+            ["buttonBaseBorderWidth"] = buttonBase.BorderWidth,
+            ["buttonBaseTextColor"] = buttonBase.TextColor,
+            ["buttonBaseBackgroundColor"] = buttonBase.BackgroundColor,
+            ["buttonBaseBorderColor"] = buttonBase.BorderColor,
+            ["buttonBaseHoverTextColor"] = buttonBase.HoverTextColor,
+            ["buttonBaseHoverBackgroundColor"] = buttonBase.HoverBackgroundColor,
+            ["buttonBaseHoverBorderColor"] = buttonBase.HoverBorderColor,
+
+            ["sectionBaseScheme"] = sectionBase.Scheme,
+            ["sectionBaseGradientFrom"] = sectionBase.GradientFrom,
+            ["sectionBaseGradientTo"] = sectionBase.GradientTo,
+            ["sectionBaseGradientAngle"] = sectionBase.GradientAngle?.ToString(CultureInfo.InvariantCulture),
+            ["sectionBasePadding"] = sectionBase.Padding,
+            ["sectionBaseBorder"] = sectionBase.Border,
+            ["sectionBaseRadius"] = sectionBase.Radius,
+            ["sectionBaseShadow"] = sectionBase.Shadow,
+            ["sectionBaseAlign"] = sectionBase.Align,
+            ["sectionBaseHeadingColor"] = sectionBase.HeadingColor,
+            ["sectionBaseTextColor"] = sectionBase.TextColor,
+            ["sectionBaseMutedColor"] = sectionBase.MutedColor,
+            ["sectionBaseEyebrowColor"] = sectionBase.EyebrowColor,
+            ["sectionBaseLinkColor"] = sectionBase.LinkColor,
+            ["sectionBaseLinkHoverColor"] = sectionBase.LinkHoverColor,
+            ["sectionBaseMarkerColor"] = sectionBase.MarkerColor,
+            ["sectionBaseBorderColor"] = sectionBase.BorderColor,
+
             ["customCss"] = r.CustomCss,
             ["customJs"] = r.CustomJs,
         };
@@ -368,12 +409,80 @@ public static class ThemeRecipeProjection
                 Radius = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleRadius),
                 Shadow = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleShadow),
                 Align = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleAlign),
+                HeadingColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleHeadingColor),
+                TextColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleTextColor),
+                MutedColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleMutedColor),
+                EyebrowColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowColor),
+                LinkColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleLinkColor),
+                LinkHoverColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleLinkHoverColor),
+                MarkerColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleMarkerColor),
+                BorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleBorderColor),
             });
         }
 
         // An empty collection is a value: the editor removed every style, so the registry goes away. The styles
         // the previous registry held under the sequential ids are not merged back in.
         return new RecipeSections { Styles = styles, NextId = previous?.NextId ?? 1 }.Normalize();
+    }
+
+    /// <summary>
+    /// THEME-R05: the permanent Base Content Section, read from its own native fields on the Sections tab. It is
+    /// not an entry in the collection, so it cannot be deleted, renamed or reordered, and every named style
+    /// inherits from it (V1 issue #433). Each field follows the usual value semantics: unset keeps what the
+    /// theme had, an explicit clear falls back to the package's own base, and <c>none</c> is a value.
+    /// </summary>
+    /// <summary>
+    /// Puts the Base Content Section into the registry the collection produced. The base lives in its own native
+    /// fields, so it survives an emptied collection: clearing the collection removes the named styles and leaves
+    /// the base, which is the one style a theme always has.
+    /// <para>
+    /// A base that declares nothing is not stored at all. A theme that never touched the Sections tab therefore
+    /// keeps exactly the registry it had — the same stored snapshot and the same compiled CSS as before the base
+    /// became editable — and a named style inherits from the package's own defaults, not from an empty record.
+    /// </para>
+    /// </summary>
+    private static RecipeSections? WithBase(RecipeSections? sections, RecipeSectionStyle @base)
+    {
+        IEnumerable<RecipeSectionStyle> named = (sections?.Styles ?? [])
+            .Where(s => s.Id != StyleRegistry.SectionDefaultId);
+
+        return new RecipeSections
+        {
+            Styles = SectionStyleCatalog.DeclaresAnything(@base) ? [@base, .. named] : [.. named],
+            NextId = sections?.NextId ?? 1,
+        }.Normalize();
+    }
+
+    private static RecipeSectionStyle Base(NativeValues native, RecipeSections? previous)
+    {
+        RecipeSectionStyle prior =
+            (previous?.Styles ?? []).FirstOrDefault(s => s.Id == StyleRegistry.SectionDefaultId)
+            ?? new RecipeSectionStyle();
+
+        return prior with
+        {
+            Id = StyleRegistry.SectionDefaultId,
+            Name = SectionStyleCatalog.DefaultName,
+            Scheme = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseScheme, prior.Scheme),
+            GradientFrom = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientFrom, prior.GradientFrom),
+            GradientTo = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo, prior.GradientTo),
+            GradientAngle = native.Integer(
+                SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle, prior.GradientAngle),
+            Padding = native.Text(SiteBuilder.SiteBuilderAliases.SectionBasePadding, prior.Padding),
+            Border = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseBorder, prior.Border),
+            Radius = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseRadius, prior.Radius),
+            Shadow = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseShadow, prior.Shadow),
+            Align = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseAlign, prior.Align),
+            HeadingColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseHeadingColor, prior.HeadingColor),
+            TextColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseTextColor, prior.TextColor),
+            MutedColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseMutedColor, prior.MutedColor),
+            EyebrowColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowColor, prior.EyebrowColor),
+            LinkColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseLinkColor, prior.LinkColor),
+            LinkHoverColor = native.Text(
+                SiteBuilder.SiteBuilderAliases.SectionBaseLinkHoverColor, prior.LinkHoverColor),
+            MarkerColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseMarkerColor, prior.MarkerColor),
+            BorderColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseBorderColor, prior.BorderColor),
+        };
     }
 
     /// <summary>
@@ -385,7 +494,7 @@ public static class ThemeRecipeProjection
     /// registry, an emptied collection on a migrated theme clears it, and JSON that will not parse keeps the
     /// registry rather than throwing a theme's buttons away.
     /// </summary>
-    private static RecipeButtons? Buttons(NativeValues native, RecipeButtons? previous)
+    private static RecipeButtons? Buttons(NativeValues native, RecipeButtons? previous, RecipeButtonStyle @base)
     {
         if (!native.TryRead(SiteBuilder.SiteBuilderAliases.ThemeButtonStyles, out string? stored))
         {
@@ -419,19 +528,87 @@ public static class ThemeRecipeProjection
             {
                 Id = StyleRegistry.ButtonIdFor(key),
                 Name = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleName) ?? string.Empty,
-                // Base and Scheme are not nullable on the recipe: an empty field normalises to the model's
-                // default (a solid brand button), which is what the Base Button is.
-                Base = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBase) ?? "solid",
-                Scheme = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleScheme) ?? "brand",
-                Shape = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleShape),
-                Size = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleSize),
-                Case = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleCase),
-                Weight = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleWeight),
+                // V1 issue #433: an empty field inherits the Base Button, which is what the editor is told. Base
+                // and Scheme are not nullable on the recipe, so emptiness is only visible here, while the entry
+                // is still JSON — hence buttons inherit as they are read, where sections inherit in the
+                // catalogue. The base's own values fall back to the model's defaults (a solid brand button).
+                Base = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBase) ?? @base.Base,
+                Scheme = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleScheme) ?? @base.Scheme,
+                Shape = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleShape) ?? @base.Shape,
+                Size = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleSize) ?? @base.Size,
+                Case = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleCase) ?? @base.Case,
+                Weight = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleWeight) ?? @base.Weight,
+                BorderWidth = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBorderWidth)
+                    ?? @base.BorderWidth,
+                TextColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleTextColor) ?? @base.TextColor,
+                BackgroundColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBackgroundColor)
+                    ?? @base.BackgroundColor,
+                BorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBorderColor)
+                    ?? @base.BorderColor,
+                HoverTextColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverTextColor)
+                    ?? @base.HoverTextColor,
+                HoverBackgroundColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverBackgroundColor)
+                    ?? @base.HoverBackgroundColor,
+                HoverBorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverBorderColor)
+                    ?? @base.HoverBorderColor,
             });
         }
 
         return new RecipeButtons { Styles = styles, NextId = previous?.NextId ?? 1 }.Normalize();
     }
+
+    /// <summary>
+    /// The permanent Base Button, read from its own native fields on the Buttons tab (V1 issue #433). Like the
+    /// Base Content Section it is not an entry in the collection, so it cannot be deleted, renamed or reordered.
+    /// </summary>
+    private static RecipeButtonStyle ButtonBase(NativeValues native, RecipeButtons? previous)
+    {
+        RecipeButtonStyle prior =
+            (previous?.Styles ?? []).FirstOrDefault(s => s.Id == StyleRegistry.ButtonDefaultId)
+            ?? new RecipeButtonStyle { Base = string.Empty, Scheme = string.Empty };
+
+        return prior with
+        {
+            Id = StyleRegistry.ButtonDefaultId,
+            Name = ButtonStyleCatalog.DefaultName,
+            Base = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseBase, prior.Base) ?? string.Empty,
+            Scheme = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseScheme, prior.Scheme) ?? string.Empty,
+            Shape = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseShape, prior.Shape),
+            Size = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseSize, prior.Size),
+            Case = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseCase, prior.Case),
+            Weight = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseWeight, prior.Weight),
+            BorderWidth = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseBorderWidth, prior.BorderWidth),
+            TextColor = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseTextColor, prior.TextColor),
+            BackgroundColor = native.Text(
+                SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor, prior.BackgroundColor),
+            BorderColor = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseBorderColor, prior.BorderColor),
+            HoverTextColor = native.Text(
+                SiteBuilder.SiteBuilderAliases.ButtonBaseHoverTextColor, prior.HoverTextColor),
+            HoverBackgroundColor = native.Text(
+                SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBackgroundColor, prior.HoverBackgroundColor),
+            HoverBorderColor = native.Text(
+                SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBorderColor, prior.HoverBorderColor),
+        };
+    }
+
+    /// <summary>
+    /// Puts the Base Button into the registry the collection produced. A base that declares nothing is not
+    /// stored, so a theme that never touched it keeps the registry — and the CSS — it already had.
+    /// </summary>
+    private static RecipeButtons? WithButtonBase(RecipeButtons? buttons, RecipeButtonStyle @base)
+    {
+        IEnumerable<RecipeButtonStyle> named = (buttons?.Styles ?? [])
+            .Where(s => s.Id != StyleRegistry.ButtonDefaultId);
+
+        return new RecipeButtons
+        {
+            Styles = ButtonStyleCatalog.DeclaresAnything(@base) ? [@base, .. named] : [.. named],
+            NextId = buttons?.NextId ?? 1,
+        }.Normalize();
+    }
+
+    /// <summary>A non-nullable recipe string as a native value: empty means the field was never set.</summary>
+    private static string? Set(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
     /// <summary>The button registry an explicit clear leaves behind: no styles, the counter carried on.</summary>
     private static RecipeButtons EmptyButtons(RecipeButtons? previous) =>

@@ -33,15 +33,22 @@ public sealed class ActiveSectionStyles : IActiveSectionStyles
     public IReadOnlyList<string> ClassesFor(string? styleId)
     {
         string? id = styleId?.Trim();
-        if (string.IsNullOrEmpty(id) || SectionStyleCatalog.IsDefault(id))
+        if (string.IsNullOrEmpty(id))
         {
-            // The Base Content Section is the band every block already renders as: no class, no CSS.
             return [];
         }
 
         // A style the theme no longer defines (renamed theme, a page moved between themes) styles nothing:
         // the block keeps the base band rather than render an undefined class.
+        // The Base Content Section is editable from the Sections tab (V1 issue #433), so picking it applies its
+        // own rules like any other style — but only once the theme has edited it. An untouched base is still the
+        // band every block already renders as: no class, no CSS.
+        if (SectionStyleCatalog.IsDefault(id) && !SectionStyleCatalog.DeclaresBase(Sections))
+        {
+            return [];
+        }
+
         RecipeSectionStyle? style = SectionStyleCatalog.Find(id, Sections);
-        return style is null || SectionStyleCatalog.IsDefault(style.Id) ? [] : SectionStyleCatalog.ClassesFor(style);
+        return style is null ? [] : SectionStyleCatalog.ClassesFor(style);
     }
 }

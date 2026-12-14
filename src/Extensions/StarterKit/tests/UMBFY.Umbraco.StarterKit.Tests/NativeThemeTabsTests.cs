@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using System.Reflection;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Xunit;
@@ -88,9 +89,16 @@ public sealed class NativeThemeTabsTests
         {
             foreach (string value in property.Allowed)
             {
-                ThemeRecipe projected = ThemeRecipeProjection.Project(
-                    new Dictionary<string, string?> { [property.Alias] = value },
-                    null);
+                Dictionary<string, string?> values = new(StringComparer.Ordinal) { [property.Alias] = value };
+
+                // A gradient is one value in two fields: a single end is not a gradient, and the recipe drops it
+                // on purpose (RecipeSectionStyle.NormalizeFields). Offer the pair so the field is really tested.
+                foreach (string partner in GradientPartners(property.Alias))
+                {
+                    values[partner] = value;
+                }
+
+                ThemeRecipe projected = ThemeRecipeProjection.Project(values, null);
 
                 Assert.Equal(
                     value,
@@ -98,6 +106,14 @@ public sealed class NativeThemeTabsTests
             }
         }
     }
+
+    /// <summary>The other end of a gradient pair, for an alias that is one end of one.</summary>
+    private static IEnumerable<string> GradientPartners(string alias) => alias switch
+    {
+        SiteBuilderAliases.SectionBaseGradientFrom => [SiteBuilderAliases.SectionBaseGradientTo],
+        SiteBuilderAliases.SectionBaseGradientTo => [SiteBuilderAliases.SectionBaseGradientFrom],
+        _ => [],
+    };
 
     /// <summary>
     /// The installer orders the Theme type's tabs by the first appearance of their alias, so the catalogue has to
