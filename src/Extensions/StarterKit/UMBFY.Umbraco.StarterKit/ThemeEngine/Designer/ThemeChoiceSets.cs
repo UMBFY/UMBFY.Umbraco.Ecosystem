@@ -124,14 +124,6 @@ public static class ThemeChoiceSets
             ["none", "above", "below"],
             "eyebrow-rule"),
 
-        // The band's own button style. The Base Button and the six built-in variants are a fixed list, so this
-        // is a dropdown; picking one of the theme's own named styles waits for the shared style picker (#434).
-        new(
-            "section-style-buttons",
-            "UMBFY - Section Style Buttons",
-            Key("30"),
-            [StyleRegistry.ButtonDefaultId, .. ButtonStyleCatalog.BuiltIn.Select(b => b.Id)]),
-
         // Button styles (THEME-R04). The base decides which parts of the scheme a button paints with; padding
         // and colours get their own sets so a button's wording does not read as a section's.
         new(
@@ -175,6 +167,24 @@ public static class ThemeChoiceSets
     public const string ColorEditorAlias = "Umbraco.ColorPicker.EyeDropper";
 
     public const string ColorEditorUiAlias = "Umb.PropertyEditorUi.EyeDropper";
+
+    /// <summary>
+    /// V1 issue #434: the data type behind a field that names one of the theme's own button styles. Its options
+    /// cannot be a fixed value list — a theme defines its own styles — so it stores a plain string id and the
+    /// shared Style Id Picker fills the options from the scoped design API.
+    /// </summary>
+    public static Guid ButtonStylePickerKey { get; } = Key("93");
+
+    public const string ButtonStylePickerName = "UMBFY - Theme Button Style";
+
+    /// <summary>Plain string storage, so the stored value is the style's id and nothing else.</summary>
+    public const string StylePickerEditorAlias = "Umbraco.Plain.String";
+
+    /// <summary>
+    /// The drop-down this picker replaced (schema v43-v45, never released). Kept so an install provisioned with
+    /// it can be repointed; nothing is deleted on upgrade (ADR-0011).
+    /// </summary>
+    public static Guid RetiredSectionButtonsDropdownKey { get; } = Key("30");
 
     public static ThemeChoiceSet ById(string id) =>
         All.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal))

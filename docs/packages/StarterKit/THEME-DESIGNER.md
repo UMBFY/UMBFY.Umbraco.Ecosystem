@@ -380,6 +380,14 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   block's settings are provisioned. The stored value is unchanged — the same id in the same field, reconciled
   on the next schema run — so this is a rendering choice, not a schema one. A theme field's **Default** tile
   means empty, so none of these sets folds a stored value into it; a test holds both halves in step.
+- **A field that names a style is a picker, not a drop-down (V1 issue #434).** `NativeThemeValueKind.StyleId`
+  stores a plain id (`Umbraco.Plain.String`) and is drawn by `Umbfy.StarterKit.PropertyEditorUi.StyleIdPicker`,
+  whose options come from the scoped design API for the document being edited — a theme node resolves to itself,
+  so the tiles are this theme's own styles with a preview of each. Its `registry` setting chooses `buttons`
+  (default) or `sections`. A stored id the theme no longer defines is kept and reported: `optionGrid` renders it
+  as the current value and the picker says so, so save and reload never lose it. The drop-down this replaced is
+  retired, its key kept for the repoint, and the compiler still validates the id — a value it does not know is
+  dropped at compile time, not silently rendered.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to

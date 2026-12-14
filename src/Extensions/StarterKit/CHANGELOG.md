@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**A band's buttons are picked from the theme's own styles, with a preview of each.** V1 issue #434. The field
+offered the Base Button and the six built-in variants as words, because a drop-down's values have to be a fixed
+list and a theme defines its own button styles. It is now a shared Style Id Picker: a plain id stored as text,
+with the options and their previews coming from the scoped design API for the theme being edited, so a theme's
+own named styles are pickable and each tile shows what the style actually looks like. A stored id the theme no
+longer defines is kept and reported rather than dropped, so nothing is lost by saving. The same picker serves a
+band-style field with `registry: sections`. An install provisioned with the old drop-down is repointed on its
+next schema run; its stored ids are untouched.
+
 **The Theme Designer's own choices are now pictures, not word lists.** V1 issue #434. Eleven of its drop-downs —
 button base, corners, padding and width on mobile; section padding, inner spacing, corners, shadow, border, and
 the eyebrow's position and rule — are drawn by the same shared Visual Choice editor a block's settings already

@@ -27,3 +27,37 @@ export function withInheritOption(
 ): StylePickerOption[] {
   return [{ id: inheritId, name: inheritName, isDefault: true, description: "Follows the theme default style" }, ...options];
 }
+
+/** Which of the theme's registries a native field names (the data type's `registry` setting). */
+export type StyleRegistryKind = "buttons" | "sections";
+
+export function styleRegistryKind(value: string | null | undefined): StyleRegistryKind {
+  return value === "sections" ? "sections" : "buttons";
+}
+
+/**
+ * The styles a theme offers for a field that stores a style id (V1 issue #434). Buttons fall back to the
+ * built-in variants when the palette could not be loaded, so the picker is never empty; bands have no built-ins
+ * to fall back to, because a theme's bands are its own.
+ */
+export function themeStyleOptions(
+  registry: StyleRegistryKind,
+  palette: { buttonStyles?: ReadonlyArray<{ id: string; name: string }>; sectionStyles?: ReadonlyArray<{ id: string; name: string; isDefault?: boolean }> } | undefined,
+  builtInButtons: ReadonlyArray<{ id: string; name: string }>,
+  buttonDefaultId: string,
+): StylePickerOption[] {
+  if (registry === "sections") {
+    return (palette?.sectionStyles ?? []).map((s) => ({ id: s.id, name: s.name, isDefault: s.isDefault === true }));
+  }
+
+  const buttons = palette?.buttonStyles?.length ? palette.buttonStyles : builtInButtons;
+  return buttons.map((b) => ({ id: b.id, name: b.name, isDefault: b.id === buttonDefaultId }));
+}
+
+/**
+ * Whether a stored id names a style the theme no longer defines. Only once the options have loaded: before that
+ * every id would look missing. The value is always kept — the editor is told, never corrected behind their back.
+ */
+export function isMissingStyle(value: string, options: StylePickerOption[], loaded: boolean): boolean {
+  return loaded && value.length > 0 && !options.some((o) => o.id === value);
+}

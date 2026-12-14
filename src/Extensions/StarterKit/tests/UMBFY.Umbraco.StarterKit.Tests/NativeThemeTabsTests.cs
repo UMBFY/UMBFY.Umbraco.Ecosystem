@@ -57,8 +57,33 @@ public sealed class NativeThemeTabsTests
         "section-style-scheme", "section-style-padding", "border-width", "section-style-corners",
         "section-style-shadow", "align",
         "button-style-base", "button-style-scheme", "button-style-size", "button-corners", "text-case",
-        "text-weight",
+        "text-weight", "button-style-font", "button-style-tracking", "button-style-icon-size",
+        "button-style-icon-gap", "button-style-mobile-width",
     ];
+
+    /// <summary>
+    /// V1 issue #434: the band's button style is a theme style id, not a fixed list. A theme defines its own
+    /// button styles, so the field stores a plain id and the shared Style Id Picker fills the options from the
+    /// scoped design API; the drop-down it replaced is retired but its key is kept, so an install provisioned
+    /// with it can be repointed rather than left behind (ADR-0011).
+    /// </summary>
+    [Fact]
+    public void TheBandsButtonStyle_IsAStyleId_NotAFixedList()
+    {
+        NativeThemeProperty property = Assert.Single(
+            NativeThemeProperties.All,
+            p => p.Alias == SiteBuilderAliases.SectionBaseButtons);
+
+        Assert.Equal(NativeThemeValueKind.StyleId, property.Kind);
+        Assert.Null(property.ChoiceSetId);
+        Assert.Empty(property.Allowed);
+        Assert.Equal("Sections.Base.Buttons", property.RecipePath);
+
+        Assert.DoesNotContain(ThemeChoiceSets.All, s => s.Id == "section-style-buttons");
+        Assert.DoesNotContain(ThemeChoiceSets.RetiredSectionButtonsDropdownKey, ThemeChoiceSets.All.Select(s => s.Key));
+        Assert.NotEqual(ThemeChoiceSets.ButtonStylePickerKey, ThemeChoiceSets.RetiredSectionButtonsDropdownKey);
+        Assert.Equal("Umbraco.Plain.String", ThemeChoiceSets.StylePickerEditorAlias);
+    }
 
     [Fact]
     public void Every_set_is_used_by_at_least_one_property_or_collection_field()

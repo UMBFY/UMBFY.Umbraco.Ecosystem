@@ -53,6 +53,22 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // V1 issue #434: a field that names one of the theme's own button styles. A theme defines its own, so
+        // there is no fixed value list to provision: the id is stored as plain text and the shared Style Id
+        // Picker fills its options from the scoped design API, showing each style as it actually looks.
+        IDataType buttonStylePicker = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                ThemeChoiceSets.ButtonStylePickerKey,
+                ThemeChoiceSets.ButtonStylePickerName,
+                ThemeChoiceSets.StylePickerEditorAlias,
+                PropertyEditors.PropertyEditorCatalog.StyleIdPicker,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(StringComparer.Ordinal) { ["registry"] = "buttons" },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         Dictionary<string, IDataType> choices = new(StringComparer.Ordinal);
         foreach (ThemeChoiceSet set in ThemeChoiceSets.All)
         {
@@ -81,7 +97,27 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
 
         IDataType sectionStyles = await EnsureSectionStyleCollectionAsync(
-                dts, choices, color, created, skipped, cancellationToken)
+                dts, choices, color, buttonStylePicker, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        // The drop-down the picker replaced (schema v43-v45, never released): an install provisioned with it
+        // keeps its stored ids and gets the picker instead.
+        Guid[] fromDropdown = [ThemeChoiceSets.RetiredSectionButtonsDropdownKey];
+        await RepointPropertyAsync(
+                SiteBuilderAliases.ThemeDocumentTypeKey,
+                SiteBuilderAliases.SectionBaseButtons,
+                buttonStylePicker,
+                fromDropdown,
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await RepointPropertyAsync(
+                SiteBuilderAliases.ThemeSectionStyleKey,
+                SiteBuilderAliases.SectionStyleButtons,
+                buttonStylePicker,
+                fromDropdown,
+                created,
+                cancellationToken)
             .ConfigureAwait(false);
 
         Dictionary<string, string> tabNames = NativeThemeProperties.Tabs
@@ -97,7 +133,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .Select(p => Prop(
                 p.Alias,
                 p.Label,
-                DataTypeFor(p, dts, color, choices, preset, sectionStyles, buttonStyles),
+                DataTypeFor(p, dts, color, choices, preset, sectionStyles, buttonStyles, buttonStylePicker),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -230,6 +266,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType color,
+        IDataType buttonStylePicker,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -292,7 +329,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         choices["section-style-eyebrow-line"], "style", "Style", 90,
                         "A short decorative rule above or below the eyebrow."),
                     Prop(
-                        SiteBuilderAliases.SectionStyleButtons, "Buttons", choices["section-style-buttons"],
+                        SiteBuilderAliases.SectionStyleButtons, "Buttons", buttonStylePicker,
                         "style", "Style", 100,
                         "The button style this band's own buttons use. A button that already carries a style of "
                         + "its own keeps it."),
@@ -404,9 +441,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType preset,
         IDataType sectionStyles,
-        IDataType buttonStyles) =>
+        IDataType buttonStyles,
+        IDataType buttonStylePicker) =>
         property.Kind switch
         {
+            NativeThemeValueKind.StyleId => buttonStylePicker,
             NativeThemeValueKind.Preset => preset,
             NativeThemeValueKind.Collection => property.Alias == SiteBuilderAliases.ThemeButtonStyles
                 ? buttonStyles
