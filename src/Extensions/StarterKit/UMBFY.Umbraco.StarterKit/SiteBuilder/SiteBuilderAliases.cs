@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v41";
+    public const string SchemaVersion = "starter-kit-site-builder-v43";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -276,6 +276,36 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="SectionStyleHeadingColor" />
     public const string SectionStyleBorderColor = "styleBorderColor";
+
+    /// <summary>
+    /// V1 issue #433: how a section style lays out what sits inside the band — the vertical rhythm between a
+    /// heading, its text and its buttons, where the eyebrow sits, and whether the eyebrow carries a rule.
+    /// </summary>
+    public const string SectionStyleGap = "styleGap";
+
+    /// <inheritdoc cref="SectionStyleGap" />
+    public const string SectionStyleEyebrowPosition = "styleEyebrowPosition";
+
+    /// <inheritdoc cref="SectionStyleGap" />
+    public const string SectionStyleEyebrowLine = "styleEyebrowLine";
+
+    /// <summary>
+    /// V1 issue #433: the button style the band's own buttons use. A button that already carries a named style
+    /// keeps it; this restyles the ones that do not, the way a colour scheme already restyles them.
+    /// </summary>
+    public const string SectionStyleButtons = "styleButtons";
+
+    /// <inheritdoc cref="SectionStyleButtons" />
+    public const string SectionBaseButtons = "sectionBaseButtons";
+
+    /// <inheritdoc cref="SectionStyleGap" />
+    public const string SectionBaseGap = "sectionBaseGap";
+
+    /// <inheritdoc cref="SectionStyleGap" />
+    public const string SectionBaseEyebrowPosition = "sectionBaseEyebrowPosition";
+
+    /// <inheritdoc cref="SectionStyleGap" />
+    public const string SectionBaseEyebrowLine = "sectionBaseEyebrowLine";
 
     /// <inheritdoc cref="SectionStyleHeadingColor" />
     public const string SectionBaseHeadingColor = "sectionBaseHeadingColor";

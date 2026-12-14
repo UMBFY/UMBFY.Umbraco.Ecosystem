@@ -347,6 +347,10 @@ public static class ThemeRecipeProjection
             ["sectionBaseLinkHoverColor"] = sectionBase.LinkHoverColor,
             ["sectionBaseMarkerColor"] = sectionBase.MarkerColor,
             ["sectionBaseBorderColor"] = sectionBase.BorderColor,
+            ["sectionBaseGap"] = sectionBase.Gap,
+            ["sectionBaseEyebrowPosition"] = sectionBase.EyebrowPosition,
+            ["sectionBaseEyebrowLine"] = sectionBase.EyebrowLine,
+            ["sectionBaseButtons"] = sectionBase.Buttons,
 
             ["customCss"] = r.CustomCss,
             ["customJs"] = r.CustomJs,
@@ -417,6 +421,10 @@ public static class ThemeRecipeProjection
                 LinkHoverColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleLinkHoverColor),
                 MarkerColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleMarkerColor),
                 BorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleBorderColor),
+                Gap = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGap),
+                EyebrowPosition = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowPosition),
+                EyebrowLine = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowLine),
+                Buttons = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleButtons),
             });
         }
 
@@ -482,6 +490,11 @@ public static class ThemeRecipeProjection
                 SiteBuilder.SiteBuilderAliases.SectionBaseLinkHoverColor, prior.LinkHoverColor),
             MarkerColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseMarkerColor, prior.MarkerColor),
             BorderColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseBorderColor, prior.BorderColor),
+            Gap = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGap, prior.Gap),
+            EyebrowPosition = native.Text(
+                SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowPosition, prior.EyebrowPosition),
+            EyebrowLine = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowLine, prior.EyebrowLine),
+            Buttons = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseButtons, prior.Buttons),
         };
     }
 

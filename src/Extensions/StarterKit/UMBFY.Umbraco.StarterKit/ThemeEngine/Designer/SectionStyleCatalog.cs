@@ -88,6 +88,26 @@ public sealed record RecipeSectionStyle
     /// <summary>Colour of borders and rules inside the band, including the band's own frame.</summary>
     public string? BorderColor { get; init; }
 
+    /// <summary>
+    /// V1 issue #433: the vertical rhythm between a heading, its text and its buttons inside the band —
+    /// <c>none</c>, <c>tight</c>, <c>normal</c> or <c>relaxed</c>. It overrides the theme's own vertical rhythm
+    /// for this band only, by setting the same variable the stack already reads.
+    /// </summary>
+    public string? Gap { get; init; }
+
+    /// <summary>Where the eyebrow sits: <c>above</c> the heading (the default) or <c>below</c> it.</summary>
+    public string? EyebrowPosition { get; init; }
+
+    /// <summary>A decorative rule on the eyebrow: <c>none</c>, <c>above</c> it or <c>below</c> it.</summary>
+    public string? EyebrowLine { get; init; }
+
+    /// <summary>
+    /// V1 issue #433: the button style the band's own buttons use — a style id from the theme's Button Style
+    /// registry, the Base Button, or one of the six built-in variants. A button that already carries a named
+    /// style of its own keeps it.
+    /// </summary>
+    public string? Buttons { get; init; }
+
     public RecipeSectionStyle NormalizeFields()
     {
         string id = (Id ?? string.Empty).Trim().ToLowerInvariant();
@@ -126,6 +146,10 @@ public sealed record RecipeSectionStyle
             LinkHoverColor = RecipeHeaderAppearance.ColorToken(LinkHoverColor),
             MarkerColor = RecipeHeaderAppearance.ColorToken(MarkerColor),
             BorderColor = RecipeHeaderAppearance.ColorToken(BorderColor),
+            Gap = ThemeRecipe.Optional(Gap, "none", "tight", "normal", "relaxed"),
+            EyebrowPosition = ThemeRecipe.Optional(EyebrowPosition, "above", "below"),
+            EyebrowLine = ThemeRecipe.Optional(EyebrowLine, "none", "above", "below"),
+            Buttons = SectionStyleCatalog.ButtonStyleId(Buttons),
         };
     }
 }
@@ -218,6 +242,16 @@ public static class SectionStyleCatalog
     /// </summary>
     public static string InkClassFor(string styleId) => "umbfy-section-ink--" + styleId;
 
+    /// <summary>
+    /// A band's button style: a style id from the theme's registry, the Base Button, or a built-in variant.
+    /// Anything else is dropped, so a band can never name a style no stylesheet defines.
+    /// </summary>
+    internal static string? ButtonStyleId(string? value)
+    {
+        string v = (value ?? string.Empty).Trim().ToLowerInvariant();
+        return StyleRegistry.IsButtonId(v) || ButtonStyleCatalog.IsBuiltIn(v) ? v : null;
+    }
+
     /// <summary>Whether a style sets any of its own text-role colours.</summary>
     internal static bool HasInk(RecipeSectionStyle style) =>
         style.HeadingColor is not null
@@ -289,15 +323,34 @@ public static class SectionStyleCatalog
     }
 
     /// <summary>The CSS of a theme's Section Style registry, every style resolved against the base.</summary>
-    public static string Css(RecipeSections? sections)
+    public static string Css(RecipeSections? sections, RecipeButtons? buttons = null)
     {
         StringBuilder css = new();
         foreach (RecipeSectionStyle s in Resolved(sections))
         {
             AppendSectionBlock(css, s);
+            AppendBandButtons(css, s, buttons);
         }
 
         return css.ToString();
+    }
+
+    /// <summary>
+    /// The band's own button style (V1 issue #433): the chosen style compiled again under the band, for buttons
+    /// that carry no named style of their own. The <c>:not</c> is the same guard the colour schemes already use
+    /// to leave a named style alone, so a button the editor styled is never overruled by the band it sits in.
+    /// </summary>
+    private static void AppendBandButtons(StringBuilder css, RecipeSectionStyle s, RecipeButtons? buttons)
+    {
+        if (s.Buttons is not { } id || ButtonStyleCatalog.Find(id, buttons) is not { } style)
+        {
+            return;
+        }
+
+        ButtonStyleCatalog.AppendButtonBlock(
+            css,
+            "." + ClassFor(s.Id) + " .umbfy-btn:not([class*=\"umbfy-btn--umbfy-b\"])",
+            style);
     }
 
     /// <summary>
@@ -337,6 +390,10 @@ public static class SectionStyleCatalog
 
         return style.Scheme is not null
             || HasInk(style)
+            || style.Gap is not null
+            || style.EyebrowPosition is not null
+            || style.EyebrowLine is not null
+            || style.Buttons is not null
             || style.GradientFrom is not null
             || style.GradientTo is not null
             || style.GradientAngle is not null
@@ -375,6 +432,10 @@ public static class SectionStyleCatalog
             LinkHoverColor = style.LinkHoverColor ?? @base.LinkHoverColor,
             MarkerColor = style.MarkerColor ?? @base.MarkerColor,
             BorderColor = style.BorderColor ?? @base.BorderColor,
+            Gap = style.Gap ?? @base.Gap,
+            EyebrowPosition = style.EyebrowPosition ?? @base.EyebrowPosition,
+            EyebrowLine = style.EyebrowLine ?? @base.EyebrowLine,
+            Buttons = style.Buttons ?? @base.Buttons,
         };
     }
 
@@ -456,6 +517,17 @@ public static class SectionStyleCatalog
             _ => string.Empty,
         });
 
+        // The band's own vertical rhythm: the same variable the stack already reads, so nothing new resolves it
+        // and a block's own spacing choice still wins through that chain (ADR-0022).
+        body.Append(s.Gap switch
+        {
+            "none" => "--umbfy-stack-gap:0;",
+            "tight" => "--umbfy-stack-gap:var(--umbfy-space-4, 1rem);",
+            "normal" => "--umbfy-stack-gap:var(--umbfy-space-8, 2rem);",
+            "relaxed" => "--umbfy-stack-gap:var(--umbfy-space-12, 3rem);",
+            _ => string.Empty,
+        });
+
         body.Append(s.Shadow switch
         {
             "none" => "box-shadow:none;",
@@ -470,12 +542,41 @@ public static class SectionStyleCatalog
             css.Append('.').Append(ClassFor(s.Id)).Append('{').Append(body).Append("}\n");
         }
 
+        AppendEyebrow(css, s);
         AppendInk(css, s);
 
         if (s.Align is { } align)
         {
             css.Append(":where(.").Append(ClassFor(s.Id)).Append("){text-align:")
                 .Append(align == "start" ? "start" : align == "end" ? "end" : "center").Append(";}\n");
+        }
+    }
+
+    /// <summary>The eyebrow selector: every component's eyebrow sits inside the band.</summary>
+    private const string EyebrowSelector = " :is(.umbfy-eyebrow,.umbfy-hero__eyebrow)";
+
+    /// <summary>
+    /// Where the eyebrow sits in the band and whether it carries a rule (V1 issue #433). The heading components
+    /// lay their parts out in a grid, so the position is <c>order</c>; the rule mirrors what the heading's own
+    /// <c>umbfy-heading--line-eyebrow-*</c> classes draw, scoped to this band, so a band can decorate an eyebrow
+    /// without every block having to be set up for it.
+    /// </summary>
+    private static void AppendEyebrow(StringBuilder css, RecipeSectionStyle s)
+    {
+        if (s.EyebrowPosition == "below")
+        {
+            css.Append('.').Append(ClassFor(s.Id)).Append(EyebrowSelector)
+                .Append("{order:2;margin-top:var(--umbfy-space-2, .5rem);margin-bottom:0;}\n");
+        }
+
+        if (s.EyebrowLine is "above" or "below")
+        {
+            css.Append('.').Append(ClassFor(s.Id)).Append(EyebrowSelector)
+                .Append(s.EyebrowLine == "above" ? "::before{" : "::after{")
+                .Append("content:\"\";display:block;width:var(--umbfy-heading-line-width, 48px);max-width:100%;")
+                .Append("height:2px;border-radius:1px;background:currentColor;")
+                .Append(s.EyebrowLine == "above" ? "margin-bottom:.35rem;" : "margin-top:.35rem;")
+                .Append("}\n");
         }
     }
 

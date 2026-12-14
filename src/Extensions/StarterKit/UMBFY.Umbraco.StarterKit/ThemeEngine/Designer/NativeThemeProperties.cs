@@ -460,6 +460,28 @@ public static class NativeThemeProperties
             "Base border colour",
             "Borders and rules inside the band, including its own frame.",
             SectionsTab, "base", 16, "Sections.Base.BorderColor"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGap,
+            "Base inner spacing",
+            "Space between a heading, its text and its buttons inside the band. Empty follows the theme's own "
+                + "vertical rhythm; None means no space at all.",
+            SectionsTab, "base", 17, "Sections.Base.Gap", "section-style-gap"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowPosition,
+            "Base eyebrow position",
+            "Where the small label sits: above the heading, or below it.",
+            SectionsTab, "base", 18, "Sections.Base.EyebrowPosition", "section-style-eyebrow"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowLine,
+            "Base eyebrow rule",
+            "A short decorative rule above or below the eyebrow.",
+            SectionsTab, "base", 19, "Sections.Base.EyebrowLine", "section-style-eyebrow-line"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseButtons,
+            "Base buttons",
+            "The button style the band's own buttons use. A button that already carries a style of its own "
+                + "keeps it.",
+            SectionsTab, "base", 20, "Sections.Base.Buttons", "section-style-buttons"),
 
         NativeThemeProperty.Collection(
             SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,
