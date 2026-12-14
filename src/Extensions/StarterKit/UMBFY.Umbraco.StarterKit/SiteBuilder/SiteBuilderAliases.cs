@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v37";
+    public const string SchemaVersion = "starter-kit-site-builder-v38";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -204,6 +204,19 @@ public static class SiteBuilderAliases
     public const string SectionStyleRadius = "styleRadius";
     public const string SectionStyleShadow = "styleShadow";
     public const string SectionStyleAlign = "styleAlign";
+
+    /// <summary>
+    /// THEME-R05: a section style can paint a gradient instead of a flat scheme. The recipe has carried these
+    /// three since schema 3; the native collection gained them in v38 so a stored style survives a native save
+    /// and the migration into the collection loses nothing (V1 issue #432).
+    /// </summary>
+    public const string SectionStyleGradientFrom = "styleGradientFrom";
+
+    /// <inheritdoc cref="SectionStyleGradientFrom" />
+    public const string SectionStyleGradientTo = "styleGradientTo";
+
+    /// <inheritdoc cref="SectionStyleGradientFrom" />
+    public const string SectionStyleGradientAngle = "styleGradientAngle";
 
     /// <summary>THEME-R05: the theme's Button Style collection (a Block List of button style elements).</summary>
     public const string ThemeButtonStyles = "themeButtonStyles";

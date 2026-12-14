@@ -351,17 +351,21 @@ owns a bounded registry of them, like Content Styles and Button Styles.
 Section styles are edited on the theme's own **Sections** tab, as a native Umbraco Block List of *Section Style*
 elements (`umbfyThemeSectionStyle`) — ADR-0020: native properties persist, the recipe compiles, `design` is the
 derived snapshot. Each entry has Name, Colours, Padding, Frame, Corners, Shadow and Text alignment; leaving a
-field empty inherits the Base Content Section.
+field empty inherits the Base Content Section. A style can also paint a gradient instead of a flat scheme
+(Gradient from / Gradient to / Gradient angle): the recipe has carried those three since schema 3, and the
+collection gained them in schema `v38` so a stored gradient survives a native save.
 
 - **A style's id is the Block List entry's own key**, `umbfy-s{key:N}`. A key is unique, never reused, and
   unaffected by renaming or reordering, so a page referencing a style keeps its look — and nothing has to write
   an id back into the editor's content. The sequential form (`umbfy-s1`) stays valid for a registry stored
   before the collection existed.
-- **The projection reads the collection; nothing backfills it.** `ThemeRecipeProjection` parses the block value
-  into the registry on save. `Flatten`, which exists for the one-time backfill of native properties from an
-  existing `design`, deliberately omits collections: a collection cannot be written from a scalar, and there is
-  nothing to backfill one from. A pre-0.69 `sections` payload therefore stays in the snapshot until the theme is
-  next saved, at which point the collection becomes the owner.
+- **The upgrade writes a stored registry into the collection.** `ThemeRecipeProjection` parses the block value
+  into the registry on save, and `NativeThemeBackfill` fills the collection once from the registry already in
+  `design` (`NativeStyleCollections`). It has to: the node's other native values make an empty collection read as
+  a deliberate deletion, so a theme upgraded from before the collection existed would lose every named style on
+  its next save, and with it every page referencing one. Each style is written under the key its id maps to
+  (`StyleRegistry.SectionKeyFor`), so `umbfy-s1` stays `umbfy-s1`; nothing renumbers a page's stored value. The
+  write happens only while the collection is empty, so it is idempotent and never overwrites an editor's work.
 - **An empty collection is a value**: remove every entry and the registry goes away. An unset or unreadable
   property keeps the stored registry, like every other native value.
 - **Tab order is reconciled on upgrade.** The installer adds a property group after the groups already there, so
