@@ -121,7 +121,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         sb.Append("</div>");
         AppendButtons(sb, c.Buttons);
-        return Close(sb);
+        return Close(sb, model);
     }
 
     public string RenderCardGrid(MarketingRenderModel<CardGridContent> model)
@@ -197,7 +197,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         sb.Append("</div>");
         AppendButtons(sb, c.Buttons);
-        return Close(sb);
+        return Close(sb, model);
     }
 
     public string RenderContentMedia(MarketingRenderModel<ContentMediaContent> model)
@@ -254,7 +254,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append("</div>");
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>
@@ -360,7 +360,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             sb.Append("<script type=\"application/ld+json\">").Append(json).Append("</script>");
         }
 
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>
@@ -455,7 +455,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 .Append("</div></div>");
         }
 
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>
@@ -549,7 +549,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             AppendButtons(sb, c.Buttons);
         }
 
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>
@@ -637,7 +637,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             AppendButtons(sb, c.Buttons);
         }
 
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>
@@ -698,6 +698,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             {
                 sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
                 AppendTargetRel(sb, link);
+                AppendAriaLabel(sb, link, item.AltText ?? item.BrandName);
                 if (copy)
                 {
                     sb.Append(" tabindex=\"-1\"");
@@ -743,7 +744,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         AppendButtons(sb, c.Buttons); // 0.70: the section's own buttons (e.g. "Compare all plans") under the plans.
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>
@@ -1000,7 +1001,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         AppendButtons(sb, c.Buttons);
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>
@@ -1025,7 +1026,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             }
 
             AppendButtons(sb, c.Buttons);
-            return Close(sb);
+            return Close(sb, model);
         }
 
         if (carousel)
@@ -1098,7 +1099,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         AppendInstagramFollow(sb, c);
         AppendButtons(sb, c.Buttons);
-        return Close(sb);
+        return Close(sb, model);
     }
 
     private static IReadOnlyList<InstagramFeedTile> ResolveInstagramTiles(InstagramFeedContent c)
@@ -1186,7 +1187,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             AppendButtons(sb, c.Buttons);
         }
 
-        return Close(sb);
+        return Close(sb, model);
     }
 
     private void AppendIconListItems(StringBuilder sb, IconListContent c, string variant, string iconStyle)
@@ -1302,7 +1303,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         AppendButtons(sb, c.Buttons);
-        return Close(sb);
+        return Close(sb, model);
     }
 
     private static void AppendListingImage(StringBuilder sb, CardItem page, string cssClass, string sizes) =>
@@ -1368,7 +1369,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             AppendButtons(sb, c.Buttons);
         }
 
-        return Close(sb);
+        return Close(sb, model);
     }
 
     private static void AppendVideoPlayer(StringBuilder sb, VideoEmbedContent c, string variant)
@@ -1508,7 +1509,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append("</div>");
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>The tab's own anchor (so a link to #pricing-faq opens it), else a generated id.</summary>
@@ -1543,7 +1544,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             AppendButtons(sb, c.Buttons);
         }
 
-        return Close(sb);
+        return Close(sb, model);
     }
 
     private void AppendTeamMembers(StringBuilder sb, TeamContent c, string variant, string shape)
@@ -1655,7 +1656,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             AppendButtons(sb, c.Buttons);
         }
 
-        return Close(sb);
+        return Close(sb, model);
     }
 
     private static void AppendSteps(StringBuilder sb, ProcessContent c, string variant)
@@ -1734,7 +1735,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             AppendButtons(sb, c.Buttons, HeadingMarkup.SectionAlign(model.CssClasses) ?? "center");
         }
 
-        return Close(sb);
+        return Close(sb, model);
     }
 
     public string RenderMap(MarketingRenderModel<MapContent> model)
@@ -1776,7 +1777,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             sb.Append("</div>");
             AppendMapCanvas(sb, c, provider, zoom, address, c.Heading);
             sb.Append("</div>");
-            return Close(sb);
+            return Close(sb, model);
         }
 
         AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
@@ -1794,7 +1795,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         sb.Append("</div>");
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>
@@ -1946,13 +1947,13 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             sb.Append("</div>");
             AppendEmbedFrame(sb, c, size);
             sb.Append("</div>");
-            return Close(sb);
+            return Close(sb, model);
         }
 
         AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, variant == "contained" ? "center" : null);
         AppendEmbedFrame(sb, c, size);
         AppendButtons(sb, c.Buttons, variant == "contained" ? HeadingMarkup.SectionAlign(model.CssClasses) ?? "center" : null);
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>
@@ -2017,13 +2018,13 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             sb.Append("</div>");
             AppendHtmlEmbedFrame(sb, c, size);
             sb.Append("</div>");
-            return Close(sb);
+            return Close(sb, model);
         }
 
         AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, variant == "contained" ? "center" : null);
         AppendHtmlEmbedFrame(sb, c, size);
         AppendButtons(sb, c.Buttons, variant == "contained" ? HeadingMarkup.SectionAlign(model.CssClasses) ?? "center" : null);
-        return Close(sb);
+        return Close(sb, model);
     }
 
     private static void AppendHtmlEmbedFrame(StringBuilder sb, HtmlEmbedContent c, string size)
@@ -2081,7 +2082,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         AppendButtons(sb, c.Buttons);
-        return Close(sb);
+        return Close(sb, model);
     }
 
     private static void AppendSiteMapList(StringBuilder sb, IReadOnlyList<SiteMapLink> pages, int level, bool descriptions)
@@ -2122,13 +2123,13 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             sb.Append("</div>");
             AppendCode(sb, c, "dark");
             sb.Append("</div>");
-            return Close(sb);
+            return Close(sb, model);
         }
 
         AppendIntro(sb, model, c.HeadingLevel, c.Heading, c.Eyebrow, c.Description, null);
         AppendCode(sb, c, variant);
         AppendButtons(sb, c.Buttons);
-        return Close(sb);
+        return Close(sb, model);
     }
 
     /// <summary>
@@ -2291,7 +2292,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         AppendButtons(sb, c.Buttons);
-        return Close(sb);
+        return Close(sb, model);
 
         static string DayLabel(string day, int index) => day.Length > 0 ? day : "Day " + (index + 1).ToString(CultureInfo.InvariantCulture);
     }
@@ -2345,6 +2346,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             {
                 sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
                 AppendTargetRel(sb, link);
+                AppendAriaLabel(sb, link, item.Title);
                 sb.Append('>').Append(E(item.Title)).Append("</a>");
             }
 
@@ -2378,7 +2380,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         }
 
         AppendButtons(sb, c.Buttons);
-        return Close(sb);
+        return Close(sb, model);
     }
 
     public string RenderTabsScriptTag() =>
@@ -2513,6 +2515,13 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         string? description,
         string? defaultAlign)
     {
+        if (!model.ShowIntro)
+        {
+            // 0.104 (#435): the intro is off. The values stay stored; nothing is written, so no empty header or
+            // spacing is left behind.
+            return;
+        }
+
         HeadingValue chrome = HeadingMarkup.FollowSection(
             model.Heading ?? HeadingMarkup.FromParts(heading, headingLevel, eyebrow),
             HeadingMarkup.SectionAlign(model.CssClasses) ?? defaultAlign);
@@ -2530,6 +2539,28 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
     {
         sb.Append("</div></section>");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Closes a section, writing the optional closing block (#435) first. A block without the Outro composition, or
+    /// one whose outro is off or empty, closes exactly as before.
+    /// </summary>
+    private string Close<T>(StringBuilder sb, MarketingRenderModel<T> model)
+    {
+        AppendOutro(sb, model);
+        sb.Append("</div></section>");
+        return sb.ToString();
+    }
+
+    private void AppendOutro<T>(StringBuilder sb, MarketingRenderModel<T> model)
+    {
+        if (!OutroMarkup.TryOpen(sb, model.Outro, null, model.LeadStyle, HeadingMarkup.SectionAlign(model.CssClasses)))
+        {
+            return;
+        }
+
+        AppendButtons(sb, model.Outro!.Buttons);
+        sb.Append(OutroMarkup.CloseTag);
     }
 
     /// <summary>Closes the opening tag after optional per-item classes/style (SK-08.13).</summary>
@@ -2578,7 +2609,24 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
         AppendTargetRel(sb, link);
+        AppendAriaLabel(sb, link, text);
         sb.Append('>').Append(E(text)).Append("</a>");
+    }
+
+    /// <summary>
+    /// 0.104 (#435): the accessible label an editor set on an item's link. Written only when it says something the
+    /// visible text does not, so a label that merely repeats the link text adds no attribute. Callers that build
+    /// their own aria-label (the team's social links) do not use this.
+    /// </summary>
+    private static void AppendAriaLabel(StringBuilder sb, UmbfyLink link, string? visibleText)
+    {
+        if (string.IsNullOrWhiteSpace(link.AriaLabel)
+            || string.Equals(link.AriaLabel.Trim(), (visibleText ?? string.Empty).Trim(), StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        sb.Append(" aria-label=\"").Append(E(link.AriaLabel.Trim())).Append('"');
     }
 
     private static void AppendTargetRel(StringBuilder sb, UmbfyLink link)

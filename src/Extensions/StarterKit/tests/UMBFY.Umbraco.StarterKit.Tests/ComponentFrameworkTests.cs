@@ -194,6 +194,100 @@ public sealed class ComponentFrameworkTests
         Assert.Contains("component:text-section", set.DependencyKeys);
     }
 
+    // ---------------------------------------------------------------- #435/#436: intro switch and outro
+
+    private static TextSectionRenderModel TextSection(
+        string variantId = "default",
+        bool showIntro = true,
+        OutroValue? outro = null)
+    {
+        EffectiveTheme theme = NeutralEffective();
+        ComponentVariant variant = new(variantId, variantId, string.Empty);
+        TextSectionContentMapper mapper = new(new ButtonGroupResolver(new UmbfyLinkResolver(), new PropertyEditorValueValidator()));
+        TextSectionContent content = mapper.MapContent("About us", "<p>Body</p>", "Intro", []);
+        TextSectionSettings settings = mapper.MapSettings(variant.Id, null);
+        ResolvedAppearance appearance = new AppearanceResolver(new DesignTokenValidator())
+            .Resolve(theme.Tokens, component: TextSectionComponent.Instance.DefaultAppearance);
+
+        return new TextSectionRenderModel(
+            content,
+            settings,
+            variant,
+            theme,
+            appearance,
+            theme.ThemeId,
+            "umbfy-block umbfy-component--text-section",
+            InlineStyle: string.Empty,
+            ShowIntro: showIntro,
+            Outro: outro);
+    }
+
+    [Fact]
+    public void TextSection_ShowsItsIntroByDefault()
+    {
+        string html = new TextSectionMarkupRenderer().Render(TextSection());
+
+        Assert.Contains("About us", html, StringComparison.Ordinal);
+        Assert.Contains("Intro", html, StringComparison.Ordinal);
+        Assert.Contains("<p>Body</p>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TextSection_WithTheIntroOff_KeepsTheBodyAndWritesNoHeading()
+    {
+        string html = new TextSectionMarkupRenderer().Render(TextSection(showIntro: false));
+
+        Assert.DoesNotContain("About us", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-text-section__heading", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-text-section__intro", html, StringComparison.Ordinal);
+        Assert.Contains("<p>Body</p>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TextSection_WithTheIntroOff_LeavesNoEmptyHeadingColumn()
+    {
+        string html = new TextSectionMarkupRenderer().Render(TextSection("split", showIntro: false));
+
+        Assert.DoesNotContain("umbfy-text-section__head\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("umbfy-text-section__split", html, StringComparison.Ordinal);
+        Assert.Contains("<p>Body</p>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TextSection_WithoutAnOutro_RendersAsBefore() =>
+        Assert.DoesNotContain(
+            "umbfy-section-outro",
+            new TextSectionMarkupRenderer().Render(TextSection()),
+            StringComparison.Ordinal);
+
+    [Fact]
+    public void TextSection_OutroClosesTheBlock_AfterTheBody()
+    {
+        OutroValue outro = new(
+            Show: true,
+            new HeadingValue("Still deciding?", "h3"),
+            "<p>Talk to us.</p>");
+
+        string html = new TextSectionMarkupRenderer().Render(TextSection(outro: outro));
+
+        Assert.Contains("<footer class=\"umbfy-section-outro\">", html, StringComparison.Ordinal);
+        Assert.Contains("<h3 class=\"umbfy-section-outro__heading\">Still deciding?</h3>", html, StringComparison.Ordinal);
+        Assert.Contains("<p>Talk to us.</p>", html, StringComparison.Ordinal);
+        Assert.True(html.IndexOf("<p>Body</p>", StringComparison.Ordinal) < html.IndexOf("umbfy-section-outro", StringComparison.Ordinal));
+        Assert.EndsWith("</div></section>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TextSection_AnOutroThatIsOff_WritesNothing()
+    {
+        OutroValue outro = new(Show: false, new HeadingValue("Still deciding?", "h3"), "<p>Talk to us.</p>");
+
+        Assert.DoesNotContain(
+            "umbfy-section-outro",
+            new TextSectionMarkupRenderer().Render(TextSection(outro: outro)),
+            StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("split", true)]
     [InlineData("Heading Beside", true)]

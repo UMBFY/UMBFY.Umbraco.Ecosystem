@@ -2,6 +2,8 @@ using System.Text.Json;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using Umbraco.Cms.Core.Models.PublishedContent;
@@ -163,6 +165,33 @@ public sealed class BlockMappingServices
     }
 
     /// <summary>
+    /// 0.104 (#435): the intro switch of the Intro composition. An element without the property — every block
+    /// before the composition, and every block outside the intro/outro capability set — reads true, so existing
+    /// sites keep showing their heading, eyebrow and description.
+    /// </summary>
+    public static bool ShowIntro(IPublishedElement? element) =>
+        PublishedValues.Bool(element, ComponentSchemaAliases.ShowIntroAlias, defaultValue: true);
+
+    /// <summary>
+    /// 0.104 (#435): the closing block of the Outro composition. Null when the element has no outro at all, so a
+    /// block without the composition renders byte-for-byte as before.
+    /// </summary>
+    public OutroValue? Outro(IPublishedElement? element)
+    {
+        if (element is null || !PublishedValues.Has(element, ComponentSchemaAliases.ShowOutroAlias))
+        {
+            return null;
+        }
+
+        string? description = RichText.Sanitize(PublishedValues.Html(element, ComponentSchemaAliases.OutroDescriptionAlias));
+        return new OutroValue(
+            PublishedValues.Bool(element, ComponentSchemaAliases.ShowOutroAlias),
+            HeadingValue.Read(element, ComponentSchemaAliases.OutroHeadingAlias),
+            string.IsNullOrWhiteSpace(description) ? null : description,
+            ButtonGroup(element, ComponentSchemaAliases.OutroButtonsAlias, legacyAlias: string.Empty));
+    }
+
+    /// <summary>
     /// Reads a Button Group (Block List of <c>umbfyButton</c>) with fallback to the legacy JSON field.
     /// </summary>
     public UmbfyButtonGroup? ButtonGroup(
@@ -264,7 +293,21 @@ public sealed class BlockMappingServices
     };
 
     /// <summary>Optional single link (Multi URL Picker, max 1) on an item.</summary>
-    public static UmbfyLinkInput? ItemLink(IPublishedElement item, string alias = "link") => PublishedValues.Link(item, alias);
+    /// <summary>
+    /// An item's link, carrying the accessible label from the shared Item Accessibility composition (0.104, #435).
+    /// An item without that property reads exactly as before.
+    /// </summary>
+    public static UmbfyLinkInput? ItemLink(IPublishedElement item, string alias = "link")
+    {
+        UmbfyLinkInput? link = PublishedValues.Link(item, alias);
+        if (link is null)
+        {
+            return null;
+        }
+
+        string? accessible = PublishedValues.Text(item, ComponentSchemaAliases.AccessibleLabelAlias);
+        return string.IsNullOrWhiteSpace(accessible) ? link : link with { AriaLabel = accessible.Trim() };
+    }
 
     /// <summary>Deserializes a legacy JSON array field (schema v1–v3) into typed items; malformed JSON yields an empty list.</summary>
     public static IReadOnlyList<T> LegacyItems<T>(IPublishedElement? element, string alias)

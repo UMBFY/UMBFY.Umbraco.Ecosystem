@@ -72,7 +72,9 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
             HeadingLevel: headingLevel,
             HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, heading.Element, UmbfyTextStyle.HeadingElements),
             LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements),
-            Heading: heading);
+            Heading: heading,
+            ShowIntro: BlockMappingServices.ShowIntro(c),
+            Outro: _services.Outro(c));
 
         return new UmbfyBlockView(component, "TextSection", variant.Id, model, () => _markup.Render(model));
     }
@@ -802,7 +804,9 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 heading.Element,
                 UmbfyTextStyle.HeadingElements),
             LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements),
-            Heading: heading);
+            Heading: heading,
+            ShowIntro: BlockMappingServices.ShowIntro(context.Content),
+            Outro: _services.Outro(context.Content));
 
         string folder = component?.ViewFolder ?? kind;
         return new UmbfyBlockView(component, folder, look.VariantId, model, () => fallback(model));
@@ -1239,7 +1243,7 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 order++,
                 Appearance: _services.CardAppearance(settings, 1),
                 Location: PublishedValues.Text(item, "location"),
-                Link: PublishedValues.Link(item, "link"),
+                Link: BlockMappingServices.ItemLink(item),
                 Tag: PublishedValues.Text(item, "tag")));
         }
 
