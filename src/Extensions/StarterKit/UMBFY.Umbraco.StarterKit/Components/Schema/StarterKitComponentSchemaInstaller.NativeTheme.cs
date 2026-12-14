@@ -152,6 +152,20 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.ButtonStyleBorderWidth, "Border width", choices["border-width"],
                         "style", "Style", 70, "Empty follows the theme."),
                     Prop(
+                        SiteBuilderAliases.ButtonStyleFont, "Label font", choices["button-style-font"],
+                        "style", "Style", 80,
+                        "Which of the theme's two fonts the label uses. Empty keeps the page's font."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleLetterSpacing, "Label letter spacing",
+                        choices["button-style-tracking"],
+                        "style", "Style", 90, "Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleIconSize, "Icon size", choices["button-style-icon-size"],
+                        "style", "Style", 100, "Size of an icon next to the label. Empty keeps the shipped size."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleIconGap, "Icon spacing", choices["button-style-icon-gap"],
+                        "style", "Style", 110, "Space between the icon and the label. Empty follows the theme."),
+                    Prop(
                         SiteBuilderAliases.ButtonStyleBackgroundColor, "Fill", color,
                         "ink", "Colours", 0,
                         "Empty derives the fill from the kind and colour scheme, as it always has."),

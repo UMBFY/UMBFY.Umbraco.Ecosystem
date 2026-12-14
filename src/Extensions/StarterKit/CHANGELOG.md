@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**A button style now owns its label font and its icon.** V1 issue #433. A style could set the label's case and
+weight but not which of the theme's two fonts it used, its tracking, or the size of and space around an icon
+beside the label — so a display-font call to action meant hand-written CSS. All four are now fields on the
+style and on the Base Button, inherited the same way the rest of the style is. An explicit tracking wins over
+the one an uppercase label gets, and the icon size is written against the icon element itself, which is where
+the shipped stylesheet sets it. A style that sets none of them compiles exactly what it compiled before.
+
 **A band can name the button style its own buttons use.** V1 issue #433. The chosen style is compiled again
 under the band for buttons that carry no named style of their own, using the same guard the colour schemes
 already use, so a button the editor styled is never overruled by the band it sits in. The dropdown offers the

@@ -101,6 +101,14 @@ public static class ThemeChoiceSets
         new("button-style-base", "UMBFY - Button Style Base", Key("2a"), ["solid", "outline", "ghost", "link"]),
         new("button-style-scheme", "UMBFY - Button Style Colours", Key("2b"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)]),
         new("button-style-size", "UMBFY - Button Style Padding", Key("2c"), ["compact", "normal", "roomy"]),
+        new("button-style-font", "UMBFY - Button Style Font", Key("31"), ["heading", "body"]),
+        new(
+            "button-style-tracking",
+            "UMBFY - Button Style Letter Spacing",
+            Key("32"),
+            ["tight", "normal", "wide", "wider"]),
+        new("button-style-icon-size", "UMBFY - Button Style Icon Size", Key("33"), ["small", "normal", "large"]),
+        new("button-style-icon-gap", "UMBFY - Button Style Icon Spacing", Key("34"), ["tight", "normal", "wide"]),
     ];
 
     /// <summary>

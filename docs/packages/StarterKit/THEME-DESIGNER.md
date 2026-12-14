@@ -355,6 +355,13 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   guard the colour schemes already use, so a button the editor styled is never overruled by the band it sits in.
   The list is the Base Button and the six built-in variants; a theme's own named button styles become pickable
   here with the shared style picker (#434), and the model already accepts their ids.
+- **A button style owns its label font and its icon (V1 issue #433).** Label font picks one of the theme's two
+  families (`--umbfy-font-family-heading` / `--umbfy-font-family-body`); empty keeps whatever the page gives the
+  button, which is what a button has always used. Label letter spacing is emitted after the case switch, so an
+  explicit value wins over the tracking an uppercase label gets. Icon size is written against
+  `.umbfy-btn__icon` rather than the button, because that is where the shipped stylesheet sets
+  `--umbfy-icon-size`; icon spacing sets the button's own `gap`. All four inherit the Base Button when empty,
+  and a style that sets none of them compiles exactly the CSS it compiled before.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to

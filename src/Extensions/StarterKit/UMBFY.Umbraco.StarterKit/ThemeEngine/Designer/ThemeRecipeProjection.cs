@@ -323,6 +323,10 @@ public static class ThemeRecipeProjection
             ["buttonBaseCase"] = buttonBase.Case,
             ["buttonBaseWeight"] = buttonBase.Weight,
             ["buttonBaseBorderWidth"] = buttonBase.BorderWidth,
+            ["buttonBaseFont"] = buttonBase.Font,
+            ["buttonBaseLetterSpacing"] = buttonBase.LetterSpacing,
+            ["buttonBaseIconSize"] = buttonBase.IconSize,
+            ["buttonBaseIconGap"] = buttonBase.IconGap,
             ["buttonBaseTextColor"] = buttonBase.TextColor,
             ["buttonBaseBackgroundColor"] = buttonBase.BackgroundColor,
             ["buttonBaseBorderColor"] = buttonBase.BorderColor,
@@ -551,6 +555,11 @@ public static class ThemeRecipeProjection
                 Size = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleSize) ?? @base.Size,
                 Case = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleCase) ?? @base.Case,
                 Weight = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleWeight) ?? @base.Weight,
+                Font = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleFont) ?? @base.Font,
+                LetterSpacing = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleLetterSpacing)
+                    ?? @base.LetterSpacing,
+                IconSize = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleIconSize) ?? @base.IconSize,
+                IconGap = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleIconGap) ?? @base.IconGap,
                 BorderWidth = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleBorderWidth)
                     ?? @base.BorderWidth,
                 TextColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleTextColor) ?? @base.TextColor,
@@ -591,6 +600,12 @@ public static class ThemeRecipeProjection
             Case = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseCase, prior.Case),
             Weight = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseWeight, prior.Weight),
             BorderWidth = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseBorderWidth, prior.BorderWidth),
+            Font = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseFont, prior.Font),
+            LetterSpacing = native.Text(
+                SiteBuilder.SiteBuilderAliases.ButtonBaseLetterSpacing,
+                prior.LetterSpacing),
+            IconSize = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseIconSize, prior.IconSize),
+            IconGap = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseIconGap, prior.IconGap),
             TextColor = native.Text(SiteBuilder.SiteBuilderAliases.ButtonBaseTextColor, prior.TextColor),
             BackgroundColor = native.Text(
                 SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor, prior.BackgroundColor),

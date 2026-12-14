@@ -56,6 +56,22 @@ public sealed record RecipeButtonStyle
     /// <summary><c>none</c>, <c>thin</c>, <c>medium</c> or <c>thick</c> (null follows the theme).</summary>
     public string? BorderWidth { get; init; }
 
+    /// <summary>
+    /// V1 issue #433: which of the theme's two font families the label uses, <c>heading</c> or <c>body</c>.
+    /// <c>null</c> inherits the Base Button, then whatever the button inherits from the page, which is what a
+    /// button has always used.
+    /// </summary>
+    public string? Font { get; init; }
+
+    /// <summary><c>tight</c>, <c>normal</c>, <c>wide</c> or <c>wider</c> label tracking (null follows the theme).</summary>
+    public string? LetterSpacing { get; init; }
+
+    /// <summary><c>small</c>, <c>normal</c> or <c>large</c> icon next to the label (null keeps the shipped size).</summary>
+    public string? IconSize { get; init; }
+
+    /// <summary><c>tight</c>, <c>normal</c> or <c>wide</c> space between icon and label (null follows the theme).</summary>
+    public string? IconGap { get; init; }
+
     public RecipeButtonStyle NormalizeFields()
     {
         string scheme = (Scheme ?? string.Empty).Trim().ToLowerInvariant();
@@ -74,6 +90,10 @@ public sealed record RecipeButtonStyle
             Case = ThemeRecipe.Optional(Case, "normal", "uppercase"),
             Weight = ThemeRecipe.Optional(Weight, "regular", "semibold", "bold"),
             BorderWidth = ThemeRecipe.Optional(BorderWidth, "none", "thin", "medium", "thick"),
+            Font = ThemeRecipe.Optional(Font, "heading", "body"),
+            LetterSpacing = ThemeRecipe.Optional(LetterSpacing, "tight", "normal", "wide", "wider"),
+            IconSize = ThemeRecipe.Optional(IconSize, "small", "normal", "large"),
+            IconGap = ThemeRecipe.Optional(IconGap, "tight", "normal", "wide"),
             TextColor = RecipeHeaderAppearance.ColorToken(TextColor),
             BackgroundColor = RecipeHeaderAppearance.ColorToken(BackgroundColor),
             BorderColor = RecipeHeaderAppearance.ColorToken(BorderColor),
@@ -217,7 +237,11 @@ public static class ButtonStyleCatalog
             || style.Shape is not null
             || style.Size is not null
             || style.Case is not null
-            || style.Weight is not null;
+            || style.Weight is not null
+            || style.Font is not null
+            || style.LetterSpacing is not null
+            || style.IconSize is not null
+            || style.IconGap is not null;
     }
 
     /// <summary>
@@ -316,6 +340,29 @@ public static class ButtonStyleCatalog
         });
         css.Append(s.Case switch { "uppercase" => "text-transform:uppercase;letter-spacing:.04em;", "normal" => "text-transform:none;", _ => string.Empty });
         css.Append(s.Weight switch { "regular" => "font-weight:400;", "semibold" => "font-weight:600;", "bold" => "font-weight:700;", _ => string.Empty });
+        css.Append(s.Font switch
+        {
+            "heading" => "font-family:var(--umbfy-font-family-heading, inherit);",
+            "body" => "font-family:var(--umbfy-font-family-body, inherit);",
+            _ => string.Empty,
+        });
+
+        // After the case switch above, which gives uppercase labels their own tracking, so an explicit value wins.
+        css.Append(s.LetterSpacing switch
+        {
+            "tight" => "letter-spacing:-.01em;",
+            "normal" => "letter-spacing:normal;",
+            "wide" => "letter-spacing:.04em;",
+            "wider" => "letter-spacing:.1em;",
+            _ => string.Empty,
+        });
+        css.Append(s.IconGap switch
+        {
+            "tight" => "gap:var(--umbfy-space-1, .25rem);",
+            "normal" => "gap:var(--umbfy-space-2, .5rem);",
+            "wide" => "gap:var(--umbfy-space-3, .75rem);",
+            _ => string.Empty,
+        });
         css.Append(s.BorderWidth switch
         {
             "none" => "border-width:0;",
@@ -331,6 +378,20 @@ public static class ButtonStyleCatalog
         Declare(css, "color", Color(s.TextColor));
         Declare(css, "border-color", Color(s.BorderColor));
         css.Append("}\n");
+
+        // The shipped stylesheet sets the icon size on the icon itself, so the style's own size has to reach it
+        // there rather than through the button (V1 issue #433).
+        string? icon = s.IconSize switch
+        {
+            "small" => ".9em",
+            "normal" => "1.1em",
+            "large" => "1.4em",
+            _ => null,
+        };
+        if (icon is not null)
+        {
+            css.Append(sel).Append(" .umbfy-btn__icon{--umbfy-icon-size:").Append(icon).Append("}\n");
+        }
 
         css.Append(sel).Append(":hover{");
         css.Append(s.Base == "link"
