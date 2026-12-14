@@ -218,6 +218,12 @@ export function layoutFor(id: string, component?: string): VariantLayout {
 /** Friendly name/description for a variant id, in the component's own words when known (falls back to a humanised id). */
 export function describeVariant(id: string, component?: string): VariantDescription {
   const known = (component ? UMBFY_COMPONENT_VARIANTS[component]?.find((v) => v.id === id) : undefined) ?? UMBFY_VARIANTS[id];
-  const name = known?.name ?? id.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-  return { id, name, description: known?.description ?? "", layout: layoutFor(id, component) };
+  if (known) return { id, name: known.name, description: known.description, layout: layoutFor(id, component) };
+
+  // #438: a layout a developer registered is namespaced, vendor.name. The vendor is who added it, not what it
+  // looks like, so the name comes from the second half and the vendor goes in the line underneath.
+  const dot = id.indexOf(".");
+  const label = dot > 0 ? id.slice(dot + 1) : id;
+  const name = label.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  return { id, name, description: dot > 0 ? `Added by ${id.slice(0, dot)}` : "", layout: layoutFor(id, component) };
 }

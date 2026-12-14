@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
@@ -67,6 +68,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     private readonly ICountdownDateUpgrade _countdownDates;
     private readonly ILegacyEyebrowUpgrade _legacyEyebrows;
     private readonly INativeThemeBackfill _nativeTheme;
+    private readonly IEnumerable<ICustomComponentVariantProvider> _customLayouts;
     private readonly IUmbracoContextFactory _umbracoContexts;
     private readonly ILogger<StarterKitSchemaUpgrader> _logger;
 
@@ -82,6 +84,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         ICountdownDateUpgrade countdownDates,
         ILegacyEyebrowUpgrade legacyEyebrows,
         INativeThemeBackfill nativeTheme,
+        IEnumerable<ICustomComponentVariantProvider> customLayouts,
         IUmbracoContextFactory umbracoContexts,
         ILogger<StarterKitSchemaUpgrader> logger)
     {
@@ -96,9 +99,12 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         _countdownDates = countdownDates;
         _legacyEyebrows = legacyEyebrows;
         _nativeTheme = nativeTheme;
+        _customLayouts = customLayouts;
         _umbracoContexts = umbracoContexts;
         _logger = logger;
     }
+
+    private IEnumerable<CustomComponentVariant> Layouts() => _customLayouts.SelectMany(p => p.GetVariants());
 
     private bool CanRunHere => _runtime.Level == RuntimeLevel.Run && _serverRole.CurrentServerRole is not ServerRole.Subscriber;
 
@@ -110,7 +116,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
             return false;
         }
 
-        return !string.Equals(_keyValues.GetValue(SchemaStampKey), CurrentStamp(options), StringComparison.Ordinal) ||
+        return !string.Equals(_keyValues.GetValue(SchemaStampKey), CurrentStamp(options, Layouts()), StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal) ||
@@ -123,7 +129,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     public SchemaUpgradeStatus GetStatus()
     {
         StarterKitOptions options = _options.Value;
-        string expected = CurrentStamp(options);
+        string expected = CurrentStamp(options, Layouts());
         string? stored = _keyValues.GetValue(SchemaStampKey);
         return new SchemaUpgradeStatus(
             PackageVersion(),
@@ -142,7 +148,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
 
     public async Task<SchemaUpgradeRun> RunAsync(bool force, CancellationToken cancellationToken = default)
     {
-        string stamp = CurrentStamp(_options.Value);
+        string stamp = CurrentStamp(_options.Value, Layouts());
         if (!CanRunHere)
         {
             return new SchemaUpgradeRun(DateTimeOffset.UtcNow, false, stamp, 0,
