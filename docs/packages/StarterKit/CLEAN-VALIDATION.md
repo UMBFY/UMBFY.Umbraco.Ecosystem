@@ -154,6 +154,7 @@ What the "pending" list here used to cover is now in the package and validated e
 | Host never reaches `Run` | Restore/build failed or unattended credentials rejected | Inspect `artifacts/starter-kit/runs/.../host.log` + `host.err.log` |
 | `NU1101` Starter Kit | Package not packed / feed missing | Pack Shared + StarterKit; re-run |
 | Run passes but the schema is the previous one | A cached package of the same version was restored | The run now drops those cache entries itself; if the warning about the global packages folder appeared, clear `~/.nuget/packages/umbfy.umbraco.*/<version>` and re-run |
+| `503 (Service Unavailable)` from the login endpoint | The first-start schema install is still running: the runtime reports `Run` long before the install finishes, and the install's own budget used to be shared with the runtime probe | The gate waits up to `-InstallTimeoutSeconds` (default 900) and reports how long it waited; raise it on a slow machine, and read the failure text, which now gives the elapsed time |
 | Cleanup refused | Path not disposable / missing marker | Only delete under `artifacts/starter-kit` or `umbfy-sk001-*` |
 | Clean aliases detected | Third-party Clean still referenced | Ensure Web host has no `Clean` PackageReference |
 
