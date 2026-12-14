@@ -324,17 +324,38 @@ reduced motion, and with JavaScript disabled).
 A **section style** is the band a component sits in: background, vertical padding, frame and alignment. The theme
 owns a bounded registry of them, like Content Styles and Button Styles.
 
-- **The Base Content Section is permanent, and it is not stored.** `umbfy-section-default` always resolves
-  (`SectionStyleCatalog.Find` / `For` supply it), so a block that references it never loses its band, but nothing
-  is written into a theme that has not customised it — a theme that defines no section style compiles to
-  byte-identical CSS, which the schema-1 CSS hash tests hold us to. Customise it and it is stored like any other
-  style, and keeps being the one every named style inherits from.
+- **The Base Content Section is permanent and editable, and it is stored only once it is edited.**
+  `umbfy-section-default` always resolves (`SectionStyleCatalog.Find` / `For` supply it), so a block that
+  references it never loses its band, but nothing is written into a theme that has not customised it — a theme
+  that defines no section style compiles to byte-identical CSS, which the schema-1 CSS hash tests hold us to.
+  It is edited in the **Base content section** group at the top of the Sections tab: native fields (Colours,
+  Gradient from / to / angle, Padding, Frame, Corners, Shadow, Text alignment), not an entry in the collection,
+  so it cannot be deleted, renamed or reordered. Edit it and it is stored as the registry's first entry, keeps
+  being the style every named style inherits from, and a block that picks it then carries its classes — until
+  then, picking it still adds nothing, exactly as before.
 - **Named styles have stable ids.** `umbfy-s1`, `umbfy-s2`, … allocated by `StyleRegistry` with a monotonic
   `nextId`; a deleted style's number is never reused, so stored content never silently picks up a different look.
   The soft limit is 48 per registry; renaming a style does not change its id.
-- **Inheritance is "state only what changes".** Every field is nullable and `null` means *inherit the Base
-  Content Section*. There is no second resolver: inheritance is the CSS cascade, which is why a style only emits
-  the properties it declares.
+- **Inheritance is "state only what changes", and it is resolved.** Every field is nullable and `null` means
+  *inherit the Base Content Section*. `SectionStyleCatalog.Resolved` fills each empty field from the base before
+  anything is compiled, so a style really does inherit the base rather than fall through to the theme root; a
+  style then emits the properties it declares *and* the ones it inherited. An explicit choice always wins,
+  `none` included — "no padding at all" is a decision, not an absence. A theme that has not edited the base
+  inherits nothing and renders exactly as it did before.
+- **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
+  hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
+  or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to
+  the role tokens the site stylesheet already reads (`--umbfy-color-text-heading`, `--umbfy-color-text-muted`,
+  `--umbfy-eyebrow-color`, `--umbfy-color-text-link`, `--umbfy-color-text-link-hover`,
+  `--umbfy-list-marker-color`, `--umbfy-color-border-*`), on a class of their own
+  (`umbfy-section-ink--{id}`, written twice so it beats `.umbfy-scheme`'s mapping of the same tokens whatever
+  order the stylesheets load in). Link hover and keyboard focus are one value, so the two can never disagree.
+- **The ink class comes after the structural class.** `ClassesFor` returns the structural class first and the
+  colour classes after it, and the renderer keeps only the first when the block paints its own Background — so a
+  block background replaces the band's colours and keeps its structure (ADR-0022), ink included.
+- **Nesting needs nothing extra.** The ink sets tokens, not colours on elements: a nested band sets them again
+  for its own subtree, a band that sets none inherits the band it sits in, and neither rule reaches into the
+  other.
 - **Colour comes from colour schemes, not a second colour model.** A style names a scheme and renders with
   `umbfy-scheme umbfy-scheme--{id}` (`SectionStyleCatalog.ClassesFor`), so the text, muted, link, border and
   hover colours — and the contrast guarantees behind them — are the ones that already shipped. Section Styles
@@ -381,27 +402,47 @@ collection gained them in schema `v38` so a stored gradient survives a native sa
 A **button style** is a reusable button look: kind, colour scheme, corners, padding, label case and label
 weight. The theme owns a bounded registry of them, the same shape as the section style registry.
 
-- **The Base Button is permanent.** `umbfy-button-default` is always in the registry and is what every named
-  style inherits from; `ButtonStyleCatalog.For` supplies it even for a theme that has never defined one, so a
-  stored id never points at nothing.
+- **The Base Button is permanent and editable.** `umbfy-button-default` is always in the registry and is what
+  every named style inherits from; `ButtonStyleCatalog.For` supplies it even for a theme that has never defined
+  one, so a stored id never points at nothing. It is edited in the **Base button** group at the top of the
+  Buttons tab — native fields, not an entry in the collection, so it cannot be deleted, renamed or reordered.
+  A theme that never edits it keeps the model's own solid brand button, so an upgraded site compiles the CSS it
+  already had.
+- **Inheritance is real, one property at a time.** A named style's empty field takes the base's value as the
+  entry is read (`ThemeRecipeProjection`), because Kind and Colours are not nullable on the recipe and emptiness
+  is only visible while the entry is still the editor's JSON. An explicit choice always wins, `normal` included:
+  "no uppercase" is a decision, not an absence.
 - **The six built-in styles stay** — Primary, Secondary, Outline, Ghost, Text link and Destructive — and are
   what a theme starts from. Named styles are added on top, up to the soft maximum (`StyleRegistry.SoftMaxStyles`).
-- **Hover and focus are derived**, not configured: the compiler takes them from the chosen colour scheme, so the
-  contrast guarantees that already shipped still hold.
+- **A style can name its own colours (V1 issue #433).** Fill, label and border, plus the same three for hover,
+  keyboard focus and press — one set for all three states, so an editor cannot leave focus looking like the
+  resting state while hover changes — and a border width. Each takes a theme colour token, a colour scheme id or
+  a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They are written
+  last in the style's own block, so they override what its kind and colour scheme derived.
+- **Hover and focus are still derived when a style names nothing**: the compiler takes them from the chosen
+  colour scheme, so the contrast guarantees that already shipped still hold. The focus and press rule is emitted
+  only for a style that names its own colours, so a theme that names none compiles byte-identical CSS — the
+  guarantee the schema-1 CSS hash fixtures exist for — and focus stays visible through the site stylesheet's own
+  `:focus-visible` ring.
+- **Disabled is one rule for every style**, in the site stylesheet rather than the theme's: 55% opacity, the
+  not-allowed cursor, no shadow, and no hover change, for `:disabled`, `[aria-disabled="true"]` and
+  `.umbfy-btn--disabled`.
 
 ### Editing them (the Buttons tab)
 
 Button styles are edited on the theme's own **Buttons** tab, as a native Umbraco Block List of *Button Style*
 elements (`umbfyThemeButtonStyle`) — ADR-0020: native properties persist, the recipe compiles, `design` is the
 derived snapshot. Each entry has Name, Kind, Colours, Corners, Padding, Label case and Label weight; leaving a
-field empty inherits the Base Button.
+field empty inherits the Base Button, which the **Base button** group above the collection owns.
 
 - **A style's id is the Block List entry's own key**, `umbfy-btn-{key:N}` (`StyleRegistry.ButtonIdFor`). A key is
   unique, never reused, and unaffected by renaming or reordering, so a page referencing a style keeps its look,
   and no id is written back into editor content. The sequential form (`umbfy-btn-1`) stays valid for a registry
   stored before the collection existed, and `umbfy-button-default` is always accepted.
-- **The projection reads the collection; nothing backfills it.** `ThemeRecipeProjection` parses the block value
-  into `recipe.Buttons` on save, exactly as it does for sections; `Flatten` omits collections.
+- **The projection reads the collection, and the upgrade writes a stored registry into it.**
+  `ThemeRecipeProjection` parses the block value into `recipe.Buttons` on save, exactly as it does for sections;
+  the one-time backfill writes the stored registry into the empty collection (`NativeStyleCollections`) under
+  keys that preserve each style's id, and carries the stored base into the Base button fields.
 - **An empty collection is a value**: remove every entry and the theme's own styles go, leaving the built-ins and
   the permanent Base Button. An unset or unreadable property keeps the stored registry, like every other native
   value.
@@ -424,8 +465,9 @@ every block using it.
 - **The renderer resolves the id against the theme in use.** `IActiveSectionStyles` is a scoped service the site
   context fills as soon as the page's theme is resolved (the designed theme, or a Theme Designer preview), and
   `BlockAppearanceMapper` turns a stored id into `SectionStyleCatalog.ClassesFor`. An id the theme does not
-  define, an empty value, or the Base Content Section add no class at all: the block renders as the base band
-  rather than reference a class no stylesheet defines.
+  define, an empty value, or an unedited Base Content Section add no class at all: the block renders as the base
+  band rather than reference a class no stylesheet defines. Once the base is edited, picking it applies its own
+  classes like any other style (`SectionStyleCatalog.DeclaresBase`).
 - **A block's own settings still win (ADR-0022).** A Background on the block (level 5) keeps the style's padding,
   frame and alignment but replaces its colour scheme, so one element never carries two `umbfy-scheme--*` classes.
   A Spacing choice wins through the var chain: the block sets `--umbfy-block-pad`, the style sets the

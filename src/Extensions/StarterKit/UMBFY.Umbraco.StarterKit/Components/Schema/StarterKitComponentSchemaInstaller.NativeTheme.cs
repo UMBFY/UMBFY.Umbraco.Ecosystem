@@ -71,11 +71,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         IDataType buttonStyles = await EnsureButtonStyleCollectionAsync(
-                dts, choices, created, skipped, cancellationToken)
+                dts, choices, color, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         IDataType sectionStyles = await EnsureSectionStyleCollectionAsync(
-                dts, choices, created, skipped, cancellationToken)
+                dts, choices, color, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         Dictionary<string, string> tabNames = NativeThemeProperties.Tabs
@@ -111,6 +111,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private async Task<IDataType> EnsureButtonStyleCollectionAsync(
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
+        IDataType color,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -147,6 +148,31 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(
                         SiteBuilderAliases.ButtonStyleWeight, "Label weight", choices["text-weight"],
                         "style", "Style", 60, "Empty follows the theme's body weight."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleBorderWidth, "Border width", choices["border-width"],
+                        "style", "Style", 70, "Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleBackgroundColor, "Fill", color,
+                        "ink", "Colours", 0,
+                        "Empty derives the fill from the kind and colour scheme, as it always has."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleTextColor, "Label colour", color,
+                        "ink", "Colours", 10, "Empty derives the label colour from the colour scheme."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleBorderColor, "Border colour", color,
+                        "ink", "Colours", 20, "Empty derives the border colour from the colour scheme."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleHoverBackgroundColor,
+                        "Fill on hover, focus and press", color,
+                        "ink", "Colours", 30, "One value for all three states, so they cannot disagree."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleHoverTextColor,
+                        "Label on hover, focus and press", color,
+                        "ink", "Colours", 40, "One value for all three states, so they cannot disagree."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleHoverBorderColor,
+                        "Border on hover, focus and press", color,
+                        "ink", "Colours", 50, "One value for all three states, so they cannot disagree."),
                 ],
                 created,
                 skipped,
@@ -174,6 +200,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private async Task<IDataType> EnsureSectionStyleCollectionAsync(
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
+        IDataType color,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -222,6 +249,33 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.SectionStyleAlign, "Text alignment", choices["align"],
                         "style", "Style", 60,
                         "Alignment inside the band. A block's own alignment still wins."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleHeadingColor, "Heading colour", color,
+                        "ink", "Colours", 0,
+                        "Empty inherits the Base Content Section, then the band's colour scheme."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleTextColor, "Text colour", color,
+                        "ink", "Colours", 10, "Body text inside the band."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleMutedColor, "Muted text colour", color,
+                        "ink", "Colours", 20, "Descriptions, captions and secondary copy."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleEyebrowColor, "Eyebrow colour", color,
+                        "ink", "Colours", 30, "The small label above a heading."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleLinkColor, "Link colour", color,
+                        "ink", "Colours", 40, "Links inside the band."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleLinkHoverColor, "Link hover and focus colour", color,
+                        "ink", "Colours", 50,
+                        "Used for both hover and keyboard focus, so the two never disagree."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleMarkerColor, "List marker colour", color,
+                        "ink", "Colours", 60, "Bullets and numbers. Empty uses the text colour."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleBorderColor, "Border colour", color,
+                        "ink", "Colours", 70,
+                        "Borders and rules inside the band, including its own frame."),
                 ],
                 created,
                 skipped,

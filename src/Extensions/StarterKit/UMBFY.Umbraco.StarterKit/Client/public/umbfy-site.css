@@ -40,8 +40,10 @@ body.umbfy-site {
   --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
 }
-.umbfy-on-dark a:not(.umbfy-btn), .umbfy-on-dark .umbfy-eyebrow, .umbfy-on-dark .umbfy-stat__value,
-.umbfy-has-bg-image a:not(.umbfy-btn), .umbfy-has-bg-image .umbfy-eyebrow, .umbfy-has-bg-image .umbfy-stat__value { color: inherit; }
+.umbfy-on-dark a:not(.umbfy-btn), .umbfy-on-dark .umbfy-stat__value,
+.umbfy-has-bg-image a:not(.umbfy-btn), .umbfy-has-bg-image .umbfy-stat__value { color: inherit; }
+.umbfy-on-dark .umbfy-eyebrow,
+.umbfy-has-bg-image .umbfy-eyebrow { color: var(--umbfy-eyebrow-color, inherit); }
 /* Hero lead: TipTap often stores dark inline colours — force readable text on dark/image/video heroes. */
 :is(.umbfy-on-dark, .umbfy-has-bg-image, .umbfy-component--hero.umbfy-component--variant-background, .umbfy-component--hero.umbfy-hero--has-video) :is(.umbfy-hero__description, .umbfy-hero__support, .umbfy-lead) {
   color: var(--umbfy-color-text-inverse, #f8fafc) !important;
@@ -229,6 +231,10 @@ body.umbfy-site {
 /* Colour schemes (SK-08.12). A scheme is a background plus the text, muted, link and border colours that read on
    it; the theme stylesheet defines the values (--umbfy-scheme-{id}-*), these classes apply them. Text and borders
    inside follow automatically; an explicit Text Colour on the block still wins (inline style). */
+/* A section style's own ink (V1 issue #433) sets the same role tokens, with two classes so it wins over this
+   mapping whatever the stylesheet order; a block that paints its own Background drops the ink class, so the
+   block still wins (ADR-0022). Nesting needs nothing extra: a nested band sets the tokens again for its own
+   subtree, and a band that sets none inherits the one it sits in. */
 .umbfy-scheme {
   background-color: var(--umbfy-s-bg); color: var(--umbfy-s-fg);
   --umbfy-color-text-primary: var(--umbfy-s-fg); --umbfy-color-text-secondary: var(--umbfy-s-fg); --umbfy-color-text-muted: var(--umbfy-s-muted);
@@ -260,7 +266,8 @@ body.umbfy-site {
 .umbfy-scheme--warning { --umbfy-s-bg: var(--umbfy-scheme-warning-bg); --umbfy-s-fg: var(--umbfy-scheme-warning-fg); --umbfy-s-muted: var(--umbfy-scheme-warning-muted); --umbfy-s-link: var(--umbfy-scheme-warning-link); --umbfy-s-border: var(--umbfy-scheme-warning-border); --umbfy-s-hover: var(--umbfy-scheme-warning-hover); }
 .umbfy-scheme--error { --umbfy-s-bg: var(--umbfy-scheme-error-bg); --umbfy-s-fg: var(--umbfy-scheme-error-fg); --umbfy-s-muted: var(--umbfy-scheme-error-muted); --umbfy-s-link: var(--umbfy-scheme-error-link); --umbfy-s-border: var(--umbfy-scheme-error-border); --umbfy-s-hover: var(--umbfy-scheme-error-hover); }
 /* On coloured schemes accents (eyebrows, figures) follow the text colour, like dark sections. */
-:is(.umbfy-scheme--brand,.umbfy-scheme--brand-secondary,.umbfy-scheme--accent,.umbfy-scheme--dark,.umbfy-scheme--success,.umbfy-scheme--warning,.umbfy-scheme--error, .umbfy-scheme--custom) :is(.umbfy-eyebrow, .umbfy-stat__value) { color: inherit; }
+:is(.umbfy-scheme--brand,.umbfy-scheme--brand-secondary,.umbfy-scheme--accent,.umbfy-scheme--dark,.umbfy-scheme--success,.umbfy-scheme--warning,.umbfy-scheme--error, .umbfy-scheme--custom) .umbfy-stat__value { color: inherit; }
+:is(.umbfy-scheme--brand,.umbfy-scheme--brand-secondary,.umbfy-scheme--accent,.umbfy-scheme--dark,.umbfy-scheme--success,.umbfy-scheme--warning,.umbfy-scheme--error, .umbfy-scheme--custom) .umbfy-eyebrow { color: var(--umbfy-eyebrow-color, inherit); }
 .umbfy-scheme a:not(.umbfy-btn) { color: var(--umbfy-color-text-link); }
 /* Destructive buttons (SK-08.12) use the theme's error scheme. */
 .umbfy-btn.umbfy-btn--destructive { background: var(--umbfy-scheme-error-bg, #b91c1c); color: var(--umbfy-scheme-error-fg, #fff); border-color: var(--umbfy-scheme-error-bg, #b91c1c); }
@@ -280,9 +287,10 @@ body.umbfy-site {
 .umbfy-eyebrow {
   margin: 0 0 var(--umbfy-space-2, .5rem) !important;
   font-size: var(--umbfy-type-label-size, .8rem); font-weight: var(--umbfy-type-label-weight, 600);
-  letter-spacing: .08em; text-transform: uppercase; color: var(--umbfy-color-primary, #2563eb);
+  letter-spacing: .08em; text-transform: uppercase;
+  color: var(--umbfy-eyebrow-color, var(--umbfy-color-primary, #2563eb));
 }
-.umbfy-has-bg-image .umbfy-eyebrow { color: inherit; opacity: .85; }
+.umbfy-has-bg-image .umbfy-eyebrow { color: var(--umbfy-eyebrow-color, inherit); opacity: .85; }
 .umbfy-lead { font-size: var(--umbfy-type-body-large-size, 1.2rem); color: var(--umbfy-color-text-secondary, #334155); }
 .umbfy-has-bg-image .umbfy-lead { color: inherit; opacity: .9; }
 /* A custom / token colour behind the block: the theme's grey lead is not guaranteed readable on it (2.9:1 on
@@ -303,6 +311,14 @@ body.umbfy-site {
   padding: .7em 1.4em; font: inherit; font-weight: var(--umbfy-type-button-weight, 600); line-height: 1.2;
   text-decoration: none; border: 1px solid transparent; border-radius: var(--umbfy-button-radius, var(--umbfy-radius-medium, .5rem)); cursor: pointer;
   text-transform: var(--umbfy-button-text-transform, none);
+}
+/* Disabled buttons (V1 issue #433). One rule for every style, so a theme that sets no colours of its own still
+   shows the state; pointer events stay on so the cursor reads, and the contrast loss is bounded at 55%. */
+.umbfy-btn:is(:disabled, [aria-disabled="true"], .umbfy-btn--disabled) {
+  opacity: .55; cursor: not-allowed; box-shadow: none;
+}
+.umbfy-btn:is(:disabled, [aria-disabled="true"], .umbfy-btn--disabled):hover {
+  background: inherit; color: inherit; border-color: inherit;
 }
 /* 0.87: the transparent border above hid the theme's Outline border (both rules are one class; this file loads
    last). Outline buttons show the theme's outline border colour again; the other variants keep a border that
@@ -1366,7 +1382,7 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-heading--align-start { text-align: start; justify-items: start; }
 .umbfy-heading--align-center { text-align: center; justify-items: center; }
 .umbfy-heading--align-end { text-align: end; justify-items: end; }
-.umbfy-hero__eyebrow { margin: 0 !important; font-size: .85rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--umbfy-color-primary, #2563eb); }
+.umbfy-hero__eyebrow { margin: 0 !important; font-size: .85rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--umbfy-eyebrow-color, var(--umbfy-color-primary, #2563eb)); }
 .umbfy-heading__eyebrow--start { text-align: start; }
 .umbfy-heading__eyebrow--center { text-align: center; }
 .umbfy-heading__eyebrow--end { text-align: end; }

@@ -43,6 +43,14 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.SectionStyleRadius, s.Radius),
                 (SiteBuilderAliases.SectionStyleShadow, s.Shadow),
                 (SiteBuilderAliases.SectionStyleAlign, s.Align),
+                (SiteBuilderAliases.SectionStyleHeadingColor, s.HeadingColor),
+                (SiteBuilderAliases.SectionStyleTextColor, s.TextColor),
+                (SiteBuilderAliases.SectionStyleMutedColor, s.MutedColor),
+                (SiteBuilderAliases.SectionStyleEyebrowColor, s.EyebrowColor),
+                (SiteBuilderAliases.SectionStyleLinkColor, s.LinkColor),
+                (SiteBuilderAliases.SectionStyleLinkHoverColor, s.LinkHoverColor),
+                (SiteBuilderAliases.SectionStyleMarkerColor, s.MarkerColor),
+                (SiteBuilderAliases.SectionStyleBorderColor, s.BorderColor),
             });
     }
 
@@ -66,6 +74,13 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.ButtonStyleSize, s.Size),
                 (SiteBuilderAliases.ButtonStyleCase, s.Case),
                 (SiteBuilderAliases.ButtonStyleWeight, s.Weight),
+                (SiteBuilderAliases.ButtonStyleBorderWidth, s.BorderWidth),
+                (SiteBuilderAliases.ButtonStyleTextColor, s.TextColor),
+                (SiteBuilderAliases.ButtonStyleBackgroundColor, s.BackgroundColor),
+                (SiteBuilderAliases.ButtonStyleBorderColor, s.BorderColor),
+                (SiteBuilderAliases.ButtonStyleHoverTextColor, s.HoverTextColor),
+                (SiteBuilderAliases.ButtonStyleHoverBackgroundColor, s.HoverBackgroundColor),
+                (SiteBuilderAliases.ButtonStyleHoverBorderColor, s.HoverBorderColor),
             });
     }
 

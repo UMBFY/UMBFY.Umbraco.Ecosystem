@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+**A button style now owns its colours and its states.** V1 issue #433. A style could pick a kind and a colour
+scheme, and every colour was derived from them: there was no way to name a button's fill, label or border
+colour, or its border width, and the only state the compiler emitted was hover. A style — and the Base Button —
+now names all three colours, the same three for hover, keyboard focus and press (one set, so those three states
+cannot disagree), and a border width. Each takes a theme colour token, a colour scheme id or a hex colour;
+anything else is dropped, so a value can never break out of the generated CSS. The focus and press rule is
+emitted only for a style that names its own colours, so a theme that names none compiles byte-identical CSS and
+focus stays visible through the stylesheet's own focus ring. Disabled buttons finally have a state of their own,
+as one rule for every style: dimmed, not-allowed, and no hover change.
+
+**A section style now owns the colours inside its band.** V1 issue #433. A style could paint the band and shape
+it, but every colour inside it came from the colour scheme: there was no way to set the heading, body, muted
+text, eyebrow, link, link hover, list marker or border colour of a band, which the issue requires. Each is now a
+field on the style and on the Base Content Section, taking a theme colour token, a colour scheme id or a hex
+colour — anything else is dropped, so a value can never break out of the generated CSS. Link hover and keyboard
+focus are one value, so the two can never disagree. They compile to the role tokens the site stylesheet already
+reads, on a class of their own, so a block that paints its own Background still replaces the band's colours and
+keeps its structure, and a nested band's colours stop at its own subtree.
+
+**The Base Content Section and the Base Button are real, editable styles.** V1 issue #433. Both were virtual: the
+Theme Designer told the editor that leaving a field empty inherits the base, and there was nothing to inherit
+from — an empty field simply emitted nothing and the section or button fell through to the theme's own defaults,
+which are not the base. Picking the Base Content Section on a block added no classes at all. Each base is now
+edited in a **Base** group at the top of its tab, as native fields rather than an entry in the collection, so it
+cannot be deleted, renamed or reordered, and every named style resolves against it one property at a time. An
+explicit choice still wins, **None** included: no padding at all is a decision, not an absence. A theme that has
+never edited a base keeps exactly the registry it had and compiles the CSS it already compiled, so upgraded sites
+render unchanged; the Base Button's picker label is now "Base Button", as the documentation has always called it.
+
 **An upgraded theme keeps its named styles.** V1 issue #432. A theme stored before the native Section and Button
 Style collections existed kept its styles in `design`, and the upgrade added the collections empty. Because the
 node's other native values make an empty field read as a deliberate choice, the next save of that theme read the

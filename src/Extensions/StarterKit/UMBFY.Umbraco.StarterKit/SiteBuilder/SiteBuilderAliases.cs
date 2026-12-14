@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v38";
+    public const string SchemaVersion = "starter-kit-site-builder-v41";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -217,6 +217,156 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="SectionStyleGradientFrom" />
     public const string SectionStyleGradientAngle = "styleGradientAngle";
+
+    /// <summary>
+    /// THEME-R05: the permanent Base Content Section, edited as native fields on the Sections tab rather than as
+    /// an entry in the collection, so it cannot be deleted, renamed or reordered. Every named style inherits from
+    /// it directly: a field the style leaves empty takes the base's value (V1 issue #433).
+    /// </summary>
+    public const string SectionBaseScheme = "sectionBaseScheme";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseGradientFrom = "sectionBaseGradientFrom";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseGradientTo = "sectionBaseGradientTo";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseGradientAngle = "sectionBaseGradientAngle";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBasePadding = "sectionBasePadding";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseBorder = "sectionBaseBorder";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseRadius = "sectionBaseRadius";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseShadow = "sectionBaseShadow";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseAlign = "sectionBaseAlign";
+
+    /// <summary>
+    /// V1 issue #433: a section style's own ink — the colours of the text roles inside the band. Each is a theme
+    /// colour token, a colour scheme id or a hex colour; empty inherits the Base Content Section and then the
+    /// band's colour scheme.
+    /// </summary>
+    public const string SectionStyleHeadingColor = "styleHeadingColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleTextColor = "styleTextColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleMutedColor = "styleMutedColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleEyebrowColor = "styleEyebrowColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleLinkColor = "styleLinkColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleLinkHoverColor = "styleLinkHoverColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleMarkerColor = "styleMarkerColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleBorderColor = "styleBorderColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseHeadingColor = "sectionBaseHeadingColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseTextColor = "sectionBaseTextColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseMutedColor = "sectionBaseMutedColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseEyebrowColor = "sectionBaseEyebrowColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseLinkColor = "sectionBaseLinkColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseLinkHoverColor = "sectionBaseLinkHoverColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseMarkerColor = "sectionBaseMarkerColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseBorderColor = "sectionBaseBorderColor";
+
+    /// <summary>
+    /// THEME-R04: the permanent Base Button, the style every named button style inherits from. Like the Base
+    /// Content Section it is native fields on the Buttons tab rather than an entry in the collection, so it
+    /// cannot be deleted, renamed or reordered (V1 issue #433).
+    /// </summary>
+    public const string ButtonBaseBase = "buttonBaseBase";
+
+    /// <inheritdoc cref="ButtonBaseBase" />
+    public const string ButtonBaseScheme = "buttonBaseScheme";
+
+    /// <inheritdoc cref="ButtonBaseBase" />
+    public const string ButtonBaseShape = "buttonBaseShape";
+
+    /// <inheritdoc cref="ButtonBaseBase" />
+    public const string ButtonBaseSize = "buttonBaseSize";
+
+    /// <inheritdoc cref="ButtonBaseBase" />
+    public const string ButtonBaseCase = "buttonBaseCase";
+
+    /// <inheritdoc cref="ButtonBaseBase" />
+    public const string ButtonBaseWeight = "buttonBaseWeight";
+
+    /// <summary>
+    /// V1 issue #433: a button style's own colours and border width, overriding what its kind and colour scheme
+    /// derive. Empty inherits the Base Button, then the derived colour.
+    /// </summary>
+    public const string ButtonStyleTextColor = "buttonTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleBackgroundColor = "buttonBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleBorderColor = "buttonBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleHoverTextColor = "buttonHoverTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleHoverBackgroundColor = "buttonHoverBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleHoverBorderColor = "buttonHoverBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleBorderWidth = "buttonBorderWidth";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseTextColor = "buttonBaseTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseBackgroundColor = "buttonBaseBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseBorderColor = "buttonBaseBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseHoverTextColor = "buttonBaseHoverTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseHoverBackgroundColor = "buttonBaseHoverBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseHoverBorderColor = "buttonBaseHoverBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseBorderWidth = "buttonBaseBorderWidth";
 
     /// <summary>THEME-R05: the theme's Button Style collection (a Block List of button style elements).</summary>
     public const string ThemeButtonStyles = "themeButtonStyles";
