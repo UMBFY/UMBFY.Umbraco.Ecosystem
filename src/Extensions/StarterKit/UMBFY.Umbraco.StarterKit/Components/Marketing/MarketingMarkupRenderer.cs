@@ -698,6 +698,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             {
                 sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
                 AppendTargetRel(sb, link);
+                AppendAriaLabel(sb, link, item.AltText ?? item.BrandName);
                 if (copy)
                 {
                     sb.Append(" tabindex=\"-1\"");
@@ -2345,6 +2346,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
             {
                 sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
                 AppendTargetRel(sb, link);
+                AppendAriaLabel(sb, link, item.Title);
                 sb.Append('>').Append(E(item.Title)).Append("</a>");
             }
 
@@ -2607,7 +2609,24 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
 
         sb.Append("<a href=\"").Append(E(link.Href)).Append('"');
         AppendTargetRel(sb, link);
+        AppendAriaLabel(sb, link, text);
         sb.Append('>').Append(E(text)).Append("</a>");
+    }
+
+    /// <summary>
+    /// 0.104 (#435): the accessible label an editor set on an item's link. Written only when it says something the
+    /// visible text does not, so a label that merely repeats the link text adds no attribute. Callers that build
+    /// their own aria-label (the team's social links) do not use this.
+    /// </summary>
+    private static void AppendAriaLabel(StringBuilder sb, UmbfyLink link, string? visibleText)
+    {
+        if (string.IsNullOrWhiteSpace(link.AriaLabel)
+            || string.Equals(link.AriaLabel.Trim(), (visibleText ?? string.Empty).Trim(), StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        sb.Append(" aria-label=\"").Append(E(link.AriaLabel.Trim())).Append('"');
     }
 
     private static void AppendTargetRel(StringBuilder sb, UmbfyLink link)

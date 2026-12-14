@@ -321,17 +321,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 continue;
             }
 
-            // Text Colour retired: Background (scheme / dark token / image) flips to inverse text via
-            // umbfy-on-dark. Heading Editor owns heading look; a separate Text Colour picker invited
-            // wrong tokens (e.g. Accent Foreground) and fought auto-contrast.
-            List<SchemaPropertyDefinition> shared =
-            [
-                Prop("alignment", "Width & Alignment", dts.Layout, "appearance", "Appearance", 3, "Content width and text alignment."),
-                Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to this block, e.g. \"pricing\" → yoursite.com/page#pricing."),
-                Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the block on the website without deleting it."),
-            ];
-
-            await EnsureMissingPropertiesAsync(settings, [.. shared], cancellationToken).ConfigureAwait(false);
+            await EnsureMissingPropertiesAsync(settings, SharedBlockSettingsProps(dts), cancellationToken).ConfigureAwait(false);
 
             await EnsurePropertyLabelsAsync(settingsKey, SettingsLabels, created, cancellationToken).ConfigureAwait(false);
 
@@ -687,7 +677,76 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ["responsive"] = ("Visibility", "Choose which devices show this block."),
             [SiteBuilderAliases.HeadingStyle] = ("Heading Style", HeadingStyleHelp),
             ["typography"] = ("Body Text Style", "Size, weight and colour of the body text. The heading and intro have their own styles."),
+            [SiteBuilderAliases.CssClass] = ("CSS Class", "Up to three of your own class names, e.g. \"team-intro\". Separate them with spaces. Package classes (umbfy-…) are ignored."),
         };
+
+    /// <summary>
+    /// The settings every component block shares, added with <see cref="EnsureMissingPropertiesAsync"/> so an
+    /// upgrade never touches a property that is already there.
+    /// <para>
+    /// These stay local to each settings type rather than moving into the Block Chrome composition: the aliases
+    /// already exist on every installed site, and a composition cannot provide an alias a type declares itself, so
+    /// the move would mean deleting properties that hold editor data. That is an owner decision, not a refactor.
+    /// </para>
+    /// <para>
+    /// Text Colour is retired: Background (scheme / dark token / image) flips to inverse text via
+    /// <c>umbfy-on-dark</c>, the Heading editor owns the heading's look, and a separate Text Colour picker invited
+    /// wrong tokens (e.g. Accent Foreground) and fought auto-contrast.
+    /// </para>
+    /// </summary>
+    internal sealed record SharedBlockSetting(
+        string Alias,
+        string Name,
+        string Group,
+        string GroupName,
+        int Sort,
+        string Description,
+        Func<StarterKitDataTypeSet, IDataType> DataType);
+
+    internal static readonly SharedBlockSetting[] SharedBlockSettings =
+    [
+        new("alignment", "Width & Alignment", "appearance", "Appearance", 3, "Content width and text alignment.", static d => d.Layout),
+        new(
+            SiteBuilderAliases.AnchorId,
+            "Anchor Id",
+            "advanced",
+            "Advanced",
+            10,
+            "Lets you link straight to this block, e.g. \"pricing\" → yoursite.com/page#pricing.",
+            static d => d.TextBox),
+        new(
+            SiteBuilderAliases.HideBlock,
+            "Hide This Block",
+            "advanced",
+            "Advanced",
+            11,
+            "Temporarily hide the block on the website without deleting it.",
+            static d => d.TrueFalse),
+
+        // 0.104 (#435): the renderer has sanitised editor class names since SK-08.12 (up to three, never a package
+        // class), but no component settings type exposed the field. Additive: no existing property is touched, so
+        // stored values and the tab layout are unchanged.
+        new(
+            SiteBuilderAliases.CssClass,
+            "CSS Class",
+            "advanced",
+            "Advanced",
+            12,
+            "Up to three of your own class names, e.g. \"team-intro\". Separate them with spaces. Package classes (umbfy-…) are ignored.",
+            static d => d.TextBox),
+    ];
+
+    internal static SchemaPropertyDefinition[] SharedBlockSettingsProps(StarterKitDataTypeSet dts) =>
+    [
+        .. SharedBlockSettings.Select(setting => Prop(
+            setting.Alias,
+            setting.Name,
+            setting.DataType(dts),
+            setting.Group,
+            setting.GroupName,
+            setting.Sort,
+            setting.Description)),
+    ];
 
     /// <summary>
     /// 0.80: Hero › Split with Form shows one Contact Form or Newsletter Signup beside the copy. The form is the same

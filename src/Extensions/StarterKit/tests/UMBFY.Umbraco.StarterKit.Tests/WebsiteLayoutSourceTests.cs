@@ -67,6 +67,6 @@ public sealed class WebsiteLayoutSourceTests
         Assert.Contains(SiteBuilderAliases.WebsiteFooter, SiteBuilderAliases.SiteConfigurationProperties);
         Assert.DoesNotContain(SiteBuilderAliases.WebsiteHeader, SiteBuilderAliases.HeaderProperties);
         Assert.DoesNotContain(SiteBuilderAliases.WebsiteFooter, SiteBuilderAliases.FooterProperties);
-        Assert.Equal("starter-kit-site-builder-v48", SiteBuilderAliases.SchemaVersion);
+        Assert.Equal("starter-kit-site-builder-v50", SiteBuilderAliases.SchemaVersion);
     }
 }

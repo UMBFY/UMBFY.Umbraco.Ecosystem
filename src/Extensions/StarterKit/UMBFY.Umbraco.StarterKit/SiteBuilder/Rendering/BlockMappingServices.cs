@@ -293,7 +293,21 @@ public sealed class BlockMappingServices
     };
 
     /// <summary>Optional single link (Multi URL Picker, max 1) on an item.</summary>
-    public static UmbfyLinkInput? ItemLink(IPublishedElement item, string alias = "link") => PublishedValues.Link(item, alias);
+    /// <summary>
+    /// An item's link, carrying the accessible label from the shared Item Accessibility composition (0.104, #435).
+    /// An item without that property reads exactly as before.
+    /// </summary>
+    public static UmbfyLinkInput? ItemLink(IPublishedElement item, string alias = "link")
+    {
+        UmbfyLinkInput? link = PublishedValues.Link(item, alias);
+        if (link is null)
+        {
+            return null;
+        }
+
+        string? accessible = PublishedValues.Text(item, ComponentSchemaAliases.AccessibleLabelAlias);
+        return string.IsNullOrWhiteSpace(accessible) ? link : link with { AriaLabel = accessible.Trim() };
+    }
 
     /// <summary>Deserializes a legacy JSON array field (schema v1–v3) into typed items; malformed JSON yields an empty list.</summary>
     public static IReadOnlyList<T> LegacyItems<T>(IPublishedElement? element, string alias)

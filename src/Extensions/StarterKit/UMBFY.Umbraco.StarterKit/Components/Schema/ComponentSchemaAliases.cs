@@ -112,6 +112,12 @@ public static class ComponentSchemaAliases
     /// <summary>0.104 (#435): the intro's own switch, separate from the heading it hides.</summary>
     public const string BlockIntroComposition = "umbfyBlockIntro";
 
+    /// <summary>0.104 (#435): the shared accessible-label field for items that carry a link.</summary>
+    public const string ItemAccessibilityComposition = "umbfyItemAccessibility";
+
+    /// <summary>The accessible label alias, the same one the Button element has used since the link editor shipped.</summary>
+    public const string AccessibleLabelAlias = "accessibleLabel";
+
     /// <summary>
     /// 0.104 (#435): the intro and outro property aliases. The intro reuses each block's own
     /// <c>heading</c>, <c>description</c> and <c>buttons</c> so no second owner of the heading appears in Content;
@@ -219,4 +225,5 @@ public static class ComponentSchemaAliases
     public static readonly Guid BlockChromeCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000042");
     public static readonly Guid BlockOutroCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000050");
     public static readonly Guid BlockIntroCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000051");
+    public static readonly Guid ItemAccessibilityCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000052");
 }
