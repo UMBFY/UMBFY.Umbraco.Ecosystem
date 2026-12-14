@@ -39,7 +39,7 @@ public sealed record RecipeButtonStyle
         {
             Id = id,
             Name = name.Length == 0
-                ? (id == StyleRegistry.ButtonDefaultId ? "Default Button" : id)
+                ? (id == StyleRegistry.ButtonDefaultId ? ButtonStyleCatalog.DefaultName : id)
                 : name[..Math.Min(name.Length, 40)],
             Base = ThemeRecipe.OneOf(Base, "solid", "solid", "outline", "ghost", "link"),
             Scheme = ColorSchemes.IsValidId(scheme) ? scheme : "brand",
@@ -151,15 +151,34 @@ public static class ButtonStyleCatalog
         new(ButtonStylePreset.VariantDestructive, "Destructive", true, "solid", "error"),
     ];
 
+    /// <summary>Name of the permanent Base Button, as the pickers and the docs call it.</summary>
+    public const string DefaultName = "Base Button";
+
     public static RecipeButtonStyle CreateDefault() => new()
     {
         Id = DefaultId,
-        Name = "Default Button",
+        Name = DefaultName,
         Base = "solid",
         Scheme = "brand",
     };
 
     public static bool IsBuiltIn(string? id) => id is not null && BuiltIn.Any(b => b.Id == id);
+
+    /// <summary>
+    /// Whether a style declares any value at all. The Base Button is stored only once the theme has edited it, so
+    /// a theme that never touched the Buttons tab keeps the registry, and the CSS, it already had (issue #433).
+    /// </summary>
+    internal static bool DeclaresAnything(RecipeButtonStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+
+        return !string.IsNullOrEmpty(style.Base)
+            || !string.IsNullOrEmpty(style.Scheme)
+            || style.Shape is not null
+            || style.Size is not null
+            || style.Case is not null
+            || style.Weight is not null;
+    }
 
     /// <summary>
     /// Every button style a theme offers: the built-in variants, the permanent Base Button, and the theme's own

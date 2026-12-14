@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**The Base Content Section and the Base Button are real, editable styles.** V1 issue #433. Both were virtual: the
+Theme Designer told the editor that leaving a field empty inherits the base, and there was nothing to inherit
+from — an empty field simply emitted nothing and the section or button fell through to the theme's own defaults,
+which are not the base. Picking the Base Content Section on a block added no classes at all. Each base is now
+edited in a **Base** group at the top of its tab, as native fields rather than an entry in the collection, so it
+cannot be deleted, renamed or reordered, and every named style resolves against it one property at a time. An
+explicit choice still wins, **None** included: no padding at all is a decision, not an absence. A theme that has
+never edited a base keeps exactly the registry it had and compiles the CSS it already compiled, so upgraded sites
+render unchanged; the Base Button's picker label is now "Base Button", as the documentation has always called it.
+
 **An upgraded theme keeps its named styles.** V1 issue #432. A theme stored before the native Section and Button
 Style collections existed kept its styles in `design`, and the upgrade added the collections empty. Because the
 node's other native values make an empty field read as a deliberate choice, the next save of that theme read the

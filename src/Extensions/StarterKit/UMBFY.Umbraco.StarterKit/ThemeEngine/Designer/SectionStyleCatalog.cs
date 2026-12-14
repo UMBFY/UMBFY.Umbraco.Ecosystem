@@ -222,7 +222,9 @@ public static class SectionStyleCatalog
             return null;
         }
 
-        if (sections?.Styles?.FirstOrDefault(s => s.Id == id) is { } style)
+        // Resolved, not stored: a style's inherited values have to be the ones the renderer sees too, or the
+        // scheme classes it picks would disagree with the stylesheet (V1 issue #433).
+        if (Resolved(sections).FirstOrDefault(s => s.Id == id) is { } style)
         {
             return style;
         }
@@ -230,16 +232,85 @@ public static class SectionStyleCatalog
         return id == DefaultId ? CreateDefault() : null;
     }
 
-    /// <summary>The CSS of a theme's Section Style registry.</summary>
+    /// <summary>The CSS of a theme's Section Style registry, every style resolved against the base.</summary>
     public static string Css(RecipeSections? sections)
     {
         StringBuilder css = new();
-        foreach (RecipeSectionStyle s in sections?.Styles ?? [])
+        foreach (RecipeSectionStyle s in Resolved(sections))
         {
             AppendSectionBlock(css, s);
         }
 
         return css.ToString();
+    }
+
+    /// <summary>
+    /// THEME-R05: every style of the registry with its empty fields filled from the permanent Base Content
+    /// Section (V1 issue #433). "Leave a field empty to inherit the base" is what the editor is told, so it has
+    /// to be what the style renders: before this, an empty field simply emitted nothing and the section fell
+    /// through to the theme's own defaults, which are not the base.
+    /// <para>
+    /// Inheritance is per property and one level deep: the base, then the style. An explicit choice always wins,
+    /// including <c>none</c> — "no padding at all" is a decision, not an absence, so a style that chooses None
+    /// does not inherit the base's padding (ADR-0022).
+    /// </para>
+    /// </summary>
+    public static IReadOnlyList<RecipeSectionStyle> Resolved(RecipeSections? sections)
+    {
+        IReadOnlyList<RecipeSectionStyle> styles = sections?.Styles ?? [];
+        RecipeSectionStyle? @base = styles.FirstOrDefault(s => s.Id == DefaultId);
+
+        // A theme that never edited the base has nothing to inherit from: the named styles stand as stored, so an
+        // upgraded site renders exactly what it rendered before (V1 issue #433).
+        if (@base is null)
+        {
+            return styles;
+        }
+
+        return
+        [
+            @base,
+            .. styles.Where(s => s.Id != DefaultId).Select(s => Inherit(@base, s)),
+        ];
+    }
+
+    /// <summary>Whether a style declares any value at all, as opposed to inheriting everything.</summary>
+    internal static bool DeclaresAnything(RecipeSectionStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+
+        return style.Scheme is not null
+            || style.GradientFrom is not null
+            || style.GradientTo is not null
+            || style.GradientAngle is not null
+            || style.Padding is not null
+            || style.Border is not null
+            || style.Radius is not null
+            || style.Shadow is not null
+            || style.Align is not null;
+    }
+
+    /// <summary>Whether the theme stores an edited Base Content Section, so picking it styles anything.</summary>
+    public static bool DeclaresBase(RecipeSections? sections) =>
+        (sections?.Styles ?? []).Any(s => s.Id == DefaultId && DeclaresAnything(s));
+
+    /// <summary>One named style resolved against the base. A gradient is inherited as a pair or not at all.</summary>
+    internal static RecipeSectionStyle Inherit(RecipeSectionStyle @base, RecipeSectionStyle style)
+    {
+        bool ownGradient = style.GradientFrom is not null && style.GradientTo is not null;
+
+        return style with
+        {
+            Scheme = style.Scheme ?? @base.Scheme,
+            GradientFrom = ownGradient ? style.GradientFrom : @base.GradientFrom,
+            GradientTo = ownGradient ? style.GradientTo : @base.GradientTo,
+            GradientAngle = ownGradient ? style.GradientAngle : @base.GradientAngle,
+            Padding = style.Padding ?? @base.Padding,
+            Border = style.Border ?? @base.Border,
+            Radius = style.Radius ?? @base.Radius,
+            Shadow = style.Shadow ?? @base.Shadow,
+            Align = style.Align ?? @base.Align,
+        };
     }
 
     /// <summary>

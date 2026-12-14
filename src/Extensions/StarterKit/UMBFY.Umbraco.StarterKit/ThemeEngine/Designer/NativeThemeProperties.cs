@@ -289,11 +289,43 @@ public static class NativeThemeProperties
 
         // --- Buttons ---
         NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBase,
+            "Base button style",
+            "The look every named button style starts from. A named style that leaves a field empty uses the "
+                + "value set here.",
+            ButtonsTab, "base", 0, "Buttons.Base.Base", "button-style-base"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseScheme,
+            "Base button colours",
+            "Colour scheme of the base button.",
+            ButtonsTab, "base", 1, "Buttons.Base.Scheme", "button-style-scheme"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseShape,
+            "Base button corners",
+            "Corner shape of the base button. Empty follows the theme's own button corners.",
+            ButtonsTab, "base", 2, "Buttons.Base.Shape", "button-corners"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseSize,
+            "Base button padding",
+            "Padding of the base button. Empty follows the theme.",
+            ButtonsTab, "base", 3, "Buttons.Base.Size", "button-style-size"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseCase,
+            "Base button label case",
+            "Label case of the base button. Empty follows the theme.",
+            ButtonsTab, "base", 4, "Buttons.Base.Case", "text-case"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseWeight,
+            "Base button label weight",
+            "Label weight of the base button. Empty follows the theme.",
+            ButtonsTab, "base", 5, "Buttons.Base.Weight", "text-weight"),
+        NativeThemeProperty.Choice(
             "shapeButtons", "Button corners", "Corner shape of every button.",
-            ButtonsTab, "shape", 0, "Shape.Buttons", "button-corners"),
+            ButtonsTab, "shape", 100, "Shape.Buttons", "button-corners"),
         NativeThemeProperty.Choice(
             "shapeButtonCase", "Button text case", "Render button labels in capitals.",
-            ButtonsTab, "shape", 10, "Shape.ButtonCase", "text-case"),
+            ButtonsTab, "shape", 110, "Shape.ButtonCase", "text-case"),
+
         NativeThemeProperty.Collection(
             SiteBuilder.SiteBuilderAliases.ThemeButtonStyles,
             "Button styles",
@@ -306,6 +338,54 @@ public static class NativeThemeProperties
             "Buttons"),
 
         // --- Sections ---
+        // The permanent Base Content Section. Native fields rather than a collection entry: it cannot be
+        // deleted, renamed or reordered, and every named style inherits from it (V1 issue #433).
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseScheme,
+            "Base colours",
+            "Colour scheme every content section starts from. Empty keeps the page background.",
+            SectionsTab, "base", 0, "Sections.Base.Scheme", "section-style-scheme"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientFrom,
+            "Base gradient from",
+            "Set both ends to start every section from a gradient instead of a flat scheme.",
+            SectionsTab, "base", 1, "Sections.Base.GradientFrom", "section-style-scheme"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo,
+            "Base gradient to",
+            "End of the base gradient.",
+            SectionsTab, "base", 2, "Sections.Base.GradientTo", "section-style-scheme"),
+        NativeThemeProperty.Integer(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle,
+            "Base gradient angle",
+            "Direction in degrees, 0 to 360. Empty uses 135, a diagonal.",
+            SectionsTab, "base", 3, "Sections.Base.GradientAngle"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBasePadding,
+            "Base padding",
+            "Vertical space inside a content section. Choosing None means no padding at all.",
+            SectionsTab, "base", 4, "Sections.Base.Padding", "section-style-padding"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseBorder,
+            "Base frame",
+            "Border drawn around a content section.",
+            SectionsTab, "base", 5, "Sections.Base.Border", "border-width"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseRadius,
+            "Base corners",
+            "Corner radius of a content section.",
+            SectionsTab, "base", 6, "Sections.Base.Radius", "section-style-corners"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseShadow,
+            "Base shadow",
+            "Elevation under a content section.",
+            SectionsTab, "base", 7, "Sections.Base.Shadow", "section-style-shadow"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseAlign,
+            "Base text alignment",
+            "Alignment inside a content section. A block's own alignment still wins.",
+            SectionsTab, "base", 8, "Sections.Base.Align", "align"),
+
         NativeThemeProperty.Collection(
             SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,
             "Section styles",
@@ -314,7 +394,7 @@ public static class NativeThemeProperties
             + "keeps its look when the style is renamed.",
             SectionsTab,
             "styles",
-            0,
+            20,
             "Sections"),
 
         // --- Effects ---
