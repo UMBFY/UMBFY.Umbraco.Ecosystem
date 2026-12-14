@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**The Theme Designer's own choices are now pictures, not word lists.** V1 issue #434. Eleven of its drop-downs —
+button base, corners, padding and width on mobile; section padding, inner spacing, corners, shadow, border, and
+the eyebrow's position and rule — are drawn by the same shared Visual Choice editor a block's settings already
+use, with the same tiles, the same keyboard behaviour and the same **Default** tile meaning "follow the theme".
+Nothing about what is stored changes: the values are the same stable ids in the same fields, and an existing
+install picks the editor up on its next schema run. The sets whose values are words with nothing to draw — a
+colour scheme, a style id, a font — keep the plain drop-down.
+
 **The keyboard focus ring now follows the band it is in, and button states are measured.** V1 issue #433. The
 theme's focus ring is its link colour, which all but disappears on a brand or dark band — a WCAG 2.1 SC 1.4.11
 failure anywhere a coloured band carried a focusable control. A band's colour scheme now maps the ring to its

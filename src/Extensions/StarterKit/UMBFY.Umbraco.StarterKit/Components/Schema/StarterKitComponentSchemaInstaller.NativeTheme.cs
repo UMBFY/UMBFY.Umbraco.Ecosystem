@@ -57,16 +57,22 @@ public sealed partial class StarterKitComponentSchemaInstaller
         foreach (ThemeChoiceSet set in ThemeChoiceSets.All)
         {
             // reconcile: the item list is package-owned, so an upgrade that adds a value updates the data type.
+            // V1 issue #434: a set with a picture set is drawn by the shared Visual Choice editor — the same
+            // tiles a block's settings use — and the rest keep the plain core drop-down, which is right where
+            // the values are words with nothing to draw (a colour scheme, a style id, a font).
             choices[set.Id] = await _siteDataTypes.EnsureDropdownAsync(
                     set.Key,
                     set.Name,
                     SchemaFolderCatalog.DtThemeAppearanceKey,
                     set.Values,
-                    StarterKitDataTypeCatalog.DropdownUiAlias,
+                    set.Visual is null
+                        ? StarterKitDataTypeCatalog.DropdownUiAlias
+                        : PropertyEditors.PropertyEditorCatalog.VisualChoice,
                     reconcile: true,
                     created,
                     skipped,
-                    cancellationToken)
+                    cancellationToken,
+                    visual: set.Visual)
                 .ConfigureAwait(false);
         }
 

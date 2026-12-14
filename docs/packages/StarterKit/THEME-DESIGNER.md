@@ -374,6 +374,12 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   (`outline-offset: 2px`), so the colour it has to be told apart from is the band's, and the scheme's
   foreground is already held to 4.5:1 against it. `ButtonStateContrastTests` measures the resting, hover,
   inverted-hover and focus pairs across twenty backgrounds.
+- **The choices are pictures (V1 issue #434).** A `ThemeChoiceSet` may name a picture set in
+  `Client/src/shared/visual-choices.ts`; the installer then provisions that drop-down with the shared Visual
+  Choice editor (`Umbfy.StarterKit.PropertyEditorUi.VisualChoice`) and its `visual` setting, exactly as a
+  block's settings are provisioned. The stored value is unchanged — the same id in the same field, reconciled
+  on the next schema run — so this is a rendering choice, not a schema one. A theme field's **Default** tile
+  means empty, so none of these sets folds a stored value into it; a test holds both halves in step.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to
