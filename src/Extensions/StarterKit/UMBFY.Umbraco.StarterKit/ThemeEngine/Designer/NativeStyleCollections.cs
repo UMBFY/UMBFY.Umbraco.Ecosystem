@@ -43,6 +43,14 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.SectionStyleRadius, s.Radius),
                 (SiteBuilderAliases.SectionStyleShadow, s.Shadow),
                 (SiteBuilderAliases.SectionStyleAlign, s.Align),
+                (SiteBuilderAliases.SectionStyleHeadingColor, s.HeadingColor),
+                (SiteBuilderAliases.SectionStyleTextColor, s.TextColor),
+                (SiteBuilderAliases.SectionStyleMutedColor, s.MutedColor),
+                (SiteBuilderAliases.SectionStyleEyebrowColor, s.EyebrowColor),
+                (SiteBuilderAliases.SectionStyleLinkColor, s.LinkColor),
+                (SiteBuilderAliases.SectionStyleLinkHoverColor, s.LinkHoverColor),
+                (SiteBuilderAliases.SectionStyleMarkerColor, s.MarkerColor),
+                (SiteBuilderAliases.SectionStyleBorderColor, s.BorderColor),
             });
     }
 

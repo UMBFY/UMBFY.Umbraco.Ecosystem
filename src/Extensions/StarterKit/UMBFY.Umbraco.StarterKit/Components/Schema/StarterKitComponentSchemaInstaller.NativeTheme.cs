@@ -75,7 +75,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
 
         IDataType sectionStyles = await EnsureSectionStyleCollectionAsync(
-                dts, choices, created, skipped, cancellationToken)
+                dts, choices, color, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         Dictionary<string, string> tabNames = NativeThemeProperties.Tabs
@@ -174,6 +174,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private async Task<IDataType> EnsureSectionStyleCollectionAsync(
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
+        IDataType color,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -222,6 +223,33 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.SectionStyleAlign, "Text alignment", choices["align"],
                         "style", "Style", 60,
                         "Alignment inside the band. A block's own alignment still wins."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleHeadingColor, "Heading colour", color,
+                        "ink", "Colours", 0,
+                        "Empty inherits the Base Content Section, then the band's colour scheme."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleTextColor, "Text colour", color,
+                        "ink", "Colours", 10, "Body text inside the band."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleMutedColor, "Muted text colour", color,
+                        "ink", "Colours", 20, "Descriptions, captions and secondary copy."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleEyebrowColor, "Eyebrow colour", color,
+                        "ink", "Colours", 30, "The small label above a heading."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleLinkColor, "Link colour", color,
+                        "ink", "Colours", 40, "Links inside the band."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleLinkHoverColor, "Link hover and focus colour", color,
+                        "ink", "Colours", 50,
+                        "Used for both hover and keyboard focus, so the two never disagree."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleMarkerColor, "List marker colour", color,
+                        "ink", "Colours", 60, "Bullets and numbers. Empty uses the text colour."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleBorderColor, "Border colour", color,
+                        "ink", "Colours", 70,
+                        "Borders and rules inside the band, including its own frame."),
                 ],
                 created,
                 skipped,

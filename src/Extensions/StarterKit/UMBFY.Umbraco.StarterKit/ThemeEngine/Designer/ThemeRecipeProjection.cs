@@ -332,6 +332,14 @@ public static class ThemeRecipeProjection
             ["sectionBaseRadius"] = sectionBase.Radius,
             ["sectionBaseShadow"] = sectionBase.Shadow,
             ["sectionBaseAlign"] = sectionBase.Align,
+            ["sectionBaseHeadingColor"] = sectionBase.HeadingColor,
+            ["sectionBaseTextColor"] = sectionBase.TextColor,
+            ["sectionBaseMutedColor"] = sectionBase.MutedColor,
+            ["sectionBaseEyebrowColor"] = sectionBase.EyebrowColor,
+            ["sectionBaseLinkColor"] = sectionBase.LinkColor,
+            ["sectionBaseLinkHoverColor"] = sectionBase.LinkHoverColor,
+            ["sectionBaseMarkerColor"] = sectionBase.MarkerColor,
+            ["sectionBaseBorderColor"] = sectionBase.BorderColor,
 
             ["customCss"] = r.CustomCss,
             ["customJs"] = r.CustomJs,
@@ -394,6 +402,14 @@ public static class ThemeRecipeProjection
                 Radius = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleRadius),
                 Shadow = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleShadow),
                 Align = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleAlign),
+                HeadingColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleHeadingColor),
+                TextColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleTextColor),
+                MutedColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleMutedColor),
+                EyebrowColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowColor),
+                LinkColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleLinkColor),
+                LinkHoverColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleLinkHoverColor),
+                MarkerColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleMarkerColor),
+                BorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleBorderColor),
             });
         }
 
@@ -450,6 +466,15 @@ public static class ThemeRecipeProjection
             Radius = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseRadius, prior.Radius),
             Shadow = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseShadow, prior.Shadow),
             Align = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseAlign, prior.Align),
+            HeadingColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseHeadingColor, prior.HeadingColor),
+            TextColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseTextColor, prior.TextColor),
+            MutedColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseMutedColor, prior.MutedColor),
+            EyebrowColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowColor, prior.EyebrowColor),
+            LinkColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseLinkColor, prior.LinkColor),
+            LinkHoverColor = native.Text(
+                SiteBuilder.SiteBuilderAliases.SectionBaseLinkHoverColor, prior.LinkHoverColor),
+            MarkerColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseMarkerColor, prior.MarkerColor),
+            BorderColor = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseBorderColor, prior.BorderColor),
         };
     }
 

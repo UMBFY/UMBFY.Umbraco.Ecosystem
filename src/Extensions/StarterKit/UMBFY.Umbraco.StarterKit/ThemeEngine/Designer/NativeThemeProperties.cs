@@ -385,6 +385,46 @@ public static class NativeThemeProperties
             "Base text alignment",
             "Alignment inside a content section. A block's own alignment still wins.",
             SectionsTab, "base", 8, "Sections.Base.Align", "align"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseHeadingColor,
+            "Base heading colour",
+            "Heading colour inside the band. Empty follows the band's colour scheme, as it always has.",
+            SectionsTab, "base", 9, "Sections.Base.HeadingColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseTextColor,
+            "Base text colour",
+            "Body text colour inside the band. Empty follows the band's colour scheme.",
+            SectionsTab, "base", 10, "Sections.Base.TextColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMutedColor,
+            "Base muted text colour",
+            "Descriptions, captions and secondary copy. Empty follows the band's colour scheme.",
+            SectionsTab, "base", 11, "Sections.Base.MutedColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowColor,
+            "Base eyebrow colour",
+            "The small label above a heading. Empty keeps the theme's own eyebrow colour.",
+            SectionsTab, "base", 12, "Sections.Base.EyebrowColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseLinkColor,
+            "Base link colour",
+            "Links inside the band. Empty follows the band's colour scheme.",
+            SectionsTab, "base", 13, "Sections.Base.LinkColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseLinkHoverColor,
+            "Base link hover and focus colour",
+            "Used for both hover and keyboard focus, so the two never disagree.",
+            SectionsTab, "base", 14, "Sections.Base.LinkHoverColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMarkerColor,
+            "Base list marker colour",
+            "Bullets and numbers inside the band. Empty uses the text colour.",
+            SectionsTab, "base", 15, "Sections.Base.MarkerColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseBorderColor,
+            "Base border colour",
+            "Borders and rules inside the band, including its own frame.",
+            SectionsTab, "base", 16, "Sections.Base.BorderColor"),
 
         NativeThemeProperty.Collection(
             SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,

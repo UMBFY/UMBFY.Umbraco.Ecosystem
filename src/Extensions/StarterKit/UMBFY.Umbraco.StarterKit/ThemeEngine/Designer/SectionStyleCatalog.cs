@@ -59,6 +59,35 @@ public sealed record RecipeSectionStyle
     /// <summary>Text alignment inside the section: <c>start</c>, <c>center</c> or <c>end</c>.</summary>
     public string? Align { get; init; }
 
+    /// <summary>
+    /// V1 issue #433: the style's own ink — the colours of the text roles inside the band. Each is a theme colour
+    /// token (<c>color.text.heading</c>), a colour scheme id or a hex colour; anything else is dropped, so a
+    /// value can never break out of the generated CSS. <c>null</c> inherits the Base Content Section, and then
+    /// the band's colour scheme, which is what a band without its own ink has always used.
+    /// </summary>
+    public string? HeadingColor { get; init; }
+
+    /// <inheritdoc cref="HeadingColor" />
+    public string? TextColor { get; init; }
+
+    /// <summary>Colour of muted text inside the band: descriptions, captions, secondary copy.</summary>
+    public string? MutedColor { get; init; }
+
+    /// <inheritdoc cref="HeadingColor" />
+    public string? EyebrowColor { get; init; }
+
+    /// <inheritdoc cref="HeadingColor" />
+    public string? LinkColor { get; init; }
+
+    /// <summary>Colour of a link on hover and on keyboard focus, so the two never disagree.</summary>
+    public string? LinkHoverColor { get; init; }
+
+    /// <summary>Colour of list markers (bullets and numbers) inside the band.</summary>
+    public string? MarkerColor { get; init; }
+
+    /// <summary>Colour of borders and rules inside the band, including the band's own frame.</summary>
+    public string? BorderColor { get; init; }
+
     public RecipeSectionStyle NormalizeFields()
     {
         string id = (Id ?? string.Empty).Trim().ToLowerInvariant();
@@ -89,6 +118,14 @@ public sealed record RecipeSectionStyle
             Radius = ThemeRecipe.Optional(Radius, "square", "small", "rounded", "large"),
             Shadow = ThemeRecipe.Optional(Shadow, "none", "soft", "medium", "strong"),
             Align = ThemeRecipe.Optional(Align, "start", "center", "end"),
+            HeadingColor = RecipeHeaderAppearance.ColorToken(HeadingColor),
+            TextColor = RecipeHeaderAppearance.ColorToken(TextColor),
+            MutedColor = RecipeHeaderAppearance.ColorToken(MutedColor),
+            EyebrowColor = RecipeHeaderAppearance.ColorToken(EyebrowColor),
+            LinkColor = RecipeHeaderAppearance.ColorToken(LinkColor),
+            LinkHoverColor = RecipeHeaderAppearance.ColorToken(LinkHoverColor),
+            MarkerColor = RecipeHeaderAppearance.ColorToken(MarkerColor),
+            BorderColor = RecipeHeaderAppearance.ColorToken(BorderColor),
         };
     }
 }
@@ -172,6 +209,25 @@ public static class SectionStyleCatalog
 
     /// <summary>Class that applies a section style.</summary>
     public static string ClassFor(string styleId) => "umbfy-section-style--" + styleId;
+
+    /// <summary>
+    /// Class that applies a section style's own ink: the colours of the text roles inside the band. It is a class
+    /// of its own because a block with its own Background replaces the band's colours and keeps its structure
+    /// (ADR-0022) — <see cref="ClassesFor"/> returns the structural class first and the colour classes after it,
+    /// and the renderer drops everything after the first when the block paints its own surface.
+    /// </summary>
+    public static string InkClassFor(string styleId) => "umbfy-section-ink--" + styleId;
+
+    /// <summary>Whether a style sets any of its own text-role colours.</summary>
+    internal static bool HasInk(RecipeSectionStyle style) =>
+        style.HeadingColor is not null
+        || style.TextColor is not null
+        || style.MutedColor is not null
+        || style.EyebrowColor is not null
+        || style.LinkColor is not null
+        || style.LinkHoverColor is not null
+        || style.MarkerColor is not null
+        || style.BorderColor is not null;
 
     public static RecipeSectionStyle CreateDefault() => new()
     {
@@ -280,6 +336,7 @@ public static class SectionStyleCatalog
         ArgumentNullException.ThrowIfNull(style);
 
         return style.Scheme is not null
+            || HasInk(style)
             || style.GradientFrom is not null
             || style.GradientTo is not null
             || style.GradientAngle is not null
@@ -310,6 +367,14 @@ public static class SectionStyleCatalog
             Radius = style.Radius ?? @base.Radius,
             Shadow = style.Shadow ?? @base.Shadow,
             Align = style.Align ?? @base.Align,
+            HeadingColor = style.HeadingColor ?? @base.HeadingColor,
+            TextColor = style.TextColor ?? @base.TextColor,
+            MutedColor = style.MutedColor ?? @base.MutedColor,
+            EyebrowColor = style.EyebrowColor ?? @base.EyebrowColor,
+            LinkColor = style.LinkColor ?? @base.LinkColor,
+            LinkHoverColor = style.LinkHoverColor ?? @base.LinkHoverColor,
+            MarkerColor = style.MarkerColor ?? @base.MarkerColor,
+            BorderColor = style.BorderColor ?? @base.BorderColor,
         };
     }
 
@@ -322,15 +387,18 @@ public static class SectionStyleCatalog
     {
         if (style.Scheme is not { } scheme)
         {
-            return [ClassFor(style.Id)];
+            return [ClassFor(style.Id), .. Ink(style)];
         }
 
         // A scheme the theme defines itself also carries the marker the component stylesheet reads for
         // "this band is not one of the twelve built-ins" (eyebrow and stat colours, print rules).
         return ColorSchemes.IsBuiltIn(scheme)
-            ? [ClassFor(style.Id), "umbfy-scheme", "umbfy-scheme--" + scheme]
-            : [ClassFor(style.Id), "umbfy-scheme", "umbfy-scheme--" + scheme, "umbfy-scheme--custom"];
+            ? [ClassFor(style.Id), "umbfy-scheme", "umbfy-scheme--" + scheme, .. Ink(style)]
+            : [ClassFor(style.Id), "umbfy-scheme", "umbfy-scheme--" + scheme, "umbfy-scheme--custom", .. Ink(style)];
     }
+
+    /// <summary>The ink class, when the style sets any of its own text-role colours.</summary>
+    private static string[] Ink(RecipeSectionStyle style) => HasInk(style) ? [InkClassFor(style.Id)] : [];
 
     /// <summary>
     /// One style's rules, split by what each property competes with (ADR-0022, property-specific declaration):
@@ -402,10 +470,77 @@ public static class SectionStyleCatalog
             css.Append('.').Append(ClassFor(s.Id)).Append('{').Append(body).Append("}\n");
         }
 
+        AppendInk(css, s);
+
         if (s.Align is { } align)
         {
             css.Append(":where(.").Append(ClassFor(s.Id)).Append("){text-align:")
                 .Append(align == "start" ? "start" : align == "end" ? "end" : "center").Append(";}\n");
         }
     }
+
+    /// <summary>
+    /// The style's own ink, as the role tokens the site stylesheet already reads (V1 issue #433). Setting tokens
+    /// rather than colours on elements is what keeps nesting honest: a nested band sets them again for its own
+    /// subtree, and a component that reads a token picks up whichever band it is actually inside.
+    /// </summary>
+    private static void AppendInk(StringBuilder css, RecipeSectionStyle s)
+    {
+        if (!HasInk(s))
+        {
+            return;
+        }
+
+        StringBuilder ink = new();
+
+        if (Color(s.TextColor) is { } text)
+        {
+            ink.Append("color:").Append(text).Append(';')
+                .Append("--umbfy-color-text-primary:").Append(text).Append(';')
+                .Append("--umbfy-color-text-secondary:").Append(text).Append(';');
+        }
+
+        Token(ink, "--umbfy-color-text-heading", s.HeadingColor);
+        Token(ink, "--umbfy-color-text-muted", s.MutedColor);
+        Token(ink, "--umbfy-eyebrow-color", s.EyebrowColor);
+        Token(ink, "--umbfy-color-text-link", s.LinkColor);
+        Token(ink, "--umbfy-color-text-link-hover", s.LinkHoverColor);
+        Token(ink, "--umbfy-list-marker-color", s.MarkerColor);
+
+        if (Color(s.BorderColor) is { } border)
+        {
+            ink.Append("--umbfy-color-border-default:").Append(border).Append(';')
+                .Append("--umbfy-color-border-subtle:").Append(border).Append(';')
+                .Append("--umbfy-color-border-strong:").Append(border).Append(';');
+        }
+
+        if (ink.Length == 0)
+        {
+            return;
+        }
+
+        // Two classes, so the band's own ink beats the colour scheme's mapping of the same tokens (one class) in
+        // any stylesheet order; a block's own Background still wins, because the renderer then drops this class.
+        css.Append('.').Append(InkClassFor(s.Id)).Append('.').Append(InkClassFor(s.Id))
+            .Append('{').Append(ink).Append("}\n");
+    }
+
+    private static void Token(StringBuilder css, string name, string? value)
+    {
+        if (Color(value) is { } resolved)
+        {
+            css.Append(name).Append(':').Append(resolved).Append(';');
+        }
+    }
+
+    /// <summary>A validated ink value as CSS: a scheme's text colour, a theme colour token or a hex colour.</summary>
+    private static string? Color(string? value) => value switch
+    {
+        null => null,
+        _ when ColorSchemes.IsValidId(value) => "var(" + ColorSchemes.Var(value, "fg") + ")",
+        _ when value.StartsWith("color.", StringComparison.Ordinal) =>
+            "var(--umbfy-" + value.Replace('.', '-') + ")",
+        _ when value.StartsWith('#') => value,
+        _ => null,
+    };
 }

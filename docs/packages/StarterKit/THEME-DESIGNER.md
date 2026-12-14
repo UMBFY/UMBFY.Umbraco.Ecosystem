@@ -342,6 +342,20 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   style then emits the properties it declares *and* the ones it inherited. An explicit choice always wins,
   `none` included — "no padding at all" is a decision, not an absence. A theme that has not edited the base
   inherits nothing and renders exactly as it did before.
+- **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
+  hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
+  or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to
+  the role tokens the site stylesheet already reads (`--umbfy-color-text-heading`, `--umbfy-color-text-muted`,
+  `--umbfy-eyebrow-color`, `--umbfy-color-text-link`, `--umbfy-color-text-link-hover`,
+  `--umbfy-list-marker-color`, `--umbfy-color-border-*`), on a class of their own
+  (`umbfy-section-ink--{id}`, written twice so it beats `.umbfy-scheme`'s mapping of the same tokens whatever
+  order the stylesheets load in). Link hover and keyboard focus are one value, so the two can never disagree.
+- **The ink class comes after the structural class.** `ClassesFor` returns the structural class first and the
+  colour classes after it, and the renderer keeps only the first when the block paints its own Background — so a
+  block background replaces the band's colours and keeps its structure (ADR-0022), ink included.
+- **Nesting needs nothing extra.** The ink sets tokens, not colours on elements: a nested band sets them again
+  for its own subtree, a band that sets none inherits the band it sits in, and neither rule reaches into the
+  other.
 - **Colour comes from colour schemes, not a second colour model.** A style names a scheme and renders with
   `umbfy-scheme umbfy-scheme--{id}` (`SectionStyleCatalog.ClassesFor`), so the text, muted, link, border and
   hover colours — and the contrast guarantees behind them — are the ones that already shipped. Section Styles

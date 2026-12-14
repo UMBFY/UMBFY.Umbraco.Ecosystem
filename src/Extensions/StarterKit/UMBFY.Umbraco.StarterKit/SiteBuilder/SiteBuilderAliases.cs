@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v39";
+    public const string SchemaVersion = "starter-kit-site-builder-v40";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -248,6 +248,58 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="SectionBaseScheme" />
     public const string SectionBaseAlign = "sectionBaseAlign";
+
+    /// <summary>
+    /// V1 issue #433: a section style's own ink — the colours of the text roles inside the band. Each is a theme
+    /// colour token, a colour scheme id or a hex colour; empty inherits the Base Content Section and then the
+    /// band's colour scheme.
+    /// </summary>
+    public const string SectionStyleHeadingColor = "styleHeadingColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleTextColor = "styleTextColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleMutedColor = "styleMutedColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleEyebrowColor = "styleEyebrowColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleLinkColor = "styleLinkColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleLinkHoverColor = "styleLinkHoverColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleMarkerColor = "styleMarkerColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleBorderColor = "styleBorderColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseHeadingColor = "sectionBaseHeadingColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseTextColor = "sectionBaseTextColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseMutedColor = "sectionBaseMutedColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseEyebrowColor = "sectionBaseEyebrowColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseLinkColor = "sectionBaseLinkColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseLinkHoverColor = "sectionBaseLinkHoverColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseMarkerColor = "sectionBaseMarkerColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseBorderColor = "sectionBaseBorderColor";
 
     /// <summary>
     /// THEME-R04: the permanent Base Button, the style every named button style inherits from. Like the Base

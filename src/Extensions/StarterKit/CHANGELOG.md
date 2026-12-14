@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**A section style now owns the colours inside its band.** V1 issue #433. A style could paint the band and shape
+it, but every colour inside it came from the colour scheme: there was no way to set the heading, body, muted
+text, eyebrow, link, link hover, list marker or border colour of a band, which the issue requires. Each is now a
+field on the style and on the Base Content Section, taking a theme colour token, a colour scheme id or a hex
+colour — anything else is dropped, so a value can never break out of the generated CSS. Link hover and keyboard
+focus are one value, so the two can never disagree. They compile to the role tokens the site stylesheet already
+reads, on a class of their own, so a block that paints its own Background still replaces the band's colours and
+keeps its structure, and a nested band's colours stop at its own subtree.
+
 **The Base Content Section and the Base Button are real, editable styles.** V1 issue #433. Both were virtual: the
 Theme Designer told the editor that leaving a field empty inherits the base, and there was nothing to inherit
 from — an empty field simply emitted nothing and the section or button fell through to the theme's own defaults,
