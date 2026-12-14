@@ -350,6 +350,7 @@ public static class ThemeRecipeProjection
             ["sectionBaseGap"] = sectionBase.Gap,
             ["sectionBaseEyebrowPosition"] = sectionBase.EyebrowPosition,
             ["sectionBaseEyebrowLine"] = sectionBase.EyebrowLine,
+            ["sectionBaseButtons"] = sectionBase.Buttons,
 
             ["customCss"] = r.CustomCss,
             ["customJs"] = r.CustomJs,
@@ -423,6 +424,7 @@ public static class ThemeRecipeProjection
                 Gap = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGap),
                 EyebrowPosition = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowPosition),
                 EyebrowLine = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowLine),
+                Buttons = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleButtons),
             });
         }
 
@@ -492,6 +494,7 @@ public static class ThemeRecipeProjection
             EyebrowPosition = native.Text(
                 SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowPosition, prior.EyebrowPosition),
             EyebrowLine = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowLine, prior.EyebrowLine),
+            Buttons = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseButtons, prior.Buttons),
         };
     }
 

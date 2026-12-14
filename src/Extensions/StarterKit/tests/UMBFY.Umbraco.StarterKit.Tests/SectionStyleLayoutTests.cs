@@ -152,6 +152,94 @@ public sealed class SectionStyleLayoutTests
         Assert.Equal("above", flat["sectionBaseEyebrowLine"]);
     }
 
+    // ------------------------------------------------------------------ the band's own buttons
+
+    private static string CssWithButtons(RecipeSectionStyle style, RecipeButtons? buttons) =>
+        SectionStyleCatalog.Css(new RecipeSections { NextId = 2, Styles = [style] }.Normalize(), buttons);
+
+    [Fact]
+    public void ABandsButtonStyle_RestylesOnlyButtonsWithoutOneOfTheirOwn()
+    {
+        RecipeSectionStyle style = new RecipeSectionStyle
+        {
+            Id = "umbfy-s1",
+            Name = "Quote",
+            Buttons = "outline",
+        }.NormalizeFields();
+
+        string css = CssWithButtons(style, null);
+
+        // The same :not guard the colour schemes already use, so a button the editor styled is never overruled.
+        Assert.Contains(
+            ".umbfy-section-style--umbfy-s1 .umbfy-btn:not([class*=\"umbfy-btn--umbfy-b\"]){",
+            css,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ABandCanUseOneOfTheThemesOwnButtonStyles()
+    {
+        RecipeButtons buttons = new RecipeButtons
+        {
+            NextId = 2,
+            Styles =
+            [
+                new RecipeButtonStyle
+                {
+                    Id = "umbfy-btn-1",
+                    Name = "Quote CTA",
+                    Base = "outline",
+                    Scheme = "accent",
+                    Shape = "pill",
+                },
+            ],
+        }.Normalize();
+
+        RecipeSectionStyle style = new RecipeSectionStyle
+        {
+            Id = "umbfy-s1",
+            Name = "Quote",
+            Buttons = "umbfy-btn-1",
+        }.NormalizeFields();
+
+        string css = CssWithButtons(style, buttons);
+        int band = css.IndexOf(".umbfy-section-style--umbfy-s1 .umbfy-btn", StringComparison.Ordinal);
+
+        Assert.True(band >= 0);
+        Assert.Contains("border-radius:9999px;", css[band..], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("umbfy-s1")]
+    [InlineData("not-a-style")]
+    [InlineData("brand")]
+    public void AValueThatIsNotAButtonStyle_IsDropped(string value)
+    {
+        RecipeSectionStyle style = new RecipeSectionStyle
+        {
+            Id = "umbfy-s1",
+            Name = "Quote",
+            Buttons = value,
+        }.NormalizeFields();
+
+        Assert.Null(style.Buttons);
+        Assert.DoesNotContain(".umbfy-btn", CssWithButtons(style, null), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ABandWithoutAButtonStyle_EmitsNoButtonRule()
+    {
+        Assert.DoesNotContain(".umbfy-btn", CssWithButtons(Style(gap: "tight"), null), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ANamedStyle_InheritsTheBandButtonsFromTheBase()
+    {
+        RecipeSectionStyle @base = new() { Id = BaseId, Name = SectionStyleCatalog.DefaultName, Buttons = "ghost" };
+
+        Assert.Equal("ghost", SectionStyleCatalog.Inherit(@base, Style()).Buttons);
+    }
+
     [Fact]
     public void TheCss_IsDeterministic()
     {

@@ -101,6 +101,13 @@ public sealed record RecipeSectionStyle
     /// <summary>A decorative rule on the eyebrow: <c>none</c>, <c>above</c> it or <c>below</c> it.</summary>
     public string? EyebrowLine { get; init; }
 
+    /// <summary>
+    /// V1 issue #433: the button style the band's own buttons use — a style id from the theme's Button Style
+    /// registry, the Base Button, or one of the six built-in variants. A button that already carries a named
+    /// style of its own keeps it.
+    /// </summary>
+    public string? Buttons { get; init; }
+
     public RecipeSectionStyle NormalizeFields()
     {
         string id = (Id ?? string.Empty).Trim().ToLowerInvariant();
@@ -142,6 +149,7 @@ public sealed record RecipeSectionStyle
             Gap = ThemeRecipe.Optional(Gap, "none", "tight", "normal", "relaxed"),
             EyebrowPosition = ThemeRecipe.Optional(EyebrowPosition, "above", "below"),
             EyebrowLine = ThemeRecipe.Optional(EyebrowLine, "none", "above", "below"),
+            Buttons = SectionStyleCatalog.ButtonStyleId(Buttons),
         };
     }
 }
@@ -234,6 +242,16 @@ public static class SectionStyleCatalog
     /// </summary>
     public static string InkClassFor(string styleId) => "umbfy-section-ink--" + styleId;
 
+    /// <summary>
+    /// A band's button style: a style id from the theme's registry, the Base Button, or a built-in variant.
+    /// Anything else is dropped, so a band can never name a style no stylesheet defines.
+    /// </summary>
+    internal static string? ButtonStyleId(string? value)
+    {
+        string v = (value ?? string.Empty).Trim().ToLowerInvariant();
+        return StyleRegistry.IsButtonId(v) || ButtonStyleCatalog.IsBuiltIn(v) ? v : null;
+    }
+
     /// <summary>Whether a style sets any of its own text-role colours.</summary>
     internal static bool HasInk(RecipeSectionStyle style) =>
         style.HeadingColor is not null
@@ -305,15 +323,34 @@ public static class SectionStyleCatalog
     }
 
     /// <summary>The CSS of a theme's Section Style registry, every style resolved against the base.</summary>
-    public static string Css(RecipeSections? sections)
+    public static string Css(RecipeSections? sections, RecipeButtons? buttons = null)
     {
         StringBuilder css = new();
         foreach (RecipeSectionStyle s in Resolved(sections))
         {
             AppendSectionBlock(css, s);
+            AppendBandButtons(css, s, buttons);
         }
 
         return css.ToString();
+    }
+
+    /// <summary>
+    /// The band's own button style (V1 issue #433): the chosen style compiled again under the band, for buttons
+    /// that carry no named style of their own. The <c>:not</c> is the same guard the colour schemes already use
+    /// to leave a named style alone, so a button the editor styled is never overruled by the band it sits in.
+    /// </summary>
+    private static void AppendBandButtons(StringBuilder css, RecipeSectionStyle s, RecipeButtons? buttons)
+    {
+        if (s.Buttons is not { } id || ButtonStyleCatalog.Find(id, buttons) is not { } style)
+        {
+            return;
+        }
+
+        ButtonStyleCatalog.AppendButtonBlock(
+            css,
+            "." + ClassFor(s.Id) + " .umbfy-btn:not([class*=\"umbfy-btn--umbfy-b\"])",
+            style);
     }
 
     /// <summary>
@@ -356,6 +393,7 @@ public static class SectionStyleCatalog
             || style.Gap is not null
             || style.EyebrowPosition is not null
             || style.EyebrowLine is not null
+            || style.Buttons is not null
             || style.GradientFrom is not null
             || style.GradientTo is not null
             || style.GradientAngle is not null
@@ -397,6 +435,7 @@ public static class SectionStyleCatalog
             Gap = style.Gap ?? @base.Gap,
             EyebrowPosition = style.EyebrowPosition ?? @base.EyebrowPosition,
             EyebrowLine = style.EyebrowLine ?? @base.EyebrowLine,
+            Buttons = style.Buttons ?? @base.Buttons,
         };
     }
 

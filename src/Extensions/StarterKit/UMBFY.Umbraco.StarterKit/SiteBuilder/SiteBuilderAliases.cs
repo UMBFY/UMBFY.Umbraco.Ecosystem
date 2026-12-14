@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v42";
+    public const string SchemaVersion = "starter-kit-site-builder-v43";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -288,6 +288,15 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="SectionStyleGap" />
     public const string SectionStyleEyebrowLine = "styleEyebrowLine";
+
+    /// <summary>
+    /// V1 issue #433: the button style the band's own buttons use. A button that already carries a named style
+    /// keeps it; this restyles the ones that do not, the way a colour scheme already restyles them.
+    /// </summary>
+    public const string SectionStyleButtons = "styleButtons";
+
+    /// <inheritdoc cref="SectionStyleButtons" />
+    public const string SectionBaseButtons = "sectionBaseButtons";
 
     /// <inheritdoc cref="SectionStyleGap" />
     public const string SectionBaseGap = "sectionBaseGap";

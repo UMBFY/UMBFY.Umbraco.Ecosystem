@@ -88,6 +88,14 @@ public static class ThemeChoiceSets
         new("section-style-eyebrow", "UMBFY - Section Style Eyebrow Position", Key("2e"), ["above", "below"]),
         new("section-style-eyebrow-line", "UMBFY - Section Style Eyebrow Rule", Key("2f"), ["none", "above", "below"]),
 
+        // The band's own button style. The Base Button and the six built-in variants are a fixed list, so this
+        // is a dropdown; picking one of the theme's own named styles waits for the shared style picker (#434).
+        new(
+            "section-style-buttons",
+            "UMBFY - Section Style Buttons",
+            Key("30"),
+            [StyleRegistry.ButtonDefaultId, .. ButtonStyleCatalog.BuiltIn.Select(b => b.Id)]),
+
         // Button styles (THEME-R04). The base decides which parts of the scheme a button paints with; padding
         // and colours get their own sets so a button's wording does not read as a section's.
         new("button-style-base", "UMBFY - Button Style Base", Key("2a"), ["solid", "outline", "ghost", "link"]),

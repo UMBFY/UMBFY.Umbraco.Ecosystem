@@ -54,6 +54,7 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.SectionStyleGap, s.Gap),
                 (SiteBuilderAliases.SectionStyleEyebrowPosition, s.EyebrowPosition),
                 (SiteBuilderAliases.SectionStyleEyebrowLine, s.EyebrowLine),
+                (SiteBuilderAliases.SectionStyleButtons, s.Buttons),
             });
     }
 

@@ -350,6 +350,11 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   what the heading's own `umbfy-heading--line-eyebrow-*` classes draw but scoped to the band, so a band can
   decorate an eyebrow without every block being set up for it. The rule paints with `currentColor`, so it
   follows the band's eyebrow colour.
+- **A style names the band's own buttons (V1 issue #433).** The chosen button style is compiled again under the
+  band, for buttons that carry no named style of their own — the same `:not([class*="umbfy-btn--umbfy-b"])`
+  guard the colour schemes already use, so a button the editor styled is never overruled by the band it sits in.
+  The list is the Base Button and the six built-in variants; a theme's own named button styles become pickable
+  here with the shared style picker (#434), and the model already accepts their ids.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to

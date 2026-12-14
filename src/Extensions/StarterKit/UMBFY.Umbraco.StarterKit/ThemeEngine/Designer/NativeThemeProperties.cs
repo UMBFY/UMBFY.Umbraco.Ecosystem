@@ -476,6 +476,12 @@ public static class NativeThemeProperties
             "Base eyebrow rule",
             "A short decorative rule above or below the eyebrow.",
             SectionsTab, "base", 19, "Sections.Base.EyebrowLine", "section-style-eyebrow-line"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseButtons,
+            "Base buttons",
+            "The button style the band's own buttons use. A button that already carries a style of its own "
+                + "keeps it.",
+            SectionsTab, "base", 20, "Sections.Base.Buttons", "section-style-buttons"),
 
         NativeThemeProperty.Collection(
             SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,

@@ -263,6 +263,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         choices["section-style-eyebrow-line"], "style", "Style", 90,
                         "A short decorative rule above or below the eyebrow."),
                     Prop(
+                        SiteBuilderAliases.SectionStyleButtons, "Buttons", choices["section-style-buttons"],
+                        "style", "Style", 100,
+                        "The button style this band's own buttons use. A button that already carries a style of "
+                        + "its own keeps it."),
+                    Prop(
                         SiteBuilderAliases.SectionStyleHeadingColor, "Heading colour", color,
                         "ink", "Colours", 0,
                         "Empty inherits the Base Content Section, then the band's colour scheme."),

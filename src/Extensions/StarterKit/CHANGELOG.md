@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**A band can name the button style its own buttons use.** V1 issue #433. The chosen style is compiled again
+under the band for buttons that carry no named style of their own, using the same guard the colour schemes
+already use, so a button the editor styled is never overruled by the band it sits in. The dropdown offers the
+Base Button and the six built-in variants; the model already accepts a theme's own named button style ids, which
+become pickable with the shared style picker.
+
 **A section style now lays out what sits inside the band.** V1 issue #433. The style decided how the band looked
 but not how its contents were spaced or ordered: there was no way to set the rhythm between a heading, its text
 and its buttons, to move the eyebrow below the heading, or to give the eyebrow a decorative rule, all of which
