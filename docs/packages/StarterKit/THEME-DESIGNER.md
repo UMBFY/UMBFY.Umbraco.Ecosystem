@@ -394,6 +394,21 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   as the current value and the picker says so, so save and reload never lose it. The drop-down this replaced is
   retired, its key kept for the repoint, and the compiler still validates the id — a value it does not know is
   dropped at compile time, not silently rendered.
+- **A font field is a picker, and a font of the site's own is native (V1 issue #434).**
+  `NativeThemeValueKind.Font` stores the catalogue id (`Umbraco.Plain.String`) and is drawn by
+  `Umbfy.StarterKit.PropertyEditorUi.FontPicker`: a searchable list with a chip per category (no download,
+  sans, serif, display, mono, your own), every web font drawn in itself from a Google stylesheet that carries
+  only the glyphs of the sample. The options come from `GET umbfy/starter-kit/theme-designer/fonts`, so the
+  catalogue grows with the package without a schema change, and a stored id this version does not know is kept
+  and reported rather than dropped. The text boxes this replaced are repointed on upgrade; the stored ids are
+  untouched.
+  Choosing **Your own font** stores `custom` and uses the three fields beside it: the family name, the category
+  it falls back to, and `fontHeadingFiles` / `fontBodyFiles` — `NativeThemeValueKind.MediaFiles`, a core media
+  picker (up to 8). On save, `ThemeNotificationHandler` resolves the selection to the URLs the recipe stores,
+  reading the weight and italic from each file name (`brand-sans-bold.woff2` → 700, normal) and dropping a file
+  a browser cannot load, so a `.ttf` picked by mistake never becomes an `@font-face` rule that 404s. Because a
+  URL cannot name the Media item it came from, these two properties stay outside `Flatten` (like the native
+  collections); the projection reads them, and an empty selection clears the files.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to

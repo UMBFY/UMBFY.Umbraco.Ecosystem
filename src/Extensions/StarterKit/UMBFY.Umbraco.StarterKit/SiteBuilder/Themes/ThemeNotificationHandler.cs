@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Backoffice;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core.Events;
@@ -26,17 +28,20 @@ public sealed class ThemeNotificationHandler :
     private const string Category = "Theme";
 
     private readonly IContentService _content;
+    private readonly IUmbfyMediaResolver _media;
     private readonly IThemeAuthorizationService _authorization;
     private readonly IWebsiteSettingsProvisioner _settings;
     private readonly ILogger<ThemeNotificationHandler> _logger;
 
     public ThemeNotificationHandler(
         IContentService content,
+        IUmbfyMediaResolver media,
         IThemeAuthorizationService authorization,
         IWebsiteSettingsProvisioner settings,
         ILogger<ThemeNotificationHandler> logger)
     {
         _content = content;
+        _media = media;
         _authorization = authorization;
         _settings = settings;
         _logger = logger;
@@ -69,7 +74,7 @@ public sealed class ThemeNotificationHandler :
     /// <c>design</c> reads it without a culture, and a test holds the document type invariant — so the values
     /// are read without a culture too.
     /// </summary>
-    private static ThemeRecipe Project(IContent content)
+    private ThemeRecipe Project(IContent content)
     {
         Dictionary<string, string?> values = new(StringComparer.Ordinal);
         foreach (string alias in NativeThemeProperties.Aliases)
@@ -80,6 +85,15 @@ public sealed class ThemeNotificationHandler :
             }
         }
 
+        foreach (NativeThemeProperty files in NativeThemeProperties.All
+                     .Where(p => p.Kind == NativeThemeValueKind.MediaFiles))
+        {
+            if (values.TryGetValue(files.Alias, out string? picked))
+            {
+                values[files.Alias] = ResolveFontFiles(picked);
+            }
+        }
+
         ThemeRecipe? previous = ThemeRecipe.Parse(content.GetValue<string>(SiteBuilderAliases.ThemeDesign));
 
         // Before the native properties are installed there is nothing to project from; leave the snapshot as it
@@ -87,6 +101,49 @@ public sealed class ThemeNotificationHandler :
         return values.Count == 0 && previous is not null
             ? previous
             : ThemeRecipeProjection.Project(values, previous);
+    }
+
+    /// <summary>
+    /// V1 issue #434: turns a font-files media picker's selection into the shape the recipe stores. The picker
+    /// names Media items; the theme stores URLs, with the weight and style the file name gives. A file a
+    /// browser cannot load (.ttf, .otf) and a key with no media behind it are dropped, so a wrong upload never
+    /// produces an @font-face rule that 404s. An empty selection stays empty, which clears the files.
+    /// </summary>
+    private string? ResolveFontFiles(string? picked)
+    {
+        if (string.IsNullOrWhiteSpace(picked))
+        {
+            return picked;
+        }
+
+        List<RecipeFontFile> files = [];
+        try
+        {
+            foreach (JsonNode? entry in JsonNode.Parse(picked)?.AsArray() ?? [])
+            {
+                string? key = entry?["mediaKey"]?.GetValue<string>() ?? entry?["key"]?.GetValue<string>();
+                if (!Guid.TryParse(key, out Guid mediaKey) || _media.UrlForKey(mediaKey) is not { } url)
+                {
+                    continue;
+                }
+
+                if (FontFileNaming.Describe(url, out _) is { } described)
+                {
+                    files.Add(new RecipeFontFile { Url = described.Url, Weight = described.Weight, Style = described.Style });
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // A hand-edited value is not a selection: leave it to the projection, which keeps what is stored.
+            return picked;
+        }
+        catch (InvalidOperationException)
+        {
+            return picked;
+        }
+
+        return JsonSerializer.Serialize(files, ThemeRecipe.Json);
     }
 
     public void Handle(ContentPublishingNotification notification)

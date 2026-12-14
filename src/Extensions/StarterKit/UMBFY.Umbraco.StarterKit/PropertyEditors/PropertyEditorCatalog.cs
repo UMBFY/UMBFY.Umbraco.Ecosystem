@@ -87,6 +87,9 @@ public static class PropertyEditorCatalog
     /// </summary>
     public const string StyleIdPicker = "Umbfy.StarterKit.PropertyEditorUi.StyleIdPicker";
 
+    /// <summary>V1 issue #434: the theme's heading and body font fields.</summary>
+    public const string FontPicker = "Umbfy.StarterKit.PropertyEditorUi.FontPicker";
+
     public static IReadOnlyList<PropertyEditorDescriptor> All { get; } =
     [
         new(ThemeSelector, "Theme Selector", GroupTheme, "icon-palette", "themeSelector", "Select a permitted theme for this content item."),
@@ -122,6 +125,7 @@ public static class PropertyEditorCatalog
         new(VisualChoice, "Visual Choice", GroupLayout, "icon-thumbnails-small", "dropdown", "A short list of choices drawn as pictures."),
         new(ColumnsPicker, "Columns Picker", GroupLayout, "icon-columns", "integer", "Items per row drawn as pictures."),
         new(StyleIdPicker, "Style Id Picker", GroupTheme, "icon-palette", "styleId", "One of this theme's own styles, with a preview of each."),
+        new(FontPicker, "Font Picker", GroupTheme, "icon-font", "fontId", "Choose a font: system, Google Fonts or a font of your own, each drawn in itself."),
         new(DefaultOnToggle, "Default-On Toggle", GroupAdvanced, "icon-checkbox", "defaultOnToggle", "A switch that reads an empty value as on, for a field added to content that already behaved that way."),
     ];
 }

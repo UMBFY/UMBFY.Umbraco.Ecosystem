@@ -122,14 +122,14 @@ public static class ThemeRecipeProjection
                     Id = native.Text("fontHeadingId", priorHeadingFont.Id, freshFont.Id),
                     Name = native.Text("fontHeadingName", priorHeadingFont.Name),
                     Category = native.Text("fontHeadingCategory", priorHeadingFont.Category),
-                    Files = priorHeadingFont.Files,
+                    Files = FontFiles(native, "fontHeadingFiles", priorHeadingFont.Files),
                 },
                 Body = new RecipeFont
                 {
                     Id = native.Text("fontBodyId", priorBodyFont.Id, freshFont.Id),
                     Name = native.Text("fontBodyName", priorBodyFont.Name),
                     Category = native.Text("fontBodyCategory", priorBodyFont.Category),
-                    Files = priorBodyFont.Files,
+                    Files = FontFiles(native, "fontBodyFiles", priorBodyFont.Files),
                 },
                 Hosting = native.Text("fontHosting", priorFonts.Hosting, freshFonts.Hosting),
             },
@@ -792,6 +792,30 @@ public static class ThemeRecipeProjection
 
             raw = _adopted ? string.Empty : null;
             return false;
+        }
+    }
+
+    /// <summary>
+    /// The font files of a custom font (V1 issue #434). The native property holds a media picker's selection,
+    /// which names Media items rather than URLs, so the save handler resolves it to the same shape the recipe
+    /// stores before projecting. Absent or unmigrated keeps what is stored; empty is an explicit clear;
+    /// unreadable JSON keeps what is stored, so a hand-edited value never silently drops a font.
+    /// </summary>
+    private static List<RecipeFontFile>? FontFiles(NativeValues native, string alias, List<RecipeFontFile>? prior)
+    {
+        if (!native.TryRead(alias, out string? raw))
+        {
+            return raw is null ? prior : null;
+        }
+
+        try
+        {
+            List<RecipeFontFile>? parsed = JsonSerializer.Deserialize<List<RecipeFontFile>>(raw!, ThemeRecipe.Json);
+            return parsed is { Count: > 0 } ? parsed : null;
+        }
+        catch (JsonException)
+        {
+            return prior;
         }
     }
 
