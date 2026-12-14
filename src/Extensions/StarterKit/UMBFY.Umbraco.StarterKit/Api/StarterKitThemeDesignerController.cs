@@ -153,6 +153,16 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
     }
 
     /// <summary>
+    /// The font catalogue on its own: what the native Font Picker fields offer. Cheaper than
+    /// <see cref="Options"/>, which also reads every site's pages.
+    /// </summary>
+    [HttpGet("fonts")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(IReadOnlyList<ThemeDesignerFont>), StatusCodes.Status200OK)]
+    public IActionResult Fonts() =>
+        Ok(ThemeFontCatalog.All.Select(f => new ThemeDesignerFont(f.Id, f.Name, f.Source, f.Category, f.Stack)).ToArray());
+
+    /// <summary>
     /// Resolves a font file picked in the Media library: its URL plus the family name, weight and style its
     /// file name suggests. Only .woff2/.woff are accepted; anything else comes back as a message to show.
     /// </summary>

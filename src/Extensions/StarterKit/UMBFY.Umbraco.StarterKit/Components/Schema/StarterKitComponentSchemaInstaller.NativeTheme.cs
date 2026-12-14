@@ -69,6 +69,24 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // V1 issue #434: the heading and body font fields. Plain string storage, so the stored value is the
+        // font's id and nothing else; the Font Picker draws the catalogue and a font of the site's own.
+        IDataType fontPicker = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                ThemeChoiceSets.FontPickerKey,
+                ThemeChoiceSets.FontPickerName,
+                ThemeChoiceSets.StylePickerEditorAlias,
+                PropertyEditors.PropertyEditorCatalog.FontPicker,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType fontFiles = await EnsureFontFilesPickerAsync(created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
         Dictionary<string, IDataType> choices = new(StringComparer.Ordinal);
         foreach (ThemeChoiceSet set in ThemeChoiceSets.All)
         {
@@ -120,6 +138,22 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // The font fields shipped as plain text boxes, where an editor had to type "google:inter": re-point
+        // them at the picker. Both store text, so every theme keeps the font id it already has.
+        foreach (string alias in NativeThemeProperties.All
+                     .Where(p => p.Kind == NativeThemeValueKind.Font)
+                     .Select(p => p.Alias))
+        {
+            await RepointPropertyAsync(
+                    SiteBuilderAliases.ThemeDocumentTypeKey,
+                    alias,
+                    fontPicker,
+                    [dts.TextBox.Key],
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         Dictionary<string, string> tabNames = NativeThemeProperties.Tabs
             .ToDictionary(t => t.Alias, t => t.Name, StringComparer.Ordinal);
         Dictionary<string, int> tabOrder = NativeThemeProperties.Tabs
@@ -133,7 +167,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .Select(p => Prop(
                 p.Alias,
                 p.Label,
-                DataTypeFor(p, dts, color, choices, preset, sectionStyles, buttonStyles, buttonStylePicker),
+                DataTypeFor(p, dts, color, choices, preset, sectionStyles, buttonStyles, buttonStylePicker, fontPicker, fontFiles),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -431,6 +465,31 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private static string AdvancedTabName =>
         NativeThemeProperties.Tabs.First(t => t.Alias == NativeThemeProperties.AdvancedTab).Name;
 
+    /// <summary>
+    /// V1 issue #434: the Media-library files of a font of the site's own. A core media picker, so an editor
+    /// uploads the file once in Media and picks it here; the save handler resolves the selection to the URLs
+    /// the theme stores and refuses anything that is not a .woff2/.woff.
+    /// </summary>
+    private Task<IDataType> EnsureFontFilesPickerAsync(
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken) =>
+        _siteDataTypes.EnsureConfiguredEditorAsync(
+            ThemeChoiceSets.FontFilesKey,
+            ThemeChoiceSets.FontFilesName,
+            Constants.PropertyEditors.Aliases.MediaPicker3,
+            StarterKitDataTypeCatalog.MediaPickerUiAlias,
+            SchemaFolderCatalog.DtThemeAppearanceKey,
+            ValueStorageType.Ntext,
+            new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["multiple"] = true,
+                ["validationLimit"] = new Dictionary<string, object>(StringComparer.Ordinal) { ["min"] = 0, ["max"] = 8 },
+            },
+            created,
+            skipped,
+            cancellationToken);
+
     private static bool IsLongText(NativeThemeProperty property) =>
         property.Kind == NativeThemeValueKind.Text && property.RecipePath is "CustomCss" or "CustomJs";
 
@@ -442,10 +501,14 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType preset,
         IDataType sectionStyles,
         IDataType buttonStyles,
-        IDataType buttonStylePicker) =>
+        IDataType buttonStylePicker,
+        IDataType fontPicker,
+        IDataType fontFiles) =>
         property.Kind switch
         {
             NativeThemeValueKind.StyleId => buttonStylePicker,
+            NativeThemeValueKind.Font => fontPicker,
+            NativeThemeValueKind.MediaFiles => fontFiles,
             NativeThemeValueKind.Preset => preset,
             NativeThemeValueKind.Collection => property.Alias == SiteBuilderAliases.ThemeButtonStyles
                 ? buttonStyles

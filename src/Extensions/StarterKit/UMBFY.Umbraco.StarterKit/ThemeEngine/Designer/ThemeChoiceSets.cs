@@ -219,6 +219,20 @@ public static class ThemeChoiceSets
     public const string StylePickerEditorAlias = "Umbraco.Plain.String";
 
     /// <summary>
+    /// V1 issue #434: the data type behind the heading and body font fields. The catalogue grows with the
+    /// package and a site can add a font of its own, so the options cannot be a fixed value list: the field
+    /// stores the font's id as plain text and the Font Picker fills its options from the scoped API.
+    /// </summary>
+    public static Guid FontPickerKey { get; } = Key("94");
+
+    public const string FontPickerName = "UMBFY - Theme Font";
+
+    /// <summary>V1 issue #434: the Media-library files of a font of the site's own (.woff2/.woff).</summary>
+    public static Guid FontFilesKey { get; } = Key("95");
+
+    public const string FontFilesName = "UMBFY - Theme Font Files";
+
+    /// <summary>
     /// The drop-down this picker replaced (schema v43-v45, never released). Kept so an install provisioned with
     /// it can be repointed; nothing is deleted on upgrade (ADR-0011).
     /// </summary>

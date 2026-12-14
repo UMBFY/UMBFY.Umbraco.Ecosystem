@@ -265,7 +265,11 @@ public sealed class RecipeFont
                 Id = "custom",
                 Name = custom.Name,
                 Category = custom.Category,
-                Files = Files?.Select(f => f.Normalize()).OfType<RecipeFontFile>().Take(8).ToList(),
+                // An empty list and no list mean the same thing; keeping null makes "has files" one check
+                // (V1 issue #434: every file can be dropped, e.g. a .ttf picked in the Media library).
+                Files = Files?.Select(f => f.Normalize()).OfType<RecipeFontFile>().Take(8).ToList() is { Count: > 0 } kept
+                    ? kept
+                    : null,
             };
         }
 
