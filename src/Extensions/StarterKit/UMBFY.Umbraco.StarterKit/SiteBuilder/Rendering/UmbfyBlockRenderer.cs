@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using Umbraco.Cms.Core.Models.Blocks;
@@ -195,6 +196,9 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
 
     private async Task<string> RenderViewAsync(IHtmlHelper html, UmbfyBlockView view, string alias, Guid key)
     {
+        // #438: note a registered layout as it renders, so the head links its stylesheet on this page only.
+        RenderedCustomLayouts.Record(html.ViewContext.HttpContext, view.VariantId);
+
         foreach (string path in CandidateViews(view))
         {
             if (!Exists(path))

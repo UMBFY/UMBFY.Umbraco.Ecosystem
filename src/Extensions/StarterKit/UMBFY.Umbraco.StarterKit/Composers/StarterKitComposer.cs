@@ -82,6 +82,10 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<ISiteConfigurationResolver, SiteConfigurationResolver>();
         builder.Services.AddSingleton<ITextSectionContentMapper, TextSectionContentMapper>();
         builder.Services.AddSingleton<IComponentAssetDependencyResolver, ComponentAssetDependencyResolver>();
+
+        // #438: stylesheets registered layouts bring with them; filled at start-up, read when a page renders one.
+        builder.Services.AddSingleton<CustomLayoutStylesheets>();
+        builder.Services.AddSingleton<ICustomLayoutStylesheets>(sp => sp.GetRequiredService<CustomLayoutStylesheets>());
         builder.Services.AddSingleton<ComponentRenderingDiagnostics>();
         builder.Services.AddSingleton<IFoundationComponentRenderer, FoundationComponentRenderer>();
         builder.Services.AddSingleton<ITextSectionMarkupRenderer>(sp =>

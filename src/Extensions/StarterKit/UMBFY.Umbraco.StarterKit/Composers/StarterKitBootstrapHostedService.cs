@@ -17,6 +17,7 @@ public sealed class StarterKitBootstrapHostedService : IHostedService
     private readonly IComponentRegistry _componentRegistry;
     private readonly IEnumerable<IThemeProvider> _themeProviders;
     private readonly IEnumerable<ICustomComponentVariantProvider> _variantProviders;
+    private readonly CustomLayoutStylesheets _layoutStylesheets;
     private readonly ILogger<StarterKitBootstrapHostedService> _logger;
     private readonly IOptions<StarterKitOptions> _options;
 
@@ -25,6 +26,7 @@ public sealed class StarterKitBootstrapHostedService : IHostedService
         IComponentRegistry componentRegistry,
         IEnumerable<IThemeProvider> themeProviders,
         IEnumerable<ICustomComponentVariantProvider> variantProviders,
+        CustomLayoutStylesheets layoutStylesheets,
         ILogger<StarterKitBootstrapHostedService> logger,
         IOptions<StarterKitOptions> options)
     {
@@ -32,6 +34,7 @@ public sealed class StarterKitBootstrapHostedService : IHostedService
         _componentRegistry = componentRegistry;
         _themeProviders = themeProviders;
         _variantProviders = variantProviders;
+        _layoutStylesheets = layoutStylesheets;
         _logger = logger;
         _options = options;
     }
@@ -86,6 +89,9 @@ public sealed class StarterKitBootstrapHostedService : IHostedService
             registered,
             id => packaged.TryGetValue(id, out IReadOnlyList<string>? ids) ? ids : null,
             _logger);
+
+        // Only the layouts that were accepted may contribute a stylesheet to a page.
+        _layoutStylesheets.Publish(accepted.SelectMany(p => p.Value));
 
         return accepted.Count == 0 ? _componentRegistry : new VariantExtendingRegistry(_componentRegistry, accepted);
     }

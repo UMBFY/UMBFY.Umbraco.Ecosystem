@@ -1,0 +1,21 @@
+/*
+    Sample of a stylesheet registered with a custom layout (#438). Both sample layouts name this one file, so the
+    page links it once. Everything here is built from the theme's own custom properties: a registered layout
+    inherits the site's palette and spacing instead of restating them.
+*/
+.sample-split-hero {
+    border-block-end: 4px solid var(--umbfy-color-accent, #2f5d50);
+    padding-block-end: var(--umbfy-space-6, 1.5rem);
+}
+
+.sample-wide-cards {
+    --sample-card-gap: var(--umbfy-space-6, 1.5rem);
+
+    background: var(--umbfy-color-surface-secondary, #f4f4f2);
+    border-radius: var(--umbfy-card-radius, var(--umbfy-radius-large, 1rem));
+    padding: var(--sample-card-gap);
+}
+
+.sample-wide-cards .umbfy-card-grid__items {
+    gap: var(--sample-card-gap);
+}

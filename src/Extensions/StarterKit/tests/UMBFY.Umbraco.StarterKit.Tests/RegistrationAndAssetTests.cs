@@ -26,6 +26,7 @@ public sealed class RegistrationAndAssetTests
         services.AddSingleton<IComponentRegistry, ComponentRegistry>();
         services.AddSingleton<IThemeProvider, NeutralTestTheme>();
         services.AddLogging();
+        services.AddSingleton<CustomLayoutStylesheets>();
         services.AddHostedService<StarterKitBootstrapHostedService>();
 
         await using ServiceProvider provider = services.BuildServiceProvider();
@@ -55,6 +56,7 @@ public sealed class RegistrationAndAssetTests
         services.AddSingleton<IComponentRegistry, ComponentRegistry>();
         services.AddSingleton<IThemeProvider, NeutralTestTheme>();
         services.AddLogging();
+        services.AddSingleton<CustomLayoutStylesheets>();
         services.AddUmbfyComponentVariants(
         [
             new CustomComponentVariant("umbfy.component.hero", "acme.split-hero", "Split hero", "Beside a photo."),

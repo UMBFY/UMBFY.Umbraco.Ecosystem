@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.DependencyInjection;
+using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
@@ -182,6 +183,19 @@ public static class UmbfyHtmlHelperExtensions
         sb.Append("<link rel=\"icon\" href=\"").Append(E(faviconHref)).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(ComponentsStylesheet).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(IconsStylesheet).Append("\" />\n");
+
+        // #438: stylesheets of the registered layouts this page rendered — the view body runs before the layout, so
+        // the set is complete here. One link per file, ordered by layout id, and last of the stylesheets, so a
+        // layout can override the theme and the packaged component chrome alike.
+        ICustomLayoutStylesheets layoutSheets = html.ViewContext.HttpContext.RequestServices
+            .GetRequiredService<ICustomLayoutStylesheets>();
+        if (!layoutSheets.IsEmpty)
+        {
+            foreach (string sheet in layoutSheets.Hrefs(RenderedCustomLayouts.Used(html.ViewContext.HttpContext)))
+            {
+                sb.Append("<link rel=\"stylesheet\" href=\"").Append(E(sheet)).Append("\" />\n");
+            }
+        }
         // SK-08.4.6: only pages with an animated block load the motion runtime (the body renders first).
         if (Design.UmbfyMotion.IsRequired(html.ViewContext.HttpContext))
         {
