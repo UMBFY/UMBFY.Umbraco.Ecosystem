@@ -81,9 +81,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// 0.104 (#435): blocks that can carry a closing block. A section with a body worth closing (items, plans,
     /// questions, a story) gets the Outro composition; the Hero opens a page and never closes one, and the
     /// single-purpose embeds (Map, Embed, HTML, Site Map, Code, Countdown, Video) keep their own minimal Content tab.
-    /// Hero and Text Section render through their own markup renderers and join under #436, not here, so that no
-    /// field is shown in the backoffice that the front end would ignore. Their heading is the block's content
-    /// rather than an intro above a body, so the intro switch would have nothing meaningful to hide there either.
+    /// Text Section renders through its own markup renderer and joined under #436. The Hero stays out: its heading
+    /// is the block's content rather than an intro above a body, so hiding it would blank the block, and a hero that
+    /// opens a page has nothing to close.
     /// </summary>
     /// <summary>
     /// 0.104 (#435): item types that carry a link and whose rendered link honours an accessible label. The team's
@@ -102,6 +102,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     internal static readonly Guid[] IntroOutroCompositionTargets =
     [
+        ComponentSchemaAliases.TextSectionContentKey,
         ComponentSchemaAliases.FeatureGridContentKey,
         ComponentSchemaAliases.CardGridContentKey,
         ComponentSchemaAliases.ContentMediaContentKey,

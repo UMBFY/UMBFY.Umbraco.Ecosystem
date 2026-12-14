@@ -72,7 +72,9 @@ public sealed class TextSectionBlockMapper : IUmbfyBlockMapper
             HeadingLevel: headingLevel,
             HeadingStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.HeadingStyle, heading.Element, UmbfyTextStyle.HeadingElements),
             LeadStyle: BlockMappingServices.TextStyle(context.Settings, SiteBuilderAliases.TextStyle, "p", UmbfyTextStyle.TextElements),
-            Heading: heading);
+            Heading: heading,
+            ShowIntro: BlockMappingServices.ShowIntro(c),
+            Outro: _services.Outro(c));
 
         return new UmbfyBlockView(component, "TextSection", variant.Id, model, () => _markup.Render(model));
     }

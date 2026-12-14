@@ -102,14 +102,15 @@ public sealed class IntroOutroCompositionTests
         Assert.Contains(ComponentSchemaAliases.FaqContentKey, targets);
         Assert.Contains(ComponentSchemaAliases.PricingContentKey, targets);
 
-        // A hero opens a page; a banner, a map or an embed is the closing block. None of them gets one.
+        // A hero opens a page and its heading is the block's own content, so hiding it would blank the block; a
+        // banner, a map or an embed is itself the closing block. None of them gets one.
         Assert.DoesNotContain(ComponentSchemaAliases.HeroContentKey, targets);
         Assert.DoesNotContain(ComponentSchemaAliases.CtaBannerContentKey, targets);
         Assert.DoesNotContain(ComponentSchemaAliases.MapContentKey, targets);
         Assert.DoesNotContain(ComponentSchemaAliases.CodeContentKey, targets);
 
-        // Text Section and Hero render through their own markup renderers; they join under #436.
-        Assert.DoesNotContain(ComponentSchemaAliases.TextSectionContentKey, targets);
+        // #436: Text Section renders through its own markup renderer and now honours both the switch and the outro.
+        Assert.Contains(ComponentSchemaAliases.TextSectionContentKey, targets);
     }
 
     // ---------------------------------------------------------------- shared advanced settings
@@ -150,7 +151,7 @@ public sealed class IntroOutroCompositionTests
 
     [Fact]
     public void TheSchemaStamp_MovedWithTheCompositions() =>
-        Assert.Equal("starter-kit-site-builder-v49", UMBFY.Umbraco.StarterKit.SiteBuilder.SiteBuilderAliases.SchemaVersion);
+        Assert.Equal("starter-kit-site-builder-v50", UMBFY.Umbraco.StarterKit.SiteBuilder.SiteBuilderAliases.SchemaVersion);
 
     // ---------------------------------------------------------------- the intro switch
 
