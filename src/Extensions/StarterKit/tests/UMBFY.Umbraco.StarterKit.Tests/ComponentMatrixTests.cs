@@ -120,6 +120,26 @@ public sealed class ComponentMatrixTests
         Assert.Empty(missing);
     }
 
+    [Fact]
+    public void EveryRegisteredComponent_HasAPreviewInTheComponentLibrary()
+    {
+        // #436: the Component Playground previews a component in each of its styles, and the render coverage
+        // tests run off the same list. A registered component missing from it is a component nobody looks at.
+        HashSet<string> previewed = new(
+            new UMBFY.Umbraco.StarterKit.Components.Demo.ComponentLibraryDocument(
+                    null!, null!, null!, null!, null!, null!, null!)
+                .ExpectedVariants()
+                .Select(v => v.ComponentId),
+            StringComparer.Ordinal);
+
+        string[] missing =
+        [
+            .. Registry().GetAll().Select(c => c.Id).Where(id => !previewed.Contains(id)).Order(StringComparer.Ordinal),
+        ];
+
+        Assert.Empty(missing);
+    }
+
     /// <summary>Element alias -> content type key, read from the alias catalogue (`X` and `XKey` pairs).</summary>
     private static Dictionary<string, Guid> ContentKeys()
     {
