@@ -234,7 +234,24 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
             yield break;
         }
 
-        string variant = ToPascal(SafeSegment(view.VariantId));
+        // #438: a namespaced layout (vendor.name) lives in its vendor's own folder, so a developer's partial can
+        // never be the file the package deploys and overwrites. Both segments are sanitised the same way.
+        string id = view.VariantId ?? string.Empty;
+        int dot = id.IndexOf('.', StringComparison.Ordinal);
+        if (dot > 0)
+        {
+            string vendor = SafeSegment(id[..dot]);
+            string layout = ToPascal(SafeSegment(id[(dot + 1)..]));
+            if (vendor.Length > 0 && layout.Length > 0)
+            {
+                yield return ViewRoot + folder + "/" + vendor + "/" + layout + ".cshtml";
+            }
+
+            yield return ViewRoot + folder + "/Default.cshtml";
+            yield break;
+        }
+
+        string variant = ToPascal(SafeSegment(id));
         if (variant.Length > 0 && !string.Equals(variant, "Default", StringComparison.Ordinal))
         {
             yield return ViewRoot + folder + "/" + variant + ".cshtml";

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Composers;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
@@ -24,6 +25,7 @@ public sealed class RegistrationAndAssetTests
         services.AddSingleton<IThemeRegistry, ThemeRegistry>();
         services.AddSingleton<IComponentRegistry, ComponentRegistry>();
         services.AddSingleton<IThemeProvider, NeutralTestTheme>();
+        services.AddLogging();
         services.AddHostedService<StarterKitBootstrapHostedService>();
 
         await using ServiceProvider provider = services.BuildServiceProvider();
@@ -38,6 +40,48 @@ public sealed class RegistrationAndAssetTests
 
         Assert.True(themes.TryGet(StarterKitConstants.DefaultThemeId, out _));
         Assert.True(components.TryGet(StarterKitConstants.TextSectionComponentId, out _));
+    }
+
+    [Fact]
+    public async Task Bootstrap_GivesEachComponent_TheLayoutsADeveloperRegistered()
+    {
+        // #438: a registered layout has to be on the component before the schema installer writes the style
+        // pickers, which is what this start-up step does.
+        ServiceCollection services = new();
+        services.AddSingleton(Options.Create(new StarterKitOptions()));
+        services.AddSingleton<DesignTokenValidator>();
+        services.AddSingleton<ThemeConfigurationValidator>();
+        services.AddSingleton<IThemeRegistry, ThemeRegistry>();
+        services.AddSingleton<IComponentRegistry, ComponentRegistry>();
+        services.AddSingleton<IThemeProvider, NeutralTestTheme>();
+        services.AddLogging();
+        services.AddUmbfyComponentVariants(
+        [
+            new CustomComponentVariant("umbfy.component.hero", "acme.split-hero", "Split hero", "Beside a photo."),
+            new CustomComponentVariant("umbfy.component.hero", "umbfy.taken", "Reserved"),
+            new CustomComponentVariant("umbfy.component.nothing", "acme.ghost", "Ghost"),
+        ]);
+        services.AddHostedService<StarterKitBootstrapHostedService>();
+
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        IHostedService bootstrap = provider.GetServices<IHostedService>().OfType<StarterKitBootstrapHostedService>().Single();
+        await bootstrap.StartAsync(CancellationToken.None);
+
+        IComponentRegistry components = provider.GetRequiredService<IComponentRegistry>();
+        IComponentDescriptor hero = components.GetRequired("umbfy.component.hero");
+
+        Assert.Contains("acme.split-hero", hero.SupportedVariants.Select(v => v.Id));
+        Assert.DoesNotContain("umbfy.taken", hero.SupportedVariants.Select(v => v.Id));
+        Assert.Equal("Split hero", hero.SupportedVariants.Single(v => v.Id == "acme.split-hero").Name);
+
+        // A refused or unmatched registration costs that layout only: every other component is untouched.
+        ComponentRegistry packaged = new();
+        FoundationComponentRegistration.RegisterAll(packaged);
+        MarketingComponentRegistration.RegisterAll(packaged);
+        Assert.Equal(packaged.GetAll().Count, components.GetAll().Count);
+        Assert.Equal(
+            packaged.GetRequired("umbfy.component.card-grid").SupportedVariants.Count,
+            components.GetRequired("umbfy.component.card-grid").SupportedVariants.Count);
     }
 
     [Fact]

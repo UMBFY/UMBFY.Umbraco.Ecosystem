@@ -1,4 +1,7 @@
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using UMBFY.Umbraco.StarterKit.Components;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
@@ -60,9 +63,36 @@ public sealed class StarterKitSchemaStartupHandler :
     /// steps run once on upgrade. 0.70: before, only the constants counted, and sites already on 0.67+ never ran the
     /// 0.68 / 0.69 schema changes. Every step is idempotent, so re-running on a release that changed nothing is safe.
     /// </summary>
-    public static string CurrentStamp(StarterKitOptions options) =>
+    public static string CurrentStamp(StarterKitOptions options, IEnumerable<CustomComponentVariant>? customLayouts = null) =>
         ComponentSchemaAliases.SchemaInstallerVersion + "|" + SiteBuilderAliases.SchemaVersion + "|" + PackageVersion +
+        CustomLayoutStamp(customLayouts) +
         (options.InstallDemoDocumentTypes ? "|demo" : string.Empty);
+
+    /// <summary>
+    /// 0.104 (#438): the layouts a developer registered are part of the stamp, so adding or removing one re-runs
+    /// the schema steps and the style pickers offer it. The registrations are read, not the registry, so this
+    /// does not depend on how far start-up has got.
+    /// </summary>
+    internal static string CustomLayoutStamp(IEnumerable<CustomComponentVariant>? customLayouts)
+    {
+        if (customLayouts is null)
+        {
+            return string.Empty;
+        }
+
+        string[] ids = [.. customLayouts
+            .Select(v => v.ComponentId + ":" + v.Id)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)];
+
+        if (ids.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', ids)));
+        return "|layouts-" + Convert.ToHexString(hash)[..8].ToLowerInvariant();
+    }
 
     private static readonly string PackageVersion =
         typeof(StarterKitSchemaStartupHandler).Assembly
