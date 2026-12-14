@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v43";
+    public const string SchemaVersion = "starter-kit-site-builder-v44";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -376,6 +376,33 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="ButtonStyleTextColor" />
     public const string ButtonStyleBorderWidth = "buttonBorderWidth";
+
+    /// <summary>
+    /// V1 issue #433: a button style's own typography and icon metrics. Empty inherits the Base Button, then
+    /// the theme's own button settings.
+    /// </summary>
+    public const string ButtonStyleFont = "buttonFont";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonStyleLetterSpacing = "buttonLetterSpacing";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonStyleIconSize = "buttonIconSize";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonStyleIconGap = "buttonIconGap";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonBaseFont = "buttonBaseFont";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonBaseLetterSpacing = "buttonBaseLetterSpacing";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonBaseIconSize = "buttonBaseIconSize";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonBaseIconGap = "buttonBaseIconGap";
 
     /// <inheritdoc cref="ButtonStyleTextColor" />
     public const string ButtonBaseTextColor = "buttonBaseTextColor";

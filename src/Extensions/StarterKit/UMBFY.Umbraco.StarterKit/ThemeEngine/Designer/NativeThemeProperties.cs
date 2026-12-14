@@ -324,6 +324,26 @@ public static class NativeThemeProperties
             "Base button border width",
             "Border drawn around the base button. Empty follows the theme.",
             ButtonsTab, "base", 6, "Buttons.Base.BorderWidth", "border-width"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseFont,
+            "Base button label font",
+            "Which of the theme's two fonts button labels use. Empty keeps the page's font.",
+            ButtonsTab, "base", 13, "Buttons.Base.Font", "button-style-font"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseLetterSpacing,
+            "Base button letter spacing",
+            "Tracking of the base button's label. Empty follows the theme.",
+            ButtonsTab, "base", 14, "Buttons.Base.LetterSpacing", "button-style-tracking"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseIconSize,
+            "Base button icon size",
+            "Size of an icon next to the label. Empty keeps the shipped size.",
+            ButtonsTab, "base", 15, "Buttons.Base.IconSize", "button-style-icon-size"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseIconGap,
+            "Base button icon spacing",
+            "Space between the icon and the label. Empty follows the theme.",
+            ButtonsTab, "base", 16, "Buttons.Base.IconGap", "button-style-icon-gap"),
         NativeThemeProperty.Color(
             SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor,
             "Base button fill",
