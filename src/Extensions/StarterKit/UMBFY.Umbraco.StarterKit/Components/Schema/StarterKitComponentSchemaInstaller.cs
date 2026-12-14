@@ -29,6 +29,16 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
 {
     private static readonly SemaphoreSlim InstallGate = new(1, 1);
 
+    /// <summary>
+    /// Added to the diagnostics when a run stopped because the database was busy, not because an item is wrong.
+    /// Provisioning is idempotent and resumable, so the run is picked up again where it stopped.
+    /// </summary>
+    public const string TransientLockDiagnostic = "transient-database-lock";
+
+    /// <summary>How long to wait before each resumed attempt after a busy database.</summary>
+    private static readonly TimeSpan[] TransientLockBackoff =
+        [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10)];
+
     private readonly IContentTypeService _contentTypes;
     private readonly IShortStringHelper _shortStringHelper;
     private readonly IStarterKitSchemaFolderInstaller _folders;
@@ -76,7 +86,28 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         await InstallGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await EnsureInstalledCoreAsync(cancellationToken).ConfigureAwait(false);
+            ComponentSchemaInstallationResult result = await EnsureInstalledCoreAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            // A fresh database (SQLite above all) can report "database is locked" part way through the several
+            // hundred saves a first install makes. The run is additive and resumable, so pick it up again rather
+            // than leave a half-provisioned site until the next restart.
+            for (int attempt = 0;
+                 !result.Success
+                     && attempt < TransientLockBackoff.Length
+                     && result.Diagnostics.Contains(TransientLockDiagnostic)
+                     && !cancellationToken.IsCancellationRequested;
+                 attempt++)
+            {
+                _logger.LogInformation(
+                    "UMBFY Starter Kit schema: the database was busy after {Created} item(s); resuming in {Delay}",
+                    result.Created.Count,
+                    TransientLockBackoff[attempt]);
+                await Task.Delay(TransientLockBackoff[attempt], cancellationToken).ConfigureAwait(false);
+                result = await EnsureInstalledCoreAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return result;
         }
         finally
         {
@@ -372,6 +403,11 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 "; message=" + Truncate(ex.Message, 240) +
                 "; created=" + created.Count +
                 "; skipped=" + skipped.Count);
+            if (IsTransientDatabaseLock(ex))
+            {
+                diagnostics.Add(TransientLockDiagnostic);
+            }
+
             return new ComponentSchemaInstallationResult(
                 false,
                 ComponentSchemaAliases.SchemaInstallerVersion,
@@ -379,6 +415,29 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                 skipped,
                 diagnostics);
         }
+    }
+
+    /// <summary>
+    /// True when the failure is the database saying it is busy rather than anything wrong with the schema:
+    /// SQLite's locked database, SQL Server's deadlock or lock timeout. Matched on the message so the package
+    /// keeps no reference to a database provider.
+    /// </summary>
+    public static bool IsTransientDatabaseLock(Exception? exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            string message = current.Message;
+            if (message.Contains("database is locked", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("database table is locked", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("deadlock", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("Timeout expired", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("Lock request time out", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private async Task EnsureButtonElementAsync(

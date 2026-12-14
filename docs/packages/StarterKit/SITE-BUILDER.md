@@ -170,6 +170,11 @@ Add the element type to the package Block Grid (blocks a site adds are preserved
 - runs only on the **scheduling publisher / single** server (never on load-balanced subscribers);
 - runs only when the stored stamp (`UMBFY.StarterKit.SchemaStamp` in `umbracoKeyValue`) differs from
   the package's schema version, so restarts do no schema work;
+- resumes itself when the database reports that it is busy: a first install makes several hundred saves, and
+  SQLite in particular can answer `database is locked` part way through. Provisioning is additive and
+  idempotent, so the run is picked up again where it stopped (three further attempts, 2 s / 5 s / 10 s apart)
+  instead of leaving a half-provisioned site. A busy database is marked `transient-database-lock` in the
+  run's diagnostics; anything else fails the run as before;
 - never blocks startup (failures are logged and retried on the next start).
 
 This replaces the previous background polling service, which could race the first-boot cache rebuild
