@@ -6,6 +6,7 @@ using UMBFY.Umbraco.StarterKit.Components.Tracking;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Rendering;
 using Xunit;
 
@@ -109,6 +110,42 @@ public sealed class IntroOutroCompositionTests
 
         // Text Section and Hero render through their own markup renderers; they join under #436.
         Assert.DoesNotContain(ComponentSchemaAliases.TextSectionContentKey, targets);
+    }
+
+    // ---------------------------------------------------------------- shared advanced settings
+
+    [Fact]
+    public void EveryComponentBlock_SharesTheSameAdvancedSettings()
+    {
+        string[] aliases = [.. StarterKitComponentSchemaInstaller.SharedBlockSettings.Select(s => s.Alias)];
+
+        Assert.Equal(["alignment", "anchorId", "hideBlock", "cssClass"], aliases);
+        Assert.Equal(aliases.Length, aliases.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void TheEditorsOwnClassNames_AreAShared_AdvancedSetting()
+    {
+        StarterKitComponentSchemaInstaller.SharedBlockSetting cssClass = Assert.Single(
+            StarterKitComponentSchemaInstaller.SharedBlockSettings,
+            s => s.Alias == SiteBuilderAliases.CssClass);
+
+        Assert.Equal("advanced", cssClass.Group);
+        Assert.Equal("Advanced", cssClass.GroupName);
+
+        // Sits after Anchor Id and Hide This Block, so the Advanced tab reads in the same order on every block.
+        Assert.True(StarterKitComponentSchemaInstaller.SharedBlockSettings
+            .Where(s => s.Group == "advanced" && s.Alias != SiteBuilderAliases.CssClass)
+            .All(s => s.Sort < cssClass.Sort));
+    }
+
+    [Fact]
+    public void TheClassNamesAnEditorTypes_StayWithinWhatTheRendererAccepts()
+    {
+        // The field is new; the sanitiser is not. Three at most, lower-cased, never one of the package's own.
+        Assert.Equal(
+            ["team-intro", "wide-gap", "no-rule"],
+            BlockAppearanceMapper.SafeCssClasses("Team-Intro wide-gap umbfy-section no-rule dropped-fourth"));
     }
 
     [Fact]
