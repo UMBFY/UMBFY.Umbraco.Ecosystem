@@ -102,15 +102,35 @@ public sealed class IntroOutroCompositionTests
         Assert.Contains(ComponentSchemaAliases.FaqContentKey, targets);
         Assert.Contains(ComponentSchemaAliases.PricingContentKey, targets);
 
+        // #436: every section that carries the shared Block Heading — its own markup renderer or the marketing
+        // one — now honours the switch and the outro, so a map, an embed, a countdown and a code block close the
+        // same way a card grid does.
+        Assert.Contains(ComponentSchemaAliases.TextSectionContentKey, targets);
+        Assert.Contains(ComponentSchemaAliases.MapContentKey, targets);
+        Assert.Contains(ComponentSchemaAliases.CodeContentKey, targets);
+        Assert.Contains(ComponentSchemaAliases.ScheduleContentKey, targets);
+        Assert.Contains(ComponentSchemaAliases.InstagramFeedContentKey, targets);
+
         // A hero opens a page and its heading is the block's own content, so hiding it would blank the block; a
-        // banner, a map or an embed is itself the closing block. None of them gets one.
+        // banner is itself the closing block. They are the only two exceptions, and a block with no section
+        // header of its own never appears here.
         Assert.DoesNotContain(ComponentSchemaAliases.HeroContentKey, targets);
         Assert.DoesNotContain(ComponentSchemaAliases.CtaBannerContentKey, targets);
-        Assert.DoesNotContain(ComponentSchemaAliases.MapContentKey, targets);
-        Assert.DoesNotContain(ComponentSchemaAliases.CodeContentKey, targets);
+    }
 
-        // #436: Text Section renders through its own markup renderer and now honours both the switch and the outro.
-        Assert.Contains(ComponentSchemaAliases.TextSectionContentKey, targets);
+    [Fact]
+    public void TheTargets_FollowTheHeadingTargets_SoANewSectionNeedsNoSecondList()
+    {
+        Guid[] expected =
+        [
+            .. StarterKitComponentSchemaInstaller.HeadingCompositionTargets.Where(key =>
+                key != ComponentSchemaAliases.HeroContentKey && key != ComponentSchemaAliases.CtaBannerContentKey),
+        ];
+
+        Assert.Equal(expected, StarterKitComponentSchemaInstaller.IntroOutroCompositionTargets);
+        Assert.Equal(
+            StarterKitComponentSchemaInstaller.HeadingCompositionTargets.Length - 2,
+            StarterKitComponentSchemaInstaller.IntroOutroCompositionTargets.Length);
     }
 
     // ---------------------------------------------------------------- shared advanced settings
@@ -151,7 +171,7 @@ public sealed class IntroOutroCompositionTests
 
     [Fact]
     public void TheSchemaStamp_MovedWithTheCompositions() =>
-        Assert.Equal("starter-kit-site-builder-v50", UMBFY.Umbraco.StarterKit.SiteBuilder.SiteBuilderAliases.SchemaVersion);
+        Assert.Equal("starter-kit-site-builder-v51", UMBFY.Umbraco.StarterKit.SiteBuilder.SiteBuilderAliases.SchemaVersion);
 
     // ---------------------------------------------------------------- the intro switch
 

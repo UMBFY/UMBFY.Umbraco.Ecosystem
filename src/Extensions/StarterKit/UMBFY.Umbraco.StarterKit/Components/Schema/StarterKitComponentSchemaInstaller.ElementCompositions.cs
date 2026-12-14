@@ -35,7 +35,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "outroButtons",
     };
 
-    private static readonly Guid[] HeadingCompositionTargets =
+    internal static readonly Guid[] HeadingCompositionTargets =
     [
         ComponentSchemaAliases.HeroContentKey,
         ComponentSchemaAliases.TextSectionContentKey,
@@ -100,24 +100,17 @@ public sealed partial class StarterKitComponentSchemaInstaller
         ComponentSchemaAliases.CaseStudyItemKey,
     ];
 
+    /// <summary>
+    /// 0.104 (#435, #436): every section whose heading is a header introducing the block, so an editor can switch
+    /// that header off and close the section with a block of its own. Derived from the heading targets, so a new
+    /// section with a section header gets both without a second list to keep in step. The Hero and the CTA Banner
+    /// are the two exceptions: their heading is the block's own content, hiding it would blank the block, and
+    /// neither has anything left to close.
+    /// </summary>
     internal static readonly Guid[] IntroOutroCompositionTargets =
     [
-        ComponentSchemaAliases.TextSectionContentKey,
-        ComponentSchemaAliases.FeatureGridContentKey,
-        ComponentSchemaAliases.CardGridContentKey,
-        ComponentSchemaAliases.ContentMediaContentKey,
-        ComponentSchemaAliases.FaqContentKey,
-        ComponentSchemaAliases.TestimonialsContentKey,
-        ComponentSchemaAliases.StatisticsContentKey,
-        ComponentSchemaAliases.LogoCloudContentKey,
-        ComponentSchemaAliases.PricingContentKey,
-        ComponentSchemaAliases.ImageGalleryContentKey,
-        ComponentSchemaAliases.IconListContentKey,
-        ComponentSchemaAliases.RelatedContentKey,
-        ComponentSchemaAliases.TabsContentKey,
-        ComponentSchemaAliases.TeamContentKey,
-        ComponentSchemaAliases.ProcessContentKey,
-        ComponentSchemaAliases.CaseStudyContentKey,
+        .. HeadingCompositionTargets.Where(key =>
+            key != ComponentSchemaAliases.HeroContentKey && key != ComponentSchemaAliases.CtaBannerContentKey),
     ];
 
     private static readonly Guid[] ChromeCompositionTargets =
