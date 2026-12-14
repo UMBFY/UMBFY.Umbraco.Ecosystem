@@ -669,6 +669,13 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         {
             sb.Append(" aria-hidden=\"true\"");
         }
+        else if (string.Equals(variant, "inline-row", StringComparison.OrdinalIgnoreCase))
+        {
+            // The inline row scrolls sideways on a phone, so it needs a tab stop of its own: a region that scrolls
+            // and cannot be reached by keyboard strands its content (WCAG 2.1.1). The marquee copy is hidden from
+            // assistive technology and never gets one.
+            sb.Append(" tabindex=\"0\" aria-label=\"Logos (scroll sideways)\"");
+        }
 
         sb.Append('>');
         foreach (LogoItem item in c.Items)
