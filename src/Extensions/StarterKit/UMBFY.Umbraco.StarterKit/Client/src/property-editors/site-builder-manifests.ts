@@ -1,4 +1,4 @@
-import { PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_CHOICE, PE_COLUMNS_PICKER, PE_COMPONENT_DESIGNER, PE_DESIGN_SNAPSHOT, PE_THEME_PRESET_PICKER, PE_DROPDOWN_CHIP_PICKER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER, PE_VISUAL_CHOICE, PE_STYLE_ID_PICKER } from "../constants.js";
+import { PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_CHOICE, PE_COLUMNS_PICKER, PE_COMPONENT_DESIGNER, PE_DESIGN_SNAPSHOT, PE_THEME_PRESET_PICKER, PE_DROPDOWN_CHIP_PICKER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER, PE_VISUAL_CHOICE, PE_STYLE_ID_PICKER, PE_DEFAULT_ON_TOGGLE } from "../constants.js";
 
 /**
  * Site Builder editors. Unlike the styling editors (Umbraco.Plain.Json), these run on built-in
@@ -293,6 +293,19 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
       icon: "icon-columns",
       group: "Pickers",
       propertyEditorSchemaAlias: "Umbraco.Integer",
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_DEFAULT_ON_TOGGLE,
+    name: "UMBFY Default-On Toggle",
+    elementName: "umbfy-sk-default-on-toggle",
+    element: () => import("./default-on-toggle.element.js"),
+    meta: {
+      label: "Toggle (on unless turned off)",
+      icon: "icon-checkbox",
+      group: "Common",
+      propertyEditorSchemaAlias: "Umbraco.TrueFalse",
     },
   },
 ];
