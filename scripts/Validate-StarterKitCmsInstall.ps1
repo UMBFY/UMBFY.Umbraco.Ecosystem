@@ -7,6 +7,11 @@ param(
 
     [int]$StartupTimeoutSeconds = 240,
 
+    # Budget for the first-start schema install, which answers 503 until it finishes. Separate from
+    # $StartupTimeoutSeconds: the runtime reports Run long before the install does, and on a cold machine
+    # running both channels the install alone can outlast the runtime probe's budget (V1 issue #266).
+    [int]$InstallTimeoutSeconds = 900,
+
     [switch]$SkipSmoke,
 
     [switch]$KeepRuns
@@ -85,13 +90,27 @@ function Wait-RuntimeRun([string]$BaseUrl, [string]$Label, [string]$LogFile) {
 function Test-BackOfficeAuth([string]$BaseUrl) {
     # The Starter Kit answers 503 (Retry-After) while its first-start upgrade runs. On a fresh database the runtime
     # probe can get through before that gate closes, so a 503 here means "not ready yet", not a failed login.
-    $deadline = [DateTimeOffset]::UtcNow.AddSeconds($StartupTimeoutSeconds)
+    $started = [DateTimeOffset]::UtcNow
+    $deadline = $started.AddSeconds($InstallTimeoutSeconds)
+    $announced = $false
     while ($true) {
         $auth = Invoke-BackOfficeAuthOnce -BaseUrl $BaseUrl
+        $waited = [int][Math]::Round(([DateTimeOffset]::UtcNow - $started).TotalSeconds)
         if ($auth['ok'] -or $auth['statusCode'] -ne 503 -or [DateTimeOffset]::UtcNow -ge $deadline) {
+            $auth['waitedSeconds'] = $waited
+            if ($auth['ok'] -and $waited -ge 10) {
+                Write-Host "  backoffice ready after ${waited}s (first-start install)"
+            }
+            if (-not $auth['ok'] -and $auth['statusCode'] -eq 503) {
+                $auth['detail'] = "still 503 after ${waited}s; the first-start install did not finish inside " +
+                    "InstallTimeoutSeconds ($InstallTimeoutSeconds). Raise it, or look for an install that never completes."
+            }
             return $auth
         }
-        Write-Host "  backoffice busy (503, Starter Kit upgrade running); retrying..."
+        if (-not $announced) {
+            Write-Host "  backoffice busy (503): the first-start install is running, waiting up to ${InstallTimeoutSeconds}s"
+            $announced = $true
+        }
         Start-Sleep -Seconds 3
     }
 }

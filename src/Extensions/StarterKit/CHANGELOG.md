@@ -11,6 +11,13 @@ from each style's existing id, so a page referencing `umbfy-s1` still resolves a
 genuinely means a deletion. The Section Style collection also gained the gradient fields (`from`, `to`, `angle`)
 the recipe has carried since schema 3: without them a gradient band came back from a native save as a flat one.
 
+**The clean-host gate no longer fails a slow install.** V1 issue #266. The backoffice readiness check shared its
+budget with the runtime probe, but Umbraco reports `RuntimeLevel.Run` long before the Starter Kit's first-start
+schema install finishes, and that install answers 503 until it does. On a cold machine running both channels it
+outlasted the 240s budget, and a correct install was reported as `INVALID` with a bare 503. The install now has its
+own `-InstallTimeoutSeconds` (default 900), the run reports how long it waited, and a real timeout says so with the
+elapsed time instead of looking like a failed login.
+
 **The Help guide now describes the theme an editor actually sees.** V1 issue #267. The native theme tabs landed in
 #448/#450/#451, but the Getting Started Help guide and the checklist's *Choose the look* step still sent people to
 "the Theme Designer" and said nothing about the tabs, the read-only `Stored design`, the named section and button
