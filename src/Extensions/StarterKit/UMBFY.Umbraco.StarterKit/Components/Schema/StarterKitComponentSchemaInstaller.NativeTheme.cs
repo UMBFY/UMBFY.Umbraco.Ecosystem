@@ -297,6 +297,26 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.ButtonStyleHoverBorderColor,
                         "Border on hover, focus and press", color,
                         "ink", "Colours", 50, "One value for all three states, so they cannot disagree."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleGradientFrom, "Gradient from", color,
+                        "gradient", "Gradient", 0,
+                        "A gradient fill instead of the flat one. Both ends must be set, or the button keeps "
+                        + "its flat fill."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleGradientTo, "Gradient to", color,
+                        "gradient", "Gradient", 10, "The other end of the fill."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleGradientAngle, "Gradient angle", dts.Integer,
+                        "gradient", "Gradient", 20,
+                        "Degrees, 0 to 360. Empty uses 135, a diagonal from the top left."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleHoverGradientFrom,
+                        "Gradient from, on hover", color,
+                        "gradient", "Gradient", 30, "Also used on keyboard focus and while pressed."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleHoverGradientTo,
+                        "Gradient to, on hover", color,
+                        "gradient", "Gradient", 40, "Also used on keyboard focus and while pressed."),
                 ],
                 created,
                 skipped,
@@ -429,6 +449,13 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.SectionStyleBorderColor, "Border colour", color,
                         "ink", "Colours", 70,
                         "Borders and rules inside the band, including its own frame."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleHighlightColor, "Highlight background", color,
+                        "ink", "Colours", 80,
+                        "Behind highlighted text inside the band. Empty leaves the browser's own highlight."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleHighlightTextColor, "Highlight text colour", color,
+                        "ink", "Colours", 90, "The text sitting on the highlight."),
                 ],
                 created,
                 skipped,

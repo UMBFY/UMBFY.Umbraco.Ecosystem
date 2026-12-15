@@ -51,6 +51,8 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.SectionStyleLinkHoverColor, s.LinkHoverColor),
                 (SiteBuilderAliases.SectionStyleMarkerColor, s.MarkerColor),
                 (SiteBuilderAliases.SectionStyleBorderColor, s.BorderColor),
+                (SiteBuilderAliases.SectionStyleHighlightColor, s.HighlightColor),
+                (SiteBuilderAliases.SectionStyleHighlightTextColor, s.HighlightTextColor),
                 (SiteBuilderAliases.SectionStyleGap, s.Gap),
                 (SiteBuilderAliases.SectionStyleEyebrowPosition, s.EyebrowPosition),
                 (SiteBuilderAliases.SectionStyleEyebrowLine, s.EyebrowLine),
@@ -93,6 +95,11 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.ButtonStyleHoverTextColor, s.HoverTextColor),
                 (SiteBuilderAliases.ButtonStyleHoverBackgroundColor, s.HoverBackgroundColor),
                 (SiteBuilderAliases.ButtonStyleHoverBorderColor, s.HoverBorderColor),
+                (SiteBuilderAliases.ButtonStyleGradientFrom, s.GradientFrom),
+                (SiteBuilderAliases.ButtonStyleGradientTo, s.GradientTo),
+                (SiteBuilderAliases.ButtonStyleGradientAngle, Number(s.GradientAngle)),
+                (SiteBuilderAliases.ButtonStyleHoverGradientFrom, s.HoverGradientFrom),
+                (SiteBuilderAliases.ButtonStyleHoverGradientTo, s.HoverGradientTo),
             });
     }
 

@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v54";
+    public const string SchemaVersion = "starter-kit-site-builder-v55";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -277,6 +277,10 @@ public static class SiteBuilderAliases
     /// <inheritdoc cref="SectionStyleHeadingColor" />
     public const string SectionStyleBorderColor = "styleBorderColor";
 
+    public const string SectionStyleHighlightColor = "styleHighlightColor";
+
+    public const string SectionStyleHighlightTextColor = "styleHighlightTextColor";
+
     /// <summary>
     /// V1 issue #433: how a section style lays out what sits inside the band — the vertical rhythm between a
     /// heading, its text and its buttons, where the eyebrow sits, and whether the eyebrow carries a rule.
@@ -388,6 +392,16 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="ButtonStyleTextColor" />
     public const string ButtonStyleHoverBorderColor = "buttonHoverBorderColor";
+
+    public const string ButtonStyleGradientFrom = "buttonGradientFrom";
+
+    public const string ButtonStyleGradientTo = "buttonGradientTo";
+
+    public const string ButtonStyleGradientAngle = "buttonGradientAngle";
+
+    public const string ButtonStyleHoverGradientFrom = "buttonHoverGradientFrom";
+
+    public const string ButtonStyleHoverGradientTo = "buttonHoverGradientTo";
 
     /// <inheritdoc cref="ButtonStyleTextColor" />
     public const string ButtonStyleBorderWidth = "buttonBorderWidth";

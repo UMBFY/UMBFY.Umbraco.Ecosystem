@@ -193,11 +193,11 @@ public sealed record DesignPalette(
             schemes.Select(s => new DesignScheme(
                 s.Id, s.Name, s.BuiltIn, s.Background, s.Foreground, s.Muted, s.Link, s.Border, s.Hover,
                 s.Checks.Select(c => new DesignContrast(c.Pair, c.Ratio, c.Required, c.Passes, c.Blocking)).ToArray())).ToArray(),
-            ButtonStyleCatalog.For(recipe),
+            ButtonStyleCatalog.For(recipe, tokens, schemes),
             TextPresetsFor(recipe, tokens),
             T("font.family.heading", "inherit"),
             T("font.family.body", "inherit"),
-            SectionStyleCatalog.For(recipe),
+            SectionStyleCatalog.For(recipe, tokens, schemes),
             // V1 issue #434: the Font Library, so a typography row can name one of the theme's own faces and
             // the picker can draw each in itself.
             (recipe.Fonts?.Library ?? []).Select(f => new DesignLibraryFont(

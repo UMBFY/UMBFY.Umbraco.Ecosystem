@@ -89,6 +89,12 @@ body.umbfy-site {
 .umbfy-site li + li { margin-top: var(--umbfy-list-item-space, .35em); }
 .umbfy-site :is(ul, ol) ::marker, .umbfy-site li::marker { color: var(--umbfy-list-marker-color, currentColor); }
 .umbfy-site blockquote { font-size: var(--umbfy-type-body-large-size, 1.125rem); line-height: var(--umbfy-type-body-large-line-height, 1.6); }
+/* V1 issue #434: highlighted text. A band's own highlight colours set these; with none set the browser's own
+   highlight (the Mark system colours) is used, so nothing changes on a site that never sets them. */
+.umbfy-site :is(mark, .umbfy-highlight) {
+  background: var(--umbfy-highlight-bg, Mark);
+  color: var(--umbfy-highlight-color, MarkText);
+}
 .umbfy-site :is(figcaption, caption, .umbfy-caption) { font-size: var(--umbfy-type-caption-size, .8rem); line-height: var(--umbfy-type-caption-line-height, 1.4); letter-spacing: var(--umbfy-type-caption-letter-spacing, normal); color: var(--umbfy-color-text-muted, #64748b); text-align: start; }
 .umbfy-site :is(th, td) { font-size: var(--umbfy-type-body-small-size, .9375rem); line-height: var(--umbfy-type-body-small-line-height, 1.5); }
 .umbfy-site th { font-weight: var(--umbfy-table-head-weight, 650); }
