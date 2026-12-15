@@ -139,6 +139,13 @@ public sealed class NativeThemeBackfill : INativeThemeBackfill
             declares,
             () => NativeStyleCollections.Buttons(recipe.Buttons));
 
+        AddCollection(
+            writes,
+            SiteBuilderAliases.ThemeFonts,
+            current,
+            declares,
+            () => NativeStyleCollections.Fonts(recipe.Fonts));
+
         return writes;
     }
 

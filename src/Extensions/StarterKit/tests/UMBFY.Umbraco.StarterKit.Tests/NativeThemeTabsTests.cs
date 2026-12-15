@@ -59,6 +59,8 @@ public sealed class NativeThemeTabsTests
         "button-style-base", "button-style-scheme", "button-style-size", "button-corners", "text-case",
         "text-weight", "button-style-font", "button-style-tracking", "button-style-icon-size",
         "button-style-icon-gap", "button-style-mobile-width",
+        // Font Library entry fields (V1 issue #434).
+        "font-source", "font-style", "font-weight", "font-stack",
     ];
 
     /// <summary>

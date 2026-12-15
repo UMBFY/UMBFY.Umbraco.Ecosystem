@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v52";
+    public const string SchemaVersion = "starter-kit-site-builder-v53";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -455,6 +455,25 @@ public static class SiteBuilderAliases
     /// <inheritdoc cref="ButtonStyleTextColor" />
     public const string ButtonBaseBorderWidth = "buttonBaseBorderWidth";
 
+    /// <summary>
+    /// V1 issue #434: the theme's Font Library (a Block List of font elements). Each entry is one family in one
+    /// style and weight, from the system stack, Google Fonts or the site's own files; typography roles then
+    /// choose from the library rather than naming a family of their own.
+    /// </summary>
+    public const string ThemeFonts = "themeFontLibrary";
+
+    /// <summary>Element type of one font in the library, and the aliases of its fields.</summary>
+    public const string ThemeFont = "umbfyThemeFont";
+
+    public const string FontEntryName = "fontEntryName";
+    public const string FontEntrySource = "fontEntrySource";
+    public const string FontEntryFamily = "fontEntryFamily";
+    public const string FontEntryStyle = "fontEntryStyle";
+    public const string FontEntryWeight = "fontEntryWeight";
+    public const string FontEntryCustomName = "fontEntryCustomName";
+    public const string FontEntryCustomStack = "fontEntryCustomStack";
+    public const string FontEntryCustomFiles = "fontEntryCustomFiles";
+
     /// <summary>THEME-R05: the theme's Button Style collection (a Block List of button style elements).</summary>
     public const string ThemeButtonStyles = "themeButtonStyles";
 
@@ -611,6 +630,9 @@ public static class SiteBuilderAliases
 
     public static readonly Guid ThemeSectionStyleKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c0");
     public static readonly Guid ThemeSectionStylesDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000048");
+
+    public static readonly Guid ThemeFontKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c2");
+    public static readonly Guid ThemeFontsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000096");
 
     public static readonly Guid ThemeButtonStyleKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c1");
     public static readonly Guid ThemeButtonStylesDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000051");

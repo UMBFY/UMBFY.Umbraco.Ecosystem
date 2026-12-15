@@ -132,6 +132,7 @@ public static class ThemeRecipeProjection
                     Files = FontFiles(native, "fontBodyFiles", priorBodyFont.Files),
                 },
                 Hosting = native.Text("fontHosting", priorFonts.Hosting, freshFonts.Hosting),
+                Library = FontLibrary(native, priorFonts.Library),
             },
 
             Type = new RecipeType
@@ -669,6 +670,89 @@ public static class ThemeRecipeProjection
     /// <summary>A gradient angle as stored in the collection: absent, or out of range, is no angle at all.</summary>
     private static int? Degrees(string? stored) =>
         int.TryParse(stored, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : null;
+
+    /// <summary>
+    /// V1 issue #434: the Font Library, read from the native Block List on the Fonts tab. Each entry's own key
+    /// is its font id (<see cref="StyleRegistry.FontIdFor"/>), so a typography role keeps its font when the
+    /// library is renamed or reordered.
+    ///
+    /// Value semantics are the Button Style collection's: an absent or unmigrated value keeps the stored
+    /// library, an emptied collection on a migrated theme clears it, and JSON that will not parse keeps the
+    /// library rather than throwing a theme's fonts away.
+    ///
+    /// The file field holds URLs rather than Media keys: <c>ThemeNotificationHandler</c> resolves the editor's
+    /// Media selection when the theme is saved, so no render path ever looks a Media item up (ADR-0015).
+    /// </summary>
+    private static List<RecipeLibraryFont>? FontLibrary(NativeValues native, List<RecipeLibraryFont>? previous)
+    {
+        if (!native.TryRead(SiteBuilder.SiteBuilderAliases.ThemeFonts, out string? stored))
+        {
+            return stored is null ? previous : null;
+        }
+
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(stored!);
+        }
+        catch (JsonException)
+        {
+            return previous;
+        }
+
+        if (parsed is not JsonObject value || value["contentData"] is not JsonArray entries)
+        {
+            return previous;
+        }
+
+        List<RecipeLibraryFont> fonts = [];
+        foreach (JsonObject entry in entries.OfType<JsonObject>())
+        {
+            if (!Guid.TryParse(entry["key"]?.GetValue<string>(), out Guid key))
+            {
+                continue;
+            }
+
+            fonts.Add(new RecipeLibraryFont
+            {
+                Id = StyleRegistry.FontIdFor(key),
+                Name = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryName) ?? string.Empty,
+                Source = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntrySource) ?? RecipeLibraryFont.SourceSystem,
+                Family = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryFamily) ?? ThemeFontCatalog.DefaultId,
+                Style = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryStyle) ?? "normal",
+                Weight = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryWeight)) ?? 400,
+                CustomName = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryCustomName),
+                CustomStack = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryCustomStack),
+                Files = FontFileList(Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryCustomFiles)),
+            });
+        }
+
+        return fonts.Count > 0 ? fonts : null;
+    }
+
+    /// <summary>A whole number as a collection field stores it; anything else is no value.</summary>
+    private static int? Whole(string? stored) =>
+        int.TryParse(stored, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : null;
+
+    /// <summary>The resolved font files of one library entry; anything unreadable is no files at all.</summary>
+    private static List<RecipeFontFile>? FontFileList(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<RecipeFontFile>>(raw, ThemeRecipe.Json) is { Count: > 0 } parsed
+                ? parsed
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     private static string? Field(JsonObject entry, string alias)
     {

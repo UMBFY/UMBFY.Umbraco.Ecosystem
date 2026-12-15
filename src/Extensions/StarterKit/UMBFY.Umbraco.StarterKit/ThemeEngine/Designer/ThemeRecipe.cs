@@ -230,11 +230,24 @@ public sealed class RecipeFonts
     /// <summary>Google Fonts: <c>google</c> (load from Google) or <c>self</c> (copied to this site on first use; no third-party requests).</summary>
     public string Hosting { get; init; } = "google";
 
+    /// <summary>
+    /// V1 issue #434: the theme's Font Library — every family, style and weight the site may use. Typography
+    /// roles point at an entry by id. Null when the theme has not been given one; the heading and body fonts
+    /// above still apply, so a theme from before the library keeps rendering unchanged.
+    /// </summary>
+    public List<RecipeLibraryFont>? Library { get; init; }
+
     public RecipeFonts Normalize() => new()
     {
         Heading = (Heading ?? new RecipeFont()).Normalize(),
         Body = (Body ?? new RecipeFont()).Normalize(),
         Hosting = ThemeRecipe.OneOf(Hosting, "google", "google", "self"),
+        // An empty library and no library mean the same thing, so "has a library" stays one check.
+        Library = Library?.Select(f => f.Normalize()).OfType<RecipeLibraryFont>()
+            .GroupBy(f => f.Id, StringComparer.Ordinal).Select(g => g.First())
+            .Take(StyleRegistry.SoftMaxStyles).ToList() is { Count: > 0 } kept
+            ? kept
+            : null,
     };
 }
 
