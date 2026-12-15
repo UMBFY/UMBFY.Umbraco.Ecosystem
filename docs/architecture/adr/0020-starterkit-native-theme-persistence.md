@@ -66,6 +66,12 @@ Rules that follow:
 - **Nothing is deleted in V1.** `design` is not removed, not renamed and not emptied. `theme-designer.element.ts`
   and its property editor alias stay registered so a site mid-upgrade still renders, and so that rolling the
   package back restores the old editor over data it still understands.
+  <br>*(Owner decision, 2026-12-15: the native tabs are the final V1 editing surface. The Theme Designer visual
+  editor is retired — it is not bound to any property, and it will not be re-bound to a workspace view in V1.
+  What stays registered is a rollback path, not a second way to edit a theme, so no feature is added to it: the
+  own-font card written for it while this was still open was taken out again, and the capability it offered is
+  the Font Library's custom entries on the native Fonts tab. Nothing in this ADR's "nothing is deleted" rule
+  changes; `design` remains the derived snapshot and the handler remains its only writer.)*
 - **Stable ids survive, and the Block List item's key is what carries them.** A style's id must not change when
   it is renamed or reordered. The implementation takes the item's own Umbraco key as the style's identity
   (`StyleRegistry.SectionIdFor`, `ButtonIdFor`), because a key is unique, never reused and untouched by a rename
