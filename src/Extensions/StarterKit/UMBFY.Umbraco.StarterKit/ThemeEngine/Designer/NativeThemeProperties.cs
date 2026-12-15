@@ -290,6 +290,18 @@ public static class NativeThemeProperties
             "typeLinkUnderline", "Link underline", "Whether links in text are underlined.",
             FontsTab, "tags", 210, "Type.LinkUnderline", "link-underline"),
 
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeFonts,
+            "Font library",
+            "Every family, style and weight this site may use: a system stack that downloads nothing, a Google "
+            + "Font, or a font of your own uploaded to the Media library. Add one entry per cut you need "
+            + "(regular, italic, bold). Each font keeps its own identity, so text using it keeps its face when "
+            + "the library is renamed or reordered.",
+            FontsTab,
+            "library",
+            220,
+            "Fonts.Library"),
+
         // --- Spaces ---
         NativeThemeProperty.Integer(
             "spacingBase", "Spacing step (px)",

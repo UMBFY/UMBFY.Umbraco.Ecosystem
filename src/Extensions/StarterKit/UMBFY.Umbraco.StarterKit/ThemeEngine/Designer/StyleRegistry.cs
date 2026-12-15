@@ -19,6 +19,9 @@ public static partial class StyleRegistry
     public const string ButtonPrefix = "umbfy-btn-";
     public const string SectionPrefix = "umbfy-s";
 
+    /// <summary>V1 issue #434: ids of the fonts in a theme's Font Library.</summary>
+    public const string FontPrefix = "umbfy-f-";
+
     /// <summary>Practical soft limit per registry (payload / CSS size); not a product max of 6/8.</summary>
     public const int SoftMaxStyles = 48;
 
@@ -28,6 +31,23 @@ public static partial class StyleRegistry
 
     public static bool IsContentId(string? id) =>
         id is ContentDefaultId || ContentIdPattern().IsMatch(id ?? string.Empty);
+
+    /// <summary>
+    /// V1 issue #434: the id of a font held in the theme's Font Library — the Block List entry's own key, so a
+    /// typography role keeps its font when the library is renamed or reordered.
+    /// </summary>
+    public static string FontIdFor(Guid entryKey) =>
+        FontPrefix + entryKey.ToString("N", CultureInfo.InvariantCulture);
+
+    /// <summary>The library entry a font id names, or null when the id is not key-derived.</summary>
+    public static Guid? FontKeyFor(string? id)
+    {
+        string trimmed = (id ?? string.Empty).Trim().ToLowerInvariant();
+        return trimmed.StartsWith(FontPrefix, StringComparison.Ordinal) &&
+               Guid.TryParseExact(trimmed[FontPrefix.Length..], "N", out Guid key)
+            ? key
+            : null;
+    }
 
     /// <summary>
     /// The id of a button style held in the theme's native collection: the Block List entry's own key, for the

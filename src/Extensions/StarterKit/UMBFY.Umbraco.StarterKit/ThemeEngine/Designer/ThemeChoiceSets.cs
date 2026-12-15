@@ -118,6 +118,17 @@ public static class ThemeChoiceSets
         new("link-underline", "UMBFY - Link Underline", Key("25"), ["underline", "none"],
             "link-underline"),
 
+        // Font library (V1 issue #434). The source decides which of the entry's fields matter, so it is a
+        // choice rather than a flag: a system stack downloads nothing, a Google Font is fetched or copied in,
+        // and a custom font is served from this site's own Media library.
+        new("font-source", "UMBFY - Font Source", Key("36"), ["system", "google", "custom"],
+            "font-source"),
+        new("font-style", "UMBFY - Font Style", Key("37"), ["normal", "italic"], "font-style"),
+        new("font-weight", "UMBFY - Font Weight", Key("38"),
+            ["100", "200", "300", "400", "500", "600", "700", "800", "900"], "font-weight"),
+        new("font-stack", "UMBFY - Font Fallback Stack", Key("39"),
+            ["sans-serif", "serif", "monospace", "cursive"], "font-stack"),
+
         // Section styles (THEME-R05). Their own sets: a section's padding adds "none" to the theme's section
         // padding, and its corners and shadow name what a band can be rather than what a button or a card can.
         new(

@@ -96,6 +96,34 @@ internal static class NativeStyleCollections
             });
     }
 
+    /// <summary>The Font Library as a Block List value, or null when the theme has no library.</summary>
+    public static string? Fonts(RecipeFonts? fonts)
+    {
+        RecipeLibraryFont[] library = (fonts?.Library ?? []).ToArray();
+
+        return Build(
+            library,
+            f => StyleRegistry.FontKeyFor(f.Id),
+            SiteBuilderAliases.ThemeFontKey,
+            static f => new (string Alias, string? Value)[]
+            {
+                (SiteBuilderAliases.FontEntryName, f.Name),
+                (SiteBuilderAliases.FontEntrySource, f.Source),
+                (SiteBuilderAliases.FontEntryFamily, f.IsCustom ? null : f.Family),
+                (SiteBuilderAliases.FontEntryStyle, f.Style),
+                (SiteBuilderAliases.FontEntryWeight, Number(f.Weight)),
+                (SiteBuilderAliases.FontEntryCustomName, f.CustomName),
+                (SiteBuilderAliases.FontEntryCustomStack, f.CustomStack),
+                // The files are stored resolved (URL, weight, style): the Media picker's own selection cannot be
+                // rebuilt from a URL, so an upgraded theme shows its files in the library but keeps the picker
+                // empty until an editor picks them again.
+                (SiteBuilderAliases.FontEntryCustomFiles,
+                    f.Files is { Count: > 0 } files
+                        ? JsonSerializer.Serialize(files, ThemeRecipe.Json)
+                        : null),
+            });
+    }
+
     private static string? Build<T>(
         IReadOnlyCollection<T> styles,
         Func<T, Guid?> keyFor,

@@ -647,6 +647,78 @@ export const THEME_TEXT_WEIGHTS: VisualChoiceSet = {
   ],
 };
 
+// ------------------------------------------------------------------ font library (V1 issue #434)
+
+/** A screen: a font already on the reader's device, so nothing is downloaded. */
+const fontSystem = draw(svg`${frame()}<rect class="line line--title" x="18" y="13" width="24" height="7" rx="2" />${line(18, 25, 24)}${line(18, 31, 16)}`);
+
+/** A ring with a gap, the shape of a web font fetched from a service. */
+const fontService = draw(svg`<circle class="frame" cx="30" cy="22" r="14" /><rect class="line line--title" x="30" y="19" width="14" height="6" rx="3" />`);
+
+/** A page carrying a letter: a file served from this site. */
+const fontOwn = draw(svg`${frame()}<rect class="img" x="12" y="8" width="36" height="28" rx="3" /><rect class="line line--title" x="22" y="15" width="16" height="7" rx="2" />${line(22, 26, 16)}`);
+
+export const THEME_FONT_SOURCES: VisualChoiceSet = {
+  id: "font-source",
+  label: "Source",
+  inherit: { label: "Default", detail: "A system stack", visual: fontSystem },
+  options: [
+    { value: "system", label: "System", visual: fontSystem },
+    { value: "google", label: "Google", visual: fontService },
+    { value: "custom", label: "Your own", visual: fontOwn },
+  ],
+};
+
+/** Upright or leaning lines. */
+const fontSlant = (lean: number) =>
+  draw(svg`${[12, 22, 32].map((y, i) =>
+    svg`<rect class="line line--title" x="8" y=${y} width=${i === 2 ? 30 : 44} height="4" rx="2" transform=${`skewX(${-lean})`} />`)}`);
+
+export const THEME_FONT_STYLES: VisualChoiceSet = {
+  id: "font-style",
+  label: "Style",
+  inherit: { label: "Default", detail: "Upright", visual: fontSlant(0) },
+  options: [
+    { value: "normal", label: "Upright", visual: fontSlant(0) },
+    { value: "italic", label: "Italic", visual: fontSlant(12) },
+  ],
+};
+
+export const THEME_FONT_WEIGHTS: VisualChoiceSet = {
+  id: "font-weight",
+  label: "Weight",
+  inherit: { label: "Default", detail: "Regular", visual: weight(3) },
+  options: [
+    { value: "100", label: "Thin", visual: weight(1) },
+    { value: "200", label: "Extra light", visual: weight(1.5) },
+    { value: "300", label: "Light", visual: weight(2) },
+    { value: "400", label: "Regular", visual: weight(3) },
+    { value: "500", label: "Medium", visual: weight(4) },
+    { value: "600", label: "Semibold", visual: weight(5) },
+    { value: "700", label: "Bold", visual: weight(6) },
+    { value: "800", label: "Extra bold", visual: weight(7) },
+    { value: "900", label: "Black", visual: weight(8) },
+  ],
+};
+
+/** The shape a fallback family has: plain bars, bars with feet, even widths, or a leaning stroke. */
+const stackSans = draw(svg`${[14, 24, 34].map((y) => svg`<rect class="line line--title" x="14" y=${y} width="32" height="5" rx="2.5" />`)}`);
+const stackSerif = draw(svg`${[14, 24, 34].map((y) => svg`<rect class="line line--title" x="14" y=${y} width="32" height="5" rx="1" />`)}<rect class="line" x="10" y="12" width="3" height="27" rx="1.5" /><rect class="line" x="47" y="12" width="3" height="27" rx="1.5" />`);
+const stackMono = draw(svg`${[0, 1, 2, 3].map((i) => svg`<rect class="line line--title" x=${10 + i * 11} y="14" width="7" height="16" rx="1.5" />`)}`);
+const stackCursive = draw(svg`<path class="line line--title" d="M10 32 C 20 6, 28 36, 36 18 S 50 10, 50 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" />`);
+
+export const THEME_FONT_STACKS: VisualChoiceSet = {
+  id: "font-stack",
+  label: "Fallback stack",
+  inherit: { label: "Default", detail: "Sans serif", visual: stackSans },
+  options: [
+    { value: "sans-serif", label: "Sans serif", visual: stackSans },
+    { value: "serif", label: "Serif", visual: stackSerif },
+    { value: "monospace", label: "Monospace", visual: stackMono },
+    { value: "cursive", label: "Cursive", visual: stackCursive },
+  ],
+};
+
 /** Mixed-height blocks read as sentence case; equal-height blocks as capitals. */
 const letterCase = (upper: boolean) =>
   draw(svg`${[0, 1, 2, 3, 4].map((i) => {
@@ -1105,6 +1177,7 @@ export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Obj
     THEME_BREAKPOINTS, THEME_LOGO_SIZES, THEME_MOTION_SPEEDS, THEME_MOTION_EASINGS,
     THEME_HOVER_LIFTS, THEME_DARK_MODES, THEME_BUTTON_ICON_SIZES, THEME_BUTTON_ICON_GAPS,
     THEME_BUTTON_FONTS,
+    THEME_FONT_SOURCES, THEME_FONT_STYLES, THEME_FONT_WEIGHTS, THEME_FONT_STACKS,
   ].map((s) => [s.id, s]),
 );
 

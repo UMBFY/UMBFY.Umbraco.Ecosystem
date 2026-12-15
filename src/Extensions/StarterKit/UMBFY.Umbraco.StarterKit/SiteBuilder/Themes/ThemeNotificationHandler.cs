@@ -94,6 +94,13 @@ public sealed class ThemeNotificationHandler :
             }
         }
 
+        // The library's own file fields sit inside the collection, so they are resolved in its JSON rather than
+        // by the loop above, which only reaches the theme's top-level properties (V1 issue #434).
+        if (values.TryGetValue(SiteBuilderAliases.ThemeFonts, out string? library))
+        {
+            values[SiteBuilderAliases.ThemeFonts] = ResolveLibraryFontFiles(library);
+        }
+
         ThemeRecipe? previous = ThemeRecipe.Parse(content.GetValue<string>(SiteBuilderAliases.ThemeDesign));
 
         // Before the native properties are installed there is nothing to project from; leave the snapshot as it
@@ -101,6 +108,69 @@ public sealed class ThemeNotificationHandler :
         return values.Count == 0 && previous is not null
             ? previous
             : ThemeRecipeProjection.Project(values, previous);
+    }
+
+    /// <summary>
+    /// V1 issue #434: resolves the Media selection of every entry in the Font Library, in place, so the stored
+    /// collection carries URLs rather than Media keys and the render path never looks a Media item up
+    /// (ADR-0015). JSON that will not parse is returned unchanged, which the projection reads as "keep what is
+    /// stored" rather than as an empty library.
+    /// </summary>
+    private string? ResolveLibraryFontFiles(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored))
+        {
+            return stored;
+        }
+
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(stored);
+        }
+        catch (JsonException)
+        {
+            return stored;
+        }
+
+        if (parsed is not JsonObject root || root["contentData"] is not JsonArray entries)
+        {
+            return stored;
+        }
+
+        bool changed = false;
+        foreach (JsonObject entry in entries.OfType<JsonObject>())
+        {
+            foreach (JsonObject field in (entry["values"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (!string.Equals(
+                        field["alias"]?.GetValue<string>(),
+                        SiteBuilderAliases.FontEntryCustomFiles,
+                        StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                JsonNode? value = field["value"];
+                string? raw = value switch
+                {
+                    null => null,
+                    JsonValue v when v.TryGetValue(out string? text) => text,
+                    _ => value.ToJsonString(),
+                };
+
+                // Already resolved (a save that changed nothing here) or empty: leave it as it is.
+                if (raw is null || raw.Contains("\"url\"", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                field["value"] = ResolveFontFiles(raw);
+                changed = true;
+            }
+        }
+
+        return changed ? root.ToJsonString() : stored;
     }
 
     /// <summary>

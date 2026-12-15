@@ -409,6 +409,21 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   a browser cannot load, so a `.ttf` picked by mistake never becomes an `@font-face` rule that 404s. Because a
   URL cannot name the Media item it came from, these two properties stay outside `Flatten` (like the native
   collections); the projection reads them, and an empty selection clears the files.
+- **The Font Library holds every face the site may use (V1 issue #434).** `themeFontLibrary` is a native Block
+  List on the Fonts tab, one entry per cut: source (system / Google / your own), family (the Font Picker),
+  style, weight, a label, and for a font of the site's own its family name, fallback stack and `.woff2`/`.woff`
+  files. An entry's identity is the Block List entry's own key — `StyleRegistry.FontIdFor` turns it into
+  `umbfy-f-<key>` — so renaming or reordering the library never changes the face text already pointing at it
+  renders in. Value semantics are the Section and Button collections': an absent value keeps the stored
+  library, an emptied collection on a migrated theme clears it, and JSON that will not parse keeps what is
+  stored rather than throwing a theme's fonts away. `NativeStyleCollections.Fonts` is the migration direction,
+  so a theme upgraded from the `design` snapshot arrives in the collection under the ids it already had.
+  The library compiles to a variable per entry (`--umbfy-f-<key>: "Brand Sans", serif`) plus an `@font-face`
+  rule per file of a custom entry, and a Google entry's weight is added to the stylesheet the theme fetches (or
+  copies in, when hosting is `self`), so a 900 cut is really downloaded instead of synthesised by the browser.
+  Media is resolved when the theme is saved, inside the collection's JSON, so no render path ever looks a Media
+  item up (ADR-0015). Adobe Fonts are **not** offered: a Typekit kit can only be loaded from Adobe's own CDN on
+  every render, which ADR-0015 forbids; that needs an owner decision and a superseding ADR before it can ship.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to
