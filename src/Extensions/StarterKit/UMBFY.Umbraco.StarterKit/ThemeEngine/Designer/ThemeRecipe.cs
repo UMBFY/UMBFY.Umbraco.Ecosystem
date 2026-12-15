@@ -356,8 +356,21 @@ public sealed class RecipeType
     /// <summary>Underline of links in text: <c>underline</c> or <c>none</c> (null inherits).</summary>
     public string? LinkUnderline { get; init; }
 
+    /// <summary>
+    /// V1 issue #434: typography set role by role — the font from the library, line height, letter spacing,
+    /// case and a size per screen. Null when the theme sets none, and every field of a row is optional, so
+    /// these only ever override what the settings above already produce.
+    /// </summary>
+    public List<RecipeTypeRole>? Roles { get; init; }
+
     public RecipeType Normalize() => new()
     {
+        // One row per role: a second row for the same role could only contradict the first.
+        Roles = Roles?.Select(r => r.Normalize()).OfType<RecipeTypeRole>()
+            .GroupBy(r => r.Role, StringComparer.Ordinal).Select(g => g.First())
+            .ToList() is { Count: > 0 } kept
+            ? kept
+            : null,
         BaseSize = Math.Clamp(BaseSize, 15, 20),
         Scale = ThemeRecipe.OneOf(Scale, "balanced", "compact", "balanced", "dramatic"),
         HeadingWeight = Math.Clamp(HeadingWeight / 100 * 100, 400, 900),

@@ -29,6 +29,18 @@ export interface DesignButtonStyle {
   builtIn: boolean;
   base: "solid" | "outline" | "ghost" | "link" | string;
   scheme?: string | null;
+  /** V1 issue #434: the style's colours resolved to real CSS values, resting and on hover. */
+  preview?: DesignButtonPreview | null;
+}
+
+/** A button style's resolved colours. Null or absent means the derived colour is used. */
+export interface DesignButtonPreview {
+  background?: string | null;
+  text?: string | null;
+  border?: string | null;
+  hoverBackground?: string | null;
+  hoverText?: string | null;
+  hoverBorder?: string | null;
 }
 
 export interface DesignTextPreset {
@@ -49,6 +61,20 @@ export interface DesignTextPreset {
   gradientAngle?: number | null;
 }
 
+/** A section style's resolved colours. Null or absent means "whatever the page already uses". */
+export interface DesignStylePreview {
+  background?: string | null;
+  heading?: string | null;
+  text?: string | null;
+  muted?: string | null;
+  eyebrow?: string | null;
+  link?: string | null;
+  linkHover?: string | null;
+  border?: string | null;
+  highlight?: string | null;
+  highlightText?: string | null;
+}
+
 /** A band style of the theme (Theme, Sections tab): its colours and frame. */
 export interface DesignSectionStyle {
   id: string;
@@ -64,6 +90,8 @@ export interface DesignSectionStyle {
   gradientFrom?: string | null;
   gradientTo?: string | null;
   gradientAngle?: number | null;
+  /** V1 issue #434: the style's colours resolved to real CSS values, for a live preview. */
+  preview?: DesignStylePreview | null;
 }
 
 /** What the design editors can offer for the theme of the document being edited (SK-08.12). */
@@ -76,6 +104,18 @@ export interface DesignPalette {
   headingFont: string;
   bodyFont: string;
   sectionStyles?: DesignSectionStyle[];
+  /** V1 issue #434: the theme's Font Library, for fields that name one of its faces. */
+  fonts?: DesignLibraryFont[];
+}
+
+/** One font in a theme's Font Library. */
+export interface DesignLibraryFont {
+  id: string;
+  name: string;
+  /** The CSS font-family value, so a picker can draw the face in itself. */
+  stack: string;
+  style: string;
+  weight: number;
 }
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;

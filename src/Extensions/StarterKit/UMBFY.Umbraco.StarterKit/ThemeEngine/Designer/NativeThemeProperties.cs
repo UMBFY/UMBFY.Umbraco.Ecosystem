@@ -302,6 +302,17 @@ public static class NativeThemeProperties
             220,
             "Fonts.Library"),
 
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeTypography,
+            "Typography",
+            "Set a role by hand: which font from the library it uses, its line height, letter spacing, case and "
+            + "its size at each screen width. Every field is optional and an empty one follows the settings "
+            + "above, so a row only changes what it fills in.",
+            FontsTab,
+            "typography",
+            230,
+            "Type.Roles"),
+
         // --- Spaces ---
         NativeThemeProperty.Integer(
             "spacingBase", "Spacing step (px)",

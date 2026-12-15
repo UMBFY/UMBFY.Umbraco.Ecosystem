@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v53";
+    public const string SchemaVersion = "starter-kit-site-builder-v55";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -277,6 +277,10 @@ public static class SiteBuilderAliases
     /// <inheritdoc cref="SectionStyleHeadingColor" />
     public const string SectionStyleBorderColor = "styleBorderColor";
 
+    public const string SectionStyleHighlightColor = "styleHighlightColor";
+
+    public const string SectionStyleHighlightTextColor = "styleHighlightTextColor";
+
     /// <summary>
     /// V1 issue #433: how a section style lays out what sits inside the band — the vertical rhythm between a
     /// heading, its text and its buttons, where the eyebrow sits, and whether the eyebrow carries a rule.
@@ -389,6 +393,16 @@ public static class SiteBuilderAliases
     /// <inheritdoc cref="ButtonStyleTextColor" />
     public const string ButtonStyleHoverBorderColor = "buttonHoverBorderColor";
 
+    public const string ButtonStyleGradientFrom = "buttonGradientFrom";
+
+    public const string ButtonStyleGradientTo = "buttonGradientTo";
+
+    public const string ButtonStyleGradientAngle = "buttonGradientAngle";
+
+    public const string ButtonStyleHoverGradientFrom = "buttonHoverGradientFrom";
+
+    public const string ButtonStyleHoverGradientTo = "buttonHoverGradientTo";
+
     /// <inheritdoc cref="ButtonStyleTextColor" />
     public const string ButtonStyleBorderWidth = "buttonBorderWidth";
 
@@ -461,6 +475,25 @@ public static class SiteBuilderAliases
     /// choose from the library rather than naming a family of their own.
     /// </summary>
     public const string ThemeFonts = "themeFontLibrary";
+
+    /// <summary>
+    /// V1 issue #434: the theme's typography (a Block List of role elements). One row per role the site
+    /// stylesheet reads, each overriding only the fields it fills in.
+    /// </summary>
+    public const string ThemeTypography = "themeTypography";
+
+    /// <summary>Element type of one typography role, and the aliases of its fields.</summary>
+    public const string ThemeTypographyRole = "umbfyThemeTypography";
+
+    public const string TypeRoleName = "typeRole";
+    public const string TypeRoleFont = "typeRoleFont";
+    public const string TypeRoleLineHeight = "typeRoleLineHeight";
+    public const string TypeRoleLetterSpacing = "typeRoleLetterSpacing";
+    public const string TypeRoleTransform = "typeRoleTransform";
+    public const string TypeRoleSizeMobile = "typeRoleSizeMobile";
+    public const string TypeRoleSizeTablet = "typeRoleSizeTablet";
+    public const string TypeRoleSizeDesktop = "typeRoleSizeDesktop";
+    public const string TypeRoleSizeWide = "typeRoleSizeWide";
 
     /// <summary>Element type of one font in the library, and the aliases of its fields.</summary>
     public const string ThemeFont = "umbfyThemeFont";
@@ -630,6 +663,9 @@ public static class SiteBuilderAliases
 
     public static readonly Guid ThemeSectionStyleKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c0");
     public static readonly Guid ThemeSectionStylesDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000048");
+
+    public static readonly Guid ThemeTypographyRoleKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c3");
+    public static readonly Guid ThemeTypographyDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000097");
 
     public static readonly Guid ThemeFontKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c2");
     public static readonly Guid ThemeFontsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000096");

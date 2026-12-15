@@ -17,7 +17,25 @@ public sealed record DesignSectionStyle(
     string? Align = null,
     string? GradientFrom = null,
     string? GradientTo = null,
-    int? GradientAngle = null);
+    int? GradientAngle = null,
+    DesignStylePreview? Preview = null);
+
+/// <summary>
+/// V1 issue #434: a style's colours resolved to real CSS values, so a backoffice editor can draw the band as it
+/// will actually render instead of guessing from a token name. Every value is already inherited from the Base
+/// Content Section, and <c>null</c> means "whatever the page already uses".
+/// </summary>
+public sealed record DesignStylePreview(
+    string? Background = null,
+    string? Heading = null,
+    string? Text = null,
+    string? Muted = null,
+    string? Eyebrow = null,
+    string? Link = null,
+    string? LinkHover = null,
+    string? Border = null,
+    string? Highlight = null,
+    string? HighlightText = null);
 
 /// <summary>
 /// A Section Style defined in a theme (THEME-R05). It is the band a component sits in: background, padding,
@@ -99,6 +117,16 @@ public sealed record RecipeSectionStyle
     public string? BorderColor { get; init; }
 
     /// <summary>
+    /// V1 issue #434: the background of highlighted text inside the band (<c>&lt;mark&gt;</c> and
+    /// <c>.umbfy-highlight</c>). <c>null</c> leaves the browser's own highlight, which is what every band used
+    /// before.
+    /// </summary>
+    public string? HighlightColor { get; init; }
+
+    /// <inheritdoc cref="HighlightColor" />
+    public string? HighlightTextColor { get; init; }
+
+    /// <summary>
     /// V1 issue #433: the vertical rhythm between a heading, its text and its buttons inside the band —
     /// <c>none</c>, <c>tight</c>, <c>normal</c> or <c>relaxed</c>. It overrides the theme's own vertical rhythm
     /// for this band only, by setting the same variable the stack already reads.
@@ -164,6 +192,8 @@ public sealed record RecipeSectionStyle
             LinkHoverColor = RecipeHeaderAppearance.ColorToken(LinkHoverColor),
             MarkerColor = RecipeHeaderAppearance.ColorToken(MarkerColor),
             BorderColor = RecipeHeaderAppearance.ColorToken(BorderColor),
+            HighlightColor = RecipeHeaderAppearance.ColorToken(HighlightColor),
+            HighlightTextColor = RecipeHeaderAppearance.ColorToken(HighlightTextColor),
             Gap = ThemeRecipe.Optional(Gap, "none", "tight", "normal", "relaxed"),
             EyebrowPosition = ThemeRecipe.Optional(EyebrowPosition, "above", "below"),
             EyebrowLine = ThemeRecipe.Optional(EyebrowLine, "none", "above", "below"),
@@ -279,7 +309,9 @@ public static class SectionStyleCatalog
         || style.LinkColor is not null
         || style.LinkHoverColor is not null
         || style.MarkerColor is not null
-        || style.BorderColor is not null;
+        || style.BorderColor is not null
+        || style.HighlightColor is not null
+        || style.HighlightTextColor is not null;
 
     public static RecipeSectionStyle CreateDefault() => new()
     {
@@ -294,19 +326,84 @@ public static class SectionStyleCatalog
     /// The styles a theme offers, the permanent Base Content Section first — the stored one when the theme has
     /// customised it, otherwise the built-in default.
     /// </summary>
-    public static IReadOnlyList<DesignSectionStyle> For(ThemeRecipe recipe)
+    public static IReadOnlyList<DesignSectionStyle> For(
+        ThemeRecipe recipe,
+        IReadOnlyDictionary<string, string>? tokens = null,
+        IReadOnlyList<ResolvedColorScheme>? schemes = null)
     {
         IReadOnlyList<RecipeSectionStyle> stored = recipe.Sections?.Styles ?? [];
         RecipeSectionStyle @base = stored.FirstOrDefault(s => s.Id == DefaultId) ?? CreateDefault();
 
         return
         [
-            Describe(@base),
-            .. stored.Where(s => s.Id != DefaultId).Select(Describe),
+            Describe(@base, Preview(@base, tokens, schemes)),
+            .. stored.Where(s => s.Id != DefaultId)
+                .Select(s => Describe(s, Preview(Inherit(@base, s), tokens, schemes))),
         ];
     }
 
-    private static DesignSectionStyle Describe(RecipeSectionStyle s) =>
+    /// <summary>
+    /// One style's colours as CSS, for a preview. Null when the caller passed no palette to resolve against, so
+    /// an editor can tell "no colours set" from "colours this editor cannot resolve".
+    /// </summary>
+    private static DesignStylePreview? Preview(
+        RecipeSectionStyle style,
+        IReadOnlyDictionary<string, string>? tokens,
+        IReadOnlyList<ResolvedColorScheme>? schemes)
+    {
+        if (tokens is null && schemes is null)
+        {
+            return null;
+        }
+
+        string? Paint(string? value, bool surface)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            if (ColorSchemes.IsValidId(value))
+            {
+                return schemes?.FirstOrDefault(sc => string.Equals(sc.Id, value, StringComparison.Ordinal)) is
+                    { } scheme
+                    ? surface ? scheme.Background : scheme.Foreground
+                    : null;
+            }
+
+            if (value.StartsWith("color.", StringComparison.Ordinal))
+            {
+                return tokens is not null
+                    && tokens.TryGetValue(value, out string? token)
+                    && !string.IsNullOrWhiteSpace(token)
+                        ? token
+                        : null;
+            }
+
+            return value.StartsWith('#') ? value : null;
+        }
+
+        string? background = Paint(style.Scheme, surface: true);
+        if (Paint(style.GradientFrom, surface: true) is { } from && Paint(style.GradientTo, surface: true) is { } to)
+        {
+            background = FormattableString.Invariant(
+                $"linear-gradient({style.GradientAngle ?? 135}deg,{from},{to})");
+        }
+
+        return new DesignStylePreview(
+            background,
+            Paint(style.HeadingColor, surface: false),
+            Paint(style.TextColor, surface: false),
+            Paint(style.MutedColor, surface: false),
+            Paint(style.EyebrowColor, surface: false),
+            Paint(style.LinkColor, surface: false),
+            Paint(style.LinkHoverColor, surface: false),
+            Paint(style.BorderColor, surface: false),
+            Paint(style.HighlightColor, surface: true),
+            Paint(style.HighlightTextColor, surface: false));
+    }
+
+    private static DesignSectionStyle Describe(RecipeSectionStyle s, DesignStylePreview? preview = null) =>
         new(
             s.Id,
             s.Name,
@@ -320,7 +417,8 @@ public static class SectionStyleCatalog
             s.Align,
             s.GradientFrom,
             s.GradientTo,
-            s.GradientAngle);
+            s.GradientAngle,
+            preview);
 
     /// <summary>A theme's section style by id, or null when the id is unknown (the section then renders unstyled).</summary>
     internal static RecipeSectionStyle? Find(string? id, RecipeSections? sections)
@@ -454,6 +552,8 @@ public static class SectionStyleCatalog
             LinkHoverColor = style.LinkHoverColor ?? @base.LinkHoverColor,
             MarkerColor = style.MarkerColor ?? @base.MarkerColor,
             BorderColor = style.BorderColor ?? @base.BorderColor,
+            HighlightColor = style.HighlightColor ?? @base.HighlightColor,
+            HighlightTextColor = style.HighlightTextColor ?? @base.HighlightTextColor,
             Gap = style.Gap ?? @base.Gap,
             EyebrowPosition = style.EyebrowPosition ?? @base.EyebrowPosition,
             EyebrowLine = style.EyebrowLine ?? @base.EyebrowLine,
@@ -665,6 +765,8 @@ public static class SectionStyleCatalog
         Token(ink, "--umbfy-color-text-link", s.LinkColor);
         Token(ink, "--umbfy-color-text-link-hover", s.LinkHoverColor);
         Token(ink, "--umbfy-list-marker-color", s.MarkerColor);
+        Token(ink, "--umbfy-highlight-bg", s.HighlightColor);
+        Token(ink, "--umbfy-highlight-color", s.HighlightTextColor);
 
         if (Color(s.BorderColor) is { } border)
         {

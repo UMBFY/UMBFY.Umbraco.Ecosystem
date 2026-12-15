@@ -3,7 +3,27 @@ using System.Text;
 namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 
 /// <summary>A button style as the pickers list it.</summary>
-public sealed record DesignButtonStyle(string Id, string Name, bool BuiltIn, string Base, string? Scheme, bool IsDefault = false);
+public sealed record DesignButtonStyle(
+    string Id,
+    string Name,
+    bool BuiltIn,
+    string Base,
+    string? Scheme,
+    bool IsDefault = false,
+    DesignButtonPreview? Preview = null);
+
+/// <summary>
+/// V1 issue #434: a button style's colours resolved to real CSS values, resting and on hover, so a picker can
+/// draw the button as it will render instead of deriving a swatch from the scheme id. <c>null</c> on a value
+/// means the button keeps whatever its kind and colour scheme already give it.
+/// </summary>
+public sealed record DesignButtonPreview(
+    string? Background = null,
+    string? Text = null,
+    string? Border = null,
+    string? HoverBackground = null,
+    string? HoverText = null,
+    string? HoverBorder = null);
 
 /// <summary>A Button Style defined in a theme.</summary>
 public sealed record RecipeButtonStyle
@@ -53,6 +73,25 @@ public sealed record RecipeButtonStyle
     /// <inheritdoc cref="HoverTextColor" />
     public string? HoverBorderColor { get; init; }
 
+    /// <summary>
+    /// V1 issue #434: a gradient fill, as a pair. Each end takes the same values as
+    /// <see cref="BackgroundColor" />; the pair is kept only when both ends are valid, so a half-set gradient
+    /// can never leave a button with no fill. Set, it overrides <see cref="BackgroundColor" />.
+    /// </summary>
+    public string? GradientFrom { get; init; }
+
+    /// <inheritdoc cref="GradientFrom" />
+    public string? GradientTo { get; init; }
+
+    /// <summary>Linear gradient angle in degrees, 0-360 (default 135).</summary>
+    public int? GradientAngle { get; init; }
+
+    /// <summary>The gradient on hover, on keyboard focus and while pressed; a pair, like the resting one.</summary>
+    public string? HoverGradientFrom { get; init; }
+
+    /// <inheritdoc cref="HoverGradientFrom" />
+    public string? HoverGradientTo { get; init; }
+
     /// <summary><c>none</c>, <c>thin</c>, <c>medium</c> or <c>thick</c> (null follows the theme).</summary>
     public string? BorderWidth { get; init; }
 
@@ -86,6 +125,24 @@ public sealed record RecipeButtonStyle
         string scheme = (Scheme ?? string.Empty).Trim().ToLowerInvariant();
         string name = (Name ?? string.Empty).Trim();
         string id = (Id ?? string.Empty).Trim().ToLowerInvariant();
+
+        // A gradient is a pair or nothing: a single end would leave the button with no fill at all.
+        string? from = RecipeHeaderAppearance.ColorToken(GradientFrom);
+        string? to = RecipeHeaderAppearance.ColorToken(GradientTo);
+        if (from is null || to is null)
+        {
+            from = null;
+            to = null;
+        }
+
+        string? hoverFrom = RecipeHeaderAppearance.ColorToken(HoverGradientFrom);
+        string? hoverTo = RecipeHeaderAppearance.ColorToken(HoverGradientTo);
+        if (hoverFrom is null || hoverTo is null)
+        {
+            hoverFrom = null;
+            hoverTo = null;
+        }
+
         return this with
         {
             Id = id,
@@ -111,6 +168,13 @@ public sealed record RecipeButtonStyle
             HoverTextColor = RecipeHeaderAppearance.ColorToken(HoverTextColor),
             HoverBackgroundColor = RecipeHeaderAppearance.ColorToken(HoverBackgroundColor),
             HoverBorderColor = RecipeHeaderAppearance.ColorToken(HoverBorderColor),
+            GradientFrom = from,
+            GradientTo = to,
+            GradientAngle = GradientAngle is { } angle && from is not null && to is not null
+                ? Math.Clamp(angle, 0, 360)
+                : null,
+            HoverGradientFrom = hoverFrom,
+            HoverGradientTo = hoverTo,
         };
     }
 }
@@ -245,6 +309,10 @@ public static class ButtonStyleCatalog
             || style.HoverTextColor is not null
             || style.HoverBackgroundColor is not null
             || style.HoverBorderColor is not null
+            || style.GradientFrom is not null
+            || style.GradientTo is not null
+            || style.HoverGradientFrom is not null
+            || style.HoverGradientTo is not null
             || style.Shape is not null
             || style.Size is not null
             || style.Case is not null
@@ -262,21 +330,91 @@ public static class ButtonStyleCatalog
     /// registry. The Base Button is supplied here when the registry does not hold it, so it is always pickable
     /// without a theme having to store it (THEME-R04).
     /// </summary>
-    public static IReadOnlyList<DesignButtonStyle> For(ThemeRecipe recipe)
+    public static IReadOnlyList<DesignButtonStyle> For(
+        ThemeRecipe recipe,
+        IReadOnlyDictionary<string, string>? tokens = null,
+        IReadOnlyList<ResolvedColorScheme>? schemes = null)
     {
         IReadOnlyList<RecipeButtonStyle> styles = recipe.Buttons?.Styles ?? [];
         bool hasBase = styles.Any(s => s.Id == DefaultId);
+        RecipeButtonStyle @base = styles.FirstOrDefault(s => s.Id == DefaultId) ?? CreateDefault();
 
         return
         [
             .. BuiltIn,
-            .. hasBase ? [] : new[] { Describe(CreateDefault()) },
-            .. styles.Select(Describe),
+            .. hasBase ? [] : new[] { Describe(@base, Preview(@base, tokens, schemes)) },
+            .. styles.Select(s => Describe(s, Preview(s, tokens, schemes))),
         ];
     }
 
-    private static DesignButtonStyle Describe(RecipeButtonStyle s) =>
-        new(s.Id, s.Name, BuiltIn: s.Id == DefaultId, s.Base, s.Scheme, IsDefault: s.Id == DefaultId);
+    /// <summary>
+    /// One style's colours as CSS, for a preview: its own where it sets them, otherwise what its kind and colour
+    /// scheme derive. Null when the caller passed no palette to resolve against.
+    /// </summary>
+    private static DesignButtonPreview? Preview(
+        RecipeButtonStyle style,
+        IReadOnlyDictionary<string, string>? tokens,
+        IReadOnlyList<ResolvedColorScheme>? schemes)
+    {
+        if (tokens is null && schemes is null)
+        {
+            return null;
+        }
+
+        ResolvedColorScheme? scheme =
+            schemes?.FirstOrDefault(sc => string.Equals(sc.Id, style.Scheme, StringComparison.Ordinal));
+
+        string? Paint(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+
+            if (ColorSchemes.IsValidId(value))
+            {
+                return schemes?.FirstOrDefault(sc => string.Equals(sc.Id, value, StringComparison.Ordinal))
+                    ?.Background;
+            }
+
+            if (value.StartsWith("color.", StringComparison.Ordinal))
+            {
+                return tokens is not null
+                    && tokens.TryGetValue(value, out string? token)
+                    && !string.IsNullOrWhiteSpace(token)
+                        ? token
+                        : null;
+            }
+
+            return value.StartsWith('#') ? value : null;
+        }
+
+        string? Fill(string? from, string? to, string? flat)
+        {
+            if (Paint(from) is { } start && Paint(to) is { } end)
+            {
+                return FormattableString.Invariant(
+                    $"linear-gradient({style.GradientAngle ?? 135}deg,{start},{end})");
+            }
+
+            return Paint(flat);
+        }
+
+        bool solid = style.Base == "solid";
+
+        return new DesignButtonPreview(
+            Fill(style.GradientFrom, style.GradientTo, style.BackgroundColor)
+                ?? (solid ? scheme?.Background : "transparent"),
+            Paint(style.TextColor) ?? (solid ? scheme?.Foreground : scheme?.Background),
+            Paint(style.BorderColor) ?? (style.Base is "ghost" or "link" ? "transparent" : scheme?.Background),
+            Fill(style.HoverGradientFrom, style.HoverGradientTo, style.HoverBackgroundColor)
+                ?? (solid ? scheme?.Hover : scheme?.Background),
+            Paint(style.HoverTextColor) ?? (solid ? scheme?.Foreground : scheme?.Foreground),
+            Paint(style.HoverBorderColor) ?? (style.Base == "link" ? "transparent" : scheme?.Background));
+    }
+
+    private static DesignButtonStyle Describe(RecipeButtonStyle s, DesignButtonPreview? preview = null) =>
+        new(s.Id, s.Name, BuiltIn: s.Id == DefaultId, s.Base, s.Scheme, IsDefault: s.Id == DefaultId, preview);
 
     /// <summary>The CSS of a theme's Button Style registry.</summary>
     public static string Css(RecipeButtons? buttons)
@@ -388,6 +526,7 @@ public static class ButtonStyleCatalog
         // The style's own colours come last, so they override whatever its kind and colour scheme derived above
         // (V1 issue #433). Each was validated on the way into the recipe, so none can be arbitrary CSS.
         Declare(css, "background", Color(s.BackgroundColor));
+        Declare(css, "background", Gradient(s.GradientFrom, s.GradientTo, s.GradientAngle));
         Declare(css, "color", Color(s.TextColor));
         Declare(css, "border-color", Color(s.BorderColor));
         css.Append("}\n");
@@ -413,6 +552,7 @@ public static class ButtonStyleCatalog
             ? "color:var(--umbfy-color-text-link-hover,var(--umbfy-color-text-link));"
             : "background:" + (s.Base == "solid" ? hover : bg) + ";color:" + fg + ";border-color:" + (s.Base == "solid" ? hover : bg) + ";");
         Declare(css, "background", Color(s.HoverBackgroundColor));
+        Declare(css, "background", Gradient(s.HoverGradientFrom, s.HoverGradientTo, s.GradientAngle));
         Declare(css, "color", Color(s.HoverTextColor));
         Declare(css, "border-color", Color(s.HoverBorderColor));
         css.Append("}\n");
@@ -424,6 +564,7 @@ public static class ButtonStyleCatalog
         // :focus-visible ring, which is what makes focus visible on a style with no colours of its own.
         StringBuilder states = new();
         Declare(states, "background", Color(s.HoverBackgroundColor));
+        Declare(states, "background", Gradient(s.HoverGradientFrom, s.HoverGradientTo, s.GradientAngle));
         Declare(states, "color", Color(s.HoverTextColor));
         Declare(states, "border-color", Color(s.HoverBorderColor));
         if (states.Length > 0)
@@ -471,6 +612,12 @@ public static class ButtonStyleCatalog
             css.Append(property).Append(':').Append(value).Append(';');
         }
     }
+
+    /// <summary>A validated gradient as CSS, or null when the style sets no complete pair.</summary>
+    private static string? Gradient(string? from, string? to, int? angle) =>
+        Color(from) is { } start && Color(to) is { } end
+            ? FormattableString.Invariant($"linear-gradient({angle ?? 135}deg,{start},{end})")
+            : null;
 
     /// <summary>A validated button colour as CSS: a scheme's background, a theme colour token or a hex colour.</summary>
     private static string? Color(string? value) => value switch

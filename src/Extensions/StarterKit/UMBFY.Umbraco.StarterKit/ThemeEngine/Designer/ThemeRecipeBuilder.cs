@@ -830,6 +830,9 @@ public static class ThemeRecipeBuilder
             }
         }
 
+        // V1 issue #434: typography set role by role, after the library's variables so a role can name one.
+        css.Append(TypographyRoleCss.Css(r.Type.Roles, themeId, Breakpoints(r.Breakpoints)));
+
         css.Append(ButtonStyleCatalog.Css(r.Buttons));
         css.Append(TextStyleCatalog.Css(r.Text));
         css.Append(SectionStyleCatalog.Css(r.Sections, r.Buttons));

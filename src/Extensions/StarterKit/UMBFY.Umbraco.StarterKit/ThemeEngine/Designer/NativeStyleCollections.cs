@@ -51,6 +51,8 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.SectionStyleLinkHoverColor, s.LinkHoverColor),
                 (SiteBuilderAliases.SectionStyleMarkerColor, s.MarkerColor),
                 (SiteBuilderAliases.SectionStyleBorderColor, s.BorderColor),
+                (SiteBuilderAliases.SectionStyleHighlightColor, s.HighlightColor),
+                (SiteBuilderAliases.SectionStyleHighlightTextColor, s.HighlightTextColor),
                 (SiteBuilderAliases.SectionStyleGap, s.Gap),
                 (SiteBuilderAliases.SectionStyleEyebrowPosition, s.EyebrowPosition),
                 (SiteBuilderAliases.SectionStyleEyebrowLine, s.EyebrowLine),
@@ -93,6 +95,11 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.ButtonStyleHoverTextColor, s.HoverTextColor),
                 (SiteBuilderAliases.ButtonStyleHoverBackgroundColor, s.HoverBackgroundColor),
                 (SiteBuilderAliases.ButtonStyleHoverBorderColor, s.HoverBorderColor),
+                (SiteBuilderAliases.ButtonStyleGradientFrom, s.GradientFrom),
+                (SiteBuilderAliases.ButtonStyleGradientTo, s.GradientTo),
+                (SiteBuilderAliases.ButtonStyleGradientAngle, Number(s.GradientAngle)),
+                (SiteBuilderAliases.ButtonStyleHoverGradientFrom, s.HoverGradientFrom),
+                (SiteBuilderAliases.ButtonStyleHoverGradientTo, s.HoverGradientTo),
             });
     }
 
@@ -122,6 +129,46 @@ internal static class NativeStyleCollections
                         ? JsonSerializer.Serialize(files, ThemeRecipe.Json)
                         : null),
             });
+    }
+
+    /// <summary>The typography rows as a Block List value, or null when the theme sets none.</summary>
+    public static string? Typography(RecipeType? type)
+    {
+        RecipeTypeRole[] rows = (type?.Roles ?? []).ToArray();
+
+        // A row's identity is its role, so the entry key is derived from the role rather than carried: nothing
+        // else references a row, and two rows for one role are already collapsed by the recipe.
+        return Build(
+            rows,
+            r => KeyForRole(r.Role),
+            SiteBuilderAliases.ThemeTypographyRoleKey,
+            static r => new (string Alias, string? Value)[]
+            {
+                (SiteBuilderAliases.TypeRoleName, r.Role),
+                (SiteBuilderAliases.TypeRoleFont, r.FontId),
+                (SiteBuilderAliases.TypeRoleLineHeight, Number(r.LineHeight)),
+                (SiteBuilderAliases.TypeRoleLetterSpacing,
+                    r.LetterSpacing is { } ls ? ls.ToString("0.##", CultureInfo.InvariantCulture) : null),
+                (SiteBuilderAliases.TypeRoleTransform, r.Transform),
+                (SiteBuilderAliases.TypeRoleSizeMobile, Number(r.SizeMobile)),
+                (SiteBuilderAliases.TypeRoleSizeTablet, Number(r.SizeTablet)),
+                (SiteBuilderAliases.TypeRoleSizeDesktop, Number(r.SizeDesktop)),
+                (SiteBuilderAliases.TypeRoleSizeWide, Number(r.SizeWide)),
+            });
+    }
+
+    /// <summary>
+    /// A stable key per role, so an upgrade run twice writes the same entries rather than a second set. Null
+    /// for a role this version does not know, which <see cref="Build{T}"/> then leaves out.
+    /// </summary>
+    private static Guid? KeyForRole(string role)
+    {
+        int index = TypographyRoles.Ids.ToList().IndexOf(role);
+        return index < 0
+            ? null
+            : Guid.Parse(
+                FormattableString.Invariant($"a1000001-0009-4000-8000-{index:x12}"),
+                CultureInfo.InvariantCulture);
     }
 
     private static string? Build<T>(
