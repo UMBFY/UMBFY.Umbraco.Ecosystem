@@ -15,6 +15,7 @@ import {
 } from "../shared/style-picker.js";
 import { BUTTON_DEFAULT_ID } from "../shared/theme-designer.js";
 import type { DesignButtonStyle, DesignPalette, DesignScheme, DesignSectionStyle } from "../api/design.api.js";
+import { sectionPreview, sectionPreviewStyles } from "../shared/section-preview.js";
 
 const RADIUS: Record<string, string> = { square: "0", small: "3px", rounded: "6px", large: "10px" };
 
@@ -133,6 +134,7 @@ export class UmbfySkStyleIdPickerElement extends UmbLitElement {
   override render() {
     const options = this.#options();
     const styles = this.#styles();
+    const schemes = this._palette?.schemes ?? [];
     const missing = isMissingStyle(this._selected, styles, this._loaded);
     const label =
       this._registry === "sections" ? "Band style" : this._registry === "fonts" ? "Font" : "Button style";
@@ -147,6 +149,13 @@ export class UmbfySkStyleIdPickerElement extends UmbLitElement {
         layout: "tiles",
         onChange: (id) => this.#choose(id),
       })}
+      ${this._registry === "sections"
+        ? sectionPreview(
+            (this._palette?.sectionStyles ?? []).find((style) => style.id === this._selected) ??
+              (this._palette?.sectionStyles ?? []).find((style) => style.isDefault),
+            schemes,
+          )
+        : nothing}
       ${this._registry === "fonts" && this._loaded && (this._palette?.fonts?.length ?? 0) === 0
         ? html`<p class="sk-missing" role="status">
             This theme's Font Library is empty. Add a font to it on the theme's Fonts tab, then pick it here.
@@ -168,6 +177,7 @@ export class UmbfySkStyleIdPickerElement extends UmbLitElement {
 
   static override styles = [
     controlStyles,
+    sectionPreviewStyles,
     css`
       :host { display: block; }
       .sk-style-id .vc-options--tiles { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }

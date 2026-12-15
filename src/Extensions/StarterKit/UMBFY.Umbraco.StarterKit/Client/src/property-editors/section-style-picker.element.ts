@@ -5,6 +5,7 @@ import { SCHEMA_VERSION, type SectionStyleValue } from "../shared/contracts.js";
 import { normalizeValue, withSchemaVersion } from "../shared/base-editor.js";
 import { editorStyles } from "../shared/styles.js";
 import { consumeDesignPalette } from "../shared/design-palette.js";
+import { sectionPreview, sectionPreviewStyles } from "../shared/section-preview.js";
 import type { DesignPalette, DesignScheme, DesignSectionStyle } from "../api/design.api.js";
 
 const DEFAULT: SectionStyleValue = { schemaVersion: SCHEMA_VERSION, mode: "inherit" };
@@ -156,6 +157,12 @@ export class UmbfySkSectionStylePickerElement extends UmbLitElement {
           })}
         </div>
 
+        ${sectionPreview(
+          current ? styles.find((s) => s.id === current) : base,
+          schemes,
+          current ? styles.find((s) => s.id === current)?.name : base?.name,
+        )}
+
         ${named.length === 0
           ? html`<p class="sk-help" role="status">
               This theme has only the base band. Add one on the theme's Sections tab to offer more here.
@@ -173,6 +180,7 @@ export class UmbfySkSectionStylePickerElement extends UmbLitElement {
 
   static override styles = [
     editorStyles,
+    sectionPreviewStyles,
     css`
       .grid {
         display: grid;

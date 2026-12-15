@@ -437,6 +437,20 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   -5–20px, so a typo cannot make a page unreadable. Value semantics and the `NativeStyleCollections.Typography`
   migration direction are the Font Library's. There are four size slots rather than uSkinned's five because
   the theme defines four real breakpoints; a fifth would have no media query behind it.
+- **Colour sets are the Section and Button registries, with previews (V1 issue #434).** A repeatable content
+  colour set is a named Section Style: it already carries a solid or gradient background, heading, text, muted,
+  eyebrow, link, link-hover, marker and border colours, and now a **highlight background and highlight text**
+  for `<mark>` and `.umbfy-highlight`. A theme that sets neither keeps the browser's own highlight (the `Mark`
+  system colours), so no existing site changes. A button colour set is a named Button Style: its Normal and
+  Hover colours were already one value each across hover, focus and press, and it now also takes a **gradient
+  fill**, resting and on hover. A gradient is a pair or nothing — a single end would leave the button with no
+  fill — and the angle is clamped to one turn.
+  The scoped design API now returns each style's colours **resolved to real CSS values** (`DesignStylePreview`,
+  `DesignButtonPreview`), so the backoffice draws what will render rather than deriving a swatch from a token
+  name: the Band Style picker shows a live specimen (eyebrow, heading, secondary heading, body with a link and
+  highlighted words, a blockquote and a table) and the button pickers draw gradients and hand-picked hovers as
+  they are. Resolution happens where the token map already exists, on the server; nothing new is fetched at
+  render time (ADR-0015).
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to

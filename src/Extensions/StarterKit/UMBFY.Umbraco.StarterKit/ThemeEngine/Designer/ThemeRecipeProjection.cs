@@ -431,6 +431,9 @@ public static class ThemeRecipeProjection
                 LinkHoverColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleLinkHoverColor),
                 MarkerColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleMarkerColor),
                 BorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleBorderColor),
+                HighlightColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleHighlightColor),
+                HighlightTextColor =
+                    Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleHighlightTextColor),
                 Gap = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGap),
                 EyebrowPosition = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowPosition),
                 EyebrowLine = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowLine),
@@ -589,6 +592,16 @@ public static class ThemeRecipeProjection
                     ?? @base.HoverBackgroundColor,
                 HoverBorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverBorderColor)
                     ?? @base.HoverBorderColor,
+                GradientFrom = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleGradientFrom)
+                    ?? @base.GradientFrom,
+                GradientTo = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleGradientTo)
+                    ?? @base.GradientTo,
+                GradientAngle = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleGradientAngle))
+                    ?? @base.GradientAngle,
+                HoverGradientFrom = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverGradientFrom)
+                    ?? @base.HoverGradientFrom,
+                HoverGradientTo = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverGradientTo)
+                    ?? @base.HoverGradientTo,
             });
         }
 
