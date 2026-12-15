@@ -29,10 +29,12 @@ export function withInheritOption(
 }
 
 /** Which of the theme's registries a native field names (the data type's `registry` setting). */
-export type StyleRegistryKind = "buttons" | "sections";
+export type StyleRegistryKind = "buttons" | "sections" | "fonts";
 
 export function styleRegistryKind(value: string | null | undefined): StyleRegistryKind {
-  return value === "sections" ? "sections" : "buttons";
+  if (value === "sections") return "sections";
+  if (value === "fonts") return "fonts";
+  return "buttons";
 }
 
 /**
@@ -42,10 +44,22 @@ export function styleRegistryKind(value: string | null | undefined): StyleRegist
  */
 export function themeStyleOptions(
   registry: StyleRegistryKind,
-  palette: { buttonStyles?: ReadonlyArray<{ id: string; name: string }>; sectionStyles?: ReadonlyArray<{ id: string; name: string; isDefault?: boolean }> } | undefined,
+  palette:
+    | {
+        buttonStyles?: ReadonlyArray<{ id: string; name: string }>;
+        sectionStyles?: ReadonlyArray<{ id: string; name: string; isDefault?: boolean }>;
+        fonts?: ReadonlyArray<{ id: string; name: string }>;
+      }
+    | undefined,
   builtInButtons: ReadonlyArray<{ id: string; name: string }>,
   buttonDefaultId: string,
 ): StylePickerOption[] {
+  // A theme's fonts are its own: there is nothing built in to fall back to, so an empty library offers
+  // nothing and the row simply follows the theme, which is what an empty field already means.
+  if (registry === "fonts") {
+    return (palette?.fonts ?? []).map((f) => ({ id: f.id, name: f.name }));
+  }
+
   if (registry === "sections") {
     return (palette?.sectionStyles ?? []).map((s) => ({ id: s.id, name: s.name, isDefault: s.isDefault === true }));
   }

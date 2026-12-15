@@ -424,6 +424,19 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   Media is resolved when the theme is saved, inside the collection's JSON, so no render path ever looks a Media
   item up (ADR-0015). Adobe Fonts are **not** offered: a Typekit kit can only be loaded from Adobe's own CDN on
   every render, which ADR-0015 forbids; that needs an owner decision and a superseding ADR before it can ship.
+- **Typography sets one role at a time, per screen (V1 issue #434).** `themeTypography` is a native Block List
+  on the Fonts tab, one entry per role, and the role *is* the row's identity: a role set twice keeps the first
+  row, because two rows for one role could only contradict each other. The roles are the fourteen the site
+  stylesheet already reads (`TypographyRoles.All` ↔ `TextStyleCatalog.RoleSuffix`), so a row an editor fills in
+  always changes rendered text. A row carries a Font Library entry, line height as a percentage, letter spacing
+  in px, letter case, and a size for each of the theme's four breakpoints; every field is optional and an empty
+  one inherits whatever the theme's own type settings already produce, so a row overrides only what it fills
+  in. `TypographyRoleCss` writes the non-size fields plus the smallest size into the theme's own block and then
+  one `@media (min-width:…)` per breakpoint that a row actually sets a size at — a theme that sets one size
+  does not carry four empty media queries. Sizes are clamped to 8–240px, line height to 80–250% and tracking to
+  -5–20px, so a typo cannot make a page unreadable. Value semantics and the `NativeStyleCollections.Typography`
+  migration direction are the Font Library's. There are four size slots rather than uSkinned's five because
+  the theme defines four real breakpoints; a fifth would have no media query behind it.
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to

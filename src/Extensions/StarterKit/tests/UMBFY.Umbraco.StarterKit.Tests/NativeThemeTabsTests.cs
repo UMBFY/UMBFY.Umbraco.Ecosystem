@@ -61,6 +61,8 @@ public sealed class NativeThemeTabsTests
         "button-style-icon-gap", "button-style-mobile-width",
         // Font Library entry fields (V1 issue #434).
         "font-source", "font-style", "font-weight", "font-stack",
+        // Typography row fields (V1 issue #434).
+        "type-role", "type-transform",
     ];
 
     /// <summary>

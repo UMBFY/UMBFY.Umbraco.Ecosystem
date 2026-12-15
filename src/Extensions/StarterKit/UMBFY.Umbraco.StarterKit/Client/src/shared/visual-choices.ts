@@ -719,6 +719,52 @@ export const THEME_FONT_STACKS: VisualChoiceSet = {
   ],
 };
 
+// ------------------------------------------------------------------ typography rows (V1 issue #434)
+
+/** A role drawn at its own weight and size, so the list reads as a type scale. */
+const typeRole = (height: number, width: number, lines = 0) =>
+  draw(svg`<rect class="line line--title" x="8" y=${22 - height / 2} width=${width} height=${height} rx=${Math.min(3, height / 2)} />${
+    [...Array(lines).keys()].map((i) => line(8, 26 + i * 6, i === lines - 1 ? 30 : 44))
+  }`);
+
+export const THEME_TYPE_ROLES: VisualChoiceSet = {
+  id: "type-role",
+  label: "Role",
+  inherit: { label: "Body", detail: "Ordinary text", visual: typeRole(5, 44, 2) },
+  options: [
+    { value: "display-xl", label: "Display XL", visual: typeRole(16, 46) },
+    { value: "display-l", label: "Display L", visual: typeRole(14, 42) },
+    { value: "h1", label: "Heading 1", visual: typeRole(12, 40) },
+    { value: "h2", label: "Heading 2", visual: typeRole(10, 36) },
+    { value: "h3", label: "Heading 3", visual: typeRole(9, 32) },
+    { value: "h4", label: "Heading 4", visual: typeRole(8, 28) },
+    { value: "h5", label: "Heading 5", visual: typeRole(7, 24) },
+    { value: "h6", label: "Heading 6", visual: typeRole(6, 20) },
+    { value: "body-large", label: "Body large", visual: typeRole(6, 46, 2) },
+    { value: "body", label: "Body", visual: typeRole(5, 44, 2) },
+    { value: "body-small", label: "Body small", visual: typeRole(4, 40, 2) },
+    { value: "caption", label: "Caption", visual: typeRole(3, 30) },
+    { value: "label", label: "Eyebrow and label", visual: typeRole(4, 22) },
+    { value: "button", label: "Button label", visual: typeRole(5, 26) },
+  ],
+};
+
+/** Letter case: mixed heights, all tall, all short, or tall-first. */
+const caseShape = (heights: ReadonlyArray<number>) =>
+  draw(svg`${heights.map((h, i) => svg`<rect class="line line--title" x=${9 + i * 9} y=${14 + (16 - h)} width="6" height=${h} rx="1.5" />`)}`);
+
+export const THEME_TYPE_TRANSFORMS: VisualChoiceSet = {
+  id: "type-transform",
+  label: "Letter case",
+  inherit: { label: "Default", detail: "Follows the theme", visual: caseShape([16, 11, 16, 11, 16]) },
+  options: [
+    { value: "none", label: "As written", visual: caseShape([16, 11, 16, 11, 16]) },
+    { value: "uppercase", label: "UPPERCASE", visual: caseShape([16, 16, 16, 16, 16]) },
+    { value: "lowercase", label: "lowercase", visual: caseShape([11, 11, 11, 11, 11]) },
+    { value: "capitalize", label: "Capitalise", visual: caseShape([16, 11, 11, 16, 11]) },
+  ],
+};
+
 /** Mixed-height blocks read as sentence case; equal-height blocks as capitals. */
 const letterCase = (upper: boolean) =>
   draw(svg`${[0, 1, 2, 3, 4].map((i) => {
@@ -1178,6 +1224,7 @@ export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Obj
     THEME_HOVER_LIFTS, THEME_DARK_MODES, THEME_BUTTON_ICON_SIZES, THEME_BUTTON_ICON_GAPS,
     THEME_BUTTON_FONTS,
     THEME_FONT_SOURCES, THEME_FONT_STYLES, THEME_FONT_WEIGHTS, THEME_FONT_STACKS,
+    THEME_TYPE_ROLES, THEME_TYPE_TRANSFORMS,
   ].map((s) => [s.id, s]),
 );
 

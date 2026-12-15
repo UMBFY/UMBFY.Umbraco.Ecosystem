@@ -161,6 +161,9 @@ public sealed partial class StarterKitDesignController : ManagementApiController
     private static partial Regex KeyPattern();
 }
 
+/// <summary>One font in a theme's Font Library, as the design editors draw it (V1 issue #434).</summary>
+public sealed record DesignLibraryFont(string Id, string Name, string Stack, string Style, int Weight);
+
 /// <summary>What the design editors can offer for one theme.</summary>
 public sealed record DesignPalette(
     Guid? ThemeKey,
@@ -170,7 +173,8 @@ public sealed record DesignPalette(
     IReadOnlyList<DesignTextPreset> TextPresets,
     string HeadingFont,
     string BodyFont,
-    IReadOnlyList<DesignSectionStyle>? SectionStyles = null)
+    IReadOnlyList<DesignSectionStyle>? SectionStyles = null,
+    IReadOnlyList<DesignLibraryFont>? Fonts = null)
 {
     public static DesignPalette From(IContent? theme, ThemeBuildResult built, ThemeRecipe recipe) =>
         From(theme?.Key, theme?.Name ?? "Default theme", TokenReferenceResolver.Resolve(built.Effective.Tokens.ToFlatTokenMap(), out _), built.Schemes ?? [], recipe);
@@ -193,7 +197,15 @@ public sealed record DesignPalette(
             TextPresetsFor(recipe, tokens),
             T("font.family.heading", "inherit"),
             T("font.family.body", "inherit"),
-            SectionStyleCatalog.For(recipe));
+            SectionStyleCatalog.For(recipe),
+            // V1 issue #434: the Font Library, so a typography row can name one of the theme's own faces and
+            // the picker can draw each in itself.
+            (recipe.Fonts?.Library ?? []).Select(f => new DesignLibraryFont(
+                f.Id,
+                f.Label(),
+                f.Stack(),
+                f.Style,
+                f.Weight)).ToArray());
     }
 
     private static IReadOnlyList<DesignTextPreset> TextPresetsFor(

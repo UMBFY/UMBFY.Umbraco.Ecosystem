@@ -118,8 +118,27 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 dts, choices, color, buttonStylePicker, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
+        // V1 issue #434: a field that names one of the theme's own fonts, drawn by the same Style Id Picker as
+        // the button styles — the library is per theme, so there is no fixed value list to provision.
+        IDataType fontRef = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                ThemeChoiceSets.FontRefKey,
+                ThemeChoiceSets.FontRefName,
+                ThemeChoiceSets.StylePickerEditorAlias,
+                PropertyEditors.PropertyEditorCatalog.StyleIdPicker,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(StringComparer.Ordinal) { ["registry"] = "fonts" },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         IDataType fontLibrary = await EnsureFontLibraryCollectionAsync(
                 dts, choices, fontPicker, fontFiles, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType typography = await EnsureTypographyCollectionAsync(
+                dts, choices, fontRef, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         // The drop-down the picker replaced (schema v43-v45, never released): an install provisioned with it
@@ -173,7 +192,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 p.Label,
                 DataTypeFor(
                     p, dts, color, choices, preset, sectionStyles, buttonStyles, buttonStylePicker,
-                    fontPicker, fontFiles, fontLibrary),
+                    fontPicker, fontFiles, fontLibrary, typography),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -575,6 +594,85 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// V1 issue #434: the element type of one typography row and the Block List that holds them. A row's
+    /// identity is the role it names rather than the entry's key: nothing else references a row, and two rows
+    /// for one role could only contradict each other, so the recipe keeps the first.
+    /// </summary>
+    private async Task<IDataType> EnsureTypographyCollectionAsync(
+        StarterKitDataTypeSet dts,
+        IReadOnlyDictionary<string, IDataType> choices,
+        IDataType fontRef,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        await EnsureElementAsync(
+                SiteBuilderAliases.ThemeTypographyRoleKey,
+                SiteBuilderAliases.ThemeTypographyRole,
+                "Theme Typography",
+                "One role set by hand. Every field is optional: an empty one follows the theme's own type "
+                + "settings, so a row only changes what it fills in.",
+                "icon-font",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop(
+                        SiteBuilderAliases.TypeRoleName, "Role", choices["type-role"],
+                        "role", "Role", 0,
+                        "Which text this row sets: a heading level, body text, a caption, an eyebrow or a "
+                        + "button label."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleFont, "Font", fontRef,
+                        "role", "Role", 10,
+                        "One of the fonts in this theme's library. Empty keeps the font the role already uses."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleLineHeight, "Line height (%)", dts.Integer,
+                        "role", "Role", 20,
+                        "Height of a line as a percentage of the font size, 80 to 250. 150 is comfortable for "
+                        + "body text, 120 for headings. Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleLetterSpacing, "Letter spacing (px)", dts.Decimal,
+                        "role", "Role", 30,
+                        "Space added between letters, -5 to 20, decimals allowed. Large headings usually want a "
+                        + "small negative value. Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleTransform, "Letter case", choices["type-transform"],
+                        "role", "Role", 40, "Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleSizeMobile, "Size on mobile (px)", dts.Integer,
+                        "sizes", "Size by screen", 0,
+                        "The size this role starts at, on the smallest screen. Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleSizeTablet, "Size on tablet (px)", dts.Integer,
+                        "sizes", "Size by screen", 10,
+                        "From the tablet breakpoint up. Empty keeps the size below it."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleSizeDesktop, "Size on desktop (px)", dts.Integer,
+                        "sizes", "Size by screen", 20,
+                        "From the desktop breakpoint up. Empty keeps the size below it."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleSizeWide, "Size on a wide screen (px)", dts.Integer,
+                        "sizes", "Size by screen", 30,
+                        "From the widest breakpoint up. Empty keeps the size below it."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return await _dataTypes.EnsureBlockListAsync(
+                SiteBuilderAliases.ThemeTypographyDataTypeKey,
+                "UMBFY - Theme Typography",
+                SiteBuilderAliases.ThemeTypographyRoleKey,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken,
+                blockLabel: "{{" + SiteBuilderAliases.TypeRoleName + "}}",
+                maxBlocks: TypographyRoles.All.Count)
+            .ConfigureAwait(false);
+    }
+
     private static IDataType DataTypeFor(
         NativeThemeProperty property,
         StarterKitDataTypeSet dts,
@@ -586,7 +684,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType buttonStylePicker,
         IDataType fontPicker,
         IDataType fontFiles,
-        IDataType fontLibrary) =>
+        IDataType fontLibrary,
+        IDataType typography) =>
         property.Kind switch
         {
             NativeThemeValueKind.StyleId => buttonStylePicker,
@@ -597,6 +696,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             {
                 SiteBuilderAliases.ThemeButtonStyles => buttonStyles,
                 SiteBuilderAliases.ThemeFonts => fontLibrary,
+                SiteBuilderAliases.ThemeTypography => typography,
                 _ => sectionStyles,
             },
             NativeThemeValueKind.Color => color,

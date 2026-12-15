@@ -129,6 +129,12 @@ public static class ThemeChoiceSets
         new("font-stack", "UMBFY - Font Fallback Stack", Key("39"),
             ["sans-serif", "serif", "monospace", "cursive"], "font-stack"),
 
+        // Typography rows (V1 issue #434). The role list is the stylesheet's own vocabulary, so a test holds
+        // the two in step rather than letting a row name a role nothing renders.
+        new("type-role", "UMBFY - Typography Role", Key("3a"), TypographyRoles.Ids, "type-role"),
+        new("type-transform", "UMBFY - Typography Case", Key("3b"),
+            ["none", "uppercase", "lowercase", "capitalize"], "type-transform"),
+
         // Section styles (THEME-R05). Their own sets: a section's padding adds "none" to the theme's section
         // padding, and its corners and shadow name what a band can be rather than what a button or a card can.
         new(
@@ -240,6 +246,16 @@ public static class ThemeChoiceSets
 
     /// <summary>V1 issue #434: the Media-library files of a font of the site's own (.woff2/.woff).</summary>
     public static Guid FontFilesKey { get; } = Key("95");
+
+    /// <summary>
+    /// V1 issue #434: a field that names one of the theme's Font Library entries. Like the button style
+    /// picker, the id is stored as plain text and the shared Style Id Picker fills its options from the scoped
+    /// design API, drawing every face in itself.
+    /// </summary>
+    public static Guid FontRefKey { get; } = Key("96");
+
+    /// <inheritdoc cref="FontRefKey" />
+    public const string FontRefName = "UMBFY - Theme Font Reference";
 
     public const string FontFilesName = "UMBFY - Theme Font Files";
 

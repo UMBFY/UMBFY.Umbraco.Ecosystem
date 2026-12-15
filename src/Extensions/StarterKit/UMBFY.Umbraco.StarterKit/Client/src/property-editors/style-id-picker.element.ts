@@ -95,6 +95,21 @@ export class UmbfySkStyleIdPickerElement extends UmbLitElement {
 
   #options(): VisualOption[] {
     const schemes = this._palette?.schemes ?? [];
+    if (this._registry === "fonts") {
+      // Each face drawn in itself, at the style and weight the library entry names, so the row is picked by
+      // sight. The family is already loaded by the page's own theme CSS when the theme is in use.
+      return (this._palette?.fonts ?? []).map((font) => ({
+        value: font.id,
+        label: font.name,
+        ariaLabel: `${font.name} font`,
+        visual: html`<span
+          class="sk-font-preview"
+          style=${`font-family:${font.stack};font-style:${font.style};font-weight:${font.weight}`}
+          >Aa</span
+        >`,
+      }));
+    }
+
     if (this._registry === "sections") {
       return (this._palette?.sectionStyles ?? []).map((style) => ({
         value: style.id,
@@ -119,7 +134,8 @@ export class UmbfySkStyleIdPickerElement extends UmbLitElement {
     const options = this.#options();
     const styles = this.#styles();
     const missing = isMissingStyle(this._selected, styles, this._loaded);
-    const label = this._registry === "sections" ? "Band style" : "Button style";
+    const label =
+      this._registry === "sections" ? "Band style" : this._registry === "fonts" ? "Font" : "Button style";
 
     return html`<div class="sk-style-id">
       ${optionGrid({
@@ -131,6 +147,11 @@ export class UmbfySkStyleIdPickerElement extends UmbLitElement {
         layout: "tiles",
         onChange: (id) => this.#choose(id),
       })}
+      ${this._registry === "fonts" && this._loaded && (this._palette?.fonts?.length ?? 0) === 0
+        ? html`<p class="sk-missing" role="status">
+            This theme's Font Library is empty. Add a font to it on the theme's Fonts tab, then pick it here.
+          </p>`
+        : nothing}
       ${missing
         ? html`<p class="sk-missing" role="status">
             <strong>${stylePickerSummary("preset", this._selected, styles)}</strong> — this theme no longer defines
@@ -154,6 +175,10 @@ export class UmbfySkStyleIdPickerElement extends UmbLitElement {
       .sk-btn-preview {
         display: inline-flex; align-items: center; justify-content: center;
         min-width: 64px; font-size: 10px; line-height: 1; white-space: nowrap;
+      }
+      .sk-font-preview {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 100%; min-height: 28px; font-size: 20px; line-height: 1;
       }
       .sk-band {
         display: flex; align-items: center; justify-content: center;

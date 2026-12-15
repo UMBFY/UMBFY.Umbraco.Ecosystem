@@ -76,6 +76,18 @@ export interface DesignPalette {
   headingFont: string;
   bodyFont: string;
   sectionStyles?: DesignSectionStyle[];
+  /** V1 issue #434: the theme's Font Library, for fields that name one of its faces. */
+  fonts?: DesignLibraryFont[];
+}
+
+/** One font in a theme's Font Library. */
+export interface DesignLibraryFont {
+  id: string;
+  name: string;
+  /** The CSS font-family value, so a picker can draw the face in itself. */
+  stack: string;
+  style: string;
+  weight: number;
 }
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
