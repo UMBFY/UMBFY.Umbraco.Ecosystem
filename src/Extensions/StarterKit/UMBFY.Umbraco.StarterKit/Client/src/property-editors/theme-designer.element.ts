@@ -9,8 +9,6 @@ import {
   type TemplateResult,
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
-import "@umbraco-cms/backoffice/media";
-import type { UmbInputMediaElement } from "@umbraco-cms/backoffice/media";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_ENTITY_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/workspace";
@@ -18,7 +16,6 @@ import type { StarterKitAuthConfigProvider } from "../api/starter-kit.api.js";
 import { serverErrorMessage } from "../api/starter-kit.api.js";
 import {
   fetchThemeDesignerOptions,
-  fetchThemeFontFile,
   requestThemePreview,
   type ThemeDesignerContrast,
   type ThemeDesignerOptions,
@@ -52,8 +49,6 @@ import {
   type Motion,
   type Panel,
   type RecipeButtonStyle,
-  type RecipeFont,
-  type RecipeFontFile,
   type RecipeScheme,
   type RecipeTextStyle,
   SOFT_STYLE_LIMIT,
@@ -228,30 +223,7 @@ const FONT_FILTERS = [
   { value: "sans", label: "Sans" },
   { value: "serif", label: "Serif" },
   { value: "display", label: "Display" },
-  { value: "mono", label: "Mono" },
-  { value: "custom", label: "Your fonts" },
 ];
-
-/** Fallback stacks a custom font can sit on (the server has the same list). */
-const CUSTOM_FONT_CATEGORIES = [
-  { value: "sans", label: "Sans" },
-  { value: "serif", label: "Serif" },
-  { value: "display", label: "Display" },
-  { value: "mono", label: "Mono" },
-];
-
-const CUSTOM_FONT_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
-
-/** The fallback each category sits on, for the editor's own specimens (the server has the real stacks). */
-const FALLBACK_SAMPLE: Record<string, string> = {
-  sans: "system-ui, sans-serif",
-  serif: "ui-serif, Georgia, serif",
-  display: "system-ui, sans-serif",
-  mono: "ui-monospace, Menlo, monospace",
-};
-
-/** Up to this many files per custom font (the server keeps the first eight). */
-const MAX_FONT_FILES = 8;
 
 const FONT_SAMPLE: Record<"heading" | "body", string> = {
   heading: "Heading looks like this",
@@ -302,8 +274,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   @state() private _scale = 1;
   @state() private _fontSearch: Record<"heading" | "body", string> = { heading: "", body: "" };
   @state() private _fontFilter: Record<"heading" | "body", string> = { heading: "all", body: "all" };
-  /** Why the last font file could not be used (e.g. it was a .ttf), per role. */
-  @state() private _fontError: Record<"heading" | "body", string | undefined> = { heading: undefined, body: undefined };
   @state() private _headerRegion: HeaderRegion = "bar";
   @state() private _footerRegion: FooterRegion = "footer";
   @state() private _checklistDismissed = (() => {
@@ -327,8 +297,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #resize?: ResizeObserver;
   /** Avoid re-firing checklist-complete for the same session. */
   #checklistCompleteTracked = false;
-  /** Uploaded font files already declared to the backoffice document, so specimens render in them. */
-  #loadedFontFiles = new Set<string>();
 
   constructor() {
     super();
@@ -1312,20 +1280,11 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   #fontsSection(): TemplateResult {
     const f = this._recipe.fonts;
-    const own = (role: "heading" | "body") => (f[role].id === "custom" ? f[role] : null);
-    const stack = (id: string, role?: "heading" | "body") => {
-      const custom = role ? own(role) : null;
-      if (custom?.name) return `"${custom.name}", ${FALLBACK_SAMPLE[custom.category ?? "sans"] ?? FALLBACK_SAMPLE.sans}`;
-      return this._options?.fonts.find((x) => x.id === id)?.stack ?? "system-ui, sans-serif";
-    };
-    const name = (id: string, role?: "heading" | "body") => {
-      const custom = role ? own(role) : null;
-      if (custom) return custom.name || "Your own font";
-      return this._options?.fonts.find((x) => x.id === id)?.name ?? id.replace(/^[a-z]+:/, "");
-    };
+    const stack = (id: string) => this._options?.fonts.find((x) => x.id === id)?.stack ?? "system-ui, sans-serif";
+    const name = (id: string) => this._options?.fonts.find((x) => x.id === id)?.name ?? id.replace(/^[a-z]+:/, "");
     const library = [
-      { role: "Headings", id: f.heading.id, key: "heading" as const },
-      { role: "Body", id: f.body.id, key: "body" as const },
+      { role: "Headings", id: f.heading.id },
+      { role: "Body", id: f.body.id },
     ];
     return html`
       ${this.#group("Font library", html`
@@ -1333,7 +1292,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
       <ul class="td-font-lib">
         ${library.map((entry) => html`<li>
           <strong>${entry.role}</strong>
-          <span class="td-specimen-body" style="font-family:${stack(entry.id, entry.key)}">${name(entry.id, entry.key)}</span>
+          <span class="td-specimen-body" style="font-family:${stack(entry.id)}">${name(entry.id)}</span>
         </li>`)}
       </ul>`)}
       ${this.#loadPairingFonts()}
@@ -1351,10 +1310,7 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           </button>`;
         })}
       </div>`)}
-      ${this.#group("Or choose each font", html`
-      <p class="td-help">System fonts download nothing, Google Fonts cover most designs, and "Your own font"
-        uses files from your Media library &mdash; headings and body text can differ.</p>
-      ${this.#fontSelect("Headings", "heading")} ${this.#fontSelect("Body text", "body")}`)}
+      ${this.#group("Or choose each font", html`${this.#fontSelect("Headings", "heading")} ${this.#fontSelect("Body text", "body")}`)}
       ${this._advanced
         ? this.#group("Loading", html`
       <div class="td-field">
@@ -1381,19 +1337,10 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   #fontSelect(label: string, role: "heading" | "body"): TemplateResult {
     const fonts = this._options?.fonts ?? [];
     const current = this._recipe.fonts[role];
-    const custom = current.id === "custom";
     // Draw each Google font in itself: load just the glyphs of the samples.
     loadFontSpecimens(fonts.filter((f) => f.source === "google").map((f) => f.name), FONT_SAMPLE.heading + FONT_SAMPLE.body + fonts.map((f) => f.name).join(""));
-    this.#loadCustomSpecimens();
-    const customName = (custom ? current.name : null) || "Your own font";
     const items = [
-      {
-        value: "custom",
-        label: customName,
-        family: custom && current.name ? `"${current.name}", ${FALLBACK_SAMPLE[current.category ?? "sans"] ?? FALLBACK_SAMPLE.sans}` : FALLBACK_SAMPLE.sans,
-        group: "custom",
-        badge: "Your font",
-      },
+      ...(current.id === "custom" ? [{ value: "custom", label: `${current.name ?? "Your font"} (uploaded)`, family: `"${current.name}", sans-serif`, group: "custom", badge: "Uploaded" }] : []),
       ...fonts.map((f) => ({
         value: f.id,
         label: f.name,
@@ -1402,139 +1349,12 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         badge: f.source === "system" ? "No download" : undefined,
       })),
     ];
-    return html`${specimenPicker({
+    return specimenPicker({
       label, value: current.id, items, sample: FONT_SAMPLE[role],
       search: this._fontSearch[role], onSearch: (text) => (this._fontSearch = { ...this._fontSearch, [role]: text }),
       filters: FONT_FILTERS, filter: this._fontFilter[role], onFilter: (v) => (this._fontFilter = { ...this._fontFilter, [role]: v }),
-      onChange: (id) => this.#update((r) => ({
-        ...r,
-        // Keep the files and name already uploaded when "Your own font" is picked again.
-        fonts: { ...r.fonts, [role]: id === "custom" ? { ...r.fonts[role], id: "custom", category: r.fonts[role].category ?? "sans" } : { id } },
-      })),
-    })}
-    ${custom ? this.#customFontFields(role) : nothing}`;
-  }
-
-  /**
-   * SK-08.3.1: a font of the customer's own, per role. The files come from the Media library (nothing is
-   * uploaded from here and nothing executable is accepted: the server takes .woff2/.woff only), and the
-   * theme stores their site-relative URLs, so the website serves them itself.
-   */
-  #customFontFields(role: "heading" | "body"): TemplateResult {
-    const font = this._recipe.fonts[role];
-    const files = font.files ?? [];
-    const error = this._fontError[role];
-    const name = font.name ?? "";
-    const category = font.category ?? "sans";
-    return html`<div class="td-ownfont">
-      <div class="td-field">
-        <span class="td-label" id=${`fontname-${role}`}>Font name</span>
-        <input type="text" placeholder="e.g. Brand Sans" aria-labelledby=${`fontname-${role}`} .value=${name}
-          @change=${(e: Event) => this.#setFont(role, { name: (e.target as HTMLInputElement).value.trim() || null })} />
-        <span class="td-help">The family name used in CSS. Letters, numbers, spaces and hyphens.</span>
-      </div>
-      <div class="td-field">
-        <span class="td-label">Falls back to</span>
-        ${segmented("Fallback", category, CUSTOM_FONT_CATEGORIES, (v) => this.#setFont(role, { category: v }))}
-        <span class="td-help">Shown while the font downloads, and if it never arrives.</span>
-      </div>
-      <div class="td-field">
-        <span class="td-label">Font files</span>
-        <span class="td-help">Upload .woff2 (or .woff) files to the Media library, then add them here &mdash; one per weight
-          you use. The file name sets the weight and italic for you (e.g. <code>brand-sans-bold.woff2</code>).</span>
-        ${files.length
-          ? html`<ul class="td-fontfiles">
-            ${files.map((file, index) => html`<li>
-              <code title=${file.url}>${file.url.split("/").pop()}</code>
-              <label class="td-fontfile-weight">
-                <span class="vc-visually-hidden">Weight of ${file.url.split("/").pop()}</span>
-                <select @change=${(e: Event) => this.#setFontFile(role, index, { weight: Number((e.target as HTMLSelectElement).value) })}>
-                  ${CUSTOM_FONT_WEIGHTS.map((w) => html`<option value=${w} ?selected=${w === file.weight}>${w}</option>`)}
-                </select>
-              </label>
-              <label class="td-fontfile-style">
-                <input type="checkbox" ?checked=${file.style === "italic"}
-                  @change=${(e: Event) => this.#setFontFile(role, index, { style: (e.target as HTMLInputElement).checked ? "italic" : "normal" })} />
-                Italic
-              </label>
-              <button type="button" class="td-link" @click=${() => this.#removeFontFile(role, index)}>Remove</button>
-            </li>`)}
-          </ul>`
-          : html`<p class="td-help" role="status">No files yet &mdash; the fallback stack is used until one is added.</p>`}
-        ${files.length < MAX_FONT_FILES
-          ? html`<umb-input-media max="1" .selection=${[]}
-              @change=${(e: Event) => {
-                const key = ((e.target as UmbInputMediaElement).selection ?? [])[0];
-                if (key) void this.#addFontFile(role, key);
-              }}></umb-input-media>`
-          : html`<p class="td-help">Up to ${MAX_FONT_FILES} files.</p>`}
-        ${error ? html`<p class="td-fonterror" role="alert">${error}</p>` : nothing}
-      </div>
-      ${name && files.length
-        ? html`<p class="td-ownfont-sample" style=${`font-family:"${name}", ${FALLBACK_SAMPLE[category] ?? FALLBACK_SAMPLE.sans}`}>${FONT_SAMPLE[role]}</p>`
-        : nothing}
-    </div>`;
-  }
-
-  #setFont(role: "heading" | "body", patch: Partial<RecipeFont>): void {
-    this.#update((r) => ({ ...r, fonts: { ...r.fonts, [role]: { ...r.fonts[role], id: "custom", ...patch } } }));
-  }
-
-  #setFontFile(role: "heading" | "body", index: number, patch: Partial<RecipeFontFile>): void {
-    const files = (this._recipe.fonts[role].files ?? []).map((f, i) => (i === index ? { ...f, ...patch } : f));
-    this.#setFont(role, { files });
-  }
-
-  #removeFontFile(role: "heading" | "body", index: number): void {
-    this.#setFont(role, { files: (this._recipe.fonts[role].files ?? []).filter((_, i) => i !== index) });
-  }
-
-  /** Asks the server what a picked Media item is: a usable font file, or why it is not. */
-  async #addFontFile(role: "heading" | "body", mediaKey: string): Promise<void> {
-    if (!this.#getConfig) return;
-    try {
-      const file = await fetchThemeFontFile(this.#getConfig, mediaKey);
-      const current = this._recipe.fonts[role];
-      const files = current.files ?? [];
-      if (files.some((f) => f.url === file.url)) {
-        this._fontError = { ...this._fontError, [role]: "That file is already on this font." };
-        return;
-      }
-
-      this._fontError = { ...this._fontError, [role]: undefined };
-      this.#setFont(role, {
-        name: current.name || file.suggestedName,
-        category: current.category ?? "sans",
-        files: [...files, { url: file.url, weight: file.weight, style: file.style }].slice(0, MAX_FONT_FILES),
-      });
-    } catch (error) {
-      this._fontError = {
-        ...this._fontError,
-        [role]: serverErrorMessage(error) ?? "That media item could not be used as a font file.",
-      };
-    }
-  }
-
-  /**
-   * Makes the editor's own specimens render in an uploaded font: the theme's @font-face rules are served to
-   * the website and the preview frame, not to the backoffice, so the files are declared here as well.
-   */
-  #loadCustomSpecimens(): void {
-    for (const role of ["heading", "body"] as const) {
-      const font = this._recipe.fonts[role];
-      if (font.id !== "custom" || !font.name) continue;
-      for (const file of font.files ?? []) {
-        const id = `${font.name}|${file.url}|${file.weight}|${file.style}`;
-        if (this.#loadedFontFiles.has(id)) continue;
-        this.#loadedFontFiles.add(id);
-        try {
-          const face = new FontFace(font.name, `url("${file.url}")`, { weight: String(file.weight), style: file.style });
-          void face.load().then((loaded) => document.fonts.add(loaded)).then(() => this.requestUpdate()).catch(() => undefined);
-        } catch {
-          // A browser without the FontFace API simply shows the fallback stack.
-        }
-      }
-    }
+      onChange: (id) => this.#update((r) => ({ ...r, fonts: { ...r.fonts, [role]: { id } } })),
+    });
   }
 
   #typeSection(): TemplateResult {
@@ -1786,7 +1606,17 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
 
   #advancedSection(): TemplateResult {
     const overrides = Object.entries(this._recipe.overrides ?? {});
+    const heading = this._recipe.fonts.heading;
     return html`
+      ${this.#group("Your own font", html`
+      <p class="td-help">Upload a .woff2 file to the Media library, then paste its address here (e.g. /media/abc/brand.woff2).</p>
+      <div class="td-field">
+        <input type="text" placeholder="Font name, e.g. Brand Sans" .value=${heading.id === "custom" ? heading.name ?? "" : ""}
+          @change=${(e: Event) => this.#setCustomFont((e.target as HTMLInputElement).value, heading.files?.[0]?.url ?? "")} />
+        <input type="text" placeholder="/media/…/font.woff2" .value=${heading.id === "custom" ? heading.files?.[0]?.url ?? "" : ""}
+          @change=${(e: Event) => this.#setCustomFont(heading.name ?? "", (e.target as HTMLInputElement).value)} />
+        <span class="td-help">Used for headings and body text. Choose a font in Fonts to switch back.</span>
+      </div>`)}
       ${this.#group("Individual design tokens", html`
       <p class="td-help">For developers: exact values that win over the choices above, e.g. color.status.error = #B91C1C.</p>
       <ul class="td-overrides">
@@ -1838,6 +1668,15 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
         @input=${(e: Event) => (this._importText = (e.target as HTMLTextAreaElement).value)}></textarea>
       <button type="button" ?disabled=${!this._importText.trim()} @click=${() => this.#importJson()}>Import</button>`)}
     `;
+  }
+
+  #setCustomFont(name: string, url: string): void {
+    const clean = name.trim();
+    if (!clean) return;
+    this.#update((r) => {
+      const font = { id: "custom", name: clean, category: "sans", files: url.trim() ? [{ url: url.trim(), weight: 400, style: "normal" as const }] : [] };
+      return { ...r, fonts: { ...r.fonts, heading: font, body: font } };
+    });
   }
 
   /** Phase D: structured shadow → design-token override (shadow.large). */
@@ -2000,16 +1839,6 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
   }
 
   static override styles = [controlStyles, chromePreviewStyles, css`
-    /* SK-08.3.1 own fonts */
-    .td-ownfont { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--uui-color-border); border-radius: 8px; background: var(--uui-color-surface-alt); }
-    .td-ownfont > .td-field:last-of-type { margin-bottom: 0; }
-    .td-ownfont input[type="text"] { width: 100%; box-sizing: border-box; }
-    .td-fontfiles { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-    .td-fontfiles li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
-    .td-fontfiles code { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .td-fontfile-style { display: inline-flex; align-items: center; gap: 4px; }
-    .td-fonterror { color: var(--uui-color-danger, #b91c1c); font-size: 12px; margin: 6px 0 0; }
-    .td-ownfont-sample { margin: 10px 0 0; font-size: 20px; line-height: 1.3; }
     /* SK-08.12 colour schemes and button styles */
     .td-schemes { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; }
     .td-scheme { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.55rem 0.65rem; border: 1px solid; border-radius: 6px; font-size: 0.8125rem; }

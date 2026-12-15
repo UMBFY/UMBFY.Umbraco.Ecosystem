@@ -54,6 +54,30 @@ public sealed class DesignSnapshotEditorTests
         Assert.DoesNotContain("Prop(SiteBuilderAliases.ThemeDesign, SnapshotName, designer", source, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Owner decision, 2026-12-15: the native tabs are the final V1 editing surface. The Theme Designer data
+    /// type stays provisioned as ADR-0020's rollback path, but no property of the theme may be declared on it —
+    /// a second editable copy of the design is exactly what ADR-0020 removed, and re-binding it would put a
+    /// competing writer back on the derived snapshot.
+    /// </summary>
+    [Fact]
+    public void NoThemeProperty_IsDeclaredOnTheRetiredDesigner()
+    {
+        string source = File.ReadAllText(
+            Path.Combine(RepositoryRoot(), "src", "Extensions", "StarterKit", "UMBFY.Umbraco.StarterKit",
+                "Components", "Schema", "StarterKitComponentSchemaInstaller.Themes.cs"));
+
+        // The only mentions of the designer data type are the one that provisions it and the one that re-points
+        // an upgraded site off it; none declares a property with it.
+        Assert.DoesNotContain(", designer,", source, StringComparison.Ordinal);
+        Assert.DoesNotContain(", designer)", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("designer with {", source, StringComparison.Ordinal);
+
+        Assert.DoesNotContain(
+            NativeThemeProperties.All,
+            property => property.Alias == SiteBuilderAliases.ThemeDesign);
+    }
+
     [Fact]
     public void BasedOn_UsesThePresetPicker_SoAPresetFillsInTheNativeProperties()
     {

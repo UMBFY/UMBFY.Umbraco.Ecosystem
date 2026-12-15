@@ -13,6 +13,13 @@
 > handler and read-only in the backoffice, and the Theme Designer property editor is no longer bound to it.
 > An empty native property on a migrated theme means *cleared*, not *inherit the old recipe*.
 
+> **Owner decision (2026-12-15): the native tabs are final for V1.** The Theme Designer visual editor is
+> retired as an editing surface and will not be bound to a workspace view in V1. It stays registered only as the
+> rollback path ADR-0020 keeps, so nothing new is built into it; where this document describes designing a theme
+> "visually" in that editor, read it as a record of how 0.103 worked. Everything an editor needs is on the
+> theme's own tabs — Colours, Fonts (Font Library and Typography), Shape, Sections, Buttons, Layout and Motion —
+> each a native property with the picture selectors and live previews described below.
+
 SK-08.3 builds on [Website Settings](./WEBSITE-SETTINGS.md). A website's look (colours, fonts, text,
 buttons, spacing) is a **Theme** node under its Website Settings. Editors design it visually and see
 their own pages update as they go. Pages can use another Theme, for example for a campaign.
