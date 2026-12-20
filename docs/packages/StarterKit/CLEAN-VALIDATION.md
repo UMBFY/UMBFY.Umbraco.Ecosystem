@@ -166,6 +166,32 @@ reports the result — asserts the header, hero and footer rendered, then re-rea
 the aliases in `Fixtures/expected-installed.json` (`requiredDocumentTypeAliases`, `minDocumentTypeCount`).
 Both channels now report 143 document types and `starter-kit-component-schema-v19`.
 
+### Browser evidence for the first-website journey (#266)
+
+`scripts/sk-first-website.mjs` drives the journey a real first install takes, against a host that installed
+the package from NuGet and nothing else: sign in, create a website from the Starter Sites dashboard, create a
+second website beside it, edit the home page, publish, and see the change on the front end.
+
+```bash
+# the clean host must be HTTPS: the backoffice OpenIddict endpoint refuses plain HTTP, so an http host can
+# report RuntimeLevel.Run and still be unable to log anyone in
+pwsh scripts/Initialize-StarterKitTestDb.ps1 -Channel 18 -Scenario installed -RunId web-evidence
+pwsh scripts/Run-StarterKitCleanHost.ps1 -Channel 18 -Scenario installed -RunId web-evidence -Urls https://127.0.0.1:52443
+```
+
+```bash
+UMBFY_BO_USER=... UMBFY_BO_PASSWORD=... node scripts/sk-first-website.mjs   --base https://127.0.0.1:52443 --out artifacts/starter-kit/web/u18 --label u18
+```
+
+Restart the host on the same database and run it again with `--verify-only`: that pass asserts the two
+websites, the published edit in the front end's `<title>` and every shown image, without creating anything.
+Each run writes `<label>.json` and a screenshot per step under `--out` (gitignored).
+
+Two things the script knows that a hand-written check would get wrong. The Starter Sites dashboard shows
+only a spinner while an import runs, so it waits for the site to appear at the tree root rather than for a
+message. And the footer carries a light/dark logo pair whose hidden half never finishes decoding, so the
+image check counts only the images the visitor is shown.
+
 ## Beyond the clean install (0.26)
 
 The clean-install validation stays deliberately small: package, schema, assets and restart on an empty site.
