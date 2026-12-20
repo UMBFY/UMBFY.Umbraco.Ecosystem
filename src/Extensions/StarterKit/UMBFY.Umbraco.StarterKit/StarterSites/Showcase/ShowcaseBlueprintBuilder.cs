@@ -92,7 +92,7 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             + "built, change it, and rebuild it on a page of your own. These pages are hidden from search engines "
             + "and left out of the sitemap, and you can remove them whenever you like.",
             [TextBlock("Component Showcase", "Every component, every built-in design.", null), SiteMapBlock()],
-            categoryPages);
+            [ShowcaseDesignSystemPages.Build(), .. categoryPages]);
 
         return new ShowcasePlan([index], Media(mediaRefs), cases);
     }

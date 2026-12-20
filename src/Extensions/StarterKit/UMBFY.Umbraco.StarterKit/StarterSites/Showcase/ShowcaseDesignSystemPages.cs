@@ -1,0 +1,309 @@
+using System.Text.Json.Nodes;
+using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.DesignSystem;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
+
+namespace UMBFY.Umbraco.StarterKit.StarterSites.Showcase;
+
+/// <summary>
+/// The global design-system pages: colours, typography, buttons, sections and spacing, backgrounds and motion,
+/// and the shared intro/outro. They are built from the catalogues the theme itself is built from
+/// (<see cref="DesignTokenIds"/>, <see cref="TypographyRoles"/>, <see cref="ButtonStyleCatalog"/>,
+/// <see cref="SpacingPreset"/>), and they carry no CSS of their own: every swatch is a real section whose
+/// background is a semantic token, every button is a real button, so editing the theme on its native tabs changes
+/// these pages at the next render with nothing to regenerate.
+/// </summary>
+internal static class ShowcaseDesignSystemPages
+{
+    internal const string IndexRef = "showcase-design";
+
+    /// <summary>Surface tokens, in the order the Colours tab lists them.</summary>
+    private static readonly (string Token, string Name, string What)[] Surfaces =
+    [
+        (DesignTokenIds.ColorSurfacePage, "Page", "the colour behind ordinary content"),
+        (DesignTokenIds.ColorSurfaceSecondary, "Secondary", "a quiet band that separates one section from the next"),
+        (DesignTokenIds.ColorSurfaceMuted, "Muted", "the softest background, for asides and notes"),
+        (DesignTokenIds.ColorSurfaceElevated, "Elevated", "cards and panels that sit above the page"),
+        (DesignTokenIds.ColorSurfaceInverse, "Inverse", "the dark band, with light text chosen for contrast"),
+        (DesignTokenIds.ColorSurfacePrimary, "Brand", "the brand colour used as a full-width background"),
+    ];
+
+    internal static BlueprintPage Build()
+    {
+        List<BlueprintPage> pages =
+        [
+            Colours(),
+            Typography(),
+            Buttons(),
+            SectionsAndSpacing(),
+            BackgroundsAndMotion(),
+            IntroAndOutro(),
+        ];
+
+        return Page(
+            IndexRef,
+            "Design system",
+            "Every colour, type style, button, section and effect this website's theme defines, shown on the "
+            + "website itself. Change the theme on its own tabs and these pages change with it.",
+            [Text("Design system", "The theme, rendered by the website that uses it.", "compact"), SiteMap],
+            pages);
+    }
+
+    // ---------------------------------------------------------------- colours
+
+    private static BlueprintPage Colours()
+    {
+        JsonArray blocks = [Text("Colours and schemes", "Each band below is a real section with that surface token as its background, so the text and buttons inside it show the pairing the theme actually resolves.", "compact")];
+        foreach ((string token, string name, string what) in Surfaces)
+        {
+            blocks.Add(Section(
+                name,
+                $"{name} — {what}. Token: {token}",
+                token,
+                "comfortable"));
+        }
+
+        return Page(
+            Ref("colours"),
+            "Colours and schemes",
+            "The theme's surface, text and border tokens, each shown as the band it paints.",
+            blocks,
+            []);
+    }
+
+    // ---------------------------------------------------------------- type
+
+    private static BlueprintPage Typography()
+    {
+        JsonArray blocks =
+        [
+            Text("Typography", "Headings are HTML tags, so a heading's level is its place in the document outline, not a size. The sizes come from the theme's type scale.", "compact"),
+            new JsonObject
+            {
+                ["type"] = "text",
+                ["body"] = Specimen(),
+                ["settings"] = new JsonObject { ["variant"] = "default" },
+            },
+        ];
+
+        foreach (IGrouping<string, TypographyRoles.TypographyRole> group in TypographyRoles.All
+                     .GroupBy(r => r.Group, StringComparer.OrdinalIgnoreCase))
+        {
+            blocks.Add(Text(
+                group.Key,
+                "Roles on this group: " + string.Join(", ", group.Select(r => $"{r.Name} ({r.Id})")) + ".",
+                "compact"));
+        }
+
+        return Page(
+            Ref("typography"),
+            "Typography",
+            "Headings, body copy, lists, links and quotations as this theme sets them.",
+            blocks,
+            []);
+    }
+
+    private static string Specimen() =>
+        "<h1>Heading level one</h1>"
+        + "<p>Body copy sits at the size and line height the theme's type scale defines. A <a href=\"#\">link</a> "
+        + "takes the link colour, <strong>bold</strong> and <em>italic</em> take the weights the font provides.</p>"
+        + "<h2>Heading level two</h2>"
+        + "<p>Paragraphs after a heading inherit the spacing scale, so rhythm stays even without anyone setting "
+        + "margins by hand.</p>"
+        + "<h3>Heading level three</h3>"
+        + "<ul><li>An unordered list item</li><li>A second item, long enough to wrap on a narrow screen and show "
+        + "how the indent holds</li></ul>"
+        + "<ol><li>An ordered list item</li><li>A second step</li></ol>"
+        + "<h4>Heading level four</h4>"
+        + "<blockquote><p>A quotation takes the theme's quote treatment.</p></blockquote>"
+        + "<h5>Heading level five</h5><h6>Heading level six</h6>"
+        + "<p><small>Small print, captions and legal notes.</small></p>";
+
+    // ---------------------------------------------------------------- buttons
+
+    private static BlueprintPage Buttons()
+    {
+        JsonArray blocks = [Text("Buttons", "Every built-in button style, as the theme resolves it. Hover, focus and active states are part of the style: move the pointer over one, then reach it with the keyboard to see the focus ring.", "compact")];
+        foreach (DesignButtonStyle style in ButtonStyleCatalog.BuiltIn)
+        {
+            blocks.Add(new JsonObject
+            {
+                ["type"] = "cta",
+                ["heading"] = style.Name,
+                ["description"] = $"Style id <strong>{style.Id}</strong> — base {style.Base}"
+                    + (style.Scheme is null ? string.Empty : $", scheme {style.Scheme}") + ".",
+                ["buttons"] = new JsonArray
+                {
+                    new JsonObject { ["label"] = style.Name, ["style"] = style.Id, ["page"] = ShowcaseBlueprintBuilder.IndexRef },
+                    new JsonObject { ["label"] = "Beside it", ["style"] = style.Id, ["page"] = ShowcaseBlueprintBuilder.IndexRef },
+                },
+                ["settings"] = new JsonObject { ["variant"] = "default", ["spacing"] = new JsonObject { ["preset"] = "compact" } },
+            });
+        }
+
+        return Page(
+            Ref("buttons"),
+            "Buttons",
+            "The Base Button and every named button style, with their states.",
+            blocks,
+            []);
+    }
+
+    // ---------------------------------------------------------------- sections
+
+    private static BlueprintPage SectionsAndSpacing()
+    {
+        JsonArray blocks =
+        [
+            Text("Sections and spacing", $"A section's padding comes from one spacing scale. The permanent base style is \"{SectionStyleCatalog.DefaultName}\" (id {SectionStyleCatalog.DefaultId}); named styles added on the theme's Sections tab appear in every section's own picker.", "compact"),
+        ];
+
+        foreach (SpacingPreset preset in Enum.GetValues<SpacingPreset>())
+        {
+            string id = preset.ToString().ToLowerInvariant();
+            blocks.Add(Section(
+                $"Spacing: {preset}",
+                $"Preset <strong>{id}</strong> — scale step {SpacingPresetMap.ToScaleStep(preset)}.",
+                preset == SpacingPreset.None ? DesignTokenIds.ColorSurfacePage : DesignTokenIds.ColorSurfaceSecondary,
+                id));
+        }
+
+        return Page(
+            Ref("sections"),
+            "Sections and spacing",
+            "Section styles, containers and the one spacing scale behind them.",
+            blocks,
+            []);
+    }
+
+    // ---------------------------------------------------------------- motion
+
+    private static BlueprintPage BackgroundsAndMotion()
+    {
+        JsonArray blocks =
+        [
+            Text("Backgrounds and motion", "Backgrounds, effects and motion are one setting group on every component. Motion respects the reader: with \"reduce motion\" set in the operating system, none of the animation below runs.", "compact"),
+        ];
+
+        foreach ((string animation, string hover, string what) in new[]
+                 {
+                     ("fade", "lift", "a quiet fade in, and a lift under the pointer"),
+                     ("stagger", "zoom", "children arriving one after another"),
+                     ("slide-up", "glow", "a rise from below"),
+                 })
+        {
+            JsonObject section = Section($"Motion: {animation}", what + ".", DesignTokenIds.ColorSurfaceSecondary, "comfortable");
+            section["settings"]!["componentDesign"] = new JsonObject { ["animation"] = animation, ["hover"] = hover };
+            blocks.Add(section);
+        }
+
+        foreach (string strength in new[] { "subtle", "medium", "strong" })
+        {
+            JsonObject section = Section(
+                $"Parallax: {strength}",
+                $"A background image that moves more slowly than the page — strength <strong>{strength}</strong>.",
+                DesignTokenIds.ColorSurfaceInverse,
+                "spacious");
+            section["settings"]!["componentDesign"] = new JsonObject { ["parallax"] = strength };
+            blocks.Add(section);
+        }
+
+        return Page(
+            Ref("motion"),
+            "Backgrounds and motion",
+            "Gradients, image backgrounds, hover effects, animation and parallax.",
+            blocks,
+            []);
+    }
+
+    // ---------------------------------------------------------------- intro
+
+    private static BlueprintPage IntroAndOutro()
+    {
+        JsonObject block = new()
+        {
+            ["type"] = "iconList",
+            ["heading"] = "A shared intro",
+            ["description"] = "The intro is each block's own heading and description, shown above its content; the outro owns its own four fields and sits below.",
+            [ComponentSchemaAliases.ShowIntroAlias] = true,
+            [ComponentSchemaAliases.ShowOutroAlias] = true,
+            [ComponentSchemaAliases.OutroHeadingAlias] = "And a shared outro",
+            [ComponentSchemaAliases.OutroDescriptionAlias] = "The same three fields every component has, in the same order, under the content instead of over it.",
+            [ComponentSchemaAliases.OutroButtonsAlias] = new JsonArray
+            {
+                new JsonObject { ["label"] = "Back to the showcase", ["style"] = "primary", ["page"] = ShowcaseBlueprintBuilder.IndexRef },
+            },
+            ["items"] = new JsonArray
+            {
+                new JsonObject { ["heading"] = "One vocabulary", ["description"] = "Heading, description, buttons — on every component that can carry them." },
+                new JsonObject { ["heading"] = "Independent switches", ["description"] = "Show the intro, the outro, both or neither." },
+                new JsonObject { ["heading"] = "No second owner", ["description"] = "The intro reuses the block's own heading, so Content never shows the same field twice." },
+            },
+            ["settings"] = new JsonObject { ["variant"] = "checklist" },
+        };
+
+        return Page(
+            Ref("intro-outro"),
+            "Intro and outro",
+            "The shared intro and outro every component can carry.",
+            [Text("Intro and outro", "One set of fields, in one place, on every component.", "compact"), block],
+            []);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /// <summary>The site map component, rendering this page's own children as a linked index.</summary>
+    private static JsonObject SiteMap => new()
+    {
+        ["type"] = "siteMap",
+        ["settings"] = new JsonObject { ["variant"] = "tree" },
+    };
+
+    private static string Ref(string name) => IndexRef + "-" + name;
+
+    private static BlueprintPage Page(string pageRef, string name, string summary, JsonArray blocks, IReadOnlyList<BlueprintPage> children) =>
+        new(pageRef,
+            name,
+            BlueprintPage.PageType,
+            new JsonObject
+            {
+                [SiteBuilder.SiteBuilderAliases.MetaTitle] = name,
+                [SiteBuilder.SiteBuilderAliases.MetaDescription] = summary.Length > 160 ? summary[..157] + "..." : summary,
+                [SiteBuilder.SiteBuilderAliases.NoIndex] = true,
+            },
+            blocks,
+            children);
+
+    private static JsonObject Text(string heading, string description, string spacing) =>
+        new()
+        {
+            ["type"] = "text",
+            ["heading"] = heading,
+            ["description"] = description,
+            ["settings"] = new JsonObject
+            {
+                ["variant"] = "default",
+                ["spacing"] = new JsonObject { ["preset"] = spacing },
+            },
+        };
+
+    /// <summary>A real Section Container, so the band is the theme's own, not a copy of it.</summary>
+    private static JsonObject Section(string heading, string description, string surfaceToken, string spacing) =>
+        new()
+        {
+            ["type"] = "section",
+            ["settings"] = new JsonObject
+            {
+                ["variant"] = "default",
+                ["spacing"] = new JsonObject { ["preset"] = spacing },
+                ["background"] = new JsonObject { ["kind"] = "semantic", ["colorTokenId"] = surfaceToken },
+            },
+            ["areas"] = new JsonObject
+            {
+                ["content"] = new JsonArray
+                {
+                    Text(heading, description, "compact"),
+                },
+            },
+        };
+}

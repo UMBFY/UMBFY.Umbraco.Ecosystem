@@ -31,6 +31,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
 using UMBFY.Umbraco.StarterKit.StarterSites;
+using UMBFY.Umbraco.StarterKit.StarterSites.Showcase;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -233,6 +234,8 @@ public sealed class StarterKitComposer : IComposer
         // Starter sites: one-click complete websites.
         builder.Services.AddSingleton<IStarterSiteCatalog, EmbeddedStarterSiteCatalog>();
         builder.Services.AddScoped<IStarterSiteImporter, StarterSiteImporter>();
+        builder.Services.AddSingleton<IShowcaseBlueprintBuilder, ShowcaseBlueprintBuilder>();
+        builder.Services.AddScoped<IShowcaseInstaller, ShowcaseInstaller>();
         builder.Services.AddSingleton<IStarterSiteFirstBoot, StarterSiteFirstBoot>();
         builder.Services.AddScoped<SiteBuilder.Provisioning.ISiteProvisioningService, SiteBuilder.Provisioning.SiteProvisioningService>();
         builder.Services.AddScoped<SiteBuilder.Onboarding.IWebsiteSetupStatusService, SiteBuilder.Onboarding.WebsiteSetupStatusService>();

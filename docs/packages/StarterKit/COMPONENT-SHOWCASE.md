@@ -85,3 +85,28 @@ Every registered component and every built-in variant appears, with an explicit 
 not applicable, or not testable, each with a reason. The count is checked against the registry in a test, so
 a new component fails the build until it is accounted for. Browser evidence per category at 1440 / 768 / 390,
 and theme-change propagation proven by editing a theme value and re-rendering a showcase page.
+
+## Implementation (0.104)
+
+| Piece | Where |
+| --- | --- |
+| Plan (pages, media, acceptance cases) | `StarterSites/Showcase/ShowcaseBlueprintBuilder.cs` |
+| Design-system pages | `StarterSites/Showcase/ShowcaseDesignSystemPages.cs` |
+| Install / status / remove | `StarterSites/Showcase/ShowcaseInstaller.cs` |
+| HTTP | `starter-sites/{homeKey}/showcase` — `GET` status, `POST` install, `DELETE` remove (admin for the writes) |
+| Create-a-site option | `StarterSiteImportRequestModel.IncludeComponentShowcase`, default **true**; the wizard's checkbox is checked |
+| Existing site | Getting Started dashboard → the website's card → **Install Component Showcase** |
+| Ownership record | `IKeyValueService`, key `UMBFY.StarterKit.Showcase.<homeKey:N>` |
+
+Two rules carry the whole installer: it records every node it creates against the site, and it never writes to a
+node it did not create. So a second install adds only what is missing, an editor's changes to a demonstration page
+survive it, and removal deletes exactly the recorded nodes.
+
+### Design-system pages
+
+`Design system` holds one child per topic — Colours and schemes, Typography, Buttons, Sections and spacing,
+Backgrounds and motion, Intro and outro. Each is generated from the catalogue the theme itself is built from
+(`DesignTokenIds`, `TypographyRoles`, `ButtonStyleCatalog`, `SpacingPreset`), and carries no CSS of its own: a
+colour band is a real Section Container whose background is a *semantic token*, a button is a real button in a CTA
+block. `ShowcaseDesignSystemTests` asserts the pages against those catalogues (and that no literal colour appears),
+so editing the theme on its native tabs changes these pages at the next render, with nothing to regenerate.

@@ -8,6 +8,7 @@ using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Forms;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Provisioning;
 using UMBFY.Umbraco.StarterKit.StarterSites;
+using UMBFY.Umbraco.StarterKit.StarterSites.Showcase;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
@@ -27,6 +28,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
 {
     private readonly IStarterSiteCatalog _catalog;
     private readonly IStarterSiteImporter _importer;
+    private readonly IShowcaseInstaller _showcase;
     private readonly IBuiltInThemes _themes;
     private readonly IFormSubmissionStore _submissions;
     private readonly IBackOfficeSecurityAccessor _security;
@@ -38,6 +40,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
     public StarterSitesController(
         IStarterSiteCatalog catalog,
         IStarterSiteImporter importer,
+        IShowcaseInstaller showcase,
         IBuiltInThemes themes,
         IFormSubmissionStore submissions,
         IBackOfficeSecurityAccessor security,
@@ -52,6 +55,7 @@ public sealed class StarterSitesController : ManagementApiControllerBase
         _provisioning = provisioning;
         _catalog = catalog;
         _importer = importer;
+        _showcase = showcase;
         _themes = themes;
         _submissions = submissions;
         _security = security;
@@ -155,9 +159,24 @@ public sealed class StarterSitesController : ManagementApiControllerBase
             }
         }
 
+        bool showcaseInstalled = false;
+        if (result.Success && model.IncludeComponentShowcase && result.HomeKey is { } showcaseHome)
+        {
+            ShowcaseInstallResult showcase = await _showcase
+                .InstallAsync(showcaseHome, userId, cancellationToken)
+                .ConfigureAwait(false);
+            showcaseInstalled = showcase.Success;
+            warnings.AddRange(showcase.Warnings);
+            if (!showcase.Success)
+            {
+                warnings.Add(showcase.Error ?? "The Component Showcase could not be installed.");
+            }
+        }
+
         StarterSiteImportResponse response = new()
         {
             Success = result.Success,
+            ShowcaseInstalled = showcaseInstalled,
             HomeKey = result.HomeKey,
             PagesCreated = result.PagesCreated,
             MediaCreated = result.MediaCreated,
@@ -166,6 +185,41 @@ public sealed class StarterSitesController : ManagementApiControllerBase
             Error = result.Error,
         };
         return result.Success ? Ok(response) : BadRequest(response);
+    }
+
+    /// <summary>Whether this website has the Component Showcase, and whether the package has gained pages since.</summary>
+    [HttpGet("{homeKey:guid}/showcase")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(ShowcaseStatus), StatusCodes.Status200OK)]
+    public IActionResult ShowcaseStatus(Guid homeKey) => Ok(_showcase.Status(homeKey));
+
+    /// <summary>
+    /// Installs the Component Showcase into an existing website. Nothing is inserted into a site without this
+    /// call: installing the package never creates demonstration content on its own.
+    /// </summary>
+    [HttpPost("{homeKey:guid}/showcase")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
+    [ProducesResponseType(typeof(ShowcaseInstallResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ShowcaseInstallResult), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> InstallShowcase(Guid homeKey, CancellationToken cancellationToken)
+    {
+        int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1;
+        ShowcaseInstallResult result = await _showcase.InstallAsync(homeKey, userId, cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : BadRequest(result);
+    }
+
+    /// <summary>Removes the Component Showcase: only the pages and images this package created.</summary>
+    [HttpDelete("{homeKey:guid}/showcase")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
+    [ProducesResponseType(typeof(ShowcaseRemovalResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ShowcaseRemovalResult), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> RemoveShowcase(Guid homeKey, CancellationToken cancellationToken)
+    {
+        int userId = _security.BackOfficeSecurity?.CurrentUser?.Id ?? -1;
+        ShowcaseRemovalResult result = await _showcase.RemoveAsync(homeKey, userId, cancellationToken).ConfigureAwait(false);
+        return result.Success ? Ok(result) : BadRequest(result);
     }
 
     /// <summary>The websites that can be cloned (SK-08.5).</summary>
@@ -349,6 +403,9 @@ public sealed class StarterSiteImportRequestModel
 
     /// <summary>Also create "{Site} Editors", limited to the new website and its images.</summary>
     public bool CreateEditorGroup { get; init; }
+
+    /// <summary>Add the Component Showcase: one demonstration page per component, in this site's theme.</summary>
+    public bool IncludeComponentShowcase { get; init; } = true;
 }
 
 public sealed class SiteCloneRequestModel
@@ -388,6 +445,9 @@ public sealed class SiteCloneResponse
 public sealed class StarterSiteImportResponse
 {
     public bool Success { get; init; }
+
+    /// <summary>Whether the Component Showcase was added to the new website.</summary>
+    public bool ShowcaseInstalled { get; init; }
 
     public Guid? HomeKey { get; init; }
 

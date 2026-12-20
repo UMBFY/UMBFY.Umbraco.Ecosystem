@@ -42,6 +42,8 @@ export interface StarterSiteCatalog {
 
 export interface StarterSiteImportResponse {
   success: boolean;
+  /** Phase 2: whether the Component Showcase was added to the new website. */
+  showcaseInstalled?: boolean;
   homeKey?: string | null;
   pagesCreated: number;
   mediaCreated: number;
@@ -118,7 +120,14 @@ export async function fetchStarterSitePreview(
 
 export async function createStarterSite(
   getConfig: StarterKitAuthConfigProvider,
-  request: { kitId: string; themeId: string; siteName: string; hostname?: string; createEditorGroup?: boolean },
+  request: {
+    kitId: string;
+    themeId: string;
+    siteName: string;
+    hostname?: string;
+    createEditorGroup?: boolean;
+    includeComponentShowcase?: boolean;
+  },
 ): Promise<StarterSiteImportResponse> {
   try {
     return await starterKitFetch<StarterSiteImportResponse>(getConfig, "starter-sites", {
@@ -255,4 +264,74 @@ export function describeSchemaStatus(s: SchemaUpgradeStatus): SchemaHealth {
   if (s.upToDate && !s.configurationFoldersComplete) advice.unshift("Menus, headers, footers or themes have not all been moved into their Navigation and Designs folders yet.");
   if (s.upToDate && !s.websiteSettingsComplete) advice.unshift("Some websites have not been moved to Global Configuration yet (their Home page has unpublished changes).");
   return { tone: s.lastRun && !s.lastRun.success ? "danger" : "warning", headline: "The content structure needs an upgrade.", advice };
+}
+
+/** Phase 2: the Component Showcase — one demonstration page per component, in the website's own theme. */
+export interface ShowcaseStatus {
+  installed: boolean;
+  pages: number;
+  missingPages: number;
+  version?: string | null;
+}
+
+export interface ShowcaseInstallResult {
+  success: boolean;
+  rootKey?: string | null;
+  pagesCreated: number;
+  mediaCreated: number;
+  warnings: string[];
+  error?: string | null;
+}
+
+export interface ShowcaseRemovalResult {
+  success: boolean;
+  pagesRemoved: number;
+  error?: string | null;
+}
+
+export const fetchShowcaseStatus = (getConfig: StarterKitAuthConfigProvider, homeKey: string, signal?: AbortSignal) =>
+  starterKitFetch<ShowcaseStatus>(getConfig, `starter-sites/${encodeURIComponent(homeKey)}/showcase`, { signal });
+
+export async function installShowcase(
+  getConfig: StarterKitAuthConfigProvider,
+  homeKey: string,
+): Promise<ShowcaseInstallResult> {
+  try {
+    return await starterKitFetch<ShowcaseInstallResult>(getConfig, `starter-sites/${encodeURIComponent(homeKey)}/showcase`, {
+      method: "POST",
+    });
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    return {
+      success: false,
+      pagesCreated: 0,
+      mediaCreated: 0,
+      warnings: [],
+      error:
+        status === 403
+          ? "Only administrators can install the Component Showcase."
+          : (serverErrorMessage(error) ?? "The Component Showcase could not be installed. Please try again."),
+    };
+  }
+}
+
+export async function removeShowcase(
+  getConfig: StarterKitAuthConfigProvider,
+  homeKey: string,
+): Promise<ShowcaseRemovalResult> {
+  try {
+    return await starterKitFetch<ShowcaseRemovalResult>(getConfig, `starter-sites/${encodeURIComponent(homeKey)}/showcase`, {
+      method: "DELETE",
+    });
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    return {
+      success: false,
+      pagesRemoved: 0,
+      error:
+        status === 403
+          ? "Only administrators can remove the Component Showcase."
+          : (serverErrorMessage(error) ?? "The Component Showcase could not be removed. Please try again."),
+    };
+  }
 }
