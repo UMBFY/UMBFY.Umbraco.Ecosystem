@@ -146,6 +146,8 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
 
         List<string> warnings = [];
         string sourceName = source.Name ?? string.Empty;
+        Guid? branchRoot = null;
+        SiteProvisioningResult result;
         try
         {
             using ICoreScope scope = _scopes.CreateCoreScope();
@@ -226,6 +228,7 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
             if (routable.Count > 0)
             {
                 await _urls.CreateOrUpdateUrlSegmentsAsync(routable).ConfigureAwait(false);
+                branchRoot = routable[0].Key;
             }
 
             if (settingsNodes.Count == 0)
@@ -271,13 +274,30 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
                 pages.Count,
                 settingsNodes.Count,
                 string.Join(", ", hosts));
-            return new SiteProvisioningResult(true, home.Key, settings.Key, pages.Count, settingsNodes.Count, group, warnings);
+            result = new SiteProvisioningResult(true, home.Key, settings.Key, pages.Count, settingsNodes.Count, group, warnings);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "Website {Source} could not be cloned", sourceName);
             return SiteProvisioningResult.Failed("The website could not be copied: " + ex.Message);
         }
+
+        // The router answers from a cache of those routing rows, which stays stale until it is refreshed.
+        // This runs once the write scope has closed: asked for inside it, the branch walk waits on the write
+        // lock the scope still holds and the copy never finishes.
+        if (branchRoot is { } branch)
+        {
+            try
+            {
+                await _urls.CreateOrUpdateUrlSegmentsWithDescendantsAsync(branch).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "The URLs of the copy of {Source} could not be refreshed", sourceName);
+            }
+        }
+
+        return result;
     }
 
     public async Task<EditorGroupResult> CreateEditorGroupAsync(Guid homeKey, Guid userKey, Guid? mediaStartKey = null, CancellationToken cancellationToken = default)

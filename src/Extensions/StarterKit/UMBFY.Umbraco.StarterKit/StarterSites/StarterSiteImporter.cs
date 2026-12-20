@@ -172,6 +172,8 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         BlueprintValueConverter converter = new(schema, refs);
         IReadOnlyDictionary<string, string> themeVars = SvgTemplates.ThemeVariables(theme, siteName);
 
+        Guid? branchRoot = null;
+        StarterSiteImportResult imported;
         try
         {
             using ICoreScope scope = _scopes.CreateCoreScope();
@@ -304,6 +306,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             if (published.Count > 0)
             {
                 await _urls.CreateOrUpdateUrlSegmentsAsync(published).ConfigureAwait(false);
+                branchRoot = published[0].Key;
             }
 
             // 6. Optional host name.
@@ -329,13 +332,30 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 created.Count,
                 kit.Media.Count,
                 theme.Metadata.Id);
-            return new StarterSiteImportResult(true, homeKey, created.Count, kit.Media.Count, refs.Warnings.Distinct().ToArray(), MediaFolderKey: folder.Key);
+            imported = new StarterSiteImportResult(true, homeKey, created.Count, kit.Media.Count, refs.Warnings.Distinct().ToArray(), MediaFolderKey: folder.Key);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "Starter site {Kit} could not be imported", kit.Id);
             return StarterSiteImportResult.Failed("The site could not be created: " + ex.Message);
         }
+
+        // The router answers from a cache of those routing rows, which stays stale until it is refreshed.
+        // This runs once the write scope has closed: asked for inside it, the branch walk waits on the write
+        // lock the scope still holds and the import never finishes.
+        if (branchRoot is { } root)
+        {
+            try
+            {
+                await _urls.CreateOrUpdateUrlSegmentsWithDescendantsAsync(root).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "The URLs of starter site {Kit} could not be refreshed", kit.Id);
+            }
+        }
+
+        return imported;
     }
 
     private void CreatePage(BlueprintPage page, int parentId, string siteName, int userId, BlueprintReferences refs, List<(BlueprintPage, IContent)> created)

@@ -108,7 +108,9 @@ internal static class ShowcaseDesignSystemPages
     }
 
     private static string Specimen() =>
-        "<h1>Heading level one</h1>"
+        // The page's own title is its H1. A second one here would give the page two, which is a defect on a
+        // page meant to demonstrate good markup, so level one is shown by the title above and named in the copy.
+        "<p><strong>Heading level one</strong> is the page title above.</p>"
         + "<p>Body copy sits at the size and line height the theme's type scale defines. A <a href=\"#\">link</a> "
         + "takes the link colour, <strong>bold</strong> and <em>italic</em> take the weights the font provides.</p>"
         + "<h2>Heading level two</h2>"

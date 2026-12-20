@@ -1,0 +1,33 @@
+name: Starter Kit QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      umbraco_channel:
+        description: Umbraco channel
+        required: true
+        type: choice
+        options:
+          - "18"
+          - "17"
+        default: "18"
+      grep:
+        description: Only run tests whose title matches this (leave empty for the whole pipeline)
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: umbfy-ci-starter-kit-qa-${{ github.repository }}-${{ inputs.umbraco_channel }}
+  cancel-in-progress: false
+
+jobs:
+  qa:
+    if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
+    uses: ./.github/workflows/reusable-self-hosted-starter-kit-qa.yml
+    with:
+      umbraco_channel: ${{ inputs.umbraco_channel }}
+      grep: ${{ inputs.grep }}

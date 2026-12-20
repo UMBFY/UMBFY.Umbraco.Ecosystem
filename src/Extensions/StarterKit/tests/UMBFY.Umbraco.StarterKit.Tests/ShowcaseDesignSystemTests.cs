@@ -106,7 +106,9 @@ public sealed class ShowcaseDesignSystemTests
     {
         string json = Json(Design());
 
-        for (int level = 1; level <= 6; level++)
+        // Level one is the page's own title: a specimen that wrote a second <h1> would leave the page with two.
+        Assert.DoesNotContain("<h1>", json);
+        for (int level = 2; level <= 6; level++)
         {
             Assert.Contains($"<h{level}>", json);
         }

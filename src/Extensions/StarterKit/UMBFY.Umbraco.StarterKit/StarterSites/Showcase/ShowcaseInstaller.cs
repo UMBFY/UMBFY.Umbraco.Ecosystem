@@ -159,6 +159,8 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         int pagesCreated = 0;
         int mediaCreated = 0;
 
+        Guid? branchRoot = null;
+        ShowcaseInstallResult result;
         try
         {
             using ICoreScope scope = _scopes.CreateCoreScope();
@@ -244,17 +246,38 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
             if (published.Count > 0)
             {
                 await _urls.CreateOrUpdateUrlSegmentsAsync(published).ConfigureAwait(false);
+                branchRoot = published[0].Key;
             }
 
             Write(homeKey, new ShowcaseRecord(GeneratorVersion, folder?.Key, pages.Distinct().ToArray(), mediaKeys.Distinct().ToArray()));
             scope.Complete();
-            return new ShowcaseInstallResult(true, touched.Count > 0 ? touched[0].Content.Key : null, pagesCreated, mediaCreated, refs.Warnings);
+            result = new ShowcaseInstallResult(true, touched.Count > 0 ? touched[0].Content.Key : null, pagesCreated, mediaCreated, refs.Warnings);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "The Component Showcase could not be installed for {Home}.", homeKey);
             return ShowcaseInstallResult.Failed("The showcase could not be installed: " + ex.Message);
         }
+
+        // Writing the rows is only half of it: the router answers from a cache of them, which stays stale
+        // until something refreshes it, so a freshly published branch answers 404 until the next restart.
+        // This runs after the write scope has closed: asked for inside it, the branch walk waits on the
+        // write lock the scope still holds and the install never finishes.
+        if (branchRoot is { } root)
+        {
+            try
+            {
+                await _urls.CreateOrUpdateUrlSegmentsWithDescendantsAsync(root).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The pages are installed either way; only their URLs are late. Say so rather than fail.
+                _logger.LogWarning(ex, "The Component Showcase URLs could not be refreshed for {Home}.", homeKey);
+                return result with { Warnings = [.. result.Warnings, "The pages were installed, but their addresses will only work after the next restart."] };
+            }
+        }
+
+        return result;
     }
 
     public async Task<ShowcaseRemovalResult> RemoveAsync(Guid homeKey, int userId, CancellationToken cancellationToken = default)
