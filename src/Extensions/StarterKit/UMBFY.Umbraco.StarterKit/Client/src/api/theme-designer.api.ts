@@ -79,6 +79,14 @@ export function fetchThemeDesignerOptions(
   return starterKitFetch<ThemeDesignerOptions>(getConfig, `theme-designer/options${query}`, { signal });
 }
 
+/** The font catalogue on its own, for the native Font Picker fields (#434). */
+export function fetchThemeFonts(
+  getConfig: StarterKitAuthConfigProvider,
+  signal?: AbortSignal,
+): Promise<ThemeDesignerFont[]> {
+  return starterKitFetch<ThemeDesignerFont[]>(getConfig, "theme-designer/fonts", { signal });
+}
+
 /** A font file picked in the Media library, as the server reads it (SK-08.3.1). */
 export interface ThemeDesignerFontFile {
   url: string;

@@ -134,7 +134,8 @@ public static class ThemeRecipeBuilder
             new Dictionary<string, TokenProvenance>(StringComparer.Ordinal),
             configuration.ResolvedComponentPresets);
 
-        List<ThemeFont> google = new[] { heading, body }.Where(f => f.Source == ThemeFont.SourceGoogle).DistinctBy(f => f.Id).ToList();
+        List<ThemeFont> google = new[] { heading, body }.Concat(LibraryFonts(r))
+            .Where(f => f.Source == ThemeFont.SourceGoogle).DistinctBy(f => f.Id).ToList();
         bool selfHost = r.Fonts.Hosting == "self";
         string? googleUrl = selfHost ? null : ThemeFontCatalog.GoogleStylesheetUrl(FontWeights(r, google));
 
@@ -155,12 +156,23 @@ public static class ThemeRecipeBuilder
     public static string? GoogleStylesheetUrl(ThemeRecipe recipe)
     {
         ThemeRecipe r = recipe.Normalize();
-        return ThemeFontCatalog.GoogleStylesheetUrl(FontWeights(r, new[] { r.Fonts.Heading.Resolve(), r.Fonts.Body.Resolve() }
-            .Where(f => f.Source == ThemeFont.SourceGoogle)
-            .DistinctBy(f => f.Id)));
+        return ThemeFontCatalog.GoogleStylesheetUrl(FontWeights(
+            r,
+            new[] { r.Fonts.Heading.Resolve(), r.Fonts.Body.Resolve() }
+                .Concat(LibraryFonts(r))
+                .Where(f => f.Source == ThemeFont.SourceGoogle)
+                .DistinctBy(f => f.Id)));
     }
 
-    /// <summary>The weights to load per font: the heading weight, plus a light body weight when chosen.</summary>
+    /// <summary>The families named by the theme's Font Library (V1 issue #434); empty when it has none.</summary>
+    private static IEnumerable<ThemeFont> LibraryFonts(ThemeRecipe r) =>
+        (r.Fonts.Library ?? []).Select(f => f.Resolve());
+
+    /// <summary>
+    /// The weights to load per font: the heading weight, plus a light body weight when chosen, plus every
+    /// weight the Font Library asks for — a library entry names its own cut, so that weight has to be fetched
+    /// or the browser synthesises it.
+    /// </summary>
     private static IEnumerable<(ThemeFont Font, int Weight)> FontWeights(ThemeRecipe r, IEnumerable<ThemeFont> fonts)
     {
         ThemeFont body = r.Fonts.Body.Resolve();
@@ -170,6 +182,14 @@ public static class ThemeRecipeBuilder
             if (r.Type.BodyWeight is { } bodyWeight && font.Id == body.Id)
             {
                 yield return (font, BodyWeightValue(bodyWeight));
+            }
+
+            foreach (RecipeLibraryFont entry in r.Fonts.Library ?? [])
+            {
+                if (!entry.IsCustom && string.Equals(entry.Family, font.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    yield return (font, entry.Weight);
+                }
             }
         }
     }
@@ -252,7 +272,16 @@ public static class ThemeRecipeBuilder
         // Text: near-black with a hint of the brand hue, always very readable on the page.
         string text = c.Text ?? ColorMath.EnsureContrast(darkPage ? "#F5F5F7" : ColorMath.Mix(NearBlack, primary, 0.08), page, 12);
         string textSecondary = ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.22), page, 7);
-        string textMuted = ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.42), page, 4.5);
+        // Muted text is used on the subtle section surfaces as well as on the page, so it is held to 4.5:1 against
+        // each of them (WCAG 1.4.3). Each step only moves the colour further from the surfaces, so the last one
+        // keeps the guarantees of the ones before it.
+        string textMuted = ColorMath.EnsureContrast(
+            ColorMath.EnsureContrast(
+                ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.42), page, 4.5),
+                surfaceSecondary,
+                4.5),
+            surfaceMuted,
+            4.5);
         string heading = c.Heading ?? text;
 
         string link = ColorMath.EnsureContrast(primary, page, 4.5);
@@ -771,6 +800,35 @@ public static class ThemeRecipeBuilder
             }
         }
 
+        // V1 issue #434: the Font Library. Every custom entry brings its own @font-face rules, and every entry
+        // gets a variable so a typography role can name it without repeating the family and its fallback.
+        if (r.Fonts.Library is { Count: > 0 } library)
+        {
+            StringBuilder vars = new();
+            foreach (RecipeLibraryFont entry in library)
+            {
+                ThemeFont resolved = entry.Resolve();
+                // The id is already lowercase and hyphen-safe (umbfy-f-<key>), so it is the variable's own name.
+                vars.Append("--").Append(entry.Id).Append(':').Append(resolved.Stack).Append(';');
+
+                if (!entry.IsCustom || entry.Files is not { Count: > 0 } entryFiles)
+                {
+                    continue;
+                }
+
+                foreach (RecipeFontFile file in entryFiles)
+                {
+                    string entryFormat = file.Url.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase) ? "woff2" : "woff";
+                    css.Append("@font-face{font-family:\"").Append(resolved.Name).Append("\";src:url(\"").Append(file.Url)
+                        .Append("\") format(\"").Append(entryFormat).Append("\");font-weight:")
+                        .Append(file.Weight.ToString(CultureInfo.InvariantCulture))
+                        .Append(";font-style:").Append(file.Style).Append(";font-display:swap}\n");
+                }
+            }
+
+            css.Append("[data-umbfy-theme=\"").Append(themeId).Append("\"]{").Append(vars).Append("}\n");
+        }
+
         // SK-08.12: custom colour schemes (values + the class that applies them; built-ins come with every theme).
         if (schemes?.Where(s => !s.BuiltIn).ToList() is { Count: > 0 } custom)
         {
@@ -780,6 +838,9 @@ public static class ThemeRecipeBuilder
                 css.Append(ColorSchemes.ClassRule(scheme.Id)).Append('\n');
             }
         }
+
+        // V1 issue #434: typography set role by role, after the library's variables so a role can name one.
+        css.Append(TypographyRoleCss.Css(r.Type.Roles, themeId, Breakpoints(r.Breakpoints)));
 
         css.Append(ButtonStyleCatalog.Css(r.Buttons));
         css.Append(TextStyleCatalog.Css(r.Text));

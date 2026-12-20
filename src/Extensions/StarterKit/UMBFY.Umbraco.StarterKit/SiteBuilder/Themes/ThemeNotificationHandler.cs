@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Backoffice;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core.Events;
@@ -26,17 +28,20 @@ public sealed class ThemeNotificationHandler :
     private const string Category = "Theme";
 
     private readonly IContentService _content;
+    private readonly IUmbfyMediaResolver _media;
     private readonly IThemeAuthorizationService _authorization;
     private readonly IWebsiteSettingsProvisioner _settings;
     private readonly ILogger<ThemeNotificationHandler> _logger;
 
     public ThemeNotificationHandler(
         IContentService content,
+        IUmbfyMediaResolver media,
         IThemeAuthorizationService authorization,
         IWebsiteSettingsProvisioner settings,
         ILogger<ThemeNotificationHandler> logger)
     {
         _content = content;
+        _media = media;
         _authorization = authorization;
         _settings = settings;
         _logger = logger;
@@ -69,7 +74,7 @@ public sealed class ThemeNotificationHandler :
     /// <c>design</c> reads it without a culture, and a test holds the document type invariant — so the values
     /// are read without a culture too.
     /// </summary>
-    private static ThemeRecipe Project(IContent content)
+    private ThemeRecipe Project(IContent content)
     {
         Dictionary<string, string?> values = new(StringComparer.Ordinal);
         foreach (string alias in NativeThemeProperties.Aliases)
@@ -80,6 +85,22 @@ public sealed class ThemeNotificationHandler :
             }
         }
 
+        foreach (NativeThemeProperty files in NativeThemeProperties.All
+                     .Where(p => p.Kind == NativeThemeValueKind.MediaFiles))
+        {
+            if (values.TryGetValue(files.Alias, out string? picked))
+            {
+                values[files.Alias] = ResolveFontFiles(picked);
+            }
+        }
+
+        // The library's own file fields sit inside the collection, so they are resolved in its JSON rather than
+        // by the loop above, which only reaches the theme's top-level properties (V1 issue #434).
+        if (values.TryGetValue(SiteBuilderAliases.ThemeFonts, out string? library))
+        {
+            values[SiteBuilderAliases.ThemeFonts] = ResolveLibraryFontFiles(library);
+        }
+
         ThemeRecipe? previous = ThemeRecipe.Parse(content.GetValue<string>(SiteBuilderAliases.ThemeDesign));
 
         // Before the native properties are installed there is nothing to project from; leave the snapshot as it
@@ -87,6 +108,112 @@ public sealed class ThemeNotificationHandler :
         return values.Count == 0 && previous is not null
             ? previous
             : ThemeRecipeProjection.Project(values, previous);
+    }
+
+    /// <summary>
+    /// V1 issue #434: resolves the Media selection of every entry in the Font Library, in place, so the stored
+    /// collection carries URLs rather than Media keys and the render path never looks a Media item up
+    /// (ADR-0015). JSON that will not parse is returned unchanged, which the projection reads as "keep what is
+    /// stored" rather than as an empty library.
+    /// </summary>
+    private string? ResolveLibraryFontFiles(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored))
+        {
+            return stored;
+        }
+
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(stored);
+        }
+        catch (JsonException)
+        {
+            return stored;
+        }
+
+        if (parsed is not JsonObject root || root["contentData"] is not JsonArray entries)
+        {
+            return stored;
+        }
+
+        bool changed = false;
+        foreach (JsonObject entry in entries.OfType<JsonObject>())
+        {
+            foreach (JsonObject field in (entry["values"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (!string.Equals(
+                        field["alias"]?.GetValue<string>(),
+                        SiteBuilderAliases.FontEntryCustomFiles,
+                        StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                JsonNode? value = field["value"];
+                string? raw = value switch
+                {
+                    null => null,
+                    JsonValue v when v.TryGetValue(out string? text) => text,
+                    _ => value.ToJsonString(),
+                };
+
+                // Already resolved (a save that changed nothing here) or empty: leave it as it is.
+                if (raw is null || raw.Contains("\"url\"", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                field["value"] = ResolveFontFiles(raw);
+                changed = true;
+            }
+        }
+
+        return changed ? root.ToJsonString() : stored;
+    }
+
+    /// <summary>
+    /// V1 issue #434: turns a font-files media picker's selection into the shape the recipe stores. The picker
+    /// names Media items; the theme stores URLs, with the weight and style the file name gives. A file a
+    /// browser cannot load (.ttf, .otf) and a key with no media behind it are dropped, so a wrong upload never
+    /// produces an @font-face rule that 404s. An empty selection stays empty, which clears the files.
+    /// </summary>
+    private string? ResolveFontFiles(string? picked)
+    {
+        if (string.IsNullOrWhiteSpace(picked))
+        {
+            return picked;
+        }
+
+        List<RecipeFontFile> files = [];
+        try
+        {
+            foreach (JsonNode? entry in JsonNode.Parse(picked)?.AsArray() ?? [])
+            {
+                string? key = entry?["mediaKey"]?.GetValue<string>() ?? entry?["key"]?.GetValue<string>();
+                if (!Guid.TryParse(key, out Guid mediaKey) || _media.UrlForKey(mediaKey) is not { } url)
+                {
+                    continue;
+                }
+
+                if (FontFileNaming.Describe(url, out _) is { } described)
+                {
+                    files.Add(new RecipeFontFile { Url = described.Url, Weight = described.Weight, Style = described.Style });
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // A hand-edited value is not a selection: leave it to the projection, which keeps what is stored.
+            return picked;
+        }
+        catch (InvalidOperationException)
+        {
+            return picked;
+        }
+
+        return JsonSerializer.Serialize(files, ThemeRecipe.Json);
     }
 
     public void Handle(ContentPublishingNotification notification)

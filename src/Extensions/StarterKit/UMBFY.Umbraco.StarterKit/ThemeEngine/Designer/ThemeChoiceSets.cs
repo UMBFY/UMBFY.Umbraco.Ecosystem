@@ -118,6 +118,23 @@ public static class ThemeChoiceSets
         new("link-underline", "UMBFY - Link Underline", Key("25"), ["underline", "none"],
             "link-underline"),
 
+        // Font library (V1 issue #434). The source decides which of the entry's fields matter, so it is a
+        // choice rather than a flag: a system stack downloads nothing, a Google Font is fetched or copied in,
+        // and a custom font is served from this site's own Media library.
+        new("font-source", "UMBFY - Font Source", Key("36"), ["system", "google", "custom"],
+            "font-source"),
+        new("font-style", "UMBFY - Font Style", Key("37"), ["normal", "italic"], "font-style"),
+        new("font-weight", "UMBFY - Font Weight", Key("38"),
+            ["100", "200", "300", "400", "500", "600", "700", "800", "900"], "font-weight"),
+        new("font-stack", "UMBFY - Font Fallback Stack", Key("39"),
+            ["sans-serif", "serif", "monospace", "cursive"], "font-stack"),
+
+        // Typography rows (V1 issue #434). The role list is the stylesheet's own vocabulary, so a test holds
+        // the two in step rather than letting a row name a role nothing renders.
+        new("type-role", "UMBFY - Typography Role", Key("3a"), TypographyRoles.Ids, "type-role"),
+        new("type-transform", "UMBFY - Typography Case", Key("3b"),
+            ["none", "uppercase", "lowercase", "capitalize"], "type-transform"),
+
         // Section styles (THEME-R05). Their own sets: a section's padding adds "none" to the theme's section
         // padding, and its corners and shadow name what a band can be rather than what a button or a card can.
         new(
@@ -217,6 +234,30 @@ public static class ThemeChoiceSets
 
     /// <summary>Plain string storage, so the stored value is the style's id and nothing else.</summary>
     public const string StylePickerEditorAlias = "Umbraco.Plain.String";
+
+    /// <summary>
+    /// V1 issue #434: the data type behind the heading and body font fields. The catalogue grows with the
+    /// package and a site can add a font of its own, so the options cannot be a fixed value list: the field
+    /// stores the font's id as plain text and the Font Picker fills its options from the scoped API.
+    /// </summary>
+    public static Guid FontPickerKey { get; } = Key("94");
+
+    public const string FontPickerName = "UMBFY - Theme Font";
+
+    /// <summary>V1 issue #434: the Media-library files of a font of the site's own (.woff2/.woff).</summary>
+    public static Guid FontFilesKey { get; } = Key("95");
+
+    /// <summary>
+    /// V1 issue #434: a field that names one of the theme's Font Library entries. Like the button style
+    /// picker, the id is stored as plain text and the shared Style Id Picker fills its options from the scoped
+    /// design API, drawing every face in itself.
+    /// </summary>
+    public static Guid FontRefKey { get; } = Key("96");
+
+    /// <inheritdoc cref="FontRefKey" />
+    public const string FontRefName = "UMBFY - Theme Font Reference";
+
+    public const string FontFilesName = "UMBFY - Theme Font Files";
 
     /// <summary>
     /// The drop-down this picker replaced (schema v43-v45, never released). Kept so an install provisioned with

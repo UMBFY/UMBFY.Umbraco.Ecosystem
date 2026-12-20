@@ -122,16 +122,17 @@ public static class ThemeRecipeProjection
                     Id = native.Text("fontHeadingId", priorHeadingFont.Id, freshFont.Id),
                     Name = native.Text("fontHeadingName", priorHeadingFont.Name),
                     Category = native.Text("fontHeadingCategory", priorHeadingFont.Category),
-                    Files = priorHeadingFont.Files,
+                    Files = FontFiles(native, "fontHeadingFiles", priorHeadingFont.Files),
                 },
                 Body = new RecipeFont
                 {
                     Id = native.Text("fontBodyId", priorBodyFont.Id, freshFont.Id),
                     Name = native.Text("fontBodyName", priorBodyFont.Name),
                     Category = native.Text("fontBodyCategory", priorBodyFont.Category),
-                    Files = priorBodyFont.Files,
+                    Files = FontFiles(native, "fontBodyFiles", priorBodyFont.Files),
                 },
                 Hosting = native.Text("fontHosting", priorFonts.Hosting, freshFonts.Hosting),
+                Library = FontLibrary(native, priorFonts.Library),
             },
 
             Type = new RecipeType
@@ -147,6 +148,7 @@ public static class ThemeRecipeProjection
                 ParagraphSpacing = native.Text("typeParagraphSpacing", priorType.ParagraphSpacing),
                 BodyWeight = native.Text("typeBodyWeight", priorType.BodyWeight),
                 StrongWeight = native.Text("typeStrongWeight", priorType.StrongWeight),
+                Roles = TypographyRows(native, priorType.Roles),
                 ListIndent = native.Text("typeListIndent", priorType.ListIndent),
                 ListItemSpace = native.Text("typeListItemSpace", priorType.ListItemSpace),
                 TableHeadWeight = native.Text("typeTableHeadWeight", priorType.TableHeadWeight),
@@ -429,6 +431,9 @@ public static class ThemeRecipeProjection
                 LinkHoverColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleLinkHoverColor),
                 MarkerColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleMarkerColor),
                 BorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleBorderColor),
+                HighlightColor = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleHighlightColor),
+                HighlightTextColor =
+                    Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleHighlightTextColor),
                 Gap = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGap),
                 EyebrowPosition = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowPosition),
                 EyebrowLine = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleEyebrowLine),
@@ -587,6 +592,16 @@ public static class ThemeRecipeProjection
                     ?? @base.HoverBackgroundColor,
                 HoverBorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverBorderColor)
                     ?? @base.HoverBorderColor,
+                GradientFrom = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleGradientFrom)
+                    ?? @base.GradientFrom,
+                GradientTo = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleGradientTo)
+                    ?? @base.GradientTo,
+                GradientAngle = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleGradientAngle))
+                    ?? @base.GradientAngle,
+                HoverGradientFrom = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverGradientFrom)
+                    ?? @base.HoverGradientFrom,
+                HoverGradientTo = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverGradientTo)
+                    ?? @base.HoverGradientTo,
             });
         }
 
@@ -669,6 +684,145 @@ public static class ThemeRecipeProjection
     /// <summary>A gradient angle as stored in the collection: absent, or out of range, is no angle at all.</summary>
     private static int? Degrees(string? stored) =>
         int.TryParse(stored, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : null;
+
+    /// <summary>
+    /// V1 issue #434: the Font Library, read from the native Block List on the Fonts tab. Each entry's own key
+    /// is its font id (<see cref="StyleRegistry.FontIdFor"/>), so a typography role keeps its font when the
+    /// library is renamed or reordered.
+    ///
+    /// Value semantics are the Button Style collection's: an absent or unmigrated value keeps the stored
+    /// library, an emptied collection on a migrated theme clears it, and JSON that will not parse keeps the
+    /// library rather than throwing a theme's fonts away.
+    ///
+    /// The file field holds URLs rather than Media keys: <c>ThemeNotificationHandler</c> resolves the editor's
+    /// Media selection when the theme is saved, so no render path ever looks a Media item up (ADR-0015).
+    /// </summary>
+    private static List<RecipeLibraryFont>? FontLibrary(NativeValues native, List<RecipeLibraryFont>? previous)
+    {
+        if (!native.TryRead(SiteBuilder.SiteBuilderAliases.ThemeFonts, out string? stored))
+        {
+            return stored is null ? previous : null;
+        }
+
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(stored!);
+        }
+        catch (JsonException)
+        {
+            return previous;
+        }
+
+        if (parsed is not JsonObject value || value["contentData"] is not JsonArray entries)
+        {
+            return previous;
+        }
+
+        List<RecipeLibraryFont> fonts = [];
+        foreach (JsonObject entry in entries.OfType<JsonObject>())
+        {
+            if (!Guid.TryParse(entry["key"]?.GetValue<string>(), out Guid key))
+            {
+                continue;
+            }
+
+            fonts.Add(new RecipeLibraryFont
+            {
+                Id = StyleRegistry.FontIdFor(key),
+                Name = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryName) ?? string.Empty,
+                Source = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntrySource) ?? RecipeLibraryFont.SourceSystem,
+                Family = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryFamily) ?? ThemeFontCatalog.DefaultId,
+                Style = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryStyle) ?? "normal",
+                Weight = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryWeight)) ?? 400,
+                CustomName = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryCustomName),
+                CustomStack = Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryCustomStack),
+                Files = FontFileList(Field(entry, SiteBuilder.SiteBuilderAliases.FontEntryCustomFiles)),
+            });
+        }
+
+        return fonts.Count > 0 ? fonts : null;
+    }
+
+    /// <summary>
+    /// V1 issue #434: the typography rows, read from the native Block List on the Fonts tab. A row is keyed by
+    /// the role it names rather than by the entry's key: a role is the identity here, and two rows for one role
+    /// could only contradict each other, so <see cref="RecipeType.Normalize"/> keeps the first.
+    ///
+    /// Value semantics are the other collections': absent keeps, emptied on a migrated theme clears, and JSON
+    /// that will not parse keeps what is stored.
+    /// </summary>
+    private static List<RecipeTypeRole>? TypographyRows(NativeValues native, List<RecipeTypeRole>? previous)
+    {
+        if (!native.TryRead(SiteBuilder.SiteBuilderAliases.ThemeTypography, out string? stored))
+        {
+            return stored is null ? previous : null;
+        }
+
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(stored!);
+        }
+        catch (JsonException)
+        {
+            return previous;
+        }
+
+        if (parsed is not JsonObject value || value["contentData"] is not JsonArray entries)
+        {
+            return previous;
+        }
+
+        List<RecipeTypeRole> rows = [];
+        foreach (JsonObject entry in entries.OfType<JsonObject>())
+        {
+            rows.Add(new RecipeTypeRole
+            {
+                Role = Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleName) ?? "body",
+                FontId = Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleFont),
+                LineHeight = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleLineHeight)),
+                LetterSpacing = Fraction(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleLetterSpacing)),
+                Transform = Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleTransform),
+                SizeMobile = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleSizeMobile)),
+                SizeTablet = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleSizeTablet)),
+                SizeDesktop = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleSizeDesktop)),
+                SizeWide = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleSizeWide)),
+            });
+        }
+
+        return rows.Count > 0 ? rows : null;
+    }
+
+    /// <summary>A decimal as a collection field stores it; anything else is no value.</summary>
+    private static decimal? Fraction(string? stored) =>
+        decimal.TryParse(stored, NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed)
+            ? parsed
+            : null;
+
+    /// <summary>A whole number as a collection field stores it; anything else is no value.</summary>
+    private static int? Whole(string? stored) =>
+        int.TryParse(stored, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed : null;
+
+    /// <summary>The resolved font files of one library entry; anything unreadable is no files at all.</summary>
+    private static List<RecipeFontFile>? FontFileList(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<RecipeFontFile>>(raw, ThemeRecipe.Json) is { Count: > 0 } parsed
+                ? parsed
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     private static string? Field(JsonObject entry, string alias)
     {
@@ -792,6 +946,30 @@ public static class ThemeRecipeProjection
 
             raw = _adopted ? string.Empty : null;
             return false;
+        }
+    }
+
+    /// <summary>
+    /// The font files of a custom font (V1 issue #434). The native property holds a media picker's selection,
+    /// which names Media items rather than URLs, so the save handler resolves it to the same shape the recipe
+    /// stores before projecting. Absent or unmigrated keeps what is stored; empty is an explicit clear;
+    /// unreadable JSON keeps what is stored, so a hand-edited value never silently drops a font.
+    /// </summary>
+    private static List<RecipeFontFile>? FontFiles(NativeValues native, string alias, List<RecipeFontFile>? prior)
+    {
+        if (!native.TryRead(alias, out string? raw))
+        {
+            return raw is null ? prior : null;
+        }
+
+        try
+        {
+            List<RecipeFontFile>? parsed = JsonSerializer.Deserialize<List<RecipeFontFile>>(raw!, ThemeRecipe.Json);
+            return parsed is { Count: > 0 } ? parsed : null;
+        }
+        catch (JsonException)
+        {
+            return prior;
         }
     }
 

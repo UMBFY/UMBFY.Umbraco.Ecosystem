@@ -69,6 +69,24 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // V1 issue #434: the heading and body font fields. Plain string storage, so the stored value is the
+        // font's id and nothing else; the Font Picker draws the catalogue and a font of the site's own.
+        IDataType fontPicker = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                ThemeChoiceSets.FontPickerKey,
+                ThemeChoiceSets.FontPickerName,
+                ThemeChoiceSets.StylePickerEditorAlias,
+                PropertyEditors.PropertyEditorCatalog.FontPicker,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType fontFiles = await EnsureFontFilesPickerAsync(created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
         Dictionary<string, IDataType> choices = new(StringComparer.Ordinal);
         foreach (ThemeChoiceSet set in ThemeChoiceSets.All)
         {
@@ -100,6 +118,29 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 dts, choices, color, buttonStylePicker, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
+        // V1 issue #434: a field that names one of the theme's own fonts, drawn by the same Style Id Picker as
+        // the button styles — the library is per theme, so there is no fixed value list to provision.
+        IDataType fontRef = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                ThemeChoiceSets.FontRefKey,
+                ThemeChoiceSets.FontRefName,
+                ThemeChoiceSets.StylePickerEditorAlias,
+                PropertyEditors.PropertyEditorCatalog.StyleIdPicker,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(StringComparer.Ordinal) { ["registry"] = "fonts" },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType fontLibrary = await EnsureFontLibraryCollectionAsync(
+                dts, choices, fontPicker, fontFiles, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        IDataType typography = await EnsureTypographyCollectionAsync(
+                dts, choices, fontRef, created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
         // The drop-down the picker replaced (schema v43-v45, never released): an install provisioned with it
         // keeps its stored ids and gets the picker instead.
         Guid[] fromDropdown = [ThemeChoiceSets.RetiredSectionButtonsDropdownKey];
@@ -120,6 +161,22 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // The font fields shipped as plain text boxes, where an editor had to type "google:inter": re-point
+        // them at the picker. Both store text, so every theme keeps the font id it already has.
+        foreach (string alias in NativeThemeProperties.All
+                     .Where(p => p.Kind == NativeThemeValueKind.Font)
+                     .Select(p => p.Alias))
+        {
+            await RepointPropertyAsync(
+                    SiteBuilderAliases.ThemeDocumentTypeKey,
+                    alias,
+                    fontPicker,
+                    [dts.TextBox.Key],
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         Dictionary<string, string> tabNames = NativeThemeProperties.Tabs
             .ToDictionary(t => t.Alias, t => t.Name, StringComparer.Ordinal);
         Dictionary<string, int> tabOrder = NativeThemeProperties.Tabs
@@ -133,7 +190,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .Select(p => Prop(
                 p.Alias,
                 p.Label,
-                DataTypeFor(p, dts, color, choices, preset, sectionStyles, buttonStyles, buttonStylePicker),
+                DataTypeFor(
+                    p, dts, color, choices, preset, sectionStyles, buttonStyles, buttonStylePicker,
+                    fontPicker, fontFiles, fontLibrary, typography),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -238,6 +297,26 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.ButtonStyleHoverBorderColor,
                         "Border on hover, focus and press", color,
                         "ink", "Colours", 50, "One value for all three states, so they cannot disagree."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleGradientFrom, "Gradient from", color,
+                        "gradient", "Gradient", 0,
+                        "A gradient fill instead of the flat one. Both ends must be set, or the button keeps "
+                        + "its flat fill."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleGradientTo, "Gradient to", color,
+                        "gradient", "Gradient", 10, "The other end of the fill."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleGradientAngle, "Gradient angle", dts.Integer,
+                        "gradient", "Gradient", 20,
+                        "Degrees, 0 to 360. Empty uses 135, a diagonal from the top left."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleHoverGradientFrom,
+                        "Gradient from, on hover", color,
+                        "gradient", "Gradient", 30, "Also used on keyboard focus and while pressed."),
+                    Prop(
+                        SiteBuilderAliases.ButtonStyleHoverGradientTo,
+                        "Gradient to, on hover", color,
+                        "gradient", "Gradient", 40, "Also used on keyboard focus and while pressed."),
                 ],
                 created,
                 skipped,
@@ -370,6 +449,13 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.SectionStyleBorderColor, "Border colour", color,
                         "ink", "Colours", 70,
                         "Borders and rules inside the band, including its own frame."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleHighlightColor, "Highlight background", color,
+                        "ink", "Colours", 80,
+                        "Behind highlighted text inside the band. Empty leaves the browser's own highlight."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleHighlightTextColor, "Highlight text colour", color,
+                        "ink", "Colours", 90, "The text sitting on the highlight."),
                 ],
                 created,
                 skipped,
@@ -431,8 +517,188 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private static string AdvancedTabName =>
         NativeThemeProperties.Tabs.First(t => t.Alias == NativeThemeProperties.AdvancedTab).Name;
 
+    /// <summary>
+    /// V1 issue #434: the Media-library files of a font of the site's own. A core media picker, so an editor
+    /// uploads the file once in Media and picks it here; the save handler resolves the selection to the URLs
+    /// the theme stores and refuses anything that is not a .woff2/.woff.
+    /// </summary>
+    private Task<IDataType> EnsureFontFilesPickerAsync(
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken) =>
+        _siteDataTypes.EnsureConfiguredEditorAsync(
+            ThemeChoiceSets.FontFilesKey,
+            ThemeChoiceSets.FontFilesName,
+            Constants.PropertyEditors.Aliases.MediaPicker3,
+            StarterKitDataTypeCatalog.MediaPickerUiAlias,
+            SchemaFolderCatalog.DtThemeAppearanceKey,
+            ValueStorageType.Ntext,
+            new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["multiple"] = true,
+                ["validationLimit"] = new Dictionary<string, object>(StringComparer.Ordinal) { ["min"] = 0, ["max"] = 8 },
+            },
+            created,
+            skipped,
+            cancellationToken);
+
     private static bool IsLongText(NativeThemeProperty property) =>
         property.Kind == NativeThemeValueKind.Text && property.RecipePath is "CustomCss" or "CustomJs";
+
+    /// <summary>
+    /// V1 issue #434: the element type of one font in the theme's Font Library and the Block List that holds
+    /// the library. A font's identity is the Block List entry's own key, so renaming or reordering the library
+    /// never changes the face text already using it renders in.
+    /// </summary>
+    private async Task<IDataType> EnsureFontLibraryCollectionAsync(
+        StarterKitDataTypeSet dts,
+        IReadOnlyDictionary<string, IDataType> choices,
+        IDataType fontPicker,
+        IDataType fontFiles,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        await EnsureElementAsync(
+                SiteBuilderAliases.ThemeFontKey,
+                SiteBuilderAliases.ThemeFont,
+                "Theme Font",
+                "One family in one style and weight. Add an entry per cut the site needs, e.g. regular, italic "
+                + "and bold of the same family.",
+                "icon-font",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop(
+                        SiteBuilderAliases.FontEntrySource, "Source", choices["font-source"],
+                        "font", "Font", 0,
+                        "System downloads nothing and is the fastest; Google covers most designs; custom serves "
+                        + "files you upload to the Media library."),
+                    Prop(
+                        SiteBuilderAliases.FontEntryFamily, "Family", fontPicker,
+                        "font", "Font", 10,
+                        "The family, drawn in itself. Leave it alone when the source is custom."),
+                    Prop(
+                        SiteBuilderAliases.FontEntryStyle, "Style", choices["font-style"],
+                        "font", "Font", 20, "Upright or italic."),
+                    Prop(
+                        SiteBuilderAliases.FontEntryWeight, "Weight", choices["font-weight"],
+                        "font", "Font", 30,
+                        "400 is regular and 700 is bold. A Google Font is fetched in the weight chosen here."),
+                    Prop(
+                        SiteBuilderAliases.FontEntryName, "Label", dts.TextBox,
+                        "font", "Font", 40,
+                        "What this entry is called in font lists. Empty reads as the family, style and weight."),
+                    Prop(
+                        SiteBuilderAliases.FontEntryCustomName, "Your font's name", dts.TextBox,
+                        "custom", "Your own font", 0,
+                        "The family name written into the site's CSS, e.g. \"Brand Sans\". Needed when the "
+                        + "source is custom."),
+                    Prop(
+                        SiteBuilderAliases.FontEntryCustomStack, "Fallback stack", choices["font-stack"],
+                        "custom", "Your own font", 10,
+                        "What the browser draws with while your font loads, and if it never does."),
+                    Prop(
+                        SiteBuilderAliases.FontEntryCustomFiles, "Font files", fontFiles,
+                        "custom", "Your own font", 20,
+                        "The .woff2 or .woff files of this cut, from the Media library. Anything else is "
+                        + "ignored rather than served."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return await _dataTypes.EnsureBlockListAsync(
+                SiteBuilderAliases.ThemeFontsDataTypeKey,
+                "UMBFY - Theme Font Library",
+                SiteBuilderAliases.ThemeFontKey,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken,
+                blockLabel: "{{" + SiteBuilderAliases.FontEntryName + "}}",
+                maxBlocks: ThemeEngine.Designer.StyleRegistry.SoftMaxStyles)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// V1 issue #434: the element type of one typography row and the Block List that holds them. A row's
+    /// identity is the role it names rather than the entry's key: nothing else references a row, and two rows
+    /// for one role could only contradict each other, so the recipe keeps the first.
+    /// </summary>
+    private async Task<IDataType> EnsureTypographyCollectionAsync(
+        StarterKitDataTypeSet dts,
+        IReadOnlyDictionary<string, IDataType> choices,
+        IDataType fontRef,
+        List<string> created,
+        List<string> skipped,
+        CancellationToken cancellationToken)
+    {
+        await EnsureElementAsync(
+                SiteBuilderAliases.ThemeTypographyRoleKey,
+                SiteBuilderAliases.ThemeTypographyRole,
+                "Theme Typography",
+                "One role set by hand. Every field is optional: an empty one follows the theme's own type "
+                + "settings, so a row only changes what it fills in.",
+                "icon-font",
+                SchemaFolderCatalog.DocSharedItemsKey,
+                [
+                    Prop(
+                        SiteBuilderAliases.TypeRoleName, "Role", choices["type-role"],
+                        "role", "Role", 0,
+                        "Which text this row sets: a heading level, body text, a caption, an eyebrow or a "
+                        + "button label."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleFont, "Font", fontRef,
+                        "role", "Role", 10,
+                        "One of the fonts in this theme's library. Empty keeps the font the role already uses."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleLineHeight, "Line height (%)", dts.Integer,
+                        "role", "Role", 20,
+                        "Height of a line as a percentage of the font size, 80 to 250. 150 is comfortable for "
+                        + "body text, 120 for headings. Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleLetterSpacing, "Letter spacing (px)", dts.Decimal,
+                        "role", "Role", 30,
+                        "Space added between letters, -5 to 20, decimals allowed. Large headings usually want a "
+                        + "small negative value. Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleTransform, "Letter case", choices["type-transform"],
+                        "role", "Role", 40, "Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleSizeMobile, "Size on mobile (px)", dts.Integer,
+                        "sizes", "Size by screen", 0,
+                        "The size this role starts at, on the smallest screen. Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleSizeTablet, "Size on tablet (px)", dts.Integer,
+                        "sizes", "Size by screen", 10,
+                        "From the tablet breakpoint up. Empty keeps the size below it."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleSizeDesktop, "Size on desktop (px)", dts.Integer,
+                        "sizes", "Size by screen", 20,
+                        "From the desktop breakpoint up. Empty keeps the size below it."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleSizeWide, "Size on a wide screen (px)", dts.Integer,
+                        "sizes", "Size by screen", 30,
+                        "From the widest breakpoint up. Empty keeps the size below it."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return await _dataTypes.EnsureBlockListAsync(
+                SiteBuilderAliases.ThemeTypographyDataTypeKey,
+                "UMBFY - Theme Typography",
+                SiteBuilderAliases.ThemeTypographyRoleKey,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken,
+                blockLabel: "{{" + SiteBuilderAliases.TypeRoleName + "}}",
+                maxBlocks: TypographyRoles.All.Count)
+            .ConfigureAwait(false);
+    }
 
     private static IDataType DataTypeFor(
         NativeThemeProperty property,
@@ -442,14 +708,24 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType preset,
         IDataType sectionStyles,
         IDataType buttonStyles,
-        IDataType buttonStylePicker) =>
+        IDataType buttonStylePicker,
+        IDataType fontPicker,
+        IDataType fontFiles,
+        IDataType fontLibrary,
+        IDataType typography) =>
         property.Kind switch
         {
             NativeThemeValueKind.StyleId => buttonStylePicker,
+            NativeThemeValueKind.Font => fontPicker,
+            NativeThemeValueKind.MediaFiles => fontFiles,
             NativeThemeValueKind.Preset => preset,
-            NativeThemeValueKind.Collection => property.Alias == SiteBuilderAliases.ThemeButtonStyles
-                ? buttonStyles
-                : sectionStyles,
+            NativeThemeValueKind.Collection => property.Alias switch
+            {
+                SiteBuilderAliases.ThemeButtonStyles => buttonStyles,
+                SiteBuilderAliases.ThemeFonts => fontLibrary,
+                SiteBuilderAliases.ThemeTypography => typography,
+                _ => sectionStyles,
+            },
             NativeThemeValueKind.Color => color,
             NativeThemeValueKind.Integer => dts.Integer,
             NativeThemeValueKind.Boolean => dts.TrueFalse,

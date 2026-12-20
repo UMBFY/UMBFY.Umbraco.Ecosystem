@@ -38,6 +38,20 @@ public enum NativeThemeValueKind
     /// value list to provision; the compiler validates the id and drops one it does not know.
     /// </summary>
     StyleId,
+
+    /// <summary>
+    /// V1 issue #434: a font from the catalogue, stored as its id (<c>system:sans</c>, <c>google:inter</c>,
+    /// <c>custom</c>). The catalogue grows with the package, so there is no fixed value list to provision: the
+    /// Font Picker fills its options from the scoped API and draws every web font in itself.
+    /// </summary>
+    Font,
+
+    /// <summary>
+    /// V1 issue #434: the font files of a custom font, picked in the Media library. The value is a media
+    /// picker's own JSON, so, like <see cref="Collection"/>, <see cref="ThemeRecipeProjection.Flatten"/> does
+    /// not emit it: a stored file URL cannot name the Media item it came from.
+    /// </summary>
+    MediaFiles,
 }
 
 /// <summary>A tab of the Theme document type. Aliases and sort orders are a public contract (ADR-0020).</summary>
@@ -106,6 +120,16 @@ public sealed record NativeThemeProperty(
     public static NativeThemeProperty StyleId(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.StyleId, recipePath, null);
+
+    /// <summary>A font from the catalogue, stored as its id (V1 issue #434).</summary>
+    public static NativeThemeProperty Font(
+        string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Font, recipePath, null);
+
+    /// <summary>Font files of a custom font, picked in the Media library (V1 issue #434).</summary>
+    public static NativeThemeProperty MediaFiles(
+        string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.MediaFiles, recipePath, null);
 
     public static NativeThemeProperty Preset(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
@@ -193,8 +217,8 @@ public static class NativeThemeProperties
             ColoursTab, "surfaces", 80, "Colors.Dark"),
 
         // --- Fonts ---
-        NativeThemeProperty.Text(
-            "fontHeadingId", "Heading font", "Id from the font catalogue.",
+        NativeThemeProperty.Font(
+            "fontHeadingId", "Heading font", "System fonts download nothing; Google Fonts cover most designs; \"Your own font\" uses files from the Media library.",
             FontsTab, "families", 0, "Fonts.Heading.Id"),
         NativeThemeProperty.Text(
             "fontHeadingName", "Heading font name", "Shown in the backoffice. Leave empty to use the catalogue name.",
@@ -202,8 +226,11 @@ public static class NativeThemeProperties
         NativeThemeProperty.Text(
             "fontHeadingCategory", "Heading font category", "Catalogue category, e.g. serif or sans-serif.",
             FontsTab, "families", 20, "Fonts.Heading.Category"),
-        NativeThemeProperty.Text(
-            "fontBodyId", "Body font", "Id from the font catalogue.",
+        NativeThemeProperty.MediaFiles(
+            "fontHeadingFiles", "Heading font files", "Only for your own font: .woff2 (or .woff) files from the Media library, one per weight.",
+            FontsTab, "families", 25, "Fonts.Heading.Files"),
+        NativeThemeProperty.Font(
+            "fontBodyId", "Body font", "System fonts download nothing; Google Fonts cover most designs; \"Your own font\" uses files from the Media library.",
             FontsTab, "families", 30, "Fonts.Body.Id"),
         NativeThemeProperty.Text(
             "fontBodyName", "Body font name", "Shown in the backoffice. Leave empty to use the catalogue name.",
@@ -211,6 +238,9 @@ public static class NativeThemeProperties
         NativeThemeProperty.Text(
             "fontBodyCategory", "Body font category", "Catalogue category, e.g. serif or sans-serif.",
             FontsTab, "families", 50, "Fonts.Body.Category"),
+        NativeThemeProperty.MediaFiles(
+            "fontBodyFiles", "Body font files", "Only for your own font: .woff2 (or .woff) files from the Media library, one per weight.",
+            FontsTab, "families", 55, "Fonts.Body.Files"),
         NativeThemeProperty.Choice(
             "fontHosting", "Font hosting", "Self-hosted fonts mean visitors never contact Google.",
             FontsTab, "families", 60, "Fonts.Hosting", "font-hosting"),
@@ -259,6 +289,29 @@ public static class NativeThemeProperties
         NativeThemeProperty.Choice(
             "typeLinkUnderline", "Link underline", "Whether links in text are underlined.",
             FontsTab, "tags", 210, "Type.LinkUnderline", "link-underline"),
+
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeFonts,
+            "Font library",
+            "Every family, style and weight this site may use: a system stack that downloads nothing, a Google "
+            + "Font, or a font of your own uploaded to the Media library. Add one entry per cut you need "
+            + "(regular, italic, bold). Each font keeps its own identity, so text using it keeps its face when "
+            + "the library is renamed or reordered.",
+            FontsTab,
+            "library",
+            220,
+            "Fonts.Library"),
+
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeTypography,
+            "Typography",
+            "Set a role by hand: which font from the library it uses, its line height, letter spacing, case and "
+            + "its size at each screen width. Every field is optional and an empty one follows the settings "
+            + "above, so a row only changes what it fills in.",
+            FontsTab,
+            "typography",
+            230,
+            "Type.Roles"),
 
         // --- Spaces ---
         NativeThemeProperty.Integer(

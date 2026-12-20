@@ -230,11 +230,24 @@ public sealed class RecipeFonts
     /// <summary>Google Fonts: <c>google</c> (load from Google) or <c>self</c> (copied to this site on first use; no third-party requests).</summary>
     public string Hosting { get; init; } = "google";
 
+    /// <summary>
+    /// V1 issue #434: the theme's Font Library — every family, style and weight the site may use. Typography
+    /// roles point at an entry by id. Null when the theme has not been given one; the heading and body fonts
+    /// above still apply, so a theme from before the library keeps rendering unchanged.
+    /// </summary>
+    public List<RecipeLibraryFont>? Library { get; init; }
+
     public RecipeFonts Normalize() => new()
     {
         Heading = (Heading ?? new RecipeFont()).Normalize(),
         Body = (Body ?? new RecipeFont()).Normalize(),
         Hosting = ThemeRecipe.OneOf(Hosting, "google", "google", "self"),
+        // An empty library and no library mean the same thing, so "has a library" stays one check.
+        Library = Library?.Select(f => f.Normalize()).OfType<RecipeLibraryFont>()
+            .GroupBy(f => f.Id, StringComparer.Ordinal).Select(g => g.First())
+            .Take(StyleRegistry.SoftMaxStyles).ToList() is { Count: > 0 } kept
+            ? kept
+            : null,
     };
 }
 
@@ -265,7 +278,11 @@ public sealed class RecipeFont
                 Id = "custom",
                 Name = custom.Name,
                 Category = custom.Category,
-                Files = Files?.Select(f => f.Normalize()).OfType<RecipeFontFile>().Take(8).ToList(),
+                // An empty list and no list mean the same thing; keeping null makes "has files" one check
+                // (V1 issue #434: every file can be dropped, e.g. a .ttf picked in the Media library).
+                Files = Files?.Select(f => f.Normalize()).OfType<RecipeFontFile>().Take(8).ToList() is { Count: > 0 } kept
+                    ? kept
+                    : null,
             };
         }
 
@@ -339,8 +356,21 @@ public sealed class RecipeType
     /// <summary>Underline of links in text: <c>underline</c> or <c>none</c> (null inherits).</summary>
     public string? LinkUnderline { get; init; }
 
+    /// <summary>
+    /// V1 issue #434: typography set role by role — the font from the library, line height, letter spacing,
+    /// case and a size per screen. Null when the theme sets none, and every field of a row is optional, so
+    /// these only ever override what the settings above already produce.
+    /// </summary>
+    public List<RecipeTypeRole>? Roles { get; init; }
+
     public RecipeType Normalize() => new()
     {
+        // One row per role: a second row for the same role could only contradict the first.
+        Roles = Roles?.Select(r => r.Normalize()).OfType<RecipeTypeRole>()
+            .GroupBy(r => r.Role, StringComparer.Ordinal).Select(g => g.First())
+            .ToList() is { Count: > 0 } kept
+            ? kept
+            : null,
         BaseSize = Math.Clamp(BaseSize, 15, 20),
         Scale = ThemeRecipe.OneOf(Scale, "balanced", "compact", "balanced", "dramatic"),
         HeadingWeight = Math.Clamp(HeadingWeight / 100 * 100, 400, 900),

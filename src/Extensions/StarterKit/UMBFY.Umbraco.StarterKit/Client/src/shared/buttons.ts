@@ -1,4 +1,4 @@
-import type { DesignButtonStyle, DesignScheme } from "../api/design.api.js";
+import type { DesignButtonPreview, DesignButtonStyle, DesignScheme } from "../api/design.api.js";
 
 /** The built-in button styles (kept in sync with ButtonStyleCatalog.BuiltIn on the server). */
 export const BUILT_IN_BUTTON_STYLES: DesignButtonStyle[] = [
@@ -18,6 +18,8 @@ export type ButtonLook = {
   shape?: string | null;
   case?: string | null;
   weight?: string | null;
+  /** V1 issue #434: colours the server already resolved, including a gradient fill. */
+  preview?: DesignButtonPreview | null;
 };
 
 type SchemeLike = Pick<DesignScheme, "id" | "background" | "foreground"> & { link?: string };
@@ -59,6 +61,25 @@ export function buttonLookStyle(
     `padding:${PADDING[size] ?? PADDING.medium}`,
     `text-transform:${style?.case === "uppercase" ? "uppercase" : "none"}`,
   ].join(";");
+  // V1 issue #434: a style whose colours the server resolved is drawn in those colours, so a gradient fill or a
+  // hand-picked hover shows here exactly as it will render. Anything the style leaves unset still falls back to
+  // what its kind derives below.
+  const resolved: DesignButtonPreview | null | undefined = style?.preview;
+  if (resolved) {
+    const fill = state === "hover" ? resolved.hoverBackground : resolved.background;
+    const ink = state === "hover" ? resolved.hoverText : resolved.text;
+    const edge = state === "hover" ? resolved.hoverBorder : resolved.border;
+    if (fill || ink || edge) {
+      return [
+        common,
+        `background:${fill ?? "transparent"}`,
+        `color:${ink ?? link}`,
+        `border:1px solid ${edge ?? "transparent"}`,
+        ...(style?.base === "link" ? ["padding-inline:0"] : []),
+      ].join(";");
+    }
+  }
+
   switch (style?.base) {
     case "outline":
       return `${common};background:${state === "hover" ? "color-mix(in srgb, " + link + " 12%, transparent)" : "transparent"};color:${link};border:1px solid ${link}`;

@@ -111,6 +111,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 cancellationToken)
             .ConfigureAwait(false);
+        // The font fields described the id an editor had to type; they are a picker now (V1 issue #434), so an
+        // upgraded site gets the label and description that match what it sees.
+        foreach (NativeThemeProperty font in NativeThemeProperties.All
+                     .Where(p => p.Kind is NativeThemeValueKind.Font or NativeThemeValueKind.MediaFiles))
+        {
+            await RelabelPropertyAsync(theme, font.Alias, font.Label, font.Description, created, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         await EnsureNativeThemeTabOrderAsync(cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(designsFolder, [], [theme], created, cancellationToken).ConfigureAwait(false);
 

@@ -13,6 +13,13 @@
 > handler and read-only in the backoffice, and the Theme Designer property editor is no longer bound to it.
 > An empty native property on a migrated theme means *cleared*, not *inherit the old recipe*.
 
+> **Owner decision (2026-12-15): the native tabs are final for V1.** The Theme Designer visual editor is
+> retired as an editing surface and will not be bound to a workspace view in V1. It stays registered only as the
+> rollback path ADR-0020 keeps, so nothing new is built into it; where this document describes designing a theme
+> "visually" in that editor, read it as a record of how 0.103 worked. Everything an editor needs is on the
+> theme's own tabs — Colours, Fonts (Font Library and Typography), Shape, Sections, Buttons, Layout and Motion —
+> each a native property with the picture selectors and live previews described below.
+
 SK-08.3 builds on [Website Settings](./WEBSITE-SETTINGS.md). A website's look (colours, fonts, text,
 buttons, spacing) is a **Theme** node under its Website Settings. Editors design it visually and see
 their own pages update as they go. Pages can use another Theme, for example for a campaign.
@@ -394,6 +401,63 @@ owns a bounded registry of them, like Content Styles and Button Styles.
   as the current value and the picker says so, so save and reload never lose it. The drop-down this replaced is
   retired, its key kept for the repoint, and the compiler still validates the id — a value it does not know is
   dropped at compile time, not silently rendered.
+- **A font field is a picker, and a font of the site's own is native (V1 issue #434).**
+  `NativeThemeValueKind.Font` stores the catalogue id (`Umbraco.Plain.String`) and is drawn by
+  `Umbfy.StarterKit.PropertyEditorUi.FontPicker`: a searchable list with a chip per category (no download,
+  sans, serif, display, mono, your own), every web font drawn in itself from a Google stylesheet that carries
+  only the glyphs of the sample. The options come from `GET umbfy/starter-kit/theme-designer/fonts`, so the
+  catalogue grows with the package without a schema change, and a stored id this version does not know is kept
+  and reported rather than dropped. The text boxes this replaced are repointed on upgrade; the stored ids are
+  untouched.
+  Choosing **Your own font** stores `custom` and uses the three fields beside it: the family name, the category
+  it falls back to, and `fontHeadingFiles` / `fontBodyFiles` — `NativeThemeValueKind.MediaFiles`, a core media
+  picker (up to 8). On save, `ThemeNotificationHandler` resolves the selection to the URLs the recipe stores,
+  reading the weight and italic from each file name (`brand-sans-bold.woff2` → 700, normal) and dropping a file
+  a browser cannot load, so a `.ttf` picked by mistake never becomes an `@font-face` rule that 404s. Because a
+  URL cannot name the Media item it came from, these two properties stay outside `Flatten` (like the native
+  collections); the projection reads them, and an empty selection clears the files.
+- **The Font Library holds every face the site may use (V1 issue #434).** `themeFontLibrary` is a native Block
+  List on the Fonts tab, one entry per cut: source (system / Google / your own), family (the Font Picker),
+  style, weight, a label, and for a font of the site's own its family name, fallback stack and `.woff2`/`.woff`
+  files. An entry's identity is the Block List entry's own key — `StyleRegistry.FontIdFor` turns it into
+  `umbfy-f-<key>` — so renaming or reordering the library never changes the face text already pointing at it
+  renders in. Value semantics are the Section and Button collections': an absent value keeps the stored
+  library, an emptied collection on a migrated theme clears it, and JSON that will not parse keeps what is
+  stored rather than throwing a theme's fonts away. `NativeStyleCollections.Fonts` is the migration direction,
+  so a theme upgraded from the `design` snapshot arrives in the collection under the ids it already had.
+  The library compiles to a variable per entry (`--umbfy-f-<key>: "Brand Sans", serif`) plus an `@font-face`
+  rule per file of a custom entry, and a Google entry's weight is added to the stylesheet the theme fetches (or
+  copies in, when hosting is `self`), so a 900 cut is really downloaded instead of synthesised by the browser.
+  Media is resolved when the theme is saved, inside the collection's JSON, so no render path ever looks a Media
+  item up (ADR-0015). Adobe Fonts are **not** offered: a Typekit kit can only be loaded from Adobe's own CDN on
+  every render, which ADR-0015 forbids; that needs an owner decision and a superseding ADR before it can ship.
+- **Typography sets one role at a time, per screen (V1 issue #434).** `themeTypography` is a native Block List
+  on the Fonts tab, one entry per role, and the role *is* the row's identity: a role set twice keeps the first
+  row, because two rows for one role could only contradict each other. The roles are the fourteen the site
+  stylesheet already reads (`TypographyRoles.All` ↔ `TextStyleCatalog.RoleSuffix`), so a row an editor fills in
+  always changes rendered text. A row carries a Font Library entry, line height as a percentage, letter spacing
+  in px, letter case, and a size for each of the theme's four breakpoints; every field is optional and an empty
+  one inherits whatever the theme's own type settings already produce, so a row overrides only what it fills
+  in. `TypographyRoleCss` writes the non-size fields plus the smallest size into the theme's own block and then
+  one `@media (min-width:…)` per breakpoint that a row actually sets a size at — a theme that sets one size
+  does not carry four empty media queries. Sizes are clamped to 8–240px, line height to 80–250% and tracking to
+  -5–20px, so a typo cannot make a page unreadable. Value semantics and the `NativeStyleCollections.Typography`
+  migration direction are the Font Library's. There are four size slots rather than uSkinned's five because
+  the theme defines four real breakpoints; a fifth would have no media query behind it.
+- **Colour sets are the Section and Button registries, with previews (V1 issue #434).** A repeatable content
+  colour set is a named Section Style: it already carries a solid or gradient background, heading, text, muted,
+  eyebrow, link, link-hover, marker and border colours, and now a **highlight background and highlight text**
+  for `<mark>` and `.umbfy-highlight`. A theme that sets neither keeps the browser's own highlight (the `Mark`
+  system colours), so no existing site changes. A button colour set is a named Button Style: its Normal and
+  Hover colours were already one value each across hover, focus and press, and it now also takes a **gradient
+  fill**, resting and on hover. A gradient is a pair or nothing — a single end would leave the button with no
+  fill — and the angle is clamped to one turn.
+  The scoped design API now returns each style's colours **resolved to real CSS values** (`DesignStylePreview`,
+  `DesignButtonPreview`), so the backoffice draws what will render rather than deriving a swatch from a token
+  name: the Band Style picker shows a live specimen (eyebrow, heading, secondary heading, body with a link and
+  highlighted words, a blockquote and a table) and the button pickers draw gradients and hand-picked hovers as
+  they are. Resolution happens where the token map already exists, on the server; nothing new is fetched at
+  render time (ADR-0015).
 - **A style owns the ink inside its band (V1 issue #433).** Heading, text, muted text, eyebrow, link, link
   hover/focus, list marker and border each take a theme colour token (`color.text.heading`), a colour scheme id
   or a hex colour; anything else is dropped, so a value can never break out of the generated CSS. They compile to
