@@ -72,5 +72,79 @@ arrives through Umbraco's own graph, traced from `obj/<channel>/project.assets.j
 
 ## 2. Accessibility, SEO and performance
 
-**Not yet measured.** These gates need a running host with a starter site imported, which is tracked separately;
-no figure is recorded here until the commands that produced it are.
+**Gate:** every page a kit produces passes WCAG 2.1 AA under axe-core, carries the SEO signals a site is judged
+on, and loads fast with a stable layout.
+
+### Method
+
+The audit runs against real websites, imported through the Starter Sites dashboard exactly as an editor does it,
+not against fixtures:
+
+```bash
+UMBFY_BO_USER=admin@local.test UMBFY_BO_PASSWORD='…' \
+  node scripts/sk-audit-screenshots.mjs --base https://localhost:44372 --site-url "https://{host}:44372" \
+  --out artifacts/sk-import --pages 1
+```
+
+```bash
+npm i axe-core --no-save --prefix /tmp/gatesdeps     # axe-core is not a repository dependency
+AXE_CORE_PATH=/tmp/gatesdeps/node_modules/axe-core/axe.min.js \
+  node scripts/sk-release-gates.mjs --site https://<kit-host>:44372 --out artifacts/sk-gates --pages 4
+```
+
+[`scripts/sk-release-gates.mjs`](../../../scripts/sk-release-gates.mjs) walks the home page and the first four
+pages of the main menu and, per page, records: axe-core 4.x violations for `wcag2a, wcag2aa, wcag21a, wcag21aa`;
+title, meta description, canonical, `html lang`, viewport, `h1` count, heading-order gaps and image `alt`;
+LCP, CLS, TTFB and load time from the browser's own Performance entries; transfer bytes and request counts by
+type from the responses themselves; and `robots.txt` and `sitemap.xml`. It exits 1 on any serious or critical
+violation, any missing SEO signal and any page that does not answer 200. Nothing is skipped to make it pass.
+
+### Result, measured 2026-12-20 against the validation host (Umbraco 18.4.0, Development)
+
+18 pages across the four content kits, after the two defects below were fixed:
+
+| Kit | Pages | axe violations | Worst LCP | Worst CLS | Worst TTFB | Average page weight | robots.txt / sitemap.xml |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Agency Studio | 5 | **0** | 168 ms | **0** | 47 ms | 480 kB in ≤33 requests | 200 / 200 |
+| Consultant &amp; Professional Services | 5 | **0** | 112 ms | **0** | 7 ms | 500 kB in ≤28 requests | 200 / 200 |
+| Local Business | 5 | **0** | 160 ms | **0** | 75 ms | 479 kB in ≤24 requests | 200 / 200 |
+| SaaS Product | 3 | **0** | 236 ms | **0** | 136 ms | 483 kB in ≤28 requests | 200 / 200 |
+
+Every page carried a title, a meta description, a canonical link, `lang`, a viewport meta and exactly one `h1`,
+with no heading-order gaps and no image without an `alt` attribute. axe reported at least 25 passing check
+groups per page, so the zero is a real pass and not an audit that failed to run. Reports, including the per-page
+figures and screenshots, are written to the `--out` directory.
+
+### Two defects this gate found, and the fixes
+
+1. **Countdown unit list (`listitem`, serious, WCAG 1.3.1).** The countdown's `<ul>` carried `role="timer"`,
+   which replaces the list role, so its four unit `<li>` elements had no list parent. The timer role now sits on
+   the countdown element itself and the `<ul>` stays a list. Held by `Sk093ListsTests`.
+2. **Muted text on subtle surfaces (`color-contrast`, serious, WCAG 1.4.3).** Derived muted text was held to
+   4.5:1 against the **page** only, so on a section using a subtle surface it measured 4.15:1, and on the
+   highlighted testimonial card the author line kept the light-theme muted token over a dark card (2.49:1). The
+   derivation now clears 4.5:1 against the page *and* both subtle surfaces, and the author line inherits the
+   card's own foreground. Held by a new theory in `ThemeAccessibilityAuditTests` over every preset, and by the
+   testimonial rules in `umbfy-site.css`.
+
+   This moves one token, `color.text.muted`, and only away from the surfaces it sits on, so the schema-1 golden
+   CSS hashes in `DesignTokenFoundationTests` were re-baselined with that reason recorded next to them. An
+   existing site's muted text gets slightly darker on upgrade; nothing else in its CSS changes.
+
+### Observations that are not gate failures
+
+- **Static assets are served without `Cache-Control: max-age` on this host.** 65–93 asset responses per kit had
+  no caching directive. That is the Development environment's static-file behaviour, not a package defect; a
+  production site sets caching in its own host configuration, and `deploy/docker` already does.
+- **Three images per kit have no intrinsic `width`/`height`.** Measured CLS was 0 on every page, so this is not
+  currently costing layout stability, but adding dimensions would make it robust on a slow connection. Tracked
+  for a follow-up, not a V1 blocker.
+- **axe reported `color-contrast` as *incomplete* on some pages** (and `label-content-name-mismatch` on two).
+  Incomplete means axe could not decide, usually text over an image; these were reviewed in the screenshots and
+  none is a violation. They are listed per page in `report.json`.
+
+### Not covered by this gate
+
+Keyboard-only traversal, screen-reader announcement, and the backoffice editing surfaces are not measured here;
+axe is a static check of the rendered front end. The component-level keyboard behaviour is covered by the
+component tests and by #437/#438.
