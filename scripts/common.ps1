@@ -35,19 +35,143 @@ function Test-IsStandalonePackageId {
     return (Test-IsStandalonePackage $PackageId.Substring($prefix.Length))
 }
 
+# --------------------------------------------------------------------- packed artifact identity (#266)
+#
+# A clean-host run is only evidence if it installed the package built from the code under test. The launcher
+# used to take the newest nupkg in artifacts/packages and fail only when there was none, so a run could pass
+# against a week-old artifact of the same version and report a schema stamp from that older build. These
+# three functions make the artifact's identity explicit: Pack-Extension records what it packed from, and the
+# resolver repacks (or, with -FailClosed, refuses to run) when that no longer matches the working tree.
+
+function Get-UmbfyPackageSourceId {
+    # Identity of the sources that end up in a package: the committed tree of the package's directory plus a
+    # digest of any uncommitted change to it. Content, not timestamps, so a fresh clone or a touched file does
+    # not force a pack and an edited file cannot pass as the packed one.
+    param([Parameter(Mandatory)][string]$Name)
+
+    $repo = Get-RepoRoot
+    $rel = [System.IO.Path]::GetRelativePath($repo, (Get-ExtensionRoot $Name)).Replace('\', '/')
+
+    $tree = (& git -C $repo rev-parse "HEAD:$rel" 2>$null)
+    if ($LASTEXITCODE -ne 0 -or -not $tree) { $tree = 'no-commit' }
+
+    # Staged, unstaged and untracked changes under the package, as one digest.
+    $diff = (& git -C $repo diff HEAD -- $rel 2>$null) -join "`n"
+    $untracked = (& git -C $repo ls-files --others --exclude-standard -- $rel 2>$null)
+    foreach ($file in @($untracked)) {
+        if (-not $file) { continue }
+        $full = Join-Path $repo $file
+        if (Test-Path -LiteralPath $full -PathType Leaf) {
+            $diff += "`n$file`n" + (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash
+        }
+    }
+
+    $dirty = 'clean'
+    if ($diff.Trim()) {
+        $stream = [System.IO.MemoryStream]::new([System.Text.Encoding]::UTF8.GetBytes($diff))
+        $dirty = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.Substring(0, 16)
+    }
+
+    return "$($tree.Trim()):$dirty"
+}
+
+function Write-UmbfyPackageProvenance {
+    # Sidecar beside the nupkg: what it was packed from, when, and its own hash.
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$NupkgPath
+    )
+
+    $record = [ordered]@{
+        packageId = "UMBFY.Umbraco.$Name"
+        nupkg     = Split-Path $NupkgPath -Leaf
+        sha256    = (Get-FileHash -LiteralPath $NupkgPath -Algorithm SHA256).Hash
+        sourceId  = Get-UmbfyPackageSourceId -Name $Name
+        commit    = ((& git -C (Get-RepoRoot) rev-parse HEAD 2>$null) | Select-Object -First 1)
+        builtUtc  = [DateTimeOffset]::UtcNow.ToString('o')
+    }
+    $record | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$NupkgPath.build.json" -Encoding utf8
+    return $record
+}
+
+function Resolve-UmbfyPackedArtifact {
+    # The nupkg for $Name that matches the working tree. Packs when there is none, when it carries no
+    # provenance, or when what it was packed from has changed; with -FailClosed it throws instead, for a gate
+    # that must not quietly pack over the artifact it was asked to verify.
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [switch]$FailClosed
+    )
+
+    $repo = Get-RepoRoot
+    $output = Join-Path $repo "artifacts/packages/$Name"
+    $wanted = Get-UmbfyPackageSourceId -Name $Name
+
+    $find = {
+        Get-ChildItem $output -Filter "UMBFY.Umbraco.$Name*.nupkg" -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+    }
+
+    $nupkg = & $find
+    $reason = $null
+    if (-not $nupkg) {
+        $reason = 'no packed artifact'
+    }
+    else {
+        $sidecar = "$($nupkg.FullName).build.json"
+        if (-not (Test-Path -LiteralPath $sidecar)) {
+            $reason = "$($nupkg.Name) carries no provenance, so it cannot be shown to be this build"
+        }
+        else {
+            $record = Get-Content -LiteralPath $sidecar -Raw | ConvertFrom-Json
+            if ($record.sourceId -ne $wanted) {
+                $reason = "$($nupkg.Name) was packed from $($record.sourceId), the working tree is $wanted"
+            }
+            elseif ($record.sha256 -ne (Get-FileHash -LiteralPath $nupkg.FullName -Algorithm SHA256).Hash) {
+                $reason = "$($nupkg.Name) has changed since it was packed"
+            }
+        }
+    }
+
+    if ($reason) {
+        if ($FailClosed) {
+            throw "Packed artifact for $Name does not match the code under test: $reason. Run scripts/Pack-Extension.ps1 -Name $Name first."
+        }
+        Write-Host "Packing ${Name}: $reason" -ForegroundColor Yellow
+        # Discard the pack's own output: this function returns one descriptor, and anything else on the
+        # pipeline would make the caller's $artifact an array whose .Path does not exist.
+        $null = Invoke-Native -FilePath 'pwsh' -ArgumentList @('-NoProfile', '-File', (Join-Path $repo 'scripts/Pack-Extension.ps1'), '-Name', $Name) -WorkingDirectory $repo
+        $nupkg = & $find
+        if (-not $nupkg) { throw "Packing $Name produced no primary nupkg in $output." }
+    }
+
+    $sidecar = "$($nupkg.FullName).build.json"
+    $record = if (Test-Path -LiteralPath $sidecar) { Get-Content -LiteralPath $sidecar -Raw | ConvertFrom-Json } else { $null }
+
+    return [pscustomobject]@{
+        Path     = $nupkg.FullName
+        Version  = [regex]::Match($nupkg.Name, "UMBFY\.Umbraco\.$Name\.(.+)\.nupkg").Groups[1].Value
+        Sha256   = if ($record) { $record.sha256 } else { (Get-FileHash -LiteralPath $nupkg.FullName -Algorithm SHA256).Hash }
+        SourceId = if ($record) { $record.sourceId } else { $wanted }
+        Commit   = if ($record) { $record.commit } else { $null }
+        BuiltUtc = if ($record) { $record.builtUtc } else { $nupkg.LastWriteTimeUtc.ToString('o') }
+        Repacked = [bool]$reason
+    }
+}
+
 function Add-UmbfyDependenciesToFeed {
     # Clean-install checks restore from a local feed: every extension needs Shared and Hub, so pack them when the
     # artifacts are missing and copy the primary nupkgs into the feed.
     param([Parameter(Mandatory)][string]$FeedDir)
-    $repo = Get-RepoRoot
+    # #266: resolve by what the artifact was packed from, not by whether a file happens to exist, so a run
+    # cannot install last week's Shared or Hub against this week's package.
     foreach ($name in @('Shared', 'Hub')) {
-        $dir = Join-Path $repo "artifacts/packages/$name"
-        if (-not (Test-Path $dir) -or -not (Get-ChildItem $dir -Filter "UMBFY.Umbraco.$name*.nupkg" -ErrorAction SilentlyContinue)) {
-            Invoke-Native -FilePath 'pwsh' -ArgumentList @((Join-Path $repo 'scripts/Pack-Extension.ps1'), '-Name', $name) -WorkingDirectory $repo
-        }
-        Get-ChildItem $dir -Filter "UMBFY.Umbraco.$name*.nupkg" |
-            Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
-            ForEach-Object { Copy-Item $_.FullName $FeedDir }
+        $artifact = Resolve-UmbfyPackedArtifact -Name $name
+        Copy-Item -LiteralPath $artifact.Path -Destination $FeedDir
+        $snupkg = [System.IO.Path]::ChangeExtension($artifact.Path, '.snupkg')
+        if (Test-Path -LiteralPath $snupkg) { Copy-Item -LiteralPath $snupkg -Destination $FeedDir }
     }
 }
 

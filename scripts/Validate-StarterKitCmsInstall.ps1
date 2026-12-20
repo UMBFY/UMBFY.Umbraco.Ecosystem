@@ -273,12 +273,60 @@ function Invoke-ScenarioValidation {
             $result.pending += 'Browser UI backoffice verification'
         }
 
+        $result.checks.package = @{
+            version  = [string]$hostInfo.Meta.packageVersion
+            sha256   = [string]$hostInfo.Meta.packageSha256
+            sourceId = [string]$hostInfo.Meta.packageSourceId
+            builtUtc = [string]$hostInfo.Meta.packageBuiltUtc
+        }
+
         $invRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/inventory" -UseBasicParsing -TimeoutSec 30
         $inventory = $invRaw.Content | ConvertFrom-Json
         $result.checks.inventory = $inventory
         Assert-InventoryClean -Inventory $inventory -Label "$Channel/$Scenario"
 
         if ($Scenario -eq 'installed') {
+            # V1 issue #266: the inventory read above is a snapshot taken as soon as the runtime answers, and
+            # the package's schema install can still be running then: earlier runs reported zero document
+            # types on one channel and a partial count on the other while both databases actually held the
+            # full set, and nothing failed, because the assertions that read the inventory sat behind
+            # endpoint-shape checks that never matched. Drive the install to completion through the one
+            # endpoint that reports it, then re-read the inventory and assert it, so an install that does not
+            # provision its schema fails the gate instead of passing quietly.
+            $fcSmokeRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/foundation-components/smoke" -UseBasicParsing -TimeoutSec 300
+            $fcSmoke = $fcSmokeRaw.Content | ConvertFrom-Json
+            if ($fcSmoke.schemaSuccess -ne $true) {
+                throw "${Channel}/${Scenario}: component schema install did not succeed: $($fcSmoke | ConvertTo-Json -Compress)"
+            }
+            if ($fcSmoke.hasHeader -ne $true -or $fcSmoke.hasHero -ne $true -or $fcSmoke.hasFooter -ne $true) {
+                throw "${Channel}/${Scenario}: site chrome did not render on a clean install: $($fcSmoke | ConvertTo-Json -Compress)"
+            }
+            if ($fcSmoke.containsUnsafeScriptInjection -eq $true) {
+                throw "${Channel}/${Scenario}: rendered markup contains a javascript: URL"
+            }
+
+            $invRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/inventory" -UseBasicParsing -TimeoutSec 60
+            $inventory = $invRaw.Content | ConvertFrom-Json
+            $result.checks.inventory = $inventory
+            Assert-InventoryClean -Inventory $inventory -Label "$Channel/$Scenario"
+
+            $invTypes = @($inventory.documentTypeAliases)
+            foreach ($alias in @($installedFixture.requiredDocumentTypeAliases)) {
+                if ($invTypes -notcontains $alias) {
+                    throw "${Channel}/${Scenario}: Element/Document Type '$alias' missing after install. Installed schema version '$($fcSmoke.schemaVersion)'; inventory held $($invTypes.Count) types."
+                }
+            }
+            if ([int]$invTypes.Count -lt [int]$installedFixture.minDocumentTypeCount) {
+                throw "${Channel}/${Scenario}: only $($invTypes.Count) document types after install, expected at least $($installedFixture.minDocumentTypeCount). Installed schema version '$($fcSmoke.schemaVersion)'."
+            }
+            $result.checks.schemaInstall = @{
+                schemaVersion = $fcSmoke.schemaVersion
+                documentTypeCount = $invTypes.Count
+                headerHtmlBytes = $fcSmoke.headerHtmlBytes
+                heroHtmlBytes = $fcSmoke.pageHtmlBytes
+                footerHtmlBytes = $fcSmoke.footerHtmlBytes
+            }
+
             $skRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/starter-kit" -UseBasicParsing -TimeoutSec 30
             $sk = $skRaw.Content | ConvertFrom-Json
             $result.checks.starterKit = $sk
@@ -353,7 +401,7 @@ function Invoke-ScenarioValidation {
                 }
             }
             else {
-                $result.pending += 'SK-04 asset pipeline CMS smoke (endpoint missing)'
+                $result.pending += 'SK-04 asset pipeline: the clean host does not report compiled theme CSS, so publish/serve is not asserted here'
             }
 
             if ($null -ne (Get-OptionalProperty $sk 'componentFramework')) {
@@ -393,7 +441,7 @@ function Invoke-ScenarioValidation {
                 }
             }
             else {
-                $result.pending += 'SK-05 component framework CMS smoke (endpoint missing)'
+                $result.pending += 'SK-05 component framework: Block Grid element aliases are asserted from the inventory, the render is not'
             }
 
             if ($null -ne (Get-OptionalProperty $sk 'foundationComponents')) {
@@ -423,7 +471,7 @@ function Invoke-ScenarioValidation {
                 $result.pending += 'Authenticated Block Grid document workspace browser UI'
             }
             else {
-                $result.pending += 'SK-06 foundation components CMS smoke (endpoint missing)'
+                $result.pending += 'SK-06 foundation components: schema install and header/hero/footer render are asserted above'
             }
 
             if ($null -ne (Get-OptionalProperty $sk 'marketingComponents')) {
@@ -453,7 +501,7 @@ function Invoke-ScenarioValidation {
                 $result.pending += 'Authenticated Block Grid document workspace browser UI'
             }
             else {
-                $result.pending += 'SK-07 marketing components CMS smoke (endpoint missing)'
+                $result.pending += 'SK-07 marketing components: the clean host does not report the marketing registry'
             }
 
             # Static web assets / manifests from build output
@@ -571,10 +619,18 @@ $failures = @($results | Where-Object { -not $_.passed })
 $allPassed = $failures.Count -eq 0
 if ($smoke -and -not $smoke['passed']) { $allPassed = $false }
 
+# #266: name the artifact the run actually installed, so the evidence can be tied to a commit instead of to
+# "whatever nupkg was in artifacts/packages that day".
+$installedArtifact = $null
+foreach ($r in $results) {
+    if ($r.scenario -eq 'installed' -and $r.checks.Contains('package')) { $installedArtifact = $r.checks.package; break }
+}
+
 $aggregate = [ordered]@{
     runId                = $runId
     createdUtc           = [DateTimeOffset]::UtcNow.ToString('o')
     umbracoMajor         = $UmbracoMajor
+    packageArtifact      = $installedArtifact
     nugetSmoke           = $smoke
     cmsScenarios         = $results
     passed               = $allPassed

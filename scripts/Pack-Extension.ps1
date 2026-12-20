@@ -103,4 +103,8 @@ if (-not $isShared -and -not (Test-IsStandalonePackage $Name)) {
     )) -WorkingDirectory $repo
 }
 
+# V1 issue #266: record what this artifact was built from, so a later clean-host run can prove it is the
+# current head instead of silently installing a nupkg left over from an earlier day.
+$provenance = Write-UmbfyPackageProvenance -Name $Name -NupkgPath $nupkg.FullName
 Write-Host "PACKAGE: $($nupkg.FullName)"
+Write-Host "SOURCE-ID: $($provenance.sourceId)"

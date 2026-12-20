@@ -134,6 +134,63 @@ Never delete `src/Platform/UMBFY.Umbraco.Web/umbraco/Data/` or other development
 | Text-section component | — | Yes |
 | App_Plugins JS + `umbraco-package.json` | — | Yes |
 | Restart persistence | Yes | Yes |
+| Packed artifact matches the working tree | Yes | Yes |
+| Component schema install completes | — | Yes |
+| Core Element/Document Types present after install | — | Yes |
+| Header, hero and footer render | — | Yes |
+
+### Which artifact a run installed (#266)
+
+A clean-host run is only evidence if it installed the package built from the code under test. The launcher
+used to take the newest nupkg in `artifacts/packages/StarterKit` and fail only when there was none, so a run
+could pass against an artifact packed days earlier under the same version — and report that older build's
+schema stamp as if it were current.
+
+`Pack-Extension.ps1` now writes `<package>.nupkg.build.json` beside each nupkg: its SHA-256, the commit, and
+a `sourceId` that is the committed tree of the package's directory plus a digest of any uncommitted change to
+it. `Resolve-UmbfyPackedArtifact` (in `scripts/common.ps1`) compares that against the working tree and packs
+again when they differ; with `-FailClosed` it refuses to run instead. Shared and Hub go through the same
+resolver, so a run cannot install last week's dependency against this week's package. The run's aggregate
+report carries the artifact's version, hash, `sourceId` and build time under `packageArtifact`.
+
+### Why the inventory is read twice
+
+The first inventory read happens as soon as the runtime answers, and the package's schema install can still
+be running then. A run once reported zero document types on Umbraco 17 and 88 on 18 while both databases
+actually held the full set, and nothing failed: the assertions that read the inventory sat behind checks for
+a `/__umbfy/validation/starter-kit` response shape the clean host does not produce, so they never ran.
+
+The installed scenario now drives the install to completion through
+`/__umbfy/validation/foundation-components/smoke` — the one endpoint that calls `EnsureInstalledAsync` and
+reports the result — asserts the header, hero and footer rendered, then re-reads the inventory and requires
+the aliases in `Fixtures/expected-installed.json` (`requiredDocumentTypeAliases`, `minDocumentTypeCount`).
+Both channels now report 143 document types and `starter-kit-component-schema-v19`.
+
+### Browser evidence for the first-website journey (#266)
+
+`scripts/sk-first-website.mjs` drives the journey a real first install takes, against a host that installed
+the package from NuGet and nothing else: sign in, create a website from the Starter Sites dashboard, create a
+second website beside it, edit the home page, publish, and see the change on the front end.
+
+```bash
+# the clean host must be HTTPS: the backoffice OpenIddict endpoint refuses plain HTTP, so an http host can
+# report RuntimeLevel.Run and still be unable to log anyone in
+pwsh scripts/Initialize-StarterKitTestDb.ps1 -Channel 18 -Scenario installed -RunId web-evidence
+pwsh scripts/Run-StarterKitCleanHost.ps1 -Channel 18 -Scenario installed -RunId web-evidence -Urls https://127.0.0.1:52443
+```
+
+```bash
+UMBFY_BO_USER=... UMBFY_BO_PASSWORD=... node scripts/sk-first-website.mjs   --base https://127.0.0.1:52443 --out artifacts/starter-kit/web/u18 --label u18
+```
+
+Restart the host on the same database and run it again with `--verify-only`: that pass asserts the two
+websites, the published edit in the front end's `<title>` and every shown image, without creating anything.
+Each run writes `<label>.json` and a screenshot per step under `--out` (gitignored).
+
+Two things the script knows that a hand-written check would get wrong. The Starter Sites dashboard shows
+only a spinner while an import runs, so it waits for the site to appear at the tree root rather than for a
+message. And the footer carries a light/dark logo pair whose hidden half never finishes decoding, so the
+image check counts only the images the visitor is shown.
 
 ## Beyond the clean install (0.26)
 

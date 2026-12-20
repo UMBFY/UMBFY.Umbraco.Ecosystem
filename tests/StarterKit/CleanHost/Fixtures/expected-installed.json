@@ -24,5 +24,17 @@
     "Corporate page templates provisioned",
     "Demo content tree created",
     "Authenticated Block Grid document workspace browser UI"
-  ]
+  ],
+  "requiredDocumentTypeAliases": [
+    "umbfyTextSection",
+    "umbfyTextSectionSettings",
+    "umbfyButton",
+    "umbfyHero",
+    "umbfyFeatureGrid",
+    "umbfyCtaBanner",
+    "umbfyHeader",
+    "umbfyFooter",
+    "umbfyPage"
+  ],
+  "minDocumentTypeCount": 100
 }
