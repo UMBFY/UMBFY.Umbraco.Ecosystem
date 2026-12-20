@@ -2204,7 +2204,9 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
         bool message = ended == "message" && !string.IsNullOrWhiteSpace(c.ExpiredMessage);
         IReadOnlyDictionary<string, long> values = CountdownLayout.Split(expired ? TimeSpan.Zero : remaining, units);
 
-        sb.Append("<div class=\"umbfy-countdown umbfy-countdown--").Append(variant).Append("\" data-umbfy-countdown=\"")
+        // role="timer" belongs on the countdown itself: on the <ul> it would replace the list role and leave the
+        // unit <li> elements without a list parent (axe "listitem", WCAG 1.3.1).
+        sb.Append("<div class=\"umbfy-countdown umbfy-countdown--").Append(variant).Append("\" role=\"timer\" data-umbfy-countdown=\"")
             .Append(E(c.TargetUtc.ToString("o", CultureInfo.InvariantCulture))).Append("\" data-umbfy-countdown-units=\"").Append(units).Append('"');
         if (message)
         {
@@ -2227,7 +2229,7 @@ public sealed class MarketingMarkupRenderer : IMarketingMarkupRenderer
                 .Append(E(c.ExpiredMessage)).Append("</p>");
         }
 
-        sb.Append("<ul class=\"umbfy-countdown__units\" role=\"timer\" data-umbfy-countdown-list")
+        sb.Append("<ul class=\"umbfy-countdown__units\" data-umbfy-countdown-list")
             .Append(expired && message ? " hidden" : string.Empty).Append('>');
         foreach ((string unit, long value) in values)
         {

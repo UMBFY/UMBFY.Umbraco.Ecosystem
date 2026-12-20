@@ -121,6 +121,10 @@ public sealed class Sk093ListsTests
         Assert.DoesNotContain("data-unit=\"minutes\"", html, StringComparison.Ordinal);
         Assert.Contains("data-umbfy-countdown-units=\"days-hours\"", html, StringComparison.Ordinal);
         Assert.Contains("role=\"timer\"", html, StringComparison.Ordinal);
+        // The timer role sits on the countdown, never on the <ul>: there it would take the list role away from the
+        // unit <li> elements (axe "listitem", WCAG 1.3.1).
+        Assert.Contains("<ul class=\"umbfy-countdown__units\" data-umbfy-countdown-list", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<ul class=\"umbfy-countdown__units\" role=", html, StringComparison.Ordinal);
         Assert.Contains("<p class=\"umbfy-visually-hidden\">Ends <time datetime=\"" + target.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture), html, StringComparison.Ordinal);
         Assert.Contains("href=\"/tickets/\"", html, StringComparison.Ordinal);
         // The message is ready (hidden) so the script can show it at the end.

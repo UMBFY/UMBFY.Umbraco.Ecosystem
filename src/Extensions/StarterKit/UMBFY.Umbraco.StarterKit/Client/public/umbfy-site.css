@@ -3000,7 +3000,7 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-testimonial:is(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"], [class*="umbfy-cd--border-"], [class*="umbfy-cd--shadow-"]) > .umbfy-testimonial__figure {
   padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; box-shadow: none;
 }
-.umbfy-testimonial:is(.umbfy-scheme, .umbfy-cd--preset-inverted) :is(.umbfy-testimonial__role, .umbfy-testimonial__name) { color: inherit; }
+.umbfy-testimonial:is(.umbfy-scheme, .umbfy-cd--preset-inverted) :is(.umbfy-testimonial__author, .umbfy-testimonial__role, .umbfy-testimonial__name) { color: inherit; }
 .umbfy-testimonial:is(.umbfy-scheme, .umbfy-cd--preset-inverted) .umbfy-testimonial__role { opacity: .85; }
 .umbfy-testimonial.umbfy-scheme :is(blockquote, p, cite) { color: inherit; }
 .umbfy-testimonial:is([class*="umbfy-cd--border-"], .umbfy-cd--preset-outlined) {
@@ -3023,7 +3023,10 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   padding: var(--umbfy-card-padding-large, var(--umbfy-space-8, 2rem));
 }
 .umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child .umbfy-testimonial__quote > :not([class*="umbfy-type-"]) { font-size: var(--umbfy-type-h3-size, 1.35rem); line-height: 1.45; }
-.umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) :is(.umbfy-testimonial__name, .umbfy-testimonial__role, .umbfy-testimonial__quote > *) { color: inherit; }
+/* The author line is a figcaption, so it carries the muted token: on the filled card that leaves it unreadable
+   (WCAG 1.4.3). It inherits the card's own foreground instead, and only the role is softened. */
+.umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) :is(.umbfy-testimonial__author, .umbfy-testimonial__name, .umbfy-testimonial__role, .umbfy-testimonial__quote > *) { color: inherit; }
+.umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child:not(.umbfy-scheme, .umbfy-has-bg, [class*="umbfy-cd--preset-"]) .umbfy-testimonial__role { opacity: .85; }
 .umbfy-testimonials__list--highlighted > .umbfy-testimonial:first-child .umbfy-testimonial__rating { color: inherit; }
 /* Featured Card: raised cards with an accent edge and a large quote mark. */
 .umbfy-testimonials__list--featured-card .umbfy-testimonial__figure {

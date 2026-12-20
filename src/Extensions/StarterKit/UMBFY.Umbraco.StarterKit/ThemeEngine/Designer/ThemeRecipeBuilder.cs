@@ -272,7 +272,16 @@ public static class ThemeRecipeBuilder
         // Text: near-black with a hint of the brand hue, always very readable on the page.
         string text = c.Text ?? ColorMath.EnsureContrast(darkPage ? "#F5F5F7" : ColorMath.Mix(NearBlack, primary, 0.08), page, 12);
         string textSecondary = ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.22), page, 7);
-        string textMuted = ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.42), page, 4.5);
+        // Muted text is used on the subtle section surfaces as well as on the page, so it is held to 4.5:1 against
+        // each of them (WCAG 1.4.3). Each step only moves the colour further from the surfaces, so the last one
+        // keeps the guarantees of the ones before it.
+        string textMuted = ColorMath.EnsureContrast(
+            ColorMath.EnsureContrast(
+                ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.42), page, 4.5),
+                surfaceSecondary,
+                4.5),
+            surfaceMuted,
+            4.5);
         string heading = c.Heading ?? text;
 
         string link = ColorMath.EnsureContrast(primary, page, 4.5);
