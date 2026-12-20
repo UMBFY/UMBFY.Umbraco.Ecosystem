@@ -116,7 +116,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         IDataType spacerSize = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.SpacerSizeDataTypeKey, "UMBFY - Spacer Size", SchemaFolderCatalog.DtLayoutResponsiveKey,
-                ["small", "medium", "large", "extra-large"], null, reconcile: true, created, skipped, cancellationToken)
+                ["small", "medium", "large", "extra-large"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "spacer-size")
             .ConfigureAwait(false);
         IDataType aspectRatio = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.AspectRatioDataTypeKey, "UMBFY - Aspect Ratio", SchemaFolderCatalog.DtMediaKey,

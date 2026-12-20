@@ -124,6 +124,15 @@ Sites rendering with Umbraco's own `GetBlockGridHtmlAsync()` also work: the pack
 
 View existence is cached per process: restart the site after adding an override.
 
+> **Settings are drawn, not listed.** Every component setting whose values differ visually uses the Visual
+> Choice editor (`Umbfy.StarterKit.PropertyEditorUi.VisualChoice`): the editor draws each option and names the
+> one the renderer falls back to on a *Default* tile. The drawings live in
+> `Client/src/shared/visual-choices.ts`, one set per data type, matched by the data type's `visual` setting; a
+> set keeps the data type's own values, so an existing site's stored value still resolves. As of schema
+> `v58` no component setting is a bare drop-down: the last four — Spacer Size, Newsletter Name Fields, Mega
+> Menu Columns and Mega Menu Width — were converted, and existing sites pick the editor up on upgrade because
+> the installer reconciles the editor UI alias and its configuration.
+
 ## 5. Adding a custom component
 
 ```csharp

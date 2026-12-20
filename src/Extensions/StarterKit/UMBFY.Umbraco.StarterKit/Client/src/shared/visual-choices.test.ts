@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { render } from "@umbraco-cms/backoffice/external/lit";
 import {
   ASPECT_RATIOS,
   CARD_TYPES,
@@ -234,6 +235,44 @@ describe("theme design language (V1 issue #434)", () => {
       .toEqual(["sharp", "subtle", "soft", "rounded", "pill"]);
     expect(visualChoiceSet("menu-corners", [])!.options.map((o) => o.value))
       .toEqual(["sharp", "subtle", "soft", "rounded", "extra"]);
+  });
+
+  /**
+   * The last four plain drop-downs in the package. Each set keeps the data type's own values, so an existing
+   * site's stored value still resolves, and names the value the renderer falls back to on the Default tile.
+   */
+  it("draws the four settings that used to be bare drop-downs", () => {
+    const cases: [string, string[], string, string][] = [
+      ["spacer-size", ["small", "medium", "large", "extra-large"], "medium", "Medium"],
+      ["newsletter-names", ["No name", "First name", "First and last name"], "No name", "E-mail only"],
+      ["mega-columns", ["Automatic", "2 columns", "3 columns", "4 columns"], "Automatic", "Automatic"],
+      ["mega-width", ["Aligned to the page", "Full width"], "Aligned to the page", "Aligned to the page"],
+    ];
+    for (const [id, values, fallback, detail] of cases) {
+      const set = visualChoiceSet(id, []);
+      expect(set, id).toBeTruthy();
+      // The value the renderer falls back to is the Default tile, so it is not repeated among the options.
+      expect(set!.defaultValues, id).toEqual([fallback]);
+      expect(set!.inherit.detail, id).toBe(detail);
+      expect(visualOptions(set, values).map((o) => o.value), id).toEqual(values.filter((v) => v !== fallback));
+    }
+  });
+
+  /**
+   * Every set is drawn, not described, so each drawing has to survive a real render: a thrown template would
+   * otherwise only show up in the backoffice.
+   */
+  it("draws every set without throwing, and every tile carries a picture", () => {
+    for (const set of Object.values(VISUAL_CHOICE_SETS)) {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const tiles = [set.inherit, ...set.options];
+      for (const tile of tiles) {
+        render(tile.visual, host);
+        expect(host.querySelector("svg"), `${set.id}: ${"label" in tile ? tile.label : "default"}`).toBeTruthy();
+      }
+      host.remove();
+    }
   });
 
   it("shows the stored value as selected rather than as Default", () => {

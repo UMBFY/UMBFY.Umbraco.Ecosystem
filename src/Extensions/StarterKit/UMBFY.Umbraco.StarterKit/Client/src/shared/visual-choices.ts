@@ -306,6 +306,95 @@ export const NEWSLETTER_STYLES: VisualChoiceSet = firstIsDefault("newsletter", "
   { value: "banner", label: "Banner", help: "Full-width strip", visual: draw(svg`<rect class="img" x="1" y="10" width="58" height="24" rx="3" />${line(6, 16, 20, "line line--light line--title")}${line(6, 22, 16, "line line--light")}<rect class="field field--light" x="30" y="17" width="16" height="6" rx="2" /><rect class="button" x="47" y="17" width="9" height="6" rx="3" />`) },
 ]);
 
+// ------------------------------------------------------------------ newsletter name fields
+
+/** The signup form with `n` name fields above the e-mail row, so the extra asking is visible. */
+const nameFields = (n: number) => {
+  const rows = Array.from({ length: n }, (_, i) =>
+    svg`<rect class="field" x=${n === 2 ? 8 + i * 25 : 8} y="10" width=${n === 2 ? 22 : 44} height="6" rx="2" />`);
+  return draw(svg`${rows}${signup(8, 22, 44)}${line(8, 33, 30)}`);
+};
+
+export const NEWSLETTER_NAME_FIELDS: VisualChoiceSet = {
+  id: "newsletter-names",
+  label: "Name fields",
+  inherit: { label: "Default", detail: "E-mail only", visual: nameFields(0) },
+  defaultValues: ["No name"],
+  options: [
+    { value: "First name", label: "First name", help: "One name field", visual: nameFields(1) },
+    { value: "First and last name", label: "First and last", help: "Two name fields", visual: nameFields(2) },
+  ],
+};
+
+// ------------------------------------------------------------------ mega menu
+
+/** A dropped menu panel under a bar, split into `n` columns (0 draws the automatic flow). */
+const megaPanel = (n: number) => {
+  const cols = n || 3;
+  const gap = 2;
+  const cw = (52 - gap * (cols - 1)) / cols;
+  return draw(svg`<rect class="cell" x="4" y="4" width="52" height="6" rx="2" />
+    ${frame()}
+    ${Array.from({ length: cols }, (_, i) => {
+      const x = 4 + i * (cw + gap);
+      return svg`<rect class="cell cell--on" x=${x} y="14" width=${cw} height="4" rx="1.5" />
+        ${[21, 26, 31].slice(0, n === 0 && i === 2 ? 2 : 3).map((y) => line(x, y, cw))}`;
+    })}`);
+};
+
+export const MEGA_MENU_COLUMNS: VisualChoiceSet = {
+  id: "mega-columns",
+  label: "Columns",
+  inherit: { label: "Default", detail: "Automatic", visual: megaPanel(0) },
+  defaultValues: ["Automatic"],
+  options: [
+    { value: "2 columns", label: "Two", help: "Two columns", visual: megaPanel(2) },
+    { value: "3 columns", label: "Three", help: "Three columns", visual: megaPanel(3) },
+    { value: "4 columns", label: "Four", help: "Four columns", visual: megaPanel(4) },
+  ],
+};
+
+export const MEGA_MENU_WIDTHS: VisualChoiceSet = {
+  id: "mega-width",
+  label: "Width",
+  inherit: {
+    label: "Default",
+    detail: "Aligned to the page",
+    visual: draw(svg`<rect class="cell" x="4" y="4" width="52" height="6" rx="2" /><rect class="frame" x="10" y="13" width="40" height="27" rx="3" />${[18, 24, 30].map((y) => line(14, y, 32))}`),
+  },
+  defaultValues: ["Aligned to the page"],
+  options: [
+    {
+      value: "Full width",
+      label: "Full width",
+      help: "Edge to edge",
+      visual: draw(svg`<rect class="cell" x="4" y="4" width="52" height="6" rx="2" /><rect class="frame" x="0" y="13" width="60" height="27" rx="0" />${[18, 24, 30].map((y) => line(5, y, 50))}`),
+    },
+  ],
+};
+
+// ------------------------------------------------------------------ spacer
+
+/** Two blocks of content with `h` units of empty space between them. */
+const spacerGap = (h: number) => {
+  const top = 21 - h / 2;
+  return draw(svg`<rect class="cell" x="4" y=${top - 12} width="52" height="12" rx="2" />
+    <rect class="cell" x="4" y=${top + h} width="52" height="12" rx="2" />
+    <rect class="field" x="26" y=${top + h / 2 - 1.5} width="8" height="3" rx="1.5" />`);
+};
+
+export const SPACER_SIZES: VisualChoiceSet = {
+  id: "spacer-size",
+  label: "Space",
+  inherit: { label: "Default", detail: "Medium", visual: spacerGap(10) },
+  defaultValues: ["medium"],
+  options: [
+    { value: "small", label: "Small", help: "A short break", visual: spacerGap(5) },
+    { value: "large", label: "Large", help: "A clear break", visual: spacerGap(15) },
+    { value: "extra-large", label: "Extra large", help: "A full pause", visual: spacerGap(20) },
+  ],
+};
+
 /** Three logo marks in a row (a circle and a word mark each), in the given classes, `h` units tall. */
 const logos = (cls: [string, string, string], h = 8) => {
   const y = 22 - h / 2;
@@ -1209,7 +1298,8 @@ export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Obj
   [
     CARD_TYPES, IMAGE_POSITIONS, ASPECT_RATIOS, CARD_WIDTHS, CARD_HEIGHTS, GRID_COLUMNS,
     COLUMN_RATIOS, MEDIA_WIDTHS, FOOTER_COLUMN_WIDTHS, FOOTER_PHONE_LAYOUTS, ITEM_ALIGNMENTS,
-    HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, LOGO_COLOURS, LOGO_SIZES, PHOTO_SHAPES, ICON_STYLES,
+    HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, NEWSLETTER_NAME_FIELDS,
+    MEGA_MENU_COLUMNS, MEGA_MENU_WIDTHS, SPACER_SIZES, LOGO_COLOURS, LOGO_SIZES, PHOTO_SHAPES, ICON_STYLES,
     SECTION_PADDINGS, SECTION_GAPS, SECTION_CORNERS, SECTION_SHADOWS, BORDER_WIDTHS, EYEBROW_POSITIONS, EYEBROW_RULES,
     BUTTON_KINDS, BUTTON_CORNERS, BUTTON_PADDINGS, BUTTON_MOBILE_WIDTHS,
     THEME_CORNERS, THEME_ELEMENT_CORNERS, THEME_INPUT_CORNERS, THEME_MENU_CORNERS,

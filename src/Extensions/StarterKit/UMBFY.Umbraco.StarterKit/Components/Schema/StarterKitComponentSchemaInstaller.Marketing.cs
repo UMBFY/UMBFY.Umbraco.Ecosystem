@@ -37,7 +37,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         IDataType nameFields = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.NewsletterNameFieldsDataTypeKey, "UMBFY - Newsletter Name Fields", SchemaFolderCatalog.DtThemeAppearanceKey,
-                ["No name", "First name", "First and last name"], null, reconcile: true, created, skipped, cancellationToken)
+                ["No name", "First name", "First and last name"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "newsletter-names")
             .ConfigureAwait(false);
 
         await EnsureElementAsync(
