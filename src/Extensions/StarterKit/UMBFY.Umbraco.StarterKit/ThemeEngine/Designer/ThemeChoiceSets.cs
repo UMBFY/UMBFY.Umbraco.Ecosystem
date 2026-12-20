@@ -16,14 +16,20 @@ namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 /// <param name="Visual">
 /// V1 issue #434: the picture set the Visual Choice editor draws for this drop-down
 /// (<c>visual-choices.ts</c>). <c>null</c> renders the plain core drop-down, which is right where the values are
-/// words with nothing to draw (a colour scheme id, a style id, a font name).
+/// words with nothing to draw (the name of a font host).
+/// </param>
+/// <param name="EditorUi">
+/// V1 issue #434: a dedicated property editor UI for this set, where the values can be drawn but not from a
+/// fixed picture set — a colour scheme is drawn in the theme's own colours, which only the backoffice knows at
+/// the time of editing. Takes precedence over <paramref name="Visual" />.
 /// </param>
 public sealed record ThemeChoiceSet(
     string Id,
     string Name,
     Guid Key,
     IReadOnlyList<string> Values,
-    string? Visual = null);
+    string? Visual = null,
+    string? EditorUi = null);
 
 /// <summary>
 /// The allowed-value sets of the native theme dropdowns. Each one mirrors what
@@ -155,7 +161,8 @@ public static class ThemeChoiceSets
             Key("28"),
             ["none", "soft", "medium", "strong"],
             "section-shadow"),
-        new("section-style-scheme", "UMBFY - Section Style Colours", Key("29"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)]),
+        new("section-style-scheme", "UMBFY - Section Style Colours", Key("29"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)],
+            EditorUi: PropertyEditors.PropertyEditorCatalog.SchemePicker),
         new(
             "section-style-gap",
             "UMBFY - Section Style Inner Spacing",
@@ -183,7 +190,8 @@ public static class ThemeChoiceSets
             Key("2a"),
             ["solid", "outline", "ghost", "link"],
             "button-kind"),
-        new("button-style-scheme", "UMBFY - Button Style Colours", Key("2b"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)]),
+        new("button-style-scheme", "UMBFY - Button Style Colours", Key("2b"), [.. ColorSchemes.BuiltIn.Select(s => s.Id)],
+            EditorUi: PropertyEditors.PropertyEditorCatalog.SchemePicker),
         new(
             "button-style-size",
             "UMBFY - Button Style Padding",
@@ -218,10 +226,28 @@ public static class ThemeChoiceSets
 
     public const string ColorName = "UMBFY - Theme Colour";
 
-    /// <summary>Core eye-dropper colour picker; present in both supported Umbraco channels.</summary>
+    /// <summary>
+    /// Core eye-dropper colour schema; present in both supported Umbraco channels. The schema alias stays as
+    /// it was provisioned so a fresh install and an upgraded one store the value the same way; only the UI
+    /// alias moved to the package's own control (V1 issue #434).
+    /// </summary>
     public const string ColorEditorAlias = "Umbraco.ColorPicker.EyeDropper";
 
-    public const string ColorEditorUiAlias = "Umb.PropertyEditorUi.EyeDropper";
+    /// <summary>
+    /// V1 issue #434: the package's own colour control. The core eye-dropper shows a swatch and nothing else:
+    /// no hex value to read or type, no way to clear it, and no account of what an empty (derived) colour
+    /// means. The installer repairs the UI alias on an existing data type, so upgrades converge on it.
+    /// </summary>
+    public const string ColorEditorUiAlias = PropertyEditors.PropertyEditorCatalog.ThemeColor;
+
+    /// <summary>
+    /// V1 issue #434: the page background, which also accepts one of the words white, warm, cool and tinted.
+    /// It is a data type of its own so that only this field offers those words.
+    /// </summary>
+    public static Guid PageBackgroundKey { get; } = Key("97");
+
+    /// <inheritdoc cref="PageBackgroundKey" />
+    public const string PageBackgroundName = "UMBFY - Theme Page Background";
 
     /// <summary>
     /// V1 issue #434: the data type behind a field that names one of the theme's own button styles. Its options

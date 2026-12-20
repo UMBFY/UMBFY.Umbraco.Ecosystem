@@ -41,7 +41,7 @@ public sealed class Umbraco17CompatibilityTests
     [Fact]
     public void PropertyEditors_ExposeSk03Catalog()
     {
-        Assert.Equal(35, PropertyEditorCatalog.All.Count);
+        Assert.Equal(37, PropertyEditorCatalog.All.Count);
         Assert.Equal("umbfy.starterkit.property-editor-value/1", StarterKitSchemaVersions.PropertyEditorValue);
     }
 

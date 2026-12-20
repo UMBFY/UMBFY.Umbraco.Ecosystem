@@ -38,8 +38,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // The core eye-dropper picker: a visual colour control without a custom property editor. #434 revisits
-        // the theme colour UX with the other shared visual controls.
+        // V1 issue #434: a theme colour, on the package's own control — a swatch, the hex value as text, a
+        // Clear button and the palette's own colours as one-click swatches.
         IDataType color = await _siteDataTypes.EnsureConfiguredEditorAsync(
                 ThemeChoiceSets.ColorKey,
                 ThemeChoiceSets.ColorName,
@@ -48,6 +48,21 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SchemaFolderCatalog.DtThemeAppearanceKey,
                 ValueStorageType.Nvarchar,
                 new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // The page background is the one colour that also takes a word (white, warm, cool, tinted), so it has
+        // a data type of its own: the words are offered there and nowhere else.
+        IDataType pageBackground = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                ThemeChoiceSets.PageBackgroundKey,
+                ThemeChoiceSets.PageBackgroundName,
+                ThemeChoiceSets.ColorEditorAlias,
+                ThemeChoiceSets.ColorEditorUiAlias,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(StringComparer.Ordinal) { ["words"] = "backgrounds" },
                 created,
                 skipped,
                 cancellationToken)
@@ -92,16 +107,18 @@ public sealed partial class StarterKitComponentSchemaInstaller
         {
             // reconcile: the item list is package-owned, so an upgrade that adds a value updates the data type.
             // V1 issue #434: a set with a picture set is drawn by the shared Visual Choice editor — the same
-            // tiles a block's settings use — and the rest keep the plain core drop-down, which is right where
-            // the values are words with nothing to draw (a colour scheme, a style id, a font).
+            // tiles a block's settings use. A set that needs the theme's own colours to be drawn names its own
+            // editor instead; only the font host, whose values are words with nothing to draw, is still a
+            // plain core drop-down.
             choices[set.Id] = await _siteDataTypes.EnsureDropdownAsync(
                     set.Key,
                     set.Name,
                     SchemaFolderCatalog.DtThemeAppearanceKey,
                     set.Values,
-                    set.Visual is null
-                        ? StarterKitDataTypeCatalog.DropdownUiAlias
-                        : PropertyEditors.PropertyEditorCatalog.VisualChoice,
+                    set.EditorUi
+                        ?? (set.Visual is null
+                            ? StarterKitDataTypeCatalog.DropdownUiAlias
+                            : PropertyEditors.PropertyEditorCatalog.VisualChoice),
                     reconcile: true,
                     created,
                     skipped,
@@ -177,6 +194,17 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        // Schema v56: the page background moved to a data type of its own so that only it offers the words
+        // white / warm / cool / tinted. Both store the same plain string, so a theme keeps the value it has.
+        await RepointPropertyAsync(
+                SiteBuilderAliases.ThemeDocumentTypeKey,
+                "colorBackground",
+                pageBackground,
+                [ThemeChoiceSets.ColorKey],
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         Dictionary<string, string> tabNames = NativeThemeProperties.Tabs
             .ToDictionary(t => t.Alias, t => t.Name, StringComparer.Ordinal);
         Dictionary<string, int> tabOrder = NativeThemeProperties.Tabs
@@ -191,8 +219,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 p.Alias,
                 p.Label,
                 DataTypeFor(
-                    p, dts, color, choices, preset, sectionStyles, buttonStyles, buttonStylePicker,
-                    fontPicker, fontFiles, fontLibrary, typography),
+                    p, dts, color, pageBackground, choices, preset, sectionStyles, buttonStyles,
+                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -704,6 +732,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         NativeThemeProperty property,
         StarterKitDataTypeSet dts,
         IDataType color,
+        IDataType pageBackground,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType preset,
         IDataType sectionStyles,
@@ -726,7 +755,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SiteBuilderAliases.ThemeTypography => typography,
                 _ => sectionStyles,
             },
-            NativeThemeValueKind.Color => color,
+            NativeThemeValueKind.Color =>
+                string.Equals(property.Alias, "colorBackground", StringComparison.Ordinal)
+                    ? pageBackground
+                    : color,
             NativeThemeValueKind.Integer => dts.Integer,
             NativeThemeValueKind.Boolean => dts.TrueFalse,
             NativeThemeValueKind.Choice => choices[

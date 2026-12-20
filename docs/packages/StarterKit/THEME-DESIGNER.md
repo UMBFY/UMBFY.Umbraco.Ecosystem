@@ -20,6 +20,25 @@
 > theme's own tabs — Colours, Fonts (Font Library and Typography), Shape, Sections, Buttons, Layout and Motion —
 > each a native property with the picture selectors and live previews described below.
 
+> **Colour fields (schema v56).** Every theme colour is edited with the package's own **Theme Colour** control
+> (`Umbfy.StarterKit.PropertyEditorUi.ThemeColor`), not the core eye-dropper: a swatch that opens the system
+> colour picker, the value as editable hex text, a **Clear** button, the sentence "Empty: the theme derives this
+> colour." on an empty field, and one-click swatches of the colours the theme's own schemes already use. The
+> stored value is unchanged (a hex string), and the data type keeps its `Umbraco.ColorPicker.EyeDropper` schema
+> alias so a fresh install and an upgraded one store it the same way; the installer repairs the UI alias on an
+> existing data type, so upgrades converge without touching content. **Page background** has its own data type
+> (`UMBFY - Theme Page Background`, `words=backgrounds`) because it is the one colour that also accepts the
+> words `white`, `warm`, `cool` and `tinted`, offered there as chips and nowhere else.
+
+> **Colour scheme fields (schema v57).** *Base button colours* and the *Base colours* / gradient fields on
+> Sections were the last plain `<select>`s on the theme tabs. They now use the **Scheme Picker**
+> (`Umbfy.StarterKit.PropertyEditorUi.SchemePicker`): each of the theme's own schemes is drawn in its own
+> colours — surface, heading, body, link and border — with its text-on-surface contrast beside it, read from the
+> scoped design API for the document being edited. The stored value is unchanged (the same
+> `Umbraco.DropDown.Flexible` string the core drop-down stored), and when the API cannot be reached the schemes
+> are listed by name so the field still works. Of the theme's choice sets, only **Font hosting** is still a
+> plain drop-down: its values are words with nothing to draw.
+
 SK-08.3 builds on [Website Settings](./WEBSITE-SETTINGS.md). A website's look (colours, fonts, text,
 buttons, spacing) is a **Theme** node under its Website Settings. Editors design it visually and see
 their own pages update as they go. Pages can use another Theme, for example for a campaign.
