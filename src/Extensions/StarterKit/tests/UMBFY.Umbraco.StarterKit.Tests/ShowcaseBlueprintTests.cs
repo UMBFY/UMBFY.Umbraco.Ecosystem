@@ -1,0 +1,180 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.Components.Marketing;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.StarterSites;
+using UMBFY.Umbraco.StarterKit.StarterSites.Showcase;
+using Xunit;
+
+namespace UMBFY.Umbraco.StarterKit.Tests;
+
+/// <summary>
+/// V1 Phase 2: the Component Showcase is generated from the registry, so these tests are the acceptance record.
+/// Every registered component produces a case, covered or not; a component that cannot be demonstrated must say
+/// why. Regenerate the report with UMBFY_UPDATE_GENERATED=1 dotnet test --filter Showcase.
+/// </summary>
+public sealed class ShowcaseBlueprintTests
+{
+    private static ShowcasePlan Plan()
+    {
+        ComponentRegistry registry = new();
+        FoundationComponentRegistration.RegisterAll(registry);
+        MarketingComponentRegistration.RegisterAll(registry);
+        return new ShowcaseBlueprintBuilder(registry, new EmbeddedStarterSiteCatalog()).Build();
+    }
+
+    [Fact]
+    public void EveryRegisteredComponent_HasAnExplicitResult()
+    {
+        ComponentRegistry registry = new();
+        FoundationComponentRegistration.RegisterAll(registry);
+        MarketingComponentRegistration.RegisterAll(registry);
+        ShowcasePlan plan = Plan();
+
+        foreach (IComponentDescriptor component in registry.GetAll())
+        {
+            Assert.Contains(plan.Cases, c => c.ComponentId == component.Id);
+        }
+
+        // A gap is allowed, silence is not.
+        Assert.All(plan.Gaps, gap => Assert.False(string.IsNullOrWhiteSpace(gap.Reason)));
+        Assert.All(plan.Covered, c => Assert.NotNull(c.VariantId));
+    }
+
+    [Fact]
+    public void ACoveredComponent_ShowsEveryOneOfItsVariants_WithTheDefaultMarked()
+    {
+        ComponentRegistry registry = new();
+        FoundationComponentRegistration.RegisterAll(registry);
+        MarketingComponentRegistration.RegisterAll(registry);
+        ShowcasePlan plan = Plan();
+
+        foreach (IGrouping<string, ShowcaseCase> group in plan.Covered.GroupBy(c => c.ComponentId, StringComparer.Ordinal))
+        {
+            IComponentDescriptor component = registry.GetRequired(group.Key);
+            Assert.Equal(
+                component.SupportedVariants.Select(v => v.Id).Order(StringComparer.Ordinal),
+                group.Select(c => c.VariantId!).Order(StringComparer.Ordinal));
+            Assert.Single(group, c => c.IsDefaultVariant);
+        }
+    }
+
+    [Fact]
+    public void ThePages_AreValidBlueprintPages_HiddenFromSearchEngines()
+    {
+        ShowcasePlan plan = Plan();
+        StarterSiteBlueprint blueprint = AsBlueprint(plan);
+
+        BlueprintValidationResult validation = BlueprintParser.Validate(blueprint, t => new EmbeddedStarterSiteCatalog().Template(t) is not null);
+        Assert.True(validation.IsValid, string.Join(" ", validation.Errors));
+
+        foreach (BlueprintPage page in blueprint.AllPages().Skip(1))
+        {
+            Assert.True((bool?)page.Values[SiteBuilderAliases.NoIndex] == true, page.Ref + " must be noindex");
+        }
+    }
+
+    [Fact]
+    public void EveryBlockItPlaces_IsAKnownBlockType_AndEveryMediaItUses_IsDeclared()
+    {
+        ShowcasePlan plan = Plan();
+        HashSet<string> declared = plan.Media.Select(m => m.Ref).ToHashSet(StringComparer.Ordinal);
+
+        foreach (BlueprintPage page in plan.Pages.SelectMany(p => p.SelfAndDescendants()))
+        {
+            Walk(page.Blocks, declared);
+        }
+    }
+
+    private static void Walk(JsonNode? node, HashSet<string> declaredMedia)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                if (obj["type"] is JsonValue typeValue && typeValue.TryGetValue(out string? type))
+                {
+                    Assert.True(BlueprintValueConverter.BlockTypes.ContainsKey(type), "Unknown block type " + type);
+                }
+
+                foreach (KeyValuePair<string, JsonNode?> pair in obj)
+                {
+                    if (pair.Value is JsonValue value && value.TryGetValue(out string? text) &&
+                        text.StartsWith(BlueprintTokens.Media, StringComparison.Ordinal))
+                    {
+                        Assert.Contains(text[BlueprintTokens.Media.Length..], declaredMedia, StringComparer.Ordinal);
+                        continue;
+                    }
+
+                    Walk(pair.Value, declaredMedia);
+                }
+
+                break;
+            case JsonArray array:
+                foreach (JsonNode? item in array)
+                {
+                    Walk(item, declaredMedia);
+                }
+
+                break;
+        }
+    }
+
+    [Fact]
+    public void TheAcceptanceReport_IsInSyncWithTheRegistry()
+    {
+        ShowcasePlan plan = Plan();
+        string expected = Report(plan);
+        string path = Path.Combine(RepositoryRoot(), "docs", "packages", "StarterKit", "SHOWCASE-ACCEPTANCE.md");
+        if (Environment.GetEnvironmentVariable("UMBFY_UPDATE_GENERATED") == "1")
+        {
+            File.WriteAllText(path, expected);
+        }
+
+        Assert.True(File.Exists(path), "Missing " + path);
+        Assert.Equal(expected, File.ReadAllText(path).Replace("\r\n", "\n", StringComparison.Ordinal));
+    }
+
+    private static StarterSiteBlueprint AsBlueprint(ShowcasePlan plan) =>
+        new("showcase", "Component Showcase", "", "", "showcase", "blank", "Showcase", null, [], plan.Media, plan.Pages[0]);
+
+    private static string Report(ShowcasePlan plan)
+    {
+        StringBuilder sb = new();
+        sb.Append("# Component Showcase — acceptance\n\n");
+        sb.Append("Generated from the component registry. Do not edit by hand:\n");
+        sb.Append("`UMBFY_UPDATE_GENERATED=1 dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests --filter Showcase`.\n\n");
+        sb.Append("Every registered component appears below. **Covered** means the showcase renders that variant on\n");
+        sb.Append("the component's page; a component that is not covered says why rather than disappearing.\n\n");
+        sb.Append($"- Components: **{plan.Cases.Select(c => c.ComponentId).Distinct(StringComparer.Ordinal).Count()}**\n");
+        sb.Append($"- Variants covered: **{plan.Covered.Count()}**\n");
+        sb.Append($"- Components not covered: **{plan.Gaps.Count()}**\n\n");
+
+        foreach (IGrouping<string, ShowcaseCase> category in plan.Cases.GroupBy(c => c.Category, StringComparer.Ordinal))
+        {
+            sb.Append("## ").Append(category.Key).Append("\n\n");
+            sb.Append("| Component | Variant | Result |\n| --- | --- | --- |\n");
+            foreach (ShowcaseCase c in category)
+            {
+                string variant = c.VariantId is null ? "—" : "`" + c.VariantId + "`" + (c.IsDefaultVariant ? " (default)" : "");
+                sb.Append("| ").Append(c.Name).Append(" | ").Append(variant).Append(" | ")
+                  .Append(c.Covered ? "Covered" : "Not covered — " + c.Reason).Append(" |\n");
+            }
+
+            sb.Append('\n');
+        }
+
+        return sb.ToString();
+    }
+
+    private static string RepositoryRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Repository root not found.");
+    }
+}

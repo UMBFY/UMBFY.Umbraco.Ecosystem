@@ -1,0 +1,361 @@
+using System.Text.Json.Nodes;
+using UMBFY.Umbraco.StarterKit.Components;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
+
+namespace UMBFY.Umbraco.StarterKit.StarterSites.Showcase;
+
+/// <summary>Builds the Component Showcase from the component registry. No database access.</summary>
+public interface IShowcaseBlueprintBuilder
+{
+    /// <summary>What the showcase would create for a site, and the acceptance result for every component.</summary>
+    ShowcasePlan Build();
+}
+
+/// <summary>
+/// The showcase is generated, never hand-kept: it walks <see cref="IComponentRegistry"/>, so a component added to
+/// the registry appears without anyone editing a list, and a variant added to a descriptor appears on that
+/// component's page. Demonstration content is harvested from the starter sites the package already ships, which
+/// means the copy is realistic, the shapes are known-good for
+/// <see cref="BlueprintValueConverter"/>, and the images are the same packaged, theme-coloured SVGs — no lorem
+/// ipsum, no external service, no second inventory to go stale.
+/// </summary>
+public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
+{
+    /// <summary>Page ref of the showcase index; also where a harvested link that would dangle is pointed.</summary>
+    public const string IndexRef = "showcase";
+
+    /// <summary>Registry categories that are site chrome rather than page blocks.</summary>
+    private static readonly HashSet<string> ChromeCategories = new(StringComparer.OrdinalIgnoreCase) { "navigation" };
+
+    /// <summary>Order the categories are shown in; anything new is appended alphabetically.</summary>
+    private static readonly string[] CategoryOrder =
+        ["heroes", "content", "layout", "features", "cards", "media", "cta", "navigation"];
+
+    private static readonly IReadOnlyDictionary<string, string> CategoryNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["heroes"] = "Heroes",
+        ["content"] = "Content and typography",
+        ["layout"] = "Layout and containers",
+        ["features"] = "Features",
+        ["cards"] = "Cards and listings",
+        ["media"] = "Media and galleries",
+        ["cta"] = "CTA and marketing",
+        ["navigation"] = "Navigation and branding",
+    };
+
+    private readonly IComponentRegistry _registry;
+    private readonly IStarterSiteCatalog _catalog;
+
+    public ShowcaseBlueprintBuilder(IComponentRegistry registry, IStarterSiteCatalog catalog)
+    {
+        _registry = registry;
+        _catalog = catalog;
+    }
+
+    public ShowcasePlan Build()
+    {
+        Dictionary<string, (string Type, JsonObject Block)> fixtures = HarvestFixtures();
+        List<ShowcaseCase> cases = [];
+        List<BlueprintPage> categoryPages = [];
+        HashSet<string> mediaRefs = new(StringComparer.Ordinal);
+
+        foreach (IGrouping<string, IComponentDescriptor> group in _registry.GetAll()
+                     .GroupBy(c => c.Category, StringComparer.OrdinalIgnoreCase)
+                     .OrderBy(g => Rank(g.Key))
+                     .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            List<BlueprintPage> componentPages = [];
+            foreach (IComponentDescriptor component in group.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                string? blockType = BlockTypeOf(component);
+                if (blockType is null || !fixtures.TryGetValue(blockType, out (string Type, JsonObject Block) fixture))
+                {
+                    cases.Add(new ShowcaseCase(component.Id, component.Name, group.Key, null, false, false, GapFor(component, blockType)));
+                    continue;
+                }
+
+                componentPages.Add(ComponentPage(component, fixture.Block, cases, mediaRefs));
+            }
+
+            if (componentPages.Count == 0)
+            {
+                continue;
+            }
+
+            categoryPages.Add(CategoryPage(group.Key, componentPages));
+        }
+
+        BlueprintPage index = Page(
+            IndexRef,
+            "Component Showcase",
+            "Every component this website can use, with each of its built-in designs. Open one, see how it is "
+            + "built, change it, and rebuild it on a page of your own. These pages are hidden from search engines "
+            + "and left out of the sitemap, and you can remove them whenever you like.",
+            [TextBlock("Component Showcase", "Every component, every built-in design.", null), SiteMapBlock()],
+            categoryPages);
+
+        return new ShowcasePlan([index], Media(mediaRefs), cases);
+    }
+
+    // ---------------------------------------------------------------- pages
+
+    private BlueprintPage CategoryPage(string category, IReadOnlyList<BlueprintPage> children) =>
+        Page(
+            Ref("showcase", category),
+            CategoryNames.TryGetValue(category, out string? name) ? name : Title(category),
+            $"The {(CategoryNames.TryGetValue(category, out string? n) ? n.ToLowerInvariant() : category)} components.",
+            [SiteMapBlock()],
+            children);
+
+    private BlueprintPage ComponentPage(
+        IComponentDescriptor component,
+        JsonObject fixture,
+        List<ShowcaseCase> cases,
+        HashSet<string> mediaRefs)
+    {
+        JsonArray blocks =
+        [
+            TextBlock(component.Name, component.Description, null),
+        ];
+
+        foreach (ComponentVariant variant in component.SupportedVariants)
+        {
+            bool isDefault = string.Equals(variant.Id, component.DefaultVariantId, StringComparison.OrdinalIgnoreCase);
+            blocks.Add(TextBlock(
+                isDefault ? variant.Name + " (default)" : variant.Name,
+                variant.Description,
+                variant.Id));
+            blocks.Add(VariantBlock(fixture, variant.Id, mediaRefs));
+            cases.Add(new ShowcaseCase(component.Id, component.Name, component.Category, variant.Id, isDefault, true, null));
+        }
+
+        return Page(
+            Ref("showcase", component.Id),
+            component.Name,
+            component.Description,
+            blocks,
+            []);
+    }
+
+    private static BlueprintPage Page(string pageRef, string name, string summary, JsonArray blocks, IReadOnlyList<BlueprintPage> children) =>
+        new(pageRef,
+            name,
+            BlueprintPage.PageType,
+            new JsonObject
+            {
+                [SiteBuilderAliases.MetaTitle] = name,
+                [SiteBuilderAliases.MetaDescription] = Trim(summary, 160),
+                // Hidden from both sitemaps and marked noindex, nofollow: a demonstration never competes with the
+                // customer's own pages in search. noindex is not access control; the install offers protection too.
+                [SiteBuilderAliases.NoIndex] = true,
+            },
+            blocks,
+            children);
+
+    // ---------------------------------------------------------------- blocks
+
+    /// <summary>A heading that names what comes next, with the variant id so a customer can find it in Settings.</summary>
+    private static JsonObject TextBlock(string heading, string description, string? variantId) =>
+        new()
+        {
+            ["type"] = "text",
+            ["heading"] = heading,
+            ["description"] = variantId is null
+                ? description
+                : $"{description} (Settings › Style: <strong>{variantId}</strong>)",
+            ["settings"] = new JsonObject
+            {
+                ["variant"] = "default",
+                ["spacing"] = new JsonObject { ["preset"] = "compact" },
+            },
+        };
+
+    /// <summary>The site map component, which renders this page's own children as a linked, categorised index.</summary>
+    private static JsonObject SiteMapBlock() =>
+        new()
+        {
+            ["type"] = "siteMap",
+            ["settings"] = new JsonObject { ["variant"] = "tree" },
+        };
+
+    /// <summary>The harvested block, re-pointed at this variant, with links that would dangle sent to the index.</summary>
+    private JsonObject VariantBlock(JsonObject fixture, string variantId, HashSet<string> mediaRefs)
+    {
+        JsonObject block = fixture.DeepClone().AsObject();
+        if (block["settings"] is not JsonObject settings)
+        {
+            settings = [];
+            block["settings"] = settings;
+        }
+
+        settings["variant"] = variantId;
+        Rewrite(block, mediaRefs);
+        return block;
+    }
+
+    /// <summary>
+    /// Collects the media the block uses, and points every page link at the showcase index: a fixture harvested
+    /// from a starter site links to that site's pages, which this plan does not create.
+    /// </summary>
+    private static void Rewrite(JsonNode? node, HashSet<string> mediaRefs)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                if (obj["page"] is JsonValue) 
+                {
+                    obj["page"] = IndexRef;
+                }
+
+                foreach (KeyValuePair<string, JsonNode?> pair in obj.ToList())
+                {
+                    if (pair.Value is JsonValue value && value.TryGetValue(out string? text) &&
+                        text.StartsWith(BlueprintTokens.Media, StringComparison.Ordinal))
+                    {
+                        mediaRefs.Add(text[BlueprintTokens.Media.Length..]);
+                        continue;
+                    }
+
+                    Rewrite(pair.Value, mediaRefs);
+                }
+
+                break;
+            case JsonArray array:
+                foreach (JsonNode? item in array)
+                {
+                    Rewrite(item, mediaRefs);
+                }
+
+                break;
+        }
+    }
+
+    // ---------------------------------------------------------------- fixtures
+
+    /// <summary>
+    /// The richest block of each type across the shipped starter sites. Richest, not first: a block with more
+    /// fields demonstrates more of the component, and every one of them is already valid for the converter.
+    /// </summary>
+    private Dictionary<string, (string Type, JsonObject Block)> HarvestFixtures()
+    {
+        Dictionary<string, (string Type, JsonObject Block)> best = new(StringComparer.OrdinalIgnoreCase);
+        Collect(Supplementary(), best);
+        foreach (StarterSiteBlueprint kit in _catalog.All)
+        {
+            foreach (BlueprintPage page in kit.AllPages())
+            {
+                Collect(page.Blocks, best);
+            }
+        }
+
+        return best;
+    }
+
+    private static void Collect(JsonNode? node, Dictionary<string, (string Type, JsonObject Block)> best)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                if (obj["type"] is JsonValue typeValue && typeValue.TryGetValue(out string? type) &&
+                    BlueprintValueConverter.BlockTypes.ContainsKey(type))
+                {
+                    if (!best.TryGetValue(type, out (string Type, JsonObject Block) current) || Weight(obj) > Weight(current.Block))
+                    {
+                        best[type] = (type, obj.DeepClone().AsObject());
+                    }
+                }
+
+                foreach (KeyValuePair<string, JsonNode?> pair in obj)
+                {
+                    Collect(pair.Value, best);
+                }
+
+                break;
+            case JsonArray array:
+                foreach (JsonNode? item in array)
+                {
+                    Collect(item, best);
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Demonstration blocks for the few components no starter site happens to ship. Embedded in the package and
+    /// written in the same shorthand, so the same converter validates them; a kit's own block always wins, because
+    /// it is content someone wrote for a real page.
+    /// </summary>
+    private static JsonNode? Supplementary()
+    {
+        using Stream? stream = typeof(ShowcaseBlueprintBuilder).Assembly
+            .GetManifestResourceStream("UMBFY.Umbraco.StarterKit.StarterSites.Showcase.fixtures.json");
+        if (stream is null)
+        {
+            return null;
+        }
+
+        using StreamReader reader = new(stream);
+        return JsonNode.Parse(reader.ReadToEnd());
+    }
+
+    /// <summary>How much of a component a block demonstrates: its own fields, plus the items it carries.</summary>
+    private static int Weight(JsonObject block) =>
+        block.Count + block.Sum(p => p.Value is JsonArray array ? array.Count * 2 : 0);
+
+    /// <summary>The media declarations for the refs the chosen fixtures use, taken from the kits that declare them.</summary>
+    private IReadOnlyList<BlueprintMedia> Media(IReadOnlyCollection<string> refs)
+    {
+        Dictionary<string, BlueprintMedia> byRef = new(StringComparer.Ordinal);
+        foreach (StarterSiteBlueprint kit in _catalog.All)
+        {
+            foreach (BlueprintMedia item in kit.Media)
+            {
+                if (refs.Contains(item.Ref))
+                {
+                    byRef.TryAdd(item.Ref, item);
+                }
+            }
+        }
+
+        return byRef.Values.OrderBy(m => m.Ref, StringComparer.Ordinal).ToArray();
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private static string? BlockTypeOf(IComponentDescriptor component) =>
+        BlueprintValueConverter.BlockTypes
+            .FirstOrDefault(p => string.Equals(p.Value, component.ContentElementAlias, StringComparison.OrdinalIgnoreCase))
+            .Key;
+
+    private static string GapFor(IComponentDescriptor component, string? blockType)
+    {
+        if (ChromeCategories.Contains(component.Category))
+        {
+            return ShowcaseGaps.Chrome;
+        }
+
+        return blockType is null ? ShowcaseGaps.NotABlock : ShowcaseGaps.NoFixture;
+    }
+
+    private static int Rank(string category)
+    {
+        int index = Array.FindIndex(CategoryOrder, c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase));
+        return index < 0 ? CategoryOrder.Length : index;
+    }
+
+    /// <summary>A stable, readable page ref: <c>showcase-hero</c> from <c>umbfy.component.hero</c>.</summary>
+    private static string Ref(string prefix, string id)
+    {
+        string tail = id.StartsWith("umbfy.component.", StringComparison.OrdinalIgnoreCase)
+            ? id["umbfy.component.".Length..]
+            : id;
+        return prefix + "-" + tail.Replace('.', '-').Replace(' ', '-').ToLowerInvariant();
+    }
+
+    private static string Title(string value) =>
+        value.Length == 0 ? value : char.ToUpperInvariant(value[0]) + value[1..];
+
+    private static string Trim(string value, int max) =>
+        value.Length <= max ? value : value[..(max - 1)].TrimEnd() + "…";
+}
