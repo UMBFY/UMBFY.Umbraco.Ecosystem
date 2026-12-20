@@ -49,7 +49,7 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
 
   static readonly itemGroups: ChoiceGroup[] = [
     {
-      title: "Style",
+      title: "Shape & depth",
       help: "Look, corners, shadow and border of this item.",
       options: [
         { option: "radius", label: "Corners", help: "The item's shape." },
@@ -72,7 +72,7 @@ export class UmbfySkComponentDesignerElement extends UmbfyChoiceDesignerElement 
 
   static readonly sectionGroups: ChoiceGroup[] = [
     {
-      title: "Style",
+      title: "Panel & border",
       help: "Turn the content into a card or panel.",
       options: [
         { option: "preset", label: "Panel" },

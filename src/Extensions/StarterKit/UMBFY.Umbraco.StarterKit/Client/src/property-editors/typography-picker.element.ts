@@ -58,6 +58,8 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
   @state() private _defaultElement = "";
   @state() private _allowH1 = false;
   @state() private _headingEditor = false;
+  /** Kept open once the editor opens it, so an unrelated re-render does not collapse it again (0.104). */
+  @state() private _open = false;
   @state() private _palette?: DesignPalette;
 
   constructor() {
@@ -188,6 +190,10 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
     </div>`;
   }
 
+  #trackOpen = (event: Event) => {
+    this._open = (event.target as HTMLDetailsElement).open;
+  };
+
   override render() {
     if (this._headingEditor) return this.#renderHeading();
     const v = this._value;
@@ -204,6 +210,8 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
           ${inherited ? nothing : html`<button type="button" class="sk-btn" ?disabled=${this.readonly} @click=${() => this.#reset()}>Reset to theme</button>`}
         </div>
 
+        <details class="sk-details sk-details--main" ?open=${this._open || !inherited} @toggle=${this.#trackOpen}>
+          <summary>${inherited ? "Change the text style" : "Text style options"}</summary>
         ${this._elements.length > 1
           ? optionGrid({
               label: "HTML element (meaning)",
@@ -235,6 +243,8 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
           ${this.#pills("Font", v.family, TYPE_OPTIONS.family, (value) => this.#commit({ family: value }))}
           ${this.#pills("Capitals", v.textTransform, TYPE_OPTIONS.transform, (value) => this.#commit({ textTransform: value }))}
           ${this.#deviceLooks(presets)}
+        </details>
+
         </details>
 
         <div class="sk-preview" aria-live="polite">
@@ -272,6 +282,8 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
           ${inherited ? nothing : html`<button type="button" class="sk-btn" ?disabled=${this.readonly} @click=${() => this.#reset()}>Reset to theme</button>`}
         </div>
         ${this.#ownedNotice()}
+        <details class="sk-details sk-details--main" ?open=${this._open || !inherited} @toggle=${this.#trackOpen}>
+          <summary>${inherited ? "Change the heading style" : "Heading style options"}</summary>
         ${this.#lookTiles(presets)}
         ${this.#colour()}
         <details class="sk-details">
@@ -281,6 +293,7 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
           ${this.#pills("Letter spacing", v.letterSpacing, TYPE_OPTIONS.letterSpacing, (value) => this.#commit({ letterSpacing: value }))}
           ${this.#pills("Line height", v.lineHeight, TYPE_OPTIONS.lineHeight, (value) => this.#commit({ lineHeight: value }))}
           ${this.#deviceLooks(presets)}
+        </details>
         </details>
         <div class="sk-preview" aria-live="polite">
           <div class="sk-preview-caption">Preview · ${preset?.name ?? "heading size from Content"}${this._palette ? html` · ${this._palette.themeName}` : nothing}</div>
@@ -307,6 +320,8 @@ export class UmbfySkTypographyPickerElement extends UmbLitElement {
       .tp-look--default { font-size: 22px; font-weight: 700; opacity: .55; }
       .tp-owned { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
       .sk-details > summary { margin-bottom: 10px; }
+      .sk-details--main > summary { font-weight: 700; }
+      .sk-details--main > .sk-details { margin-left: 0; }
       .tp-align { display: grid; gap: 3px; width: 22px; height: 22px; align-content: center; }
       .tp-align i { display: block; height: 2px; border-radius: 1px; background: currentColor; }
       .tp-align i:nth-child(2) { width: 62%; }
