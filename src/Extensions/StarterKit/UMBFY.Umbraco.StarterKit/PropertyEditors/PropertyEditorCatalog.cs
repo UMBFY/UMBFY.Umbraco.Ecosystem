@@ -97,9 +97,10 @@ public static class PropertyEditorCatalog
     public const string ThemeColor = "Umbfy.StarterKit.PropertyEditorUi.ThemeColor";
 
     /// <summary>
-    /// V1 issue #434: the colour scheme of a base button or a section style. The values are scheme ids, which
-    /// the static picture sets cannot draw, so this one reads the theme's own schemes from the scoped design
-    /// API and draws each in its own colours.
+    /// V1 issue #434: the Design Picker on a field that stores what Umbraco's own drop-down stores. Its
+    /// default source is the theme's colour schemes, drawn in their own colours; the data type's
+    /// <c>source</c> setting can point it at any of the theme's registries, as it can the one above. The two
+    /// differ only in how the value is stored.
     /// </summary>
     public const string SchemePicker = "Umbfy.StarterKit.PropertyEditorUi.SchemePicker";
 
@@ -137,10 +138,10 @@ public static class PropertyEditorCatalog
         new(NewsletterTarget, "Newsletter Target", GroupAdvanced, "icon-message", "newsletterTarget", "Choose the newsletter connection and list."),
         new(VisualChoice, "Visual Choice", GroupLayout, "icon-thumbnails-small", "dropdown", "A short list of choices drawn as pictures."),
         new(ColumnsPicker, "Columns Picker", GroupLayout, "icon-columns", "integer", "Items per row drawn as pictures."),
-        new(StyleIdPicker, "Style Id Picker", GroupTheme, "icon-palette", "styleId", "One of this theme's own styles, with a preview of each."),
+        new(StyleIdPicker, "Design Picker", GroupTheme, "icon-palette", "styleId", "One of this theme's own styles — a button, a band or a font — with a preview of each."),
         new(FontPicker, "Font Picker", GroupTheme, "icon-font", "fontId", "Choose a font: system, Google Fonts or a font of your own, each drawn in itself."),
         new(ThemeColor, "Theme Colour", GroupTheme, "icon-colorpicker", "color", "A theme colour: a swatch, its hex value and the palette's own colours to pick from."),
-        new(SchemePicker, "Scheme Picker", GroupTheme, "icon-colorpicker", "dropdown", "A colour scheme of this theme, drawn in its own colours."),
+        new(SchemePicker, "Design Picker (list value)", GroupTheme, "icon-colorpicker", "dropdown", "The same picker on a drop-down field: by default a colour scheme of this theme, drawn in its own colours."),
         new(DefaultOnToggle, "Default-On Toggle", GroupAdvanced, "icon-checkbox", "defaultOnToggle", "A switch that reads an empty value as on, for a field added to content that already behaved that way."),
     ];
 }

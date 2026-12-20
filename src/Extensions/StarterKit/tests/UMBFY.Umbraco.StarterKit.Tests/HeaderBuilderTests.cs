@@ -47,7 +47,7 @@ public sealed class HeaderBuilderTests
     {
         Assert.Contains(HeaderBuilderAliases.HeaderLayout, SiteBuilderAliases.HeaderProperties);
         Assert.Contains(HeaderBuilderAliases.HeaderLayout, SiteBuilderAliases.SiteConfigurationProperties);
-        Assert.Equal("starter-kit-site-builder-v57", SiteBuilderAliases.SchemaVersion);
+        Assert.Equal("starter-kit-site-builder-v58", SiteBuilderAliases.SchemaVersion);
     }
 
     [Fact]

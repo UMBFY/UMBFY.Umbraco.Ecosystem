@@ -58,11 +58,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         // SK-08.4.4: mega menu layout options.
         IDataType megaColumns = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.MegaColumnsDataTypeKey, "UMBFY - Mega Menu Columns", SchemaFolderCatalog.DtThemeAppearanceKey,
-                ["Automatic", "2 columns", "3 columns", "4 columns"], null, reconcile: true, created, skipped, cancellationToken)
+                ["Automatic", "2 columns", "3 columns", "4 columns"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "mega-columns")
             .ConfigureAwait(false);
         IDataType megaWidth = await _siteDataTypes.EnsureDropdownAsync(
                 SiteBuilderAliases.MegaWidthDataTypeKey, "UMBFY - Mega Menu Width", SchemaFolderCatalog.DtThemeAppearanceKey,
-                ["Aligned to the page", "Full width"], null, reconcile: true, created, skipped, cancellationToken)
+                ["Aligned to the page", "Full width"], PropertyEditorCatalog.VisualChoice, reconcile: true, created, skipped, cancellationToken, visual: "mega-width")
             .ConfigureAwait(false);
 
         await EnsureElementAsync(

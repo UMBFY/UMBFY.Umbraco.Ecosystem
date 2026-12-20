@@ -275,20 +275,20 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
   {
     type: "propertyEditorUi",
     alias: PE_STYLE_ID_PICKER,
-    name: "UMBFY Style Id Picker",
+    name: "UMBFY Design Picker",
     elementName: "umbfy-sk-style-id-picker",
     element: () => import("./style-id-picker.element.js"),
     meta: {
-      label: "Style Id Picker (theme styles)",
+      label: "Design Picker (theme styles)",
       icon: "icon-palette",
       group: "Pickers",
       propertyEditorSchemaAlias: "Umbraco.Plain.String",
       settings: {
         properties: [
           {
-            alias: "registry",
-            label: "Registry",
-            description: "buttons (default) or sections: which of the theme's style registries the field names.",
+            alias: "source",
+            label: "Options from",
+            description: "buttons, sections, fonts or schemes. Empty: buttons. `registry` is the older name of this setting.",
             propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox",
           },
         ],
@@ -347,7 +347,7 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
   {
     type: "propertyEditorUi",
     alias: PE_SCHEME_PICKER,
-    name: "UMBFY Scheme Picker",
+    name: "UMBFY Design Picker (list value)",
     elementName: "umbfy-sk-scheme-picker",
     element: () => import("./scheme-picker.element.js"),
     meta: {
@@ -355,6 +355,16 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
       icon: "icon-colorpicker",
       group: "Pickers",
       propertyEditorSchemaAlias: "Umbraco.DropDown.Flexible",
+      settings: {
+        properties: [
+          {
+            alias: "source",
+            label: "Options from",
+            description: "buttons, sections, fonts or schemes. Empty: schemes.",
+            propertyEditorUiAlias: "Umb.PropertyEditorUi.TextBox",
+          },
+        ],
+      },
     },
   },
 ];
