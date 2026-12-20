@@ -8,8 +8,8 @@ namespace UMBFY.Umbraco.StarterKit.Components.Schema;
 /// <summary>
 /// 0.76 card editing: every card and list item (Card, Feature, Statistic, Testimonial, Plan) gets its own Item Design
 /// (look, corners, shadow, border, padding, hover, all drawn) instead of the section designer, whose spacing,
-/// animation, parallax and overlap mean nothing on one card. Card Settings are arranged in Card / Style / Text / Size
-/// tabs with plain names. Nothing stored changes: Item Design stores the same Component Design JSON, and only
+/// animation, parallax and overlap mean nothing on one card. Card and item settings are arranged in the block's own Design / Layout
+/// tabs (0.104). Nothing stored changes: Item Design stores the same Component Design JSON, and only
 /// properties still on the package's data types and tabs move.
 /// </summary>
 public sealed partial class StarterKitComponentSchemaInstaller
@@ -34,28 +34,29 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (StarterKitDataTypeCatalog.PricingPlansKey, "Plan: {=name}"),
     ];
 
-    private static readonly string[] StyleTab = [SiteBuilderAliases.ComponentDesign, "background"];
-    private static readonly string[] TextTab = [SiteBuilderAliases.TitleStyle, SiteBuilderAliases.TextStyle];
+    private static readonly string[] ItemDesignTab =
+        ["background", SiteBuilderAliases.ComponentDesign, SiteBuilderAliases.TitleStyle, SiteBuilderAliases.TextStyle];
 
-    /// <summary>Tabs of Card Settings: what the card is, how it looks, its text, its size in the grid.</summary>
+    /// <summary>
+    /// Tabs of Card Settings. 0.104: the same two names an editor already met on the block itself (Design, then
+    /// Layout), so one card does not speak a second vocabulary one click deeper. Design holds what the card is and
+    /// how it looks; Layout holds where its image sits and how much of the grid it takes.
+    /// </summary>
     internal static readonly (string Alias, string Name, string[] Properties)[] CardSettingsTabs =
     [
-        ("card", "Card", ["cardType", "imagePosition", "imageRatio"]),
-        ("style", "Style", StyleTab),
-        ("text", "Text", TextTab),
-        ("size", "Size", ["columnSpan", "rowSpan"]),
+        ("design", "Design", ["cardType", .. ItemDesignTab]),
+        ("layout", "Layout", ["imagePosition", "imageRatio", "columnSpan", "rowSpan"]),
     ];
 
     /// <summary>Tabs of the other item settings (no card type or image).</summary>
     internal static readonly (string Alias, string Name, string[] Properties)[] ItemSettingsTabs =
     [
-        ("style", "Style", StyleTab),
-        ("text", "Text", TextTab),
-        ("size", "Size", ["columnSpan"]),
+        ("design", "Design", ItemDesignTab),
+        ("layout", "Layout", ["columnSpan"]),
     ];
 
-    /// <summary>The SK-08.12 tabs these settings used; removed once empty.</summary>
-    private static readonly string[] RetiredItemTabs = ["design", "layout"];
+    /// <summary>The 0.76 Card / Style / Text / Size tabs; removed once empty.</summary>
+    private static readonly string[] RetiredItemTabs = ["card", "style", "text", "size"];
 
     internal static readonly IReadOnlyList<(Guid ElementKey, IReadOnlyDictionary<string, (string Name, string Description)> Labels)> ItemSettingsLabels =
     [
