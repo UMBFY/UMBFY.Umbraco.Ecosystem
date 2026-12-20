@@ -40,6 +40,15 @@ body.umbfy-site {
   --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
 }
+/* A nested block carries data-umbfy-theme, which re-declares the theme's token values and would otherwise
+   cancel the flip above for everything inside a dark band. Re-apply it to descendants that do not paint a
+   surface of their own (a block with its own background or scheme keeps its colours, as ADR-0022 requires). */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is([data-umbfy-theme], .umbfy-block):not(.umbfy-has-bg):not(.umbfy-scheme):not(.umbfy-on-dark) {
+  --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
+}
 .umbfy-on-dark a:not(.umbfy-btn), .umbfy-on-dark .umbfy-stat__value,
 .umbfy-has-bg-image a:not(.umbfy-btn), .umbfy-has-bg-image .umbfy-stat__value { color: inherit; }
 .umbfy-on-dark .umbfy-eyebrow,

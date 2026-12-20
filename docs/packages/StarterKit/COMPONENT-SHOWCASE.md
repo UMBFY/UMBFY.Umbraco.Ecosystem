@@ -110,3 +110,29 @@ Backgrounds and motion, Intro and outro. Each is generated from the catalogue th
 colour band is a real Section Container whose background is a *semantic token*, a button is a real button in a CTA
 block. `ShowcaseDesignSystemTests` asserts the pages against those catalogues (and that no literal colour appears),
 so editing the theme on its native tabs changes these pages at the next render, with nothing to regenerate.
+
+## Verified on a real site (Umbraco 18 validation host, 2026-12-20)
+
+Against the QA Blank website, through the Management API and then in Chromium:
+
+| Check | Result |
+| --- | --- |
+| Install into an existing site | 44 pages, 14 images, **no warnings** |
+| Install again | 0 created, nothing rewritten (answers without opening a write transaction) |
+| Remove | 44 pages removed; status back to not installed; site's own 7 pages untouched |
+| Front end | every showcase and design-system page 200, `noindex, nofollow`, no console errors |
+| Sitemap | still the site's own 7 URLs; no showcase page listed |
+
+### Defects this found and fixed
+
+1. **Pages published by the package answered 404.** `IContentService.Publish` does not write the routing
+   table `IDocumentUrlService` owns, so a page published that way is unreachable until a full URL rebuild —
+   the first-boot site only works because that rebuild runs while the table is still empty. Every creator of
+   routable pages now registers its segments: the showcase installer, `StarterSiteImporter` (any site created
+   after first boot) and `SiteProvisioningService` (every cloned site).
+2. **Dark bands rendered dark headings.** A nested block carries `data-umbfy-theme`, which re-declares the
+   theme's token values and cancelled the `.umbfy-on-dark` flip of its parent, so any block inside a dark,
+   brand or image section had unreadable headings. `umbfy-site.css` now re-applies the flip to descendants
+   that paint no surface of their own.
+3. Smaller: text copy written to a property the text component does not have, item headings under the wrong
+   alias, and a second install contending with the first one's cache work.

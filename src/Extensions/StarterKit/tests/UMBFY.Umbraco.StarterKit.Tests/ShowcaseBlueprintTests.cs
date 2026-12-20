@@ -50,13 +50,19 @@ public sealed class ShowcaseBlueprintTests
         MarketingComponentRegistration.RegisterAll(registry);
         ShowcasePlan plan = Plan();
 
-        foreach (IGrouping<string, ShowcaseCase> group in plan.Covered.GroupBy(c => c.ComponentId, StringComparer.Ordinal))
+        foreach (IGrouping<string, ShowcaseCase> group in plan.Cases
+                     .Where(c => c.VariantId is not null)
+                     .GroupBy(c => c.ComponentId, StringComparer.Ordinal))
         {
             IComponentDescriptor component = registry.GetRequired(group.Key);
+
+            // Every variant the descriptor declares has a result; one of them is marked as the default. A variant
+            // the component's settings cannot store is a reported gap, not a silent omission.
             Assert.Equal(
                 component.SupportedVariants.Select(v => v.Id).Order(StringComparer.Ordinal),
                 group.Select(c => c.VariantId!).Order(StringComparer.Ordinal));
             Assert.Single(group, c => c.IsDefaultVariant);
+            Assert.All(group.Where(c => !c.Covered), c => Assert.Equal(ShowcaseGaps.VariantNotStored, c.Reason));
         }
     }
 
@@ -148,7 +154,8 @@ public sealed class ShowcaseBlueprintTests
         sb.Append("the component's page; a component that is not covered says why rather than disappearing.\n\n");
         sb.Append($"- Components: **{plan.Cases.Select(c => c.ComponentId).Distinct(StringComparer.Ordinal).Count()}**\n");
         sb.Append($"- Variants covered: **{plan.Covered.Count()}**\n");
-        sb.Append($"- Components not covered: **{plan.Gaps.Count()}**\n\n");
+        sb.Append($"- Components with no page at all: **{plan.Gaps.Count(c => c.VariantId is null)}**\n");
+        sb.Append($"- Variants reported as gaps: **{plan.Gaps.Count(c => c.VariantId is not null)}**\n\n");
 
         foreach (IGrouping<string, ShowcaseCase> category in plan.Cases.GroupBy(c => c.Category, StringComparer.Ordinal))
         {

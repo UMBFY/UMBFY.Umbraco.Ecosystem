@@ -24,6 +24,20 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
     /// <summary>Page ref of the showcase index; also where a harvested link that would dangle is pointed.</summary>
     public const string IndexRef = "showcase";
 
+    /// <summary>
+    /// Settings elements that carry no <c>variant</c> property: their component's look is chosen with other
+    /// settings (a column ratio, a section background), so writing a variant would be silently dropped. Their
+    /// non-default variants are reported as gaps rather than shown as if they had been applied.
+    /// </summary>
+    private static readonly HashSet<string> SettingsWithoutVariant = new(StringComparer.OrdinalIgnoreCase)
+    {
+        SiteBuilderAliases.SectionBlockSettings,
+        SiteBuilderAliases.TwoColumnsSettings,
+        SiteBuilderAliases.ThreeColumnsSettings,
+        SiteBuilderAliases.ImageBlockSettings,
+        SiteBuilderAliases.SearchResultsSettings,
+    };
+
     /// <summary>Registry categories that are site chrome rather than page blocks.</summary>
     private static readonly HashSet<string> ChromeCategories = new(StringComparer.OrdinalIgnoreCase) { "navigation" };
 
@@ -91,8 +105,8 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             "Every component this website can use, with each of its built-in designs. Open one, see how it is "
             + "built, change it, and rebuild it on a page of your own. These pages are hidden from search engines "
             + "and left out of the sitemap, and you can remove them whenever you like.",
-            [TextBlock("Component Showcase", "Every component, every built-in design.", null), SiteMapBlock()],
-            [ShowcaseDesignSystemPages.Build(), .. categoryPages]);
+            [IntroBlock("Every component, every built-in design. Open one to see how it is built."), SiteMapBlock()],
+            [ShowcaseDesignSystemPages.Build(mediaRefs), .. categoryPages]);
 
         return new ShowcasePlan([index], Media(mediaRefs), cases);
     }
@@ -113,19 +127,23 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
         List<ShowcaseCase> cases,
         HashSet<string> mediaRefs)
     {
-        JsonArray blocks =
-        [
-            TextBlock(component.Name, component.Description, null),
-        ];
+        JsonArray blocks = [IntroBlock(component.Description)];
 
+        bool storesVariant = !SettingsWithoutVariant.Contains(component.SettingsElementAlias);
         foreach (ComponentVariant variant in component.SupportedVariants)
         {
             bool isDefault = string.Equals(variant.Id, component.DefaultVariantId, StringComparison.OrdinalIgnoreCase);
+            if (!storesVariant && !isDefault)
+            {
+                cases.Add(new ShowcaseCase(component.Id, component.Name, component.Category, variant.Id, false, false, ShowcaseGaps.VariantNotStored));
+                continue;
+            }
+
             blocks.Add(TextBlock(
                 isDefault ? variant.Name + " (default)" : variant.Name,
                 variant.Description,
-                variant.Id));
-            blocks.Add(VariantBlock(fixture, variant.Id, mediaRefs));
+                storesVariant ? variant.Id : null));
+            blocks.Add(VariantBlock(fixture, storesVariant ? variant.Id : null, mediaRefs));
             cases.Add(new ShowcaseCase(component.Id, component.Name, component.Category, variant.Id, isDefault, true, null));
         }
 
@@ -154,20 +172,26 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
 
     // ---------------------------------------------------------------- blocks
 
+    /// <summary>Lead copy with no heading of its own: the page's own title is already its H1.</summary>
+    private static JsonObject IntroBlock(string description) =>
+        new()
+        {
+            ["type"] = "text",
+            ["body"] = "<p>" + description + "</p>",
+            ["settings"] = new JsonObject { ["variant"] = "default" },
+        };
+
     /// <summary>A heading that names what comes next, with the variant id so a customer can find it in Settings.</summary>
     private static JsonObject TextBlock(string heading, string description, string? variantId) =>
         new()
         {
             ["type"] = "text",
             ["heading"] = heading,
-            ["description"] = variantId is null
+            // The text component's copy lives in its rich-text body; "description" belongs to other components.
+            ["body"] = "<p>" + (variantId is null
                 ? description
-                : $"{description} (Settings › Style: <strong>{variantId}</strong>)",
-            ["settings"] = new JsonObject
-            {
-                ["variant"] = "default",
-                ["spacing"] = new JsonObject { ["preset"] = "compact" },
-            },
+                : $"{description} (Settings › Style: <strong>{variantId}</strong>)") + "</p>",
+            ["settings"] = new JsonObject { ["variant"] = "default" },
         };
 
     /// <summary>The site map component, which renders this page's own children as a linked, categorised index.</summary>
@@ -179,7 +203,7 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
         };
 
     /// <summary>The harvested block, re-pointed at this variant, with links that would dangle sent to the index.</summary>
-    private JsonObject VariantBlock(JsonObject fixture, string variantId, HashSet<string> mediaRefs)
+    private JsonObject VariantBlock(JsonObject fixture, string? variantId, HashSet<string> mediaRefs)
     {
         JsonObject block = fixture.DeepClone().AsObject();
         if (block["settings"] is not JsonObject settings)
@@ -188,7 +212,15 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             block["settings"] = settings;
         }
 
-        settings["variant"] = variantId;
+        if (variantId is null)
+        {
+            settings.Remove("variant");
+        }
+        else
+        {
+            settings["variant"] = variantId;
+        }
+
         Rewrite(block, mediaRefs);
         return block;
     }

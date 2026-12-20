@@ -25,11 +25,16 @@ internal static class ShowcaseDesignSystemPages
         (DesignTokenIds.ColorSurfaceMuted, "Muted", "the softest background, for asides and notes"),
         (DesignTokenIds.ColorSurfaceElevated, "Elevated", "cards and panels that sit above the page"),
         (DesignTokenIds.ColorSurfaceInverse, "Inverse", "the dark band, with light text chosen for contrast"),
-        (DesignTokenIds.ColorSurfacePrimary, "Brand", "the brand colour used as a full-width background"),
+        (DesignTokenIds.ColorPrimary, "Brand", "the brand colour as a full-width background, with the text colour it resolves"),
     ];
 
-    internal static BlueprintPage Build()
+    /// <summary>The media ref the parallax band uses; declared so the plan ships the image with it.</summary>
+    internal const string ParallaxMediaRef = "hero";
+
+    internal static BlueprintPage Build(ISet<string> mediaRefs)
     {
+        mediaRefs.Add(ParallaxMediaRef);
+
         List<BlueprintPage> pages =
         [
             Colours(),
@@ -45,7 +50,7 @@ internal static class ShowcaseDesignSystemPages
             "Design system",
             "Every colour, type style, button, section and effect this website's theme defines, shown on the "
             + "website itself. Change the theme on its own tabs and these pages change with it.",
-            [Text("Design system", "The theme, rendered by the website that uses it.", "compact"), SiteMap],
+            [Intro("The theme, rendered by the website that uses it."), SiteMap],
             pages);
     }
 
@@ -53,7 +58,7 @@ internal static class ShowcaseDesignSystemPages
 
     private static BlueprintPage Colours()
     {
-        JsonArray blocks = [Text("Colours and schemes", "Each band below is a real section with that surface token as its background, so the text and buttons inside it show the pairing the theme actually resolves.", "compact")];
+        JsonArray blocks = [Intro("Each band below is a real section with that surface token as its background, so the text and buttons inside it show the pairing the theme actually resolves.")];
         foreach ((string token, string name, string what) in Surfaces)
         {
             blocks.Add(Section(
@@ -77,7 +82,7 @@ internal static class ShowcaseDesignSystemPages
     {
         JsonArray blocks =
         [
-            Text("Typography", "Headings are HTML tags, so a heading's level is its place in the document outline, not a size. The sizes come from the theme's type scale.", "compact"),
+            Intro("Headings are HTML tags, so a heading's level is its place in the document outline, not a size. The sizes come from the theme's type scale."),
             new JsonObject
             {
                 ["type"] = "text",
@@ -91,8 +96,7 @@ internal static class ShowcaseDesignSystemPages
         {
             blocks.Add(Text(
                 group.Key,
-                "Roles on this group: " + string.Join(", ", group.Select(r => $"{r.Name} ({r.Id})")) + ".",
-                "compact"));
+                "Roles on this group: " + string.Join(", ", group.Select(r => $"{r.Name} ({r.Id})")) + "."));
         }
 
         return Page(
@@ -123,21 +127,21 @@ internal static class ShowcaseDesignSystemPages
 
     private static BlueprintPage Buttons()
     {
-        JsonArray blocks = [Text("Buttons", "Every built-in button style, as the theme resolves it. Hover, focus and active states are part of the style: move the pointer over one, then reach it with the keyboard to see the focus ring.", "compact")];
+        JsonArray blocks = [Intro("Every built-in button style, as the theme resolves it. Hover, focus and active states are part of the style: move the pointer over one, then reach it with the keyboard to see the focus ring.")];
         foreach (DesignButtonStyle style in ButtonStyleCatalog.BuiltIn)
         {
             blocks.Add(new JsonObject
             {
-                ["type"] = "cta",
+                ["type"] = "text",
                 ["heading"] = style.Name,
-                ["description"] = $"Style id <strong>{style.Id}</strong> — base {style.Base}"
-                    + (style.Scheme is null ? string.Empty : $", scheme {style.Scheme}") + ".",
+                ["body"] = $"<p>Style id <strong>{style.Id}</strong> — base {style.Base}"
+                    + (style.Scheme is null ? string.Empty : $", scheme {style.Scheme}") + ".</p>",
                 ["buttons"] = new JsonArray
                 {
                     new JsonObject { ["label"] = style.Name, ["style"] = style.Id, ["page"] = ShowcaseBlueprintBuilder.IndexRef },
                     new JsonObject { ["label"] = "Beside it", ["style"] = style.Id, ["page"] = ShowcaseBlueprintBuilder.IndexRef },
                 },
-                ["settings"] = new JsonObject { ["variant"] = "default", ["spacing"] = new JsonObject { ["preset"] = "compact" } },
+                ["settings"] = new JsonObject { ["variant"] = "default" },
             });
         }
 
@@ -155,7 +159,7 @@ internal static class ShowcaseDesignSystemPages
     {
         JsonArray blocks =
         [
-            Text("Sections and spacing", $"A section's padding comes from one spacing scale. The permanent base style is \"{SectionStyleCatalog.DefaultName}\" (id {SectionStyleCatalog.DefaultId}); named styles added on the theme's Sections tab appear in every section's own picker.", "compact"),
+            Intro($"A section's padding comes from one spacing scale. The permanent base style is \"{SectionStyleCatalog.DefaultName}\" (id {SectionStyleCatalog.DefaultId}); named styles added on the theme's Sections tab appear in every section's own picker."),
         ];
 
         foreach (SpacingPreset preset in Enum.GetValues<SpacingPreset>())
@@ -182,7 +186,7 @@ internal static class ShowcaseDesignSystemPages
     {
         JsonArray blocks =
         [
-            Text("Backgrounds and motion", "Backgrounds, effects and motion are one setting group on every component. Motion respects the reader: with \"reduce motion\" set in the operating system, none of the animation below runs.", "compact"),
+            Intro("Backgrounds, effects and motion are one setting group on every component. Motion respects the reader: with \"reduce motion\" set in the operating system, none of the animation below runs."),
         ];
 
         foreach ((string animation, string hover, string what) in new[]
@@ -202,7 +206,7 @@ internal static class ShowcaseDesignSystemPages
             JsonObject section = Section(
                 $"Parallax: {strength}",
                 $"A background image that moves more slowly than the page — strength <strong>{strength}</strong>.",
-                DesignTokenIds.ColorSurfaceInverse,
+                ParallaxMediaRef,
                 "spacious");
             section["settings"]!["componentDesign"] = new JsonObject { ["parallax"] = strength };
             blocks.Add(section);
@@ -235,9 +239,9 @@ internal static class ShowcaseDesignSystemPages
             },
             ["items"] = new JsonArray
             {
-                new JsonObject { ["heading"] = "One vocabulary", ["description"] = "Heading, description, buttons — on every component that can carry them." },
-                new JsonObject { ["heading"] = "Independent switches", ["description"] = "Show the intro, the outro, both or neither." },
-                new JsonObject { ["heading"] = "No second owner", ["description"] = "The intro reuses the block's own heading, so Content never shows the same field twice." },
+                new JsonObject { ["title"] = "One vocabulary", ["description"] = "Heading, description, buttons — on every component that can carry them." },
+                new JsonObject { ["title"] = "Independent switches", ["description"] = "Show the intro, the outro, both or neither." },
+                new JsonObject { ["title"] = "No second owner", ["description"] = "The intro reuses the block's own heading, so Content never shows the same field twice." },
             },
             ["settings"] = new JsonObject { ["variant"] = "checklist" },
         };
@@ -246,7 +250,7 @@ internal static class ShowcaseDesignSystemPages
             Ref("intro-outro"),
             "Intro and outro",
             "The shared intro and outro every component can carry.",
-            [Text("Intro and outro", "One set of fields, in one place, on every component.", "compact"), block],
+            [Intro("One set of fields, in one place, on every component."), block],
             []);
     }
 
@@ -274,35 +278,53 @@ internal static class ShowcaseDesignSystemPages
             blocks,
             children);
 
-    private static JsonObject Text(string heading, string description, string spacing) =>
+    /// <summary>Lead copy with no heading of its own: the page's own title is already its H1.</summary>
+    private static JsonObject Intro(string description) =>
+        new()
+        {
+            ["type"] = "text",
+            ["body"] = "<p>" + description + "</p>",
+            ["settings"] = new JsonObject { ["variant"] = "default" },
+        };
+
+    private static JsonObject Text(string heading, string description) =>
         new()
         {
             ["type"] = "text",
             ["heading"] = heading,
-            ["description"] = description,
-            ["settings"] = new JsonObject
-            {
-                ["variant"] = "default",
-                ["spacing"] = new JsonObject { ["preset"] = spacing },
-            },
+            // The text component's copy lives in its rich-text body, not in a "description" property.
+            ["body"] = "<p>" + description + "</p>",
+            ["settings"] = new JsonObject { ["variant"] = "default" },
         };
 
     /// <summary>A real Section Container, so the band is the theme's own, not a copy of it.</summary>
+    /// <summary>A semantic token, or the demonstration image when the band is there to show parallax.</summary>
+    private static JsonObject Background(string surfaceToken) =>
+        surfaceToken == ParallaxMediaRef
+            ? new JsonObject
+            {
+                ["kind"] = "media",
+                ["mediaKey"] = BlueprintTokens.Media + ParallaxMediaRef,
+                ["fit"] = "cover",
+                ["overlayTokenId"] = DesignTokenIds.ColorSurfaceInverse,
+                ["overlayOpacity"] = 0.55,
+            }
+            : new JsonObject { ["kind"] = "semantic", ["colorTokenId"] = surfaceToken };
+
     private static JsonObject Section(string heading, string description, string surfaceToken, string spacing) =>
         new()
         {
             ["type"] = "section",
             ["settings"] = new JsonObject
             {
-                ["variant"] = "default",
                 ["spacing"] = new JsonObject { ["preset"] = spacing },
-                ["background"] = new JsonObject { ["kind"] = "semantic", ["colorTokenId"] = surfaceToken },
+                ["background"] = Background(surfaceToken),
             },
             ["areas"] = new JsonObject
             {
                 ["content"] = new JsonArray
                 {
-                    Text(heading, description, "compact"),
+                    Text(heading, description),
                 },
             },
         };

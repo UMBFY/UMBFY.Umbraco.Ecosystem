@@ -80,6 +80,7 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
     private readonly IIdKeyMap _idKeys;
     private readonly IShortStringHelper _shortStrings;
     private readonly ICoreScopeProvider _scopes;
+    private readonly IDocumentUrlService _urls;
     private readonly IWebsiteSettingsProvisioner _settings;
     private readonly ILogger<SiteProvisioningService> _logger;
 
@@ -91,6 +92,7 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
         IIdKeyMap idKeys,
         IShortStringHelper shortStrings,
         ICoreScopeProvider scopes,
+        IDocumentUrlService urls,
         IWebsiteSettingsProvisioner settings,
         ILogger<SiteProvisioningService> logger)
     {
@@ -101,6 +103,7 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
         _idKeys = idKeys;
         _shortStrings = shortStrings;
         _scopes = scopes;
+        _urls = urls;
         _settings = settings;
         _logger = logger;
     }
@@ -200,16 +203,29 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
             }
 
             // 3. Publish what was published in the source, parents first.
+            List<IContent> routable = [];
             foreach ((IContent original, IContent copy) in settingsNodes.Concat(pages))
             {
                 if (PublishedContentCompat.IsPublished(original))
                 {
-                    PublishResult published = _content.Publish(_content.GetById(copy.Id) ?? copy, ["*"], userId);
-                    if (!published.Success)
+                    IContent target = _content.GetById(copy.Id) ?? copy;
+                    PublishResult published = _content.Publish(target, ["*"], userId);
+                    if (published.Success)
+                    {
+                        routable.Add(target);
+                    }
+                    else
                     {
                         warnings.Add($"\"{copy.Name}\" was copied but not published ({published.Result}).");
                     }
                 }
+            }
+
+            // Publishing through IContentService does not write the routing table that IDocumentUrlService owns,
+            // so a copied page answers 404 until the next full rebuild. Register the segments here.
+            if (routable.Count > 0)
+            {
+                await _urls.CreateOrUpdateUrlSegmentsAsync(routable).ConfigureAwait(false);
             }
 
             if (settingsNodes.Count == 0)

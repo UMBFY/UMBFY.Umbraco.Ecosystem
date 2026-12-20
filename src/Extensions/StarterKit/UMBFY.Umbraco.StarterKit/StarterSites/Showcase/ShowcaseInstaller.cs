@@ -68,6 +68,7 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
     private readonly IContentTypeBaseServiceProvider _contentTypeProvider;
     private readonly IKeyValueService _keyValues;
     private readonly IIdKeyMap _idKeys;
+    private readonly IDocumentUrlService _urls;
     private readonly ICoreScopeProvider _scopes;
     private readonly ILogger<ShowcaseInstaller> _logger;
     private readonly TimeProvider _time;
@@ -86,6 +87,7 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         IContentTypeBaseServiceProvider contentTypeProvider,
         IKeyValueService keyValues,
         IIdKeyMap idKeys,
+        IDocumentUrlService urls,
         ICoreScopeProvider scopes,
         ILogger<ShowcaseInstaller> logger,
         TimeProvider? time = null)
@@ -103,6 +105,7 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         _contentTypeProvider = contentTypeProvider;
         _keyValues = keyValues;
         _idKeys = idKeys;
+        _urls = urls;
         _scopes = scopes;
         _logger = logger;
         _time = time ?? TimeProvider.System;
@@ -137,8 +140,16 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
             return ShowcaseInstallResult.Failed("The showcase is installed on a website's home page.");
         }
 
-        ShowcasePlan plan = _builder.Build();
+        // Nothing missing means nothing to write: answer without opening a write transaction, so a second call
+        // right after the first does not contend with the cache work the first one left running.
+        ShowcaseStatus status = Status(homeKey);
         ShowcaseRecord record = Read(homeKey) ?? new ShowcaseRecord(GeneratorVersion, null, [], []);
+        if (status.Installed && status.MissingPages == 0)
+        {
+            return new ShowcaseInstallResult(true, record.Pages.Count > 0 ? record.Pages[0] : null, 0, 0, []);
+        }
+
+        ShowcasePlan plan = _builder.Build();
         UmbracoBlueprintSchema schema = await UmbracoBlueprintSchema.LoadAsync(_contentTypes, _dataTypes).ConfigureAwait(false);
         BlueprintReferences refs = new(home.Name ?? "This website", _time.GetLocalNow().DateTime);
         BlueprintValueConverter converter = new(schema, refs);
@@ -210,6 +221,7 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
                 pagesCreated++;
             }
 
+            List<IContent> published = [];
             foreach ((BlueprintPage page, IContent content, bool isNew) in touched)
             {
                 if (!isNew)
@@ -217,10 +229,21 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
                     continue;
                 }
 
-                if (!_content.Publish(content, ["*"], userId).Success)
+                if (_content.Publish(content, ["*"], userId).Success)
+                {
+                    published.Add(content);
+                }
+                else
                 {
                     refs.Warnings.Add($"'{page.Name}' was created but not published.");
                 }
+            }
+
+            // Publishing through IContentService does not write the routing table that IDocumentUrlService owns,
+            // so a page published this way answers 404 until the next full rebuild. Register the segments here.
+            if (published.Count > 0)
+            {
+                await _urls.CreateOrUpdateUrlSegmentsAsync(published).ConfigureAwait(false);
             }
 
             Write(homeKey, new ShowcaseRecord(GeneratorVersion, folder?.Key, pages.Distinct().ToArray(), mediaKeys.Distinct().ToArray()));
@@ -234,12 +257,12 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         }
     }
 
-    public Task<ShowcaseRemovalResult> RemoveAsync(Guid homeKey, int userId, CancellationToken cancellationToken = default)
+    public async Task<ShowcaseRemovalResult> RemoveAsync(Guid homeKey, int userId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (Read(homeKey) is not { } record)
         {
-            return Task.FromResult(new ShowcaseRemovalResult(true, 0));
+            return new ShowcaseRemovalResult(true, 0);
         }
 
         try
@@ -247,15 +270,17 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
             using ICoreScope scope = _scopes.CreateCoreScope();
             int removed = 0;
 
-            // Recorded nodes only, and the root first: deleting a parent takes its children with it.
+            // Recorded nodes only, and the root first: deleting a parent takes its children with it, so count
+            // every recorded page that is gone afterwards rather than the delete calls that ran.
             foreach (Guid key in record.Pages)
             {
                 if (ContentByKey(key) is { } page)
                 {
                     _content.Delete(page, userId);
-                    removed++;
                 }
             }
+
+            removed = record.Pages.Count(k => ContentByKey(k) is null);
 
             foreach (Guid key in record.Media)
             {
@@ -267,12 +292,13 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
 
             _keyValues.SetValue(RecordKey(homeKey), string.Empty);
             scope.Complete();
-            return Task.FromResult(new ShowcaseRemovalResult(true, removed));
+            await _urls.DeleteUrlsFromCacheAsync(record.Pages).ConfigureAwait(false);
+            return new ShowcaseRemovalResult(true, removed);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "The Component Showcase could not be removed for {Home}.", homeKey);
-            return Task.FromResult(new ShowcaseRemovalResult(false, 0, "The showcase could not be removed: " + ex.Message));
+            return new ShowcaseRemovalResult(false, 0, "The showcase could not be removed: " + ex.Message);
         }
     }
 

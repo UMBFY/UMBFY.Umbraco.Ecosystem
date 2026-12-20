@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
@@ -83,7 +84,7 @@ public sealed class ShowcaseDesignSystemTests
         string json = Json(Design());
 
         Assert.Contains($"\"colorTokenId\":\"{DesignTokenIds.ColorSurfaceInverse}\"", json);
-        Assert.Contains($"\"colorTokenId\":\"{DesignTokenIds.ColorSurfacePrimary}\"", json);
+        Assert.Contains($"\"colorTokenId\":\"{DesignTokenIds.ColorPrimary}\"", json);
         Assert.DoesNotMatch("#[0-9a-fA-F]{3,8}", json);
     }
 
@@ -113,5 +114,51 @@ public sealed class ShowcaseDesignSystemTests
         Assert.Contains("<blockquote>", json);
         Assert.Contains("<ol>", json);
         Assert.Contains("<ul>", json);
+    }
+
+    /// <summary>
+    /// Regression: the text component keeps its copy in a rich-text <c>body</c>. A block that wrote
+    /// <c>description</c> instead lost that copy silently at install time (warned, then skipped).
+    /// </summary>
+    [Fact]
+    public void NoTextBlock_WritesCopyToAPropertyTheTextComponentDoesNotHave()
+    {
+        ComponentRegistry registry = new();
+        FoundationComponentRegistration.RegisterAll(registry);
+        MarketingComponentRegistration.RegisterAll(registry);
+        ShowcasePlan plan = new ShowcaseBlueprintBuilder(registry, new EmbeddedStarterSiteCatalog()).Build();
+
+        foreach (BlueprintPage page in plan.Pages.SelectMany(p => p.SelfAndDescendants()))
+        {
+            foreach (JsonObject block in Blocks(page.Blocks))
+            {
+                if (block["type"]?.GetValue<string>() == "text")
+                {
+                    Assert.Null(block["description"]);
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<JsonObject> Blocks(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                yield return obj;
+                foreach (JsonObject child in obj.SelectMany(pair => Blocks(pair.Value)))
+                {
+                    yield return child;
+                }
+
+                break;
+            case JsonArray array:
+                foreach (JsonObject child in array.SelectMany(Blocks))
+                {
+                    yield return child;
+                }
+
+                break;
+        }
     }
 }

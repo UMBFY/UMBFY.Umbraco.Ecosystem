@@ -33,6 +33,12 @@ public static class ShowcaseGaps
 
     /// <summary>No starter site ships a block of this type, so there is no realistic content to copy.</summary>
     public const string NoFixture = "no demonstration fixture in the shipped starter sites";
+
+    /// <summary>
+    /// The registry advertises this variant, but the component's settings element has no variant property, so the
+    /// variant cannot be chosen on a block. The descriptor and the schema disagree: #265 owns the reconciliation.
+    /// </summary>
+    public const string VariantNotStored = "the registry advertises this variant but the component's settings store none";
 }
 
 /// <summary>

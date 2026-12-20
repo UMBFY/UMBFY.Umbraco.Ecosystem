@@ -65,6 +65,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
     private readonly IDomainService _domains;
     private readonly ILanguageService _languages;
     private readonly ICoreScopeProvider _scopes;
+    private readonly IDocumentUrlService _urls;
     private readonly IWebsiteSettingsProvisioner _websiteSettings;
     private readonly ILogger<StarterSiteImporter> _logger;
     private readonly TimeProvider _time;
@@ -84,6 +85,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         IDomainService domains,
         ILanguageService languages,
         ICoreScopeProvider scopes,
+        IDocumentUrlService urls,
         IWebsiteSettingsProvisioner websiteSettings,
         ILogger<StarterSiteImporter> logger,
         TimeProvider? time = null)
@@ -102,6 +104,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         _domains = domains;
         _languages = languages;
         _scopes = scopes;
+        _urls = urls;
         _websiteSettings = websiteSettings;
         _logger = logger;
         _time = time ?? TimeProvider.System;
@@ -281,13 +284,26 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             }
 
             // 5. Publish parents before children.
+            List<IContent> published = [];
             foreach ((BlueprintPage page, IContent content) in created)
             {
                 PublishResult result = _content.Publish(content, ["*"], userId);
-                if (!result.Success)
+                if (result.Success)
+                {
+                    published.Add(content);
+                }
+                else
                 {
                     refs.Warnings.Add($"Page '{page.Name}' was created but not published ({result.Result}).");
                 }
+            }
+
+            // Publishing through IContentService does not write the routing table that IDocumentUrlService owns, so
+            // a page published this way answers 404 until the next full rebuild (the first-boot site only routes
+            // because that rebuild runs when the table is still empty). Register the segments here.
+            if (published.Count > 0)
+            {
+                await _urls.CreateOrUpdateUrlSegmentsAsync(published).ConfigureAwait(false);
             }
 
             // 6. Optional host name.
