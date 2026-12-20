@@ -30,6 +30,15 @@
 > (`UMBFY - Theme Page Background`, `words=backgrounds`) because it is the one colour that also accepts the
 > words `white`, `warm`, `cool` and `tinted`, offered there as chips and nowhere else.
 
+> **Colour scheme fields (schema v57).** *Base button colours* and the *Base colours* / gradient fields on
+> Sections were the last plain `<select>`s on the theme tabs. They now use the **Scheme Picker**
+> (`Umbfy.StarterKit.PropertyEditorUi.SchemePicker`): each of the theme's own schemes is drawn in its own
+> colours — surface, heading, body, link and border — with its text-on-surface contrast beside it, read from the
+> scoped design API for the document being edited. The stored value is unchanged (the same
+> `Umbraco.DropDown.Flexible` string the core drop-down stored), and when the API cannot be reached the schemes
+> are listed by name so the field still works. Of the theme's choice sets, only **Font hosting** is still a
+> plain drop-down: its values are words with nothing to draw.
+
 SK-08.3 builds on [Website Settings](./WEBSITE-SETTINGS.md). A website's look (colours, fonts, text,
 buttons, spacing) is a **Theme** node under its Website Settings. Editors design it visually and see
 their own pages update as they go. Pages can use another Theme, for example for a campaign.

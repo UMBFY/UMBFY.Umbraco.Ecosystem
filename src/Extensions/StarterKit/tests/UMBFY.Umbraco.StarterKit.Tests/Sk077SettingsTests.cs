@@ -76,10 +76,17 @@ public sealed partial class Sk077SettingsTests
     [Fact]
     public void OnlyTheChoicesWithNothingToDraw_AreStillPlainDropdowns()
     {
-        string[] plain = [.. ThemeChoiceSets.All.Where(s => s.Visual is null).Select(s => s.Id).Order(StringComparer.Ordinal)];
+        string[] plain = [.. ThemeChoiceSets.All
+            .Where(s => s.Visual is null && s.EditorUi is null)
+            .Select(s => s.Id)
+            .Order(StringComparer.Ordinal)];
 
-        Assert.Equal(["button-style-scheme", "font-hosting", "section-style-scheme"], plain);
-        Assert.Equal(ThemeChoiceSets.All.Count - plain.Length, ThemeChoiceSets.All.Count(s => s.Visual is not null));
+        // The two colour-scheme sets are drawn too, by the Scheme Picker: their values are this theme's own
+        // schemes, which no fixed picture set can draw. Only the font host is still a word with nothing to draw.
+        Assert.Equal(["font-hosting"], plain);
+        Assert.Equal(
+            ThemeChoiceSets.All.Count - plain.Length,
+            ThemeChoiceSets.All.Count(s => s.Visual is not null || s.EditorUi is not null));
     }
 
     [Fact]

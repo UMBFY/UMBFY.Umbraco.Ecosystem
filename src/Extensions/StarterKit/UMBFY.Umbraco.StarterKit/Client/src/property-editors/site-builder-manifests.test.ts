@@ -34,6 +34,7 @@ describe("site builder editors", () => {
       "Umbraco.Integer",
       "Umbraco.TrueFalse",
       "Umbraco.ColorPicker.EyeDropper",
+      "Umbraco.DropDown.Flexible",
     ]);
   });
 
