@@ -39,6 +39,14 @@
 > are listed by name so the field still works. Of the theme's choice sets, only **Font hosting** is still a
 > plain drop-down: its values are words with nothing to draw.
 
+> **One picker, many sources.** Every field that names something the theme itself defines uses the same
+> **Design Picker**. What the options are lives in `Client/src/shared/design-options.ts` — one module with a
+> `source` per registry (`buttons`, `sections`, `fonts`, `schemes`), the drawing of each option and the note it
+> shows when a source is empty or the palette could not be loaded. What a picker decides is only *how the value
+> is stored*: `umbfy-sk-style-id-picker` stores the id as plain text, `umbfy-sk-scheme-picker` stores what
+> Umbraco's own drop-down stores. A data type points either at any registry with its `source` setting (the
+> older name `registry` is still read), so a new registry is added in one place and every picker can use it.
+
 SK-08.3 builds on [Website Settings](./WEBSITE-SETTINGS.md). A website's look (colours, fonts, text,
 buttons, spacing) is a **Theme** node under its Website Settings. Editors design it visually and see
 their own pages update as they go. Pages can use another Theme, for example for a campaign.
