@@ -71,8 +71,10 @@ public sealed class Sk076CardsTests
     public void ItemSettings_GetTheItemDesign_AndClearTabs()
     {
         Assert.Equal(5, StarterKitComponentSchemaInstaller.ItemSettingsKeys.Length);
-        Assert.Equal(["Card", "Style", "Text", "Size"], StarterKitComponentSchemaInstaller.CardSettingsTabs.Select(t => t.Name));
-        Assert.Equal(["Style", "Text", "Size"], StarterKitComponentSchemaInstaller.ItemSettingsTabs.Select(t => t.Name));
+        // 0.104: the same two tab names the block itself uses, so a card does not speak a second vocabulary.
+        Assert.Equal(["Design", "Layout"], StarterKitComponentSchemaInstaller.CardSettingsTabs.Select(t => t.Name));
+        Assert.Equal(["Design", "Layout"], StarterKitComponentSchemaInstaller.ItemSettingsTabs.Select(t => t.Name));
+        Assert.Equal(["design", "layout"], StarterKitComponentSchemaInstaller.ItemSettingsTabs.Select(t => t.Alias));
 
         // Every Card Settings property has a tab, once.
         string[] placed = StarterKitComponentSchemaInstaller.CardSettingsTabs.SelectMany(t => t.Properties).ToArray();
