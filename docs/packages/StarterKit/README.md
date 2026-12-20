@@ -134,10 +134,38 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 
 | Channel | Host pin | Package range |
 | --- | --- | --- |
-| 17 | 17.6.2 | `[17.0.0,19.0.0)` |
-| 18 | 18.1.1 (default) | `[17.0.0,19.0.0)` |
+| 17 | 17.9.0 | `[17.0.0,19.0.0)` |
+| 18 | 18.4.0 (default) | `[17.0.0,19.0.0)` |
 
-Use repository `-p:UmbracoChannel=17|18` for host validation.
+Use repository `-p:UmbracoChannel=17|18` for host validation. The host pins are
+`Umbraco17HostVersion` / `Umbraco18HostVersion` in `Directory.Build.props`.
+
+### Security prerequisite for a site (V1 issue #268)
+
+A site built on this package needs **one** line of its own, in the site project:
+
+```xml
+<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+```
+
+Umbraco 17.9.0 and 18.4.0 both resolve `Microsoft.Bcl.Cryptography` 10.0.2, which carries a high-severity
+advisory ([GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)). The pin above clears it; the
+validation host already carries it. It is **not** declared by the package, because a transitive pin in a library
+is forced on every consumer, including sites on an Umbraco version where it does not apply — a host chooses its
+own framework servicing level (ADR-0003 keeps the package's range wide on purpose).
+
+Although the package's range starts at 17.0.0, a secure install wants a **current patch**. Measured on a plain
+consumer project that references only the four `Umbraco.Cms.*` packages (see
+[RELEASE-GATES.md](./RELEASE-GATES.md) for the method and the full result):
+
+| Umbraco | Vulnerable transitive packages |
+| --- | --- |
+| 17.0.0 | 5 |
+| 17.5.0 | 3 |
+| 17.9.0 | 1 (`Microsoft.Bcl.Cryptography`) |
+| 18.4.0 | 1 (`Microsoft.Bcl.Cryptography`) |
+
+None of them is a dependency this package declares.
 
 ## Testing
 
