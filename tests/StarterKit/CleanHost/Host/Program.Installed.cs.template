@@ -2,7 +2,10 @@ using UMBFY.Umbraco.StarterKit;
 using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
 using UMBFY.Umbraco.StarterKit.Components.Demo;
+using UMBFY.Umbraco.StarterKit.Components.Global;
 using UMBFY.Umbraco.StarterKit.Components.Links;
+using UMBFY.Umbraco.StarterKit.Components.Site;
+using UMBFY.Umbraco.StarterKit.Components.Tracking;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Models;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
@@ -162,9 +165,14 @@ app.MapGet("/__umbfy/validation/marketing-components/smoke", (
     });
 });
 
+// V1 issue #266: this is the one endpoint that both completes the package's schema install and reports what
+// it installed, so the validation script uses it as the gate before it trusts an inventory snapshot. It
+// renders the header and the footer as well as the hero: a clean host that provisions the schema but cannot
+// render site chrome is not a working install.
 app.MapGet("/__umbfy/validation/foundation-components/smoke", async (
     IFoundationComponentRenderer foundationRenderer,
     IFoundationMarkupRenderer foundationMarkup,
+    IUmbfyLinkResolver linkResolver,
     IStarterKitComponentSchemaInstaller schemaInstaller) =>
 {
     ComponentSchemaInstallationResult schema = await schemaInstaller.EnsureInstalledAsync();
@@ -172,14 +180,48 @@ app.MapGet("/__umbfy/validation/foundation-components/smoke", async (
         new HeroContent("Smoke Hero", Description: "SK-06", Buttons: UmbfyButtonGroup.Empty, HeadingLevel: 2),
         "minimal",
         ThemeConstants.DefaultSiteScopeId);
-    string page = foundationMarkup.RenderHero(hero) + foundationMarkup.RenderMobileNavScriptTag();
+
+    NavigationResolver navigation = new(linkResolver);
+    ResolvedNavigation menu = navigation.Resolve(
+        [
+            new NavigationItem("Home", new UmbfyLinkInput(null, Url: "/"), SortOrder: 1),
+            new NavigationItem("About", new UmbfyLinkInput(null, Url: "/about/"), SortOrder: 2),
+        ],
+        "/",
+        "horizontal",
+        maxDepth: 2);
+
+    string header = foundationMarkup.RenderHeader(new HeaderRenderModel(
+        BrandIdentity.CreateDemo(),
+        menu,
+        null,
+        HeaderConfiguration.CreateDefault(),
+        "standard",
+        ThemeConstants.DefaultSiteScopeId,
+        "umbfy-component umbfy-component--header umbfy-component--variant-standard"));
+
+    string footer = foundationMarkup.RenderFooter(new FooterRenderModel(
+        BrandIdentity.CreateDemo(),
+        FooterConfiguration.CreateDefault(),
+        [("Products", [linkResolver.Resolve(new UmbfyLinkInput("Tents", Url: "/tents/"))])],
+        [new ResolvedSocialLink("x", linkResolver.Resolve(new UmbfyLinkInput("X", Url: "https://x.com/umbfy")), "X", null, ComponentTrackingMetadata.Disabled)],
+        "(c) UMBFY",
+        "simple",
+        ThemeConstants.DefaultSiteScopeId,
+        "umbfy-component umbfy-component--footer umbfy-component--variant-simple"));
+
+    string page = header + foundationMarkup.RenderHero(hero) + footer + foundationMarkup.RenderMobileNavScriptTag();
     return Results.Json(new
     {
         schemaSuccess = schema.Success,
         schemaVersion = schema.Version,
         heroSuccess = heroCtx.IsSuccess,
         pageHtmlBytes = page.Length,
+        headerHtmlBytes = header.Length,
+        footerHtmlBytes = footer.Length,
+        hasHeader = page.Contains("data-umbfy-component=\"header\"", StringComparison.Ordinal),
         hasHero = page.Contains("data-umbfy-component=\"hero\"", StringComparison.Ordinal),
+        hasFooter = page.Contains("data-umbfy-component=\"footer\"", StringComparison.Ordinal),
         hasMobileNavScript = page.Contains("umbfy-mobile-nav.js", StringComparison.Ordinal),
         containsUnsafeScriptInjection = page.Contains("javascript:", StringComparison.OrdinalIgnoreCase)
     });

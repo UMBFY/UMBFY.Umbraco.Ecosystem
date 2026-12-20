@@ -64,6 +64,10 @@ Assert-DisposablePath $hostScratch
 Assert-DisposablePath $scenarioRoot
 
 $builtProject = Join-Path $hostScratch 'CleanHost.csproj'
+# Provenance of the package this host installs, reported so a run's evidence names the exact artifact (#266).
+$packageSha256 = $null
+$packageSourceId = $null
+$packageBuiltUtc = $null
 $needsMaterialize = -not (Test-Path $builtProject)
 if ($needsMaterialize -or -not $SkipRestoreBuild) {
     if (Test-Path $hostScratch) {
@@ -77,13 +81,13 @@ if ($needsMaterialize -or -not $SkipRestoreBuild) {
     $packageVersion = '0.0.0'
     if ($Scenario -eq 'installed') {
         if (-not $NupkgPath) {
-            $output = Join-Path $repo 'artifacts/packages/StarterKit'
-            $nupkg = Get-ChildItem $output -Filter 'UMBFY.Umbraco.StarterKit*.nupkg' -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
-                Sort-Object LastWriteTime -Descending |
-                Select-Object -First 1
-            if (-not $nupkg) { throw "No StarterKit nupkg found. Pack first." }
-            $NupkgPath = $nupkg.FullName
+            # #266: the newest nupkg of the right version is not evidence; it has to be the one packed from
+            # this working tree. The resolver packs when it is not, and records what it packed from.
+            $artifact = Resolve-UmbfyPackedArtifact -Name 'StarterKit'
+            $NupkgPath = $artifact.Path
+            $packageSha256 = $artifact.Sha256
+            $packageSourceId = $artifact.SourceId
+            $packageBuiltUtc = $artifact.BuiltUtc
         }
         Copy-Item $NupkgPath $feedDir
         $snupkg = [System.IO.Path]::ChangeExtension($NupkgPath, '.snupkg')
@@ -127,9 +131,18 @@ $(if ($Scenario -eq 'installed') { "    <add key=`"local-starter-kit`" value=`"$
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('build', 'CleanHost.csproj', '-c', 'Release', '--no-restore') -WorkingDirectory $hostScratch
 }
 else {
+    # A restart reuses the host that is already on disk, so the artifact it runs is the one in its own feed:
+    # read that rather than report 0.0.0 and leave the restart's identity unproven (#266).
     $packageVersion = '0.0.0'
-    if ($Scenario -eq 'installed' -and $NupkgPath) {
-        $packageVersion = [regex]::Match((Split-Path $NupkgPath -Leaf), 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
+    if ($Scenario -eq 'installed') {
+        $feedNupkg = Get-ChildItem (Join-Path $hostScratch 'local-feed') -Filter 'UMBFY.Umbraco.StarterKit*.nupkg' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
+            Select-Object -First 1
+        if (-not $feedNupkg -and $NupkgPath) { $feedNupkg = Get-Item -LiteralPath $NupkgPath }
+        if ($feedNupkg) {
+            $packageVersion = [regex]::Match($feedNupkg.Name, 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
+            $packageSha256 = (Get-FileHash -LiteralPath $feedNupkg.FullName -Algorithm SHA256).Hash
+        }
     }
 }
 
@@ -208,6 +221,9 @@ $meta = [ordered]@{
     errLogFile          = $errLogFile
     processId           = $proc.Id
     packageVersion      = $packageVersion
+    packageSha256       = $packageSha256
+    packageSourceId     = $packageSourceId
+    packageBuiltUtc     = $packageBuiltUtc
     adminEmail          = $adminUser
     startupTimeoutSec   = $StartupTimeoutSeconds
 }
