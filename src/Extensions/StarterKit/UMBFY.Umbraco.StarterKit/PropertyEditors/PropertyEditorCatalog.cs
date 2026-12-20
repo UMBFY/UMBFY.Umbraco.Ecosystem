@@ -90,6 +90,12 @@ public static class PropertyEditorCatalog
     /// <summary>V1 issue #434: the theme's heading and body font fields.</summary>
     public const string FontPicker = "Umbfy.StarterKit.PropertyEditorUi.FontPicker";
 
+    /// <summary>
+    /// V1 issue #434: a theme colour field. The core eye-dropper gives no value, no keyword and no account of
+    /// the empty (derived) state, so the theme tabs use this instead.
+    /// </summary>
+    public const string ThemeColor = "Umbfy.StarterKit.PropertyEditorUi.ThemeColor";
+
     public static IReadOnlyList<PropertyEditorDescriptor> All { get; } =
     [
         new(ThemeSelector, "Theme Selector", GroupTheme, "icon-palette", "themeSelector", "Select a permitted theme for this content item."),
@@ -126,6 +132,7 @@ public static class PropertyEditorCatalog
         new(ColumnsPicker, "Columns Picker", GroupLayout, "icon-columns", "integer", "Items per row drawn as pictures."),
         new(StyleIdPicker, "Style Id Picker", GroupTheme, "icon-palette", "styleId", "One of this theme's own styles, with a preview of each."),
         new(FontPicker, "Font Picker", GroupTheme, "icon-font", "fontId", "Choose a font: system, Google Fonts or a font of your own, each drawn in itself."),
+        new(ThemeColor, "Theme Colour", GroupTheme, "icon-colorpicker", "color", "A theme colour: a swatch, its hex value and the palette's own colours to pick from."),
         new(DefaultOnToggle, "Default-On Toggle", GroupAdvanced, "icon-checkbox", "defaultOnToggle", "A switch that reads an empty value as on, for a field added to content that already behaved that way."),
     ];
 }

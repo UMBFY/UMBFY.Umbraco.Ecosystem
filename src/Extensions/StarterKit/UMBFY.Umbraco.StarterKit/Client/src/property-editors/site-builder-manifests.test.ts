@@ -33,6 +33,7 @@ describe("site builder editors", () => {
       "Umbraco.Plain.String",
       "Umbraco.Integer",
       "Umbraco.TrueFalse",
+      "Umbraco.ColorPicker.EyeDropper",
     ]);
   });
 

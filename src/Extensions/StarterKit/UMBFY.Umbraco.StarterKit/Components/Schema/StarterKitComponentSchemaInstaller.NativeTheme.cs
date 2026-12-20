@@ -38,8 +38,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // The core eye-dropper picker: a visual colour control without a custom property editor. #434 revisits
-        // the theme colour UX with the other shared visual controls.
+        // V1 issue #434: a theme colour, on the package's own control — a swatch, the hex value as text, a
+        // Clear button and the palette's own colours as one-click swatches.
         IDataType color = await _siteDataTypes.EnsureConfiguredEditorAsync(
                 ThemeChoiceSets.ColorKey,
                 ThemeChoiceSets.ColorName,
@@ -48,6 +48,21 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SchemaFolderCatalog.DtThemeAppearanceKey,
                 ValueStorageType.Nvarchar,
                 new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // The page background is the one colour that also takes a word (white, warm, cool, tinted), so it has
+        // a data type of its own: the words are offered there and nowhere else.
+        IDataType pageBackground = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                ThemeChoiceSets.PageBackgroundKey,
+                ThemeChoiceSets.PageBackgroundName,
+                ThemeChoiceSets.ColorEditorAlias,
+                ThemeChoiceSets.ColorEditorUiAlias,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(StringComparer.Ordinal) { ["words"] = "backgrounds" },
                 created,
                 skipped,
                 cancellationToken)
@@ -177,6 +192,17 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        // Schema v56: the page background moved to a data type of its own so that only it offers the words
+        // white / warm / cool / tinted. Both store the same plain string, so a theme keeps the value it has.
+        await RepointPropertyAsync(
+                SiteBuilderAliases.ThemeDocumentTypeKey,
+                "colorBackground",
+                pageBackground,
+                [ThemeChoiceSets.ColorKey],
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         Dictionary<string, string> tabNames = NativeThemeProperties.Tabs
             .ToDictionary(t => t.Alias, t => t.Name, StringComparer.Ordinal);
         Dictionary<string, int> tabOrder = NativeThemeProperties.Tabs
@@ -191,8 +217,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 p.Alias,
                 p.Label,
                 DataTypeFor(
-                    p, dts, color, choices, preset, sectionStyles, buttonStyles, buttonStylePicker,
-                    fontPicker, fontFiles, fontLibrary, typography),
+                    p, dts, color, pageBackground, choices, preset, sectionStyles, buttonStyles,
+                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -704,6 +730,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         NativeThemeProperty property,
         StarterKitDataTypeSet dts,
         IDataType color,
+        IDataType pageBackground,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType preset,
         IDataType sectionStyles,
@@ -726,7 +753,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SiteBuilderAliases.ThemeTypography => typography,
                 _ => sectionStyles,
             },
-            NativeThemeValueKind.Color => color,
+            NativeThemeValueKind.Color =>
+                string.Equals(property.Alias, "colorBackground", StringComparison.Ordinal)
+                    ? pageBackground
+                    : color,
             NativeThemeValueKind.Integer => dts.Integer,
             NativeThemeValueKind.Boolean => dts.TrueFalse,
             NativeThemeValueKind.Choice => choices[

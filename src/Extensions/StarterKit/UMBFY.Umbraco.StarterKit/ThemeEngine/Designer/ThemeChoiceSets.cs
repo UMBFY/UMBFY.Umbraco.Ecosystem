@@ -218,10 +218,28 @@ public static class ThemeChoiceSets
 
     public const string ColorName = "UMBFY - Theme Colour";
 
-    /// <summary>Core eye-dropper colour picker; present in both supported Umbraco channels.</summary>
+    /// <summary>
+    /// Core eye-dropper colour schema; present in both supported Umbraco channels. The schema alias stays as
+    /// it was provisioned so a fresh install and an upgraded one store the value the same way; only the UI
+    /// alias moved to the package's own control (V1 issue #434).
+    /// </summary>
     public const string ColorEditorAlias = "Umbraco.ColorPicker.EyeDropper";
 
-    public const string ColorEditorUiAlias = "Umb.PropertyEditorUi.EyeDropper";
+    /// <summary>
+    /// V1 issue #434: the package's own colour control. The core eye-dropper shows a swatch and nothing else:
+    /// no hex value to read or type, no way to clear it, and no account of what an empty (derived) colour
+    /// means. The installer repairs the UI alias on an existing data type, so upgrades converge on it.
+    /// </summary>
+    public const string ColorEditorUiAlias = PropertyEditors.PropertyEditorCatalog.ThemeColor;
+
+    /// <summary>
+    /// V1 issue #434: the page background, which also accepts one of the words white, warm, cool and tinted.
+    /// It is a data type of its own so that only this field offers those words.
+    /// </summary>
+    public static Guid PageBackgroundKey { get; } = Key("97");
+
+    /// <inheritdoc cref="PageBackgroundKey" />
+    public const string PageBackgroundName = "UMBFY - Theme Page Background";
 
     /// <summary>
     /// V1 issue #434: the data type behind a field that names one of the theme's own button styles. Its options
