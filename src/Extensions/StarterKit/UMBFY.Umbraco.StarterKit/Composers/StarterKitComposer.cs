@@ -182,9 +182,22 @@ public sealed class StarterKitComposer : IComposer
 
         // Instagram Feed (0.100): encrypted tokens, Graph API client, cache, OAuth state, background sync.
         builder.Services.AddSingleton<IInstagramMediaMapper, InstagramMediaMapper>();
-        builder.Services.AddSingleton<IInstagramTokenService, InstagramTokenService>();
+        // Storage mode (0.104): Database by default, so connections and snapshots are backed up with the site and
+        // shared by every node of a multi-server install. FileSystem keeps the pre-0.104 files for a single server.
+        builder.Services.AddSingleton<FileSystemInstagramStateReader>();
+        builder.Services.AddSingleton<IInstagramStateImporter, InstagramStateImporter>();
+        builder.Services.AddSingleton<InstagramTokenService>();
+        builder.Services.AddSingleton<DatabaseInstagramTokenService>();
         builder.Services.AddSingleton<InstagramConnectionStore>();
-        builder.Services.AddSingleton<IInstagramConnectionStore>(sp => sp.GetRequiredService<InstagramConnectionStore>());
+        builder.Services.AddSingleton<DatabaseInstagramConnectionStore>();
+        builder.Services.AddSingleton<IInstagramTokenService>(sp =>
+            StarterKitComposerInstagramStorage.Mode(sp) == InstagramStorageMode.FileSystem
+                ? sp.GetRequiredService<InstagramTokenService>()
+                : sp.GetRequiredService<DatabaseInstagramTokenService>());
+        builder.Services.AddSingleton<IInstagramConnectionStore>(sp =>
+            StarterKitComposerInstagramStorage.Mode(sp) == InstagramStorageMode.FileSystem
+                ? sp.GetRequiredService<InstagramConnectionStore>()
+                : sp.GetRequiredService<DatabaseInstagramConnectionStore>());
         builder.Services.AddSingleton<IInstagramCacheService, InstagramCacheService>();
         builder.Services.AddSingleton<IInstagramOAuthStateStore, InstagramOAuthStateStore>();
         builder.Services.AddSingleton<IInstagramTokenRefresh, InstagramTokenRefresh>();
@@ -268,4 +281,15 @@ public sealed class StarterKitComposer : IComposer
         builder.AddNotificationHandler<UmbracoApplicationStartingNotification, StarterKitSchemaStartupHandler>();
         builder.AddNotificationHandler<UmbracoApplicationStartingNotification, ResponsiveImagesStartupHandler>();
     }
+}
+
+/// <summary>Reads the configured Instagram storage mode when the container resolves the stores.</summary>
+/// <remarks>
+/// The mode decides which implementation is bound, so it is read once per resolution rather than watched: changing
+/// it is a deployment decision that takes effect on the next start, like any other registration-time option.
+/// </remarks>
+internal static class StarterKitComposerInstagramStorage
+{
+    public static InstagramStorageMode Mode(IServiceProvider services) =>
+        services.GetRequiredService<IOptionsMonitor<StarterKitOptions>>().CurrentValue.Instagram.Storage;
 }

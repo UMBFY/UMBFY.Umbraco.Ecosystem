@@ -88,7 +88,7 @@ property with the kit's components. Razor views are overridable, so you can repl
 | Home will not publish on a fresh install | **Known issue:** with Content Guard also installed, Publish Guard can cancel the first Home publish while its index is still building (`IndexUnhealthy`). Wait for Content Health to read **Ready**, then publish again. |
 | Getting Started still lists a completed step | It reflects live content. Re-check after publishing the node it refers to. |
 | Components look unstyled | The theme stylesheet is not on the page. With your own templates, call `Html.UmbfyHeadAsync()`. |
-| Instagram feed is empty on one server | Snapshots are stored per server on the file system. Multi-server hosting needs shared storage. |
+| Instagram feed is empty on one server | State is in the site database, but tokens are encrypted: every node must share the same DataProtection key ring. |
 
 ## Next
 

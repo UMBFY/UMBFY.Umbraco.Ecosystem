@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+**Instagram connections and snapshots now live in the site database, so a farm shares them.** Connections,
+encrypted tokens and feed snapshots were files under `umbraco/Data/UMBFY.StarterKit/instagram/`, which each server
+keeps its own copy of: in a load-balanced farm the front-end servers never saw what the scheduling server wrote,
+and a rebuilt container lost the lot. They are now kept in the site's own database through Umbraco's key/value
+table — no second database, no new schema — and are backed up and restored with the site. Render paths still read
+from memory, refreshed on write and otherwise every 30 seconds, which is how another node's snapshot becomes
+visible. Tokens are still encrypted with Data Protection, so a multi-server install must share its key ring; a
+payload a node cannot decrypt is reported as such instead of failing silently. A site upgrading from the file
+layout is imported once in the background, idempotently, and its files are left in place, so
+`UMBFY:StarterKit:Instagram:Storage: FileSystem` reverts a single server exactly.
+
 **A band's buttons are picked from the theme's own styles, with a preview of each.** V1 issue #434. The field
 offered the Base Button and the six built-in variants as words, because a drop-down's values have to be a fixed
 list and a theme defines its own button styles. It is now a shared Style Id Picker: a plain id stored as text,

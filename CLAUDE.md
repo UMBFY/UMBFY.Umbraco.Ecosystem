@@ -113,4 +113,6 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
   (IndexUnhealthy) because the dependency index had never been built yet. Publish Guard now initialises the index
   and waits (`PublishGuard:IndexInitializationWaitSeconds`, default 60, 0 to disable) before deciding. An index
   error or a rebuild that does not finish still refuses the publish. Not yet confirmed on a clean host.
-- Instagram snapshot storage is per server (file system); multi-server hosting needs shared storage.
+- Instagram connections, tokens and snapshots are in the site database (key/value) as of 2026-12-21; multi-server
+  hosting additionally needs a shared DataProtection key ring. `UMBFY:StarterKit:Instagram:Storage: FileSystem`
+  keeps the old per-server files. Not yet confirmed on a real farm.

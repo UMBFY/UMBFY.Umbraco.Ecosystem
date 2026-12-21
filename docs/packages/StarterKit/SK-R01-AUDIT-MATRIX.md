@@ -73,7 +73,7 @@ Columns: **Cat** = catalogue category · **V** = declared variants · **H** = Bl
 | schedule | content | 5 | ✓ | — | ✓ | B | list | Refactor |
 | case-study | cards | 6 | ✓ | — | ✓ | B | grid | Refactor |
 | map | media | 6 | ✓ | — | ✓ | B | split | Refactor |
-| instagram-feed | media | 3 | ✓ | — | ✓ | B | grid | Retain (snapshot storage caveat) |
+| instagram-feed | media | 3 | ✓ | — | ✓ | B | grid | Retain |
 | embed | media | 3 | ✓ | — | ✓ | B | contained | Retain |
 | html-embed | media | 3 | ✓ | — | ✓ | B | contained | Retain |
 | code | content | 3 | ✓ | — | ✓ | B | dark | Retain |
@@ -229,7 +229,7 @@ silently deleted; no two competing implementations survive a completed migration
 | B4 | Heading JSON → Intro/Outro across 27 elements, with draft/published/culture backfill | Blocks #435, then #436 | No |
 | B5 | Native conditional visibility unverified on Umbraco 17 | Blocks #435 field hiding | Only if a package dependency is the answer |
 | B6 | Content Guard Publish Guard can cancel the starter Home publish on fresh installs (`IndexUnhealthy`) | Blocks #266, #273 | No — existing known issue |
-| B7 | Instagram snapshot storage is per-server file system | Multi-server hosting caveat for #268/#269 | Documented limitation vs. shared storage work |
+| B7 | Instagram snapshot storage is per-server file system | Resolved: state moved to the site database (key/value); multi-server needs a shared DataProtection key ring | Closed |
 | B8 | 5 overlapping preset sources (`DesignPresets`, `ThemeRecipePresets`, `BrandThemes`, `BuiltInThemes`, `ColorSchemes.BuiltIn`) | Consolidation needed before #433 presets | No |
 | B9 | `feature/starter-kit` 0.104.0 is 187 commits behind `develop` | First-boot starter site work must be rebased or it is lost | Yes — confirm it rebases onto develop |
 | B10 | Commercial feature allocation and permanent expiry policy | #269 | Yes — per epic #430 |

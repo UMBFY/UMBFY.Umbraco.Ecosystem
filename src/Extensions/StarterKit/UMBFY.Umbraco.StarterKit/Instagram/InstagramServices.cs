@@ -698,6 +698,7 @@ public sealed class InstagramFeedSyncHostedService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await ImportDiskStateOnceAsync(stoppingToken).ConfigureAwait(false);
         await Task.Delay(TimeSpan.FromSeconds(45), stoppingToken).ConfigureAwait(false);
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -718,10 +719,34 @@ public sealed class InstagramFeedSyncHostedService : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Copies state left on disk by a file-backed install into the site database, before the first sync or render
+    /// needs it. The importer itself is idempotent and does nothing when the mode is FileSystem.
+    /// </summary>
+    private async Task ImportDiskStateOnceAsync(CancellationToken cancellationToken)
+    {
+        if (_roles.CurrentServerRole is not (ServerRole.SchedulingPublisher or ServerRole.Single))
+        {
+            return;
+        }
+
+        try
+        {
+            using IServiceScope scope = _services.CreateScope();
+            IInstagramStateImporter importer = scope.ServiceProvider.GetRequiredService<IInstagramStateImporter>();
+            await importer.ImportAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A failed import must not stop the sync loop: the connections stay on disk and can be imported next start.
+            _logger.LogWarning(ex, "Instagram state could not be imported from disk into the site database.");
+        }
+    }
+
     private async Task SyncAllAsync(CancellationToken cancellationToken)
     {
         using IServiceScope scope = _services.CreateScope();
-        InstagramConnectionStore store = scope.ServiceProvider.GetRequiredService<InstagramConnectionStore>();
+        IInstagramConnectionStore store = scope.ServiceProvider.GetRequiredService<IInstagramConnectionStore>();
         IInstagramFeedService feed = scope.ServiceProvider.GetRequiredService<IInstagramFeedService>();
 
         IReadOnlyList<InstagramConnection> all = await store.ListAllInternalAsync(cancellationToken).ConfigureAwait(false);
