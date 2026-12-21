@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+
+- **The heading editor shows one field and keeps the rest behind one panel.** Heading text is all an editor
+  sees; the HTML tag, size, alignment, eyebrow and decorative line are grouped under "Heading options", whose
+  closed summary says what is set (`H2 · Medium · Follow section · Eyebrow “OUR SERVICES” above`). Nothing was
+  removed and no stored value changed — a block built before this opens the same. The live preview is gone: the
+  canvas behind the sidebar already shows the heading, at the site's own type.
+
 ### Security
 
 - **The form-submission export and delete now require an administrator (#268).** Listing enquiries stays with

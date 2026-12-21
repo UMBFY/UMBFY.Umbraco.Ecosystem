@@ -5,27 +5,39 @@
 | Alias | `Umbfy.StarterKit.PropertyEditorUi.HeadingEditor` |
 | Schema | `Umbraco.Plain.Json` |
 | Data type | `UMBFY - Heading Editor` |
-| Package | 0.47.1; layout and alignment 0.87 |
+| Package | 0.47.1; layout and alignment 0.87; one-field layout: unreleased |
 
-## Layout (0.87)
+## Layout (one field, unreleased)
 
-What is typed is always in view; nothing needs opening to write a heading.
+One required field in view, everything else behind one panel: an editor who only wants a heading writes a heading
+and stops. Nothing is removed — the panel holds every choice the editor had before.
 
-1. **Eyebrow** (optional) and **Heading text**: plain fields at the top. The heading field grows with the text and
-   shows the chosen size.
-2. One row of visual choices:
-   - **HTML tag:** H1 H2 H3 H4 H5 H6 P. H1 shows a one-per-page reminder.
-   - **Size:** Small / Medium / Large / Display.
-   - **Alignment:** Follow section / Left / Centre / Right, as icons, with the current choice named beside the label.
-3. **More heading options** (collapsed; its summary says what is set, e.g. `Eyebrow below · Line above heading`):
-   - Eyebrow position: Above / Below / Hidden.
-   - Decorative line: None / Above heading / Below heading / Above eyebrow / Below eyebrow. Eyebrow lines need a
-     visible eyebrow.
-   - Line width: Short / Medium / Long (only with a line).
-4. **Preview** with the tag, size and alignment in its caption.
+1. **Heading text**: the only field shown. It grows with the text and shows the chosen size.
+2. **Heading options** (collapsed). Its summary says what is set without opening it, e.g.
+   `H2 · Medium · Follow section · Eyebrow “OUR SERVICES” above · Line above heading`, so nothing is hidden from
+   someone reading a block someone else built. Opened, it holds three named groups:
+   - **Appearance** — HTML tag (H1 H2 H3 H4 H5 H6 P; H1 shows a one-per-page reminder), Size (Small / Medium /
+     Large / Display), Alignment (Follow section / Left / Centre / Right, as icons, the current one named beside
+     the label).
+   - **Eyebrow** — the optional eyebrow text, and its position (Above / Below / Hidden) once there is text to
+     position.
+   - **Decorative line** — None / Above heading / Below heading / Above eyebrow / Below eyebrow (eyebrow lines
+     need a visible eyebrow), and Line width (Short / Medium / Long) once a line is chosen.
+
+The panel stays open while you work in it: every keystroke commits a value, and the open state survives those
+re-renders.
 
 Each choice row is a radio group: one tab stop, arrow keys move and select. Read-only users see the same layout,
 disabled.
+
+**No preview.** The canvas behind the sidebar is the preview, and the old one duplicated it at a size and
+typeface that were not the site's — one more thing to read in a panel that is meant to be short.
+
+### Before this layout
+
+Eyebrow and heading text were both fields at the top, tag / size / alignment sat in a row under them always
+visible, "More heading options" held the eyebrow position and the decorative line, and a preview with a caption
+closed the editor. Stored values are unchanged: this is a layout change only, and nothing needs migrating.
 
 ## Alignment (0.87)
 
