@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.103.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
+**Package:** `0.104.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
 
 **V1 release programme (epic [#430](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues/430)):** scope freeze, component acceptance matrix and the binding migration contract live in [SK-R01-AUDIT-MATRIX.md](./SK-R01-AUDIT-MATRIX.md). Read it before changing theme persistence, headings, section styles or component schema.
 

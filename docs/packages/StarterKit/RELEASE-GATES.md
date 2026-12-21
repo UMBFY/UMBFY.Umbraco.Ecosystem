@@ -8,7 +8,7 @@ and disagreed with. A gate with no measurement says so; nothing is marked passed
 ## 0. Gate register
 
 Every gate that has to pass before `UMBFY.Umbraco.StarterKit` is published, with the result last recorded on
-`feature/starterkit-v1-final-qa` (`2f7327cb`, package `0.103.0`). A gate is VERIFIED only when the command next to
+`feature/starterkit-v1-final-qa` (`bddd75ab`, package `0.104.0`). A gate is VERIFIED only when the command next to
 it was executed and its evidence exists. All results are **local runs** in the development container unless the row
 says GitHub CI. Sections 1–5 hold the measurements.
 
@@ -27,7 +27,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.100.0.nupkg` | VERIFIED — 9/9 each channel |
 | 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID |
 | 11a | Listing and README a customer sees (#269) | `dotnet test … --filter ReleasePrepTests` | VERIFIED — 5/5 (section 11) |
-| 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.103.0.nupkg` | **BLOCKED — owner action** (section 4) |
+| 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.104.0.nupkg` | **BLOCKED — owner action** (section 4) |
 | 13 | Browser QA suites (15 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` | VERIFIED — 160 passed, 0 failed |
 | 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux; Windows baselines PENDING |
 | 15 | Self-hosted CI run of 1–14 | `.github/workflows/starter-kit-qa.yml` | FAILED then fixed — see section 7; awaiting the next run |
@@ -210,7 +210,7 @@ See [ARTIFACT-INTEGRITY.md](ARTIFACT-INTEGRITY.md) and [UPGRADE-VALIDATION.md](U
 
 ```bash
 pwsh -File scripts/Validate-ReleaseDependencies.ps1 \
-  -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.103.0.nupkg
+  -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.104.0.nupkg
 ```
 
 Result, 2026-12-21:
@@ -390,12 +390,16 @@ integrity **13/13**, and the nuspec carries the MIT expression, the icon, the RE
 
 ### Still open on #269, for the owner
 
-1. **The package version.** `<Version>` is `0.103.0`, but roughly forty comments and docs across `#435`, `#436`,
-   `#438` and the Instagram work already describe themselves as `0.104`. One of the two is wrong. Bumping is not
-   done here because it renames the artifact, changes the schema stamp (so every existing install re-runs its
-   additive schema steps) and invalidates the recorded evidence above, all of which belong to a release decision.
+1. ~~**The package version.**~~ Resolved 2026-12-21 at the owner's direction: bumped to **`0.104.0`**, which the
+   tree's own comments and docs already described. `<Version>`, `Client/package.json`,
+   `Client/public/umbraco-package.json` and `package-lock.json` were bumped together and a test now pins all four
+   to the project, because a stale backoffice manifest misreports the installed package to an administrator. The
+   changelog's accumulated work was cut under a `0.104.0` heading, matching this repository's practice of cutting
+   at the bump rather than at publication. Every measurement below was re-run against the new artifact; the
+   historical records (the `0.100.0` → `0.103.0` upgrade run, the 2026-12-21 gate run) keep the version they were
+   taken at and were deliberately not rewritten.
 2. **`LicenseType: Free` against licence-gated features.** The listing says Free and the package ships
    `PackageLicenseExpression: MIT`, while ADR-0009/0010 gate paid features behind RS256 keys. Cheaper to settle
    before the first publish than after.
-3. **Release notes for the published version.** The changelog's `Unreleased` section holds everything since
-   `0.103.0`; cutting it under a version heading is the owner's release step.
+3. **Release notes for the published version.** The changelog's `0.104.0` section holds everything since
+   `0.104.0`; cutting it under a version heading again at publication is the owner's release step.

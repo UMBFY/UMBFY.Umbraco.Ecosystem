@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.104.0
+
 **Instagram connections and snapshots now live in the site database, so a farm shares them.** Connections,
 encrypted tokens and feed snapshots were files under `umbraco/Data/UMBFY.StarterKit/instagram/`, which each server
 keeps its own copy of: in a load-balanced farm the front-end servers never saw what the scheduling server wrote,

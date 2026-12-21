@@ -85,16 +85,47 @@ public sealed class ReleasePrepTests
     [Fact]
     public void ThePackageVersionAndTheChangelogAgreeOnWhatIsUnreleased()
     {
+        Assert.Matches(@"^\d+\.\d+\.\d+$", PackageVersion());
+
+        // This repository cuts a changelog heading when the version is bumped, not when it is published, so the
+        // version being built must have one. Work started since belongs under Unreleased.
+        string changelog = File.ReadAllText(Path.Combine(PackageDirectory(), "CHANGELOG.md"));
+        Assert.Contains("## Unreleased", changelog, StringComparison.Ordinal);
+        Assert.Contains("## " + PackageVersion(), changelog, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryManifestThatCarriesTheVersionAgreesWithTheProject()
+    {
+        // Four tracked files repeat the version; the backoffice manifest is what Umbraco shows an administrator,
+        // so a stale one misreports the installed package. wwwroot is build output and regenerates from Client.
+        string version = PackageVersion();
+        string client = Path.Combine(PackageDirectory(), "UMBFY.Umbraco.StarterKit", "Client");
+
+        Assert.Equal(version, JsonVersion(Path.Combine(client, "package.json")));
+        Assert.Equal(version, JsonVersion(Path.Combine(client, "public", "umbraco-package.json")));
+
+        JsonElement lockFile = JsonDocument
+            .Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "package-lock.json")))
+            .RootElement;
+        Assert.Equal(
+            version,
+            lockFile.GetProperty("packages")
+                .GetProperty("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client")
+                .GetProperty("version")
+                .GetString());
+    }
+
+    private static string JsonVersion(string path) =>
+        JsonDocument.Parse(File.ReadAllText(path)).RootElement.GetProperty("version").GetString()!;
+
+    private static string PackageVersion()
+    {
         string csproj = File.ReadAllText(Path.Combine(
             PackageDirectory(),
             "UMBFY.Umbraco.StarterKit",
             "UMBFY.Umbraco.StarterKit.csproj"));
-        string version = Regex.Match(csproj, @"<Version>(?<v>[^<]+)</Version>").Groups["v"].Value;
-        Assert.Matches(@"^\d+\.\d+\.\d+$", version);
-
-        // Work that is not released yet belongs under Unreleased; a released version must have its own heading.
-        string changelog = File.ReadAllText(Path.Combine(PackageDirectory(), "CHANGELOG.md"));
-        Assert.Contains("## Unreleased", changelog, StringComparison.Ordinal);
+        return Regex.Match(csproj, @"<Version>(?<v>[^<]+)</Version>").Groups["v"].Value;
     }
 
     private static JsonElement Marketplace() =>
