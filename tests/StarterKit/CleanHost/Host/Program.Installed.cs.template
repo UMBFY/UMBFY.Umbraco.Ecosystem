@@ -269,7 +269,8 @@ app.MapGet("/__umbfy/validation/inventory", async (
     IDataTypeService dataTypes,
     IContentService content,
     IMediaService media,
-    ITemplateService templates) =>
+    ITemplateService templates,
+    IKeyValueService keyValues) =>
 {
     HashSet<string> docTypeSet = new(contentTypes.GetAll().Select(t => t.Alias), StringComparer.OrdinalIgnoreCase);
     string[] knownPackageAliases =
@@ -319,9 +320,21 @@ app.MapGet("/__umbfy/validation/inventory", async (
         .Where(a => forbiddenTemplates.Contains(a, StringComparer.OrdinalIgnoreCase))
         .ToArray();
 
+    // Property aliases per document type, so an upgrade can be shown to be additive: ADR-0011 promises that
+    // nothing is deleted, and a count of document types alone would not notice a property that went missing.
+    Dictionary<string, string[]> docTypeProperties = contentTypes.GetAll()
+        .ToDictionary(
+            t => t.Alias,
+            t => t.CompositionPropertyTypes.Select(pt => pt.Alias).OrderBy(a => a, StringComparer.Ordinal).ToArray(),
+            StringComparer.OrdinalIgnoreCase);
+
     return Results.Json(new
     {
         documentTypeAliases = docTypes,
+        documentTypeProperties = docTypeProperties,
+        // What the package thinks it has installed, so an upgrade run can show its steps actually ran.
+        starterKitSchemaStamp = keyValues.GetValue("UMBFY.StarterKit.SchemaStamp"),
+        starterKitLastUpgrade = keyValues.GetValue("UMBFY.StarterKit.LastUpgrade"),
         templateAliases,
         rootContentCount = contentTotal,
         rootMediaCount = mediaTotal,

@@ -1,5 +1,8 @@
 # Schema Upgrade
 
+How this is proven against a website that is already built, published and being edited, on both Umbraco
+channels: [UPGRADE-VALIDATION.md](UPGRADE-VALIDATION.md).
+
 ## Supported paths
 
 - Fresh install
