@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- **QA pipeline:** `showcaseUrls` threw on a host whose pages answer with a relative URL, which is every host
+  without a domain. It now parses the URL against a base and keeps the path, as the suites expect.
+
 ### Changed
 
 - **Column layouts now match what a block can store (#265).** The Columns component advertised a one-column and
@@ -12,6 +17,10 @@
 
 ### Added
 
+- **Browser acceptance for maps and embeds (#271, #272).** QA suite `17-maps-and-embeds` proves on a rendered
+  page that nothing reaches a map or embed provider before the visitor asks, that every frame is titled, lazy,
+  referrer-safe and sandboxed, that HTML Embed's `srcdoc` frame withholds `allow-same-origin`, and that no
+  editor content becomes inline script, an event handler or a `javascript:` link.
 - **Component acceptance report (#265).** `docs/packages/StarterKit/COMPONENT-ACCEPTANCE.md` gives every
   registered component and variant an explicit result, generated from the registry so it cannot drift. The
   Component Showcase demonstrates four more column layouts than before.

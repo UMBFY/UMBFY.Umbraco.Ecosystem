@@ -103,3 +103,31 @@ On the test host, a published Map block on Harbor Physio's home page was checked
 - **Click to load:**
   - no request to the provider before **Show map**;
   - after it, the iframe replaces the placeholder and takes focus.
+
+## Several locations on one page (#271)
+
+One Map block shows one place. A page that lists branches uses one block per branch, which is how the starter
+sites and the Component Showcase do it: each gets its own name, address, opening hours, directions button and
+buttons.
+
+There is no multi-marker map, deliberately. Pins on one map need the provider's JavaScript API or a static-map
+service, and both mean this package would be calling a third party from a render path, with a key to manage and
+a cookie banner to go with it. ADR-0015 rules that out, and click-to-load exists precisely so a map costs a
+visitor nothing until they ask for it. If a customer needs clustered pins on a single canvas, that is a V2
+conversation about an optional, licensed provider integration, not a change to this block.
+
+## Automated acceptance (#271)
+
+QA suite `17-maps-and-embeds` proves the privacy promise in a browser rather than in a unit test. Provider
+requests are intercepted and aborted, so the suite itself never calls Google or OpenStreetMap; what it measures
+is whether the page tried to.
+
+- Nothing is requested from the provider before **Show map**, and the frame is not in the page either.
+- The button takes keyboard focus and responds to Enter.
+- Pressing it puts exactly one frame in the page and does reach the provider.
+- Every frame carries a title, `loading="lazy"`, `referrerpolicy="strict-origin-when-cross-origin"` and a
+  sandbox.
+- Without scripts, the "Open in ..." link is there and carries `rel="noopener"`.
+
+**Result:** 16/16 at 1440, 768 and 390 on a real Umbraco 18 host and again on a real Umbraco 17 host,
+2026-12-21, package 0.104.0.

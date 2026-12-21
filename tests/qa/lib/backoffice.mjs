@@ -155,7 +155,9 @@ export async function showcaseUrls(api, homeKey) {
   for (const page of pages) {
     const response = await api(`document/urls?id=${page.id}`);
     const url = response.body?.[0]?.urlInfos?.find((u) => !u.isExternal)?.url;
-    if (url) urls.set(nameOf(page).toLowerCase(), new URL(url).pathname);
+    // Umbraco answers with an absolute URL on a host that has a domain, and a relative one otherwise, so the
+    // origin is only a base for parsing: what the suites navigate with is the path.
+    if (url) urls.set(nameOf(page).toLowerCase(), new URL(url, "https://umbfy.invalid").pathname);
   }
 
   return urls;
