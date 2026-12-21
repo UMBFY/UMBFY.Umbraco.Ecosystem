@@ -33,9 +33,28 @@ the host the application listens on:
 | `UMBFY_QA_SITE` | `https://qa-blank.test:44372` | Front end of the website under test |
 | `UMBFY_QA_BACKOFFICE` | `https://localhost:44372` | Backoffice origin |
 | `UMBFY_BO_USER` / `UMBFY_BO_PASSWORD` | none | Backoffice administrator; the suites refuse to run without them |
+| `UMBFY_QA_BROWSERS` | `chromium,firefox,webkit` | The engines this machine has. A machine with Chromium alone sets `chromium`, and the Firefox and WebKit projects are left out of the run rather than failing on a missing browser |
+| `UMBFY_QA_ALLOW_SITE` | none | The name or home key of the website the run may empty, when it is not a website the run created (see below) |
+
+### The one destructive step
+
+`00-setup` removes the Component Showcase from the website under test and installs it again, so the run
+tests the generator's current output rather than whatever an earlier run left behind. That deletes content,
+so it is guarded: a website **this run created** is its own to empty, and any other website is refused
+unless `UMBFY_QA_ALLOW_SITE` names that exact website. On a clean host the pipeline creates "QA Pipeline"
+for itself and needs nothing. On a development host that already carries a website, name it:
+
+```bash
+UMBFY_QA_ALLOW_SITE='QA Blank' npm run qa:starter-kit
+```
+
+Nothing of the customer's is deleted even then: the installer keeps any demonstration page their own pages
+sit under, and any demonstration image still used elsewhere.
 
 Credentials come from the environment only. They are never written to a file in the repository, never
-printed, and the CI script scrubs the run's password from every artifact it uploads.
+printed, and the CI script scrubs the run's password from every artifact it uploads. The sign-in helper
+also clears the password field as soon as the form is submitted, so a failure there cannot write the
+password into Playwright's page snapshot.
 
 On a development machine the website's host name has to resolve:
 
@@ -49,7 +68,7 @@ grep -q qa-blank /etc/hosts || echo "127.0.0.1 qa-blank.test" | sudo tee -a /etc
 | --- | --- |
 | `setup` | Creates the website if the host has none, then reinstalls the Component Showcase so the run tests the generator's current output |
 | `desktop-1440`, `tablet-768`, `phone-390` | Every suite, at the three widths acceptance is measured at |
-| `firefox-critical`, `webkit-critical` | The `@critical` journeys only. A browser that is not installed is reported as skipped with its reason, never counted as a pass |
+| `firefox-critical`, `webkit-critical` | The `@critical` journeys only, and only when `UMBFY_QA_BROWSERS` includes them. CI installs all three engines, so they run there |
 
 ## The suites
 
@@ -79,32 +98,49 @@ finds each component's showcase page by the name the catalogue gives it, and wri
 per variant to `artifacts/starter-kit/qa/acceptance.json`:
 
 ```json
-{ "totals": { "pass": 549, "fail": 0, "skipped": 39 }, "rows": [ … ] }
+{ "totals": { "pass": 0, "fail": 0, "skipped": 0, "blocked": 0 }, "rows": [ … ] }
 ```
 
-That is 183 pass and 13 reported-not-exercised per viewport, three viewports: 29 component pages and 154
-variants pass, the seven site-chrome components and the six Columns variants the schema cannot store are
-reported.
+Four results, and every case carries one: **PASS** proven in the browser, **FAIL** proven broken,
+**SKIPPED** not exercised with the reason, **BLOCKED** impossible to run here with the reason (no baseline
+for this platform, no such browser). The totals belong to the run that produced them; read them from the
+artifact rather than from this page.
+
+A variant passes only when an element on the page **is** that component rendered in that variant —
+`.umbfy-component--<component>.umbfy-component--variant-<variant>`. Matching the variant's id anywhere in
+the HTML, as this suite first did, passed on a heading or a data attribute that merely named it, so a
+variant that never rendered could be reported as covered.
 
 Pages are found by the URL Umbraco publishes for them, asked for through the Management API, never by
 slugging a name: Umbraco writes "Content + Media" as `content-plus-media`, and a slug rule in the test would
 only test itself. A case is never dropped. A component with no page of its own — site chrome, which the header and footer
-demonstrate — is a SKIPPED row that says so, and a variant the component's settings cannot store is a
-SKIPPED row that says that. A page that answers but renders nothing is a FAIL.
+demonstrate — is a SKIPPED row that says so, **and so is every variant it declares**: a component with no
+page is not a component with no variants. A variant the component's settings cannot store is a SKIPPED row
+that says that. A page that answers but renders nothing is a FAIL.
 
 ## Screenshots
 
-Baselines live in `tests/qa/baselines`, one file per page per project. A changed screenshot fails the run.
-A baseline is rewritten only when a person passes `--update-snapshots` after looking at the diff; CI never
-passes that flag, so a changed screenshot can never be approved by the pipeline itself. The first run on a
-new machine writes the missing baselines and fails, by design: commit them, then run again.
+Baselines live in `tests/qa/baselines`, one file per page per project **per operating system**: Playwright
+names them `<page>-<project>-<platform>.png`, because the same page rasterises different pixels on Linux and
+on Windows and comparing across them would fail on font rendering alone. Only the Linux set is committed so
+far, so on another platform — the Windows runner included — `15-visual-regression` reports each page as
+BLOCKED, with the command that creates its baseline, rather than failing on an absence or inventing one.
+
+A changed screenshot fails the run. A baseline is written only when a person passes `--update-snapshots`
+after looking at the diff, and commits it. CI writes none at all, not even a missing one: a baseline created
+by the run it is meant to check proves nothing. To add the Windows set, run the pipeline on that machine
+with `--update-snapshots`, look at every file it writes, and commit them.
 
 ## On CI
 
-`.github/workflows/starter-kit-qa.yml` dispatches `reusable-self-hosted-starter-kit-qa.yml`, which runs
+`.github/workflows/starter-kit-qa.yml` runs on a pull request that touches the package, the suites or the
+pipeline, on every push to `develop` that touches the package or the suites, nightly at 02:19 UTC, and on
+demand with a channel and an optional `--grep`. It dispatches `reusable-self-hosted-starter-kit-qa.yml`, which runs
 `scripts/ci/Invoke-StarterKitQa.ps1` on `[self-hosted, Windows, umbfy-ci]`. Each job publishes its own host,
 with its own SQLite database, its own free TCP port and its own workspace, so parallel jobs do not collide.
-A pull request from a fork never runs on the persistent runner. The evidence artifact carries the acceptance
+A pull request from a fork never runs on the persistent runner, and one QA run at a time is allowed per
+branch and channel, because each run owns a host on that machine. The job installs all three browser engines,
+so the `@critical` projects actually run there. The evidence artifact carries the acceptance
 report, the HTML report, the JSON results and the failure screenshots, with the run's password scrubbed out.
 
 ## Known dev-host behaviour

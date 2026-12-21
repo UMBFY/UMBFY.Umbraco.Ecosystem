@@ -51,6 +51,12 @@ body.umbfy-site {
   --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
 }
+/* The dark band's own computed colour is inherited by everything inside it, so a nested band that paints its
+   own light surface has to take its text colour back: re-declaring the tokens is not enough, because only
+   headings read a token directly while body copy simply inherits. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-has-bg, .umbfy-scheme, [class*="umbfy-section-style--"]):not(.umbfy-on-dark):not(.umbfy-has-bg-image) {
+  color: var(--umbfy-color-text-primary, #0f172a);
+}
 .umbfy-on-dark a:not(.umbfy-btn), .umbfy-on-dark .umbfy-stat__value,
 .umbfy-has-bg-image a:not(.umbfy-btn), .umbfy-has-bg-image .umbfy-stat__value { color: inherit; }
 .umbfy-on-dark .umbfy-eyebrow,

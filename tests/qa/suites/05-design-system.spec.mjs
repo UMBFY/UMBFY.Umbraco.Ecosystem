@@ -35,6 +35,32 @@ test.describe("Design system", () => {
     expect((r + g + b) / 3, `heading on a dark band computed ${colour}`).toBeGreaterThan(160);
   });
 
+  test("a light band nested in a dark one keeps the theme's reading colour", async ({ page }) => {
+    await open(page, DESIGN + "colours-and-schemes/");
+    // The dark band inverts the text tokens. A block inside it that paints its own light surface has to take
+    // the theme's colours back, and so does everything inside that block, or its text comes out near-white on
+    // near-white (PR #486 review, P2).
+    const nested = page.locator(":is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-block.umbfy-has-bg").first();
+    await expect(nested).toBeVisible();
+    const surface = await nested.evaluate((e) => getComputedStyle(e).backgroundColor);
+    const luma = (value) => {
+      const [r, g, b] = value.match(/\d+(\.\d+)?/g).map(Number);
+      return (r + g + b) / 3;
+    };
+
+    // Headings read a colour token directly; body copy only inherits, so it is the one that regresses.
+    // Both have to be far enough from the surface to read, whatever the theme's colours are.
+    for (const selector of ["h2, h3", "p"]) {
+      const text = nested.locator(selector).first();
+      await expect(text, selector).toBeVisible();
+      const ink = await text.evaluate((e) => getComputedStyle(e).color);
+      expect(
+        Math.abs(luma(surface) - luma(ink)),
+        `nested band computed ${surface} behind ${selector} ${ink}`,
+      ).toBeGreaterThan(80);
+    }
+  });
+
   test("typography renders every HTML tag the theme styles", async ({ page }) => {
     await open(page, DESIGN + "typography/");
     // Level one is the page's own title, so the specimen starts at level two: two H1s on one page would be

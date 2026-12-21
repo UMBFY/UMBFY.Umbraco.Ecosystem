@@ -51,7 +51,9 @@ try {
     try {
         & npm.cmd ci
         if ($LASTEXITCODE -ne 0) { throw "npm ci failed with $LASTEXITCODE" }
-        & npx.cmd playwright install chromium
+        # Every engine the configuration declares projects for. Installing Chromium alone left the Firefox and
+        # WebKit projects to fail on a missing browser, which is a broken run, not a cross-browser check.
+        & npx.cmd playwright install --with-deps chromium firefox webkit
         if ($LASTEXITCODE -ne 0) { throw "playwright install failed with $LASTEXITCODE" }
 
         $arguments = @('playwright', 'test', '--config', 'tests/qa/playwright.config.mjs')

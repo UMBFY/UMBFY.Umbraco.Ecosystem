@@ -1,6 +1,27 @@
 name: Starter Kit QA
 
 on:
+  # A change to the package, the suites or the pipeline is checked on the pull request that brings it; develop
+  # is checked after every merge; and the whole pipeline runs nightly, so a break that no change caused (a
+  # dependency, the runner, an Umbraco patch) is found without anyone asking for a run.
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "src/Extensions/StarterKit/**"
+      - "src/Shared/**"
+      - "src/Platform/**"
+      - "tests/qa/**"
+      - "scripts/ci/**"
+      - ".github/workflows/starter-kit-qa.yml"
+      - ".github/workflows/reusable-self-hosted-starter-kit-qa.yml"
+  push:
+    branches: [develop]
+    paths:
+      - "src/Extensions/StarterKit/**"
+      - "tests/qa/**"
+  schedule:
+    # 02:19 UTC: off the hour, so the run is not queued behind everything else that starts at :00.
+    - cron: "19 2 * * *"
   workflow_dispatch:
     inputs:
       umbraco_channel:
@@ -20,8 +41,10 @@ on:
 permissions:
   contents: read
 
+# One QA run at a time per branch: the pipeline owns a disposable host, and two of them on the same runner
+# would contend for its ports and its database.
 concurrency:
-  group: umbfy-ci-starter-kit-qa-${{ github.repository }}-${{ inputs.umbraco_channel }}
+  group: umbfy-ci-starter-kit-qa-${{ github.repository }}-${{ github.ref }}-${{ inputs.umbraco_channel || '18' }}
   cancel-in-progress: false
 
 jobs:
@@ -29,5 +52,5 @@ jobs:
     if: github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem'
     uses: ./.github/workflows/reusable-self-hosted-starter-kit-qa.yml
     with:
-      umbraco_channel: ${{ inputs.umbraco_channel }}
-      grep: ${{ inputs.grep }}
+      umbraco_channel: ${{ inputs.umbraco_channel || '18' }}
+      grep: ${{ inputs.grep || '' }}

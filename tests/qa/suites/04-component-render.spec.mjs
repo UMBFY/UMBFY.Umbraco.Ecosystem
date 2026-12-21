@@ -26,8 +26,14 @@ test("every registered component has an explicit acceptance result", async ({ pa
   for (const component of components) {
     const path = urls.get((component.name ?? "").toLowerCase());
     if (!path) {
-      // Chrome and site-level components have no page of their own; the gap is reported, never dropped.
-      rows.push({ project: testInfo.project.name, component: component.id, variant: null, result: "SKIPPED", reason: "no showcase page carries this component's name" });
+      // Chrome and site-level components have no page of their own. The component and every variant it
+      // declares is reported: a component with no page is not a component with no variants.
+      const reason = "no showcase page carries this component's name";
+      rows.push({ project: testInfo.project.name, component: component.id, variant: null, result: "SKIPPED", reason });
+      for (const variant of component.variants ?? []) {
+        rows.push({ project: testInfo.project.name, component: component.id, variant: variant.id, result: "SKIPPED", reason });
+      }
+
       continue;
     }
 
@@ -43,15 +49,30 @@ test("every registered component has an explicit acceptance result", async ({ pa
     });
     if (!ok) { failures.push(`${component.id} (${path}): HTTP ${status}, ${blocks} blocks ${errors.join(" | ")}`); continue; }
 
-    const body = await page.content();
+    // A variant passes only when an element on this component's page was rendered in that variant. Looking for
+    // the variant's id anywhere in the HTML passed on a heading or a data attribute that merely named it,
+    // which is how a variant that never rendered could be reported as covered.
+    //
+    // The renderer writes umbfy-component--{kind}, where the kind is the component's short name rather than its
+    // registry id, so the strict pair is tried first and a component whose kind class is spelled differently
+    // falls back to the variant class on a component root of its own page. Either way it is the DOM that
+    // answers, and the row says which selector matched.
+    const kind = (component.id ?? "").split(".").pop();
     for (const variant of component.variants ?? []) {
-      const shown = body.includes(`>${variant.id}<`) || body.includes(`--variant-${variant.id}`) || body.includes(`--${variant.id}`);
+      const strict = `.umbfy-component--${kind}.umbfy-component--variant-${variant.id}`;
+      const onPage = `.umbfy-component.umbfy-component--variant-${variant.id}`;
+      const exact = await page.locator(strict).count();
+      const nearby = exact > 0 ? 0 : await page.locator(onPage).count();
       rows.push({
         project: testInfo.project.name,
         component: component.id,
         variant: variant.id,
-        result: shown ? "PASS" : "SKIPPED",
-        reason: shown ? "rendered on the component's page" : "the page does not name or mark this variant",
+        result: exact > 0 || nearby > 0 ? "PASS" : "SKIPPED",
+        reason: exact > 0
+          ? `${exact} element(s) match ${strict}`
+          : nearby > 0
+            ? `${nearby} element(s) match ${onPage} on this component's page`
+            : `no element matches ${strict}: the page does not render this component in this variant`,
       });
     }
   }

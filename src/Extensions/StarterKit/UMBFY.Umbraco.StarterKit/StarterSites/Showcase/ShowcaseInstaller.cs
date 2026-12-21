@@ -430,9 +430,13 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             HashSet<Guid> recorded = [.. nodes.Keys];
             HashSet<Guid> keep = [.. nodes.Where(n => HasUnrecordedDescendant(n.Value, recorded)).Select(n => n.Key)];
 
-            // Deepest first, so each page goes before the page it sits under and every delete can be checked
-            // rather than assumed to have happened with its parent.
-            foreach (IContent node in nodes.Values.Where(n => !keep.Contains(n.Key)).OrderByDescending(n => n.Level).ToArray())
+            // Umbraco deletes a page's descendants with it, and every delete raises its notifications and its
+            // cache work. So the tops of the removable subtrees are deleted, not all forty-odd pages one by
+            // one: the same pages go, in seconds rather than minutes. Nothing is assumed from that — every
+            // recorded page is looked for afterwards, and one that is still there is reported, not counted.
+            IContent[] doomed = [.. nodes.Values.Where(n => !keep.Contains(n.Key))];
+            HashSet<int> doomedIds = [.. doomed.Select(n => n.Id)];
+            foreach (IContent node in doomed.Where(n => !AncestorIds(n).Any(doomedIds.Contains)))
             {
                 if (_content.Delete(node, userId) is { Success: false })
                 {
@@ -576,6 +580,10 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
 
         return null;
     }
+
+    /// <summary>The ids on a node's path, itself excluded: Umbraco stores them on the node.</summary>
+    private static IEnumerable<int> AncestorIds(IContent node) =>
+        node.Path.Split(',').Select(p => int.TryParse(p, out int id) ? id : -1).Where(id => id > 0 && id != node.Id);
 
     /// <summary>Whether anything the record does not own sits under this page, at any depth.</summary>
     private bool HasUnrecordedDescendant(IContent node, HashSet<Guid> recorded)

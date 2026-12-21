@@ -6,7 +6,10 @@ import { dirname } from "node:path";
 
 const FILE = "artifacts/starter-kit/qa/acceptance.json";
 
-/** PASS: proven in the browser. FAIL: proven broken. SKIPPED: not exercised, with the reason why. */
+/**
+ * PASS: proven in the browser. FAIL: proven broken. SKIPPED: not exercised, with the reason why.
+ * BLOCKED: it could not be run here at all (no baseline for this platform, no browser), also with the reason.
+ */
 export const record = (rows) => {
   mkdirSync(dirname(FILE), { recursive: true });
   const existing = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")) : { rows: [] };
@@ -22,6 +25,7 @@ export const record = (rows) => {
       pass: merged.filter((r) => r.result === "PASS").length,
       fail: merged.filter((r) => r.result === "FAIL").length,
       skipped: merged.filter((r) => r.result === "SKIPPED").length,
+      blocked: merged.filter((r) => r.result === "BLOCKED").length,
     },
     rows: merged,
   }, null, 2));

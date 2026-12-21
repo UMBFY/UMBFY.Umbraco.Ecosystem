@@ -31,8 +31,12 @@ export async function signIn(page) {
 
   await page.goto(`${origin}/umbraco/login`, { waitUntil: "domcontentloaded" });
   await page.locator("#username-input input, input[name=username], input[type=email]").first().fill(user);
-  await page.locator("#password-input input, input[name=password], input[type=password]").first().fill(password);
+  const secret = page.locator("#password-input input, input[name=password], input[type=password]").first();
+  await secret.fill(password);
   await page.keyboard.press("Enter");
+  // The form has the value now, and a failure here writes a page snapshot into the run's artifacts: clear the
+  // field first so no artifact can carry the password.
+  await secret.fill("").catch(() => {});
   await page.waitForURL(/\/umbraco\/section\//, { timeout: 60_000 });
   await expect.poll(() => authorization, { timeout: 60_000, message: "no Management API token was issued" })
     .not.toBe("");
@@ -69,14 +73,20 @@ export async function siteUnderTest(api) {
   return site;
 }
 
+/** The name this pipeline gives the website it creates for itself. */
+export const QA_SITE_NAME = "QA Pipeline";
+
 /**
  * The website the whole run works on, created if the host has none. A clean CI host starts with an empty
  * content tree, so the pipeline provisions its own fixture rather than depending on one being there.
+ *
+ * The result says who the website belongs to. The run deletes content on it, so a website it did not create
+ * is only touched when the person running it names that website: see {@link assertDisposable}.
  */
 export async function ensureSiteUnderTest(api) {
   const status = await api("umbfy/starter-kit/getting-started");
   const existing = status.body?.websites?.[0];
-  if (existing) return existing;
+  if (existing) return { ...existing, createdByThisRun: false };
 
   const catalog = await api("umbfy/starter-kit/starter-sites");
   const kit = catalog.body?.kits?.[0] ?? catalog.body?.items?.[0];
@@ -96,7 +106,28 @@ export async function ensureSiteUnderTest(api) {
     throw new Error(`creating the QA website failed: ${created.status} ${JSON.stringify(created.body)}`);
   }
 
-  return await siteUnderTest(api);
+  return { ...(await siteUnderTest(api)), createdByThisRun: true };
+}
+
+/**
+ * Guards the one destructive step in the pipeline: removing the Component Showcase from a website and
+ * installing it again. A website this run created is its own to empty. Any other website is somebody's, and
+ * could be a live one on a shared host, so the run refuses it unless whoever started it named that exact
+ * website — by its home key, or by its name — in UMBFY_QA_ALLOW_SITE.
+ */
+export function assertDisposable(site) {
+  if (site.createdByThisRun) return;
+
+  const allowed = (process.env.UMBFY_QA_ALLOW_SITE ?? "").trim();
+  const names = [site.homeKey, site.name].filter(Boolean).map((v) => String(v).toLowerCase());
+  if (allowed && names.includes(allowed.toLowerCase())) return;
+
+  throw new Error(
+    `This run would remove and reinstall the Component Showcase on "${site.name}" (${site.homeKey}), a website `
+    + "it did not create. Set UMBFY_QA_ALLOW_SITE to that website's name or home key to confirm it is a "
+    + "disposable QA website, or run the pipeline against a host with no Starter Kit website so it creates "
+    + `its own ("${QA_SITE_NAME}").`,
+  );
 }
 
 /**
