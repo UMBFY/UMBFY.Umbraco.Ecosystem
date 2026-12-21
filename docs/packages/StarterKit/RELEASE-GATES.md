@@ -388,6 +388,15 @@ Counts in the listing are recalculated from source, not carried over: **36** com
 Re-measured on `2f7327cb` after the fixes: pack `4e13f5cd…:clean`, `Validate-Package.ps1` **VALID**, artifact
 integrity **13/13**, and the nuspec carries the MIT expression, the icon, the README and the release-notes URL.
 
+Re-measured again after the `0.104.0` bump, on `c721dab9`: pack `UMBFY.Umbraco.StarterKit.0.104.0.nupkg` from
+source `c721dab93209d28df5687999d99de12fc1c71218:clean`, `Validate-Package.ps1` **VALID**, artifact integrity
+**13/13**, advisory attribution **4/4** (on both channels the vanilla consumer has one advisory package and the
+Starter Kit adds none; the documented pin leaves zero), Starter Kit **2177/2177 on Umbraco 18 and 2177/2177 on
+17**, architecture **62/62**. Gate 12 still
+fails with the same two issues — `UMBFY.Umbraco.Hub` is not on nuget.org, and `UMBFY.Umbraco.Shared` is published
+only at `1.0.0` against the declared `[1.1.0,2.0.0)`. That is the owner's publish step, in that order, and nothing
+about the bump changes it.
+
 ### Still open on #269, for the owner
 
 1. ~~**The package version.**~~ Resolved 2026-12-21 at the owner's direction: bumped to **`0.104.0`**, which the

@@ -55,6 +55,12 @@ A 404 means never published. Compare each against the `<Version>` in its `.cspro
 | Hub | 1.0.0 | yes, source id `a42cff41…:clean` | VALID | fails until Shared 1.1.0 is public, as the order predicts |
 | Starter Kit | 0.103.0 | yes | VALID | fails until both are public |
 
+Re-checked after the `0.104.0` bump, same branch:
+
+| Package | Version in `.csproj` | Packs | `Validate-Package.ps1` | `Validate-ReleaseDependencies.ps1` |
+| --- | --- | --- | --- | --- |
+| Starter Kit | 0.104.0 | yes, source id `c721dab9…:clean` | VALID | fails with the same 2 issues until Shared 1.1.0 and Hub 1.0.0 are public |
+
 Until 2026-12-21 the dependency gate would **not** have caught the Shared case: its nuget.org check only
 asserted that the package id existed, so `Shared 1.0.0` against the declared range `[1.1.0,2.0.0)` was reported
 as `FOUND` and the gate passed. It now compares the published versions against the declared range, which is what
