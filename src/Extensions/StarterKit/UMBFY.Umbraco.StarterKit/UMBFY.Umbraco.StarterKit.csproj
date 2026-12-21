@@ -10,9 +10,11 @@
     <Title>UMBFY Starter Kit for Umbraco</Title>
     <Description>Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, component registry, and package installation boundaries. Compatible with Umbraco 17 and 18.</Description>
     <PackageTags>umbraco;umbraco-marketplace;starter-kit;design-system;themes;property-editors;components;umbraco-v17;umbraco-v18</PackageTags>
+    <!-- Marketplace loads umbraco-marketplace.json from PackageProjectUrl (extension folder, not repo root), so
+         this must keep pointing at the folder that holds it. The file is deliberately not packed. -->
     <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/StarterKit</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
+    <PackageReleaseNotes>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/StarterKit/CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/StarterKit/</PackageOutputPath>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
