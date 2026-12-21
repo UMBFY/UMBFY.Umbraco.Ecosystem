@@ -22,6 +22,32 @@ dotnet add package UMBFY.Umbraco.StarterKit
 Start the site. The schema — document types, element types, blocks, data types, pickers — installs **automatically**.
 No Node.js; the package ships compiled assets.
 
+### The NU1903 warning you will see, and the one line that clears it
+
+Restoring any Umbraco 17.9.0 or 18.4.0 site — with or without this package — reports:
+
+```
+warning NU1903: Package 'Microsoft.Bcl.Cryptography' 10.0.2 has a known high severity vulnerability,
+https://github.com/advisories/GHSA-jhxf-6qff-p2jg
+```
+
+It arrives through Umbraco's own dependency graph, and Umbraco has no patch release that moves past it yet. This
+package adds no advisory of its own — `scripts/Validate-StarterKitAdvisories.ps1` measures exactly that on both
+channels by restoring a vanilla site and a site with the Starter Kit and comparing them.
+
+Clear it in your site project with one line:
+
+```xml
+<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+```
+
+`10.0.16` is the first patched version (10.0.15 is still reported), it stays inside the same patch band Umbraco
+already resolves, and with it a restore comes out with no vulnerable packages at all on Umbraco 17 and 18. Remove
+the line once an Umbraco release resolves 10.0.16 or newer by itself.
+
+Do **not** change the `Umbraco.Cms` version range to chase this: the advisory is not fixed by a version of Umbraco
+that exists today, and the Starter Kit supports `[17.0.0,19.0.0)` deliberately.
+
 ## 2. The fastest route: a whole site in one click
 
 **Content → Starter Sites**, pick a kit (Agency, SaaS, Local Business, Consultant or Blank) and a theme, then

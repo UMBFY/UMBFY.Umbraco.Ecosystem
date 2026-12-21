@@ -20,6 +20,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 4 | Client bundle builds | `npm run build` in `…/StarterKit/Client` | VERIFIED |
 | 5 | Repo verify sweep | `scripts/verify.sh` | PARTIAL — every Starter Kit, architecture, hygiene and client check passed; 16 `SqlServerPersistenceTests` fail for want of a SQL Server instance in this container (section 8) |
 | 6 | Dependency security | section 1 | VERIFIED — nothing attributable to this package; `Microsoft.Bcl.Cryptography` pin required |
+| 6a | Advisory attribution, both channels | `scripts/Validate-StarterKitAdvisories.ps1` | VERIFIED — 4/4; the Starter Kit adds no advisory, and the documented pin leaves 0 (section 10) |
 | 7 | Accessibility, SEO, performance, showcase indexing | section 2 | VERIFIED — 2026-12-21: 7 pages, 0 failures |
 | 8 | Clean-host install, both channels | `scripts/Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both` | VERIFIED — 4/4 scenarios |
 | 9 | Artifact integrity (13 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 13/13 |
@@ -332,3 +333,35 @@ One honest caveat: in this container the bootstrap won the race anyway (the inde
 before the schema install completed at 06:25:54), so the fresh-install run demonstrates that publishing works, not
 that the old code would have failed there. The race is timing-dependent — a slower host, or an existing site whose
 first rebuild has thousands of nodes to scan, is where it bites. The decision logic itself is covered by the tests.
+
+## 10. NU1903: measured, attributed and documented
+
+The audit recorded "every clean-host restore reports `Microsoft.Bcl.Cryptography` 10.0.2 vulnerable
+(GHSA-jhxf-6qff-p2jg), transitively through Umbraco. A consumer sees the warning on install." That is now measured
+rather than argued, by `scripts/Validate-StarterKitAdvisories.ps1`, which restores a **vanilla** Umbraco consumer
+project and one with the packed Starter Kit from the local feed, at each pinned host version, and compares their
+`dotnet list package --vulnerable` output.
+
+Result, 2026-12-21, package `0.103.0` from source `55b0edbc…:clean`:
+
+| Check | Result |
+| --- | --- |
+| `umbraco-17-starter-kit-adds-no-advisory` | PASS — vanilla 17.9.0 has 1 advisory package (`Microsoft.Bcl.Cryptography`); installing the Starter Kit adds none |
+| `umbraco-18-starter-kit-adds-no-advisory` | PASS — same for 18.4.0 |
+| `umbraco-17-documented-pin-clears-the-cryptography-advisory` | PASS — with `Microsoft.Bcl.Cryptography` 10.0.16, **0** advisory packages remain |
+| `umbraco-18-documented-pin-clears-the-cryptography-advisory` | PASS — same for 18.4.0 |
+
+Evidence: `artifacts/starter-kit/advisories/<runId>.json`.
+
+**10.0.16 is the first patched version**, found by bisecting against NuGet's audit database: 10.0.3, 10.0.9, 10.0.13
+and 10.0.15 are all still reported; 10.0.16 is clean. 17.9.0 and 18.4.0 are the newest Umbraco releases on nuget.org
+and both resolve 10.0.2, so there is no Umbraco version to move to — which is why the remedy is a consumer-side pin
+and not a change to the supported range.
+
+The pin is **not** shipped inside the package. That is a deliberate standing decision recorded in
+`src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj` ("Host only; never in a packed extension"), and this work
+keeps to it: a library that pins a floor for an advisory it does not cause imposes that floor on every consumer for
+as long as the line survives. Instead the one-line pin is documented where a customer meets the warning
+([QUICKSTART](QUICKSTART.md#the-nu1903-warning-you-will-see-and-the-one-line-that-clears-it)), and the gate above
+keeps the claim honest: if the Starter Kit ever does add an advisory of its own, or the documented pin stops
+clearing this one, the gate fails.

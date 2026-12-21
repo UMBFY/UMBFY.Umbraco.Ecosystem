@@ -167,7 +167,11 @@ consumer project that references only the four `Umbraco.Cms.*` packages (see
 | 17.9.0 | 1 (`Microsoft.Bcl.Cryptography`) |
 | 18.4.0 | 1 (`Microsoft.Bcl.Cryptography`) |
 
-None of them is a dependency this package declares.
+None of them is a dependency this package declares, and that is checked rather than asserted:
+`scripts/Validate-StarterKitAdvisories.ps1` restores a vanilla consumer and one with the packed Starter Kit at
+each pinned host version and fails if installing the package adds any advisory, or if the pin above stops
+clearing this one. It runs in the self-hosted QA workflow and writes
+`artifacts/starter-kit/advisories/<runId>.json`.
 
 ## Testing
 

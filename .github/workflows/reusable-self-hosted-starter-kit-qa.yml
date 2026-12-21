@@ -54,6 +54,9 @@ jobs:
       # identity rules are proven first and the report travels with the evidence.
       - name: Artifact integrity
         run: ./scripts/Validate-StarterKitArtifactIntegrity.ps1 -ReportPath (Join-Path $env:UMBFY_EVIDENCE 'artifact-integrity.json')
+      # A customer meets NuGet's audit on install, so the claim that no advisory is ours is measured here too.
+      - name: Advisory attribution
+        run: ./scripts/Validate-StarterKitAdvisories.ps1 -ReportPath (Join-Path $env:UMBFY_EVIDENCE 'advisories.json')
       - name: Starter Kit browser QA
         run: ./scripts/ci/Invoke-StarterKitQa.ps1 -Channel '${{ inputs.umbraco_channel }}' -EvidenceDirectory $env:UMBFY_EVIDENCE -Grep '${{ inputs.grep }}'
       - name: Upload QA evidence
