@@ -70,6 +70,20 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             },
         };
 
+    /// <summary>
+    /// Content values the showcase sets on every variant of a component, so a shipped feature the harvested
+    /// fixture happens to leave switched off is still demonstrated. The gallery's lightbox is the case that
+    /// prompted this: no starter site turns it on, so nothing showed the zoom (#268).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, bool>> ContentFlags =
+        new Dictionary<string, IReadOnlyDictionary<string, bool>>(StringComparer.OrdinalIgnoreCase)
+        {
+            [StarterKitConstants.ImageGalleryComponentId] = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["enableLightbox"] = true,
+            },
+        };
+
     /// <summary>Registry categories that are site chrome rather than page blocks.</summary>
     private static readonly HashSet<string> ChromeCategories = new(StringComparer.OrdinalIgnoreCase) { "navigation" };
 
@@ -192,7 +206,7 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
                 variant.Description,
                 storesVariant ? variant.Id : override_?.Value,
                 storesVariant || override_ is null ? "Style" : "Column Widths"));
-            blocks.Add(VariantBlock(source, storesVariant ? variant.Id : null, mediaRefs, override_));
+            blocks.Add(VariantBlock(source, storesVariant ? variant.Id : null, mediaRefs, override_, component.Id));
             cases.Add(new ShowcaseCase(component.Id, component.Name, component.Category, variant.Id, isDefault, true, null));
         }
 
@@ -256,9 +270,18 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
         JsonObject fixture,
         string? variantId,
         HashSet<string> mediaRefs,
-        (string Property, string Value)? settingOverride = null)
+        (string Property, string Value)? settingOverride = null,
+        string? componentId = null)
     {
         JsonObject block = fixture.DeepClone().AsObject();
+        if (componentId is not null && ContentFlags.TryGetValue(componentId, out IReadOnlyDictionary<string, bool>? flags))
+        {
+            foreach (KeyValuePair<string, bool> flag in flags)
+            {
+                block[flag.Key] = flag.Value;
+            }
+        }
+
         if (block["settings"] is not JsonObject settings)
         {
             settings = [];

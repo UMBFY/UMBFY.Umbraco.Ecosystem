@@ -3,7 +3,9 @@
   "blocks": [
     {
       "type": "section",
-      "settings": { "variant": "default" },
+      "settings": {
+        "variant": "default"
+      },
       "areas": {
         "content": [
           {
@@ -15,13 +17,60 @@
             "type": "iconList",
             "heading": "What a band is useful for",
             "items": [
-              { "title": "One background behind several blocks", "iconKey": "check" },
-              { "title": "A narrower reading width for long text", "iconKey": "check" },
-              { "title": "Consistent spacing above and below a group", "iconKey": "check" }
+              {
+                "title": "One background behind several blocks",
+                "iconKey": "check"
+              },
+              {
+                "title": "A narrower reading width for long text",
+                "iconKey": "check"
+              },
+              {
+                "title": "Consistent spacing above and below a group",
+                "iconKey": "check"
+              }
             ],
-            "settings": { "variant": "checklist" }
+            "settings": {
+              "variant": "checklist"
+            }
           }
         ]
+      }
+    },
+    {
+      "type": "gallery",
+      "heading": "A gallery of five pictures",
+      "description": "Every layout below shows the same five pictures, so the difference you see is the layout itself. Click one to open the lightbox.",
+      "enableLightbox": true,
+      "items": [
+        {
+          "image": "$media:cover-1",
+          "altText": "Abstract waves in the theme's colours",
+          "caption": "Waves"
+        },
+        {
+          "image": "$media:cover-2",
+          "altText": "Overlapping circles in the theme's colours",
+          "caption": "Circles"
+        },
+        {
+          "image": "$media:cover-3",
+          "altText": "A grid of soft shapes",
+          "caption": "Grid"
+        },
+        {
+          "image": "$media:workspace",
+          "altText": "A tidy desk with a laptop and a plant",
+          "caption": "Workspace"
+        },
+        {
+          "image": "$media:team",
+          "altText": "People working together at a table",
+          "caption": "Team"
+        }
+      ],
+      "settings": {
+        "variant": "grid"
       }
     }
   ]

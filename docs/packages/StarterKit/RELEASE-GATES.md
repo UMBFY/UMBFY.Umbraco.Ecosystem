@@ -28,8 +28,10 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID |
 | 11a | Listing and README a customer sees (#269) | `dotnet test … --filter ReleasePrepTests` | VERIFIED — 5/5 (section 11) |
 | 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.104.0.nupkg` | **BLOCKED — owner action** (section 4) |
-| 13 | Browser QA suites (18 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` | VERIFIED — 160 passed, 0 failed; the first-run suite (#267) and the maps-and-embeds suite (#271, #272) each passed 16/16 (3 viewports) on Umbraco 18 and on 17 on 2026-12-21, and the phone-menu suite (#270) 15/15 on each channel |
+| 13 | Browser QA suites (20 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` | VERIFIED — 160 passed, 0 failed; the first-run suite (#267) and the maps-and-embeds suite (#271, #272) each passed 16/16 (3 viewports) on Umbraco 18 and on 17 on 2026-12-21, and the phone-menu suite (#270) 15/15 on each channel |
 | 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux; Windows baselines PENDING |
+| 16 | Endpoint security probes (#268) | suite `19-endpoint-security` + `Sk268ApiSurfaceTests` | VERIFIED — 5/5 in the browser and 4/4 in the package tests (section 12) |
+| 17 | Keyboard and ARIA on the interactive components (#268) | suite `20-interactive-a11y` | VERIFIED — 12/12 across three viewports on Umbraco 18 (section 13) |
 | 15 | Self-hosted CI run of 1–14 | `.github/workflows/starter-kit-qa.yml` | FAILED then fixed — see section 7; awaiting the next run |
 
 ## 1. Dependency security
@@ -437,3 +439,133 @@ about the bump changes it.
    undone for any version once published. **Owner's decision; nothing has been applied to the code.**
 3. **Release notes for the published version.** The changelog's `0.104.0` section holds everything since
    `0.104.0`; cutting it under a version heading again at publication is the owner's release step.
+
+## 12. The HTTP surface, measured (#268)
+
+**Gate:** nothing this package adds is reachable by somebody who should not reach it.
+
+Two halves, because neither alone is enough. `Sk268ApiSurfaceTests` holds the inventory — it reflects over the
+package assembly, so the list cannot drift from the code — and `tests/qa/suites/19-endpoint-security.spec.mjs`
+makes the requests an anonymous caller can make against a running host.
+
+| Check | Result |
+| --- | --- |
+| Every management API controller states its own authorization policy | 12/12 — `SectionAccessContent` or `RequireAdminAccess` |
+| Nothing in the package carries `[AllowAnonymous]` | none |
+| State-changing starter-site endpoints require an administrator | 7/7, including the submissions export and delete |
+| The public endpoints are only the five that were agreed, each with the guard written next to it | pass |
+| No management route answers an unauthenticated caller | 12/12 answered 401 |
+| The theme asset store serves nothing outside itself | 5 traversal attempts, all 404 |
+| The theme stylesheet is immutable and `nosniff` | pass |
+| A form post without an anti-forgery token is refused | pass (400) |
+| The Instagram OAuth callback refuses a state it did not issue | pass, no server error |
+
+Both channels: **15/15 across 1440 / 768 / 390 on Umbraco 18** and **15/15 on Umbraco 17** (2026-12-21).
+
+### Two findings, both fixed
+
+1. **The form-submission export and delete were open to any Content-section user.** Listing enquiries is an
+   editor's job; taking a CSV copy of every enquiry ever sent, or deleting one for good, is personal data and
+   an irreversible act. Both now require an administrator, like the rest of that controller's writes.
+2. **Two controllers leaned on the base class's "any authenticated backoffice user".** `StarterKitThemes` and
+   `StarterKitPropertyEditors` now state `SectionAccessContent` themselves, so the whole surface reads the same
+   way and the inventory test can insist on it.
+
+## 13. Keyboard and ARIA on the interactive components (#268)
+
+**Gate:** the components a visitor operates can be operated from the keyboard, and say what they are doing.
+
+axe is a static check: it cannot press a key. `tests/qa/suites/20-interactive-a11y.spec.mjs` finds the
+Component Showcase pages that demonstrate each pattern — by the markup hook, from the site itself, so a pattern
+no page demonstrates fails the run rather than disappearing — and then operates it.
+
+| Pattern | What is proven |
+| --- | --- |
+| Tabs | one tab stop for the set (roving `tabindex`), arrow keys and Home/End move the selection, `aria-selected` follows, and only the chosen panel is visible |
+| Accordion | Enter on the summary opens and closes the panel, and `details.open` reports the state |
+| Carousel | the controls are real buttons with accessible names, reachable by Tab, and Enter moves the track (at the width where the track overflows) |
+| Lightbox | Enter opens the viewer, focus lands on a named control inside it, arrow keys move within it, Escape closes it and focus returns to the image that opened it |
+
+Result, 2026-12-21: **12/12 across 1440 / 768 / 390 on Umbraco 18** and **12/12 on Umbraco 17**.
+
+### What it found
+
+**The Image Gallery was demonstrated by an empty page.** Its fixture, harvested from the Blank kit, had three
+items with captions and no pictures; the renderer hides a gallery with no items, so the page carried the
+labels and nothing else — while the component acceptance report still read "Accepted" for all five variants,
+because the plan contained the block. The showcase now ships its own gallery fixture (five packaged pictures,
+lightbox on), all five variants render, and two checks make the class of defect visible rather than silent:
+
+- `04-component-render` now **fails** a component whose page carries no block of it at all, where it used to
+  record five SKIPPED rows and pass;
+- the lightbox test above needs a real gallery to operate.
+
+Acceptance after the fix, desktop: 177 PASS, 48 SKIPPED (31 of them site chrome that has no page of its own),
+0 FAIL.
+
+## 14. A defect this run found outside the Starter Kit (Content Guard)
+
+Not a Starter Kit gate, recorded here because it was found by one and it blocks a Starter Kit lifecycle step
+on a host that has both packages.
+
+**Deleting content in the first minutes after a host starts is blocked for five minutes and then refused.**
+The QA pipeline's setup step removes and reinstalls the Component Showcase. Run against a host that had just
+started, the `DELETE …/starter-sites/{id}/showcase` call took the full 600 s client timeout and the showcase
+was not removed. The host log says why:
+
+```
+Content Guard Safe Delete impact lookup failed for target 47f5a07b-… (the showcase root)
+Umbraco.Cms.Core.DistributedLocking.Exceptions.DistributedWriteLockTimeoutException:
+  Failed to acquire write lock for id: -333
+   at …SqliteDistributedLockingMechanism.SqliteDistributedLock.ObtainWriteLock()
+   at …Scope.get_Database()
+   at …NPocoDependencyIndexStore.GetDiagnosticsAsync(…)
+   at …SafeDeleteImpactQuery.GetImpactAsync(…)
+Safe Delete blocked destruction of 47f5a07b-… (Content). Reason=IndexLookupFailed.
+```
+
+Then the same again for the media tree (`-334`), which is where the second five minutes went. Safe Delete asks
+the dependency index for its diagnostics before every destructive operation; while the index is being built
+after a start, that read waits on a write lock it cannot get, times out, and Safe Delete — correctly, given
+what it was told — refuses the delete.
+
+The same run on the same host, once warm, removes and reinstalls the showcase in **17 s** (and again in 21 s
+after a rebuild), so this is startup-only and reproducible by restarting the host and deleting immediately.
+
+It is the same shape as the Publish Guard defect fixed on 2026-12-21, where a fresh install's first publish was
+cancelled because the index had never been built; that fix waits for initialisation
+(`PublishGuard:IndexInitializationWaitSeconds`). Safe Delete has no equivalent. Owner's call whether that fix
+is extended to Safe Delete now or tracked as Content Guard work; it is not a change to this package.
+
+
+## 15. A third finding: a showcase can be published and unreachable, and the install says it is fine
+
+Found while bringing the two suites above onto the Umbraco 17 host, and fixed in this branch.
+
+An install that is cut short part-way leaves the pages **published in the database** while the published
+content cache never hears of them. The symptom on the 17 host: `document/urls` answered `urlInfos: []` for
+every showcase page, the front end answered 404, and the status endpoint reported
+`installed: true, pages: 44, missingPages: 0` — because `Status` asks whether each page exists and is
+published, which it is. Pressing **Install** again then took the quick path ("nothing missing, nothing to
+write") and answered `success: true` with no warning, so nothing the operator could do from the backoffice
+repaired it; only a restart did.
+
+How it was reached: the remove-then-install cycle on this host hit a locked SQLite database at scope exit.
+The pages had already been created and published (44 `has been published` lines in the host log), and the
+install then failed closed with `SQLite Error 5: 'database is locked'` and HTTP 400 — correct behaviour for
+the install itself, but it leaves exactly the half-state above.
+
+**Fix:** the quick path now re-registers the URL segments before answering, reading the recorded pages **by
+key from the database** rather than walking the branch — a branch walk reads the same published cache that is
+the problem, so it finds nothing to register. If that write fails the call still succeeds but says "The pages
+are installed, but their addresses will only work after the next restart", so the dashboard stops claiming a
+working showcase it cannot serve.
+
+Status: the defective state was **observed** (published pages, empty `urlInfos`, install reporting success),
+the fix is in place and the full suite passes on both channels, and a restart is still the recovery for a
+cache that is already stale. The repair path itself has **not** been reproduced end to end on a host: the
+state only arises from an install that crashes mid-flight, and restarting the host to pick up the fix also
+clears the condition. PENDING a run on a host where the crash is forced.
+
+The lock contention behind it is the Content Guard startup defect in section 14, seen again: on this host the
+publish loop stopped for 9 min 40 s waiting for a write lock before failing.

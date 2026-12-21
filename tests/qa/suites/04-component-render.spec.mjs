@@ -58,6 +58,7 @@ test("every registered component has an explicit acceptance result", async ({ pa
     // falls back to the variant class on a component root of its own page. Either way it is the DOM that
     // answers, and the row says which selector matched.
     const kind = (component.id ?? "").split(".").pop();
+    let rendered = 0;
     for (const variant of component.variants ?? []) {
       const strict = `.umbfy-component--${kind}.umbfy-component--variant-${variant.id}`;
       const onPage = `.umbfy-component.umbfy-component--variant-${variant.id}`;
@@ -74,6 +75,26 @@ test("every registered component has an explicit acceptance result", async ({ pa
             ? `${nearby} element(s) match ${onPage} on this component's page`
             : `no element matches ${strict}: the page does not render this component in this variant`,
       });
+      if (exact > 0 || nearby > 0) rendered += 1;
+    }
+
+    // A component with a page of its own is one the showcase plan says it demonstrates. If not one of its
+    // variants rendered, the page is an empty shell — the block was dropped at install (a fixture with no
+    // media, say, which the renderer hides) — and the component is not demonstrated at all. That is a
+    // failure, not a skip: a plan claiming a demonstration that is not on the page is the false positive
+    // this pass exists to catch (#268).
+    if ((component.variants ?? []).length > 0 && rendered === 0) {
+      // No variant class matched. Either the page really is an empty shell — the block was dropped at install,
+      // a fixture with no media say, which the renderer hides — or this component's blocks carry a different
+      // kind class from its registry id (the one Columns component covers the Two and Three Columns blocks).
+      // The plan's own scaffolding is text sections, so a page with nothing else on it demonstrates nothing.
+      const demonstration = await page.locator(
+        ".umbfy-main .umbfy-block.umbfy-component:not(.umbfy-component--text-section)").count();
+      if (demonstration === 0) {
+        failures.push(
+          `${component.id} (${path}): the page carries no block of this component at all — only the `
+          + "showcase's own text sections — so nothing on it demonstrates the component");
+      }
     }
   }
 

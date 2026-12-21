@@ -2,8 +2,27 @@
 
 ## Unreleased
 
+### Security
+
+- **The form-submission export and delete now require an administrator (#268).** Listing enquiries stays with
+  the Content section, but taking a CSV copy of every enquiry, or deleting one for good, is personal data and
+  irreversible. `StarterKitThemesController` and `StarterKitPropertyEditorsController` also state their own
+  policy instead of inheriting "any backoffice user", so every endpoint this package adds names the access it
+  needs — held by `Sk268ApiSurfaceTests`.
+
 ### Fixed
 
+- **Installing the Component Showcase again now repairs pages that are published but unreachable (#268).** An
+  install cut short part-way (a locked database at scope exit) leaves the pages published while the published
+  content cache never hears of them: the site answers 404, Umbraco reports no URL for them, and the status
+  endpoint still reads "installed, nothing missing". Pressing Install again took the quick path and answered
+  success. It now re-registers the pages' URL segments first, reading them by key from the database rather
+  than walking the branch, and says plainly when that cannot be done until the next restart.
+- **The Component Showcase demonstrated the Image Gallery with an empty page (#268).** The harvested fixture
+  had captions and no pictures, and the renderer hides a gallery with no items, so the page showed labels and
+  nothing else. The showcase now ships its own gallery fixture with five packaged pictures and the lightbox
+  on, and the acceptance pass fails a component whose page carries no block of it at all instead of recording
+  it as skipped.
 - **Bottom dock labels no longer overlap on a phone (#270).** Five entries at 390px ran into one another,
   because each dock button kept its min-content width. `.umbfy-dock__link` now carries `min-width: 0` and
   `max-width: 100%`, so a long entry name is cut with an ellipsis inside its own column. Give an entry a

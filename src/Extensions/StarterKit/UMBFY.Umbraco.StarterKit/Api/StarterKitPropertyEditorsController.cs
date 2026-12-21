@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMBFY.Umbraco.StarterKit.Backoffice;
@@ -7,6 +8,7 @@ using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Api.Management.Controllers;
 using Umbraco.Cms.Api.Management.Routing;
+using Umbraco.Cms.Web.Common.Authorization;
 
 namespace UMBFY.Umbraco.StarterKit.Api;
 
@@ -14,6 +16,9 @@ namespace UMBFY.Umbraco.StarterKit.Api;
 [ApiVersion("1.0")]
 [VersionedApiBackOfficeRoute("umbfy/starter-kit/property-editors")]
 [ApiExplorerSettings(GroupName = "UMBFY Starter Kit")]
+// #268: the editors this serves live in the Content section; state the policy rather than inheriting the
+// base controller's "any backoffice user", so the package's whole API surface reads the same way.
+[Authorize(Policy = AuthorizationPolicies.SectionAccessContent)]
 public sealed class StarterKitPropertyEditorsController : ManagementApiControllerBase
 {
     private readonly IThemeAuthorizationService _authorization;

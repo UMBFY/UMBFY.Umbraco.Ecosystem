@@ -232,7 +232,43 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         bool identified = record.Pages.Count == 0 || Owned(record).Count > 0;
         if (status.Installed && status.MissingPages == 0 && identified)
         {
-            return new ShowcaseInstallResult(true, record.Pages.Count > 0 ? record.Pages[0].Key : null, 0, 0, []);
+            // #268: every page is published, so nothing is written — but a published page is only reachable once
+            // the router's segment rows exist, and an install that was cut short (a locked database at scope exit,
+            // a crash between publishing and the refresh below) leaves them published and unrouted. Status cannot
+            // see that, so nothing would ever repair it. Refreshing the branch here is idempotent and makes
+            // "Install again" the repair: the only cost is one branch walk, and only when an operator asks.
+            Guid? installedRoot = record.Pages.Count > 0 ? record.Pages[0].Key : null;
+            List<IContent> rows = [];
+            foreach (ShowcasePageRecord entry in record.Pages)
+            {
+                // By key from the database, not by walking descendants: an install cut short leaves the pages
+                // published in the database while the published cache never heard of them, and a branch walk
+                // reads that cache, so it would find nothing to register.
+                if (ContentByKey(entry.Key) is { } node && PublishedContentCompat.IsPublished(node))
+                {
+                    rows.Add(node);
+                }
+            }
+
+            if (rows.Count > 0)
+            {
+                try
+                {
+                    await _urls.CreateOrUpdateUrlSegmentsAsync(rows).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "The Component Showcase URLs could not be refreshed for {Home}.", homeKey);
+                    return new ShowcaseInstallResult(
+                        true,
+                        installedRoot,
+                        0,
+                        0,
+                        ["The pages are installed, but their addresses will only work after the next restart."]);
+                }
+            }
+
+            return new ShowcaseInstallResult(true, installedRoot, 0, 0, []);
         }
 
         ShowcasePlan plan = _builder.Build();

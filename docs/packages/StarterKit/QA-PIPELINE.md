@@ -1,6 +1,6 @@
 # Starter Kit browser QA pipeline
 
-Eighteen Playwright suites that drive a real Umbraco host: the website a visitor sees, the backoffice an
+Twenty Playwright suites that drive a real Umbraco host: the website a visitor sees, the backoffice an
 editor works in, and the acceptance pass that must produce a result for every component the registry
 advertises. It is the Phase 4 pipeline of the V1 plan and the evidence behind the release gates.
 
@@ -12,7 +12,7 @@ Everything lives in `tests/qa`:
 | `lib/backoffice.mjs` | Sign-in, Management API client, the website under test |
 | `lib/site.mjs` | Front-end page opener (console errors are failures), showcase paths |
 | `lib/acceptance.mjs` | The registry-driven case list and the acceptance report |
-| `suites/00-setup.spec.mjs` … `18-phone-menu.spec.mjs` | The suites |
+| `suites/00-setup.spec.mjs` … `20-interactive-a11y.spec.mjs` | The suites |
 | `baselines/` | Screenshot baselines, one file per page per project |
 
 ## Running it
@@ -93,6 +93,8 @@ grep -q qa-blank /etc/hosts || echo "127.0.0.1 qa-blank.test" | sudo tee -a /etc
 | 16 first run (#267) | The Getting Started checklist against the real setup status, the Help answers, the one place the showcase is installed and removed from, every registered dashboard, and a checklist step landing on the node it names |
 | 17 maps and embeds (#271, #272) | Nothing reaches a map or embed provider before the visitor asks; every frame is titled, lazy, referrer-safe and sandboxed; HTML Embed's `srcdoc` frame withholds `allow-same-origin`; no editor content becomes inline script, an event handler or a `javascript:` link |
 | 18 phone menu and dock (#270) | The burger opens a modal drawer that keeps Tab inside it, Escape closes it and focus returns to the button that opened it; the page behind does not scroll; the bottom dock is written through `headerDesign` and put back, reads the website's own menu, labels fit side by side at 390px, and its Menu entry drives the same panel |
+| 19 endpoint security (#268) | Nothing signs in: every management route of this package answers 401, the theme asset store refuses five traversal attempts, the stylesheet is immutable and `nosniff`, a form post with no anti-forgery token is refused, and the Instagram OAuth callback refuses a state it did not issue |
+| 20 keyboard and ARIA (#268) | Tabs (roving tabindex, arrows, Home/End, one visible panel), the accordion from the keyboard, the carousel's named controls moving the track, and the lightbox opening on Enter, trapping focus, moving on the arrows and returning focus on Escape. A pattern no showcase page demonstrates fails the run |
 
 ## The acceptance report
 

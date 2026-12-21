@@ -304,6 +304,9 @@ public sealed class StarterSitesController : ManagementApiControllerBase
 
     [HttpGet("submissions/export")]
     [MapToApiVersion("1.0")]
+    // #268: one call hands over every enquiry anyone ever sent — names, e-mail addresses and messages.
+    // Reading the list is an editor's job; taking a copy of all of it is an administrator's.
+    [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
     [Produces("text/csv")]
     public async Task<IActionResult> Export(CancellationToken cancellationToken)
     {
@@ -320,6 +323,8 @@ public sealed class StarterSitesController : ManagementApiControllerBase
 
     [HttpDelete("submissions/{key:guid}")]
     [MapToApiVersion("1.0")]
+    // #268: deleting an enquiry cannot be undone and the record is personal data.
+    [Authorize(Policy = AuthorizationPolicies.RequireAdminAccess)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteSubmission(Guid key, CancellationToken cancellationToken) =>
