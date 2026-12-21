@@ -407,6 +407,18 @@ about the bump changes it.
    at the bump rather than at publication. Every measurement below was re-run against the new artifact; the
    historical records (the `0.100.0` → `0.103.0` upgrade run, the 2026-12-21 gate run) keep the version they were
    taken at and were deliberately not rewritten.
+
+   The re-run the bump triggers was then proved on a host that already carried the `0.103.0` schema, because that
+   is the upgrade every existing site takes. Stored stamp
+   `…|site-builder-v59|0.103.0|layouts-7b74c10f` → `…|site-builder-v59|0.104.0|layouts-7b74c10f`:
+   **success=True, created=23, skipped=412**, no notes, no errors, 148 document types and 999 properties after —
+   additive, nothing removed. The provisioning gate closed before it and reopened after ("requests get 503
+   (Retry-After) until it is done"), so no request raced it.
+
+   One thing that run exposed, worth knowing before the next host check: the validation host ships
+   `"AutoInstallComponentSchema": false` in `src/Platform/UMBFY.Umbraco.Web/appsettings.json`, so a plain start on
+   the bumped version does **nothing** and looks like a defect. The package's own default is `true`; the first
+   attempt here sat for twelve minutes with an unchanged stamp until the setting was overridden.
 2. **`LicenseType: Free` against licence-gated features.** The listing says Free and the package ships
    `PackageLicenseExpression: MIT`, while ADR-0009/0010 gate paid features behind RS256 keys. Cheaper to settle
    before the first publish than after.
