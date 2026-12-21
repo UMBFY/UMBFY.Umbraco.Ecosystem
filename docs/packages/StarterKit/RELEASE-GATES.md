@@ -8,14 +8,14 @@ and disagreed with. A gate with no measurement says so; nothing is marked passed
 ## 0. Gate register
 
 Every gate that has to pass before `UMBFY.Umbraco.StarterKit` is published, with the result last recorded on
-`feature/starterkit-v1-final-qa` (`ff1c900a`, package `0.103.0`). A gate is VERIFIED only when the command next to
+`feature/starterkit-v1-final-qa` (`2f7327cb`, package `0.103.0`). A gate is VERIFIED only when the command next to
 it was executed and its evidence exists. All results are **local runs** in the development container unless the row
 says GitHub CI. Sections 1–5 hold the measurements.
 
 | # | Gate | Command | Status |
 | --- | --- | --- | --- |
-| 1 | Package tests, Umbraco 18 | `dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests` | VERIFIED — 2162 passed (2026-12-21) |
-| 2 | Package tests, Umbraco 17 | `… -p:UmbracoChannel=17` | VERIFIED — 2162 passed (2026-12-21) |
+| 1 | Package tests, Umbraco 18 | `dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests` | VERIFIED — 2176 passed (2026-12-21) |
+| 2 | Package tests, Umbraco 17 | `… -p:UmbracoChannel=17` | VERIFIED — 2176 passed (2026-12-21) |
 | 3 | Architecture boundaries (ADR-0002) | `dotnet test tests/UMBFY.Umbraco.Architecture.Tests` | VERIFIED — 62 passed |
 | 4 | Client bundle builds | `npm run build` in `…/StarterKit/Client` | VERIFIED |
 | 5 | Repo verify sweep | `scripts/verify.sh` | PARTIAL — every Starter Kit, architecture, hygiene and client check passed; 16 `SqlServerPersistenceTests` fail for want of a SQL Server instance in this container (section 8) |
@@ -26,6 +26,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 9 | Artifact integrity (13 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 13/13 |
 | 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.100.0.nupkg` | VERIFIED — 9/9 each channel |
 | 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID |
+| 11a | Listing and README a customer sees (#269) | `dotnet test … --filter ReleasePrepTests` | VERIFIED — 5/5 (section 11) |
 | 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.103.0.nupkg` | **BLOCKED — owner action** (section 4) |
 | 13 | Browser QA suites (15 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` | VERIFIED — 160 passed, 0 failed |
 | 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux; Windows baselines PENDING |
@@ -365,3 +366,36 @@ as long as the line survives. Instead the one-line pin is documented where a cus
 ([QUICKSTART](QUICKSTART.md#the-nu1903-warning-you-will-see-and-the-one-line-that-clears-it)), and the gate above
 keeps the claim honest: if the Starter Kit ever does add an advisory of its own, or the documented pin stops
 clearing this one, the gate fails.
+
+## 11. The listing and the README a customer reads first (#269)
+
+Everything below is what someone sees *before* they install, where a mistake is public and cannot be corrected
+without a new submission. None of it is checkable by reading the package's code, so it is pinned by
+`ReleasePrepTests` (5/5) and re-measured from the packed artifact.
+
+| Checked | Was | Now |
+| --- | --- | --- |
+| Relative links in the packed README | 9, of which 6 resolved to nothing even in the repository (wrong depth) | 0 — all absolute GitHub URLs, and every docs target they name exists |
+| Marketplace author avatar | `avatars.githubusercontent.com/u/UMBFY` → **HTTP 400** | `avatars.githubusercontent.com/UMBFY` → HTTP 200 |
+| Marketplace issue tracker | `UMBFY/UMBFY-Packages` — not the repository the V1 issues are in | `UMBFY/UMBFY.Umbraco.Ecosystem/issues` |
+| Marketplace description | No channels named, no scope | Names Umbraco 17 and 18; counts pinned to source by test |
+| `PackageReleaseNotes` | The literal string `See CHANGELOG.md` | The changelog's URL |
+| `umbraco-marketplace.json` in the nupkg | Absent | Still absent, **by design** — the Marketplace reads it from `PackageProjectUrl`, which points at the folder holding it. Now recorded in the csproj so it is not "fixed" |
+
+Counts in the listing are recalculated from source, not carried over: **36** components, **185** variants
+(`ComponentRegistry` + `SupportedVariants`), **37** property editors (`PropertyEditorCatalog.All`).
+
+Re-measured on `2f7327cb` after the fixes: pack `4e13f5cd…:clean`, `Validate-Package.ps1` **VALID**, artifact
+integrity **13/13**, and the nuspec carries the MIT expression, the icon, the README and the release-notes URL.
+
+### Still open on #269, for the owner
+
+1. **The package version.** `<Version>` is `0.103.0`, but roughly forty comments and docs across `#435`, `#436`,
+   `#438` and the Instagram work already describe themselves as `0.104`. One of the two is wrong. Bumping is not
+   done here because it renames the artifact, changes the schema stamp (so every existing install re-runs its
+   additive schema steps) and invalidates the recorded evidence above, all of which belong to a release decision.
+2. **`LicenseType: Free` against licence-gated features.** The listing says Free and the package ships
+   `PackageLicenseExpression: MIT`, while ADR-0009/0010 gate paid features behind RS256 keys. Cheaper to settle
+   before the first publish than after.
+3. **Release notes for the published version.** The changelog's `Unreleased` section holds everything since
+   `0.103.0`; cutting it under a version heading is the owner's release step.
