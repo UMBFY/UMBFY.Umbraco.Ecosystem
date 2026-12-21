@@ -41,7 +41,14 @@ pack over the thing it was asked to check.
 3. **Packing again restores identity**, and the new sidecar matches the new bytes.
 4. **The local feed beats the NuGet cache.** NuGet prefers a package it has already extracted under the same
    id and version, so the run drops exactly the ids and versions its feed carries, and nothing else.
-5. **A restart names its artifact.** A host that reuses the scratch it already built reads the provenance that
+5. **The package writes nothing into the project it is installed in.** A NuGet package can only put a file
+   in a consumer's project through `content/`, `contentFiles/` or an MSBuild target under `build/`. The
+   artifact is opened and refused if it carries any of them, or a loose `.cshtml`. This is what backs "never
+   overwrite customer-owned Razor files" (#266): a customer's override cannot be tested on a disposable host,
+   whose project is rebuilt on every start, but a package that ships nothing able to reach their project
+   cannot touch it. Every Razor class library carries the SDK's static-web-asset props, which declare items
+   and properties; what would run is a `<Target>`, so that is the thing refused.
+6. **A restart names its artifact.** A host that reuses the scratch it already built reads the provenance that
    travelled into its feed, so a restart's evidence names the same build and the validator fails if it does
    not. `-AllowUnidentifiedPackage` is the deliberate exception, for validating a published nupkg that has no
    sidecar.
@@ -52,7 +59,7 @@ pack over the thing it was asked to check.
 pwsh -NoProfile -File scripts/Validate-StarterKitArtifactIntegrity.ps1
 ```
 
-Thirteen checks, seconds each except the repack (`-SkipRepack` leaves that one out). The report lands in
+Sixteen checks, seconds each except the repack (`-SkipRepack` leaves that one out). The report lands in
 `artifacts/starter-kit/integrity/<run>.json` with the commit, source id and the artifact's hash, and the
 script exits non-zero if any check fails.
 
@@ -69,11 +76,14 @@ script exits non-zero if any check fails.
 | `fail-closed-when-the-file-changed` | 2 |
 | `fail-closed-without-provenance` | 2 |
 | `repack-restores-identity` | 3 |
+| `the-package-ships-no-content-files` | 5 |
+| `no-build-file-runs-in-the-consumer-build` | 5 |
+| `views-ship-inside-the-library` | 5 |
 | `cache-isolation-drops-the-feed-packages` | 4 |
 | `cache-isolation-keeps-everything-else` | 4 |
 | `the-artifact-could-be-packed-and-inspected` | recorded only when packing or inspection threw, so the report is still written |
 
-Rule 5 and the `-NupkgPath` path are proven by the clean-host run, which boots a host on the artifact and
+Rule 6 and the `-NupkgPath` path are proven by the clean-host run, which boots a host on the artifact and
 then restarts it:
 
 ```bash

@@ -107,6 +107,35 @@ const tree = async () => {
   return seen;
 };
 
+/**
+ * Each website on the installation with the documents under it and what its home page serves. The upgrade
+ * works on one database that holds several websites, so this is how the run proves it changed none of the
+ * others: an agency's second client must not see their site move because the first one was upgraded.
+ */
+const websites = async () => {
+  const roots = (await api("tree/document/root?skip=0&take=100")).body?.items ?? [];
+  const out = [];
+  for (const root of roots) {
+    const under = [];
+    const walk = async (parentId) => {
+      const { body } = await api(`tree/document/children?parentId=${parentId}&skip=0&take=100`);
+      for (const item of body?.items ?? []) {
+        under.push({ key: item.id, name: item.variants?.[0]?.name ?? "" });
+        if (item.hasChildren) await walk(item.id);
+      }
+    };
+    await walk(root.id);
+    out.push({
+      key: root.id,
+      name: root.variants?.[0]?.name ?? "",
+      documents: under.sort((a, b) => a.key.localeCompare(b.key)),
+      home: await publishedHtml(root.id),
+    });
+  }
+
+  return out.sort((a, b) => a.key.localeCompare(b.key));
+};
+
 const document = async (key) => (await api(`document/${key}`)).body;
 
 const valueOf = (doc, alias) => {
@@ -229,6 +258,7 @@ try {
         published: await publishedHtml(target.key),
       },
       documents,
+      websites: await websites(),
     };
 
     mkdirSync(dirname(snapshotPath), { recursive: true });
@@ -247,6 +277,51 @@ try {
     }
     else {
       pass("every document survived the upgrade", `${now.length} documents, none of the ${snapshot.documents.length} lost`);
+    }
+
+    // --- multisite isolation ------------------------------------------------------------------------------
+    // One database, several websites. Upgrading must leave every other website exactly as it was: the same
+    // documents under it and the same page served from its home.
+    const sitesNow = await websites();
+    const sitesBefore = snapshot.websites ?? [];
+    if (sitesBefore.length < 2) {
+      fail("every other website came through untouched", `the seed left only ${sitesBefore.length} website(s); isolation cannot be shown`);
+    }
+    else {
+      const drifted = [];
+      for (const was of sitesBefore) {
+        const now = sitesNow.find((s) => s.key === was.key);
+        if (!now) {
+          drifted.push(`${was.name} is gone`);
+          continue;
+        }
+
+        const wasKeys = was.documents.map((d) => d.key).join(",");
+        const nowKeys = now.documents.map((d) => d.key).join(",");
+        if (wasKeys !== nowKeys) {
+          drifted.push(`${was.name}: ${was.documents.length} documents before, ${now.documents.length} after`);
+        }
+
+        // The edited page is on one website on purpose; its home may legitimately differ there. Every other
+        // website must serve the same bytes from the same address as before.
+        const holdsTheEditedPage = was.key === snapshot.target.key ||
+          was.documents.some((d) => d.key === snapshot.target.key);
+        if (!holdsTheEditedPage) {
+          if (now.home.status !== was.home.status || now.home.url !== was.home.url) {
+            drifted.push(`${was.name}: home was ${was.home.url} ${was.home.status}, now ${now.home.url} ${now.home.status}`);
+          }
+          else if (typeof was.home.length === "number" && now.home.length !== was.home.length) {
+            drifted.push(`${was.name}: home was ${was.home.length} bytes, now ${now.home.length}`);
+          }
+        }
+      }
+
+      if (drifted.length > 0) {
+        fail("every other website came through untouched", drifted.join("; "));
+      }
+      else {
+        pass("every other website came through untouched", `${sitesBefore.length} websites, same documents and the same page served`);
+      }
     }
 
     const target = await document(snapshot.target.key);

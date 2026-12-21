@@ -23,7 +23,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 6a | Advisory attribution, both channels | `scripts/Validate-StarterKitAdvisories.ps1` | VERIFIED — 4/4; the Starter Kit adds no advisory, and the documented pin leaves 0 (section 10) |
 | 7 | Accessibility, SEO, performance, showcase indexing | section 2 | VERIFIED — 2026-12-21: 7 pages, 0 failures |
 | 8 | Clean-host install, both channels | `scripts/Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both` | VERIFIED — 4/4 scenarios |
-| 9 | Artifact integrity (13 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 13/13 |
+| 9 | Artifact integrity (16 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 16/16 |
 | 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.100.0.nupkg` | VERIFIED — 9/9 each channel |
 | 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID |
 | 11a | Listing and README a customer sees (#269) | `dotnet test … --filter ReleasePrepTests` | VERIFIED — 5/5 (section 11) |
@@ -199,6 +199,16 @@ component tests and by #437/#438.
 | Artifact integrity | 13/13, source id `55b0edbc…:clean`, nupkg SHA-256 `8DF501F3…`; both refusal paths exercised (no provenance, tampered bytes) | `artifacts/starter-kit/integrity/<runId>.json` |
 | Real-content upgrade, Umbraco 18 | 9/9; `0.100.0` (`site-builder-v55`) → `0.103.0` (`v59`); 143 document types and 1326 properties before and after, none removed; 17 documents, none lost; unpublished edit survived; front end served the published version; rollback restored the page | `artifacts/starter-kit/upgrade/<runId>/` |
 | Real-content upgrade, Umbraco 17 | 9/9, same assertions | `artifacts/starter-kit/upgrade/<runId>/` |
+
+Re-run later the same day against the current branch (`28cae3fb`, package source tree `b367deae…:clean`), as
+#266 asks and the PR review required:
+
+| Gate | Result, measured 2026-12-21 on `28cae3fb` | Evidence |
+| --- | --- | --- |
+| Artifact integrity | **16/16**, three checks added: the artifact ships no `content/` or `contentFiles/` entry, no build file with a `<Target>` that would run in a consumer's build, and no loose `.cshtml` — so nothing in the package can reach a file of the customer's own | `artifacts/starter-kit/integrity/20261221-122128.json` |
+| Real-content upgrade, Umbraco 18 | **9/9**; `0.103.0` (`site-builder-v51`) → `0.104.0` (`v59`); 141 → 143 document types, 11 properties added and none removed; every document, the unpublished edit, the published page, the version history and rollback intact | `artifacts/starter-kit/upgrade/upgrade-20261221-121421/` |
+| Real-content upgrade, Umbraco 17 | **9/9**, same assertions | `artifacts/starter-kit/upgrade/upgrade-20261221-121809/` |
+| Multisite isolation (new) | Every website is snapshotted before the upgrade and compared after: one that does not hold the edited page keeps its documents and serves the same bytes from the same address. 2 websites on each channel | `.../content/content-verify.json` |
 
 The stale artifact found in the tree before this run was built from source `637b6679…` on 20 December, which is
 exactly the identity gap the PR review flagged; gate 9 now fails closed when an artifact cannot name its build.

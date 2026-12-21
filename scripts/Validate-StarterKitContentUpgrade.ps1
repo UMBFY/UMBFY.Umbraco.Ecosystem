@@ -174,6 +174,12 @@ try {
     }
     ($seeded | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath (Join-Path $evidence 'inventory-before.json') -Encoding UTF8
 
+    # A customer's own Razor override cannot be checked here: Run-StarterKitCleanHost.ps1 deletes and rebuilds
+    # the host project on every start, so a file added to it would be removed by this harness rather than by the
+    # upgrade. What a package could do to a consumer's project is a property of the package, so it is checked
+    # where it can be proven: Validate-StarterKitArtifactIntegrity.ps1 asserts the nupkg ships no content files
+    # and no build target that writes into the project it is installed in.
+
     Stop-Host $fromMeta
     $fromMeta = $null
     Start-Sleep -Seconds 5
@@ -208,6 +214,7 @@ try {
     Add-Step 'the-upgrade-recorded-what-it-did' ([string]$after.starterKitLastUpgrade -match '"Success":true') ([string]$after.starterKitLastUpgrade)
 
     Add-Step 'the-websites-are-still-there' ([int]$after.rootContentCount -ge [int]$seeded.rootContentCount) "$($after.rootContentCount) websites, $($seeded.rootContentCount) before"
+
 
     # --- 3. the content itself, and rollback ---------------------------------------------------------------
     Invoke-ContentScript -BaseUrl $urls -ScriptArgs @('--snapshot', $snapshot, '--verify', '--out', (Join-Path $evidence 'content'))

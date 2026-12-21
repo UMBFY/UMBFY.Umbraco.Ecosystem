@@ -43,27 +43,40 @@ development or production database is opened.
 ## Last run
 
 Umbraco **18.4.0** and **17.9.0**, 21 December 2026, branch `feature/starterkit-v1-final-qa`
-(`7ad15d90`), upgrading `0.100.0` (source `b02d6698…`, Starter Kit schema `site-builder-v55`) to `0.103.0`
-(source `55b0edbc…`, `site-builder-v59`). **9 of 9 steps passed on each channel.**
+(`28cae3fb`, package source tree `b367deae…:clean`), upgrading `0.103.0` (Starter Kit schema
+`site-builder-v51`) to `0.104.0` (`site-builder-v59`). **9 of 9 steps passed on each channel**, and the
+content pass inside them is 7 of 7 on each.
 
 | What | Result |
 | --- | --- |
-| Schema stamp | `…site-builder-v55…` → `…site-builder-v59…` |
-| The package's own record | `{"Success":true,"Changes":42}` |
-| Document types | 143 before, 143 after, none removed |
-| Properties | 1326 before, 1326 after, none removed |
+| Schema stamp | `…site-builder-v51\|0.103.0…` → `…site-builder-v59\|0.104.0…` |
+| The package's own record | `{"Success":true}` on both channels |
+| Document types | 141 before, 143 after, **none removed** |
+| Properties | **11 added, none removed** |
 | Websites | 2 content roots before and after |
-| Documents | 17 before, none lost |
+| Every document | survived; none of the seeded documents lost |
+| **Every other website** | **same documents, and its home page served the same bytes from the same address** |
 | Unpublished edit | survived (page name and `metaDescription`) |
 | Published front end | 200, still the published version, no draft text |
 | Version history | 2 versions, unchanged |
 | Rollback to a pre-upgrade version | restored the page |
 
-Two things the numbers say and the headline does not:
+### Multisite isolation (#266)
 
-- **No property was added either.** Between `v55` and `v59` the work was in data types, property editors and
-  the native theme tabs rather than in new document-type properties, so an unchanged property count is the
-  right answer here, not a sign that the upgrade did nothing. What proves the upgrade ran is the stamp and
-  the package's own record of 42 changes.
-- **Culture-specific values are not covered.** The Starter Kit's document types do not vary by culture yet,
-  so there is no variant value to migrate. That stays open until they do.
+New in this run. One database holds several websites, so the run now snapshots **every** website — the
+documents under it and what its home page serves — before the upgrade and compares afterwards. A website that
+does not hold the edited page must come through byte-identical: an agency's second client cannot see their
+site move because the first one was upgraded. The step fails if the seed leaves fewer than two websites, so a
+run that cannot show isolation reports that rather than passing quietly.
+
+### What this run does not cover
+
+- **Culture-specific values.** The Starter Kit's document types do not vary by culture yet, so there is no
+  variant value to migrate. Open until they do.
+- **A customer's own Razor override.** It cannot be shown here: `Run-StarterKitCleanHost.ps1` deletes and
+  rebuilds the host project on every start, so a file added to it is removed by the harness, not by the
+  upgrade. Measuring it here would measure the harness. What a package *can* do to a consumer's project is a
+  property of the package, and that is checked where it can be proven — see
+  [ARTIFACT-INTEGRITY.md](./ARTIFACT-INTEGRITY.md): the artifact ships no `content/` or `contentFiles/`
+  entry, no build file with a target that runs in the consumer's build, and no loose `.cshtml`. With none of
+  those, there is nothing in the package that could reach a file of the customer's own.

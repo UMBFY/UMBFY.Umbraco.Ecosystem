@@ -172,6 +172,60 @@ try {
     }
 
     # ---------------------------------------------------------------------------------------------------------
+    # 4b. The package writes nothing into the project it is installed in (#266).
+    #
+    # "Never overwrite customer-owned Razor files" cannot be shown on a disposable host, whose project is
+    # rebuilt on every start; it is a property of the package. A NuGet package can only put a file in a
+    # consumer's project through content/, contentFiles/ or an MSBuild target under build/ or buildTransitive/,
+    # so the artifact is opened and those are the things looked for. The views and client assets ship as
+    # razor-class-library content under staticwebassets and the RCL's own views assembly, which the host reads
+    # and a file of the customer's own overrides.
+    # ---------------------------------------------------------------------------------------------------------
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($nupkg)
+    try {
+        $entries = @($zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
+    }
+    finally {
+        $zip.Dispose()
+    }
+
+    $projectWriters = @($entries | Where-Object { $_ -match '^(content|contentFiles)/' })
+    Add-Check 'the-package-ships-no-content-files' ($projectWriters.Count -eq 0) $(
+        if ($projectWriters.Count -eq 0) { "no content/ or contentFiles/ entry in $($entries.Count) files" }
+        else { "would be copied into the consumer's project: $($projectWriters -join ', ')" })
+
+    # The other way a package can write into a consumer's project is an MSBuild file under build/. Every Razor
+    # class library carries the SDK's static-web-asset props, which declare items and properties; what would
+    # actually run a task is a <Target>, so that is the thing to refuse. A .targets file, or a target inside a
+    # props file, has to be read by a person before this check is relaxed.
+    $buildFiles = @($entries | Where-Object { $_ -match '^(build|buildTransitive|buildMultiTargeting)/.+\.(targets|props)$' })
+    $executing = [System.Collections.Generic.List[string]]::new()
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($nupkg)
+    try {
+        foreach ($name in $buildFiles) {
+            if ($name -match '\.targets$') { $executing.Add($name); continue }
+            $entry = $zip.GetEntry($name)
+            if (-not $entry) { continue }
+            $reader = New-Object System.IO.StreamReader($entry.Open())
+            try { $xml = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            if ($xml -match '<Target[\s>]') { $executing.Add($name) }
+        }
+    }
+    finally {
+        $zip.Dispose()
+    }
+
+    Add-Check 'no-build-file-runs-in-the-consumer-build' ($executing.Count -eq 0) $(
+        if ($executing.Count -eq 0) { "$($buildFiles.Count) build file(s), all of them the SDK's static-web-asset declarations, no target to run" }
+        else { "would run in the consumer's build: $($executing -join ', ')" })
+
+    $cshtml = @($entries | Where-Object { $_ -match '\.cshtml$' })
+    Add-Check 'views-ship-inside-the-library' ($cshtml.Count -eq 0) $(
+        if ($cshtml.Count -eq 0) { 'the Razor views are compiled into the library, so nothing lands next to the customer''s own' }
+        else { "loose view files in the package: $(($cshtml | Select-Object -First 5) -join ', ')" })
+
+    # ---------------------------------------------------------------------------------------------------------
     # 5. The local feed wins over the NuGet global package cache, and only the feed's packages are dropped.
     # ---------------------------------------------------------------------------------------------------------
     $feed = Join-Path ([System.IO.Path]::GetTempPath()) ("umbfy-sk001-integrity-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))

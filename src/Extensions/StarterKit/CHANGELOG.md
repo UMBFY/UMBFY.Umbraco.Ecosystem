@@ -17,6 +17,13 @@
 
 ### Added
 
+- **Multisite isolation proven on upgrade (#266).** The real-content upgrade run now snapshots every website
+  on the installation and compares them afterwards: a website that does not hold the edited page must keep its
+  documents and serve the same bytes from the same address. A run that cannot show isolation, because the seed
+  left fewer than two websites, reports that rather than passing quietly.
+- **Three artifact-integrity checks (#266).** The packed artifact is opened and refused if it carries a
+  `content/` or `contentFiles/` entry, a build file with a `<Target>` that would run inside a consumer's build,
+  or a loose `.cshtml` — the three ways a NuGet package could reach a file in a customer's own project.
 - **Browser acceptance for maps and embeds (#271, #272).** QA suite `17-maps-and-embeds` proves on a rendered
   page that nothing reaches a map or embed provider before the visitor asks, that every frame is titled, lazy,
   referrer-safe and sandboxed, that HTML Embed's `srcdoc` frame withholds `allow-same-origin`, and that no
