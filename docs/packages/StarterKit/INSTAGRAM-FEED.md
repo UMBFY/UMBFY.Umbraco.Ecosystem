@@ -193,8 +193,9 @@ front-end servers.
 
 ### Upgrading from a file-backed install
 
-A site that stored its connections on disk is imported into the database once, in the background, the first time
-the Starter Kit starts after the upgrade — on the scheduling server only. The import is idempotent, it skips an
+A site that stored its connections on disk is imported into the database once, in the background, shortly after the
+Starter Kit starts — on the scheduling server only. It is attempted immediately and again on each sync cycle,
+because the server role is often still unknown at the moment the background service starts. The import is idempotent, it skips an
 install that already has connections in the database, and **it never deletes the files**, so setting `Storage` back
 to `FileSystem` returns the site to exactly its previous state. Tokens are copied as their encrypted payloads:
 nothing is decrypted during the import, so a payload this host cannot decrypt stays unreadable and is a key-ring

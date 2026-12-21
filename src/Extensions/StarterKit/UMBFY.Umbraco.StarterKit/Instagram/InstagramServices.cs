@@ -683,6 +683,7 @@ public sealed class InstagramFeedSyncHostedService : BackgroundService
     private readonly IServerRoleAccessor _roles;
     private readonly IOptionsMonitor<StarterKitOptions> _options;
     private readonly ILogger<InstagramFeedSyncHostedService> _logger;
+    private bool _imported;
 
     public InstagramFeedSyncHostedService(
         IServiceProvider services,
@@ -698,6 +699,8 @@ public sealed class InstagramFeedSyncHostedService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Attempted before the wait so an upgraded site has its connections back as early as possible, and again on
+        // every cycle because the server role is often still Unknown this early in startup.
         await ImportDiskStateOnceAsync(stoppingToken).ConfigureAwait(false);
         await Task.Delay(TimeSpan.FromSeconds(45), stoppingToken).ConfigureAwait(false);
         while (!stoppingToken.IsCancellationRequested)
@@ -706,6 +709,7 @@ public sealed class InstagramFeedSyncHostedService : BackgroundService
             {
                 if (_roles.CurrentServerRole is ServerRole.SchedulingPublisher or ServerRole.Single)
                 {
+                    await ImportDiskStateOnceAsync(stoppingToken).ConfigureAwait(false);
                     await SyncAllAsync(stoppingToken).ConfigureAwait(false);
                 }
             }
@@ -721,11 +725,12 @@ public sealed class InstagramFeedSyncHostedService : BackgroundService
 
     /// <summary>
     /// Copies state left on disk by a file-backed install into the site database, before the first sync or render
-    /// needs it. The importer itself is idempotent and does nothing when the mode is FileSystem.
+    /// needs it. The importer itself is idempotent and does nothing when the mode is FileSystem; this flag only
+    /// saves the key/value read once a run has got as far as the importer.
     /// </summary>
     private async Task ImportDiskStateOnceAsync(CancellationToken cancellationToken)
     {
-        if (_roles.CurrentServerRole is not (ServerRole.SchedulingPublisher or ServerRole.Single))
+        if (_imported || _roles.CurrentServerRole is not (ServerRole.SchedulingPublisher or ServerRole.Single))
         {
             return;
         }
@@ -735,6 +740,7 @@ public sealed class InstagramFeedSyncHostedService : BackgroundService
             using IServiceScope scope = _services.CreateScope();
             IInstagramStateImporter importer = scope.ServiceProvider.GetRequiredService<IInstagramStateImporter>();
             await importer.ImportAsync(cancellationToken).ConfigureAwait(false);
+            _imported = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
