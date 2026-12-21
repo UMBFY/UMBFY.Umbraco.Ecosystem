@@ -47,6 +47,11 @@ A 404 means never published. Compare each against the `<Version>` in its `.cspro
 | — | Environment Manager | — | Release candidate. Do not GA yet |
 | — | Starter Kit | — | V1 checklist still open |
 
+> **Open before the first publication:** the licence each package ships under. An MIT grant on a published
+> version cannot be withdrawn for that version, and three packages gate paid features from inside MIT-licensed
+> code. See [LICENCE-DECISION.md](./LICENCE-DECISION.md). This applies to Shared and Hub as well, which are first
+> in the publish order.
+
 ### Checked on 2026-12-21 (`feature/starterkit-v1-final-qa`)
 
 | Package | Version in `.csproj` | Packs | `Validate-Package.ps1` | `Validate-ReleaseDependencies.ps1` |

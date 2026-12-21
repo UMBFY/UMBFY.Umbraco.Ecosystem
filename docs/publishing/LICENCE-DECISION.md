@@ -1,0 +1,88 @@
+# The licence decision, before the first publication
+
+**Status:** open. Owner's decision. Nothing in this document is applied to the code.
+
+This is a release gate because it is cheap now and expensive later: **nothing is on nuget.org yet**, so no grant has
+been made to anyone. An MIT grant on a published version is irrevocable for that version — a later relicence binds
+only the versions that follow it, and anyone may keep using, forking and redistributing the MIT one forever.
+
+## What the code actually does today
+
+Every UMBFY package declares `MIT`, from `Directory.Build.props`, and the repository root carries the MIT text.
+At the same time, ADR-0009/0010 gate paid features behind RS256-signed licences, and **the gating code sits inside
+the MIT-licensed assemblies**:
+
+| Package | Licensing code | What it gates |
+| --- | --- | --- |
+| **StarterKit** | 9 files | 36 feature keys: 26 blocks, 5 looks, 5 starter kits. 6 basics (layout, Text, Hero, forms, Site Map, Neutral look) are never gated |
+| **ContentGuard** | 6 files | Capabilities behind `ContentGuardLicenseGate` / `ContentGuardEntitlementPolicy` |
+| **EnvironmentManager** | 5 files | Capabilities behind `EnvironmentManagerEntitlementPolicy`, with its own trusted-key rules |
+| Hub | 1 file | Nothing of its own — it syncs and caches the licence for the others |
+| Shared | verification only | Nothing — `RsaSignedLicenseValidator`, host rules, payload types |
+| Collaboration, MediaOrder, PropertyRules | none | Nothing |
+
+So for three packages, MIT grants every recipient the right to delete `UmbfyLicenceEnforcement.cs` (or
+`ContentGuardLicenseGate.cs`, or the entitlement policy), rebuild, and redistribute the result — commercially, under
+their own name, with no obligation beyond keeping the copyright notice. That is not a loophole in MIT; it is what MIT
+is for. The signing key in Key Vault protects against *forged licences*, not against *a build with no check in it*.
+
+The Marketplace listings also say `"LicenseType": "Free"`, which is accurate for what an installer gets today and
+inconsistent with selling plans.
+
+## The options
+
+### A. Stay MIT everywhere; stop selling features
+
+Sell delivery, hosting, support and the SaaS platform instead; keep the entitlement code as a soft upsell or remove
+it. **Cost:** the plan tiers in `UmbfyFeatureCatalog` and the portal's capability catalogue stop being a revenue
+mechanism. **Benefit:** maximum adoption, no licence friction, nothing to enforce, and the agency business is
+unaffected. Honest and simple if the money is in delivery rather than in the packages.
+
+### B. Split free and paid into separate packages
+
+`UMBFY.Umbraco.StarterKit` stays MIT with the basics; the gated blocks, looks and kits move to a commercial package.
+Same for the two others. **Cost:** a real package split — new projects, new schema ownership boundaries, a second
+artifact per product to build, validate, document and publish; the component registry and schema installer would
+have to accept contributions from a package that may be absent. ADR-0002 and ADR-0019 already permit it, but this is
+weeks, not days, and it lands after V1. **Benefit:** the Umbraco-ecosystem norm, and the free tier is genuinely free.
+
+### C. Relicence the three gated packages; keep the plumbing MIT  ← recommended
+
+`Shared`, `Hub`, `Collaboration`, `MediaOrder` and `PropertyRules` keep `MIT`: they gate nothing, every package
+depends on Shared and Hub, and MIT there is what makes them safe for anyone to take a dependency on.
+`StarterKit`, `ContentGuard` and `EnvironmentManager` ship under a commercial EULA instead — `PackageLicenseFile`
+pointing at a `LICENSE-COMMERCIAL.txt` in each package, with the free tier expressed as *terms* ("you may use the
+Basics on any number of sites at no charge") rather than as a licence that permits removing the check.
+
+**Cost:** one property per csproj, one licence text, the Marketplace `LicenseType` changed from `Free` to
+`Freemium`/`Commercial` on those three, a note in each README, and the root `LICENSE` scoped to what remains MIT.
+A day's work, no code change, no schema change, no package split. It also needs a real EULA — the one thing here
+that wants a lawyer rather than an architect.
+
+**Benefit:** the entitlement system means what it says. It costs nothing today and cannot be done cheaply after the
+first publication.
+
+### D. Dual licence (MIT for development, commercial for production)
+
+Appealing and best avoided: "MIT except…" is not MIT, the SPDX expression no longer describes it, NuGet and the
+Marketplace have no way to say it, and every consumer has to read the fine print to know what they hold.
+
+## What is blocked on this
+
+- Gate 11 of `docs/packages/StarterKit/RELEASE-GATES.md` — the listing says Free.
+- The first publication to nuget.org (`FIRST-PUBLICATION.md`), for **Shared and Hub too**: if the split in option C
+  is taken, their MIT grant is deliberate and permanent, which is the right answer but should be chosen, not
+  inherited from a template.
+
+## If option C is chosen, the change is
+
+1. Move `<PackageLicenseExpression>MIT</PackageLicenseExpression>` out of `Directory.Build.props` and set it
+   per package, so the choice is explicit in each one rather than defaulted.
+2. Add `LICENSE-COMMERCIAL.txt` to StarterKit, ContentGuard and EnvironmentManager; pack it with
+   `<PackageLicenseFile>` and `<None Include="…" Pack="true" PackagePath="\" />`.
+3. Scope the root `LICENSE` to the MIT packages and say which they are.
+4. `"LicenseType"` in those three `umbraco-marketplace.json` files, and a line in each README.
+5. A test that every packable project declares one or the other deliberately, so a new package cannot inherit a
+   licence by accident.
+
+Steps 1–5 are mechanical and can be done in one change once the EULA text exists.

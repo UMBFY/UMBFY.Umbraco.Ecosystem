@@ -419,8 +419,11 @@ about the bump changes it.
    `"AutoInstallComponentSchema": false` in `src/Platform/UMBFY.Umbraco.Web/appsettings.json`, so a plain start on
    the bumped version does **nothing** and looks like a defect. The package's own default is `true`; the first
    attempt here sat for twelve minutes with an unchanged stamp until the setting was overridden.
-2. **`LicenseType: Free` against licence-gated features.** The listing says Free and the package ships
-   `PackageLicenseExpression: MIT`, while ADR-0009/0010 gate paid features behind RS256 keys. Cheaper to settle
-   before the first publish than after.
+2. **`LicenseType: Free` against licence-gated features.** Analysed in
+   [docs/publishing/LICENCE-DECISION.md](../../publishing/LICENCE-DECISION.md), with the options costed and a
+   recommendation. The short version: three packages — StarterKit (36 feature keys), ContentGuard and
+   EnvironmentManager — carry their gating code inside an MIT-licensed assembly, so MIT grants every recipient the
+   right to delete the check and redistribute. Nothing is on nuget.org yet, so this costs a day now and cannot be
+   undone for any version once published. **Owner's decision; nothing has been applied to the code.**
 3. **Release notes for the published version.** The changelog's `0.104.0` section holds everything since
    `0.104.0`; cutting it under a version heading again at publication is the owner's release step.
