@@ -454,6 +454,125 @@ public sealed class PublishGuardServiceTests
         Assert.False(await sut.CanProceedWithPublishAsync(Source, null, other));
     }
 
+    // A fresh install schedules the index bootstrap in the background after the host reaches RuntimeLevel.Run, so a
+    // publish can arrive while the index has never been built. Refusing it leaves an editor with a cancelled publish
+    // and nothing to do about it, so the guard initialises the index first and then decides on real data.
+    [Fact]
+    public async Task NeverBuiltIndex_IsInitializedBeforeTheGuardDecides()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        var bootstrap = new FakeIndexBootstrap(store, markReady: true);
+        var sut = CreateService(store, CreateOptions(SafeDeletePolicyMode.Block), bootstrap: bootstrap);
+
+        var result = await sut.EvaluateAsync(Source, null, FakeUser.Instance);
+
+        Assert.Equal(1, bootstrap.Runs);
+        Assert.Equal(ContentGuardDecisionKind.Safe, result.Decision);
+        Assert.True(await sut.CanProceedWithPublishAsync(Source, null, FakeUser.Instance));
+    }
+
+    [Fact]
+    public async Task NeverBuiltIndex_WithoutABootstrap_StaysIndeterminate()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        var sut = CreateService(store, CreateOptions(SafeDeletePolicyMode.Block), bootstrap: null);
+
+        var result = await sut.EvaluateAsync(Source, null, FakeUser.Instance);
+
+        Assert.Equal(ContentGuardDecisionKind.Indeterminate, result.Decision);
+        Assert.Equal(ContentGuardReasonCode.IndexUnhealthy, result.Reason);
+        Assert.False(await sut.CanProceedWithPublishAsync(Source, null, FakeUser.Instance));
+    }
+
+    [Fact]
+    public async Task NeverBuiltIndex_WithTheWaitDisabled_DecidesImmediately()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        var bootstrap = new FakeIndexBootstrap(store, markReady: true);
+        var options = CreateOptions(SafeDeletePolicyMode.Block, indexInitializationWaitSeconds: 0);
+        var sut = CreateService(store, options, bootstrap: bootstrap);
+
+        var result = await sut.EvaluateAsync(Source, null, FakeUser.Instance);
+
+        Assert.Equal(0, bootstrap.Runs);
+        Assert.Equal(ContentGuardDecisionKind.Indeterminate, result.Decision);
+    }
+
+    // A recorded index error is a real answer, not an ordering problem: it must not be papered over by a rebuild.
+    [Fact]
+    public async Task IndexWithARecordedError_IsNotRebuiltByTheGuard()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        await store.SetMetaAsync(ContentGuardIndexConstants.MetaLastError, "boom");
+        var bootstrap = new FakeIndexBootstrap(store, markReady: true);
+        var sut = CreateService(store, CreateOptions(SafeDeletePolicyMode.Block), bootstrap: bootstrap);
+
+        var result = await sut.EvaluateAsync(Source, null, FakeUser.Instance);
+
+        Assert.Equal(0, bootstrap.Runs);
+        Assert.Equal(ContentGuardDecisionKind.Indeterminate, result.Decision);
+        Assert.False(await sut.CanProceedWithPublishAsync(Source, null, FakeUser.Instance));
+    }
+
+    [Fact]
+    public async Task BootstrapThatLeavesTheIndexUnhealthy_StillRefusesThePublish()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        var bootstrap = new FakeIndexBootstrap(store, markReady: false);
+        var sut = CreateService(store, CreateOptions(SafeDeletePolicyMode.Block), bootstrap: bootstrap);
+
+        var result = await sut.EvaluateAsync(Source, null, FakeUser.Instance);
+
+        Assert.Equal(1, bootstrap.Runs);
+        Assert.Equal(ContentGuardDecisionKind.Indeterminate, result.Decision);
+        Assert.False(await sut.CanProceedWithPublishAsync(Source, null, FakeUser.Instance));
+    }
+
+    [Fact]
+    public async Task BootstrapThatThrows_RefusesThePublishRatherThanSurfacingTheError()
+    {
+        var store = new InMemoryDependencyIndexStore();
+        var bootstrap = new ThrowingIndexBootstrap();
+        var sut = CreateService(store, CreateOptions(SafeDeletePolicyMode.Block), bootstrap: bootstrap);
+
+        var result = await sut.EvaluateAsync(Source, null, FakeUser.Instance);
+
+        Assert.Equal(ContentGuardDecisionKind.Indeterminate, result.Decision);
+        Assert.False(await sut.CanProceedWithPublishAsync(Source, null, FakeUser.Instance));
+    }
+
+    private sealed class FakeIndexBootstrap : IContentGuardIndexBootstrap
+    {
+        private readonly InMemoryDependencyIndexStore _store;
+        private readonly bool _markReady;
+
+        public FakeIndexBootstrap(InMemoryDependencyIndexStore store, bool markReady)
+        {
+            _store = store;
+            _markReady = markReady;
+        }
+
+        public int Runs { get; private set; }
+
+        public async Task RunAsync(CancellationToken cancellationToken = default)
+        {
+            Runs++;
+            if (_markReady)
+            {
+                await _store.SetMetaAsync(
+                    ContentGuardIndexConstants.MetaLastRebuildUtc,
+                    DateTimeOffset.UtcNow.ToString("O"),
+                    cancellationToken);
+            }
+        }
+    }
+
+    private sealed class ThrowingIndexBootstrap : IContentGuardIndexBootstrap
+    {
+        public Task RunAsync(CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("bootstrap failed");
+    }
+
     private static PublishGuardService CreateService(
         IDependencyIndexStore store,
         SafeDeletePolicyMode policy = SafeDeletePolicyMode.RequireConfirmation,
@@ -481,10 +600,11 @@ public sealed class PublishGuardServiceTests
         IOptionsMonitor<ContentGuardOptions> options,
         ISafeDeleteConfirmationStore confirmation,
         IWhereUsedAuthorizationService? auth = null,
-        Func<IReadOnlyCollection<Guid>, IReadOnlyDictionary<Guid, WhereUsedSourceMetadata>>? metadata = null)
+        Func<IReadOnlyCollection<Guid>, IReadOnlyDictionary<Guid, WhereUsedSourceMetadata>>? metadata = null,
+        IContentGuardIndexBootstrap? bootstrap = null)
     {
         var index = new DependencyIndex(new NoOpEngine(), store, new EmptyEnumerator(), NullLogger.Instance);
-        return CreateService(index, options, confirmation, auth, metadata);
+        return CreateService(index, options, confirmation, auth, metadata, bootstrap);
     }
 
     private static PublishGuardService CreateService(
@@ -492,7 +612,8 @@ public sealed class PublishGuardServiceTests
         IOptionsMonitor<ContentGuardOptions> options,
         ISafeDeleteConfirmationStore confirmation,
         IWhereUsedAuthorizationService? auth = null,
-        Func<IReadOnlyCollection<Guid>, IReadOnlyDictionary<Guid, WhereUsedSourceMetadata>>? metadata = null)
+        Func<IReadOnlyCollection<Guid>, IReadOnlyDictionary<Guid, WhereUsedSourceMetadata>>? metadata = null,
+        IContentGuardIndexBootstrap? bootstrap = null)
     {
         var resolver = new DependencyTargetStateResolver(new FakeResolver(metadata ?? DefaultMetadata));
         return new PublishGuardService(
@@ -505,12 +626,20 @@ public sealed class PublishGuardServiceTests
             confirmation,
             options,
             TestEffectivePolicy.Licensed,
-            ServiceNullLogger.Instance);
+            ServiceNullLogger.Instance,
+            bootstrap);
     }
+
+    private static PublishGuardService CreateService(
+        IDependencyIndexStore store,
+        IOptionsMonitor<ContentGuardOptions> options,
+        IContentGuardIndexBootstrap? bootstrap) =>
+        CreateService(store, options, new MemorySafeDeleteConfirmationStore(options), bootstrap: bootstrap);
 
     private static TestOptionsMonitor CreateOptions(
         SafeDeletePolicyMode policy,
-        bool publishEnabled = true) =>
+        bool publishEnabled = true,
+        int indexInitializationWaitSeconds = 60) =>
         new(new ContentGuardOptions
         {
             Enabled = true,
@@ -527,6 +656,7 @@ public sealed class PublishGuardServiceTests
                 Policy = policy,
                 ConfirmationTtlSeconds = 300,
                 VisibleTake = 25,
+                IndexInitializationWaitSeconds = indexInitializationWaitSeconds,
             },
             MultilingualValidation = new MultilingualValidationOptions
             {

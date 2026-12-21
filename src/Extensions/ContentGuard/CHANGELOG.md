@@ -3,6 +3,17 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A fresh install no longer has its first publish cancelled as `IndexUnhealthy`.** The dependency index is built
+  in the background once Umbraco reaches `RuntimeLevel.Run`, so a publish arriving before that build — which on a new
+  site is exactly when a package or an editor publishes the first page — met an index that had never been built and
+  was refused, with nothing an editor could do about it. Publish Guard now initialises an index that has never been
+  built and waits up to `UMBFY:ContentGuard:PublishGuard:IndexInitializationWaitSeconds` (default 60, `0` restores
+  the immediate decision) before deciding, then judges on real dependency data. This is an ordering fix, not a
+  bypass: an index with a recorded error is never rebuilt by the guard, and a rebuild that does not finish in time
+  still refuses the publish.
+
 ### Security
 
 - **Removing the Hub package no longer unlocks the paid features.** The standalone licence

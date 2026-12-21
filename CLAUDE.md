@@ -109,6 +109,8 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
   `gh api repos/UMBFY/UMBFY.Umbraco.Ecosystem/actions/workflows/<file>/dispatches -f ref=<branch>`, which
   returns the parse error rather than failing silently. Verified 2026-11-26: a corrected workflow ran a
   real job on the `MADNATX` self-hosted runner.
-- Known open issue: on fresh installs, Content Guard's Publish Guard can cancel the starter Home publish
-  (IndexUnhealthy).
+- Fixed 2026-12-21: on fresh installs Content Guard's Publish Guard cancelled the starter Home publish
+  (IndexUnhealthy) because the dependency index had never been built yet. Publish Guard now initialises the index
+  and waits (`PublishGuard:IndexInitializationWaitSeconds`, default 60, 0 to disable) before deciding. An index
+  error or a rebuild that does not finish still refuses the publish. Not yet confirmed on a clean host.
 - Instagram snapshot storage is per server (file system); multi-server hosting needs shared storage.

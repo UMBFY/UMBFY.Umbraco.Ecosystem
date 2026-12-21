@@ -111,7 +111,8 @@ Full install guide: https://docs.umbfy.com/content-guard/installation/
         "Enabled": true,
         "Policy": "RequireConfirmation",
         "ConfirmationTtlSeconds": 300,
-        "VisibleTake": 25
+        "VisibleTake": 25,
+        "IndexInitializationWaitSeconds": 60
       },
       "MultilingualValidation": {
         "Enabled": true,
@@ -122,7 +123,14 @@ Full install guide: https://docs.umbfy.com/content-guard/installation/
 }
 ```
 
-Defaults are safe for production. Invalid policy values, TTL outside 30–3600 seconds, or visible take outside 1–100 fail options validation at startup. Feature switches are independent.
+Defaults are safe for production. Invalid policy values, TTL outside 30–3600 seconds, visible take outside 1–100, or an index-initialization wait outside 0–600 seconds fail options validation at startup. Feature switches are independent.
+
+`IndexInitializationWaitSeconds` covers the first minutes of a fresh install. The dependency index is built in the
+background once Umbraco reaches `RuntimeLevel.Run`, so a publish can arrive before it has ever been built — on a new
+site that is exactly when a package or an editor publishes the first page. Publish Guard initialises the index and
+waits up to this long before deciding, so the verdict rests on real dependency data instead of refusing the publish
+as `IndexUnhealthy`. It never permits a publish the index refuses: a recorded index error, a rebuild that does not
+finish in time, or a policy verdict all still refuse it. Set it to `0` to decide immediately.
 
 ### Policy modes
 
