@@ -7,9 +7,9 @@ Every registered component appears below. **Covered** means the showcase renders
 the component's page; a component that is not covered says why rather than disappearing.
 
 - Components: **36**
-- Variants covered: **153**
+- Variants covered: **158**
 - Components with no page at all: **7**
-- Variants reported as gaps: **5**
+- Variants reported as gaps: **0**
 
 ## heroes
 
@@ -74,12 +74,12 @@ the component's page; a component that is not covered says why rather than disap
 
 | Component | Variant | Result |
 | --- | --- | --- |
-| Columns | `one` | Not covered — the registry advertises this variant but the component's settings store none |
 | Columns | `two-equal` (default) | Covered |
-| Columns | `thirty-seventy` | Not covered — the registry advertises this variant but the component's settings store none |
-| Columns | `seventy-thirty` | Not covered — the registry advertises this variant but the component's settings store none |
-| Columns | `three-equal` | Not covered — the registry advertises this variant but the component's settings store none |
-| Columns | `four-equal` | Not covered — the registry advertises this variant but the component's settings store none |
+| Columns | `thirty-seventy` | Covered |
+| Columns | `seventy-thirty` | Covered |
+| Columns | `twenty-five-seventy-five` | Covered |
+| Columns | `seventy-five-twenty-five` | Covered |
+| Columns | `three-equal` | Covered |
 | Section Container | `default` (default) | Covered |
 
 ## features

@@ -2,7 +2,19 @@
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- **Column layouts now match what a block can store (#265).** The Columns component advertised a one-column and
+  a four-column design that no block could save. It now offers the five widths the Two Columns block really
+  accepts — 50/50, 30/70, 70/30, 25/75 and 75/25 — plus three equal columns, which is the Three Columns block.
+- **Button Group says where it is used.** It is the shared button editor other components use for their own
+  button fields, not a block added to a page, and its catalogue description now says so.
+
+### Added
+
+- **Component acceptance report (#265).** `docs/packages/StarterKit/COMPONENT-ACCEPTANCE.md` gives every
+  registered component and variant an explicit result, generated from the registry so it cannot drift. The
+  Component Showcase demonstrates four more column layouts than before.
 
 ## 0.104.0
 

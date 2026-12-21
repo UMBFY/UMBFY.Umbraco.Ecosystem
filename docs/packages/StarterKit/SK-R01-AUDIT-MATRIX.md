@@ -244,3 +244,26 @@ components listed in Phase 10 beyond the P1 candidates.
 
 Re-run the component acceptance matrix in §2 against the final release candidate; this inventory is scope
 freeze, not release verification.
+
+## 8. Release-candidate re-run (2026-12-21, package 0.104.0)
+
+§2 has been re-run as asked above, against the release candidate rather than the frozen baseline, and is now
+generated rather than written: [COMPONENT-ACCEPTANCE.md](./COMPONENT-ACCEPTANCE.md), produced by
+`ComponentAcceptanceTests` from `IComponentRegistry` and the showcase plan, so it cannot drift from the code.
+
+- **36 components, 185 variants, every one with an explicit result. 0 PENDING.** Each variant is rendered
+  through the real renderer and has to carry its own `data-umbfy-variant`, on Umbraco 18 and 17.
+- **158 Accepted** — rendered and demonstrated on a Component Showcase page a customer can open.
+- **27 render but are not demonstrated as a page block**, each with its reason: 25 are site chrome (one header,
+  footer, navigation, branding, breadcrumbs and social-links design is in force at a time, chosen in Site
+  Settings), and 2 are the Button Group editor, which other components use for their button fields.
+
+Two registry/schema mismatches that §2 recorded as gaps are closed rather than carried forward:
+
+| Mismatch | Closed by |
+| --- | --- |
+| Columns advertised `one` and `four-equal`, which no block can store | The component now advertises the five ratios the Two Columns block really accepts (50/50, 30/70, 70/30, 25/75, 75/25), written to its own Column Widths setting, plus `three-equal`, demonstrated with the Three Columns block |
+| Button Group was described as a stand-alone Block Grid component; no `umbfyButtonGroup` element type exists | Its catalogue description now says it is configured inside another component's buttons, so no editor looks for a block that cannot be added |
+
+Still open on #265: a human visual pass over all 185 variants. The browser suites cover the showcase pages and
+the design-system pages, not every variant, and no row in the report claims a person has looked at it.

@@ -41,7 +41,7 @@ composition. Capabilities come from `ComponentCapability` on the descriptor.
 | Component | Content element | Styles | Default | Heading | Intro/Outro | Capabilities |
 | --- | --- | --- | --- | --- | --- | --- |
 | Section Container (`umbfy.component.section-container`) | `umbfySection` | `default` | `default` | — | — | AppearanceTokens, Nesting, Previewable, Responsive |
-| Columns (`umbfy.component.columns`) | `umbfyTwoColumns` | `one`, `two-equal`, `thirty-seventy`, `seventy-thirty`, `three-equal`, `four-equal` | `two-equal` | — | — | Variants, Nesting, Previewable, Responsive |
+| Columns (`umbfy.component.columns`) | `umbfyTwoColumns` | `two-equal`, `thirty-seventy`, `seventy-thirty`, `twenty-five-seventy-five`, `seventy-five-twenty-five`, `three-equal` | `two-equal` | — | — | Variants, Nesting, Previewable, Responsive |
 
 ## cta
 

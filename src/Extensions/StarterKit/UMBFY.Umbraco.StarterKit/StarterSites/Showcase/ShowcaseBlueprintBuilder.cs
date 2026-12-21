@@ -38,6 +38,38 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
         SiteBuilderAliases.SearchResultsSettings,
     };
 
+    /// <summary>
+    /// Components whose look is stored in a setting of their own instead of a variant id, with the setting and
+    /// the value each registry variant maps to. #265 reconciled the two: a variant listed here is written to
+    /// that setting, so the showcase really does demonstrate it rather than reporting it as a gap.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, (string Property, IReadOnlyDictionary<string, string> Values)> VariantSettings =
+        new Dictionary<string, (string, IReadOnlyDictionary<string, string>)>(StringComparer.OrdinalIgnoreCase)
+        {
+            [SiteBuilderAliases.TwoColumnsSettings] = ("ratio", new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["two-equal"] = "50-50",
+                ["thirty-seventy"] = "33-67",
+                ["seventy-thirty"] = "67-33",
+                ["twenty-five-seventy-five"] = "25-75",
+                ["seventy-five-twenty-five"] = "75-25",
+            }),
+        };
+
+    /// <summary>
+    /// Variants whose demonstration comes from a different block type than the component's own. The registry
+    /// has one Columns component covering both column blocks, so its three-column design is shown with a
+    /// harvested Three Columns block. #265.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> VariantFixtures =
+        new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            [StarterKitConstants.ColumnsComponentId] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["three-equal"] = "threeColumns",
+            },
+        };
+
     /// <summary>Registry categories that are site chrome rather than page blocks.</summary>
     private static readonly HashSet<string> ChromeCategories = new(StringComparer.OrdinalIgnoreCase) { "navigation" };
 
@@ -88,7 +120,7 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
                     continue;
                 }
 
-                componentPages.Add(ComponentPage(component, fixture.Block, cases, mediaRefs));
+                componentPages.Add(ComponentPage(component, fixture.Block, fixtures, cases, mediaRefs));
             }
 
             if (componentPages.Count == 0)
@@ -124,16 +156,32 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
     private BlueprintPage ComponentPage(
         IComponentDescriptor component,
         JsonObject fixture,
+        IReadOnlyDictionary<string, (string Type, JsonObject Block)> fixtures,
         List<ShowcaseCase> cases,
         HashSet<string> mediaRefs)
     {
         JsonArray blocks = [IntroBlock(component.Description)];
 
         bool storesVariant = !SettingsWithoutVariant.Contains(component.SettingsElementAlias);
+        VariantSettings.TryGetValue(component.SettingsElementAlias, out (string Property, IReadOnlyDictionary<string, string> Values) setting);
         foreach (ComponentVariant variant in component.SupportedVariants)
         {
             bool isDefault = string.Equals(variant.Id, component.DefaultVariantId, StringComparison.OrdinalIgnoreCase);
-            if (!storesVariant && !isDefault)
+            JsonObject source = fixture;
+            if (VariantFixtures.TryGetValue(component.Id, out IReadOnlyDictionary<string, string>? byVariant)
+                && byVariant.TryGetValue(variant.Id, out string? fixtureType)
+                && fixtures.TryGetValue(fixtureType, out (string Type, JsonObject Block) other))
+            {
+                source = other.Block;
+            }
+
+            (string Property, string Value)? override_ = null;
+            if (!storesVariant && setting.Property is not null && setting.Values.TryGetValue(variant.Id, out string? value))
+            {
+                override_ = (setting.Property, value);
+            }
+
+            if (!storesVariant && override_ is null && ReferenceEquals(source, fixture) && !isDefault)
             {
                 cases.Add(new ShowcaseCase(component.Id, component.Name, component.Category, variant.Id, false, false, ShowcaseGaps.VariantNotStored));
                 continue;
@@ -142,8 +190,9 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             blocks.Add(TextBlock(
                 isDefault ? variant.Name + " (default)" : variant.Name,
                 variant.Description,
-                storesVariant ? variant.Id : null));
-            blocks.Add(VariantBlock(fixture, storesVariant ? variant.Id : null, mediaRefs));
+                storesVariant ? variant.Id : override_?.Value,
+                storesVariant || override_ is null ? "Style" : "Column Widths"));
+            blocks.Add(VariantBlock(source, storesVariant ? variant.Id : null, mediaRefs, override_));
             cases.Add(new ShowcaseCase(component.Id, component.Name, component.Category, variant.Id, isDefault, true, null));
         }
 
@@ -182,7 +231,7 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
         };
 
     /// <summary>A heading that names what comes next, with the variant id so a customer can find it in Settings.</summary>
-    private static JsonObject TextBlock(string heading, string description, string? variantId) =>
+    private static JsonObject TextBlock(string heading, string description, string? variantId, string settingLabel = "Style") =>
         new()
         {
             ["type"] = "text",
@@ -190,7 +239,7 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             // The text component's copy lives in its rich-text body; "description" belongs to other components.
             ["body"] = "<p>" + (variantId is null
                 ? description
-                : $"{description} (Settings › Style: <strong>{variantId}</strong>)") + "</p>",
+                : $"{description} (Settings › {settingLabel}: <strong>{variantId}</strong>)") + "</p>",
             ["settings"] = new JsonObject { ["variant"] = "default" },
         };
 
@@ -203,7 +252,11 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
         };
 
     /// <summary>The harvested block, re-pointed at this variant, with links that would dangle sent to the index.</summary>
-    private JsonObject VariantBlock(JsonObject fixture, string? variantId, HashSet<string> mediaRefs)
+    private JsonObject VariantBlock(
+        JsonObject fixture,
+        string? variantId,
+        HashSet<string> mediaRefs,
+        (string Property, string Value)? settingOverride = null)
     {
         JsonObject block = fixture.DeepClone().AsObject();
         if (block["settings"] is not JsonObject settings)
@@ -219,6 +272,11 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
         else
         {
             settings["variant"] = variantId;
+        }
+
+        if (settingOverride is { } so)
+        {
+            settings[so.Property] = so.Value;
         }
 
         Rewrite(block, mediaRefs);
