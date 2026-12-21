@@ -104,7 +104,8 @@ schema JSON, build-generated views or model ids. Reviews apply [REVIEW.md](REVIE
 - **Actions runs that end in the same second with no job created are a workflow parse error, not a
   billing block.** `runner.*` is not available in job-level `env:` — GitHub rejects the whole file with
   "Unrecognized named-value: 'runner'". Put `DOTNET_INSTALL_DIR` on the `setup-dotnet` step instead.
-  Several workflows still carry the broken form; check with
+  Fixed everywhere as of 2026-12-21: all twelve occurrences sit on the `setup-dotnet` step, and both
+  `CI` and `Starter Kit QA` create jobs. If a run ever ends in the same second again, check with
   `gh api repos/UMBFY/UMBFY.Umbraco.Ecosystem/actions/workflows/<file>/dispatches -f ref=<branch>`, which
   returns the parse error rather than failing silently. Verified 2026-11-26: a corrected workflow ran a
   real job on the `MADNATX` self-hosted runner.

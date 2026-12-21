@@ -64,13 +64,14 @@ script exits non-zero if any check fails.
 | `source-identity-is-stable` | 1 |
 | `artifact-is-packed-from-the-working-tree` | 1 |
 | `artifact-sha256-matches-its-bytes` | 1 |
-| `artifact-names-the-commit` | 1 |
+| `artifact-names-a-commit-in-this-history` | 1 |
 | `fail-closed-when-the-source-moved-on` | 2 |
 | `fail-closed-when-the-file-changed` | 2 |
 | `fail-closed-without-provenance` | 2 |
 | `repack-restores-identity` | 3 |
 | `cache-isolation-drops-the-feed-packages` | 4 |
 | `cache-isolation-keeps-everything-else` | 4 |
+| `the-artifact-could-be-packed-and-inspected` | recorded only when packing or inspection threw, so the report is still written |
 
 Rule 5 and the `-NupkgPath` path are proven by the clean-host run, which boots a host on the artifact and
 then restarts it:

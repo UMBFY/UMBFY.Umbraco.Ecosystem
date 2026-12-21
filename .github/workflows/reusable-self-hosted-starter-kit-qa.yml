@@ -41,6 +41,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # Packing the artifact runs the client build, so the workspace has to be installed before the integrity
+      # step, not only inside the QA script that follows it: without this, tsc is not on PATH and the pack fails.
+      - name: Install workspace dependencies
+        run: npm ci
       - name: Prepare evidence directory
         run: |
           $evidence = Join-Path $env:RUNNER_TEMP "umbfy-evidence-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)-sk-qa"

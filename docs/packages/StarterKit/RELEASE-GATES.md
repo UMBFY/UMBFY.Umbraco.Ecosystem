@@ -28,7 +28,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.103.0.nupkg` | **BLOCKED — owner action** (section 4) |
 | 13 | Browser QA suites (15 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` | VERIFIED — 160 passed, 0 failed |
 | 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux; Windows baselines PENDING |
-| 15 | Self-hosted CI run of 1–14 | `.github/workflows/starter-kit-qa.yml` | PENDING — not dispatched from this branch |
+| 15 | Self-hosted CI run of 1–14 | `.github/workflows/starter-kit-qa.yml` | FAILED then fixed — see section 7; awaiting the next run |
 
 ## 1. Dependency security
 
@@ -253,3 +253,35 @@ and are reported as BLOCKED rows rather than skipped. See [QA-PIPELINE.md](QA-PI
 
 No gate may be weakened, skipped or re-baselined to turn a failure green, and no release is published without owner
 approval.
+
+## 7. What the self-hosted CI run found
+
+The first run of the QA workflow carrying the artifact-integrity step failed on that step
+([run 50716261731](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/actions/runs/50716261731)), which is the gate
+doing its job rather than a flake:
+
+```
+Packing StarterKit: no packed artifact
+'tsc' is not recognized as an internal or external command
+npm error command failed … tsc && vite build
+Command failed (1): npm run build --workspace @umbfy/umbraco-starter-kit
+```
+
+Three real defects, all fixed on this branch:
+
+1. **The workflow never installed the workspace.** `npm ci` ran only inside `Invoke-StarterKitQa.ps1`, which comes
+   *after* the integrity step; packing runs the client build, so `tsc` was not on PATH. An `Install workspace
+   dependencies` step now runs before the integrity step.
+2. **A failing pack left no evidence.** The pack threw outside the check harness, so no report was written and the
+   evidence upload warned "No files were found". Packing and inspection are now wrapped: a failure is recorded as
+   the `the-artifact-could-be-packed-and-inspected` check, the report is still written, and the step still fails.
+3. **`artifact-names-the-commit` was a false positive.** It required the artifact's recorded commit to equal HEAD,
+   so any later commit touching nothing in the package invalidated a perfectly good artifact. It is now
+   `artifact-names-a-commit-in-this-history`: the recorded commit must be HEAD or an ancestor of it. The source id
+   already pins the packaged tree, and an artifact from an unknown or divergent commit still fails.
+
+Local re-run after the fixes: **13/13 PASS**.
+
+The `runner.*`-in-job-level-`env:` parse error noted in `CLAUDE.md` is **no longer present**: all twelve
+occurrences across the workflows sit on the `setup-dotnet` step, which is the correct form, and both `CI` and
+`Starter Kit QA` create jobs for this branch.
