@@ -1,6 +1,6 @@
 # Starter Kit browser QA pipeline
 
-Fifteen Playwright suites that drive a real Umbraco host: the website a visitor sees, the backoffice an
+Sixteen Playwright suites that drive a real Umbraco host: the website a visitor sees, the backoffice an
 editor works in, and the acceptance pass that must produce a result for every component the registry
 advertises. It is the Phase 4 pipeline of the V1 plan and the evidence behind the release gates.
 
@@ -12,7 +12,7 @@ Everything lives in `tests/qa`:
 | `lib/backoffice.mjs` | Sign-in, Management API client, the website under test |
 | `lib/site.mjs` | Front-end page opener (console errors are failures), showcase paths |
 | `lib/acceptance.mjs` | The registry-driven case list and the acceptance report |
-| `suites/00-setup.spec.mjs` … `15-visual-regression.spec.mjs` | The suites |
+| `suites/00-setup.spec.mjs` … `16-first-run.spec.mjs` | The suites |
 | `baselines/` | Screenshot baselines, one file per page per project |
 
 ## Running it
@@ -90,6 +90,7 @@ grep -q qa-blank /etc/hosts || echo "127.0.0.1 qa-blank.test" | sudo tee -a /etc
 | 13 responsive | Nothing scrolls sideways and the menu stays reachable at each width |
 | 14 performance | A request, stylesheet and script budget, no render-blocking script, a cacheable theme file |
 | 15 visual regression | Screenshot baselines for the home page, the showcase index and every design-system page |
+| 16 first run (#267) | The Getting Started checklist against the real setup status, the Help answers, the one place the showcase is installed and removed from, every registered dashboard, and a checklist step landing on the node it names |
 
 ## The acceptance report
 
@@ -149,6 +150,11 @@ Removing forty-odd pages and installing them again in the same minute leaves Umb
 On SQLite — a development host, never production — the second write can find the database locked, so the
 setup project waits for the removal to settle and retries once, recording that it did. Production hosts run
 SQL Server and do not show it.
+
+A dev host whose connection string still carries `Cache=Shared` makes this much worse: the install after a
+removal fails outright with "database is locked" and the installer reports the failure rather than a partial
+install. Umbraco strips the setting and warns about it on every start; take it out of the connection string
+and the setup project finishes in seconds instead.
 
 ## What this pipeline found
 
