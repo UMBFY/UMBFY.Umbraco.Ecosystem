@@ -47,6 +47,20 @@ A 404 means never published. Compare each against the `<Version>` in its `.cspro
 | — | Environment Manager | — | Release candidate. Do not GA yet |
 | — | Starter Kit | — | V1 checklist still open |
 
+### Checked on 2026-12-21 (`feature/starterkit-v1-final-qa`)
+
+| Package | Version in `.csproj` | Packs | `Validate-Package.ps1` | `Validate-ReleaseDependencies.ps1` |
+| --- | --- | --- | --- | --- |
+| Shared | 1.1.0 | yes, source id `17e97cb5…:clean` | VALID | OK — it depends on nothing |
+| Hub | 1.0.0 | yes, source id `a42cff41…:clean` | VALID | fails until Shared 1.1.0 is public, as the order predicts |
+| Starter Kit | 0.103.0 | yes | VALID | fails until both are public |
+
+Until 2026-12-21 the dependency gate would **not** have caught the Shared case: its nuget.org check only
+asserted that the package id existed, so `Shared 1.0.0` against the declared range `[1.1.0,2.0.0)` was reported
+as `FOUND` and the gate passed. It now compares the published versions against the declared range, which is what
+makes the order above enforceable rather than advisory. See
+[Starter Kit RELEASE-GATES.md](../packages/StarterKit/RELEASE-GATES.md).
+
 Wait for each release to appear on nuget.org before tagging the next. Indexing is usually a
 minute or two; `Validate-ReleaseDependencies.ps1` reads the live feed, so going early just fails.
 
