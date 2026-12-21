@@ -18,7 +18,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 2 | Package tests, Umbraco 17 | `… -p:UmbracoChannel=17` | VERIFIED — 2162 passed (2026-12-21) |
 | 3 | Architecture boundaries (ADR-0002) | `dotnet test tests/UMBFY.Umbraco.Architecture.Tests` | VERIFIED — 62 passed |
 | 4 | Client bundle builds | `npm run build` in `…/StarterKit/Client` | VERIFIED |
-| 5 | Repo verify sweep | `scripts/verify.sh` | PENDING — run before the release PR leaves draft |
+| 5 | Repo verify sweep | `scripts/verify.sh` | PARTIAL — every Starter Kit, architecture, hygiene and client check passed; 16 `SqlServerPersistenceTests` fail for want of a SQL Server instance in this container (section 8) |
 | 6 | Dependency security | section 1 | VERIFIED — nothing attributable to this package; `Microsoft.Bcl.Cryptography` pin required |
 | 7 | Accessibility, SEO, performance, showcase indexing | section 2 | VERIFIED — 2026-12-21: 7 pages, 0 failures |
 | 8 | Clean-host install, both channels | `scripts/Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both` | VERIFIED — 4/4 scenarios |
@@ -285,3 +285,25 @@ Local re-run after the fixes: **13/13 PASS**.
 The `runner.*`-in-job-level-`env:` parse error noted in `CLAUDE.md` is **no longer present**: all twelve
 occurrences across the workflows sit on the `setup-dotnet` step, which is the correct form, and both `CI` and
 `Starter Kit QA` create jobs for this branch.
+
+## 8. The verify sweep, and what a container cannot prove
+
+`scripts/verify.sh` on `17276b63` ran every area (a change under `scripts/` is treated as global) and reported
+**FAILED**. What it actually found:
+
+| Area | Result |
+| --- | --- |
+| Hygiene | no secrets, forbidden files or model ids in the change |
+| Clients (8 packages: build, lint, check, test) | all passed |
+| Starter Kit, Umbraco 18 and 17 | 2162 + 6 + 5 passed per channel, 0 failed |
+| Architecture, Content Guard, Environment Manager, Hub, Media Order, Property Rules, Ecosystem Api/Domain/Portal, Web | all passed on both channels |
+| Collaboration (`Tests`, `IntegrationTests`) | 14 failures per channel — **Redis was not running**. Started it (`redis-server --daemonize yes`) and re-ran: 132/132 and 18/18 on Umbraco 18 **and** 17 |
+| `UMBFY.Ecosystem.Infrastructure.Tests` | 16 failures per channel, all `SqlServerPersistenceTests` — they need a SQL Server instance, which this container does not have. **Not verified here**; they must pass on the self-hosted runner |
+
+Neither group is attributable to this branch: nothing under `src/Extensions/Collaboration` or
+`src/Ecosystem` changed on it. To stop these reading as code defects, `verify.sh` now probes `127.0.0.1:6379`
+and `127.0.0.1:1433` before running and warns when nothing answers. It warns only — no test is skipped and no
+failure is suppressed.
+
+So gate 5 is **PARTIAL**, not passed: the 16 SQL Server tests have to be run somewhere that has SQL Server
+before the release PR leaves draft.

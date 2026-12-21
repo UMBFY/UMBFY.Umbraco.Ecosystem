@@ -125,6 +125,22 @@ for t in "${PROJECTS[@]}"; do note "  - $t"; done
 note ""
 if (( PLAN )); then exit 0; fi
 
+# ---------------------------------------------------------------- services the tests need
+# These tests talk to a real Redis and a real SQL Server; without them they fail with connection errors that
+# look like code defects. Say so up front instead. Nothing is skipped: the tests still run and still fail.
+for t in "${PROJECTS[@]}"; do
+  case "$t" in
+    *Collaboration*)
+      if ! (exec 3<>/dev/tcp/127.0.0.1/6379) 2>/dev/null; then
+        warn "nothing is listening on 127.0.0.1:6379, so the Collaboration shared-store tests will fail; start one with \`redis-server --daemonize yes\`"
+      fi ;;
+    *Ecosystem.Infrastructure*)
+      if ! (exec 3<>/dev/tcp/127.0.0.1/1433) 2>/dev/null; then
+        warn "nothing is listening on 127.0.0.1:1433, so \`SqlServerPersistenceTests\` will fail; they need a SQL Server instance"
+      fi ;;
+  esac
+done
+
 # ---------------------------------------------------------------- hygiene (always)
 note "## Hygiene"
 STATUS_BEFORE=$(git status --porcelain)
