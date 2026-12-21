@@ -1,0 +1,217 @@
+[CmdletBinding()]
+param(
+    # Skip the check that packs again. Everything else runs in seconds; the repack takes a few minutes.
+    [switch]$SkipRepack,
+
+    [string]$ReportPath = ''
+)
+
+<#
+.SYNOPSIS
+    Proves the artifact-integrity rules the Starter Kit's installation evidence rests on (#266).
+
+.DESCRIPTION
+    Clean-host evidence is only worth anything if the package the host installed is the package built from
+    the code under test. These checks exercise that chain directly:
+
+      * the source identity follows the package's own sources, committed and uncommitted;
+      * a packed artifact carries provenance that matches the working tree and its own bytes;
+      * a gate asked to verify an artifact fails closed when identity cannot be established, rather than
+        packing over the thing it was asked to check;
+      * packing again restores identity;
+      * the local feed wins over the NuGet global package cache, and only the feed's own packages are dropped.
+
+    NupkgPath handling and restart identity are proven by Validate-StarterKitCmsInstall.ps1, which boots a
+    host from the artifact this script verifies.
+#>
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'common.ps1')
+
+$repo = Get-RepoRoot
+$name = 'StarterKit'
+$packageRoot = Get-ExtensionRoot $name
+$output = Join-Path $repo "artifacts/packages/$name"
+$runId = [DateTimeOffset]::UtcNow.ToString('yyyyMMdd-HHmmss')
+if (-not $ReportPath) {
+    $ReportPath = Join-Path $repo "artifacts/starter-kit/integrity/$runId.json"
+}
+
+$checks = [System.Collections.Generic.List[object]]::new()
+
+function Add-Check([string]$Id, [bool]$Passed, [string]$Detail) {
+    $checks.Add([ordered]@{ id = $Id; status = $(if ($Passed) { 'PASS' } else { 'FAIL' }); detail = $Detail })
+    $colour = if ($Passed) { 'Green' } else { 'Red' }
+    Write-Host ("{0,-46} {1}" -f $Id, $(if ($Passed) { 'PASS' } else { 'FAIL' })) -ForegroundColor $colour
+    if ($Detail) { Write-Host "    $Detail" -ForegroundColor DarkGray }
+}
+
+function Get-FailureMessage([scriptblock]$Action) {
+    # The message of the exception $Action throws, or $null when it does not throw.
+    try { & $Action | Out-Null; return $null } catch { return $_.Exception.Message }
+}
+
+function Get-Sidecar([string]$Nupkg) { "$Nupkg.build.json" }
+
+function Get-PrimaryNupkg {
+    Get-ChildItem $output -Filter "UMBFY.Umbraco.$name*.nupkg" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+}
+
+# ---------------------------------------------------------------------------------------------------------
+# 1. The source identity follows the package's own sources.
+# ---------------------------------------------------------------------------------------------------------
+$sourceId = Get-UmbfyPackageSourceId -Name $name
+$rel = [System.IO.Path]::GetRelativePath($repo, $packageRoot).Replace('\', '/')
+$tree = (& git -C $repo rev-parse "HEAD:$rel").Trim()
+Add-Check 'source-identity-names-the-committed-tree' ($sourceId.StartsWith("${tree}:")) "working tree $sourceId, HEAD:$rel $tree"
+
+# A name git does not ignore: an ignored file is not packed either, so the identity is right to overlook it.
+$probe = Join-Path $packageRoot "umbfy-integrity-probe.txt"
+try {
+    Set-Content -LiteralPath $probe -Value 'integrity probe' -Encoding UTF8
+    $dirtyId = Get-UmbfyPackageSourceId -Name $name
+    Add-Check 'source-identity-sees-an-untracked-file' ($dirtyId -ne $sourceId) "clean $sourceId, with one untracked file $dirtyId"
+}
+finally {
+    Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+}
+
+$tracked = Join-Path $packageRoot 'README.md'
+try {
+    Add-Content -LiteralPath $tracked -Value '' -Encoding UTF8
+    Add-Content -LiteralPath $tracked -Value '<!-- integrity probe -->' -Encoding UTF8
+    $editedId = Get-UmbfyPackageSourceId -Name $name
+    Add-Check 'source-identity-sees-an-edited-file' ($editedId -ne $sourceId) "clean $sourceId, with one edited file $editedId"
+}
+finally {
+    & git -C $repo checkout -- $tracked
+}
+Add-Check 'source-identity-is-stable' ((Get-UmbfyPackageSourceId -Name $name) -eq $sourceId) "back to $sourceId once both are undone"
+
+# ---------------------------------------------------------------------------------------------------------
+# 2. The packed artifact carries provenance that matches the working tree and its own bytes.
+# ---------------------------------------------------------------------------------------------------------
+$artifact = Resolve-UmbfyPackedArtifact -Name $name
+$nupkg = $artifact.Path
+$sidecar = Get-Sidecar $nupkg
+$record = Get-Content -LiteralPath $sidecar -Raw | ConvertFrom-Json
+$fileHash = (Get-FileHash -LiteralPath $nupkg -Algorithm SHA256).Hash
+$head = (& git -C $repo rev-parse HEAD).Trim()
+
+Add-Check 'artifact-is-packed-from-the-working-tree' ($record.sourceId -eq $sourceId) "$($record.sourceId)"
+Add-Check 'artifact-sha256-matches-its-bytes' ($record.sha256 -eq $fileHash) "$fileHash"
+Add-Check 'artifact-names-the-commit' ($record.commit -eq $head) "packed at $($record.commit), HEAD $head"
+
+# ---------------------------------------------------------------------------------------------------------
+# 3. A gate fails closed when identity cannot be established.
+# ---------------------------------------------------------------------------------------------------------
+$backup = Get-Content -LiteralPath $sidecar -Raw
+try {
+    $record.sourceId = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef:clean'
+    $record | ConvertTo-Json | Set-Content -LiteralPath $sidecar -Encoding UTF8
+    $message = Get-FailureMessage { Resolve-UmbfyPackedArtifact -Name $name -FailClosed }
+    Add-Check 'fail-closed-when-the-source-moved-on' ($message -and $message -match 'was packed from') "$message"
+
+    $record.sourceId = $sourceId
+    $record.sha256 = '0000000000000000000000000000000000000000000000000000000000000000'
+    $record | ConvertTo-Json | Set-Content -LiteralPath $sidecar -Encoding UTF8
+    $message = Get-FailureMessage { Resolve-UmbfyPackedArtifact -Name $name -FailClosed }
+    Add-Check 'fail-closed-when-the-file-changed' ($message -and $message -match 'has changed since it was packed') "$message"
+
+    Remove-Item -LiteralPath $sidecar -Force
+    $message = Get-FailureMessage { Resolve-UmbfyPackedArtifact -Name $name -FailClosed }
+    Add-Check 'fail-closed-without-provenance' ($message -and $message -match 'carries no provenance') "$message"
+}
+finally {
+    Set-Content -LiteralPath $sidecar -Value $backup -Encoding UTF8 -NoNewline
+}
+
+# ---------------------------------------------------------------------------------------------------------
+# 4. Packing again restores identity.
+# ---------------------------------------------------------------------------------------------------------
+if ($SkipRepack) {
+    $checks.Add([ordered]@{ id = 'repack-restores-identity'; status = 'SKIPPED'; detail = '-SkipRepack was given' })
+    Write-Host ("{0,-46} {1}" -f 'repack-restores-identity', 'SKIPPED') -ForegroundColor Yellow
+}
+else {
+    Set-Content -LiteralPath $sidecar -Value ($backup -replace '"sourceId": "[^"]+"', '"sourceId": "stale:stale"') -Encoding UTF8 -NoNewline
+    $repacked = Resolve-UmbfyPackedArtifact -Name $name
+    $repackedRecord = Get-Content -LiteralPath (Get-Sidecar $repacked.Path) -Raw | ConvertFrom-Json
+    $repackedHash = (Get-FileHash -LiteralPath $repacked.Path -Algorithm SHA256).Hash
+    $good = $repacked.Repacked -and $repackedRecord.sourceId -eq $sourceId -and $repackedRecord.sha256 -eq $repackedHash
+    Add-Check 'repack-restores-identity' $good "repacked=$($repacked.Repacked), sourceId=$($repackedRecord.sourceId), sha256=$repackedHash"
+    $nupkg = $repacked.Path
+}
+
+# ---------------------------------------------------------------------------------------------------------
+# 5. The local feed wins over the NuGet global package cache, and only the feed's packages are dropped.
+# ---------------------------------------------------------------------------------------------------------
+$feed = Join-Path ([System.IO.Path]::GetTempPath()) ("umbfy-sk001-integrity-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $feed | Out-Null
+try {
+    Copy-Item -LiteralPath $nupkg -Destination $feed
+
+    $listed = & dotnet nuget locals global-packages --list 2>$null
+    $globalPackages = $null
+    foreach ($line in @($listed)) {
+        if ($line -match 'global-packages:\s*(?<path>.+)$') { $globalPackages = $Matches['path'].Trim() }
+    }
+
+    if (-not $globalPackages -or -not (Test-Path -LiteralPath $globalPackages)) {
+        Add-Check 'cache-isolation-drops-the-feed-packages' $false 'the NuGet global packages folder could not be located'
+    }
+    else {
+        $leaf = Split-Path $nupkg -Leaf
+        $null = $leaf -match '^(?<id>UMBFY\.Umbraco\.[^.]+)\.(?<version>[0-9].*)\.nupkg$'
+        $cached = Join-Path $globalPackages (Join-Path $Matches['id'].ToLowerInvariant() $Matches['version'])
+        $bystander = Join-Path $globalPackages (Join-Path 'umbfy.integrity.bystander' '1.0.0')
+
+        New-Item -ItemType Directory -Force -Path $cached | Out-Null
+        Set-Content -LiteralPath (Join-Path $cached 'stale.marker') -Value 'an older build of the same version' -Encoding UTF8
+        New-Item -ItemType Directory -Force -Path $bystander | Out-Null
+
+        try {
+            Clear-UmbfyGlobalPackageCache -FeedDir $feed
+            Add-Check 'cache-isolation-drops-the-feed-packages' (-not (Test-Path -LiteralPath $cached)) "$cached"
+            Add-Check 'cache-isolation-keeps-everything-else' (Test-Path -LiteralPath $bystander) "$bystander"
+        }
+        finally {
+            Remove-Item -LiteralPath $bystander -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+finally {
+    Remove-Item -LiteralPath $feed -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# ---------------------------------------------------------------------------------------------------------
+
+$failed = @($checks | Where-Object { $_.status -eq 'FAIL' })
+$report = [ordered]@{
+    runId     = $runId
+    utc       = [DateTimeOffset]::UtcNow.ToString('o')
+    commit    = $head
+    package   = 'UMBFY.Umbraco.StarterKit'
+    sourceId  = $sourceId
+    nupkg     = Split-Path $nupkg -Leaf
+    sha256    = (Get-FileHash -LiteralPath $nupkg -Algorithm SHA256).Hash
+    totals    = [ordered]@{
+        pass    = @($checks | Where-Object { $_.status -eq 'PASS' }).Count
+        fail    = $failed.Count
+        skipped = @($checks | Where-Object { $_.status -eq 'SKIPPED' }).Count
+    }
+    checks    = $checks
+}
+
+New-Item -ItemType Directory -Force -Path (Split-Path $ReportPath -Parent) | Out-Null
+$report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $ReportPath -Encoding UTF8
+Write-Host ""
+Write-Host "Report: $ReportPath"
+
+if ($failed.Count -gt 0) {
+    throw "$($failed.Count) artifact-integrity check(s) failed: $(($failed | ForEach-Object { $_.id }) -join ', ')"
+}

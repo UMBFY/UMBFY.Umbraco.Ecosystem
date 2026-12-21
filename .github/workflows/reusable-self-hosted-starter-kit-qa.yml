@@ -46,6 +46,10 @@ jobs:
           $evidence = Join-Path $env:RUNNER_TEMP "umbfy-evidence-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)-sk-qa"
           New-Item -ItemType Directory -Path $evidence -Force | Out-Null
           "UMBFY_EVIDENCE=$evidence" >> $env:GITHUB_ENV
+      # The browser evidence is only attributable if the package it was taken against can be named, so the
+      # identity rules are proven first and the report travels with the evidence.
+      - name: Artifact integrity
+        run: ./scripts/Validate-StarterKitArtifactIntegrity.ps1 -ReportPath (Join-Path $env:UMBFY_EVIDENCE 'artifact-integrity.json')
       - name: Starter Kit browser QA
         run: ./scripts/ci/Invoke-StarterKitQa.ps1 -Channel '${{ inputs.umbraco_channel }}' -EvidenceDirectory $env:UMBFY_EVIDENCE -Grep '${{ inputs.grep }}'
       - name: Upload QA evidence

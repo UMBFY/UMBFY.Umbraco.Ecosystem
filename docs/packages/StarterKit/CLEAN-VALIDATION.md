@@ -12,6 +12,9 @@ Provide a **reproducible, disposable** Umbraco environment for UMBFY Starter Kit
 
 This is **not** the official UMBFY website and does not deploy marketing content.
 
+The package a run installs has to be the package built from the code under test; the rules that make that
+provable, and the checks that prove them, are in [ARTIFACT-INTEGRITY.md](ARTIFACT-INTEGRITY.md).
+
 ## Environment architecture
 
 ```text

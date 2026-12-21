@@ -560,10 +560,27 @@ function Invoke-ScenarioValidation {
             throw "Database empty after restart"
         }
         $result.checks.persistence = @{
-            runtimeLevel   = $runtime2.runtimeLevel
-            dbBytesBefore  = $dbSizeBefore
-            dbBytesAfter   = $dbSizeAfter
-            sameDbFile     = $true
+            runtimeLevel     = $runtime2.runtimeLevel
+            dbBytesBefore    = $dbSizeBefore
+            dbBytesAfter     = $dbSizeAfter
+            sameDbFile       = $true
+            packageSha256    = [string]$restartMeta.packageSha256
+            packageSourceId  = [string]$restartMeta.packageSourceId
+        }
+
+        if ($Scenario -eq 'installed') {
+            # A restart that cannot name its artifact proves nothing about the build that survived it (#266).
+            $installedId = [string]$result.checks.package.sourceId
+            $restartId = [string]$restartMeta.packageSourceId
+            if (-not $restartId) {
+                throw "The restarted host could not name the package it is running."
+            }
+            if ($restartId -ne $installedId) {
+                throw "The restarted host is running $restartId; the install ran $installedId."
+            }
+            if ([string]$restartMeta.packageSha256 -ne [string]$result.checks.package.sha256) {
+                throw "The restarted host's package hashes to $($restartMeta.packageSha256); the install ran $($result.checks.package.sha256)."
+            }
         }
 
         $result.passed = $true
