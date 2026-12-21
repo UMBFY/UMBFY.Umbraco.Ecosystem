@@ -307,3 +307,28 @@ failure is suppressed.
 
 So gate 5 is **PARTIAL**, not passed: the 16 SQL Server tests have to be run somewhere that has SQL Server
 before the release PR leaves draft.
+
+## 9. Fresh install: the first publish is no longer refused
+
+The known V1 blocker — on fresh installs Content Guard's Publish Guard cancelled the starter Home publish with
+`IndexUnhealthy` — had this cause: the dependency index store reports an index that has **never been built** as
+unhealthy, and the bootstrap rebuild is scheduled in the background once Umbraco reaches `RuntimeLevel.Run`, so a
+publish arriving first was refused with nothing an editor could do about it.
+
+Fixed as an ordering change in Content Guard (see its CHANGELOG): Publish Guard initialises an index that has never
+been built and waits up to `UMBFY:ContentGuard:PublishGuard:IndexInitializationWaitSeconds` (default 60, `0`
+restores the immediate decision) before deciding, then judges on real dependency data. It is not a bypass, and six
+tests pin that: an index with a recorded error is never rebuilt by the guard, a bootstrap that leaves the index
+unhealthy or that throws still refuses the publish, and with the wait disabled the old immediate refusal stands.
+
+| Check | Result, 2026-12-21 |
+| --- | --- |
+| Content Guard tests, Umbraco 18 | 517/517 (511 before, plus the 6 new) |
+| Content Guard tests, Umbraco 17 | 517/517 |
+| Architecture boundaries | 62/62 |
+| Fresh unattended install of the validation host on a new SQLite database | starter content published — 67 "has been published" entries, **0** Publish Guard cancellations; the content tree shows the starter website and Global Configuration as `Published` |
+
+One honest caveat: in this container the bootstrap won the race anyway (the index finished initialising at 06:25:27,
+before the schema install completed at 06:25:54), so the fresh-install run demonstrates that publishing works, not
+that the old code would have failed there. The race is timing-dependent — a slower host, or an existing site whose
+first rebuild has thousands of nodes to scan, is where it bites. The decision logic itself is covered by the tests.
