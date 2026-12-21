@@ -2531,6 +2531,9 @@ html:not(.umbfy-js) .umbfy-code__copy { display: none; }
 /* Scoped under .umbfy-site so the site's link colour (.umbfy-site a:not(.umbfy-btn)) never wins over the dock's. */
 .umbfy-site .umbfy-dock .umbfy-dock__link {
   position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
+  /* min-width:0 lets a long entry name shrink to its share of the bar; without it the button keeps its
+     min-content width and neighbouring labels overlap on a phone (#270). */
+  min-width: 0; max-width: 100%;
   min-height: 4rem; padding: .375rem .25rem; color: inherit; background: none; border: 0; border-radius: 0;
   font: inherit; font-size: .7rem; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer;
   -webkit-tap-highlight-color: transparent;

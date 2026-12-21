@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- **Bottom dock labels no longer overlap on a phone (#270).** Five entries at 390px ran into one another,
+  because each dock button kept its min-content width. `.umbfy-dock__link` now carries `min-width: 0` and
+  `max-width: 100%`, so a long entry name is cut with an ellipsis inside its own column. Give an entry a
+  **Short Label** to choose what it reads instead.
 - **QA pipeline:** `showcaseUrls` threw on a host whose pages answer with a relative URL, which is every host
   without a domain. It now parses the URL against a base and keeps the path, as the suites expect.
 

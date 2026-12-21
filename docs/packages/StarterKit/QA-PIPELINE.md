@@ -1,6 +1,6 @@
 # Starter Kit browser QA pipeline
 
-Seventeen Playwright suites that drive a real Umbraco host: the website a visitor sees, the backoffice an
+Eighteen Playwright suites that drive a real Umbraco host: the website a visitor sees, the backoffice an
 editor works in, and the acceptance pass that must produce a result for every component the registry
 advertises. It is the Phase 4 pipeline of the V1 plan and the evidence behind the release gates.
 
@@ -12,7 +12,7 @@ Everything lives in `tests/qa`:
 | `lib/backoffice.mjs` | Sign-in, Management API client, the website under test |
 | `lib/site.mjs` | Front-end page opener (console errors are failures), showcase paths |
 | `lib/acceptance.mjs` | The registry-driven case list and the acceptance report |
-| `suites/00-setup.spec.mjs` … `17-maps-and-embeds.spec.mjs` | The suites |
+| `suites/00-setup.spec.mjs` … `18-phone-menu.spec.mjs` | The suites |
 | `baselines/` | Screenshot baselines, one file per page per project |
 
 ## Running it
@@ -92,6 +92,7 @@ grep -q qa-blank /etc/hosts || echo "127.0.0.1 qa-blank.test" | sudo tee -a /etc
 | 15 visual regression | Screenshot baselines for the home page, the showcase index and every design-system page |
 | 16 first run (#267) | The Getting Started checklist against the real setup status, the Help answers, the one place the showcase is installed and removed from, every registered dashboard, and a checklist step landing on the node it names |
 | 17 maps and embeds (#271, #272) | Nothing reaches a map or embed provider before the visitor asks; every frame is titled, lazy, referrer-safe and sandboxed; HTML Embed's `srcdoc` frame withholds `allow-same-origin`; no editor content becomes inline script, an event handler or a `javascript:` link |
+| 18 phone menu and dock (#270) | The burger opens a modal drawer that keeps Tab inside it, Escape closes it and focus returns to the button that opened it; the page behind does not scroll; the bottom dock is written through `headerDesign` and put back, reads the website's own menu, labels fit side by side at 390px, and its Menu entry drives the same panel |
 
 ## The acceptance report
 
