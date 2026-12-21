@@ -5,6 +5,31 @@ accessibility, SEO and performance; [#265](https://github.com/UMBFY/UMBFY.Umbrac
 release-candidate audit). Every figure here was produced by a command recorded next to it, so it can be re-run
 and disagreed with. A gate with no measurement says so; nothing is marked passed on inference.
 
+## 0. Gate register
+
+Every gate that has to pass before `UMBFY.Umbraco.StarterKit` is published, with the result last recorded on
+`feature/starterkit-v1-final-qa` (`ff1c900a`, package `0.103.0`). A gate is VERIFIED only when the command next to
+it was executed and its evidence exists. All results are **local runs** in the development container unless the row
+says GitHub CI. Sections 1–5 hold the measurements.
+
+| # | Gate | Command | Status |
+| --- | --- | --- | --- |
+| 1 | Package tests, Umbraco 18 | `dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests` | VERIFIED — 2162 passed (2026-12-21) |
+| 2 | Package tests, Umbraco 17 | `… -p:UmbracoChannel=17` | VERIFIED — 2162 passed (2026-12-21) |
+| 3 | Architecture boundaries (ADR-0002) | `dotnet test tests/UMBFY.Umbraco.Architecture.Tests` | VERIFIED — 62 passed |
+| 4 | Client bundle builds | `npm run build` in `…/StarterKit/Client` | VERIFIED |
+| 5 | Repo verify sweep | `scripts/verify.sh` | PENDING — run before the release PR leaves draft |
+| 6 | Dependency security | section 1 | VERIFIED — nothing attributable to this package; `Microsoft.Bcl.Cryptography` pin required |
+| 7 | Accessibility, SEO, performance, showcase indexing | section 2 | VERIFIED — 2026-12-21: 7 pages, 0 failures |
+| 8 | Clean-host install, both channels | `scripts/Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both` | VERIFIED — 4/4 scenarios |
+| 9 | Artifact integrity (13 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 13/13 |
+| 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.100.0.nupkg` | VERIFIED — 9/9 each channel |
+| 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID |
+| 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.103.0.nupkg` | **BLOCKED — owner action** (section 4) |
+| 13 | Browser QA suites (15 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` | VERIFIED — 160 passed, 0 failed |
+| 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux; Windows baselines PENDING |
+| 15 | Self-hosted CI run of 1–14 | `.github/workflows/starter-kit-qa.yml` | PENDING — not dispatched from this branch |
+
 ## 1. Dependency security
 
 **Gate:** no vulnerable package reaches a site because of this package.
@@ -99,6 +124,20 @@ LCP, CLS, TTFB and load time from the browser's own Performance entries; transfe
 type from the responses themselves; and `robots.txt` and `sitemap.xml`. It exits 1 on any serious or critical
 violation, any missing SEO signal and any page that does not answer 200. Nothing is skipped to make it pass.
 
+Two further release-blocking assertions enforce the Component Showcase rules: `sitemap.xml` must list **no**
+`component-showcase` URL, and every page under `/component-showcase` must carry `noindex` in its robots meta.
+Page discovery follows the site's own main menu, falling back to the home page's links, and matches links by
+**hostname** rather than origin, because a site writes absolute URLs without the development port — an earlier run
+that audited a single page was that filter silently matching nothing, so treat `discovery.found == 1` as a
+discovery bug rather than a one-page site.
+
+### Result, re-measured 2026-12-21 on `ff1c900a` (QA Blank site, Umbraco 18.4.0)
+
+7 pages audited, **0 failures**: axe 0 violations per page, LCP 40–600 ms, CLS 0, 479–544 kB per page,
+`robots.txt` 200, `sitemap.xml` 200 and **0 showcase URLs**, and the showcase pages served
+`noindex, nofollow`. The home page carried title, description, canonical, `lang`, viewport, exactly one `h1` and
+no image without an `alt`. Report: `artifacts/sk-gates/report.json`.
+
 ### Result, measured 2026-12-20 against the validation host (Umbraco 18.4.0, Development)
 
 18 pages across the four content kits, after the two defects below were fixed:
@@ -148,3 +187,69 @@ figures and screenshots, are written to the `--out` directory.
 Keyboard-only traversal, screen-reader announcement, and the backoffice editing surfaces are not measured here;
 axe is a static check of the rendered front end. The component-level keyboard behaviour is covered by the
 component tests and by #437/#438.
+## 3. Installation, upgrade and artifact integrity
+
+**Gate:** a validation run proves the artifact it actually installed, and an upgrade leaves a live website intact.
+
+| Gate | Result, measured 2026-12-21 on `ff1c900a` | Evidence |
+| --- | --- | --- |
+| Clean-host install, Umbraco 17.9.0 and 18.4.0 | 4/4 scenarios; both `installed` scenarios report the same `sourceId` and `sha256` at install **and after restart** | `artifacts/starter-kit/runs/` |
+| Artifact integrity | 13/13, source id `55b0edbc…:clean`, nupkg SHA-256 `8DF501F3…`; both refusal paths exercised (no provenance, tampered bytes) | `artifacts/starter-kit/integrity/<runId>.json` |
+| Real-content upgrade, Umbraco 18 | 9/9; `0.100.0` (`site-builder-v55`) → `0.103.0` (`v59`); 143 document types and 1326 properties before and after, none removed; 17 documents, none lost; unpublished edit survived; front end served the published version; rollback restored the page | `artifacts/starter-kit/upgrade/<runId>/` |
+| Real-content upgrade, Umbraco 17 | 9/9, same assertions | `artifacts/starter-kit/upgrade/<runId>/` |
+
+The stale artifact found in the tree before this run was built from source `637b6679…` on 20 December, which is
+exactly the identity gap the PR review flagged; gate 9 now fails closed when an artifact cannot name its build.
+See [ARTIFACT-INTEGRITY.md](ARTIFACT-INTEGRITY.md) and [UPGRADE-VALIDATION.md](UPGRADE-VALIDATION.md).
+
+## 4. Dependency resolution on nuget.org — BLOCKED
+
+**Gate:** a customer restoring the package from nuget.org can resolve its whole dependency graph.
+
+```bash
+pwsh -File scripts/Validate-ReleaseDependencies.ps1 \
+  -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.103.0.nupkg
+```
+
+Result, 2026-12-21:
+
+```
+OUT OF RANGE on nuget.org: UMBFY.Umbraco.Shared published=1.0.0 but none satisfies [1.1.0,2.0.0)
+FAIL: Required dependency 'UMBFY.Umbraco.Shared' is published, but no available version satisfies the declared range [1.1.0,2.0.0)
+FAIL: Required dependency 'UMBFY.Umbraco.Hub' is not available on configured sources: https://api.nuget.org/v3/index.json
+```
+
+- `UMBFY.Umbraco.Hub`, required at `[1.0.0,2.0.0)`, is **not published on nuget.org at all**.
+- `UMBFY.Umbraco.Shared` is published only at **1.0.0**, below the required floor of `1.1.0`.
+
+Until both are on nuget.org the Starter Kit is not publishable. Publishing is the owner's action; nothing here
+works around it, and the declared ranges are **not** to be lowered to make the gate pass — the package uses
+contracts added in Shared 1.1.0.
+
+Until this run the gate reported `FOUND on nuget.org: UMBFY.Umbraco.Shared versions=1.0.0` and passed: its
+nuget.org branch only asserted that the package id existed, never that a usable version did. It now parses the
+declared range (inclusive and exclusive bounds, bare floors, exact pins) and requires at least one published
+stable version inside it; a prerelease never satisfies a stable range.
+
+## 5. Browser QA suites
+
+**Gate:** every registered layout and component has an explicit acceptance result.
+
+```bash
+pwsh -File scripts/ci/Invoke-StarterKitQa.ps1
+```
+
+Result, 2026-12-21 (Chromium, 1440 / 768 / 390): **160 passed, 0 failed**; acceptance 516 pass / 153 skipped /
+0 fail / 0 blocked over 669 rows. Skipped rows name the variant and the reason — nothing is silently dropped.
+Visual regression passes on Linux baselines; Windows baselines are still to be recorded on the self-hosted runner
+and are reported as BLOCKED rows rather than skipped. See [QA-PIPELINE.md](QA-PIPELINE.md).
+
+## 6. What a release still needs
+
+1. Owner publishes `UMBFY.Umbraco.Shared 1.1.0` and `UMBFY.Umbraco.Hub 1.0.0` to nuget.org (gate 12).
+2. Gates 1–14 re-run on the self-hosted Windows runner, so the results are GitHub CI results and not local ones (gate 15).
+3. Windows visual-regression baselines recorded on that runner (gate 14).
+4. `scripts/verify.sh` clean on the release commit (gate 5).
+
+No gate may be weakened, skipped or re-baselined to turn a failure green, and no release is published without owner
+approval.

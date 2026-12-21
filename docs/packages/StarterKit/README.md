@@ -79,6 +79,8 @@ dotnet build src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/UMBFY.Umbraco.St
 .\scripts\Validate-StarterKit-CleanInstall.ps1
 ```
 
+Every gate that has to pass before publishing, its command and its last recorded result: [RELEASE-GATES.md](./RELEASE-GATES.md).
+
 ## Clean CMS validation (SK-00.1)
 
 Isolated vanilla + NuGet CMS install against fresh SQLite databases (Umbraco 17 and 18). See [CLEAN-VALIDATION.md](./CLEAN-VALIDATION.md).
