@@ -100,4 +100,4 @@ SK-06: [FOUNDATION-COMPONENTS.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosyst
 ## Support / Feedback
 
 - Issues: https://github.com/UMBFY/UMBFY-Packages/issues
-- License: MIT
+- Licence: [UMBFY Commercial Software Licence](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/LICENSE-COMMERCIAL.txt). The Basics are free on any number of production sites, including client work; the other features need a licence key. You may always read, debug and extend the source, and anything you build with it is yours. The one thing the licence does not permit is removing the licence check and redistributing that build.

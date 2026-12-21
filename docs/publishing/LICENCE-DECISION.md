@@ -1,6 +1,7 @@
 # The licence decision, before the first publication
 
-**Status:** open. Owner's decision. Nothing in this document is applied to the code.
+**Status:** DECIDED 2026-12-21 — **option C**, at the owner's direction, and applied. What follows is kept as the
+reasoning, with the outcome recorded at the end.
 
 This is a release gate because it is cheap now and expensive later: **nothing is on nuget.org yet**, so no grant has
 been made to anyone. An MIT grant on a published version is irrevocable for that version — a later relicence binds
@@ -46,7 +47,7 @@ artifact per product to build, validate, document and publish; the component reg
 have to accept contributions from a package that may be absent. ADR-0002 and ADR-0019 already permit it, but this is
 weeks, not days, and it lands after V1. **Benefit:** the Umbraco-ecosystem norm, and the free tier is genuinely free.
 
-### C. Relicence the three gated packages; keep the plumbing MIT  ← recommended
+### C. Relicence the three gated packages; keep the plumbing MIT  ← CHOSEN
 
 `Shared`, `Hub`, `Collaboration`, `MediaOrder` and `PropertyRules` keep `MIT`: they gate nothing, every package
 depends on Shared and Hub, and MIT there is what makes them safe for anyone to take a dependency on.
@@ -86,3 +87,48 @@ Marketplace have no way to say it, and every consumer has to read the fine print
    licence by accident.
 
 Steps 1–5 are mechanical and can be done in one change once the EULA text exists.
+
+---
+
+## What was done, 2026-12-21
+
+Option C, as set out above, with one correction found on the way.
+
+| Package | Declares | Marketplace `LicenseTypes` |
+| --- | --- | --- |
+| StarterKit, ContentGuard, EnvironmentManager | `PackageLicenseFile` → `LICENSE-COMMERCIAL.txt`, `PackageRequireLicenseAcceptance=true` | `["Free", "Subscription"]` |
+| Shared, Hub, Collaboration, MediaOrder, PropertyRules | `PackageLicenseExpression` → `MIT` | `["Free"]` (Shared has no listing) |
+
+- `Directory.Build.props` no longer carries a licence at all, so nothing is inherited: every packable project states
+  its own, and `LicenceDeclarationTests` (20 tests) fails the build if one declares none, declares two, or a gated
+  package drifts back to MIT.
+- `LICENSE-COMMERCIAL.txt` is at the repository root and packed into the three. It grants unlimited use of the
+  Basics on production sites including client work, unlimited development use, and licensed use of everything else;
+  it explicitly preserves the right to read, debug, extend and keep what you build; and it forbids removing the
+  licence check and redistributing that build. **It has not been reviewed by a lawyer and says so at the top.**
+- The root `LICENSE` now opens by naming which packages the MIT text covers and which it does not.
+
+### The correction
+
+The first attempt set `"LicenseType": "Freemium"` and added a `LicenseUrl`. Fetching the published schema
+(`marketplace.umbraco.com/umbraco-marketplace-schema.json`) showed both were wrong: `LicenseType` is **deprecated**
+in favour of `LicenseTypes`, its enum is only `Free | Purchase | Subscription` — there is no `Freemium` — and
+`LicenseUrl` is not a property at all. All seven listings were then rewritten to `LicenseTypes` and validated
+against the schema: no unknown keys, no invalid values. ContentGuard and EnvironmentManager had carried **no**
+licence field at all.
+
+### Evidence
+
+- All eight packages pack. The nuspecs were read back: three carry `<license type="file">LICENSE-COMMERCIAL.txt</license>`
+  with `requireLicenseAcceptance=true` and the file inside the nupkg; five carry `<license type="expression">MIT</license>`.
+- Architecture **82/82** (62 + the 20 new). Starter Kit **2177/2177**. ContentGuard **517/517**, Environment Manager
+  **397/397**, Collaboration **132/132**, Hub **98/98**, Media Order **137/137**, Property Rules **228/228** —
+  each on **both** Umbraco channels.
+- ContentGuard's own `PackageMetadata_IsReleaseReady` caught the change and was updated to assert the commercial
+  licence rather than MIT; it now also refuses a stray `PackageLicenseExpression`.
+
+### Still to do before publishing
+
+1. **Legal review of `LICENSE-COMMERCIAL.txt`.** The notice at the top of the file must be removed by whoever
+   signs it off, not by whoever drafted it.
+2. Nothing else: the mechanical work is complete and pinned by tests.

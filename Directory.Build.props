@@ -27,7 +27,8 @@
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
     <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</PackageProjectUrl>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- No licence default: each packable project declares its own, MIT or the commercial file, so a new package
+         cannot inherit one by accident. See docs/publishing/LICENCE-DECISION.md; LicenceDeclarationTests pins it. -->
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <!-- Restore/build with -p:UmbracoChannel=17 to retarget the host. Default is 18. Isolated bin/obj per channel. -->
     <UmbracoChannel Condition="'$(UmbracoChannel)' == ''">18</UmbracoChannel>

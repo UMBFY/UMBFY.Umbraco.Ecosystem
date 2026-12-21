@@ -3,7 +3,6 @@
   "Title": "UMBFY Starter Kit for Umbraco",
   "Description": "Reusable website-building foundation for Umbraco 17 and 18: a global design system on native theme tabs, 36 Block Grid components with 185 built-in variants, 37 visual property editors, starter sites, header and footer builders, and additive schema upgrades.",
   "Category": "Themes & Starter Kits",
-  "LicenseType": "Free",
   "PackageType": "Package",
   "AuthorDetails": {
     "Name": "UMBFY",
@@ -19,5 +18,9 @@
     "components",
     "block-grid",
     "property-editors"
+  ],
+  "LicenseTypes": [
+    "Free",
+    "Subscription"
   ]
 }

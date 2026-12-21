@@ -95,29 +95,21 @@ public sealed class ReleasePrepTests
     }
 
     [Fact]
-    public void EveryManifestThatCarriesTheVersionAgreesWithTheProject()
+    public void TheWorkspaceLockFileCarriesTheSameVersion()
     {
-        // Four tracked files repeat the version; the backoffice manifest is what Umbraco shows an administrator,
-        // so a stale one misreports the installed package. wwwroot is build output and regenerates from Client.
-        string version = PackageVersion();
-        string client = Path.Combine(PackageDirectory(), "UMBFY.Umbraco.StarterKit", "Client");
-
-        Assert.Equal(version, JsonVersion(Path.Combine(client, "package.json")));
-        Assert.Equal(version, JsonVersion(Path.Combine(client, "public", "umbraco-package.json")));
-
+        // PackageVersionConsistencyTests already pins the csproj against the backoffice manifest and the client
+        // package.json for every package; only the workspace lock file is left, and npm rewrites it on install.
         JsonElement lockFile = JsonDocument
             .Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "package-lock.json")))
             .RootElement;
+
         Assert.Equal(
-            version,
+            PackageVersion(),
             lockFile.GetProperty("packages")
                 .GetProperty("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client")
                 .GetProperty("version")
                 .GetString());
     }
-
-    private static string JsonVersion(string path) =>
-        JsonDocument.Parse(File.ReadAllText(path)).RootElement.GetProperty("version").GetString()!;
 
     private static string PackageVersion()
     {

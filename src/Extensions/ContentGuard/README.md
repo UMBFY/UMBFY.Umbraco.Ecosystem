@@ -193,6 +193,6 @@ This package’s public docs and issue tracker live in **UMBFY-Packages** (publi
 
 Do not post passwords, connection strings, API keys, license keys, or other secrets in public issues.
 
-## License
+## Licence
 
-MIT
+[UMBFY Commercial Software Licence](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/LICENSE-COMMERCIAL.txt). The Basics are free on any number of production sites, including client work; the other features need a licence key. You may always read, debug and extend the source, and anything you build with it is yours. The one thing the licence does not permit is removing the licence check and redistributing that build.
