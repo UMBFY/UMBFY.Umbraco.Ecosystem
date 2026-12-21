@@ -272,6 +272,8 @@ export interface ShowcaseStatus {
   pages: number;
   missingPages: number;
   version?: string | null;
+  /** Pages an earlier generator made: their content is the customer's, so they are never rewritten. */
+  outdatedPages?: number;
 }
 
 export interface ShowcaseInstallResult {
@@ -281,12 +283,19 @@ export interface ShowcaseInstallResult {
   mediaCreated: number;
   warnings: string[];
   error?: string | null;
+  /** Pages published by this install, and pages created but left unpublished (installing again retries them). */
+  pagesPublished?: number;
+  pagesIncomplete?: number;
 }
 
 export interface ShowcaseRemovalResult {
   success: boolean;
   pagesRemoved: number;
   error?: string | null;
+  /** Kept because the customer's own content sits underneath them, or still used elsewhere on the site. */
+  pagesKept?: number;
+  mediaKept?: number;
+  warnings?: string[];
 }
 
 export const fetchShowcaseStatus = (getConfig: StarterKitAuthConfigProvider, homeKey: string, signal?: AbortSignal) =>

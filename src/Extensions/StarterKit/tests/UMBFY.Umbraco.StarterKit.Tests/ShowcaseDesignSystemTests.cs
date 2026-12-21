@@ -88,6 +88,42 @@ public sealed class ShowcaseDesignSystemTests
         Assert.DoesNotMatch("#[0-9a-fA-F]{3,8}", json);
     }
 
+    /// <summary>
+    /// PR #486 review (P2): a dark band inverts the text tokens, and a block that paints a light surface inside
+    /// it must take the theme's own colours back. The showcase demonstrates that pairing, and the stylesheet
+    /// stops the re-apply rule at the nearest surface so the nested band is not inverted with the rest.
+    /// </summary>
+    [Fact]
+    public void ANestedLightBand_IsDemonstratedInsideADarkOne_AndTheStylesheetStopsAtIt()
+    {
+        string json = Json(Design());
+
+        Assert.Contains("nested light band", json, StringComparison.OrdinalIgnoreCase);
+
+        string css = File.ReadAllText(Path.Combine(
+            Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
+        string rule = css.Split('\n').Single(l =>
+            l.StartsWith(":is(.umbfy-on-dark, .umbfy-has-bg-image) :is([data-umbfy-theme], .umbfy-block)", StringComparison.Ordinal));
+
+        // The nested surface itself, and then everything inside it.
+        Assert.Contains(":not([class*=\"umbfy-section-style--\"])", rule, StringComparison.Ordinal);
+        Assert.Contains(
+            ":not(:is(.umbfy-has-bg, .umbfy-scheme, [class*=\"umbfy-section-style--\"]):not(.umbfy-on-dark, .umbfy-has-bg-image) *)",
+            rule,
+            StringComparison.Ordinal);
+    }
+
+    private static string Root()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Repository root not found.");
+    }
+
     [Fact]
     public void MotionAndParallax_AreShownThroughTheOneDesignSetting()
     {

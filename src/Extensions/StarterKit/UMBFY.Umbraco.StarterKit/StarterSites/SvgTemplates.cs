@@ -11,9 +11,16 @@ namespace UMBFY.Umbraco.StarterKit.StarterSites;
 /// </summary>
 public static partial class SvgTemplates
 {
-    public static IReadOnlyDictionary<string, string> ThemeVariables(ThemeDefinition theme, string siteName)
+    public static IReadOnlyDictionary<string, string> ThemeVariables(ThemeDefinition theme, string siteName) =>
+        ThemeVariables(theme.Configuration.Tokens.Colors, siteName);
+
+    /// <summary>
+    /// The same variables from a resolved palette, for a website on a theme an editor built: its colours live in
+    /// the compiled tokens, not in a built-in theme definition.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ThemeVariables(ColorPalette colors, string siteName)
     {
-        ColorPalette colors = theme.Configuration.Tokens.Colors;
+        ArgumentNullException.ThrowIfNull(colors);
         BrandColorTokens brand = colors.ResolvedBrand;
         SurfaceColorTokens surfaces = colors.ResolvedSurfaces;
         TextColorTokens text = colors.ResolvedText;

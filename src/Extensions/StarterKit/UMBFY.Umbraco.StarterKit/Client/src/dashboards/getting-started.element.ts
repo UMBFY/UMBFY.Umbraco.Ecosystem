@@ -37,6 +37,9 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
   @state() private _showcaseBusy?: string;
   @state() private _showcaseMessage = new Map<string, string>();
 
+  /** Removal deletes content, so it is asked for twice: this holds the website waiting on the second click. */
+  @state() private _showcaseConfirm?: string;
+
   #getConfig?: StarterKitAuthConfigProvider;
 
   override async connectedCallback(): Promise<void> {
@@ -83,19 +86,20 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
   async #showcaseAction(homeKey: string, install: boolean): Promise<void> {
     if (!this.#getConfig) return;
     this._showcaseBusy = homeKey;
+    this._showcaseConfirm = undefined;
     try {
       const message = install
         ? await (async () => {
             const result = await installShowcase(this.#getConfig!, homeKey);
-            return result.success
-              ? `${result.pagesCreated} showcase page${result.pagesCreated === 1 ? "" : "s"} added under this website.`
-              : (result.error ?? "The Component Showcase could not be installed.");
+            if (!result.success) return result.error ?? "The Component Showcase could not be installed.";
+            const added = `${result.pagesCreated} showcase page${result.pagesCreated === 1 ? "" : "s"} added under this website.`;
+            return [added, ...(result.warnings ?? [])].join(" ");
           })()
         : await (async () => {
             const result = await removeShowcase(this.#getConfig!, homeKey);
-            return result.success
-              ? `${result.pagesRemoved} showcase page${result.pagesRemoved === 1 ? "" : "s"} removed. Nothing else was touched.`
-              : (result.error ?? "The Component Showcase could not be removed.");
+            if (!result.success) return result.error ?? "The Component Showcase could not be removed.";
+            const removed = `${result.pagesRemoved} showcase page${result.pagesRemoved === 1 ? "" : "s"} removed. Nothing of your own was deleted.`;
+            return [removed, ...(result.warnings ?? [])].join(" ");
           })();
       const messages = new Map(this._showcaseMessage);
       messages.set(homeKey, message);
@@ -131,12 +135,33 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
             .state=${busy ? "waiting" : undefined} @click=${() => void this.#showcaseAction(site.homeKey, true)}>
             ${status.installed ? "Install missing pages" : "Install Component Showcase"}
           </uui-button>
-          ${status.installed
+          ${status.installed && this._showcaseConfirm !== site.homeKey
             ? html`<uui-button look="secondary" color="danger" label="Remove Component Showcase" ?disabled=${busy}
-                @click=${() => void this.#showcaseAction(site.homeKey, false)}>Remove</uui-button>`
+                @click=${() => (this._showcaseConfirm = site.homeKey)}>Remove</uui-button>`
             : nothing}
         </div>
       </div>
+      ${status.installed && this._showcaseConfirm === site.homeKey
+        ? html`
+            <div class="showcase showcase--confirm" role="alertdialog" aria-label="Remove the Component Showcase">
+              <div class="showcase__body">
+                <strong>Remove ${status.pages} demonstration page${status.pages === 1 ? "" : "s"}?</strong>
+                <p class="muted">
+                  The pages and images this package created are deleted. Pages of your own are never deleted: a
+                  demonstration page you have built under is kept, and so is any demonstration image still used
+                  elsewhere on the website. This cannot be undone, but the showcase can be installed again.
+                </p>
+              </div>
+              <div class="showcase__actions">
+                <uui-button look="primary" color="danger" label="Yes, remove the showcase" ?disabled=${busy}
+                  .state=${busy ? "waiting" : undefined}
+                  @click=${() => void this.#showcaseAction(site.homeKey, false)}>Remove the showcase</uui-button>
+                <uui-button look="secondary" label="Keep the showcase"
+                  @click=${() => (this._showcaseConfirm = undefined)}>Keep it</uui-button>
+              </div>
+            </div>
+          `
+        : nothing}
     `;
   }
 
@@ -284,6 +309,14 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
         display: flex;
         gap: var(--uui-size-space-2);
         flex-wrap: wrap;
+      }
+      .showcase--confirm {
+        border-top: none;
+        padding: var(--uui-size-space-4);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-danger-standalone, #d42054);
+        background: color-mix(in srgb, var(--uui-color-danger-standalone, #d42054) 8%, transparent);
+        border: 1px solid var(--uui-color-danger-standalone, #d42054);
       }
       .layout {
         display: grid;

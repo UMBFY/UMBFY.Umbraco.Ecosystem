@@ -1,11 +1,16 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core;
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Models.Entities;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
 using Umbraco.Cms.Core.IO;
@@ -15,8 +20,14 @@ using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.StarterKit.StarterSites.Showcase;
 
-/// <summary>Whether a site has the showcase, and whether the package has gained pages since it was installed.</summary>
-public sealed record ShowcaseStatus(bool Installed, int Pages, int MissingPages, string? Version);
+/// <summary>
+/// Whether a site has the showcase, and what is not right about it. <paramref name="MissingPages"/> counts the
+/// pages the generator plans that this site has not got, or has got but never published — the number the
+/// dashboard offers to install. <paramref name="OutdatedPages"/> counts pages an earlier generator made: their
+/// content is the customer's now, so a newer generator never rewrites them, and the only way to regenerate one
+/// is to remove the showcase and install it again.
+/// </summary>
+public sealed record ShowcaseStatus(bool Installed, int Pages, int MissingPages, string? Version, int OutdatedPages = 0);
 
 public sealed record ShowcaseInstallResult(
     bool Success,
@@ -24,17 +35,35 @@ public sealed record ShowcaseInstallResult(
     int PagesCreated,
     int MediaCreated,
     IReadOnlyList<string> Warnings,
-    string? Error = null)
+    string? Error = null,
+    int PagesPublished = 0,
+    int PagesIncomplete = 0)
 {
     public static ShowcaseInstallResult Failed(string error) => new(false, null, 0, 0, [], error);
 }
 
-public sealed record ShowcaseRemovalResult(bool Success, int PagesRemoved, string? Error = null);
+/// <summary>
+/// What a removal did. <paramref name="PagesKept"/> counts demonstration pages left in place because the
+/// customer put their own pages underneath them: deleting one would take their work with it.
+/// </summary>
+public sealed record ShowcaseRemovalResult(
+    bool Success,
+    int PagesRemoved,
+    string? Error = null,
+    int PagesKept = 0,
+    int MediaKept = 0,
+    IReadOnlyList<string>? Warnings = null);
 
 /// <summary>Installs, refreshes and removes the Component Showcase for one website.</summary>
 public interface IShowcaseInstaller
 {
     ShowcaseStatus Status(Guid homeKey);
+
+    /// <summary>
+    /// The content this site's showcase owns. Callers that copy or move a website read it so the demonstration
+    /// pages are left behind: a copy of them would belong to no site's record, so nothing could ever remove it.
+    /// </summary>
+    IReadOnlyCollection<Guid> OwnedPages(Guid homeKey);
 
     Task<ShowcaseInstallResult> InstallAsync(Guid homeKey, int userId, CancellationToken cancellationToken = default);
 
@@ -47,7 +76,7 @@ public interface IShowcaseInstaller
 /// did not create. So installing twice adds only what is missing, a customer's edits to a demonstration page are
 /// safe from the next install, and removal deletes exactly the recorded nodes and leaves the website untouched.
 /// </summary>
-public sealed class ShowcaseInstaller : IShowcaseInstaller
+public sealed partial class ShowcaseInstaller : IShowcaseInstaller
 {
     private const string FolderMediaType = "Folder";
     private const string VectorMediaType = "umbracoMediaVectorGraphics";
@@ -68,6 +97,7 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
     private readonly IContentTypeBaseServiceProvider _contentTypeProvider;
     private readonly IKeyValueService _keyValues;
     private readonly IIdKeyMap _idKeys;
+    private readonly IRelationService _relations;
     private readonly IDocumentUrlService _urls;
     private readonly ICoreScopeProvider _scopes;
     private readonly ILogger<ShowcaseInstaller> _logger;
@@ -87,6 +117,7 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         IContentTypeBaseServiceProvider contentTypeProvider,
         IKeyValueService keyValues,
         IIdKeyMap idKeys,
+        IRelationService relations,
         IDocumentUrlService urls,
         ICoreScopeProvider scopes,
         ILogger<ShowcaseInstaller> logger,
@@ -105,6 +136,7 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         _contentTypeProvider = contentTypeProvider;
         _keyValues = keyValues;
         _idKeys = idKeys;
+        _relations = relations;
         _urls = urls;
         _scopes = scopes;
         _logger = logger;
@@ -122,10 +154,59 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
             return new ShowcaseStatus(false, 0, 0, null);
         }
 
-        int live = record.Pages.Count(k => ContentByKey(k) is not null);
-        int planned = _builder.Build().Pages.SelectMany(p => p.SelfAndDescendants()).Count();
-        return new ShowcaseStatus(live > 0, live, Math.Max(0, planned - live), record.Version);
+        // Identity, not arithmetic: a plan ref either has a live, published page on this site or it is missing.
+        // Counting pages instead would call a site complete after the generator gained a variant of a component
+        // it already has — that adds a block to a page, so the count never moves.
+        Dictionary<string, ShowcasePageRecord> owned = Owned(record);
+        int live = 0;
+        int missing = 0;
+        foreach (BlueprintPage page in _builder.Build().Pages.SelectMany(p => p.SelfAndDescendants()))
+        {
+            if (owned.TryGetValue(page.Ref, out ShowcasePageRecord? entry) && ContentByKey(entry.Key) is { } node)
+            {
+                live++;
+                if (!entry.Published || !PublishedContentCompat.IsPublished(node))
+                {
+                    missing++;
+                }
+            }
+            else
+            {
+                missing++;
+            }
+        }
+
+        // A record written before refs were kept cannot be matched this way: its pages are counted as they are,
+        // and the site is reported complete, so an upgrade never deletes or duplicates what it cannot identify.
+        if (owned.Count == 0 && record.Pages.Count > 0)
+        {
+            live = record.Pages.Count(p => ContentByKey(p.Key) is not null);
+            missing = 0;
+        }
+
+        int outdated = record.Pages.Count(p =>
+            !string.Equals(p.Version, GeneratorVersion, StringComparison.Ordinal) && ContentByKey(p.Key) is not null);
+
+        return new ShowcaseStatus(live > 0, live, missing, record.Version, outdated);
     }
+
+    /// <summary>The recorded pages that still carry a plan ref, by ref: this site's showcase, as it stands.</summary>
+    private static Dictionary<string, ShowcasePageRecord> Owned(ShowcaseRecord record)
+    {
+        Dictionary<string, ShowcasePageRecord> owned = new(StringComparer.Ordinal);
+        foreach (ShowcasePageRecord page in record.Pages)
+        {
+            if (!string.IsNullOrEmpty(page.Ref))
+            {
+                owned[page.Ref] = page;
+            }
+        }
+
+        return owned;
+    }
+
+    public IReadOnlyCollection<Guid> OwnedPages(Guid homeKey) =>
+        Read(homeKey) is { } record ? [.. record.Pages.Select(p => p.Key)] : [];
 
     public async Task<ShowcaseInstallResult> InstallAsync(Guid homeKey, int userId, CancellationToken cancellationToken = default)
     {
@@ -144,9 +225,14 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         // right after the first does not contend with the cache work the first one left running.
         ShowcaseStatus status = Status(homeKey);
         ShowcaseRecord record = Read(homeKey) ?? new ShowcaseRecord(GeneratorVersion, null, [], []);
-        if (status.Installed && status.MissingPages == 0)
+
+        // A record written before refs were kept is complete but cannot be identified page by page. Installing
+        // over it creates nothing and writes the refs in, so the next upgrade and the next removal both know
+        // which page is which; after that this site takes the quick answer like any other.
+        bool identified = record.Pages.Count == 0 || Owned(record).Count > 0;
+        if (status.Installed && status.MissingPages == 0 && identified)
         {
-            return new ShowcaseInstallResult(true, record.Pages.Count > 0 ? record.Pages[0] : null, 0, 0, []);
+            return new ShowcaseInstallResult(true, record.Pages.Count > 0 ? record.Pages[0].Key : null, 0, 0, []);
         }
 
         ShowcasePlan plan = _builder.Build();
@@ -154,10 +240,19 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         BlueprintReferences refs = new(home.Name ?? "This website", _time.GetLocalNow().DateTime);
         BlueprintValueConverter converter = new(schema, refs);
 
-        List<Guid> pages = [.. record.Pages];
+        List<ShowcasePageRecord> pages = [.. record.Pages];
+        Dictionary<Guid, int> index = [];
+        for (int i = 0; i < pages.Count; i++)
+        {
+            index[pages[i].Key] = i;
+        }
+
+        Dictionary<string, ShowcasePageRecord> owned = Owned(record);
         List<Guid> mediaKeys = [.. record.Media];
         int pagesCreated = 0;
         int mediaCreated = 0;
+        int pagesPublished = 0;
+        int pagesIncomplete = 0;
 
         Guid? branchRoot = null;
         ShowcaseInstallResult result;
@@ -207,38 +302,50 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
             List<(BlueprintPage Page, IContent Content, bool IsNew)> touched = [];
             foreach (BlueprintPage page in plan.Pages)
             {
-                CreatePage(page, home.Id, userId, record, refs, touched);
+                CreatePage(page, home.Id, userId, owned, record, refs, touched);
             }
 
             foreach ((BlueprintPage page, IContent content, bool isNew) in touched)
             {
-                if (!isNew)
+                if (isNew)
                 {
-                    continue;
+                    ApplyValues(page, content, schema, converter, refs);
+                    _content.Save(content, userId);
+                    pagesCreated++;
                 }
 
-                ApplyValues(page, content, schema, converter, refs);
-                _content.Save(content, userId);
-                pages.Add(content.Key);
-                pagesCreated++;
+                // The ref is written whether the page is new or was found: a record that predates refs gains
+                // them here, so the next install and the next removal both know this page by what it is for.
+                Remember(pages, index, new ShowcasePageRecord(
+                    page.Ref,
+                    content.Key,
+                    isNew ? GeneratorVersion : VersionOf(pages, index, content.Key),
+                    PublishedContentCompat.IsPublished(content)));
             }
 
+            // Publishing: a page created now, and one an earlier install created but could not publish. Until a
+            // page is published it is not installed, so it is tried again rather than counted as done.
             List<IContent> published = [];
             foreach ((BlueprintPage page, IContent content, bool isNew) in touched)
             {
-                if (!isNew)
+                if (!isNew && PublishedContentCompat.IsPublished(content))
                 {
                     continue;
                 }
 
-                if (_content.Publish(content, ["*"], userId).Success)
+                bool ok = _content.Publish(content, ["*"], userId).Success;
+                if (ok)
                 {
                     published.Add(content);
+                    pagesPublished++;
                 }
                 else
                 {
-                    refs.Warnings.Add($"'{page.Name}' was created but not published.");
+                    pagesIncomplete++;
+                    refs.Warnings.Add($"'{page.Name}' was created but could not be published. Installing again will try it again.");
                 }
+
+                Remember(pages, index, new ShowcasePageRecord(page.Ref, content.Key, VersionOf(pages, index, content.Key), ok));
             }
 
             // Publishing through IContentService does not write the routing table that IDocumentUrlService owns,
@@ -249,9 +356,19 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
                 branchRoot = published[0].Key;
             }
 
-            Write(homeKey, new ShowcaseRecord(GeneratorVersion, folder?.Key, pages.Distinct().ToArray(), mediaKeys.Distinct().ToArray()));
+            Write(homeKey, new ShowcaseRecord(GeneratorVersion, folder?.Key, pages, mediaKeys.Distinct().ToArray()));
             scope.Complete();
-            result = new ShowcaseInstallResult(true, touched.Count > 0 ? touched[0].Content.Key : null, pagesCreated, mediaCreated, refs.Warnings);
+            result = new ShowcaseInstallResult(
+                pagesIncomplete == 0,
+                touched.Count > 0 ? touched[0].Content.Key : null,
+                pagesCreated,
+                mediaCreated,
+                refs.Warnings,
+                pagesIncomplete == 0
+                    ? null
+                    : $"{pagesIncomplete} of {pagesPublished + pagesIncomplete} pages could not be published. The rest are installed; install again to try the others.",
+                pagesPublished,
+                pagesIncomplete);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -291,32 +408,107 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         try
         {
             using ICoreScope scope = _scopes.CreateCoreScope();
+            List<string> warnings = [];
+            List<ShowcasePageRecord> survivors = [];
+            List<Guid> survivingMedia = [];
+            List<Guid> gone = [];
             int removed = 0;
 
-            // Recorded nodes only, and the root first: deleting a parent takes its children with it, so count
-            // every recorded page that is gone afterwards rather than the delete calls that ran.
-            foreach (Guid key in record.Pages)
+            // Recorded nodes only, and only the ones that are still there.
+            Dictionary<Guid, IContent> nodes = [];
+            foreach (ShowcasePageRecord page in record.Pages)
             {
-                if (ContentByKey(key) is { } page)
+                if (ContentByKey(page.Key) is { } node)
                 {
-                    _content.Delete(page, userId);
+                    nodes[page.Key] = node;
                 }
             }
 
-            removed = record.Pages.Count(k => ContentByKey(k) is null);
+            // A demonstration page the customer has built under is not ours to delete: Umbraco deletes a page's
+            // descendants with it, so that would take their work too. Keep such a page, and with it every
+            // recorded page above it, because deleting one of those would delete the kept page just the same.
+            HashSet<Guid> recorded = [.. nodes.Keys];
+            HashSet<Guid> keep = [.. nodes.Where(n => HasUnrecordedDescendant(n.Value, recorded)).Select(n => n.Key)];
 
+            // Deepest first, so each page goes before the page it sits under and every delete can be checked
+            // rather than assumed to have happened with its parent.
+            foreach (IContent node in nodes.Values.Where(n => !keep.Contains(n.Key)).OrderByDescending(n => n.Level).ToArray())
+            {
+                if (_content.Delete(node, userId) is { Success: false })
+                {
+                    warnings.Add($"\"{node.Name}\" could not be deleted.");
+                }
+            }
+
+            foreach (ShowcasePageRecord page in record.Pages)
+            {
+                if (ContentByKey(page.Key) is null)
+                {
+                    removed++;
+                    gone.Add(page.Key);
+                }
+                else
+                {
+                    survivors.Add(page);
+                }
+            }
+
+            int keptPages = survivors.Count;
+            if (keptPages > 0)
+            {
+                warnings.Add(keptPages == 1
+                    ? "One demonstration page was kept because your own pages sit underneath it. Move or delete those first to remove it."
+                    : $"{keptPages} demonstration pages were kept because your own pages sit underneath them. Move or delete those first to remove them.");
+            }
+
+            // Images: one an editor reused on a page outside the showcase stays, and so does the folder for as
+            // long as anything is still in it.
+            HashSet<Guid> removedPages = [.. gone];
+            int keptMedia = 0;
             foreach (Guid key in record.Media)
             {
-                if (MediaByKey(key) is { } media)
+                if (key == record.MediaFolder || MediaByKey(key) is not { } media)
                 {
-                    _media.Delete(media, userId);
+                    continue;
+                }
+
+                if (ReferencedElsewhere(media, removedPages) || _media.Delete(media, userId) is { Success: false })
+                {
+                    survivingMedia.Add(key);
+                    keptMedia++;
                 }
             }
 
-            _keyValues.SetValue(RecordKey(homeKey), string.Empty);
+            if (record.MediaFolder is { } folderKey && MediaByKey(folderKey) is { } folder)
+            {
+                _media.GetPagedChildren(folder.Id, 0, 1, out long inFolder);
+                if (inFolder > 0 || _media.Delete(folder, userId) is { Success: false })
+                {
+                    survivingMedia.Add(folderKey);
+                }
+            }
+
+            if (keptMedia > 0)
+            {
+                warnings.Add(keptMedia == 1
+                    ? "One demonstration image is still used outside the showcase and was kept."
+                    : $"{keptMedia} demonstration images are still used outside the showcase and were kept.");
+            }
+
+            // Whatever survived is still the showcase's: the record keeps it, so a later install recognises it
+            // instead of building a second copy, and a later removal can finish once the customer's pages move.
+            if (survivors.Count > 0 || survivingMedia.Count > 0)
+            {
+                Write(homeKey, record with { Pages = survivors, Media = [.. survivingMedia.Distinct()] });
+            }
+            else
+            {
+                _keyValues.SetValue(RecordKey(homeKey), string.Empty);
+            }
+
             scope.Complete();
-            await _urls.DeleteUrlsFromCacheAsync(record.Pages).ConfigureAwait(false);
-            return new ShowcaseRemovalResult(true, removed);
+            await _urls.DeleteUrlsFromCacheAsync(gone).ConfigureAwait(false);
+            return new ShowcaseRemovalResult(true, removed, null, keptPages, keptMedia, warnings);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -331,11 +523,12 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         BlueprintPage page,
         int parentId,
         int userId,
+        Dictionary<string, ShowcasePageRecord> owned,
         ShowcaseRecord record,
         BlueprintReferences refs,
         List<(BlueprintPage, IContent, bool)> touched)
     {
-        IContent? content = Existing(page, parentId, record);
+        IContent? content = Existing(page, parentId, owned, record);
         bool isNew = content is null;
         if (content is null)
         {
@@ -348,17 +541,34 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
         touched.Add((page, content, isNew));
         foreach (BlueprintPage child in page.Children)
         {
-            CreatePage(child, content.Id, userId, record, refs, touched);
+            CreatePage(child, content.Id, userId, owned, record, refs, touched);
         }
     }
 
-    /// <summary>A page this installer created before, found by name among the parent's children and confirmed
-    /// against the record: a page with the same name that the installer did not create is never touched.</summary>
-    private IContent? Existing(BlueprintPage page, int parentId, ShowcaseRecord record)
+    /// <summary>
+    /// The page this installer made from <paramref name="page"/>, if it is still there. The plan ref in the
+    /// record is the identity, never the name: a demonstration page the customer renamed is recognised rather
+    /// than built a second time, and a page of their own that happens to share a name is never touched. A record
+    /// written before refs were kept has none, so its pages are still matched by name among the parent's
+    /// children, and only when the record owns them.
+    /// </summary>
+    private IContent? Existing(BlueprintPage page, int parentId, Dictionary<string, ShowcasePageRecord> owned, ShowcaseRecord record)
     {
+        if (owned.TryGetValue(page.Ref, out ShowcasePageRecord? entry))
+        {
+            // Wherever the customer has moved it to: it is ours, so it is never duplicated here.
+            return ContentByKey(entry.Key);
+        }
+
+        HashSet<Guid> legacy = [.. record.Pages.Where(p => p.Ref.Length == 0).Select(p => p.Key)];
+        if (legacy.Count == 0)
+        {
+            return null;
+        }
+
         foreach (IContent child in _content.GetPagedChildren(parentId, 0, 200, out _))
         {
-            if (record.Pages.Contains(child.Key) && string.Equals(child.Name, page.Name, StringComparison.Ordinal))
+            if (legacy.Contains(child.Key) && string.Equals(child.Name, page.Name, StringComparison.Ordinal))
             {
                 return child;
             }
@@ -366,6 +576,51 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
 
         return null;
     }
+
+    /// <summary>Whether anything the record does not own sits under this page, at any depth.</summary>
+    private bool HasUnrecordedDescendant(IContent node, HashSet<Guid> recorded)
+    {
+        foreach (IContent child in _content.GetPagedChildren(node.Id, 0, 500, out _))
+        {
+            if (!recorded.Contains(child.Key) || HasUnrecordedDescendant(child, recorded))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether anything outside the pages just deleted still points at this image. Umbraco records a relation
+    /// for every document that uses a media item, so a demonstration image an editor reused on a page of their
+    /// own is recognised and kept. Both ends of the relation are read: keeping an image that turns out to be
+    /// unused costs a file, deleting one that is used breaks a page.
+    /// </summary>
+    private bool ReferencedElsewhere(IMedia media, HashSet<Guid> removedPages)
+    {
+        IEnumerable<IUmbracoEntity> related = _relations
+            .GetPagedParentEntitiesByChildId(media.Id, 0, 200, out _, UmbracoObjectTypes.Document)
+            .Concat(_relations.GetPagedChildEntitiesByParentId(media.Id, 0, 200, out _, UmbracoObjectTypes.Document));
+        return related.Any(e => !removedPages.Contains(e.Key));
+    }
+
+    /// <summary>Keeps one entry per node, so installing twice never records the same page twice.</summary>
+    private static void Remember(List<ShowcasePageRecord> pages, Dictionary<Guid, int> index, ShowcasePageRecord entry)
+    {
+        if (index.TryGetValue(entry.Key, out int at))
+        {
+            pages[at] = entry;
+            return;
+        }
+
+        index[entry.Key] = pages.Count;
+        pages.Add(entry);
+    }
+
+    /// <summary>The generator that made a page: kept as it is, because its content is the customer's now.</summary>
+    private static string VersionOf(List<ShowcasePageRecord> pages, Dictionary<Guid, int> index, Guid key) =>
+        index.TryGetValue(key, out int at) ? pages[at].Version : GeneratorVersion;
 
     private static void ApplyValues(BlueprintPage page, IContent content, IBlueprintSchema schema, BlueprintValueConverter converter, BlueprintReferences refs)
     {
@@ -412,18 +667,92 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
 
     private static string MediaFolderName(IContent home) => (home.Name ?? "Website") + " showcase";
 
-    /// <summary>The site's own theme colours the demonstration images, exactly as a starter site's do.</summary>
+    /// <summary>
+    /// The colours of the theme this website actually uses, so the demonstration images match the site rather
+    /// than whichever built-in theme happens to sort first. A website on a theme an editor built is read from
+    /// that theme's own node, exactly as the design editors and the render path read it; a website on a preset
+    /// is resolved by id; a website on neither falls back to the default theme.
+    /// </summary>
     private IReadOnlyDictionary<string, string> ThemeVariables(IContent home)
     {
-        ThemeDefinition? theme = _themes.All.FirstOrDefault();
-        return theme is null
-            ? new Dictionary<string, string>(StringComparer.Ordinal)
-            : SvgTemplates.ThemeVariables(theme, home.Name ?? "This website");
+        string siteName = home.Name ?? "This website";
+        try
+        {
+            IContent? settings = Picked(home, SiteBuilderAliases.SiteSettings);
+            IContent? themeNode = (settings is null ? null : Picked(settings, SiteBuilderAliases.SiteTheme))
+                ?? Picked(home, SiteBuilderAliases.SiteTheme);
+            if (themeNode is not null)
+            {
+                ThemeRecipe recipe = ThemeRecipe.Parse(themeNode.GetValue<string>(SiteBuilderAliases.ThemeDesign)) ?? new ThemeRecipe();
+                ThemeBuildResult built = ThemeRecipeBuilder.Build(
+                    recipe, ThemeRecipeBuilder.ThemeIdFor(themeNode.Key), themeNode.Name ?? siteName);
+                return SvgTemplates.ThemeVariables(built.Effective.Tokens.Colors, siteName);
+            }
+
+            EffectiveTheme effective = _themes.Resolve(SelectedThemeId(settings) ?? SelectedThemeId(home));
+            return SvgTemplates.ThemeVariables(effective.Tokens.Colors, siteName);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            // Demonstration images are worth less than the install: fall back to the default theme's colours.
+            _logger.LogWarning(ex, "The theme of {Home} could not be read; the showcase images use the default theme.", home.Key);
+            return SvgTemplates.ThemeVariables(_themes.Resolve(null).Tokens.Colors, siteName);
+        }
     }
+
+    /// <summary>The theme id chosen with the Theme selector (preset mode), as the website resolves it.</summary>
+    private static string? SelectedThemeId(IContent? content)
+    {
+        if (content is null || !content.HasProperty(SiteBuilderAliases.Theme) ||
+            content.GetValue<string>(SiteBuilderAliases.Theme) is not { Length: > 0 } json)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<ThemeSelectorValue>(json, PropertyEditorJson.Options) is
+                { Mode: StyleValueMode.Preset, ThemeId: { Length: > 0 } id }
+                ? id
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The node a picker property points at, read from the key in its stored UDI.</summary>
+    private IContent? Picked(IContent content, string alias)
+    {
+        if (!content.HasProperty(alias) || content.GetValue(alias)?.ToString() is not { } value ||
+            KeyPattern().Match(value) is not { Success: true } match ||
+            !Guid.TryParse(match.Value, out Guid key))
+        {
+            return null;
+        }
+
+        return ContentByKey(key) is { Trashed: false } picked ? picked : null;
+    }
+
+    [GeneratedRegex("[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]
+    private static partial Regex KeyPattern();
 
     // ---------------------------------------------------------------- record
 
-    private sealed record ShowcaseRecord(string Version, Guid? MediaFolder, IReadOnlyList<Guid> Pages, IReadOnlyList<Guid> Media);
+    /// <summary>
+    /// One page this installer made: the plan ref it was made from, the node it became, the generator that made
+    /// it, and whether it reached a published state. The ref is the identity — a page is recognised by what it
+    /// was made from, never by its name, so renaming a demonstration page does not make the installer forget it
+    /// or build a second one beside it.
+    /// </summary>
+    private sealed record ShowcasePageRecord(string Ref, Guid Key, string Version, bool Published);
+
+    private sealed record ShowcaseRecord(
+        string Version,
+        Guid? MediaFolder,
+        IReadOnlyList<ShowcasePageRecord> Pages,
+        IReadOnlyList<Guid> Media);
 
     private ShowcaseRecord? Read(Guid homeKey)
     {
@@ -435,9 +764,43 @@ public sealed class ShowcaseInstaller : IShowcaseInstaller
 
         try
         {
-            return JsonSerializer.Deserialize<ShowcaseRecord>(json);
+            JsonNode? node = JsonNode.Parse(json);
+            if (node is not JsonObject obj)
+            {
+                return null;
+            }
+
+            string version = obj["Version"]?.GetValue<string>() ?? GeneratorVersion;
+            Guid? folder = obj["MediaFolder"]?.GetValue<Guid?>();
+            Guid[] media = obj["Media"] is JsonArray mediaArray
+                ? [.. mediaArray.Select(m => m!.GetValue<Guid>())]
+                : [];
+
+            List<ShowcasePageRecord> pages = [];
+            if (obj["Pages"] is JsonArray pageArray)
+            {
+                foreach (JsonNode? item in pageArray)
+                {
+                    // A record written before refs were kept holds bare keys. Those pages are still owned, and
+                    // still removable; they have no ref, so they are matched by name as they were before.
+                    if (item is JsonValue value && value.TryGetValue(out Guid legacy))
+                    {
+                        pages.Add(new ShowcasePageRecord(string.Empty, legacy, version, true));
+                    }
+                    else if (item is JsonObject page && page["Key"]?.GetValue<Guid>() is { } key)
+                    {
+                        pages.Add(new ShowcasePageRecord(
+                            page["Ref"]?.GetValue<string>() ?? string.Empty,
+                            key,
+                            page["Version"]?.GetValue<string>() ?? version,
+                            page["Published"]?.GetValue<bool>() ?? true));
+                    }
+                }
+            }
+
+            return new ShowcaseRecord(version, folder, pages, media);
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
         {
             return null;
         }

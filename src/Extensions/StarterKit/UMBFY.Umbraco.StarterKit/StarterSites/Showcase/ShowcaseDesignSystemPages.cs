@@ -68,6 +68,8 @@ internal static class ShowcaseDesignSystemPages
                 "comfortable"));
         }
 
+        blocks.Add(NestedContrast());
+
         return Page(
             Ref("colours"),
             "Colours and schemes",
@@ -297,6 +299,48 @@ internal static class ShowcaseDesignSystemPages
             // The text component's copy lives in its rich-text body, not in a "description" property.
             ["body"] = "<p>" + description + "</p>",
             ["settings"] = new JsonObject { ["variant"] = "default" },
+        };
+
+    /// <summary>
+    /// A light band inside a dark one. The dark band flips the text tokens so everything in it reads on dark;
+    /// a block that paints a light surface of its own has to take those tokens back, or its text comes out
+    /// near-white on near-white. This is the pairing that regression shows up in, so the showcase renders it.
+    /// </summary>
+    private static JsonObject NestedContrast() =>
+        new()
+        {
+            ["type"] = "section",
+            ["settings"] = new JsonObject
+            {
+                ["spacing"] = new JsonObject { ["preset"] = "comfortable" },
+                ["background"] = Background(DesignTokenIds.ColorSurfaceInverse),
+            },
+            ["areas"] = new JsonObject
+            {
+                ["content"] = new JsonArray
+                {
+                    Text(
+                        "Light inside dark",
+                        "This text sits straight on the dark band, so it takes the band's contrasting colours."),
+                    NestedLightBlock(),
+                },
+            },
+        };
+
+    /// <summary>A block with its own light Background: a light surface nested inside the dark band.</summary>
+    private static JsonObject NestedLightBlock() =>
+        new()
+        {
+            ["type"] = "text",
+            ["heading"] = "A nested light band keeps the theme's own colours",
+            ["body"] = "<p>This block paints its own light surface, so its text stays the theme's reading colour "
+                + "rather than the dark band's — and so does everything inside it. A named section style from "
+                + "the Sections tab behaves the same way (ADR-0022).</p>",
+            ["settings"] = new JsonObject
+            {
+                ["variant"] = "default",
+                ["background"] = Background(DesignTokenIds.ColorSurfacePage),
+            },
         };
 
     /// <summary>A real Section Container, so the band is the theme's own, not a copy of it.</summary>

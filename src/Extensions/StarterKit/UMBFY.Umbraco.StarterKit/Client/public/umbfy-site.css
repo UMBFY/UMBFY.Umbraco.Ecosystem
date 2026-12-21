@@ -42,8 +42,10 @@ body.umbfy-site {
 }
 /* A nested block carries data-umbfy-theme, which re-declares the theme's token values and would otherwise
    cancel the flip above for everything inside a dark band. Re-apply it to descendants that do not paint a
-   surface of their own (a block with its own background or scheme keeps its colours, as ADR-0022 requires). */
-:is(.umbfy-on-dark, .umbfy-has-bg-image) :is([data-umbfy-theme], .umbfy-block):not(.umbfy-has-bg):not(.umbfy-scheme):not(.umbfy-on-dark) {
+   surface of their own (a block with its own background, scheme or named section style keeps its colours, as
+   ADR-0022 requires), and stop at the nearest such surface: everything inside a nested light band belongs to
+   that band, so inverting it there would put near-white text on a light background. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is([data-umbfy-theme], .umbfy-block):not(.umbfy-has-bg):not(.umbfy-scheme):not(.umbfy-on-dark):not([class*="umbfy-section-style--"]):not(:is(.umbfy-has-bg, .umbfy-scheme, [class*="umbfy-section-style--"]):not(.umbfy-on-dark, .umbfy-has-bg-image) *) {
   --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);

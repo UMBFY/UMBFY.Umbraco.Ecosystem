@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.StarterSites;
+using UMBFY.Umbraco.StarterKit.StarterSites.Showcase;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.ContentEditing;
@@ -82,6 +83,7 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
     private readonly ICoreScopeProvider _scopes;
     private readonly IDocumentUrlService _urls;
     private readonly IWebsiteSettingsProvisioner _settings;
+    private readonly IShowcaseInstaller _showcase;
     private readonly ILogger<SiteProvisioningService> _logger;
 
     public SiteProvisioningService(
@@ -94,6 +96,7 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
         ICoreScopeProvider scopes,
         IDocumentUrlService urls,
         IWebsiteSettingsProvisioner settings,
+        IShowcaseInstaller showcase,
         ILogger<SiteProvisioningService> logger)
     {
         _content = content;
@@ -105,6 +108,7 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
         _scopes = scopes;
         _urls = urls;
         _settings = settings;
+        _showcase = showcase;
         _logger = logger;
     }
 
@@ -158,6 +162,15 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
             IContent home = _content.Copy(source, Constants.System.Root, relateToOriginal: false, recursive: true, userId)
                 ?? throw new InvalidOperationException("The pages could not be copied.");
             List<(IContent Source, IContent Copy)> pages = Pair(source, home, warnings);
+
+            // The Component Showcase belongs to the website it was installed on: the ownership record names
+            // that site's nodes, so copies of it would be demonstration pages no record owns — never removable,
+            // never upgraded, and counted against the original. Leave them out of the copy.
+            int showcasePages = DropCopiedShowcase(source, pages, userId);
+            if (showcasePages > 0)
+            {
+                warnings.Add($"The Component Showcase ({showcasePages} pages) was not copied. Install it on \"{name}\" from Getting Started when you want it.");
+            }
 
             List<(IContent Source, IContent Copy)> settingsNodes = [];
             IContent settings;
@@ -397,6 +410,37 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
     }
 
     /// <summary>Source and copy, node by node in tree order (parents before children).</summary>
+    /// <summary>
+    /// Deletes the copies of the source site's showcase pages and drops them from the pairs, so nothing further
+    /// in the clone remaps, saves or publishes them. Returns how many pages went.
+    /// </summary>
+    private int DropCopiedShowcase(IContent source, List<(IContent Source, IContent Copy)> pages, int userId)
+    {
+        HashSet<Guid> owned = [.. _showcase.OwnedPages(source.Key)];
+        if (owned.Count == 0)
+        {
+            return 0;
+        }
+
+        List<IContent> copies = [.. pages.Where(p => owned.Contains(p.Source.Key)).Select(p => p.Copy)];
+        if (copies.Count == 0)
+        {
+            return 0;
+        }
+
+        // Deepest first, so each copy goes before the copy it sits under.
+        foreach (IContent copy in copies.OrderByDescending(c => c.Level))
+        {
+            if (_content.GetById(copy.Id) is { } live)
+            {
+                _content.Delete(live, userId);
+            }
+        }
+
+        pages.RemoveAll(p => owned.Contains(p.Source.Key));
+        return copies.Count;
+    }
+
     private List<(IContent Source, IContent Copy)> Pair(IContent source, IContent copy, List<string> warnings)
     {
         List<(IContent, IContent)> pairs = [(source, copy)];
