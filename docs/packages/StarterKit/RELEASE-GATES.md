@@ -29,7 +29,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 11a | Listing and README a customer sees (#269) | `dotnet test … --filter ReleasePrepTests` | VERIFIED — 5/5 (section 11) |
 | 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.104.0.nupkg` | **BLOCKED — owner action** (section 4) |
 | 13 | Browser QA suites (20 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` | VERIFIED — 160 passed, 0 failed; the first-run suite (#267) and the maps-and-embeds suite (#271, #272) each passed 16/16 (3 viewports) on Umbraco 18 and on 17 on 2026-12-21, and the phone-menu suite (#270) 15/15 on each channel |
-| 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux against the pipeline's own website; **not re-measured** on `8e0535ce` (section 16); Windows baselines PENDING |
+| 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux: 22 of 24 checks match the committed baselines on `f0817bc6` (2026-12-22, section 17); the two that differ carry this host's website name, not a design change; Windows baselines PENDING |
 | 16 | Endpoint security probes (#268) | suite `19-endpoint-security` + `Sk268ApiSurfaceTests` | VERIFIED — 5/5 in the browser and 4/4 in the package tests (section 12) |
 | 17 | Keyboard and ARIA on the interactive components (#268) | suite `20-interactive-a11y` | VERIFIED — 12/12 across three viewports on Umbraco 18 (section 13) |
 | 15 | Self-hosted CI run of 1–14 | `.github/workflows/starter-kit-qa.yml` | FAILED then fixed — see section 7; awaiting the next run |
@@ -621,3 +621,27 @@ the baselines belong to.
 A showcase generated from scratch by the pipeline (not by repairing one page) renders card media on
 `/component-showcase/cards-and-listings/card-grid/`, which is the fix in `11f00d20` arriving through the
 normal install path.
+
+
+## 17. Gate 14 re-measured on Linux (2026-12-22, `f0817bc6`)
+
+The run in section 16 was not a measurement: the website it ran against was named differently from the one
+the baselines were captured on, so every screenshot differed by a few pixels of chrome. The host was rebuilt
+from this branch, its theme put back to the design the baselines were taken on, and the suite run again at
+the three widths with `CI=1`, under which Playwright writes no baseline.
+
+| Result | Count |
+| --- | --- |
+| Matched the committed baseline | 22 |
+| Differed | 2 — the home page at 1440 and 390 |
+
+Both differences were looked at rather than assumed. The home page carries the website's name in its own
+copy and in the header: the baselines read "QA Blank", this host reads "My Website", which also wraps the
+hero heading onto a second line and makes the page 58px taller. Everything else on the page is identical,
+and the same page matches at 768, where the heading wraps the same way either way. Setting the site's
+`siteName` to the baselines' value did not change it, because the heading is page content written when the
+website was created, not a setting.
+
+So this is a fixture difference, not a visual regression, and the design is unchanged on the 22 pages that
+could be compared. **No baseline was approved, written or replaced.** A clean 24 of 24 needs a website
+seeded with the baselines' name; the pipeline's own `setup` project creates one, which is how CI will run it.
