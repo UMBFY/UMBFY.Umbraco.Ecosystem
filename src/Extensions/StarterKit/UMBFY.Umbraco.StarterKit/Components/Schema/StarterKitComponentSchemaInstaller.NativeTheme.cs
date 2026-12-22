@@ -544,6 +544,80 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// end rather than in its declared place. Only the package's own tabs are touched, and only their sort
     /// order; a tab a site added keeps its position. Idempotent.
     /// </summary>
+    /// <summary>
+    /// 0.105: groups the Fonts tab the way an editor works through it (<see cref="NativeThemeProperties.FontsGroups"/>):
+    /// the fonts first, then body text, headings, heading styles and text details. The fields shipped loose on
+    /// the tab; they are moved into the groups with their values, and nothing is removed.
+    /// </summary>
+    private async Task ArrangeFontsTabAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_contentTypes.Get(SiteBuilderAliases.ThemeDocumentTypeKey) is { } theme && ArrangeFontsTab(theme))
+        {
+            await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Puts each Fonts field in its group, in order. True when anything changed.</summary>
+    internal static bool ArrangeFontsTab(IContentType theme)
+    {
+        string tab = NativeThemeProperties.FontsTab;
+        if (!theme.PropertyGroups.Any(g => string.Equals(g.Alias, tab, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        bool dirty = false;
+        foreach ((string alias, string name, int sortOrder) in NativeThemeProperties.FontsGroups)
+        {
+            NativeThemeProperty[] fields = NativeThemeProperties.All
+                .Where(p => p.Tab == tab && p.Group == alias && theme.PropertyTypeExists(p.Alias))
+                .ToArray();
+            if (fields.Length == 0)
+            {
+                continue;
+            }
+
+            string groupAlias = tab + "/" + alias;
+            PropertyGroup? group = FindThemeGroup(theme, groupAlias);
+            if (group is null)
+            {
+                theme.AddPropertyGroup(groupAlias, name);
+                group = FindThemeGroup(theme, groupAlias)!;
+                dirty = true;
+            }
+
+            if (group.Type != PropertyGroupType.Group || group.Name != name || group.SortOrder != sortOrder)
+            {
+                group.Type = PropertyGroupType.Group;
+                group.Name = name;
+                group.SortOrder = sortOrder;
+                dirty = true;
+            }
+
+            foreach (NativeThemeProperty field in fields)
+            {
+                bool inGroup = group.PropertyTypes?.Any(t => string.Equals(t.Alias, field.Alias, StringComparison.OrdinalIgnoreCase)) == true;
+                if (!inGroup && theme.MovePropertyType(field.Alias, groupAlias))
+                {
+                    dirty = true;
+                }
+
+                IPropertyType type = theme.PropertyTypes.First(t => string.Equals(t.Alias, field.Alias, StringComparison.OrdinalIgnoreCase));
+                if (type.SortOrder != field.SortOrder)
+                {
+                    type.SortOrder = field.SortOrder;
+                    dirty = true;
+                }
+            }
+        }
+
+        return dirty;
+    }
+
+    private static PropertyGroup? FindThemeGroup(IContentType theme, string alias) =>
+        theme.PropertyGroups.FirstOrDefault(g => string.Equals(g.Alias, alias, StringComparison.OrdinalIgnoreCase));
+
     private async Task EnsureNativeThemeTabOrderAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

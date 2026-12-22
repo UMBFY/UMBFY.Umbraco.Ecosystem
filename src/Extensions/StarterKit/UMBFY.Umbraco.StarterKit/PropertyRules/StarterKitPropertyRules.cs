@@ -12,7 +12,7 @@ namespace UMBFY.Umbraco.StarterKit.PropertyRules;
 public sealed record RuleElement(Guid Key, string Alias, IReadOnlyDictionary<string, Guid> Properties);
 
 /// <summary>
-/// The intro and outro rules this package would like UMBFY Property Rules to hold, as that package's own
+/// The intro and outro rules (and, since 0.105, the Theme's own-font rules) this package would like UMBFY Property Rules to hold, as that package's own
 /// import payload.
 ///
 /// Umbraco itself has no conditional property visibility: "Show intro" and "Show outro" govern the rendered
@@ -49,6 +49,12 @@ public static class StarterKitPropertyRules
         ComponentSchemaAliases.OutroButtonsAlias,
     ];
 
+    /// <summary>The value the font picker stores for a font of the site's own.</summary>
+    internal const string CustomFont = "custom";
+
+    private static string[] FontTargets(string role) =>
+        [$"font{role}Name", $"font{role}Category", $"font{role}Files"];
+
     /// <summary>
     /// Builds the import payload for the element types given. An element with neither switch is passed over,
     /// and a rule only ever targets fields the element actually has, so an import resolves every reference.
@@ -68,6 +74,19 @@ public static class StarterKitPropertyRules
                 "Outro: the closing block follows its switch",
                 "While \"Show outro\" is on, the closing heading, text and buttons are shown. Off hides them here "
                 + "as well as on the page; nothing is cleared.");
+
+            // 0.105: on the Theme, a font's name, fallback category and Media files describe a font of the site's
+            // own, so they show only while "Your own font" is the choice.
+            Add(rules, element, "fontHeadingId", FontTargets("Heading"), "heading-font",
+                "Heading font: your own font's fields follow the choice",
+                "The heading font's name, category and files show while \"Your own font\" is picked. Another "
+                + "choice hides them; nothing is cleared.",
+                "equals", [CustomFont]);
+            Add(rules, element, "fontBodyId", FontTargets("Body"), "body-font",
+                "Body font: your own font's fields follow the choice",
+                "The body font's name, category and files show while \"Your own font\" is picked. Another "
+                + "choice hides them; nothing is cleared.",
+                "equals", [CustomFont]);
         }
 
         return new RulesExport(FormatVersion, writtenUtc, rules);
@@ -80,7 +99,9 @@ public static class StarterKitPropertyRules
         IReadOnlyList<string> targetAliases,
         string part,
         string name,
-        string description)
+        string description,
+        string @operator = "isTrue",
+        IReadOnlyList<string>? values = null)
     {
         if (!element.Properties.TryGetValue(switchAlias, out Guid switchKey))
         {
@@ -113,7 +134,7 @@ public static class StarterKitPropertyRules
             Priority: 0,
             new RuleSpecification(
                 RuleSchemaVersion,
-                new RuleConditionGroup("and", [new RuleCondition(switchKey, switchAlias, "currentElement", "isTrue", [])], []),
+                new RuleConditionGroup("and", [new RuleCondition(switchKey, switchAlias, "currentElement", @operator, values ?? [])], []),
                 targets)));
     }
 

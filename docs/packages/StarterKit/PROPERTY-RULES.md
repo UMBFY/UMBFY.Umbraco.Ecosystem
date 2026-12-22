@@ -34,12 +34,14 @@ the backoffice and enforced again at publish. This package writes the rules for 
 3. Import it under **Settings → Property Rules → Import**. The import is a dry run until you confirm it, so you
    see the plan — which rules would be created, which skipped — before anything is written.
 
-That is the whole change. Two rules per headed element type:
+That is the whole change. Two rules per headed element type, and two on the Theme (0.105):
 
 | Rule | When | Then | Otherwise |
 | --- | --- | --- | --- |
 | Intro | `showIntro` is ticked | show `heading` and `description` | hide both |
 | Outro | `showOutro` is ticked | show `outroHeading`, `outroDescription`, `outroButtons` | hide all three |
+| Heading font (Theme) | `fontHeadingId` is `custom` ("Your own font") | show `fontHeadingName`, `fontHeadingCategory`, `fontHeadingFiles` | hide all three |
+| Body font (Theme) | `fontBodyId` is `custom` | show `fontBodyName`, `fontBodyCategory`, `fontBodyFiles` | hide all three |
 
 Nothing is made required and nothing is made read-only: the rules govern what is on screen and nothing else, so
 a block whose intro is off still publishes, and hiding a field never clears it.

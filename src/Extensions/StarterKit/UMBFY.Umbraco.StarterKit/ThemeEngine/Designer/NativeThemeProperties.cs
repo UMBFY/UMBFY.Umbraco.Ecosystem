@@ -176,6 +176,20 @@ public static class NativeThemeProperties
     public const string GeneralTab = "themeGeneral";
     public const string ColoursTab = "themeColours";
     public const string FontsTab = "themeFonts";
+
+    /// <summary>
+    /// The groups of the Fonts tab, in order (0.105): the fonts the theme may use, then body text, then headings,
+    /// then per-role heading styles, then the smaller text details. Each Fonts property's <c>Group</c> names one;
+    /// the installer creates them inside the tab and moves an upgraded site's fields into them.
+    /// </summary>
+    public static IReadOnlyList<(string Alias, string Name, int SortOrder)> FontsGroups { get; } =
+    [
+        ("families", "Font families", 0),
+        ("body", "Body text", 10),
+        ("headings", "Headings", 20),
+        ("headingStyles", "Heading styles", 30),
+        ("details", "Text details", 40),
+    ];
     public const string SpacesTab = "themeSpaces";
     public const string ButtonsTab = "themeButtons";
     public const string SectionsTab = "themeSections";
@@ -243,76 +257,76 @@ public static class NativeThemeProperties
         // --- Fonts ---
         NativeThemeProperty.Font(
             "fontHeadingId", "Heading font", "System fonts download nothing; Google Fonts cover most designs; \"Your own font\" uses files from the Media library.",
-            FontsTab, "families", 0, "Fonts.Heading.Id"),
+            FontsTab, "headings", 200, "Fonts.Heading.Id"),
         NativeThemeProperty.Text(
             "fontHeadingName", "Heading font name", "Shown in the backoffice. Leave empty to use the catalogue name.",
-            FontsTab, "families", 10, "Fonts.Heading.Name"),
+            FontsTab, "headings", 210, "Fonts.Heading.Name"),
         NativeThemeProperty.Text(
             "fontHeadingCategory", "Heading font category", "Catalogue category, e.g. serif or sans-serif.",
-            FontsTab, "families", 20, "Fonts.Heading.Category"),
+            FontsTab, "headings", 220, "Fonts.Heading.Category"),
         NativeThemeProperty.MediaFiles(
             "fontHeadingFiles", "Heading font files", "Only for your own font: .woff2 (or .woff) files from the Media library, one per weight.",
-            FontsTab, "families", 25, "Fonts.Heading.Files"),
+            FontsTab, "headings", 230, "Fonts.Heading.Files"),
         NativeThemeProperty.Font(
             "fontBodyId", "Body font", "System fonts download nothing; Google Fonts cover most designs; \"Your own font\" uses files from the Media library.",
-            FontsTab, "families", 30, "Fonts.Body.Id"),
+            FontsTab, "body", 100, "Fonts.Body.Id"),
         NativeThemeProperty.Text(
             "fontBodyName", "Body font name", "Shown in the backoffice. Leave empty to use the catalogue name.",
-            FontsTab, "families", 40, "Fonts.Body.Name"),
+            FontsTab, "body", 110, "Fonts.Body.Name"),
         NativeThemeProperty.Text(
             "fontBodyCategory", "Body font category", "Catalogue category, e.g. serif or sans-serif.",
-            FontsTab, "families", 50, "Fonts.Body.Category"),
+            FontsTab, "body", 120, "Fonts.Body.Category"),
         NativeThemeProperty.MediaFiles(
             "fontBodyFiles", "Body font files", "Only for your own font: .woff2 (or .woff) files from the Media library, one per weight.",
-            FontsTab, "families", 55, "Fonts.Body.Files"),
+            FontsTab, "body", 130, "Fonts.Body.Files"),
         NativeThemeProperty.Choice(
             "fontHosting", "Font hosting", "Self-hosted fonts mean visitors never contact Google.",
-            FontsTab, "families", 60, "Fonts.Hosting", "font-hosting"),
+            FontsTab, "families", 10, "Fonts.Hosting", "font-hosting"),
         NativeThemeProperty.Integer(
             "typeBaseSize", "Base text size", "Body text size in pixels, 15 to 20.",
-            FontsTab, "scale", 70, "Type.BaseSize"),
+            FontsTab, "body", 140, "Type.BaseSize"),
         NativeThemeProperty.Choice(
             "typeScale", "Heading scale", "How much bigger each heading level is than the last.",
-            FontsTab, "scale", 80, "Type.Scale", "type-scale"),
+            FontsTab, "headings", 240, "Type.Scale", "type-scale"),
         NativeThemeProperty.Integer(
             "typeHeadingWeight", "Heading weight", "400 to 900, in hundreds.",
-            FontsTab, "scale", 90, "Type.HeadingWeight"),
+            FontsTab, "headings", 250, "Type.HeadingWeight"),
         NativeThemeProperty.Boolean(
             "typeUppercaseHeadings", "Uppercase headings", "Render headings in capitals.",
-            FontsTab, "scale", 100, "Type.UppercaseHeadings"),
+            FontsTab, "headings", 260, "Type.UppercaseHeadings"),
         NativeThemeProperty.Choice(
             "typeLineHeight", "Body line height", "Space between lines of body text.",
-            FontsTab, "rhythm", 110, "Type.LineHeight", "line-height"),
+            FontsTab, "body", 160, "Type.LineHeight", "line-height"),
         NativeThemeProperty.Choice(
             "typeHeadingLineHeight", "Heading line height", "Leave empty to follow the body line height.",
-            FontsTab, "rhythm", 120, "Type.HeadingLineHeight", "line-height"),
+            FontsTab, "headings", 270, "Type.HeadingLineHeight", "line-height"),
         NativeThemeProperty.Choice(
             "typeHeadingTracking", "Heading letter spacing", "Leave empty for the font's own spacing.",
-            FontsTab, "rhythm", 130, "Type.HeadingTracking", "heading-tracking"),
+            FontsTab, "headings", 280, "Type.HeadingTracking", "heading-tracking"),
         NativeThemeProperty.Choice(
             "typeBodyTracking", "Body letter spacing", "Leave empty for the font's own spacing.",
-            FontsTab, "rhythm", 140, "Type.BodyTracking", "body-tracking"),
+            FontsTab, "body", 170, "Type.BodyTracking", "body-tracking"),
         NativeThemeProperty.Choice(
             "typeParagraphSpacing", "Paragraph spacing", "Gap between paragraphs.",
-            FontsTab, "rhythm", 150, "Type.ParagraphSpacing", "paragraph-spacing"),
+            FontsTab, "body", 180, "Type.ParagraphSpacing", "paragraph-spacing"),
         NativeThemeProperty.Choice(
             "typeBodyWeight", "Body weight", "Leave empty for the font's regular weight.",
-            FontsTab, "rhythm", 160, "Type.BodyWeight", "body-weight"),
+            FontsTab, "body", 150, "Type.BodyWeight", "body-weight"),
         NativeThemeProperty.Choice(
             "typeStrongWeight", "Bold text weight", "How heavy bold text is, in text and rich text.",
-            FontsTab, "tags", 170, "Type.StrongWeight", "text-weight"),
+            FontsTab, "details", 400, "Type.StrongWeight", "text-weight"),
         NativeThemeProperty.Choice(
             "typeListIndent", "List indent", "How far bulleted and numbered lists are indented.",
-            FontsTab, "tags", 180, "Type.ListIndent", "list-indent"),
+            FontsTab, "details", 410, "Type.ListIndent", "list-indent"),
         NativeThemeProperty.Choice(
             "typeListItemSpace", "List item spacing", "Gap between items in a list.",
-            FontsTab, "tags", 190, "Type.ListItemSpace", "list-item-space"),
+            FontsTab, "details", 420, "Type.ListItemSpace", "list-item-space"),
         NativeThemeProperty.Choice(
             "typeTableHeadWeight", "Table header weight", "How heavy table header cells are.",
-            FontsTab, "tags", 200, "Type.TableHeadWeight", "text-weight"),
+            FontsTab, "details", 430, "Type.TableHeadWeight", "text-weight"),
         NativeThemeProperty.Choice(
             "typeLinkUnderline", "Link underline", "Whether links in text are underlined.",
-            FontsTab, "tags", 210, "Type.LinkUnderline", "link-underline"),
+            FontsTab, "details", 440, "Type.LinkUnderline", "link-underline"),
 
         NativeThemeProperty.Collection(
             SiteBuilder.SiteBuilderAliases.ThemeFonts,
@@ -322,8 +336,8 @@ public static class NativeThemeProperties
             + "(regular, italic, bold). Each font keeps its own identity, so text using it keeps its face when "
             + "the library is renamed or reordered.",
             FontsTab,
-            "library",
-            220,
+            "families",
+            5,
             "Fonts.Library"),
 
         NativeThemeProperty.Collection(
@@ -333,8 +347,8 @@ public static class NativeThemeProperties
             + "its size at each screen width. Every field is optional and an empty one follows the settings "
             + "above, so a row only changes what it fills in.",
             FontsTab,
-            "typography",
-            230,
+            "headingStyles",
+            300,
             "Type.Roles"),
 
         // --- Spaces ---

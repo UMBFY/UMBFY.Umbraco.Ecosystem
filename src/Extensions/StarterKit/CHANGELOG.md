@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Fonts tab in groups.** Font families, Body text, Headings, Heading styles and Text details, in that order.
+  Upgraded sites have their fields moved into the groups with their values (component schema v30).
+- **Font provider step.** The font picker starts with Google Fonts, System fonts, Font library or Your own font,
+  then lists that provider's fonts (Google with category filters). The body font previews running text.
+- **Property Rules for own fonts.** The rules export now includes two Theme rules: a font's name, category and
+  files fields show only while "Your own font" is picked.
+
 - **Your palettes.** The Colours tab saves the theme's current colours as a named palette, next to the ready
   ones. Pick it again later, or delete it. Each saved palette shows its text and button contrast. Every colour
   field, including those in Button and Section styles, offers the saved palettes' colours as a swatch row. The

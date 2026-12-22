@@ -153,6 +153,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         await EnsureNativeThemeTabOrderAsync(cancellationToken).ConfigureAwait(false);
+        await ArrangeFontsTabAsync(cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(designsFolder, [], [theme], created, cancellationToken).ConfigureAwait(false);
 
         // Before 0.15 the built-in theme selector was the only "Theme" field; it is now the fallback.

@@ -330,6 +330,30 @@ Two libraries live under **Colours → Advanced** (Simple mode links across so e
 Both are stored in the recipe (`palette.schemes`, `buttons.styles`) and compiled into the theme's stylesheet;
 the preview API returns the resolved schemes.
 
+## The Fonts tab (0.105)
+
+The Fonts tab reads top to bottom in the order an editor works:
+
+| Group | Fields |
+| --- | --- |
+| Font families | Font library (the faces the theme may use), Font hosting |
+| Body text | Body font, its own-font name, category and files, base size, weight, line height, letter spacing, paragraph spacing |
+| Headings | Heading font, its own-font name, category and files, heading scale, weight, uppercase, line height, letter spacing |
+| Heading styles | Typography: per-role styles (font from the library, size per screen width, case, spacing) |
+| Text details | Bold weight, list indent and spacing, table header weight, link underline |
+
+- **Upgrades:** the fields shipped loose on the tab. The schema step (component schema v30) creates the five
+  groups inside the tab and moves the fields into them with their values. Nothing is removed, and a second run
+  changes nothing.
+- **Font picker:** choosing a font starts with where it comes from: **Google Fonts** (with Sans, Serif, Display
+  and Mono filters), **System fonts** (download nothing), **Font library** (this theme's own list) or **Your own
+  font** (files from Media). The picker opens on the provider of the stored font. Choosing "Your own font"
+  stores `custom`, as before. The body font previews running text; the heading font previews a headline.
+- **Own-font fields:** the name, category and files fields beside each font apply only to "Your own font". With
+  [Property Rules](PROPERTY-RULES.md) imported, they show only while it is the choice.
+
+Evidence: [groups](evidence/2026-12-22-fonts-tab-groups.png), [providers](evidence/2026-12-22-font-providers.png).
+
 ## Tag-based typography (SK-R02B, V1 issue #433)
 
 Typography is set once per theme and applies by HTML tag, so a heading, a list, a quote, a caption, a table or a

@@ -1,10 +1,11 @@
 using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 
 namespace UMBFY.Umbraco.StarterKit.PropertyRules;
 
-/// <summary>Writes the intro and outro rules for the element types this site actually has.</summary>
+/// <summary>Writes the intro, outro and theme font rules for the types this site actually has.</summary>
 public interface IStarterKitPropertyRulesService
 {
     /// <summary>The import payload, built from the live element types.</summary>
@@ -24,7 +25,8 @@ public sealed class StarterKitPropertyRulesService : IStarterKitPropertyRulesSer
     {
         List<RuleElement> elements = [];
 
-        foreach (Guid key in StarterKitComponentSchemaInstaller.IntroOutroCompositionTargets)
+        // 0.105: the Theme too, for its font fields.
+        foreach (Guid key in StarterKitComponentSchemaInstaller.IntroOutroCompositionTargets.Append(SiteBuilderAliases.ThemeDocumentTypeKey))
         {
             IContentType? type = _contentTypes.Get(key);
             if (type is null)
