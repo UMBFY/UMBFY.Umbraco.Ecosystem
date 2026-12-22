@@ -101,6 +101,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 cancellationToken)
             .ConfigureAwait(false);
+        // 0.105: the palette field moves to text storage so it can keep the theme's own palettes. Only the id of
+        // the palette last applied was stored before, and the colour fields themselves keep every colour.
+        await RepointPropertyAsync(
+                SiteBuilderAliases.ThemeDocumentTypeKey,
+                "colorPalette",
+                nativeProperties.First(p => p.Alias == "colorPalette").DataType,
+                [SiteBuilderAliases.ColourPaletteDataTypeKey],
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
         // "Based on" shipped as a plain text box in 0.103: re-point it at the preset picker. Both store text,
         // so a theme keeps the preset id it already has.
         await RepointPropertyAsync(

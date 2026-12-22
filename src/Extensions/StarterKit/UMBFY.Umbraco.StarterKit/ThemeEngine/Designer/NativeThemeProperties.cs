@@ -209,8 +209,8 @@ public static class NativeThemeProperties
         // --- Colours ---
         NativeThemeProperty.Palette(
             "colorPalette", "Ready palettes",
-            "Pick a combination to fill in every colour below at once. Each one is checked for readable text. "
-            + "Change any colour afterwards; nothing else in the theme changes.",
+            "Pick a combination to fill in every colour below at once; the built-in ones are checked for readable "
+            + "text. Save the colours below as your own palette to reuse them. Nothing else in the theme changes.",
             ColoursTab, "brand", -10),
         NativeThemeProperty.Color(
             "colorPrimary", "Primary", "Main brand colour. Buttons, links and accents derive from it.",

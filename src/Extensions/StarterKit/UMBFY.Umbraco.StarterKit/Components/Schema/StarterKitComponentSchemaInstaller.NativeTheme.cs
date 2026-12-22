@@ -60,15 +60,17 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType angle = await EnsureGradientAngleDataTypeAsync(created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
-        // The Colours tab's ready palettes. Plain.String keeps the id last applied; the palettes themselves come
-        // from the theme designer's options, so a newer package's palettes reach a site without a data type change.
+        // The Colours tab's palettes. The value is the id last applied, or (0.105) JSON that also holds the theme's
+        // own palettes: {"selected":"…","custom":[{"id","name","values":{alias:colour}}]}. Text storage, because
+        // a few palettes outgrow the 512 characters a Plain.String over Nvarchar holds; the built-in palettes come
+        // from the theme designer's options, so a newer package's palettes reach a site without a change here.
         IDataType palette = await _siteDataTypes.EnsureConfiguredEditorAsync(
-                SiteBuilderAliases.ColourPaletteDataTypeKey,
-                "UMBFY - Colour Palette",
+                SiteBuilderAliases.ColourPaletteLibraryDataTypeKey,
+                "UMBFY - Colour Palettes",
                 Constants.PropertyEditors.Aliases.PlainString,
                 PropertyEditorCatalog.ColourPalette,
                 SchemaFolderCatalog.DtThemeAppearanceKey,
-                ValueStorageType.Nvarchar,
+                ValueStorageType.Ntext,
                 new Dictionary<string, object>(),
                 created,
                 skipped,

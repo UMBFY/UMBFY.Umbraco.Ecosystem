@@ -2,6 +2,7 @@ using System.Reflection;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Strings;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Xunit;
 
@@ -52,6 +53,23 @@ public sealed class BackofficeCleanupTests
         string css = System.IO.File.ReadAllText(Path.Combine(root, "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
         Assert.Contains(".umbfy-back-to-top.is-visible", css, StringComparison.Ordinal);
         Assert.Contains("@media print { .umbfy-back-to-top { display: none; } }", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Palette_field_moves_to_text_storage_so_it_can_keep_the_themes_own_palettes()
+    {
+        Assert.NotEqual(SiteBuilderAliases.ColourPaletteDataTypeKey, SiteBuilderAliases.ColourPaletteLibraryDataTypeKey);
+
+        string root = Root();
+        string native = System.IO.File.ReadAllText(Path.Combine(root, "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Components/Schema/StarterKitComponentSchemaInstaller.NativeTheme.cs"));
+        int at = native.IndexOf("SiteBuilderAliases.ColourPaletteLibraryDataTypeKey,", StringComparison.Ordinal);
+        Assert.True(at > 0);
+        Assert.Contains("ValueStorageType.Ntext", native[at..(at + 600)], StringComparison.Ordinal);
+
+        // An upgraded site's field is re-pointed from the 512-character Nvarchar data type, not left on it.
+        string themes = System.IO.File.ReadAllText(Path.Combine(root, "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Components/Schema/StarterKitComponentSchemaInstaller.Themes.cs"));
+        Assert.Contains("[SiteBuilderAliases.ColourPaletteDataTypeKey]", themes, StringComparison.Ordinal);
+        Assert.Contains("\"colorPalette\",", themes, StringComparison.Ordinal);
     }
 
     private static string Root()

@@ -6,6 +6,7 @@ import { consumeDesignPalette } from "../shared/design-palette.js";
 import type { DesignPalette } from "../api/design.api.js";
 import { controlStyles } from "../shared/visual-controls.js";
 import { observeDocumentDraft } from "../shared/theme-draft.js";
+import { paletteSwatches, readPaletteValue } from "../shared/palette-library.js";
 import { THEME_COLOUR_FIELDS, themeSwatches, type Swatch } from "../shared/theme-swatches.js";
 
 /** The words the page background accepts beside a hex value; the theme turns each into a tinted surface. */
@@ -74,7 +75,7 @@ export class UmbfySkThemeColorElement extends UmbLitElement {
     // Button or Section style block reaches it through its block manager, so its colours follow the theme too.
     observeDocumentDraft(
       this,
-      THEME_COLOUR_FIELDS.map(([alias]) => alias),
+      [...THEME_COLOUR_FIELDS.map(([alias]) => alias), "colorPalette"],
       (alias, value) => {
         this._draft = { ...this._draft, [alias]: value };
       },
@@ -192,6 +193,17 @@ export class UmbfySkThemeColorElement extends UmbLitElement {
 
   #renderSuggestions() {
     const live = this.#live;
+    // 0.105: the colours of the palettes this theme saved, each once and none already offered above.
+    const own = paletteSwatches(
+      readPaletteValue(this._draft.colorPalette).custom,
+      new Set([...live.colours, ...live.variations].map((s) => s.value)),
+    );
+    const ownRow = own.length
+      ? html`<div class="suggestions">
+          <span class="caption">Your palettes</span>
+          ${this.#dots(own)}
+        </div>`
+      : nothing;
     if (live.colours.length) {
       return html`<div class="suggestions">
           <span class="caption">This theme's colours</span>
@@ -202,7 +214,8 @@ export class UmbfySkThemeColorElement extends UmbLitElement {
               <span class="caption">Lighter and darker</span>
               ${this.#dots(live.variations)}
             </div>`
-          : nothing}`;
+          : nothing}
+        ${ownRow}`;
     }
 
     return this.#suggestions.length

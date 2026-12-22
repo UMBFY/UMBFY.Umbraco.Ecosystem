@@ -291,6 +291,29 @@ where it suits.
   `Umbfy.StarterKit.PropertyEditorUi.ColourPalette`) only stores the id of the palette last applied; the
   projection never reads it. Ids are stored on themes and are never renamed or removed.
 
+
+### Your palettes (0.105)
+
+Under the ready palettes, **Your palettes** keeps combinations the theme's editors make themselves.
+**Save current colours** stores the nine colours on the tab under a name. A saved palette is picked like a
+ready one. Fields that were empty when it was saved are cleared again, so the theme derives them as before.
+The bin on a card deletes the palette, not the colours.
+
+- Each card shows its contrast: body text and headings on the background, and a white button label on the
+  primary, against WCAG AA 4.5:1. "Check contrast" names the pair that fails. Saving is never blocked; the
+  built-in palettes are the ones guaranteed to pass.
+- Every colour field offers the saved palettes' colours as a **Your palettes** swatch row, after the theme's
+  own colours and their variations. That includes the fields inside Button and Section styles.
+- Storage: the palette field's own value. With no saved palettes it is the id last applied, as before. With
+  any, it is `{"selected":"…","custom":[{"id":"custom-1","name":"…","values":{alias: colour}}]}`. Up to 24
+  palettes per theme; names up to 40 characters; ids are never reused. On read, anything that is not a hex
+  colour (or a background word) is dropped, so nothing else reaches a style attribute. The field moved to
+  "UMBFY - Colour Palettes" (text storage), because the first data type held 512 characters. Upgraded sites
+  are re-pointed; only the id of the palette last applied was stored before, and it is not carried over.
+- Palettes belong to one theme. Copying them to another theme is not built yet.
+
+Evidence: [Your palettes](evidence/2026-12-22-your-palettes.png).
+
 ## Colour schemes and button styles (0.34.0)
 
 Two libraries live under **Colours → Advanced** (Simple mode links across so everyday brand editing stays short):

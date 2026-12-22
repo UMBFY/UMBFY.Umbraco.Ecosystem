@@ -6,12 +6,24 @@ import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
 import { serverErrorMessage, type StarterKitAuthConfigProvider } from "../api/starter-kit.api.js";
 import { fetchThemeDesignerOptions, type ThemeDesignerPalette } from "../api/theme-designer.api.js";
 import { editorStyles } from "../shared/styles.js";
+import { THEME_COLOUR_FIELDS } from "../shared/theme-swatches.js";
+import {
+  MAX_CUSTOM_PALETTES,
+  MAX_NAME,
+  cleanValues,
+  nextPaletteId,
+  paletteChecks,
+  readPaletteValue,
+  writePaletteValue,
+  type CustomPalette,
+  type PaletteFieldValue,
+} from "../shared/palette-library.js";
 
 /** The colours a card draws, in the order a page shows them: brand, second, highlight, page, dark sections. */
 export const SWATCH_ALIASES = ["colorPrimary", "colorSecondary", "colorAccent", "colorBackground", "colorDark"] as const;
 
 /** True when the Colours tab still holds exactly what the palette wrote. */
-export function matchesPalette(palette: ThemeDesignerPalette, current: Record<string, unknown>): boolean {
+export function matchesPalette(palette: Pick<ThemeDesignerPalette, "values">, current: Record<string, unknown>): boolean {
   return Object.entries(palette.values).every(
     ([alias, value]) => typeof current[alias] === "string" && (current[alias] as string).toLowerCase() === value.toLowerCase(),
   );
@@ -27,17 +39,20 @@ export function matchesPalette(palette: ThemeDesignerPalette, current: Record<st
 export class UmbfySkColourPalettePickerElement extends UmbLitElement {
   @property({ attribute: false })
   public set value(raw: unknown) {
-    this._selected = typeof raw === "string" ? raw : "";
+    this._value = readPaletteValue(raw);
   }
 
+  /** A bare id, or (once the theme has palettes of its own) JSON holding them as well. */
   public get value(): string {
-    return this._selected;
+    return writePaletteValue(this._value);
   }
 
   @property({ type: Boolean, reflect: true })
   public readonly = false;
 
-  @state() private _selected = "";
+  @state() private _value: PaletteFieldValue = { selected: "", custom: [] };
+  @state() private _naming = false;
+  @state() private _name = "";
   @state() private _palettes: ThemeDesignerPalette[] = [];
   @state() private _current: Record<string, unknown> = {};
   @state() private _error?: string;
@@ -71,8 +86,8 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
   /** Follows the colour fields, so the card can say whether the colours still are the palette's. */
   async #watchColours(): Promise<void> {
     const dataset = this.#dataset;
-    if (!dataset || this._palettes.length === 0) return;
-    const aliases = new Set(this._palettes.flatMap((p) => Object.keys(p.values)));
+    if (!dataset) return;
+    const aliases = new Set<string>([...THEME_COLOUR_FIELDS.map(([alias]) => alias), ...this._palettes.flatMap((p) => Object.keys(p.values))]);
     for (const alias of aliases) {
       this.observe(
         await dataset.propertyValueByAlias(alias),
@@ -84,12 +99,40 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
     }
   }
 
-  #pick(palette: ThemeDesignerPalette): void {
+  #pick(palette: { id: string; values: Record<string, string> }): void {
     if (this.readonly) return;
-    this._selected = palette.id;
-    for (const [alias, value] of Object.entries(palette.values)) {
-      this.#dataset?.setPropertyValue(alias, value);
+    this._value = { ...this._value, selected: palette.id };
+    // A saved palette lists only the colours it had; the others are cleared so the theme derives them, as it did
+    // when the palette was saved.
+    const own = palette.id.startsWith("custom-");
+    for (const [alias] of THEME_COLOUR_FIELDS) {
+      if (alias in palette.values) this.#dataset?.setPropertyValue(alias, palette.values[alias]);
+      else if (own) this.#dataset?.setPropertyValue(alias, "");
     }
+    this.dispatchEvent(new UmbChangeEvent());
+  }
+
+  #save(): void {
+    if (this.readonly) return;
+    const values = cleanValues(this._current);
+    if (!values.colorPrimary || this._value.custom.length >= MAX_CUSTOM_PALETTES) return;
+    const palette: CustomPalette = {
+      id: nextPaletteId(this._value.custom),
+      name: this._name.trim().slice(0, MAX_NAME) || `My palette ${this._value.custom.length + 1}`,
+      values,
+    };
+    this._value = { selected: palette.id, custom: [...this._value.custom, palette] };
+    this._naming = false;
+    this._name = "";
+    this.dispatchEvent(new UmbChangeEvent());
+  }
+
+  #remove(palette: CustomPalette): void {
+    if (this.readonly) return;
+    this._value = {
+      selected: this._value.selected === palette.id ? "" : this._value.selected,
+      custom: this._value.custom.filter((p) => p.id !== palette.id),
+    };
     this.dispatchEvent(new UmbChangeEvent());
   }
 
@@ -98,10 +141,16 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
       return html`<uui-box><p class="error">${this._error}</p></uui-box>`;
     }
 
-    const selected = this._palettes.find((p) => p.id === this._selected);
+    const all = [...this._palettes, ...this._value.custom];
+    const selected = all.find((p) => p.id === this._value.selected);
     return html`
       <div class="grid" role="radiogroup" aria-label="Ready palettes">
-        ${this._palettes.map((palette) => this.#card(palette))}
+        ${this._palettes.map((palette) => this.#card(palette, palette.mood))}
+      </div>
+      <h4 class="own-title">Your palettes</h4>
+      <div class="grid" role="radiogroup" aria-label="Your palettes">
+        ${this._value.custom.map((palette) => this.#ownCard(palette))}
+        ${this.#saveCard()}
       </div>
       ${selected
         ? html`<p class="hint">
@@ -113,8 +162,83 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
     `;
   }
 
-  #card(palette: ThemeDesignerPalette) {
-    const on = this._selected === palette.id;
+  #ownCard(palette: CustomPalette) {
+    const checks = paletteChecks(palette.values);
+    const failing = checks.filter((c) => !c.pass);
+    const detail = checks.map((c) => `${c.label}: ${c.ratio}:1${c.pass ? "" : " (below 4.5:1)"}`).join("\n");
+    return html`<div class="own">
+      ${this.#card(
+        palette,
+        failing.length ? `Check contrast: ${failing.map((c) => c.label.toLowerCase()).join(", ")}` : "Readable text (AA)",
+        detail,
+        failing.length > 0,
+      )}
+      <button
+        type="button"
+        class="remove"
+        ?disabled=${this.readonly}
+        aria-label=${`Delete palette ${palette.name}`}
+        title="Delete this palette (the colours on the theme stay as they are)"
+        @click=${() => this.#remove(palette)}
+      >
+        <uui-icon name="icon-trash"></uui-icon>
+      </button>
+    </div>`;
+  }
+
+  #saveCard() {
+    if (this._value.custom.length >= MAX_CUSTOM_PALETTES) {
+      return html`<p class="hint">A theme keeps up to ${MAX_CUSTOM_PALETTES} palettes. Delete one to save another.</p>`;
+    }
+
+    const canSave = !this.readonly && typeof this._current.colorPrimary === "string" && this._current.colorPrimary !== "";
+    if (!this._naming) {
+      return html`<button
+        type="button"
+        class="card save"
+        ?disabled=${!canSave}
+        title=${canSave ? "Keep the colours below as a palette of this theme" : "Set a primary colour first"}
+        @click=${async () => {
+          this._naming = true;
+          this._name = `My palette ${this._value.custom.length + 1}`;
+          // Ready to type: the name box takes focus with its suggested name selected.
+          await this.updateComplete;
+          const input = this.shadowRoot?.querySelector("uui-input") as (HTMLElement & { updateComplete?: Promise<unknown> }) | null;
+          await input?.updateComplete;
+          input?.focus();
+          input?.shadowRoot?.querySelector("input")?.select();
+        }}
+      >
+        <uui-icon name="icon-add"></uui-icon>
+        <strong>Save current colours</strong>
+        <small>Keep the colours below as a palette you can pick again.</small>
+      </button>`;
+    }
+
+    return html`<form
+      class="card save is-naming"
+      @submit=${(e: Event) => {
+        e.preventDefault();
+        this.#save();
+      }}
+    >
+      <label>
+        <strong>Palette name</strong>
+        <uui-input
+          .value=${this._name}
+          maxlength=${MAX_NAME}
+          @input=${(e: Event) => (this._name = (e.target as HTMLInputElement).value)}
+        ></uui-input>
+      </label>
+      <span class="actions">
+        <uui-button type="submit" look="primary" compact label="Save palette"></uui-button>
+        <uui-button type="button" look="secondary" compact label="Cancel" @click=${() => (this._naming = false)}></uui-button>
+      </span>
+    </form>`;
+  }
+
+  #card(palette: { id: string; name: string; values: Record<string, string> }, caption: string, title = caption, warn = false) {
+    const on = this._value.selected === palette.id;
     return html`
       <button
         type="button"
@@ -122,7 +246,7 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
         class="card ${on ? "is-selected" : ""}"
         ?disabled=${this.readonly}
         aria-checked=${on ? "true" : "false"}
-        title=${palette.mood}
+        title=${title}
         @click=${() => this.#pick(palette)}
       >
         <span class="swatches" aria-hidden="true">
@@ -133,7 +257,7 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
           <i style="background:${palette.values.colorPrimary ?? "#2563eb"}"></i>
         </span>
         <strong>${palette.name}</strong>
-        <small>${palette.mood}</small>
+        <small class=${warn ? "warn" : ""}>${caption}</small>
       </button>
     `;
   }
@@ -200,6 +324,58 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
       small {
         color: var(--uui-color-text-alt);
         line-height: 1.35;
+      }
+      .own-title {
+        margin: var(--uui-size-space-5) 0 var(--uui-size-space-3);
+        font-size: var(--uui-type-default-size);
+      }
+      .own {
+        position: relative;
+        display: grid;
+      }
+      .remove {
+        position: absolute;
+        bottom: 8px;
+        right: 8px;
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid var(--uui-color-border);
+        border-radius: 50%;
+        background: var(--uui-color-surface);
+        color: var(--uui-color-text-alt);
+        cursor: pointer;
+      }
+      .remove:hover:not([disabled]),
+      .remove:focus-visible {
+        color: var(--uui-color-danger);
+        border-color: var(--uui-color-danger);
+      }
+      .save {
+        place-content: center;
+        justify-items: center;
+        text-align: center;
+        border-style: dashed;
+        min-height: 9rem;
+      }
+      .save.is-naming {
+        justify-items: stretch;
+        text-align: left;
+        border-style: solid;
+        cursor: default;
+      }
+      .save label {
+        display: grid;
+        gap: var(--uui-size-space-2);
+      }
+      .actions {
+        display: flex;
+        gap: var(--uui-size-space-2);
+      }
+      small.warn {
+        color: var(--uui-color-warning-standalone, #a15c00);
       }
       .hint {
         margin: var(--uui-size-space-3) 0 0 0;

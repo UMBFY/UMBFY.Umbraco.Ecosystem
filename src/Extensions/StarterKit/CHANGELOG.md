@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Your palettes.** The Colours tab saves the theme's current colours as a named palette, next to the ready
+  ones. Pick it again later, or delete it. Each saved palette shows its text and button contrast. Every colour
+  field, including those in Button and Section styles, offers the saved palettes' colours as a swatch row. The
+  palette field moves to a text-stored data type ("UMBFY - Colour Palettes"); upgraded sites are re-pointed.
+
 - **Back to top.** Every page gets a round "Back to top" button in the theme's brand colours. It appears after
   60% of a screen of scrolling, respects reduced motion, moves keyboard focus to the main content, and is hidden
   in print. The footer's last row keeps clear of it.

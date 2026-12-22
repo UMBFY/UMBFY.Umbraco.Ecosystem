@@ -720,6 +720,12 @@ public static class SiteBuilderAliases
 
     /// <summary>"UMBFY - Colour Palette": the Colours tab's ready palettes (stores the id last applied).</summary>
     public static readonly Guid ColourPaletteDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000099");
+
+    /// <summary>
+    /// "UMBFY - Colour Palettes" (0.105): the same editor over text storage, so the field can also keep the theme's
+    /// own palettes. The 0.105 field was Plain.String over Nvarchar, which holds 512 characters.
+    /// </summary>
+    public static readonly Guid ColourPaletteLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009a");
     public static readonly Guid RatingDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002c");
     public static readonly Guid ItemCountDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002d");
     public static readonly Guid PageSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002e");
