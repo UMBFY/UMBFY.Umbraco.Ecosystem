@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Starter sites read as designed pages** (new sites only). Every themed kit keeps four composition rules,
+  now tested: at most three plain sections in a row, no two neighbouring sections on the same band, every page
+  ends with a next step, and no page asks for the same thing twice. SaaS Home's launch agenda now follows its
+  countdown; SaaS Blog ends with the free trial instead of a second email ask; Local Business Prices and
+  Consultant Services and Case studies end with a booking or consultation call to action.
+
 - **Card Grid › Bento** layout: a large lead card, a wide card and smaller tiles in a pattern of six that
   fills whole rows and repeats, with no card sizing by the editor. Grids that stop mid-pattern close their last
   row; a card's own Width or Height still wins; phones get one even column. Variants 185 to 186.

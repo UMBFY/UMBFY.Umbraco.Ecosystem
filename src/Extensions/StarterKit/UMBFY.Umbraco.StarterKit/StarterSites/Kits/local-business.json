@@ -1049,6 +1049,25 @@
                 "containerWidth": "narrow"
               }
             }
+          },
+          {
+            "type": "cta",
+            "heading": "Ready to book?",
+            "description": "Book online in a minute. Ask us about insurance cover when you come in.",
+            "buttons": [
+              {
+                "label": "Book an appointment",
+                "style": "secondary",
+                "page": "contact",
+                "size": "large"
+              }
+            ],
+            "settings": {
+              "background": {
+                "kind": "semantic",
+                "colorTokenId": "color.primary"
+              }
+            }
           }
         ]
       },

@@ -510,6 +510,10 @@
           "componentDesign": {
             "animation": "stagger",
             "hover": "lift"
+          },
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
           }
         }
       },
