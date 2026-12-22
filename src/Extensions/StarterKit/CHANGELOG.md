@@ -18,8 +18,18 @@
   inside `prefers-reduced-motion: no-preference`, so a person whose system asks for less motion keeps the
   colour change alone.
 
+### Fixed
+
+- Block settings: a fresh install put **Alignment** and **Gap** on the Design tab while every upgraded site had
+  them on Layout, because the declarations and the upgrade reconciler each carried their own copy of the tab
+  map. Both now read one map, so the same package shows the same backoffice either way, and Layout no longer
+  holds Spacing alone while the two fields that arrange a block sit elsewhere.
+
 ### Changed
 
+- Grid blocks: Columns, Gap, Alignment and Grid Layout now say how they relate — Grid Layout sets each device
+  and wins over the other three, which was true at render but written down nowhere. Variant, Alignment,
+  Typography and Gap carry help text for the first time.
 - Theme Designer: a gradient's angle is now a dial carrying the gradient itself, instead of a slider and a
   number. It can be dragged, clicked at any of the eight compass angles, or moved with the arrow keys, and it
   is a slider to assistive technology.

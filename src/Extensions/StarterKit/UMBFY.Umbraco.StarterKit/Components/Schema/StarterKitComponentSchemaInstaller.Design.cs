@@ -444,8 +444,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
             if (GridSettingsKeys.Contains(key))
             {
-                props.Add(Prop(SiteBuilderAliases.GridLayout, "Grid Layout", design.GridLayout, "layout", "Layout", 3,
-                    "Columns, gap and alignment per device. Empty: the Columns number on desktops and an automatic layout on smaller screens."));
+                props.Add(Prop(SiteBuilderAliases.GridLayout, "Grid Layout", design.GridLayout, "layout", "Layout", SettingsOrder[SiteBuilderAliases.GridLayout],
+                    "Columns, gap and alignment per device (desktop, tablet, phone). Whatever is set here wins: "
+                    + "over Columns on the Content tab, and over Gap and Alignment below. Empty: the Columns "
+                    + "number on desktops and an automatic layout on smaller screens."));
             }
 
             await EnsureMissingPropertiesAsync(settings, [.. props], cancellationToken).ConfigureAwait(false);

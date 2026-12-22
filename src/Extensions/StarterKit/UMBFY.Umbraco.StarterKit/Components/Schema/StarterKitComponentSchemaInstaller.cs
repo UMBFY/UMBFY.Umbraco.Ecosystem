@@ -1446,30 +1446,59 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         bool minimal = false)
     {
         // background / spacing / responsive come from umbfyBlockChrome composition (v13).
-        // Appearance editors use label-on-top so custom PEs render full width.
+        //
+        // 0.105: the tab and the order of each field are read from SettingsTabOf and SettingsOrder, the same
+        // two maps the upgrade reconciler uses. They were written out by hand here as well, and the two had
+        // drifted: a fresh install put Alignment and Gap under Design, while every upgraded site had them
+        // under Layout, so the same package showed two different backoffices. Deriving them means a field
+        // can only ever be in one place, and the help below is the sentence an editor reads in both.
         List<SchemaPropertyDefinition> props =
         [
-            FullWidthProp("variant", "Variant", dts.Variant(settingsKey), "appearance", "Appearance", 0),
+            Appearance("variant", dts.Variant(settingsKey)),
             Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
         ];
 
         if (!minimal)
         {
             // Text Colour retired — dark / image backgrounds use umbfy-on-dark auto-contrast.
-            props.Add(FullWidthProp("alignment", "Alignment", dts.Layout, "appearance", "Appearance", 3));
+            props.Add(Appearance("alignment", dts.Layout));
         }
 
         if (includeTypography)
         {
-            props.Add(FullWidthProp("typography", "Typography", dts.Typography, "appearance", "Appearance", 4));
+            props.Add(Appearance("typography", dts.Typography));
         }
 
         if (includeGap)
         {
-            props.Add(FullWidthProp("gap", "Gap", dts.Spacing, "appearance", "Appearance", 5));
+            props.Add(Appearance("gap", dts.Spacing));
         }
 
         return props.ToArray();
+    }
+
+    /// <summary>
+    /// The settings fields a block declares for itself, with the help an editor reads. The tab and the order
+    /// are not here: they come from <see cref="SettingsTabOf"/> and <see cref="SettingsOrder"/>, so a fresh
+    /// install cannot disagree with an upgraded site about where a field lives.
+    /// </summary>
+    internal static readonly (string Alias, string Name, string Help)[] AppearanceFields =
+    [
+        ("variant", "Variant", "The block's shape: which arrangement of this component to draw."),
+        ("alignment", "Alignment", "Where the text sits in this block: left, centred or right."),
+        ("typography", "Typography", "Body text style for this block only. Empty follows the theme."),
+        ("gap", "Gap", "Space between the items inside this block. Empty follows the theme's spacing. Grid Layout wins where it sets a gap of its own."),
+    ];
+
+    /// <summary>
+    /// One settings field, on the tab and at the position the reconciler would give it. Appearance editors use
+    /// label-on-top so the package's own property editors render full width.
+    /// </summary>
+    private static SchemaPropertyDefinition Appearance(string alias, IDataType dataType)
+    {
+        (string _, string name, string help) = AppearanceFields.First(f => f.Alias == alias);
+        string tab = SettingsTabOf[alias];
+        return FullWidthProp(alias, name, dataType, tab, SettingsTabs.First(t => t.Alias == tab).Name, SettingsOrder[alias], help);
     }
 
     private async Task EnsureDemoDocumentTypeAsync(

@@ -250,4 +250,25 @@ public sealed partial class Sk077SettingsTests
 
         return dir ?? throw new InvalidOperationException("Repository root not found.");
     }
+    /// <summary>
+    /// A fresh install and an upgraded site have to show the same backoffice. The declarations a new element is
+    /// built from now come from the same two maps the upgrade reconciler applies, so Alignment and Gap cannot
+    /// sit under Design on one site and under Layout on another, as they did before 0.105.
+    /// </summary>
+    [Fact]
+    public void AFreshInstall_PutsEverySettingsFieldWhereTheUpgradeWouldPutIt()
+    {
+        foreach ((string alias, string name, string help) in StarterKitComponentSchemaInstaller.AppearanceFields)
+        {
+            Assert.True(StarterKitComponentSchemaInstaller.SettingsTabOf.ContainsKey(alias), alias + " has no tab");
+            Assert.True(StarterKitComponentSchemaInstaller.SettingsOrder.ContainsKey(alias), alias + " has no position");
+            Assert.False(string.IsNullOrWhiteSpace(name));
+            Assert.False(string.IsNullOrWhiteSpace(help), alias + " has no help text");
+        }
+
+        // The two that moved: arranging a block is Layout's business, not Design's.
+        Assert.Equal("layout", StarterKitComponentSchemaInstaller.SettingsTabOf["alignment"]);
+        Assert.Equal("layout", StarterKitComponentSchemaInstaller.SettingsTabOf["gap"]);
+        Assert.Equal("appearance", StarterKitComponentSchemaInstaller.SettingsTabOf["variant"]);
+    }
 }
