@@ -80,8 +80,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     internal const string PageBannerStyleHelp =
         "How the band carrying a page's title looks on pages that do not open with a Hero: plain text, a muted, " +
-        "brand-coloured or dark band, or centred with a rule. Breadcrumbs placed in the banner sit on the band " +
-        "and switch to a readable colour. Each page can still hide the band on its Layout tab.";
+        "brand-coloured or dark band, or centred with a rule. The breadcrumb trail keeps its own place above the " +
+        "band. Each page can still hide the band on its Layout tab.";
 
     private const string PageCommonElementsDescription =
         "Common chrome for this page and pages below it: which header and footer to use, and which theme. " +

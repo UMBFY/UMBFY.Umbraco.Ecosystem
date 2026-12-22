@@ -34,6 +34,11 @@
 
 ### Changed
 
+- Browser evidence for this work, taken on a running Umbraco 18 host and kept in
+  `docs/packages/StarterKit/evidence`. Two corrections came out of it: the breadcrumb picker's help line
+  still listed only the three original looks, and the page banner help claimed a trail placed in the banner
+  would sit on the band and take its colour. The trail renders above the band in every placement, so that
+  claim was wrong and the CSS written for it could never match; both are gone.
 - Forms, lists and the rest: the last twelve fields with no help at all now have it — the contact form's Ask
   for Phone Number / Company / Subject (and that "Phone Number Is Required" turns the first on by itself),
   the search results' Anchor Id, an article's Author, the video's Description, the mega menu's Featured Text,

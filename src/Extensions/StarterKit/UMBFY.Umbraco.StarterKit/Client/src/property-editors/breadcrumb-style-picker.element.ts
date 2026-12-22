@@ -63,7 +63,10 @@ export class UmbfySkBreadcrumbStylePickerElement extends UmbLitElement {
     const active = this.#effective();
     return html`
       <div class="sk-editor">
-        <p class="sk-help">Look of the trail: simple text, pill chips, or underlined links. Click again to reset to Simple.</p>
+        <p class="sk-help">
+          Look of the trail: plain text, pill chips, underlined links, the theme's buttons, or a raised card that
+          stays legible over a banner. Click the chosen look again to reset to Simple.
+        </p>
         <div class="grid" role="group" aria-label="Breadcrumb style">
           ${this._items.map((label) => {
             const kind = styleKind(label);

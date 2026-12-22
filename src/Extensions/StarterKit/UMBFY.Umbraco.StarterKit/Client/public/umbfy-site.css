@@ -301,7 +301,6 @@ body.umbfy-site {
 .umbfy-btn.umbfy-btn--destructive { background: var(--umbfy-scheme-error-bg, #b91c1c); color: var(--umbfy-scheme-error-fg, #fff); border-color: var(--umbfy-scheme-error-bg, #b91c1c); }
 .umbfy-btn.umbfy-btn--destructive:hover { background: var(--umbfy-scheme-error-hover, #991b1b); border-color: var(--umbfy-scheme-error-hover, #991b1b); }
 
-
 /* ---------------------------------------------------------------- shared section header */
 .umbfy-section-header { max-width: 48rem; margin-bottom: var(--umbfy-space-10, 2.5rem); }
 /* Theme default for heading alignment. No fallback on purpose: unset, both declarations fall back to
@@ -1056,9 +1055,6 @@ html.umbfy-nav-open { overflow: hidden; }
   padding-block-end: var(--umbfy-space-4, 1rem);
   border-block-end: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
 }
-/* A trail placed in the banner sits on the band, so it follows the band's text colour. */
-.umbfy-page-header--brand + .umbfy-breadcrumbs-bar,
-.umbfy-page-header--dark + .umbfy-breadcrumbs-bar { background: transparent; border: 0; }
 
 /* ---------------------------------------------------------------- footer */
 .umbfy-component--footer {
@@ -3015,7 +3011,6 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
 .umbfy-component--related-content.umbfy-component--variant-compact .umbfy-card { --umbfy-card-padding: var(--umbfy-space-4, 1rem); }
 .umbfy-component--related-content.umbfy-component--variant-compact .umbfy-card__media { aspect-ratio: 16 / 7; }
 
-
 /* CTA banner: Split (copy beside the image once the band is wide enough) and Full Background. */
 @container umbfy-cta (min-width: 48rem) {
   .umbfy-cta-banner--split.umbfy-cta-banner--has-media .umbfy-cta-banner__inner { grid-template-columns: 1fr 1fr; align-items: center; column-gap: var(--umbfy-space-16, 4rem); }
@@ -3833,7 +3828,6 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
   background: color-mix(in srgb, var(--umbfy-color-surface-primary, #fff) 92%, transparent);
   backdrop-filter: saturate(1.2) blur(8px);
 }
-
 
 /* ---------- Around: countdown, schedule, case studies ---------- */
 .umbfy-countdown { text-align: center; }

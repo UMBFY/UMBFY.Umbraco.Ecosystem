@@ -82,7 +82,6 @@ export class UmbfySkPageBannerStylePickerElement extends UmbLitElement {
               >
                 <span class="card-top">
                   <span class="sketch sketch--${kind}" aria-hidden="true">
-                    <span class="crumbs"><i></i><i></i><i></i></span>
                     <span class="title"></span>
                   </span>
                   <span class="tick" aria-hidden="true">${checked ? checkSvg() : nothing}</span>
