@@ -46,6 +46,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
     [
         ("design", "Design", ["cardType", .. ItemDesignTab]),
         ("layout", "Layout", ["imagePosition", "imageRatio", "columnSpan", "rowSpan"]),
+        // 0.105: Visibility, in the same third tab and under the same name as on every block.
+        ("responsive", "Responsive", ["responsive"]),
     ];
 
     /// <summary>Tabs of the other item settings (no card type or image).</summary>
@@ -53,6 +55,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
     [
         ("design", "Design", ItemDesignTab),
         ("layout", "Layout", ["columnSpan"]),
+        ("responsive", "Responsive", ["responsive"]),
     ];
 
     /// <summary>The 0.76 Card / Style / Text / Size tabs; removed once empty.</summary>
@@ -69,7 +72,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
             (SiteBuilderAliases.TitleStyle, "Title style", "Heading level (for search engines and screen readers) and look of the title. Default: Heading 3."),
             (SiteBuilderAliases.TextStyle, "Text style", "Look of the description."),
             ("columnSpan", "Width", "Columns this card spans on desktops (never more than the grid has). Tablets and phones show full-width cards."),
-            ("rowSpan", "Height", "Rows this card spans on desktops, for bento layouts."))),
+            ("rowSpan", "Height", "Rows this card spans on desktops, for bento layouts."),
+            ("responsive", "Visibility", "Hide this card on phones or tablets. It keeps its place in the grid and its content."))),
         (SiteBuilderAliases.FeatureItemSettingsKey, ItemLabels("feature")),
         (SiteBuilderAliases.StatisticItemSettingsKey, ItemLabels("statistic")),
         (SiteBuilderAliases.TestimonialItemSettingsKey, ItemLabels("quote")),
@@ -79,7 +83,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private static IReadOnlyDictionary<string, (string Name, string Description)> ItemLabels(string item) => Labels(
         (SiteBuilderAliases.ComponentDesign, char.ToUpperInvariant(item[0]) + item[1..] + " style", $"Look, corners (shape), shadow, border, padding and hover of this {item} only."),
         ("background", "Background", $"Colour scheme, gradient or photo of this {item} only. Empty: follows the section."),
-        ("columnSpan", "Width", $"Columns this {item} spans on desktops (never more than the grid has)."));
+        ("columnSpan", "Width", $"Columns this {item} spans on desktops (never more than the grid has)."),
+        ("responsive", "Visibility", $"Hide this {item} on phones or tablets. It keeps its place in the grid and its content."));
 
     private async Task RefineCardEditorsAsync(IDataType componentDesign, List<string> created, List<string> skipped, CancellationToken cancellationToken)
     {

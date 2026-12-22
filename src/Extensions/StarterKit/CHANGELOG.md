@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Every card, feature, statistic, quote and plan can now be hidden per device.** A grid could already be
+  hidden on phones or tablets, but not one item inside it: Card, Feature, Statistic, Testimonial and Plan
+  Settings had no Visibility field, so an editor had to delete an item to drop it on small screens. All five
+  now carry the same **Responsive → Visibility** field as every block, and the renderer already honoured it —
+  per-item settings run through the same appearance mapping, so the item keeps its place in the grid and its
+  content and simply is not shown. Added on upgrade as well as on install; nothing else changed.
+  Schema stamp `starter-kit-component-schema-v20`.
+
 - **The intro and outro switches can now hide the fields they govern (#435).** Umbraco has no conditional
   visibility for content properties, so "Show intro" and "Show outro" governed the page while their heading,
   text and buttons stayed on screen either way. `GET /umbraco/management/api/v1/umbfy/starter-kit/property-rules`
