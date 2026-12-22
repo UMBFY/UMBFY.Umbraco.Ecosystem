@@ -216,6 +216,12 @@ public static class ThemeChoiceSets
             Key("35"),
             ["auto", "full"],
             "button-mobile-width"),
+        new(
+            "button-style-hover-effect",
+            "UMBFY - Button Style Hover Effect",
+            Key("40"),
+            ["none", "lift", "grow", "sheen", "press"],
+            "button-hover-effect"),
     ];
 
     /// <summary>

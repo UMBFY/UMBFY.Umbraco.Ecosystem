@@ -326,6 +326,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         "Border on hover, focus and press", color,
                         "ink", "Colours", 50, "One value for all three states, so they cannot disagree."),
                     Prop(
+                        SiteBuilderAliases.ButtonStyleHoverEffect,
+                        "Movement on hover and focus", choices["button-style-hover-effect"],
+                        "ink", "Colours", 60,
+                        "What the button does under the pointer, beside changing colour. Dropped for anyone "
+                        + "whose system asks for less motion."),
+                    Prop(
                         SiteBuilderAliases.ButtonStyleGradientFrom, "Gradient from", color,
                         "gradient", "Gradient", 0,
                         "A gradient fill instead of the flat one. Both ends must be set, or the button keeps "

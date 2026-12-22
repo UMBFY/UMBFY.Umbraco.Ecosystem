@@ -1,4 +1,4 @@
-import { svg, type TemplateResult } from "@umbraco-cms/backoffice/external/lit";
+import { nothing, svg, type TemplateResult } from "@umbraco-cms/backoffice/external/lit";
 import type { InheritChoice, VisualOption } from "./visual-controls.js";
 
 /**
@@ -1294,8 +1294,38 @@ export const THEME_BUTTON_FONTS: VisualChoiceSet = {
   ],
 };
 
+/** A button at rest and the same button answering the pointer, so the motion is visible while choosing it. */
+const hoverMotion = (kind: "none" | "lift" | "grow" | "sheen" | "press") => {
+  const y = kind === "lift" ? -4 : kind === "press" ? 3 : 0;
+  const grow = kind === "grow" ? 1.08 : 1;
+  const w = 40 * grow;
+  const h = 16 * grow;
+  return draw(svg`<rect class="cell" x="6" y=${H / 2 - 8} width="40" height="16" rx="4" opacity="0.35" />
+    <g transform=${`translate(${(40 - w) / 2 + 6} ${(16 - h) / 2 + H / 2 - 8 + y})`}>
+      <rect class="cell cell--on" x="0" y="0" width=${w} height=${h} rx="4" />
+      ${kind === "sheen"
+        ? svg`<rect class="line line--light" x=${w * 0.45} y="2" width="5" height=${h - 4} rx="2" transform=${`skewX(-18)`} />`
+        : nothing}
+    </g>
+    ${kind === "lift" ? svg`<rect class="line line--light" x="10" y=${H / 2 + 10} width="32" height="3" rx="1.5" />` : nothing}`);
+};
+
+export const THEME_BUTTON_HOVER_EFFECTS: VisualChoiceSet = {
+  id: "button-hover-effect",
+  label: "Movement on hover",
+  inherit: { label: "Default", detail: "Colour change only", visual: hoverMotion("none") },
+  options: [
+    { value: "none", label: "None", visual: hoverMotion("none") },
+    { value: "lift", label: "Lift", visual: hoverMotion("lift") },
+    { value: "grow", label: "Grow", visual: hoverMotion("grow") },
+    { value: "sheen", label: "Sheen", visual: hoverMotion("sheen") },
+    { value: "press", label: "Press", visual: hoverMotion("press") },
+  ],
+};
+
 export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Object.fromEntries(
   [
+    THEME_BUTTON_HOVER_EFFECTS,
     CARD_TYPES, IMAGE_POSITIONS, ASPECT_RATIOS, CARD_WIDTHS, CARD_HEIGHTS, GRID_COLUMNS,
     COLUMN_RATIOS, MEDIA_WIDTHS, FOOTER_COLUMN_WIDTHS, FOOTER_PHONE_LAYOUTS, ITEM_ALIGNMENTS,
     HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, NEWSLETTER_NAME_FIELDS,

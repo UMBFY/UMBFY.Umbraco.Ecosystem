@@ -70,12 +70,14 @@ import {
   checklistProgress,
   trackThemeDesigner,
 } from "../shared/theme-designer-telemetry.js";
+import { VISUAL_CHOICE_SETS } from "../shared/visual-choices.js";
 import {
   controlStyles,
   loadFontSpecimens,
   optionGrid,
   segmented,
   specimenPicker,
+  angleDial,
   stopSlider,
   swatchPicker,
   type InheritChoice,
@@ -980,6 +982,20 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           ${optionGrid({ label: "Weight", value: style.weight, inherit: { detail: "Semibold" }, onChange: (v) => patch(index, { weight: v as RecipeButtonStyle["weight"] }),
             options: ([["regular", "Regular", 400], ["semibold", "Semibold", 600], ["bold", "Bold", 700]] as const).map(([v, l, w]) => ({ value: v, label: l, visual: html`<span class="td-aa td-body" style=${`font-weight:${w}`}>Aa</span>` })) })}
           </div>
+          <details class="td-sub">
+            <summary>Hover, focus and pressed</summary>
+            <p class="td-help">One set of colours for all three states, so a button can never answer the mouse
+              and ignore the keyboard. Leave a colour on Auto to keep the one its kind and scheme already give it.</p>
+            ${optionGrid({ label: "Movement", value: style.hoverEffect ?? null, inherit: { detail: "Colour change only" },
+              onChange: (v) => patch(index, { hoverEffect: v as RecipeButtonStyle["hoverEffect"] }),
+              options: VISUAL_CHOICE_SETS["button-hover-effect"].options.map((o) => ({ value: o.value, label: o.label, visual: o.visual })) })}
+            <div class="td-card-fields">
+              ${this.#colour("Fill", "Background on hover, focus and press.", style.hoverBackgroundColor, (v) => patch(index, { hoverBackgroundColor: v }))}
+              ${this.#colour("Label", "Text colour on hover, focus and press.", style.hoverTextColor, (v) => patch(index, { hoverTextColor: v }))}
+              ${this.#colour("Border", "Border colour on hover, focus and press.", style.hoverBorderColor, (v) => patch(index, { hoverBorderColor: v }))}
+            </div>
+            <p class="td-help">Movement is dropped for anyone whose system asks for less motion; the colours stay.</p>
+          </details>
           ${isDefault ? nothing : html`<button type="button" class="td-link" @click=${() => {
             const next = styles.filter((_, i) => i !== index);
             setRegistry(next, registry.nextId);
@@ -1103,9 +1119,9 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
           <span class="td-gradient-strip" style=${`background:linear-gradient(${angle}deg, ${bg(style.gradientFrom)}, ${bg(style.gradientTo)})`} aria-hidden="true"></span>
           ${swatchPicker({ label: "From", value: style.gradientFrom, groups: [{ kind: "scheme", swatches }], onChange: (v) => { if (v) patch({ gradientFrom: v }); } })}
           ${swatchPicker({ label: "To", value: style.gradientTo, groups: [{ kind: "scheme", swatches }], onChange: (v) => { if (v) patch({ gradientTo: v }); } })}
-          ${stopSlider({ label: "Angle", value: angle, min: 0, max: 360, step: 5, format: (v) => `${v}°`, onInput: (v) => patch({ gradientAngle: v }),
-            stops: [0, 90, 135, 180, 270].map((v) => ({ value: v, label: `${v}°` })),
-            preview: html`<span class="td-angle" style=${`transform:rotate(${angle}deg)`}>↑</span>` })}
+          ${angleDial({ label: "Angle", value: angle, step: 5, onInput: (v) => patch({ gradientAngle: v }),
+            help: "Drag the dial, pick a corner, or use the arrow keys.",
+            preview: `linear-gradient(${angle}deg, ${bg(style.gradientFrom)}, ${bg(style.gradientTo)})` })}
           <p class="td-help">Text on a gradient uses the text colour of the first scheme.</p>`
         : nothing}
     </div>`;
@@ -1865,6 +1881,9 @@ export class UmbfySkThemeDesignerElement extends UmbLitElement {
     .td-nav-item { display: grid; gap: 4px; width: 100%; text-align: start; padding: 10px; margin: 2px 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
     .td-nav-item > span { font-size: 13px; font-weight: 600; }
     .td-nav-item small { font-size: 11px; line-height: 1.4; color: var(--uui-color-text-alt); overflow-wrap: anywhere; }
+    .td-sub { margin-top: 10px; border-top: 1px solid var(--uui-color-divider); padding-top: 8px; }
+    .td-sub > summary { cursor: pointer; font-size: 12px; font-weight: 600; }
+    .td-sub[open] > summary { margin-bottom: 8px; }
     .td-nav-item:hover { background: var(--uui-color-surface-alt); }
     .td-nav-item[aria-current="true"] { background: color-mix(in srgb, var(--uui-color-selected) 8%, var(--uui-color-surface)); border-color: var(--uui-color-selected); }
     .td-nav-item:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .td-mode button:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: 2px; }

@@ -592,6 +592,8 @@ public static class ThemeRecipeProjection
                     ?? @base.HoverBackgroundColor,
                 HoverBorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverBorderColor)
                     ?? @base.HoverBorderColor,
+                HoverEffect = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverEffect)
+                    ?? @base.HoverEffect,
                 GradientFrom = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleGradientFrom)
                     ?? @base.GradientFrom,
                 GradientTo = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleGradientTo)

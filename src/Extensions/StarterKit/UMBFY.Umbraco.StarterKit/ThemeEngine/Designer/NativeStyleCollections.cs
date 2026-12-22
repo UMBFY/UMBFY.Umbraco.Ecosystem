@@ -95,6 +95,7 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.ButtonStyleHoverTextColor, s.HoverTextColor),
                 (SiteBuilderAliases.ButtonStyleHoverBackgroundColor, s.HoverBackgroundColor),
                 (SiteBuilderAliases.ButtonStyleHoverBorderColor, s.HoverBorderColor),
+                (SiteBuilderAliases.ButtonStyleHoverEffect, s.HoverEffect),
                 (SiteBuilderAliases.ButtonStyleGradientFrom, s.GradientFrom),
                 (SiteBuilderAliases.ButtonStyleGradientTo, s.GradientTo),
                 (SiteBuilderAliases.ButtonStyleGradientAngle, Number(s.GradientAngle)),

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- Theme Designer: a button style now carries its own hover, focus and pressed colours and a movement
+  (lift, grow, sheen or press) in the style card itself, with a live normal/hover preview. One set of colours
+  serves all three states, so a button cannot answer the mouse and ignore the keyboard, and the movement sits
+  inside `prefers-reduced-motion: no-preference`, so a person whose system asks for less motion keeps the
+  colour change alone.
+
+### Changed
+
+- Theme Designer: a gradient's angle is now a dial carrying the gradient itself, instead of a slider and a
+  number. It can be dragged, clicked at any of the eight compass angles, or moved with the arrow keys, and it
+  is a slider to assistive technology.
+
 ### Fixed
 
 - **A showcase install that failed late said nothing about what it had left behind.** Pages are published

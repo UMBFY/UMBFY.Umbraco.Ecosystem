@@ -399,6 +399,9 @@ public static class SiteBuilderAliases
     /// <inheritdoc cref="ButtonStyleTextColor" />
     public const string ButtonStyleHoverBorderColor = "buttonHoverBorderColor";
 
+    /// <summary>How a button of this style answers the mouse and the keyboard: a motion, not a colour.</summary>
+    public const string ButtonStyleHoverEffect = "buttonHoverEffect";
+
     public const string ButtonStyleGradientFrom = "buttonGradientFrom";
 
     public const string ButtonStyleGradientTo = "buttonGradientTo";

@@ -187,6 +187,7 @@ describe("theme design language (V1 issue #434)", () => {
     "dark-mode",
     "button-icon-size",
     "button-icon-gap",
+    "button-hover-effect",
     "button-font",
   ];
 

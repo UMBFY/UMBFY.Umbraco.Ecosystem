@@ -1,3 +1,4 @@
+using System.Text;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Xunit;
@@ -173,5 +174,60 @@ public sealed class ButtonStyleTypographyTests
 
         Assert.Equal("body", flat[SiteBuilderAliases.ButtonBaseFont]);
         Assert.Equal("tight", flat[SiteBuilderAliases.ButtonBaseIconGap]);
+    }
+    /// <summary>
+    /// A hover motion reaches the stylesheet, answers the keyboard as well as the pointer, and sits inside
+    /// prefers-reduced-motion so a person who asked their system for less movement keeps only the colour change.
+    /// </summary>
+    [Theory]
+    [InlineData("lift", "translateY(-2px)")]
+    [InlineData("grow", "scale(1.04)")]
+    [InlineData("press", "translateY(1px)")]
+    public void AHoverMotion_IsCompiled_ForPointerAndKeyboard_AndOnlyWithoutReducedMotion(string effect, string expected)
+    {
+        StringBuilder css = new();
+        ButtonStyleCatalog.AppendHoverEffect(css, ".umbfy-btn.umbfy-btn--b1", new RecipeButtonStyle
+        {
+            Id = "b1",
+            Name = "Primary",
+            Base = "solid",
+            Scheme = "brand",
+            HoverEffect = effect,
+        });
+
+        string text = css.ToString();
+        Assert.Contains("@media (prefers-reduced-motion: no-preference)", text, StringComparison.Ordinal);
+        Assert.Contains(expected, text, StringComparison.Ordinal);
+        Assert.Contains(":focus-visible", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NoHoverMotion_CompilesNothing_SoAThemeThatSetsNoneKeepsTheCssItHad()
+    {
+        StringBuilder none = new();
+        ButtonStyleCatalog.AppendHoverEffect(none, ".x", new RecipeButtonStyle { Id = "b1", Name = "P", Base = "solid", Scheme = "brand", HoverEffect = "none" });
+        StringBuilder unset = new();
+        ButtonStyleCatalog.AppendHoverEffect(unset, ".x", new RecipeButtonStyle { Id = "b1", Name = "P", Base = "solid", Scheme = "brand" });
+
+        Assert.Equal(string.Empty, none.ToString());
+        Assert.Equal(string.Empty, unset.ToString());
+    }
+
+    [Fact]
+    public void AHoverMotion_SurvivesTheRoundTripThroughTheNativeCollection()
+    {
+        RecipeButtons buttons = new()
+        {
+            Styles =
+            [
+                new RecipeButtonStyle { Id = "umbfy-btn-1", Name = "Primary", Base = "solid", Scheme = "brand", HoverEffect = "sheen" },
+            ],
+            NextId = 2,
+        };
+
+        string? collection = NativeStyleCollections.Buttons(buttons);
+        Assert.NotNull(collection);
+        Assert.Contains(SiteBuilderAliases.ButtonStyleHoverEffect, collection, StringComparison.Ordinal);
+        Assert.Contains("sheen", collection, StringComparison.Ordinal);
     }
 }

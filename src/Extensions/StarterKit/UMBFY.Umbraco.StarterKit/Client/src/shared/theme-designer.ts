@@ -46,6 +46,12 @@ export interface RecipeButtonStyle {
   size?: "compact" | "normal" | "roomy" | null;
   case?: "normal" | "uppercase" | null;
   weight?: "regular" | "semibold" | "bold" | null;
+  /** Colours for hover, keyboard focus and press: one set, so the three states cannot disagree. */
+  hoverBackgroundColor?: string | null;
+  hoverTextColor?: string | null;
+  hoverBorderColor?: string | null;
+  /** What the button does under the pointer beside changing colour; dropped under reduced motion. */
+  hoverEffect?: "none" | "lift" | "grow" | "sheen" | "press" | null;
 }
 
 /** SK-08.14: a heading or paragraph style defined by the theme. */
