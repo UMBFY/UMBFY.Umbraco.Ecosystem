@@ -449,6 +449,24 @@ body.umbfy-site {
 .umbfy-nav__list { list-style: none; margin: 0; padding: 0; }
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav { margin-inline-start: auto; display: none; }
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__list { display: flex; gap: var(--umbfy-header-menu-gap, var(--umbfy-space-6, 1.5rem)); }
+/* 0.105: on desktop a menu label or header button never breaks mid-label ("Case / studies"). If the row is still too
+   full, umbfy-mobile-nav.js adds --tight (a narrower menu gap), then --collapsed (the menu moves behind the menu button,
+   as on a tablet). Without JavaScript whole items wrap to a second row instead. */
+@media (min-width: 64rem) {
+  .umbfy-header__inner > .umbfy-nav .umbfy-nav__list { flex-wrap: wrap; row-gap: 0; }
+  .umbfy-header__inner > .umbfy-nav .umbfy-nav__list > .umbfy-nav__item,
+  .umbfy-header__inner > .umbfy-header__cta .umbfy-btn { white-space: nowrap; }
+  .umbfy-header__inner > .umbfy-header__cta { flex-shrink: 0; }
+  .umbfy-component--header.umbfy-header--tight { --umbfy-header-menu-gap: var(--umbfy-space-4, 1rem); }
+  .umbfy-component--header.umbfy-header--collapsed .umbfy-header__inner > .umbfy-nav { display: none; }
+  .umbfy-component--header.umbfy-header--collapsed .umbfy-header__inner > .umbfy-header__cta { margin-inline-start: auto; }
+  .umbfy-component--header.umbfy-header--collapsed .umbfy-header__menu-toggle { display: inline-flex; order: 10; margin-inline-start: var(--umbfy-space-2, .5rem); }
+}
+/* 0.105: a sticky header with no shadow setting lifts softly once the page scrolls, so it reads as above the content. */
+.umbfy-component--header.umbfy-header--stuck:not([class*="umbfy-header--shadow-"], .umbfy-component--variant-floating, .umbfy-header--transparent) {
+  --umbfy-header-shadow: 0 1px 0 rgba(15, 23, 42, .03), 0 8px 20px -12px rgba(15, 23, 42, .22);
+}
+:where(.umbfy-component--header.umbfy-header--sticky) { transition: box-shadow var(--umbfy-motion-duration-normal, 200ms) var(--umbfy-motion-easing, ease); }
 .umbfy-nav__item { position: relative; }
 .umbfy-nav__link { display: block; padding-block: var(--umbfy-space-2, .5rem); color: var(--umbfy-header-nav, inherit) !important; text-decoration: none; font-weight: 500; }
 .umbfy-nav__link:hover { color: var(--umbfy-header-nav-hover, var(--umbfy-color-primary, #2563eb)) !important; }
@@ -1825,6 +1843,8 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-text-end .umbfy-card__body > :is(.umbfy-badge, .umbfy-card__mark) { align-self: flex-end; }
 .umbfy-card__title { margin: 0 !important; font-size: var(--umbfy-type-h4-size, 1.15rem) !important; }
 .umbfy-card__title a { color: inherit; text-decoration: none; }
+/* 0.105: the whole card is the link (title ::after); underline the title on hover/focus so it is clear what opens. */
+.umbfy-card:is(:hover, :focus-within) .umbfy-card__title a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 .umbfy-card__title a::after { content: ""; position: absolute; inset: 0; }
 .umbfy-card p { color: var(--umbfy-color-text-secondary, #334155); }
 .umbfy-card__mark { display: inline-flex; line-height: 0; }

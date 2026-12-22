@@ -55,6 +55,32 @@ public sealed class SiteLayoutFoundationTests
         Assert.Contains("-webkit-font-smoothing: antialiased;", Css, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A long menu in a narrow container broke labels ("Case / studies") and the header button. Labels and buttons
+    /// never wrap; the script narrows the gap (--tight), then moves the menu behind the menu button (--collapsed).
+    /// </summary>
+    [Fact]
+    public void A_header_that_does_not_fit_tightens_then_collapses_instead_of_breaking_labels()
+    {
+        Assert.Contains(".umbfy-header__inner > .umbfy-header__cta .umbfy-btn { white-space: nowrap; }", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-component--header.umbfy-header--tight { --umbfy-header-menu-gap:", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-component--header.umbfy-header--collapsed .umbfy-header__inner > .umbfy-nav { display: none; }", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-component--header.umbfy-header--collapsed .umbfy-header__menu-toggle { display: inline-flex;", Css, StringComparison.Ordinal);
+
+        string js = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-mobile-nav.js"));
+        int tight = js.IndexOf("header.classList.add(\"umbfy-header--tight\")", StringComparison.Ordinal);
+        int collapsed = js.IndexOf("header.classList.add(\"umbfy-header--collapsed\")", StringComparison.Ordinal);
+        Assert.True(tight > 0 && collapsed > tight, "the header tightens before it collapses");
+        Assert.Contains("header.classList.remove(\"umbfy-header--tight\", \"umbfy-header--collapsed\")", js, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_sticky_header_without_a_shadow_setting_lifts_once_scrolled()
+    {
+        Assert.Contains(".umbfy-component--header.umbfy-header--stuck:not([class*=\"umbfy-header--shadow-\"], .umbfy-component--variant-floating, .umbfy-header--transparent)", Css, StringComparison.Ordinal);
+        Assert.Contains(".umbfy-card:is(:hover, :focus-within) .umbfy-card__title a { text-decoration: underline;", Css, StringComparison.Ordinal);
+    }
+
     private static string Root()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);

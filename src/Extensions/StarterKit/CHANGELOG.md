@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Header and card polish.** A sticky header with no shadow setting gets a soft shadow once the page scrolls (an
+  explicit Header › Shadow setting still wins; floating and transparent headers are unchanged). Linked cards underline
+  their title on hover and keyboard focus, so it is clear the whole card opens.
+
 - **Default typography polish.** Headings with no tracking set now use their level's optical tracking from the type
   scale (h1/h2 slightly tight, h6 slightly open) instead of browser-normal. Running text (paragraphs, list items,
   quotes, captions) uses `text-wrap: pretty`, so no single-word last lines. The site uses antialiased font smoothing
@@ -136,6 +140,12 @@
   colour change alone.
 
 ### Fixed
+
+- **Desktop headers no longer break menu labels or the header button.** With a long menu in a narrow container,
+  labels wrapped mid-label ("Case / studies") and the button went onto two lines. Labels and buttons now stay on one
+  line. When the row is too full, the menu gap narrows (`umbfy-header--tight`); if it still does not fit, the menu moves
+  behind the menu button, as on a tablet (`umbfy-header--collapsed`), and the drawer works the same at any width.
+  Without JavaScript, whole items wrap to a second row. Evidence: `evidence/2026-12-22-frontend-header-collapse.png`.
 
 - **Starter-site logos no longer cut off long site names.** The generated logo was a fixed 260px canvas, so a
   name like "Northbridge Design Collective" showed as "Northbridge Desi". The canvas now grows with the name
