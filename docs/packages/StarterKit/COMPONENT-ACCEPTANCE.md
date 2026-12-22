@@ -13,8 +13,8 @@ row per registered variant. A case with no evidence reads PENDING — it is neve
 - **Accepted** — both. Anything else says which half is missing and why.
 
 - Components: **36**
-- Variants: **185**
-- Accepted: **158**
+- Variants: **186**
+- Accepted: **159**
 - Render but are not demonstrated: **27**
 - PENDING: **0**
 
@@ -110,6 +110,7 @@ suites visit, not all of these variants, and no row here claims a human has look
 | Card Grid | `horizontal` | yes | yes | Accepted |
 | Card Grid | `featured` | yes | yes | Accepted |
 | Card Grid | `minimal` | yes | yes | Accepted |
+| Card Grid | `bento` | yes | yes | Accepted |
 | Case Studies | `grid` (default) | yes | yes | Accepted |
 | Case Studies | `featured` | yes | yes | Accepted |
 | Case Studies | `alternating` | yes | yes | Accepted |

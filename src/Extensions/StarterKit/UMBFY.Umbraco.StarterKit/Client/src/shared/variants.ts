@@ -36,6 +36,7 @@ const COMPONENT_LAYOUTS: Readonly<Record<string, Readonly<Record<string, Variant
     columns: "text-columns",
     highlight: "text-highlight",
   },
+  "umbfy.component.card-grid": { bento: "gallery-mosaic" },
   "umbfy.component.feature-grid": { bordered: "outlined", minimal: "list", "featured-first": "featured" },
   "umbfy.component.testimonials": {
     grid: "grid",

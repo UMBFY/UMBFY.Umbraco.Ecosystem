@@ -3007,6 +3007,25 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   .umbfy-component--card-grid.umbfy-component--variant-featured .umbfy-card:first-child { grid-column: span 2; grid-row: span 2; }
   .umbfy-component--card-grid.umbfy-component--variant-featured .umbfy-card:first-child .umbfy-card__title { font-size: var(--umbfy-type-h3-size, 1.35rem) !important; }
 }
+/* Card Grid › Bento (0.105): a tiled pattern of six that repeats, set by position so editors never size cards.
+   1 = lead (2×2), 2 = wide, 3–4 = tiles, 5–6 = wide: twelve cells, exactly three full rows of four.
+   A card given its own Width or Height keeps it: the pattern skips it. Phones stack evenly. */
+@media (min-width: 64rem) {
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card-grid__items {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(12rem, auto);
+    grid-auto-flow: row dense;
+  }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card { height: 100%; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:nth-child(6n + 1):not(.umbfy-card--span, .umbfy-card--row-span) { grid-column: span 2; grid-row: span 2; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:is(:nth-child(6n + 2), :nth-child(6n + 5), :nth-child(6n)):not(.umbfy-card--span) { grid-column: span 2; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:nth-child(6n + 1) .umbfy-card__title { font-size: var(--umbfy-type-h3-size, 1.35rem) !important; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:nth-child(6n + 1) .umbfy-card__media { aspect-ratio: auto; flex: 1 1 auto; min-height: 12rem; object-fit: cover; }
+  /* A grid that stops mid-pattern closes its last row, so it never ends in a hole. */
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:last-child:nth-child(6n + 3):not(.umbfy-card--span) { grid-column: span 2; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:last-child:nth-child(6n + 2):not(.umbfy-card--row-span) { grid-row: span 2; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:last-child:is(:nth-child(6n + 5), :nth-child(6n + 1)):not(.umbfy-card--span) { grid-column: 1 / -1; grid-row: auto; }
+}
 /* Related Content › Compact */
 .umbfy-component--related-content.umbfy-component--variant-compact .umbfy-card { --umbfy-card-padding: var(--umbfy-space-4, 1rem); }
 .umbfy-component--related-content.umbfy-component--variant-compact .umbfy-card__media { aspect-ratio: 16 / 7; }

@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Card Grid › Bento** layout: a large lead card, a wide card and smaller tiles in a pattern of six that
+  fills whole rows and repeats, with no card sizing by the editor. Grids that stop mid-pattern close their last
+  row; a card's own Width or Height still wins; phones get one even column. Variants 185 to 186.
+
 - **Ready palettes** on the theme's Colours tab: twelve colour combinations (Ocean, Corporate, Midnight,
   Lavender, Forest, Mint, Sunset, Terracotta, Rose, Coral, Gold, Monochrome), drawn as cards with a heading and
   button sample. A pick fills every colour field on the draft, like **Based on**, so save, publish and discard

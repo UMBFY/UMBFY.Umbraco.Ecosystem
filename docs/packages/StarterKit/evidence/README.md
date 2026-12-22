@@ -14,6 +14,8 @@ product, not a mock-up. Re-take them after a change to what they show.
 
 | `2026-12-22-ready-palettes.png` | Theme › Colours after picking **Forest**: the twelve ready palettes, the picker saying the colours are Forest's, and the Primary field filled with `#2F6B3A`. Published: the theme stored `colorPalette: forest` and the site's theme CSS served `--umbfy-color-primary:#2F6B3A` and `--umbfy-color-background:#FBFCF8`. |
 
+| `2026-12-22-card-grid-bento.png` | Card Grid › Bento with seven cards at 1280px, from the renderer's own markup and the site CSS: lead 2×2, wide, two tiles, two wide, and the seventh card closing its row. Measured as well with 2, 3, 4, 5, 6 and 12 cards (no empty cells) and at 390px (one even column). |
+
 ## What these runs found
 
 - The breadcrumb picker's help line still listed only the three original looks; corrected.

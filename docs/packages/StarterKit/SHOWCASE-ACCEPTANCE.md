@@ -7,7 +7,7 @@ Every registered component appears below. **Covered** means the showcase renders
 the component's page; a component that is not covered says why rather than disappearing.
 
 - Components: **36**
-- Variants covered: **158**
+- Variants covered: **159**
 - Components with no page at all: **7**
 - Variants reported as gaps: **0**
 
@@ -116,6 +116,7 @@ the component's page; a component that is not covered says why rather than disap
 | Card Grid | `horizontal` | Covered |
 | Card Grid | `featured` | Covered |
 | Card Grid | `minimal` | Covered |
+| Card Grid | `bento` | Covered |
 | Case Studies | `grid` (default) | Covered |
 | Case Studies | `featured` | Covered |
 | Case Studies | `alternating` | Covered |

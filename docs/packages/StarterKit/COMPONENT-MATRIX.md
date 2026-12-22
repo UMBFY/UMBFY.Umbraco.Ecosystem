@@ -64,7 +64,7 @@ composition. Capabilities come from `ComponentCapability` on the descriptor.
 
 | Component | Content element | Styles | Default | Heading | Intro/Outro | Capabilities |
 | --- | --- | --- | --- | --- | --- | --- |
-| Card Grid (`umbfy.component.card-grid`) | `umbfyCardGrid` | `standard`, `image-top`, `image-side`, `horizontal`, `featured`, `minimal` | `standard` | yes | yes | Variants, AppearanceTokens, Previewable, ButtonGroup, Responsive, Tracking |
+| Card Grid (`umbfy.component.card-grid`) | `umbfyCardGrid` | `standard`, `image-top`, `image-side`, `horizontal`, `featured`, `minimal`, `bento` | `standard` | yes | yes | Variants, AppearanceTokens, Previewable, ButtonGroup, Responsive, Tracking |
 | Testimonials (`umbfy.component.testimonials`) | `umbfyTestimonials` | `grid`, `single`, `highlighted`, `featured-card`, `carousel`, `masonry`, `split`, `minimal` | `grid` | yes | yes | Variants, AppearanceTokens, Previewable, Responsive |
 | Logo Cloud (`umbfy.component.logo-cloud`) | `umbfyLogoCloud` | `static-grid`, `inline-row`, `bordered`, `muted`, `marquee`, `cards`, `split` | `static-grid` | yes | yes | Variants, AppearanceTokens, Previewable, Responsive |
 | Page Listing (`umbfy.component.related-content`) | `umbfyRelatedContent` | `standard`, `compact`, `list`, `featured`, `minimal` | `standard` | yes | yes | Variants, AppearanceTokens, Previewable, ButtonGroup, Responsive, Tracking |

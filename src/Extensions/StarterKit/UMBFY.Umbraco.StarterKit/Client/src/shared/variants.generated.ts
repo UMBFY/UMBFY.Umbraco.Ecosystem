@@ -6,6 +6,7 @@ export const UMBFY_VARIANTS: Readonly<Record<string, { name: string; description
   "app-mock": { name: "App Mockup", description: "Text beside a phone-framed product shot." },
   "background": { name: "Background", description: "" },
   "banner": { name: "Banner", description: "" },
+  "bento": { name: "Bento", description: "A tiled layout: a large lead card, a wide card and smaller tiles, repeating every six cards. Even cards on phones." },
   "bordered": { name: "Bordered", description: "" },
   "boxed": { name: "Boxed", description: "Folder tabs joined to a framed content panel." },
   "campaign": { name: "Campaign", description: "Conversion-focused: a strong call to action and compact legal information." },
@@ -113,6 +114,7 @@ export const UMBFY_COMPONENT_VARIANTS: Readonly<Record<string, readonly { id: st
     { id: "horizontal", name: "Horizontal", description: "Image edge to edge beside the text on wide cards; on top when narrow." },
     { id: "featured", name: "Featured", description: "Emphasized first card." },
     { id: "minimal", name: "Minimal", description: "Text-forward cards." },
+    { id: "bento", name: "Bento", description: "A tiled layout: a large lead card, a wide card and smaller tiles, repeating every six cards. Even cards on phones." },
   ],
   "umbfy.component.case-study": [
     { id: "grid", name: "Grid", description: "Project cards in even columns: image, category, title, result and summary." },
