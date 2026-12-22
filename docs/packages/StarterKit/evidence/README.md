@@ -12,6 +12,8 @@ product, not a mock-up. Re-take them after a change to what they show.
 | `2026-12-22-dark-banner.png` | The same with **Dark band**. It also records where the trail sits: above the band, not on it. |
 | `2026-12-22-button-style-gradient-dial.png` | Theme › Buttons › Add Button Style, on the Gradient tab: the panel titled with the style's name, both gradient ends picked from the theme's swatches, and the angle turned to 45° on the dial, with **Follow the theme** to clear it. Created and published: the theme stored `gradientAngle: 45` and the site's theme CSS served `linear-gradient(45deg,#2563eb,#18387d)` for that style. |
 
+| `2026-12-22-ready-palettes.png` | Theme › Colours after picking **Forest**: the twelve ready palettes, the picker saying the colours are Forest's, and the Primary field filled with `#2F6B3A`. Published: the theme stored `colorPalette: forest` and the site's theme CSS served `--umbfy-color-primary:#2F6B3A` and `--umbfy-color-background:#FBFCF8`. |
+
 ## What these runs found
 
 - The breadcrumb picker's help line still listed only the three original looks; corrected.

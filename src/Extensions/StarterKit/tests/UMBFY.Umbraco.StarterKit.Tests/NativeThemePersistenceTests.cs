@@ -104,11 +104,12 @@ public sealed class NativeThemePersistenceTests
         // Flatten exists for the one-time backfill, which writes a value into an empty native property. A
         // native collection cannot be written from a scalar, and there is nothing to backfill one from, so a
         // collection is deliberately outside it; so are the font files of a custom font, whose value names
-        // Media items and cannot be written back from the URLs the recipe holds. Every other property must be
-        // inside.
+        // Media items and cannot be written back from the URLs the recipe holds; and the ready palette, which
+        // only records which palette last filled the Colours tab and is no design value at all. Every other
+        // property must be inside.
         Assert.Equal(
             NativeThemeProperties.All
-                .Where(p => p.Kind is not (NativeThemeValueKind.Collection or NativeThemeValueKind.MediaFiles))
+                .Where(p => p.Kind is not (NativeThemeValueKind.Collection or NativeThemeValueKind.MediaFiles or NativeThemeValueKind.Palette))
                 .Select(p => p.Alias)
                 .OrderBy(a => a, StringComparer.Ordinal),
             flattened.Keys.OrderBy(a => a, StringComparer.Ordinal));

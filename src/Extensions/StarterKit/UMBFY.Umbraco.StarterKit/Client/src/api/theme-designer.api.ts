@@ -29,8 +29,17 @@ export interface ThemeDesignerSite {
   pages: Array<{ name: string; url: string }>;
 }
 
+/** A ready colour combination for the Colours tab: the colour fields it fills, alias to stored value. */
+export interface ThemeDesignerPalette {
+  id: string;
+  name: string;
+  mood: string;
+  values: Record<string, string>;
+}
+
 export interface ThemeDesignerOptions {
   presets: ThemeDesignerPreset[];
+  palettes?: ThemeDesignerPalette[];
   fonts: ThemeDesignerFont[];
   lockablePanels: string[];
   canManageLocks: boolean;

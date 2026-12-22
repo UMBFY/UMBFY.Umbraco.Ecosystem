@@ -55,6 +55,12 @@ public enum NativeThemeValueKind
 
     /// <summary>A whole number of degrees, drawn as a dial.</summary>
     Angle,
+
+    /// <summary>
+    /// The ready colour palette last applied (<see cref="ThemePaletteCatalog"/>). Picking one fills the Colours
+    /// tab's own fields; the id itself is only a record of the choice, so the projection never reads it.
+    /// </summary>
+    Palette,
 }
 
 /// <summary>A tab of the Theme document type. Aliases and sort orders are a public contract (ADR-0020).</summary>
@@ -110,6 +116,11 @@ public sealed record NativeThemeProperty(
     public static NativeThemeProperty Integer(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.Integer, recipePath, null);
+
+    /// <summary>A ready colour palette: picking one fills the Colours tab.</summary>
+    public static NativeThemeProperty Palette(
+        string alias, string label, string description, string tab, string group, int sort) =>
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Palette, "Palette", null);
 
     /// <summary>A whole number of degrees, turned on the dial that draws the gradient it is setting.</summary>
     public static NativeThemeProperty Angle(
@@ -196,6 +207,11 @@ public static class NativeThemeProperties
             GeneralTab, "general", 10, "DarkMode", "dark-mode"),
 
         // --- Colours ---
+        NativeThemeProperty.Palette(
+            "colorPalette", "Ready palettes",
+            "Pick a combination to fill in every colour below at once. Each one is checked for readable text. "
+            + "Change any colour afterwards; nothing else in the theme changes.",
+            ColoursTab, "brand", -10),
         NativeThemeProperty.Color(
             "colorPrimary", "Primary", "Main brand colour. Buttons, links and accents derive from it.",
             ColoursTab, "brand", 0, "Colors.Primary"),

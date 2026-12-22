@@ -263,6 +263,26 @@ A Theme that a site's settings use cannot be moved to the recycle bin. The messa
   - The schema moves to site-builder v6, which adds the Theme type, the `siteTheme` and `pageTheme` pickers, and relabels `theme` as "Built-in Theme".
   - No content is moved, and existing sites render byte-identical HTML (verified on seven sites upgraded from 0.13).
 
+## Ready palettes (0.105)
+
+The top of the theme's **Colours** tab offers twelve ready colour combinations: Ocean, Corporate, Midnight,
+Lavender, Forest, Mint, Sunset, Terracotta, Rose, Coral, Gold and Monochrome. Each card draws the
+palette's brand, second, highlight, page and dark colours, a heading sample and a button, and says in one line
+where it suits.
+
+- **What a pick does.** It fills all nine colour fields on the open draft, the way **Based on** fills the tabs,
+  so the fields stay the one owner of each value: **Save and publish** saves them, **Discard changes** undoes
+  them. Fonts, shapes, spacing and the button and section styles are not touched.
+- **After a pick.** Any colour can be changed by hand. The picker then says the colours were started from that
+  palette and have changed since; picking it again goes back to it.
+- **Readability.** Every palette passes every check in section 4, the warnings as well as the blocking ones,
+  so a fresh pick never opens with a readability warning. `ThemePaletteTests` holds them to that.
+- **Where they come from.** `ThemePaletteCatalog` on the server, sent with the theme designer's options, so a
+  later package version's palettes reach a site without a data type change. Values are written through
+  `ThemeRecipeProjection.Flatten`, exactly as a preset writes them. The field itself (`colorPalette`, editor
+  `Umbfy.StarterKit.PropertyEditorUi.ColourPalette`) only stores the id of the palette last applied; the
+  projection never reads it. Ids are stored on themes and are never renamed or removed.
+
 ## Colour schemes and button styles (0.34.0)
 
 Two libraries live under **Colours → Advanced** (Simple mode links across so everyday brand editing stays short):

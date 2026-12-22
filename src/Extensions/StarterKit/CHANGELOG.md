@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Ready palettes** on the theme's Colours tab: twelve colour combinations (Ocean, Corporate, Midnight,
+  Lavender, Forest, Mint, Sunset, Terracotta, Rose, Coral, Gold, Monochrome), drawn as cards with a heading and
+  button sample. A pick fills every colour field on the draft, like **Based on**, so save, publish and discard
+  work as usual, and nothing else in the theme changes. Every palette passes every readability check, warnings
+  included. New property editor `Umbfy.StarterKit.PropertyEditorUi.ColourPalette`.
+
 - **Gradient angle dial.** The angle of a button style's, a section style's and the Sections tab's base
   gradient is turned on a dial that draws the direction, with eight detents and **Follow the theme** to clear
   it, in place of a number box. A new property editor, `Umbfy.StarterKit.PropertyEditorUi.AngleDial`, over the

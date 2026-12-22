@@ -717,6 +717,9 @@ public static class SiteBuilderAliases
     public static readonly Guid CurrencyDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002a");
     public static readonly Guid GridColumnsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002b");
     public static readonly Guid GradientAngleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000098");
+
+    /// <summary>"UMBFY - Colour Palette": the Colours tab's ready palettes (stores the id last applied).</summary>
+    public static readonly Guid ColourPaletteDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000099");
     public static readonly Guid RatingDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002c");
     public static readonly Guid ItemCountDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002d");
     public static readonly Guid PageSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002e");

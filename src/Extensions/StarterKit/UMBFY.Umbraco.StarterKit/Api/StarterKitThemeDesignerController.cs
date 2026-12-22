@@ -107,7 +107,8 @@ public sealed class StarterKitThemeDesignerController : ManagementApiControllerB
             ThemeFontCatalog.All.Select(f => new ThemeDesignerFont(f.Id, f.Name, f.Source, f.Category, f.Stack)).ToArray(),
             ThemeRecipe.LockablePanels.ToArray(),
             _authorization.CanPublish(_authorization.CurrentUser),
-            sites.OrderByDescending(s => s.OwnsTheme).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToArray()));
+            sites.OrderByDescending(s => s.OwnsTheme).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToArray(),
+            ThemePaletteCatalog.All.Select(p => new ThemeDesignerPalette(p.Id, p.Name, p.Mood, p.Values())).ToArray()));
     }
 
     /// <summary>Designs hub gallery: themes under a Designs folder with colour strips and site-theme status.</summary>
@@ -346,7 +347,14 @@ public sealed record ThemeDesignerOptions(
     IReadOnlyList<ThemeDesignerFont> Fonts,
     IReadOnlyList<string> LockablePanels,
     bool CanManageLocks,
-    IReadOnlyList<ThemeDesignerSite> Sites);
+    IReadOnlyList<ThemeDesignerSite> Sites,
+    IReadOnlyList<ThemeDesignerPalette>? Palettes = null);
+
+/// <param name="Id">The palette's stable id.</param>
+/// <param name="Name">Its display name.</param>
+/// <param name="Mood">Where it suits, in one line.</param>
+/// <param name="Values">The Colours tab's fields it fills (alias to stored value), written as a preset writes them.</param>
+public sealed record ThemeDesignerPalette(string Id, string Name, string Mood, IReadOnlyDictionary<string, string> Values);
 
 /// <param name="Id">The preset's id.</param>
 /// <param name="Name">Its display name.</param>

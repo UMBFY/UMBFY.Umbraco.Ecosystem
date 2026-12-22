@@ -60,6 +60,21 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType angle = await EnsureGradientAngleDataTypeAsync(created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
+        // The Colours tab's ready palettes. Plain.String keeps the id last applied; the palettes themselves come
+        // from the theme designer's options, so a newer package's palettes reach a site without a data type change.
+        IDataType palette = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.ColourPaletteDataTypeKey,
+                "UMBFY - Colour Palette",
+                Constants.PropertyEditors.Aliases.PlainString,
+                PropertyEditorCatalog.ColourPalette,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         // The page background is the one colour that also takes a word (white, warm, cool, tinted), so it has
         // a data type of its own: the words are offered there and nowhere else.
         IDataType pageBackground = await _siteDataTypes.EnsureConfiguredEditorAsync(
@@ -227,7 +242,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 p.Label,
                 DataTypeFor(
                     p, dts, color, pageBackground, choices, preset, sectionStyles, buttonStyles,
-                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography, angle),
+                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography, angle, palette),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -758,7 +773,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType fontFiles,
         IDataType fontLibrary,
         IDataType typography,
-        IDataType angle) =>
+        IDataType angle,
+        IDataType palette) =>
         property.Kind switch
         {
             NativeThemeValueKind.StyleId => buttonStylePicker,
@@ -778,6 +794,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     : color,
             NativeThemeValueKind.Integer => dts.Integer,
             NativeThemeValueKind.Angle => angle,
+            NativeThemeValueKind.Palette => palette,
             NativeThemeValueKind.Boolean => dts.TrueFalse,
             NativeThemeValueKind.Choice => choices[
                 property.ChoiceSetId
