@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Button styles library.** The Buttons tab works the same way: the Base button and each named style as
+  cards (at rest and on hover), plus **New button style**. The sidebar previews the button at rest, on
+  hover/focus/press, with an icon (live, try it), on a dark band and on a phone, with its hover effect. Settings
+  are grouped: Kind and colour scheme; Colours; Hover, focus and press; Shape and size; Label; Icon; On mobile;
+  and, on the Base button only, Every button on the site. The 21 fields and the collection moved to
+  **Advanced › Button style values** (component schema v35).
 - **Section styles library.** The Sections tab shows the Base section and every named section style as cards
   drawn in their own colours, plus **New section style**. Opening one edits it in a sidebar: a live preview
   (eyebrow, heading, description, body text, link with hover, highlight, list markers, muted text, button) on
@@ -94,6 +100,10 @@
   colour change alone.
 
 ### Fixed
+
+- A solid button style with its own fill and no hover colour turned to its colour scheme's hover colour on
+  hover. It now darkens its own fill (`color-mix(in srgb,<fill> 86%,#000)`); a hover colour of its own still
+  wins, and styles without their own fill compile as before.
 
 - **Saved button and section styles showed their old look in the pickers** until the backoffice was
   reloaded: the theme's palette was cached for the whole session. It is now shared for five seconds, so pickers

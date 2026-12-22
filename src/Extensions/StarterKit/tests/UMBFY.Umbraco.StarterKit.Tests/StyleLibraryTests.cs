@@ -55,6 +55,51 @@ public sealed class StyleLibraryTests
     }
 
     [Fact]
+    public void The_Buttons_library_covers_every_base_button_field()
+    {
+        string[] baseFields = NativeThemeProperties.All
+            .Where(p => p.Group == StyleLibraries.Buttons.ValuesGroup && p.Kind != NativeThemeValueKind.Collection)
+            .Select(p => p.Alias)
+            .Order()
+            .ToArray();
+
+        Assert.Equal(21, baseFields.Length);
+        Assert.Equal(
+            baseFields,
+            StyleLibraries.Buttons.Fields.Where(f => f.BaseAlias is not null).Select(f => f.BaseAlias!).Order());
+    }
+
+    [Fact]
+    public void The_Buttons_library_covers_every_field_of_a_named_button_style()
+    {
+        var style = new RecipeButtonStyle { Id = StyleRegistry.ButtonPrefix + "1", Name = "Outline" };
+        foreach (var property in typeof(RecipeButtonStyle).GetProperties().Where(p => p.CanWrite && p.Name is not ("Id" or "Name")))
+        {
+            if (property.PropertyType == typeof(string))
+            {
+                property.SetValue(style, "value");
+            }
+            else if (property.PropertyType == typeof(int?))
+            {
+                property.SetValue(style, 90);
+            }
+        }
+
+        string json = NativeStyleCollections.Buttons(new RecipeButtons { Styles = [style] })!;
+        using JsonDocument doc = JsonDocument.Parse(json);
+        string[] written = doc.RootElement.GetProperty("contentData")[0].GetProperty("values").EnumerateArray()
+            .Select(v => v.GetProperty("alias").GetString()!)
+            .Where(a => a != SiteBuilderAliases.ButtonStyleName)
+            .Order()
+            .ToArray();
+
+        Assert.Equal(25, written.Length);
+        Assert.Equal(
+            written,
+            StyleLibraries.Buttons.Fields.Where(f => f.NamedAlias is not null).Select(f => f.NamedAlias!).Order());
+    }
+
+    [Fact]
     public void Every_field_sits_in_a_declared_group_and_has_one_role()
     {
         foreach (StyleLibrary library in StyleLibraries.All)
@@ -67,8 +112,14 @@ public sealed class StyleLibraryTests
     }
 
     [Fact]
-    public void The_library_sits_alone_on_its_tab_and_the_client_gets_its_field_map()
+    public void Each_library_sits_alone_on_its_tab_and_the_client_gets_its_field_map()
     {
+        foreach (StyleLibrary each in StyleLibraries.All)
+        {
+            NativeThemeProperty only = Assert.Single(NativeThemeProperties.All, p => p.Tab == each.Tab);
+            Assert.Equal(each.Alias, only.Alias);
+        }
+
         StyleLibrary library = StyleLibraries.Sections;
         NativeThemeProperty property = Assert.Single(NativeThemeProperties.All, p => p.Tab == NativeThemeProperties.SectionsTab);
         Assert.Equal(library.Alias, property.Alias);

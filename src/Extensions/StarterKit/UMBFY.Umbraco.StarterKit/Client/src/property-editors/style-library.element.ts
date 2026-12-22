@@ -26,6 +26,26 @@ import {
   type StyleLibraryConfig,
 } from "../shared/style-library.js";
 import { UMBFY_STYLE_MODAL, type StyleModalGroup } from "../modals/style-modal.token.js";
+import { buttonLook } from "../shared/style-library.js";
+import { buttonPreviewStyles, previewButton } from "../shared/button-preview.js";
+
+/** The words a library uses, by kind. */
+const WORDS: Record<string, { noun: string; list: string; baseCaption: string; addHint: string; hint: string }> = {
+  sections: {
+    noun: "section style",
+    list: "Section styles",
+    baseCaption: "The starting point for every section",
+    addHint: "A different look, such as a dark band or a call to action.",
+    hint: "Blocks pick one of these in Settings › Section style. A style changes only what it sets; everything else follows the Base section.",
+  },
+  buttons: {
+    noun: "button style",
+    list: "Button styles",
+    baseCaption: "The starting point for every button",
+    addHint: "Another look, such as an outline or a gradient call to action.",
+    hint: "Buttons pick one of these by name. A style changes only what it sets; everything else follows the Base button. Hover a card to see it on hover.",
+  },
+};
 
 /**
  * UMBFY Style Library (0.105): a theme tab's styles as cards (the base style first, then the named ones, then
@@ -169,8 +189,8 @@ export class UmbfySkStyleLibraryElement extends UmbLitElement {
     const modal = manager.open(this, UMBFY_STYLE_MODAL, {
       data: {
         kind: config.kind,
-        headline: isBase ? config.baseName : isNew ? "New section style" : style.name,
-        name: isBase ? undefined : isNew ? `Section style ${count + 1}` : style.name,
+        headline: isBase ? config.baseName : isNew ? `New ${this.#words.noun}` : style.name,
+        name: isBase ? undefined : isNew ? `${this.#words.noun[0].toUpperCase()}${this.#words.noun.slice(1)} ${count + 1}` : style.name,
         description: config.baseDescription,
         isBase,
         isNew,
@@ -207,6 +227,10 @@ export class UmbfySkStyleLibraryElement extends UmbLitElement {
     this.#dataset.setPropertyValue(config.collectionAlias, next);
   }
 
+  get #words() {
+    return WORDS[this._config?.kind ?? ""] ?? WORDS.sections;
+  }
+
   override render() {
     if (this._error) return html`<uui-box><p class="error">${this._error}</p></uui-box>`;
     const config = this._config;
@@ -214,21 +238,18 @@ export class UmbfySkStyleLibraryElement extends UmbLitElement {
     const base = byRole(config, this._base, "base");
     const styles = namedStyles(this._collection, config.nameAlias);
     return html`
-      <div class="grid" role="list" aria-label="Section styles">
-        ${this.#card(config.baseName, "The starting point for every section", {}, base, () => this.#open("base"), true)}
+      <div class="grid" role="list" aria-label=${this.#words.list}>
+        ${this.#card(config.baseName, this.#words.baseCaption, base, {}, () => this.#open("base"), true)}
         ${styles.map((style) =>
           this.#card(style.name, this.#summary(style), byRole(config, style.values, "named"), base, () => this.#open(style)),
         )}
         <button type="button" class="card add" ?disabled=${this.readonly} @click=${() => this.#open("new")}>
           <uui-icon name="icon-add"></uui-icon>
-          <strong>New section style</strong>
-          <small>A different look, such as a dark band or a call to action.</small>
+          <strong>New ${this.#words.noun}</strong>
+          <small>${this.#words.addHint}</small>
         </button>
       </div>
-      <p class="hint">
-        Blocks pick one of these in Settings › Section style. A style changes only what it sets; everything else
-        follows the Base section.
-      </p>
+      <p class="hint">${this.#words.hint}</p>
     `;
   }
 
@@ -238,6 +259,18 @@ export class UmbfySkStyleLibraryElement extends UmbLitElement {
   }
 
   #card(name: string, caption: string, own: Record<string, unknown>, base: Record<string, unknown>, onOpen: () => void, isBase = false) {
+    if (this._config?.kind === "buttons") {
+      const look = buttonLook(own, isBase ? {} : base, this._palette);
+      const page = this._palette?.schemes.find((s) => s.id === "page")?.background ?? "#ffffff";
+      return html`<button type="button" role="listitem" class="card" title=${`Open ${name}`} @click=${onOpen}>
+        <span class="btn-tile" style=${`background:${page}`}>
+          ${previewButton(look, "Button", "rest")} ${previewButton(look, "Hover", "hover")}
+        </span>
+        <strong>${name}${isBase ? html` <span class="badge">Base</span>` : nothing}</strong>
+        <small>${caption}</small>
+      </button>`;
+    }
+
     const look = sectionLook(own, isBase ? {} : base, this._palette);
     return html`<button type="button" role="listitem" class="card" title=${`Open ${name}`} @click=${onOpen}>
       <span class="tile" style=${sectionLookVars(look)}>
@@ -252,7 +285,22 @@ export class UmbfySkStyleLibraryElement extends UmbLitElement {
   }
 
   static override styles = [
+    buttonPreviewStyles,
     css`
+      .btn-tile {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        justify-content: center;
+        min-height: 104px;
+        padding: 12px;
+        border: 1px solid var(--uui-color-divider);
+        border-radius: 6px;
+      }
+      .btn-tile .b {
+        font-size: 12px;
+      }
       :host {
         display: block;
       }

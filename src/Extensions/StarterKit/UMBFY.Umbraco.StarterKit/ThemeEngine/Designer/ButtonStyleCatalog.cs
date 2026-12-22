@@ -566,6 +566,15 @@ public static class ButtonStyleCatalog
         css.Append(s.Base == "link"
             ? "color:var(--umbfy-color-text-link-hover,var(--umbfy-color-text-link));"
             : "background:" + (s.Base == "solid" ? hover : bg) + ";color:" + fg + ";border-color:" + (s.Base == "solid" ? hover : bg) + ";");
+        // 0.105: a solid style with a fill of its own and no hover colour darkens its own fill on hover, rather
+        // than jumping to its colour scheme's hover colour. A style without its own fill compiles as before.
+        if (s.Base == "solid" && s.HoverBackgroundColor is null && s.HoverGradientFrom is null
+            && Color(s.BackgroundColor) is { } ownFill)
+        {
+            string darker = "color-mix(in srgb," + ownFill + " 86%,#000)";
+            css.Append("background:").Append(darker).Append(";border-color:").Append(darker).Append(';');
+        }
+
         Declare(css, "background", Color(s.HoverBackgroundColor));
         Declare(css, "background", Gradient(s.HoverGradientFrom, s.HoverGradientTo, s.GradientAngle));
         Declare(css, "color", Color(s.HoverTextColor));

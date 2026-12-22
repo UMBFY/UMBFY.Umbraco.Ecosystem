@@ -292,6 +292,19 @@ where it suits.
   projection never reads it. Ids are stored on themes and are never renamed or removed.
 
 
+### Button styles library (0.105)
+
+The Buttons tab is a library too, built on the same parts as Sections (`StyleLibraries.Buttons`): the Base
+button and each named style as cards showing the button at rest and on hover, and **New button style**. The
+sidebar's preview shows the button at rest, on hover/focus/press, with an icon (live: hover it to see the hover
+effect), on a dark band, and on a phone (full width when the style says so). Settings are grouped: Kind and
+colour scheme; Colours (fill, label, border, gradient); Hover, focus and press (hover colours, hover gradient,
+hover effect); Shape and size; Label; Icon; On mobile; and, for the Base button only, Every button on the site
+(the theme-wide corners and case). The fields and `themeButtonStyles` moved to **Advanced › Button style
+values** (component schema v35). A solid style with its own fill and no hover colour now darkens its own fill
+on hover rather than switching to the scheme's hover colour.
+Evidence: [library](evidence/2026-12-22-button-library.png), [sidebar](evidence/2026-12-22-button-style-sidebar.png).
+
 ### Section styles library (0.105)
 
 The Sections tab holds one field, **Section styles**: the Base section and each named style as a card drawn in

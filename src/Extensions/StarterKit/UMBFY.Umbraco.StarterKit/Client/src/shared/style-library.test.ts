@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DesignPalette } from "../api/design.api.js";
 import {
   addNamedStyle,
+  buttonLook,
   byRole,
   gradientCss,
   namedStyles,
@@ -82,5 +83,22 @@ describe("style library", () => {
     const config = readLibraryConfig({ kind: "sections", collectionAlias: "c", elementTypeKey: ELEMENT, groups: [], fields: [{ role: "scheme", group: "g", baseAlias: "sectionBaseScheme", namedAlias: "styleScheme" }] })!;
     expect(byRole(config, { sectionBaseScheme: "dark", styleScheme: "x" }, "base")).toEqual({ scheme: "dark" });
     expect(byRole(config, { styleScheme: "brand" }, "named")).toEqual({ scheme: "brand" });
+  });
+
+  it("draws a button over the base: kind, scheme, hover and shape", () => {
+    const palette = {
+      schemes: [{ id: "brand", background: "#2563eb", foreground: "#ffffff", muted: "#dbeafe", link: "#fff", border: "#1d4ed8", hover: "#1d4ed8" }],
+      buttonStyles: [],
+      headingFont: "Inter",
+      bodyFont: "Lora",
+    } as unknown as DesignPalette;
+    const solid = buttonLook({}, { shape: ["pill"], case: ["uppercase"] }, palette);
+    expect(solid).toMatchObject({ kind: "solid", fill: "#2563eb", label: "#ffffff", hoverFill: "#1d4ed8", radius: "999px", textTransform: "uppercase" });
+    const outline = buttonLook({ base: ["outline"], hoverEffect: ["lift"], font: ["heading"] }, { shape: ["pill"] }, palette);
+    expect(outline).toMatchObject({ kind: "outline", fill: "transparent", label: "#2563eb", border: "#2563eb", borderWidth: "2px", hoverTransform: "translateY(-2px)", font: "Inter", radius: "999px" });
+    const gradient = buttonLook({ gradientFrom: "#000000", gradientTo: "#ffffff", gradientAngle: 90 }, {}, palette);
+    expect(gradient.fill).toBe("linear-gradient(90deg,#000000,#ffffff)");
+    // Its own fill and no hover colour: hover darkens that fill instead of jumping to the scheme's hover.
+    expect(buttonLook({ background: "#dc7979" }, {}, palette).hoverFill).toBe("color-mix(in srgb,#dc7979 86%,#000)");
   });
 });

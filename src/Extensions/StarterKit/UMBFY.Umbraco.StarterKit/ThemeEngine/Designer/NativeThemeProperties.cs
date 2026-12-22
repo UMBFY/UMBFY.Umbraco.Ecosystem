@@ -126,7 +126,7 @@ public sealed record NativeThemeProperty(
     /// <summary>A ready colour palette: picking one fills the Colours tab.</summary>
     public static NativeThemeProperty Library(StyleLibrary library, int sort) =>
         new(library.Alias, library.Label, library.Description, library.Tab, "library", sort, NativeThemeValueKind.Library,
-            "Library", null);
+            "Library." + library.Kind, null);
 
     public static NativeThemeProperty Palette(
         string alias, string label, string description, string tab, string group, int sort) =>
@@ -198,6 +198,7 @@ public static class NativeThemeProperties
         // so every theme keeps its values and an expert can still type one in.
         ("colourValues", "Colour values", 0),
         ("sectionValues", "Section style values", 10),
+        ("buttonValues", "Button style values", 20),
     ];
 
     /// <summary>The groups of the Fonts tab, in order (0.105).</summary>
@@ -382,120 +383,8 @@ public static class NativeThemeProperties
             "layoutHeadingAlign", "Heading alignment", "Default alignment of section headings.",
             SpacesTab, "layout", 100, "Layout.HeadingAlign", "align"),
 
-        // --- Buttons ---
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseBase,
-            "Base button style",
-            "The look every named button style starts from. A named style that leaves a field empty uses the "
-                + "value set here.",
-            ButtonsTab, "base", 0, "Buttons.Base.Base", "button-style-base"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseScheme,
-            "Base button colours",
-            "Colour scheme of the base button.",
-            ButtonsTab, "base", 1, "Buttons.Base.Scheme", "button-style-scheme"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseShape,
-            "Base button corners",
-            "Corner shape of the base button. Empty follows the theme's own button corners.",
-            ButtonsTab, "base", 2, "Buttons.Base.Shape", "button-corners"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseSize,
-            "Base button padding",
-            "Padding of the base button. Empty follows the theme.",
-            ButtonsTab, "base", 3, "Buttons.Base.Size", "button-style-size"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseCase,
-            "Base button label case",
-            "Label case of the base button. Empty follows the theme.",
-            ButtonsTab, "base", 4, "Buttons.Base.Case", "text-case"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseWeight,
-            "Base button label weight",
-            "Label weight of the base button. Empty follows the theme.",
-            ButtonsTab, "base", 5, "Buttons.Base.Weight", "text-weight"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseBorderWidth,
-            "Base button border width",
-            "Border drawn around the base button. Empty follows the theme.",
-            ButtonsTab, "base", 6, "Buttons.Base.BorderWidth", "border-width"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseFont,
-            "Base button label font",
-            "Which of the theme's two fonts button labels use. Empty keeps the page's font.",
-            ButtonsTab, "base", 13, "Buttons.Base.Font", "button-style-font"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseLetterSpacing,
-            "Base button letter spacing",
-            "Tracking of the base button's label. Empty follows the theme.",
-            ButtonsTab, "base", 14, "Buttons.Base.LetterSpacing", "button-style-tracking"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseIconSize,
-            "Base button icon size",
-            "Size of an icon next to the label. Empty keeps the shipped size.",
-            ButtonsTab, "base", 15, "Buttons.Base.IconSize", "button-style-icon-size"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseIconGap,
-            "Base button icon spacing",
-            "Space between the icon and the label. Empty follows the theme.",
-            ButtonsTab, "base", 16, "Buttons.Base.IconGap", "button-style-icon-gap"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileSize,
-            "Base button padding on mobile",
-            "Empty keeps the padding the base button already has.",
-            ButtonsTab, "base", 17, "Buttons.Base.MobileSize", "button-style-size"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileWidth,
-            "Base button width on mobile",
-            "Full makes the button span the width of its container on a small screen.",
-            ButtonsTab, "base", 18, "Buttons.Base.MobileWidth", "button-style-mobile-width"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor,
-            "Base button fill",
-            "Empty derives the fill from the button's kind and colour scheme, as it always has.",
-            ButtonsTab, "base", 7, "Buttons.Base.BackgroundColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseTextColor,
-            "Base button label colour",
-            "Empty derives the label colour from the colour scheme.",
-            ButtonsTab, "base", 8, "Buttons.Base.TextColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseBorderColor,
-            "Base button border colour",
-            "Empty derives the border colour from the colour scheme.",
-            ButtonsTab, "base", 9, "Buttons.Base.BorderColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBackgroundColor,
-            "Base button fill on hover, focus and press",
-            "One value for all three states, so they cannot disagree.",
-            ButtonsTab, "base", 10, "Buttons.Base.HoverBackgroundColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverTextColor,
-            "Base button label on hover, focus and press",
-            "One value for all three states, so they cannot disagree.",
-            ButtonsTab, "base", 11, "Buttons.Base.HoverTextColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBorderColor,
-            "Base button border on hover, focus and press",
-            "One value for all three states, so they cannot disagree.",
-            ButtonsTab, "base", 12, "Buttons.Base.HoverBorderColor"),
-        NativeThemeProperty.Choice(
-            "shapeButtons", "Button corners", "Corner shape of every button.",
-            ButtonsTab, "shape", 100, "Shape.Buttons", "button-corners"),
-        NativeThemeProperty.Choice(
-            "shapeButtonCase", "Button text case", "Render button labels in capitals.",
-            ButtonsTab, "shape", 110, "Shape.ButtonCase", "text-case"),
-
-        NativeThemeProperty.Collection(
-            SiteBuilder.SiteBuilderAliases.ThemeButtonStyles,
-            "Button styles",
-            "Named looks a button can take: base, colours, corners, padding and label. Leave a field empty to "
-            + "follow the Base Button and the settings above. Every style keeps its own identity, so a button "
-            + "using one keeps its look when the style is renamed.",
-            ButtonsTab,
-            "styles",
-            20,
-            "Buttons"),
+        // --- Buttons (0.105: the library; its fields are in Advanced › Button style values) ---
+        NativeThemeProperty.Library(StyleLibraries.Buttons, 0),
 
         // --- Sections (0.105: the library; its fields are in Advanced › Section style values) ---
         NativeThemeProperty.Library(StyleLibraries.Sections, 0),
@@ -569,6 +458,121 @@ public static class NativeThemeProperties
         NativeThemeProperty.Color(
             "colorDark", "Dark surface", "Background of dark sections and the dark colour scheme.",
             AdvancedTab, "colourValues", 80, "Colors.Dark"),
+
+        // --- Advanced: button style values (0.105, edited through the Buttons library) ---
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBase,
+            "Base button style",
+            "The look every named button style starts from. A named style that leaves a field empty uses the "
+                + "value set here.",
+            AdvancedTab, "buttonValues", 300, "Buttons.Base.Base", "button-style-base"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseScheme,
+            "Base button colours",
+            "Colour scheme of the base button.",
+            AdvancedTab, "buttonValues", 301, "Buttons.Base.Scheme", "button-style-scheme"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseShape,
+            "Base button corners",
+            "Corner shape of the base button. Empty follows the theme's own button corners.",
+            AdvancedTab, "buttonValues", 302, "Buttons.Base.Shape", "button-corners"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseSize,
+            "Base button padding",
+            "Padding of the base button. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 303, "Buttons.Base.Size", "button-style-size"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseCase,
+            "Base button label case",
+            "Label case of the base button. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 304, "Buttons.Base.Case", "text-case"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseWeight,
+            "Base button label weight",
+            "Label weight of the base button. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 305, "Buttons.Base.Weight", "text-weight"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBorderWidth,
+            "Base button border width",
+            "Border drawn around the base button. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 306, "Buttons.Base.BorderWidth", "border-width"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseFont,
+            "Base button label font",
+            "Which of the theme's two fonts button labels use. Empty keeps the page's font.",
+            AdvancedTab, "buttonValues", 313, "Buttons.Base.Font", "button-style-font"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseLetterSpacing,
+            "Base button letter spacing",
+            "Tracking of the base button's label. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 314, "Buttons.Base.LetterSpacing", "button-style-tracking"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseIconSize,
+            "Base button icon size",
+            "Size of an icon next to the label. Empty keeps the shipped size.",
+            AdvancedTab, "buttonValues", 315, "Buttons.Base.IconSize", "button-style-icon-size"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseIconGap,
+            "Base button icon spacing",
+            "Space between the icon and the label. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 316, "Buttons.Base.IconGap", "button-style-icon-gap"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileSize,
+            "Base button padding on mobile",
+            "Empty keeps the padding the base button already has.",
+            AdvancedTab, "buttonValues", 317, "Buttons.Base.MobileSize", "button-style-size"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileWidth,
+            "Base button width on mobile",
+            "Full makes the button span the width of its container on a small screen.",
+            AdvancedTab, "buttonValues", 318, "Buttons.Base.MobileWidth", "button-style-mobile-width"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor,
+            "Base button fill",
+            "Empty derives the fill from the button's kind and colour scheme, as it always has.",
+            AdvancedTab, "buttonValues", 307, "Buttons.Base.BackgroundColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseTextColor,
+            "Base button label colour",
+            "Empty derives the label colour from the colour scheme.",
+            AdvancedTab, "buttonValues", 308, "Buttons.Base.TextColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBorderColor,
+            "Base button border colour",
+            "Empty derives the border colour from the colour scheme.",
+            AdvancedTab, "buttonValues", 309, "Buttons.Base.BorderColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBackgroundColor,
+            "Base button fill on hover, focus and press",
+            "One value for all three states, so they cannot disagree.",
+            AdvancedTab, "buttonValues", 310, "Buttons.Base.HoverBackgroundColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverTextColor,
+            "Base button label on hover, focus and press",
+            "One value for all three states, so they cannot disagree.",
+            AdvancedTab, "buttonValues", 311, "Buttons.Base.HoverTextColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBorderColor,
+            "Base button border on hover, focus and press",
+            "One value for all three states, so they cannot disagree.",
+            AdvancedTab, "buttonValues", 312, "Buttons.Base.HoverBorderColor"),
+        NativeThemeProperty.Choice(
+            "shapeButtons", "Button corners", "Corner shape of every button.",
+            AdvancedTab, "buttonValues", 400, "Shape.Buttons", "button-corners"),
+        NativeThemeProperty.Choice(
+            "shapeButtonCase", "Button text case", "Render button labels in capitals.",
+            AdvancedTab, "buttonValues", 410, "Shape.ButtonCase", "text-case"),
+
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeButtonStyles,
+            "Button styles",
+            "Named looks a button can take: base, colours, corners, padding and label. Leave a field empty to "
+            + "follow the Base Button and the settings above. Every style keeps its own identity, so a button "
+            + "using one keeps its look when the style is renamed.",
+            AdvancedTab,
+            "buttonValues",
+            500,
+            "Buttons"),
 
         // --- Advanced: section style values (0.105, edited through the Sections library) ---
         // The permanent Base Content Section. Native fields rather than a collection entry: it cannot be

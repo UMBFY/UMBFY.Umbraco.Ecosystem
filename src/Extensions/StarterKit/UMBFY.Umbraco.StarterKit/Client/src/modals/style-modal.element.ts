@@ -1,7 +1,8 @@
 import { css, html, customElement, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import type { UmbPropertyValueData } from "@umbraco-cms/backoffice/property";
-import { isEmpty, sectionLook, sectionLookVars } from "../shared/style-library.js";
+import { buttonLook, isEmpty, sectionLook, sectionLookVars } from "../shared/style-library.js";
+import { buttonPreviewStyles, buttonSpecimen } from "../shared/button-preview.js";
 import type { StyleModalAction, StyleModalData, StyleModalValue } from "./style-modal.token.js";
 
 const MAX_NAME = 60;
@@ -73,7 +74,11 @@ export class UmbfySkStyleModalElement extends UmbModalBaseElement<StyleModalData
                   ?readonly=${data.readonly}
                   @input=${(e: Event) => (this._name = (e.target as HTMLInputElement).value)}
                 ></uui-input>
-                <p class="help">Shown in the block's Section style picker. Empty settings follow the Base section.</p>
+                <p class="help">
+                  ${data.kind === "buttons"
+                    ? "Shown wherever a button picks its style. Empty settings follow the Base button."
+                    : "Shown in the block's Section style picker. Empty settings follow the Base section."}
+                </p>
               </uui-box>`}
           <umb-property-dataset .value=${this.#datasetValue} @change=${this.#onChange}>
             ${data.groups.map((group) => this.#group(group.alias, group.title, group.properties))}
@@ -115,7 +120,17 @@ export class UmbfySkStyleModalElement extends UmbModalBaseElement<StyleModalData
       if (role) own[role] = value;
     }
 
-    const look = sectionLook(own, data.isBase ? {} : data.inherited, data.palette);
+    const inherited = data.isBase ? {} : data.inherited;
+    if (data.kind === "buttons") {
+      const page = data.palette?.schemes.find((s) => s.id === "page")?.background ?? "#ffffff";
+      const dark = data.palette?.schemes.find((s) => s.id === "dark")?.background ?? "#0f172a";
+      return html`<div class="preview-wrap">
+        <div class="caption">Live preview${data.isBase ? "" : ` · ${this._name || "Untitled style"}`}</div>
+        ${buttonSpecimen(buttonLook(own, inherited, data.palette), page, dark)}
+      </div>`;
+    }
+
+    const look = sectionLook(own, inherited, data.palette);
     const eyebrow = html`<span class="eyebrow line-${look.eyebrowLine}">Eyebrow text</span>`;
     return html`<div class="preview-wrap">
       <div class="caption">Live preview${data.isBase ? "" : ` · ${this._name || "Untitled style"}`}</div>
@@ -154,6 +169,7 @@ export class UmbfySkStyleModalElement extends UmbModalBaseElement<StyleModalData
   }
 
   static override styles = [
+    buttonPreviewStyles,
     css`
       .layout {
         display: grid;

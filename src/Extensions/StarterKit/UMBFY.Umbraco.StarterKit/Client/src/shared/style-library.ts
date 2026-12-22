@@ -360,3 +360,119 @@ export function byRole(config: StyleLibraryConfig, values: Record<string, unknow
 
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Button preview
+// ---------------------------------------------------------------------------------------------------------------
+
+const BUTTON_RADIUS: Record<string, string> = { square: "2px", rounded: "8px", pill: "999px" };
+const BUTTON_PADDING: Record<string, string> = { compact: "6px 14px", normal: "10px 20px", roomy: "14px 28px" };
+const BUTTON_WEIGHT: Record<string, string> = { regular: "400", semibold: "600", bold: "700" };
+const BUTTON_TRACKING: Record<string, string> = { tight: "-0.01em", normal: "0", wide: "0.04em", wider: "0.08em" };
+const BUTTON_BORDER: Record<string, string> = { none: "0", thin: "1px", medium: "2px", thick: "3px" };
+const ICON_SIZE: Record<string, string> = { small: "12px", normal: "16px", large: "20px" };
+const ICON_GAP: Record<string, string> = { tight: "4px", normal: "8px", wide: "12px" };
+const HOVER_TRANSFORM: Record<string, string> = { lift: "translateY(-2px)", grow: "scale(1.05)", press: "translateY(1px) scale(0.98)" };
+
+/** What the button preview draws, resolved from the settings by role. */
+export interface ButtonLook {
+  kind: string;
+  fill: string;
+  label: string;
+  border: string;
+  hoverFill: string;
+  hoverLabel: string;
+  hoverBorder: string;
+  borderWidth: string;
+  radius: string;
+  padding: string;
+  textTransform: string;
+  weight: string;
+  font: string;
+  tracking: string;
+  iconSize: string;
+  iconGap: string;
+  hoverEffect: string;
+  hoverTransform: string;
+  fullOnMobile: boolean;
+}
+
+/** Resolves a button's look by role; a named style follows `base` wherever it leaves a setting empty. */
+export function buttonLook(own: Record<string, unknown>, base: Record<string, unknown>, palette: DesignPalette | undefined): ButtonLook {
+  const get = (role: string): unknown => scalar(isEmpty(own[role]) ? base[role] : own[role]);
+  const str = (role: string): string => {
+    const v = get(role);
+    return typeof v === "string" ? v : "";
+  };
+
+  const kind = ["solid", "outline", "ghost", "link"].includes(str("base")) ? str("base") : "solid";
+  const scheme = palette?.schemes.find((s) => s.id === (str("scheme") || "brand")) ?? palette?.schemes.find((s) => s.id === "brand");
+  const brand = scheme?.background ?? "#2563eb";
+  const onBrand = scheme?.foreground ?? "#ffffff";
+  const solid = kind === "solid";
+
+  let fill = solid ? (paintColour(get("background"), palette, true) ?? brand) : "transparent";
+  const from = paintColour(get("gradientFrom"), palette, true);
+  const to = paintColour(get("gradientTo"), palette, true);
+  if (solid && from && to) fill = gradientCss("linear", get("gradientAngle"), from, to);
+  const label = paintColour(get("text"), palette, false) ?? (solid ? onBrand : brand);
+  const border = paintColour(get("border"), palette, false) ?? (kind === "outline" ? brand : solid ? "transparent" : "transparent");
+
+  // A solid button with a fill of its own darkens that fill on hover, as the site does (ButtonStyleCatalog).
+  const ownFill = paintColour(get("background"), palette, true);
+  const derivedHover = solid
+    ? ownFill
+      ? `color-mix(in srgb,${ownFill} 86%,#000)`
+      : (scheme?.hover ?? fill)
+    : kind === "link"
+      ? "transparent"
+      : `color-mix(in srgb, ${brand} 12%, transparent)`;
+  let hoverFill = paintColour(get("hoverBackground"), palette, true) ?? derivedHover;
+  const hFrom = paintColour(get("hoverGradientFrom"), palette, true);
+  const hTo = paintColour(get("hoverGradientTo"), palette, true);
+  if (solid && hFrom && hTo) hoverFill = gradientCss("linear", get("gradientAngle"), hFrom, hTo);
+  const hoverEffect = str("hoverEffect") || "none";
+
+  return {
+    kind,
+    fill,
+    label,
+    border,
+    hoverFill,
+    hoverLabel: paintColour(get("hoverText"), palette, false) ?? label,
+    hoverBorder: paintColour(get("hoverBorder"), palette, false) ?? border,
+    borderWidth: BUTTON_BORDER[str("borderWidth")] ?? (kind === "outline" ? "2px" : "0"),
+    radius: BUTTON_RADIUS[str("shape") || str("themeCorners")] ?? BUTTON_RADIUS.rounded,
+    padding: kind === "link" ? "2px 0" : (BUTTON_PADDING[str("size")] ?? BUTTON_PADDING.normal),
+    textTransform: (str("case") || str("themeCase")) === "uppercase" ? "uppercase" : "none",
+    weight: BUTTON_WEIGHT[str("weight")] ?? "600",
+    font: str("font") === "heading" ? (palette?.headingFont ?? "inherit") : str("font") === "body" ? (palette?.bodyFont ?? "inherit") : "inherit",
+    tracking: BUTTON_TRACKING[str("letterSpacing")] ?? "0",
+    iconSize: ICON_SIZE[str("iconSize")] ?? ICON_SIZE.normal,
+    iconGap: ICON_GAP[str("iconGap")] ?? ICON_GAP.normal,
+    hoverEffect,
+    hoverTransform: HOVER_TRANSFORM[hoverEffect] ?? "none",
+    fullOnMobile: str("mobileWidth") === "full",
+  };
+}
+
+export function buttonLookVars(look: ButtonLook): string {
+  return [
+    `--b-fill:${look.fill}`,
+    `--b-label:${look.label}`,
+    `--b-border:${look.border}`,
+    `--b-hover-fill:${look.hoverFill}`,
+    `--b-hover-label:${look.hoverLabel}`,
+    `--b-hover-border:${look.hoverBorder}`,
+    `--b-border-width:${look.borderWidth}`,
+    `--b-radius:${look.radius}`,
+    `--b-pad:${look.padding}`,
+    `--b-case:${look.textTransform}`,
+    `--b-weight:${look.weight}`,
+    `--b-font:${look.font}`,
+    `--b-tracking:${look.tracking}`,
+    `--b-icon:${look.iconSize}`,
+    `--b-gap:${look.iconGap}`,
+    `--b-hover-transform:${look.hoverTransform}`,
+  ].join(";");
+}

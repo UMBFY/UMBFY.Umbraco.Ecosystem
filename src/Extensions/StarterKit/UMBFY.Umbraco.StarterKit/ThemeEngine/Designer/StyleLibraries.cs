@@ -116,5 +116,66 @@ public static class StyleLibraries
             new("mobileAlign", "mobile", SiteBuilderAliases.SectionBaseMobileAlign, SiteBuilderAliases.SectionStyleMobileAlign),
         ]);
 
-    public static IReadOnlyList<StyleLibrary> All { get; } = [Sections];
+
+    public const string ButtonsAlias = "buttonStyleLibrary";
+
+    public static StyleLibrary Buttons { get; } = new(
+        Kind: "buttons",
+        Alias: ButtonsAlias,
+        DataTypeKey: SiteBuilderAliases.ButtonStyleLibraryDataTypeKey,
+        DataTypeName: "UMBFY - Button Style Library",
+        Label: "Button styles",
+        Description: "Every button starts from the Base button. Add a style for another look, such as an outline or "
+            + "a gradient call to action, and pick it on a button. Open a card to change it in a sidebar that shows "
+            + "it at rest and on hover.",
+        Tab: NativeThemeProperties.ButtonsTab,
+        BaseName: "Base button",
+        BaseDescription: "Every button starts from this. A style leaves a setting empty to follow it.",
+        CollectionAlias: SiteBuilderAliases.ThemeButtonStyles,
+        ElementTypeKey: SiteBuilderAliases.ThemeButtonStyleKey,
+        NameAlias: SiteBuilderAliases.ButtonStyleName,
+        ValuesGroup: "buttonValues",
+        Groups:
+        [
+            new("look", "Kind and colour scheme"),
+            new("colours", "Colours"),
+            new("hover", "Hover, focus and press"),
+            new("shape", "Shape and size"),
+            new("label", "Label"),
+            new("icon", "Icon"),
+            new("mobile", "On mobile"),
+            new("theme", "Every button on the site"),
+        ],
+        Fields:
+        [
+            new("base", "look", SiteBuilderAliases.ButtonBaseBase, SiteBuilderAliases.ButtonStyleBase),
+            new("scheme", "look", SiteBuilderAliases.ButtonBaseScheme, SiteBuilderAliases.ButtonStyleScheme),
+            new("background", "colours", SiteBuilderAliases.ButtonBaseBackgroundColor, SiteBuilderAliases.ButtonStyleBackgroundColor),
+            new("text", "colours", SiteBuilderAliases.ButtonBaseTextColor, SiteBuilderAliases.ButtonStyleTextColor),
+            new("border", "colours", SiteBuilderAliases.ButtonBaseBorderColor, SiteBuilderAliases.ButtonStyleBorderColor),
+            new("gradientFrom", "colours", null, SiteBuilderAliases.ButtonStyleGradientFrom),
+            new("gradientTo", "colours", null, SiteBuilderAliases.ButtonStyleGradientTo),
+            new("gradientAngle", "colours", null, SiteBuilderAliases.ButtonStyleGradientAngle),
+            new("hoverEffect", "hover", null, SiteBuilderAliases.ButtonStyleHoverEffect),
+            new("hoverBackground", "hover", SiteBuilderAliases.ButtonBaseHoverBackgroundColor, SiteBuilderAliases.ButtonStyleHoverBackgroundColor),
+            new("hoverText", "hover", SiteBuilderAliases.ButtonBaseHoverTextColor, SiteBuilderAliases.ButtonStyleHoverTextColor),
+            new("hoverBorder", "hover", SiteBuilderAliases.ButtonBaseHoverBorderColor, SiteBuilderAliases.ButtonStyleHoverBorderColor),
+            new("hoverGradientFrom", "hover", null, SiteBuilderAliases.ButtonStyleHoverGradientFrom),
+            new("hoverGradientTo", "hover", null, SiteBuilderAliases.ButtonStyleHoverGradientTo),
+            new("shape", "shape", SiteBuilderAliases.ButtonBaseShape, SiteBuilderAliases.ButtonStyleShape),
+            new("borderWidth", "shape", SiteBuilderAliases.ButtonBaseBorderWidth, SiteBuilderAliases.ButtonStyleBorderWidth),
+            new("size", "shape", SiteBuilderAliases.ButtonBaseSize, SiteBuilderAliases.ButtonStyleSize),
+            new("case", "label", SiteBuilderAliases.ButtonBaseCase, SiteBuilderAliases.ButtonStyleCase),
+            new("weight", "label", SiteBuilderAliases.ButtonBaseWeight, SiteBuilderAliases.ButtonStyleWeight),
+            new("font", "label", SiteBuilderAliases.ButtonBaseFont, SiteBuilderAliases.ButtonStyleFont),
+            new("letterSpacing", "label", SiteBuilderAliases.ButtonBaseLetterSpacing, SiteBuilderAliases.ButtonStyleLetterSpacing),
+            new("iconSize", "icon", SiteBuilderAliases.ButtonBaseIconSize, SiteBuilderAliases.ButtonStyleIconSize),
+            new("iconGap", "icon", SiteBuilderAliases.ButtonBaseIconGap, SiteBuilderAliases.ButtonStyleIconGap),
+            new("mobileSize", "mobile", SiteBuilderAliases.ButtonBaseMobileSize, SiteBuilderAliases.ButtonStyleMobileSize),
+            new("mobileWidth", "mobile", SiteBuilderAliases.ButtonBaseMobileWidth, SiteBuilderAliases.ButtonStyleMobileWidth),
+            new("themeCorners", "theme", "shapeButtons", null),
+            new("themeCase", "theme", "shapeButtonCase", null),
+        ]);
+
+    public static IReadOnlyList<StyleLibrary> All { get; } = [Sections, Buttons];
 }

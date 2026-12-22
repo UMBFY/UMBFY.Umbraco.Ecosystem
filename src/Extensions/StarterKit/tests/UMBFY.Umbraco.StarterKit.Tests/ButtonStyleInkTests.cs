@@ -109,6 +109,29 @@ public sealed class ButtonStyleInkTests
         Assert.Contains(":hover{", css, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// 0.105: a solid style with its own fill and no hover colour darkens that fill on hover, instead of jumping
+    /// to its colour scheme's hover colour. With a hover colour of its own, that colour still wins.
+    /// </summary>
+    [Fact]
+    public void AStyleWithItsOwnFill_AndNoHoverColour_DarkensItsFillOnHover()
+    {
+        string css = Css(new RecipeButtonStyle
+        {
+            Id = "umbfy-btn-1",
+            Name = "Coral",
+            Base = "solid",
+            Scheme = "brand",
+            BackgroundColor = "#dc7979",
+        }.NormalizeFields());
+
+        int hover = css.IndexOf(":hover{", css.IndexOf("#dc7979", StringComparison.Ordinal), StringComparison.Ordinal);
+        string hoverBlock = css[hover..css.IndexOf('}', hover)];
+        Assert.Contains("background:color-mix(in srgb,#dc7979 86%,#000)", hoverBlock, StringComparison.Ordinal);
+
+        Assert.DoesNotContain("86%,#000", Css(Ink()), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ANamedStyle_InheritsTheBasesColours()
     {
