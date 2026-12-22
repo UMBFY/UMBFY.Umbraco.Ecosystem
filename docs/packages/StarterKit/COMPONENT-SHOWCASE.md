@@ -73,6 +73,15 @@ Developer-registered layouts (#438) are discoverable through the same registry w
 produced only when the developer registers a demo fixture for it, and the absence is reported rather than
 guessed at.
 
+## Installing on SQLite
+
+SQLite allows one writer. The install creates and publishes forty-odd pages in one scope, so on a SQLite
+development host it fails at the end — "the site database was locked by something else writing to it" —
+when another connection is busy, such as the backoffice open in a second tab. The pages it had already
+written stay on the website, so the failure reports how many are standing: run the install again, which is
+idempotent and finishes what is missing, or remove the showcase to clear them. Removal itself is quick (44
+pages in about four seconds) and is unaffected. Production hosts run SQL Server, where this does not arise.
+
 ## What this must never do
 
 Create or publish content on a package install; change an existing site's navigation; overwrite a page a

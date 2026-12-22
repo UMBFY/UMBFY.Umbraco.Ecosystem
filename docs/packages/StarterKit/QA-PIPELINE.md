@@ -156,9 +156,25 @@ setup project waits for the removal to settle and retries once, recording that i
 SQL Server and do not show it.
 
 A dev host whose connection string still carries `Cache=Shared` makes this much worse: the install after a
-removal fails outright with "database is locked" and the installer reports the failure rather than a partial
-install. Umbraco strips the setting and warns about it on every start; take it out of the connection string
-and the setup project finishes in seconds instead.
+removal fails outright with "database is locked". Umbraco strips the setting and warns about it on every
+start; take it out of the connection string and the setup project finishes in seconds instead.
+
+Measured on 2026-12-22, which corrected two things this page used to say. Removing a 44-page showcase takes
+**4.3 seconds**, so the Remove action is not what the pipeline's 600-second timeout was waiting on. What
+waits is a long write: the install creates and publishes forty-odd pages in one scope, and at scope exit
+Umbraco's relation tracking waits out SQLite's busy timeout and fails with "database is locked" if any other
+connection is busy with the database — a backoffice tab left open is enough. The same install with nothing
+else touching the database succeeds.
+
+And such a failure is **not** a clean no-op, as this page claimed. Pages are published through the content
+service, which commits as it goes, so the run that reported "could not be installed" had written and
+published all forty-four: the next install found them all and returned in half a second with nothing to do.
+The failure now says how many demonstration pages are standing and what to do with them — run the install
+again, which is idempotent, or remove the showcase.
+
+This limit is SQLite's, and it is left as it is rather than engineered around: production runs SQL Server,
+where one writer does not block the others, and splitting the install's scope would trade a clear failure
+for a half-installed website.
 
 ## What this pipeline found
 
