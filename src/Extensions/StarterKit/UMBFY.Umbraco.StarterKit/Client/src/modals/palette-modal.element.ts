@@ -1,7 +1,7 @@
 import { css, html, customElement, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { THEME_COLOUR_FIELDS, asHex } from "../shared/theme-swatches.js";
-import { MAX_NAME, cleanValues, paletteChecks } from "../shared/palette-library.js";
+import { MAX_NAME, cleanValues, paletteChecks, scaleFor } from "../shared/palette-library.js";
 import type { PaletteModalAction, PaletteModalData, PaletteModalValue } from "./palette-modal.token.js";
 
 /** The palette's colours in the groups an editor thinks in, with what an empty field does. */
@@ -110,9 +110,10 @@ export class UmbfySkPaletteModalElement extends UmbModalBaseElement<PaletteModal
     const label = LABEL[alias] ?? alias;
     if (!this.#editable) {
       return html`<div class="row">
-        <span class="chip ${hex ? "" : "empty"}" style=${hex ? `--c:${hex}` : ""}></span>
-        <span class="name"><strong>${label}</strong><small>${hex ? raw : help}</small></span>
-      </div>`;
+          <span class="chip ${hex ? "" : "empty"}" style=${hex ? `--c:${hex}` : ""}></span>
+          <span class="name"><strong>${label}</strong><small>${hex ? raw : help}</small></span>
+        </div>
+        ${this.#scale(alias, label, hex)}`;
     }
 
     return html`<div class="row">
@@ -134,6 +135,32 @@ export class UmbfySkPaletteModalElement extends UmbModalBaseElement<PaletteModal
       ${optional && raw
         ? html`<uui-button compact look="secondary" label=${`Clear ${label}`} @click=${() => this.#set(alias, "")}>Clear</uui-button>`
         : html`<span class="spacer"></span>`}
+      </div>
+      ${this.#scale(alias, label, hex)}`;
+  }
+
+  /**
+   * The lighter and darker steps of the colour (or, for a hover or an empty brand colour, of the primary), so the
+   * editor sees its range and can pick a step for this field. Each step says how it reads on the page.
+   */
+  #scale(alias: string, label: string, current: string | undefined) {
+    const scale = scaleFor(alias, this._values);
+    if (!scale) return nothing;
+    const editable = this.#editable;
+    return html`<div class="scale" role=${editable ? "radiogroup" : "list"} aria-label=${`Shades of ${scale.from} for ${label}`}>
+      <span class="scale-from">${scale.own ? "Shades" : `From ${scale.from}`}</span>
+      <div class="steps">
+        ${scale.steps.map((s) => {
+          const selected = current === s.hex;
+          const tip = `${scale.from} ${s.step} · ${s.hex}${s.onPage ? ` · ${s.onPage}:1 on the page${s.onPage >= 4.5 ? " (readable text)" : ""}` : ""}`;
+          return editable
+            ? html`<button type="button" class="step ${selected ? "on" : ""}" role="radio" aria-checked=${selected ? "true" : "false"}
+                style=${`--c:${s.hex}`} title=${tip} aria-label=${tip} @click=${() => this.#set(alias, s.hex)}>
+                <span>${s.step}</span>${s.onPage && s.onPage >= 4.5 ? html`<i aria-hidden="true">Aa</i>` : nothing}
+              </button>`
+            : html`<span class="step" role="listitem" style=${`--c:${s.hex}`} title=${tip}><span>${s.step}</span></span>`;
+        })}
+      </div>
     </div>`;
   }
 
@@ -197,7 +224,20 @@ export class UmbfySkPaletteModalElement extends UmbModalBaseElement<PaletteModal
       .in-use { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; color: var(--uui-color-positive-standalone); font-size: 12px; }
       uui-input { width: 100%; }
       .row { display: grid; grid-template-columns: 36px 1fr 120px 64px; gap: 10px; align-items: center; padding: 6px 0; }
-      .row + .row { border-top: 1px solid var(--uui-color-divider); }
+      .row:not(:first-child) { border-top: 1px solid var(--uui-color-divider); }
+      .scale { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: center; padding: 0 0 8px; }
+      .scale-from { grid-column: 1; font-size: 10px; line-height: 1.1; color: var(--uui-color-text-alt); text-align: center; }
+      .steps { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; }
+      .step {
+        position: relative; height: 30px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.08); background: var(--c);
+        padding: 0; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; font: inherit;
+      }
+      span.step { cursor: default; }
+      .step > span { font-size: 9px; line-height: 1; padding: 2px 3px; margin-bottom: 2px; border-radius: 3px; background: rgba(255, 255, 255, 0.85); color: #111; }
+      .step i { position: absolute; top: 2px; right: 3px; font-style: normal; font-size: 9px; font-weight: 700; color: #fff; text-shadow: 0 0 2px rgba(0, 0, 0, 0.6); }
+      .step:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); }
+      .step:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: 1px; }
+      .step.on { outline: 2px solid var(--uui-color-selected, #3544b1); outline-offset: 1px; }
       .name { display: grid; }
       .name small { color: var(--uui-color-text-alt); font-size: 11px; }
       .chip, .chip-input {

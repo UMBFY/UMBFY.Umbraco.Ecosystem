@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Colour scales in the palette sidebar.** Under every colour, ten steps from lightest (50) to darkest (900),
+  so an editor sees the colour's range and picks a step with one click. Hover colours and an empty Secondary or
+  Accent show the Primary's steps; an empty Heading or Text colour shows the Dark colour's. Each step names its
+  contrast on the page, and "Aa" marks the steps that are readable as text (4.5:1). Built-in palettes show their
+  scales read-only.
 - **Block background: Image or Video.** A block's colours now come from its Section style, so its Background
   offers only Theme, **Image** and the new **Video**: an MP4/WebM file, muted and looping behind the content,
   with an optional poster image and the same overlay as an image. The poster shows without JavaScript, until

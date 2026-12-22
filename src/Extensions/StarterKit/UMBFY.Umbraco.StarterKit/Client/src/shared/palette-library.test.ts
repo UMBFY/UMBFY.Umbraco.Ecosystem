@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nextPaletteId, paletteChecks, paletteSwatches, readPaletteValue, writePaletteValue } from "./palette-library.js";
+import { colourScale, scaleFor, scaleSource } from "./palette-library.js";
 
 describe("palette library value", () => {
   it("reads a bare id as before and writes one back while there are no own palettes", () => {
@@ -43,5 +44,21 @@ describe("palette library value", () => {
       { id: "custom-2", name: "B", values: { colorPrimary: "#222222", colorAccent: "#333333" } },
     ];
     expect(paletteSwatches(custom, new Set(["#111111"])).map((s) => s.value)).toEqual(["#222222", "#333333"]);
+  });
+
+  it("draws a ten-step scale and takes hover colours from the primary", () => {
+    const scale = colourScale("#a4462b", "#ffffff");
+    expect(scale.map((s) => s.step)).toEqual(["50", "100", "200", "300", "400", "500", "600", "700", "800", "900"]);
+    expect(scale[5].hex).toBe("#a4462b");
+    expect(scale[0].onPage).toBeLessThan(scale[9].onPage!);
+
+    const values = { colorPrimary: "#a4462b", colorBackground: "#ffffff", colorDark: "#1e1813" };
+    expect(scaleSource("colorPrimaryHover", values)).toBe("colorPrimary");
+    expect(scaleSource("colorSecondary", values)).toBe("colorPrimary");
+    expect(scaleSource("colorSecondary", { ...values, colorSecondary: "#85391f" })).toBe("colorSecondary");
+    expect(scaleSource("colorHeading", values)).toBe("colorDark");
+    expect(scaleFor("colorPrimaryHover", values)).toMatchObject({ from: "Primary", own: false });
+    expect(scaleFor("colorPrimary", values)).toMatchObject({ from: "Primary", own: true });
+    expect(scaleFor("colorAccent", {})).toBeUndefined();
   });
 });

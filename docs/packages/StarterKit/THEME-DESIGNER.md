@@ -292,6 +292,15 @@ where it suits.
   projection never reads it. Ids are stored on themes and are never renamed or removed.
 
 
+### Colour scales (0.105)
+
+The palette sidebar draws a ten-step scale under each colour (`colourScale` in `palette-library.ts`: 50–400
+towards white, 500 the colour, 600–900 towards black). Clicking a step sets that field. A field's scale comes
+from `scaleSource`: Primary hover and Link hover use the Primary; an empty Secondary or Accent uses the Primary;
+an empty Heading uses Text, then Dark; an empty Text uses Dark. Each step's tooltip gives its contrast on the
+page background, and "Aa" marks the readable ones (4.5:1).
+Evidence: [scales](evidence/2026-12-22-palette-colour-scales.png).
+
 ### Block background: Image or Video (0.105)
 
 A block takes its colours from **Settings › Section style** (cards drawn from the Sections library), so its

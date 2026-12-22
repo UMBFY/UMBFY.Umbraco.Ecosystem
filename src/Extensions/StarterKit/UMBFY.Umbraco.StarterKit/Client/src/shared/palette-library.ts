@@ -1,4 +1,4 @@
-import { THEME_COLOUR_FIELDS, asHex, type Swatch } from "./theme-swatches.js";
+import { THEME_COLOUR_FIELDS, asHex, mix, type Swatch } from "./theme-swatches.js";
 import { contrastRatio } from "../api/design.api.js";
 
 /**
@@ -123,4 +123,72 @@ export function paletteSwatches(custom: readonly CustomPalette[], skip: Readonly
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Colour scales (0.105): lighter and darker steps of a colour, so an editor can see its range and pick a hover,
+// secondary or text colour that belongs with it.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Steps from lightest (50) to darkest (900); 500 is the colour itself. */
+const SCALE: readonly [string, number][] = [
+  ["50", 0.9],
+  ["100", 0.75],
+  ["200", 0.55],
+  ["300", 0.35],
+  ["400", 0.15],
+  ["500", 0],
+  ["600", -0.15],
+  ["700", -0.3],
+  ["800", -0.45],
+  ["900", -0.6],
+];
+
+export interface ScaleStep {
+  step: string;
+  hex: string;
+  /** Contrast against the palette's page background, when it has one. */
+  onPage?: number;
+}
+
+/** The ten-step scale of a colour (50 lightest, 500 itself, 900 darkest). */
+export function colourScale(hex: string, page?: string): ScaleStep[] {
+  const base = asHex(hex);
+  if (!base) return [];
+  const bg = page ? asHex(page) : undefined;
+  return SCALE.map(([step, amount]) => {
+    const v = amount === 0 ? base : mix(base, amount);
+    return { step, hex: v, onPage: bg ? Math.round(contrastRatio(v, bg) * 10) / 10 : undefined };
+  });
+}
+
+/**
+ * Which field a field's scale is drawn from: hover colours come from the primary, an empty secondary or accent
+ * from the primary, and an empty heading or text colour from the dark colour. Otherwise the field itself.
+ */
+export function scaleSource(alias: string, values: Record<string, string>): string {
+  const has = (a: string) => !!asHex(values[a]);
+  switch (alias) {
+    case "colorPrimaryHover":
+    case "colorLinkHover":
+      return "colorPrimary";
+    case "colorSecondary":
+    case "colorAccent":
+      return has(alias) ? alias : "colorPrimary";
+    case "colorHeading":
+      return has(alias) ? alias : has("colorText") ? "colorText" : "colorDark";
+    case "colorText":
+      return has(alias) ? alias : "colorDark";
+    default:
+      return alias;
+  }
+}
+
+/** The scale to offer under a field, with the name of the colour it comes from. */
+export function scaleFor(alias: string, values: Record<string, string>): { from: string; own: boolean; steps: ScaleStep[] } | undefined {
+  const source = scaleSource(alias, values);
+  const steps = colourScale(values[source] ?? "", values.colorBackground);
+  if (steps.length === 0) return undefined;
+  const from = THEME_COLOUR_FIELDS.find(([a]) => a === source)?.[1] ?? source;
+  return { from, own: source === alias, steps };
 }
