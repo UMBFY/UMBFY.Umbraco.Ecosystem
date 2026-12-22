@@ -197,7 +197,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
 
         IDataType typography = await EnsureTypographyCollectionAsync(
-                dts, choices, fontRef, created, skipped, cancellationToken)
+                dts, choices, fontRef, color, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         // The drop-down the picker replaced (schema v43-v45, never released): an install provisioned with it
@@ -797,6 +797,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType fontRef,
+        IDataType color,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -832,6 +833,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(
                         SiteBuilderAliases.TypeRoleTransform, "Letter case", choices["type-transform"],
                         "role", "Role", 40, "Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleWeight, "Weight", choices["font-weight"],
+                        "role", "Role", 50, "How heavy the text is. Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleColor, "Colour", color,
+                        "role", "Role", 60,
+                        "Text colour on the page. In a band with colours of its own (a colour scheme, a dark or "
+                        + "image background, a section style) the band's colour stays, so text there is readable. "
+                        + "Empty follows the theme."),
                     Prop(
                         SiteBuilderAliases.TypeRoleSizeMobile, "Size on mobile (px)", dts.Integer,
                         "sizes", "Size by screen", 0,

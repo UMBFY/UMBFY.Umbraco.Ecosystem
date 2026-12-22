@@ -186,6 +186,7 @@ public static class NativeThemeProperties
     public const string GeneralTab = "themeGeneral";
     public const string ColoursTab = "themeColours";
     public const string FontsTab = "themeFonts";
+    public const string HeadingsTab = "themeHeadings";
 
     /// <summary>
     /// The groups of the Fonts tab, in order (0.105): the fonts the theme may use, then body text, then headings,
@@ -199,6 +200,7 @@ public static class NativeThemeProperties
         ("colourValues", "Colour values", 0),
         ("sectionValues", "Section style values", 10),
         ("buttonValues", "Button style values", 20),
+        ("headingValues", "Heading style values", 30),
     ];
 
     /// <summary>The groups of the Fonts tab, in order (0.105).</summary>
@@ -207,7 +209,6 @@ public static class NativeThemeProperties
         ("families", "Font families", 0),
         ("body", "Body text", 10),
         ("headings", "Headings", 20),
-        ("headingStyles", "Heading styles", 30),
         ("details", "Text details", 40),
     ];
     public const string SpacesTab = "themeSpaces";
@@ -221,6 +222,7 @@ public static class NativeThemeProperties
         new(GeneralTab, "General", 0),
         new(ColoursTab, "Colours", 10),
         new(FontsTab, "Fonts", 20),
+        new(HeadingsTab, "Headings", 25),
         new(SpacesTab, "Spaces", 30),
         new(ButtonsTab, "Buttons", 40),
         new(SectionsTab, "Sections", 50),
@@ -279,23 +281,8 @@ public static class NativeThemeProperties
             "typeBaseSize", "Base text size", "Body text size in pixels, 15 to 20.",
             FontsTab, "body", 140, "Type.BaseSize"),
         NativeThemeProperty.Choice(
-            "typeScale", "Heading scale", "How much bigger each heading level is than the last.",
-            FontsTab, "headings", 240, "Type.Scale", "type-scale"),
-        NativeThemeProperty.Integer(
-            "typeHeadingWeight", "Heading weight", "400 to 900, in hundreds.",
-            FontsTab, "headings", 250, "Type.HeadingWeight"),
-        NativeThemeProperty.Boolean(
-            "typeUppercaseHeadings", "Uppercase headings", "Render headings in capitals.",
-            FontsTab, "headings", 260, "Type.UppercaseHeadings"),
-        NativeThemeProperty.Choice(
             "typeLineHeight", "Body line height", "Space between lines of body text.",
             FontsTab, "body", 160, "Type.LineHeight", "line-height"),
-        NativeThemeProperty.Choice(
-            "typeHeadingLineHeight", "Heading line height", "Leave empty to follow the body line height.",
-            FontsTab, "headings", 270, "Type.HeadingLineHeight", "line-height"),
-        NativeThemeProperty.Choice(
-            "typeHeadingTracking", "Heading letter spacing", "Leave empty for the font's own spacing.",
-            FontsTab, "headings", 280, "Type.HeadingTracking", "heading-tracking"),
         NativeThemeProperty.Choice(
             "typeBodyTracking", "Body letter spacing", "Leave empty for the font's own spacing.",
             FontsTab, "body", 170, "Type.BodyTracking", "body-tracking"),
@@ -333,16 +320,8 @@ public static class NativeThemeProperties
             5,
             "Fonts.Library"),
 
-        NativeThemeProperty.Collection(
-            SiteBuilder.SiteBuilderAliases.ThemeTypography,
-            "Typography",
-            "Set a role by hand: which font from the library it uses, its line height, letter spacing, case and "
-            + "its size at each screen width. Every field is optional and an empty one follows the settings "
-            + "above, so a row only changes what it fills in.",
-            FontsTab,
-            "headingStyles",
-            300,
-            "Type.Roles"),
+        // --- Headings (0.105: the library; its fields are in Advanced › Heading style values) ---
+        NativeThemeProperty.Library(StyleLibraries.Headings, 0),
 
         // --- Spaces ---
         NativeThemeProperty.Integer(
@@ -712,6 +691,38 @@ public static class NativeThemeProperties
             "sectionValues",
             200,
             "Sections"),
+
+        // --- Heading style values (0.105: set through the Headings library) ---
+        NativeThemeProperty.Choice(
+            "typeScale", "Heading scale", "How much bigger each heading level is than the last.",
+            AdvancedTab, "headingValues", 300, "Type.Scale", "type-scale"),
+
+        NativeThemeProperty.Integer(
+            "typeHeadingWeight", "Heading weight", "400 to 900, in hundreds.",
+            AdvancedTab, "headingValues", 310, "Type.HeadingWeight"),
+
+        NativeThemeProperty.Boolean(
+            "typeUppercaseHeadings", "Uppercase headings", "Render headings in capitals.",
+            AdvancedTab, "headingValues", 320, "Type.UppercaseHeadings"),
+
+        NativeThemeProperty.Choice(
+            "typeHeadingLineHeight", "Heading line height", "Leave empty to follow the body line height.",
+            AdvancedTab, "headingValues", 330, "Type.HeadingLineHeight", "line-height"),
+
+        NativeThemeProperty.Choice(
+            "typeHeadingTracking", "Heading letter spacing", "Leave empty for the font's own spacing.",
+            AdvancedTab, "headingValues", 340, "Type.HeadingTracking", "heading-tracking"),
+
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeTypography,
+            "Typography",
+            "Set a role by hand: which font from the library it uses, its line height, letter spacing, case and "
+            + "its size at each screen width. Every field is optional and an empty one follows the settings "
+            + "above, so a row only changes what it fills in.",
+            AdvancedTab,
+            "headingValues",
+            400,
+            "Type.Roles"),
 
         // --- Advanced ---
         NativeThemeProperty.Choice(

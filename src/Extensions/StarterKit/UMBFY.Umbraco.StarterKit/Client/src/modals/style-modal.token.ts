@@ -29,6 +29,15 @@ export interface StyleModalData {
   context: Record<string, unknown>;
   palette?: DesignPalette;
   readonly?: boolean;
+  /**
+   * A fixed style (a Headings role): its name is the role, so there is no name to edit, and removing it resets the
+   * role to the base. `roleLabel` and `roleGroup` say which role it is, for the preview.
+   */
+  role?: { id: string; label: string; group: string };
+  /** The theme's base text size in px, which heading sizes are a scale of. */
+  baseSize?: number;
+  /** Every role as the base draws it, for the Base heading's preview. */
+  roleList?: { id: string; label: string; group: string }[];
 }
 
 export type StyleModalAction = "save" | "delete" | "duplicate";

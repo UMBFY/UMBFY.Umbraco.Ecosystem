@@ -101,4 +101,14 @@ describe("style library", () => {
     // Its own fill and no hover colour: hover darkens that fill instead of jumping to the scheme's hover.
     expect(buttonLook({ background: "#dc7979" }, {}, palette).hoverFill).toBe("color-mix(in srgb,#dc7979 86%,#000)");
   });
+
+  it("stores a name held by a dropdown as a one-item array, as the dropdown does", () => {
+    const empty = readBlockList(undefined);
+    const added = addNamedStyle(empty, "k", "h2", "typeRole", { typeRoleWeight: ["800"] }, { typeRole: "Umbraco.DropDown.Flexible" }, () => "n1");
+    const values = added.value.contentData[0].values ?? [];
+    expect(values.find((v) => v.alias === "typeRole")?.value).toEqual(["h2"]);
+    expect(namedStyles(added.value, "typeRole")[0].name).toBe("h2");
+    const plain = addNamedStyle(empty, "k", "Dark band", "styleName", {}, {}, () => "n2");
+    expect(plain.value.contentData[0].values?.[0].value).toBe("Dark band");
+  });
 });

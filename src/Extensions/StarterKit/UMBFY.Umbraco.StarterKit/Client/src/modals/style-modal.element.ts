@@ -1,7 +1,8 @@
 import { css, html, customElement, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import type { UmbPropertyValueData } from "@umbraco-cms/backoffice/property";
-import { buttonLook, isEmpty, sectionLook, sectionLookVars } from "../shared/style-library.js";
+import { HEADING_GROUPS, buttonLook, isEmpty, sectionLook, sectionLookVars, typeLook } from "../shared/style-library.js";
+import { headingLadder, typePreviewStyles, typeSpecimen } from "../shared/type-preview.js";
 import { buttonPreviewStyles, buttonSpecimen } from "../shared/button-preview.js";
 import type { StyleModalAction, StyleModalData, StyleModalValue } from "./style-modal.token.js";
 
@@ -25,7 +26,7 @@ export class UmbfySkStyleModalElement extends UmbModalBaseElement<StyleModalData
     this.#ready = true;
     this._name = this.data.name ?? "";
     this._values = { ...this.data.values };
-    this._open = new Set(this.data.groups.slice(0, 2).map((g) => g.alias));
+    this._open = new Set(this.data.groups.filter((g) => g.properties.length > 0).slice(0, 2).map((g) => g.alias));
   }
 
   /** The values the property dataset shows: the theme's colours (for the swatches) under the style's own. */
@@ -64,8 +65,12 @@ export class UmbfySkStyleModalElement extends UmbModalBaseElement<StyleModalData
       <div class="layout">
         <div class="preview-pane">${this.#preview()}</div>
         <div class="fields">
-          ${data.isBase
-            ? html`<p class="lead">${data.description ?? ""}</p>`
+          ${data.isBase || data.role
+            ? html`<p class="lead">
+                ${data.role
+                  ? `${data.role.label}: every setting is optional, and an empty one follows the ${HEADING_GROUPS.includes(data.role.group) ? "Base heading" : "theme's text settings"}.`
+                  : (data.description ?? "")}
+              </p>`
             : html`<uui-box headline="Name">
                 <uui-input
                   label="Style name"
@@ -121,6 +126,20 @@ export class UmbfySkStyleModalElement extends UmbModalBaseElement<StyleModalData
     }
 
     const inherited = data.isBase ? {} : data.inherited;
+    if (data.kind === "headings") {
+      const page = data.palette?.schemes.find((s) => s.id === "page")?.background ?? "#ffffff";
+      const caption = html`<div class="caption">Live preview${data.role ? ` · ${data.role.label}` : ""}</div>`;
+      if (data.role) {
+        const look = typeLook(data.role.id, own, inherited, data.baseSize ?? 16, data.palette, data.role.group);
+        return html`<div class="preview-wrap">${caption}${typeSpecimen(look, data.role.id, data.role.label, page)}</div>`;
+      }
+
+      const rows = (data.roleList ?? [])
+        .filter((r) => HEADING_GROUPS.includes(r.group))
+        .map((r) => ({ role: r.id, label: r.label, look: typeLook(r.id, {}, own, data.baseSize ?? 16, data.palette, r.group) }));
+      return html`<div class="preview-wrap">${caption}${headingLadder(rows, page)}</div>`;
+    }
+
     if (data.kind === "buttons") {
       const page = data.palette?.schemes.find((s) => s.id === "page")?.background ?? "#ffffff";
       const dark = data.palette?.schemes.find((s) => s.id === "dark")?.background ?? "#0f172a";
@@ -162,14 +181,17 @@ export class UmbfySkStyleModalElement extends UmbModalBaseElement<StyleModalData
     if (data.readonly) return close;
     return html`${data.isBase || data.isNew
         ? nothing
-        : html`<uui-button slot="actions" look="secondary" color="danger" label="Delete style" @click=${() => this.#finish("delete")}></uui-button>
-            <uui-button slot="actions" look="secondary" label="Duplicate" @click=${() => this.#finish("duplicate")}></uui-button>`}
+        : data.role
+          ? html`<uui-button slot="actions" look="secondary" color="danger" label="Reset to base" @click=${() => this.#finish("delete")}></uui-button>`
+          : html`<uui-button slot="actions" look="secondary" color="danger" label="Delete style" @click=${() => this.#finish("delete")}></uui-button>
+              <uui-button slot="actions" look="secondary" label="Duplicate" @click=${() => this.#finish("duplicate")}></uui-button>`}
       ${close}
-      <uui-button slot="actions" look="primary" color="positive" label=${data.isNew ? "Add style" : "Save"} @click=${() => this.#finish("save")}></uui-button>`;
+      <uui-button slot="actions" look="primary" color="positive" label=${data.isNew && !data.role ? "Add style" : "Save"} @click=${() => this.#finish("save")}></uui-button>`;
   }
 
   static override styles = [
     buttonPreviewStyles,
+    typePreviewStyles,
     css`
       .layout {
         display: grid;

@@ -328,6 +328,25 @@ values** (component schema v35). A solid style with its own fill and no hover co
 on hover rather than switching to the scheme's hover colour.
 Evidence: [library](evidence/2026-12-22-button-library.png), [sidebar](evidence/2026-12-22-button-style-sidebar.png).
 
+### Heading styles library (0.105)
+
+The Headings tab (after Fonts) is a library of fixed styles (`StyleLibraries.Headings`, `Roles` in its
+configuration): the **Base heading** and one card per role of `TypographyRoles.All`, grouped Display, Headings,
+Body text, Small text. A role's style is its typography row (`themeTypography`, keyed by role); there is no "New
+style", the sidebar has no name box, and **Reset to base** removes the row. Settings: Font, colour and weight;
+Case and spacing; Size on each screen. The preview (`typeLook`) mirrors `ThemeRecipeBuilder.Typography`, so card
+and sidebar sizes match the site. The Base heading holds the scale, weight, uppercase, line height and letter
+spacing; the heading font pickers stay on Fonts.
+
+CSS: a row writes `--umbfy-type-<role>-weight`, `-color` and, for its own letter spacing, `-tracking` (read by
+`h1`–`h6` before the Base heading's spacing, since the scale always sets `-letter-spacing`). `h1`–`h6` and
+`.umbfy-type-*` read `-color`; `.umbfy-scheme`, `.umbfy-on-dark`, `.umbfy-has-bg-image` and any Section style
+that sets heading or text colour reset it to `initial`, so a band keeps readable headings. A heading block's
+weight class (`umbfy-heading--weight-*`) still wins. Fields moved to **Advanced › Heading style values**
+(component schema v36). Fix: dropdown picks inside a block are stored as JSON text and are now read as the pick.
+Evidence: [library](evidence/2026-12-22-heading-library.png), [base](evidence/2026-12-22-heading-base-sidebar.png),
+[Heading 2 sidebar](evidence/2026-12-22-heading-style-sidebar.png), [site](evidence/2026-12-22-heading-style-site.png).
+
 ### Section styles library (0.105)
 
 The Sections tab holds one field, **Section styles**: the Base section and each named style as a card drawn in

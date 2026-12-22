@@ -19,6 +19,9 @@ public sealed record StyleLibraryGroup(string Alias, string Title);
 /// style and the block-list collection of the named styles, which keep doing all the rendering. Those fields sit
 /// in Advanced, so nothing is removed and an expert can still edit them there.
 /// </summary>
+/// <summary>A fixed style of a library whose styles are not named by the editor (the Headings tab's roles).</summary>
+public sealed record StyleLibraryRole(string Id, string Label, string Group);
+
 public sealed record StyleLibrary(
     string Kind,
     string Alias,
@@ -34,7 +37,8 @@ public sealed record StyleLibrary(
     string NameAlias,
     string ValuesGroup,
     IReadOnlyList<StyleLibraryGroup> Groups,
-    IReadOnlyList<StyleLibraryField> Fields)
+    IReadOnlyList<StyleLibraryField> Fields,
+    IReadOnlyList<StyleLibraryRole>? Roles = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -51,6 +55,7 @@ public sealed record StyleLibrary(
                 NameAlias,
                 Groups = Groups.Select(g => new { g.Alias, g.Title }),
                 Fields = Fields.Select(f => new { f.Role, f.Group, f.BaseAlias, f.NamedAlias }),
+                Roles = Roles?.Select(r => new { r.Id, r.Label, r.Group }),
             },
             Json);
 }
@@ -177,5 +182,55 @@ public static class StyleLibraries
             new("themeCase", "theme", "shapeButtonCase", null),
         ]);
 
-    public static IReadOnlyList<StyleLibrary> All { get; } = [Sections, Buttons];
+    public const string HeadingsAlias = "headingStyleLibrary";
+
+    /// <summary>
+    /// 0.105: the Headings tab. Its styles are the theme's typography rows, one per role: the role is the style's
+    /// name, so the library offers a card per role rather than "New style", and resetting a role removes its row.
+    /// The Base heading is the theme's heading scale, weight, case, line height and letter spacing.
+    /// </summary>
+    public static StyleLibrary Headings { get; } = new(
+        Kind: "headings",
+        Alias: HeadingsAlias,
+        DataTypeKey: SiteBuilderAliases.HeadingStyleLibraryDataTypeKey,
+        DataTypeName: "UMBFY - Heading Style Library",
+        Label: "Heading styles",
+        Description: "Every heading starts from the Base heading. Open a level, such as Heading 2, to give it its own "
+            + "font, colour, weight, case, spacing and size on each screen. Body text, captions, eyebrows and button "
+            + "labels are styled the same way.",
+        Tab: NativeThemeProperties.HeadingsTab,
+        BaseName: "Base heading",
+        BaseDescription: "Every heading starts from this. A level leaves a setting empty to follow it.",
+        CollectionAlias: SiteBuilderAliases.ThemeTypography,
+        ElementTypeKey: SiteBuilderAliases.ThemeTypographyRoleKey,
+        NameAlias: SiteBuilderAliases.TypeRoleName,
+        ValuesGroup: "headingValues",
+        Groups:
+        [
+            new("every", "Every heading on the site"),
+            new("look", "Font, colour and weight"),
+            new("letters", "Case and spacing"),
+            new("sizes", "Size on each screen"),
+        ],
+        Fields:
+        [
+            new("scale", "every", "typeScale", null),
+            new("headingWeight", "every", "typeHeadingWeight", null),
+            new("uppercase", "every", "typeUppercaseHeadings", null),
+            new("headingLineHeight", "every", "typeHeadingLineHeight", null),
+            new("headingTracking", "every", "typeHeadingTracking", null),
+            new("font", "look", null, SiteBuilderAliases.TypeRoleFont),
+            new("color", "look", null, SiteBuilderAliases.TypeRoleColor),
+            new("weight", "look", null, SiteBuilderAliases.TypeRoleWeight),
+            new("transform", "letters", null, SiteBuilderAliases.TypeRoleTransform),
+            new("lineHeight", "letters", null, SiteBuilderAliases.TypeRoleLineHeight),
+            new("tracking", "letters", null, SiteBuilderAliases.TypeRoleLetterSpacing),
+            new("sizeMobile", "sizes", null, SiteBuilderAliases.TypeRoleSizeMobile),
+            new("sizeTablet", "sizes", null, SiteBuilderAliases.TypeRoleSizeTablet),
+            new("sizeDesktop", "sizes", null, SiteBuilderAliases.TypeRoleSizeDesktop),
+            new("sizeWide", "sizes", null, SiteBuilderAliases.TypeRoleSizeWide),
+        ],
+        Roles: [.. TypographyRoles.All.Select(r => new StyleLibraryRole(r.Id, r.Name, r.Group))]);
+
+    public static IReadOnlyList<StyleLibrary> All { get; } = [Sections, Buttons, Headings];
 }

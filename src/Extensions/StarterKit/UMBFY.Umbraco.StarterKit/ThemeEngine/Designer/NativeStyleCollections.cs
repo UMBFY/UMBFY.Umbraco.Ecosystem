@@ -152,6 +152,8 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.TypeRoleLetterSpacing,
                     r.LetterSpacing is { } ls ? ls.ToString("0.##", CultureInfo.InvariantCulture) : null),
                 (SiteBuilderAliases.TypeRoleTransform, r.Transform),
+                (SiteBuilderAliases.TypeRoleWeight, Number(r.Weight)),
+                (SiteBuilderAliases.TypeRoleColor, r.Color),
                 (SiteBuilderAliases.TypeRoleSizeMobile, Number(r.SizeMobile)),
                 (SiteBuilderAliases.TypeRoleSizeTablet, Number(r.SizeTablet)),
                 (SiteBuilderAliases.TypeRoleSizeDesktop, Number(r.SizeDesktop)),

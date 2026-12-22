@@ -34,6 +34,10 @@ public static class TypographyRoles
 
     public static IReadOnlyList<string> Ids { get; } = All.Select(r => r.Id).ToArray();
 
+    /// <summary>0.105: the roles that style headings (Display and Headings), the ones a colour applies to.</summary>
+    public static IReadOnlyList<string> HeadingIds { get; } =
+        All.Where(r => r.Group is "Display" or "Headings").Select(r => r.Id).ToArray();
+
     public static TypographyRole? Find(string? id) =>
         id is null ? null : All.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
 
@@ -85,6 +89,16 @@ public sealed class RecipeTypeRole
     /// <summary><c>none</c>, <c>uppercase</c>, <c>lowercase</c> or <c>capitalize</c>; null inherits.</summary>
     public string? Transform { get; init; }
 
+    /// <summary>0.105: font weight, 100–900 in hundreds; null inherits.</summary>
+    public int? Weight { get; init; }
+
+    /// <summary>
+    /// 0.105: text colour on the page: a colour scheme id (its text colour), a <c>color.*</c> token or a hex
+    /// value; null inherits. A band with colours of its own (a scheme, a dark or image background, a section
+    /// style that sets its text) keeps its own heading colour, so text there stays readable.
+    /// </summary>
+    public string? Color { get; init; }
+
     /// <summary>Size in px on the smallest screen (the base value); null inherits.</summary>
     public int? SizeMobile { get; init; }
 
@@ -108,7 +122,7 @@ public sealed class RecipeTypeRole
 
     /// <summary>True when the row sets nothing at all, so it can be dropped instead of compiled.</summary>
     public bool IsEmpty =>
-        FontId is null && LineHeight is null && LetterSpacing is null && Transform is null &&
+        FontId is null && LineHeight is null && LetterSpacing is null && Transform is null && Weight is null && Color is null &&
         SizeMobile is null && SizeTablet is null && SizeDesktop is null && SizeWide is null;
 
     /// <summary>Null when the row names no role this stylesheet knows, or sets nothing.</summary>
@@ -132,6 +146,8 @@ public sealed class RecipeTypeRole
             LineHeight = LineHeight is { } lh ? Math.Clamp(lh, 80, 250) : null,
             LetterSpacing = LetterSpacing is { } ls ? Math.Round(Math.Clamp(ls, -5m, 20m), 2) : null,
             Transform = ThemeRecipe.Optional(Transform, "none", "uppercase", "lowercase", "capitalize"),
+            Weight = Weight is { } w ? Math.Clamp((int)Math.Round(w / 100d, MidpointRounding.AwayFromZero) * 100, 100, 900) : null,
+            Color = SectionStyleCatalog.Color(RecipeHeaderAppearance.ColorToken(Color)) is null ? null : RecipeHeaderAppearance.ColorToken(Color),
             SizeMobile = Size(SizeMobile),
             SizeTablet = Size(SizeTablet),
             SizeDesktop = Size(SizeDesktop),
@@ -183,11 +199,26 @@ internal static class TypographyRoleCss
             {
                 root.Append(prefix).Append("letter-spacing:")
                     .Append(tracking.ToString("0.##", CultureInfo.InvariantCulture)).Append("px;");
+
+                // 0.105: also as the row's own tracking, which a heading tag reads before the Base heading's
+                // letter spacing (the scale always sets letter-spacing, so the tag cannot read that one).
+                root.Append(prefix).Append("tracking:")
+                    .Append(tracking.ToString("0.##", CultureInfo.InvariantCulture)).Append("px;");
             }
 
             if (role.Transform is { } transform)
             {
                 root.Append(prefix).Append("text-transform:").Append(transform).Append(';');
+            }
+
+            if (role.Weight is { } weight)
+            {
+                root.Append(prefix).Append("weight:").Append(weight.ToString(CultureInfo.InvariantCulture)).Append(';');
+            }
+
+            if (SectionStyleCatalog.Color(role.Color) is { } color)
+            {
+                root.Append(prefix).Append("color:").Append(color).Append(';');
             }
 
             if (role.SizeAt(TypographyRoles.Screen.Mobile) is { } size)

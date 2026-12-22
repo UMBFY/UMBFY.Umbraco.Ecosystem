@@ -84,7 +84,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     summary: "A theme sets colours, fonts, buttons, spacing and effects for the whole website.",
     points: [
       "Site Settings › Design › Theme picks the theme; a page can use another one on its Layout tab.",
-      "Designs (under the website's settings) holds the themes; open one and edit its tabs: General, Colours, Fonts, Spaces, Buttons, Sections, Effects.",
+      "Designs (under the website's settings) holds the themes; open one and edit its tabs: General, Colours, Fonts, Headings, Spaces, Buttons, Sections, Effects.",
       "Based on fills every tab from a ready-made design, which you then adjust; Stored design on Advanced is what the tabs compile to and is read-only.",
       "Changes reach visitors when you save and publish the theme.",
     ],

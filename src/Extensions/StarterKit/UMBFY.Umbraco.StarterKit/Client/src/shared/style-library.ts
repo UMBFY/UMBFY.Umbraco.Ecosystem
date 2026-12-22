@@ -21,6 +21,14 @@ export interface StyleLibraryConfig {
   nameAlias: string;
   groups: { alias: string; title: string }[];
   fields: StyleLibraryField[];
+  /** Fixed styles, one per role (the Headings library): a card each, and the role is the style's name. */
+  roles?: StyleLibraryRole[];
+}
+
+export interface StyleLibraryRole {
+  id: string;
+  label: string;
+  group: string;
 }
 
 /** Reads the configuration, which arrives as a JSON string (or already parsed). Undefined when unusable. */
@@ -46,6 +54,9 @@ export function readLibraryConfig(raw: unknown): StyleLibraryConfig | undefined 
     nameAlias: String(c.nameAlias ?? "name"),
     groups: c.groups.filter((g) => g && typeof g.alias === "string" && typeof g.title === "string"),
     fields: c.fields.filter((f) => f && typeof f.role === "string" && typeof f.group === "string"),
+    roles: Array.isArray(c.roles)
+      ? c.roles.filter((r) => r && typeof r.id === "string" && typeof r.label === "string" && typeof r.group === "string")
+      : undefined,
   };
 }
 
@@ -131,14 +142,18 @@ export function namedStyles(value: BlockListValue, nameAlias: string): NamedStyl
         if (!v.culture && !v.segment) values[v.alias] = v.value;
       }
 
-      const name = typeof values[nameAlias] === "string" && values[nameAlias] ? String(values[nameAlias]) : "Untitled style";
+      const raw = scalar(values[nameAlias]);
+      const name = typeof raw === "string" && raw ? raw : "Untitled style";
       delete values[nameAlias];
       return { key: c.key, name, values };
     });
 }
 
 function entries(name: string, nameAlias: string, values: Record<string, unknown>, editorAliases: Record<string, string>): BlockValueEntry[] {
-  const all: Record<string, unknown> = { [nameAlias]: name, ...values };
+  // A name held by a dropdown (the Headings library's role) is stored as the dropdown stores a pick, a one-item
+  // array; the server clears a plain string there.
+  const named = editorAliases[nameAlias] === "Umbraco.DropDown.Flexible" ? [name] : name;
+  const all: Record<string, unknown> = { [nameAlias]: named, ...values };
   return Object.entries(all)
     .filter(([, value]) => !isEmpty(value))
     .map(([alias, value]) => ({
@@ -474,5 +489,128 @@ export function buttonLookVars(look: ButtonLook): string {
     `--b-icon:${look.iconSize}`,
     `--b-gap:${look.iconGap}`,
     `--b-hover-transform:${look.hoverTransform}`,
+  ].join(";");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Heading styles preview (0.105)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The role groups whose styles are headings: the ones a colour applies to on the site. */
+export const HEADING_GROUPS = ["Display", "Headings"];
+
+/**
+ * What each role looks like before a row changes it, as ThemeRecipeBuilder.Typography builds it: a heading is a
+ * step of the modular scale capped at a size, shrinking to a factor of it on phones; text is a factor of the
+ * base size.
+ */
+const ROLE_DEFAULTS: Record<string, { step?: number; maxRem?: number; minFactor?: number; factor?: number; lineHeight: number; tracking: string; weight?: number; upper?: boolean }> = {
+  "display-xl": { step: 6, maxRem: 5.5, minFactor: 0.55, lineHeight: 1.08, tracking: "-0.02em" },
+  "display-l": { step: 5, maxRem: 4, minFactor: 0.62, lineHeight: 1.12, tracking: "-0.015em" },
+  h1: { step: 4, maxRem: 3.25, minFactor: 0.68, lineHeight: 1.18, tracking: "-0.01em" },
+  h2: { step: 3, maxRem: 2.5, minFactor: 0.76, lineHeight: 1.22, tracking: "-0.01em" },
+  h3: { step: 2, maxRem: 1.875, minFactor: 0.86, lineHeight: 1.3, tracking: "0" },
+  h4: { step: 1, maxRem: 1.5, minFactor: 0.94, lineHeight: 1.35, tracking: "0" },
+  h5: { factor: 1.125, lineHeight: 1.4, tracking: "0" },
+  h6: { factor: 1, lineHeight: 1.4, tracking: "0.04em", upper: true },
+  "body-large": { factor: 1.125, lineHeight: 1.6, tracking: "0", weight: 400 },
+  body: { factor: 1, lineHeight: 1.6, tracking: "0", weight: 400 },
+  "body-small": { factor: 0.875, lineHeight: 1.5, tracking: "0", weight: 400 },
+  caption: { factor: 0.75, lineHeight: 1.4, tracking: "0.01em", weight: 400 },
+  label: { factor: 0.8125, lineHeight: 1.3, tracking: "0.06em", weight: 600, upper: true },
+  button: { factor: 0.9375, lineHeight: 1.2, tracking: "0.01em", weight: 600 },
+};
+
+const SCALE_RATIO: Record<string, number> = { compact: 1.2, balanced: 1.25, dramatic: 1.333 };
+const HEADING_LINE_HEIGHT: Record<string, number> = { tight: 1.1, normal: 1.2, relaxed: 1.35 };
+const HEADING_TRACKING: Record<string, string> = { tight: "-0.02em", normal: "normal", wide: "0.02em" };
+
+export interface TypeLook {
+  family: string;
+  colour: string;
+  weight: number;
+  transform: string;
+  lineHeight: number;
+  tracking: string;
+  /** Size in px on a phone, a tablet, a desktop and a wide screen, and whether the row set it. */
+  sizes: { mobile: number; tablet: number; desktop: number; wide: number };
+  own: { mobile: boolean; tablet: boolean; desktop: boolean; wide: boolean };
+  isHeading: boolean;
+}
+
+const num = (value: unknown): number | undefined => {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
+
+const flag = (value: unknown): boolean => value === true || value === 1 || value === "1" || value === "true";
+
+/**
+ * How one role reads, from its row (`own`, by role: font, color, weight, transform, lineHeight, tracking,
+ * sizeMobile…sizeWide) over the Base heading (`base`: scale, headingWeight, uppercase, headingLineHeight,
+ * headingTracking) and the theme's base text size. An empty setting follows the theme, as on the site.
+ */
+export function typeLook(
+  role: string,
+  own: Record<string, unknown>,
+  base: Record<string, unknown>,
+  baseSize: number,
+  palette: DesignPalette | undefined,
+  group: string,
+): TypeLook {
+  const d = ROLE_DEFAULTS[role] ?? ROLE_DEFAULTS.body;
+  const isHeading = HEADING_GROUPS.includes(group);
+  const px = Math.min(Math.max(baseSize || 16, 12), 24);
+  const ratio = SCALE_RATIO[String(scalar(base.scale) ?? "")] ?? 1.25;
+  const desktopDefault = d.step !== undefined ? Math.min(px * Math.pow(ratio, d.step), (d.maxRem ?? 4) * 16) : px * (d.factor ?? 1);
+  const mobileDefault = d.step !== undefined ? Math.max(desktopDefault * (d.minFactor ?? 1), 16) : desktopDefault;
+
+  const size = (key: string) => num(scalar(own[key]));
+  const mobile = size("sizeMobile");
+  const tablet = size("sizeTablet");
+  const desktop = size("sizeDesktop");
+  const wide = size("sizeWide");
+  const sMobile = mobile ?? Math.round(mobileDefault);
+  const sTablet = tablet ?? (mobile !== undefined ? sMobile : Math.round((mobileDefault + desktopDefault) / 2));
+  const sDesktop = desktop ?? (tablet !== undefined || mobile !== undefined ? sTablet : Math.round(desktopDefault));
+  const sWide = wide ?? sDesktop;
+
+  const fontId = scalar(own.font);
+  const libraryFont = typeof fontId === "string" ? palette?.fonts?.find((f) => f.id === fontId) : undefined;
+  const headingWeight = num(scalar(base.headingWeight)) ?? 700;
+  const transform = scalar(own.transform);
+  const lineHeight = num(scalar(own.lineHeight));
+  const tracking = num(scalar(own.tracking));
+  const headingTracking = HEADING_TRACKING[String(scalar(base.headingTracking) ?? "")];
+  const headingLineHeight = HEADING_LINE_HEIGHT[String(scalar(base.headingLineHeight) ?? "")];
+  const pageText = palette?.schemes.find((s) => s.id === "page")?.foreground ?? "#0f172a";
+
+  return {
+    family: libraryFont?.stack ?? (isHeading ? palette?.headingFont : palette?.bodyFont) ?? "inherit",
+    colour: (isHeading ? paintColour(own.color, palette, false) : undefined) ?? pageText,
+    weight: num(scalar(own.weight)) ?? d.weight ?? headingWeight,
+    transform:
+      typeof transform === "string" && transform
+        ? transform
+        : d.upper || (isHeading && flag(scalar(base.uppercase)))
+          ? "uppercase"
+          : "none",
+    lineHeight: lineHeight !== undefined ? lineHeight / 100 : isHeading && headingLineHeight ? headingLineHeight : d.lineHeight,
+    tracking: tracking !== undefined ? `${tracking}px` : isHeading && headingTracking ? headingTracking : d.tracking,
+    sizes: { mobile: sMobile, tablet: sTablet, desktop: sDesktop, wide: sWide },
+    own: { mobile: mobile !== undefined, tablet: tablet !== undefined, desktop: desktop !== undefined, wide: wide !== undefined },
+    isHeading,
+  };
+}
+
+export function typeLookStyle(look: TypeLook, size: number): string {
+  return [
+    `font-family:${look.family}`,
+    `color:${look.colour}`,
+    `font-weight:${look.weight}`,
+    `text-transform:${look.transform}`,
+    `line-height:${look.lineHeight}`,
+    `letter-spacing:${look.tracking}`,
+    `font-size:${size}px`,
   ].join(";");
 }

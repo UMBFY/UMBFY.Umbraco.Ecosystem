@@ -505,6 +505,8 @@ public static class SiteBuilderAliases
     public const string TypeRoleLineHeight = "typeRoleLineHeight";
     public const string TypeRoleLetterSpacing = "typeRoleLetterSpacing";
     public const string TypeRoleTransform = "typeRoleTransform";
+    public const string TypeRoleWeight = "typeRoleWeight";
+    public const string TypeRoleColor = "typeRoleColor";
     public const string TypeRoleSizeMobile = "typeRoleSizeMobile";
     public const string TypeRoleSizeTablet = "typeRoleSizeTablet";
     public const string TypeRoleSizeDesktop = "typeRoleSizeDesktop";
@@ -736,6 +738,9 @@ public static class SiteBuilderAliases
 
     /// <summary>0.105: the Buttons tab's style library.</summary>
     public static readonly Guid ButtonStyleLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009c");
+
+    /// <summary>0.105: the Headings tab's style library (per-role heading and text styles).</summary>
+    public static readonly Guid HeadingStyleLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009d");
     public static readonly Guid RatingDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002c");
     public static readonly Guid ItemCountDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002d");
     public static readonly Guid PageSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002e");

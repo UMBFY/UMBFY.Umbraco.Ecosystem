@@ -26,7 +26,8 @@ public sealed class FontsTabTests
         Assert.Equal("families", fonts.MinBy(p => p.SortOrder)!.Group);
         Assert.Equal("body", fonts.Single(p => p.Alias == "fontBodyId").Group);
         Assert.Equal("headings", fonts.Single(p => p.Alias == "fontHeadingId").Group);
-        Assert.Equal("headingStyles", fonts.Single(p => p.Alias == SiteBuilder.SiteBuilderAliases.ThemeTypography).Group);
+        // 0.105: the heading type settings and the typography rows moved to the Headings library.
+        Assert.DoesNotContain(fonts, p => p.Alias is "typeScale" or "typeHeadingWeight" || p.Alias == SiteBuilder.SiteBuilderAliases.ThemeTypography);
     }
 
     [Fact]

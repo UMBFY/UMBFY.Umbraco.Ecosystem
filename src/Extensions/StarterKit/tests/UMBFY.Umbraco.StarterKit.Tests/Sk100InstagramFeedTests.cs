@@ -463,7 +463,7 @@ public sealed class Sk100InstagramFeedTests : IDisposable
     {
         Assert.Contains(UmbfyFeatureCatalog.All, f => f.Key == StarterKitConstants.InstagramFeedComponentId);
         Assert.Equal(ComponentSchemaAliases.InstagramFeedContent, "umbfyInstagramFeed");
-        Assert.Equal("starter-kit-component-schema-v35", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v36", ComponentSchemaAliases.SchemaInstallerVersion);
     }
 
     [Fact]

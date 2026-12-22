@@ -789,6 +789,8 @@ public static class ThemeRecipeProjection
                 LineHeight = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleLineHeight)),
                 LetterSpacing = Fraction(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleLetterSpacing)),
                 Transform = Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleTransform),
+                Weight = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleWeight)),
+                Color = Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleColor),
                 SizeMobile = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleSizeMobile)),
                 SizeTablet = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleSizeTablet)),
                 SizeDesktop = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleSizeDesktop)),
@@ -839,8 +841,30 @@ public static class ThemeRecipeProjection
         {
             null => null,
             JsonValue v when v.TryGetValue(out string? s) => s,
+            JsonValue n when n.GetValueKind() == System.Text.Json.JsonValueKind.Number => n.ToJsonString(),
+            // A choice picker stores its pick as a one-item array (["700"]).
+            JsonArray { Count: 1 } a when a[0] is JsonValue item && item.TryGetValue(out string? only) => only,
+            JsonArray { Count: 0 } => null,
             _ => value.ToJsonString(),
         };
+
+        // Inside a block, Umbraco stores a dropdown's pick as the JSON text of its array ("[\"h2\"]").
+        if (text is not null && value is JsonValue && text.TrimStart().StartsWith('['))
+        {
+            try
+            {
+                text = JsonNode.Parse(text) switch
+                {
+                    JsonArray { Count: 1 } a when a[0] is JsonValue item && item.TryGetValue(out string? only) => only,
+                    JsonArray { Count: 0 } => null,
+                    _ => text,
+                };
+            }
+            catch (JsonException)
+            {
+                // Not JSON: keep the text as written.
+            }
+        }
 
         return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }

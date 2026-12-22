@@ -771,6 +771,16 @@ public static class SectionStyleCatalog
         }
 
         Token(ink, "--umbfy-color-text-heading", s.HeadingColor);
+        if (Color(s.HeadingColor) is not null || Color(s.TextColor) is not null)
+        {
+            // 0.105: a band that sets its own heading or text colour keeps it for every heading level, rather
+            // than the per-level colours set for the page (Headings tab).
+            foreach (string role in TypographyRoles.HeadingIds)
+            {
+                ink.Append("--umbfy-type-").Append(role).Append("-color:initial;");
+            }
+        }
+
         Token(ink, "--umbfy-color-text-muted", s.MutedColor);
         Token(ink, "--umbfy-eyebrow-color", s.EyebrowColor);
         Token(ink, "--umbfy-color-text-link", s.LinkColor);
@@ -806,7 +816,8 @@ public static class SectionStyleCatalog
     }
 
     /// <summary>A validated ink value as CSS: a scheme's text colour, a theme colour token or a hex colour.</summary>
-    private static string? Color(string? value) => value switch
+    /// <summary>A text colour value (scheme id, <c>color.*</c> token or hex) as CSS; also used by heading styles.</summary>
+    internal static string? Color(string? value) => value switch
     {
         null => null,
         _ when ColorSchemes.IsValidId(value) => "var(" + ColorSchemes.Var(value, "fg") + ")",

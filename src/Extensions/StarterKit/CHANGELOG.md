@@ -4,6 +4,17 @@
 
 ### Added
 
+- **Heading styles library (new Headings tab).** The Base heading (scale, weight, case, line height, letter
+  spacing of every heading) and a card per text role: Display XL and L, Heading 1–6, Body large, Body, Body
+  small, Caption, Eyebrow and label, Button label. Each card draws the role in its own font, colour, weight and
+  size. Opening one shows a live preview with its size on phone, tablet, desktop and wide screens; every setting
+  is optional and an empty one follows the base. "Reset to base" removes the role's own settings. Roles gain
+  **Weight** and **Colour**; a colour applies to headings on the page, and a band with colours of its own
+  (a colour scheme, a dark or image background, or a Section style that sets text colours) keeps its own
+  heading colour so text stays readable. Heading tags now also read their level's case and letter spacing.
+  A heading block's own weight still wins over the theme. The base fields and `themeTypography` moved from
+  Fonts to **Advanced › Heading style values** (component schema v36).
+
 - **Colour scales in the palette sidebar.** Under every colour, ten steps from lightest (50) to darkest (900),
   so an editor sees the colour's range and picks a step with one click. Hover colours and an empty Secondary or
   Accent show the Primary's steps; an empty Heading or Text colour shows the Dark colour's. Each step names its
@@ -113,6 +124,9 @@
 
 ### Fixed
 
+- A role picked in the theme's Typography collection in the backoffice was ignored: inside a block Umbraco
+  stores a dropdown's pick as JSON text (`"[\"h2\"]"`), which the recipe read literally and dropped. Such
+  picks (role, weight, case) are now read as the pick.
 - A solid button style with its own fill and no hover colour turned to its colour scheme's hover colour on
   hover. It now darkens its own fill (`color-mix(in srgb,<fill> 86%,#000)`); a hover colour of its own still
   wins, and styles without their own fill compile as before.
