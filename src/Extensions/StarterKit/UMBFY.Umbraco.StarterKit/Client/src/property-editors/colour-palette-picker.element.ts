@@ -6,7 +6,9 @@ import { UMB_PROPERTY_DATASET_CONTEXT } from "@umbraco-cms/backoffice/property";
 import { serverErrorMessage, type StarterKitAuthConfigProvider } from "../api/starter-kit.api.js";
 import { fetchThemeDesignerOptions, type ThemeDesignerPalette } from "../api/theme-designer.api.js";
 import { editorStyles } from "../shared/styles.js";
-import { THEME_COLOUR_FIELDS } from "../shared/theme-swatches.js";
+import { THEME_COLOUR_FIELDS, asHex } from "../shared/theme-swatches.js";
+import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
+import { UMBFY_PALETTE_MODAL } from "../modals/palette-modal.token.js";
 import {
   MAX_CUSTOM_PALETTES,
   MAX_NAME,
@@ -51,8 +53,6 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
   public readonly = false;
 
   @state() private _value: PaletteFieldValue = { selected: "", custom: [] };
-  @state() private _naming = false;
-  @state() private _name = "";
   @state() private _palettes: ThemeDesignerPalette[] = [];
   @state() private _current: Record<string, unknown> = {};
   @state() private _error?: string;
@@ -112,19 +112,58 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
     this.dispatchEvent(new UmbChangeEvent());
   }
 
-  #save(): void {
-    if (this.readonly) return;
-    const values = cleanValues(this._current);
-    if (!values.colorPrimary || this._value.custom.length >= MAX_CUSTOM_PALETTES) return;
-    const palette: CustomPalette = {
+  /** Opens a palette in the sidebar; what the editor chooses there is applied here, to the draft. */
+  async #open(palette: { id?: string; name: string; mood?: string; values: Record<string, string> }, builtIn: boolean, isNew = false): Promise<void> {
+    const manager = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
+    if (!manager) return;
+    const inUse = !!palette.id && palette.id === this._value.selected && matchesPalette(palette, this._current);
+    const modal = manager.open(this, UMBFY_PALETTE_MODAL, {
+      data: { palette, builtIn, isNew, inUse, readonly: this.readonly },
+    });
+    const result = await modal.onSubmit().catch(() => undefined);
+    if (!result || this.readonly) return;
+
+    if (result.action === "use") {
+      this.#pick(palette as { id: string; values: Record<string, string> });
+      return;
+    }
+
+    if (result.action === "delete" && palette.id) {
+      this.#remove(palette as CustomPalette);
+      return;
+    }
+
+    if (result.action === "copy") {
+      const copy = this.#store(undefined, `${palette.name} (copy)`, { ...palette.values });
+      if (copy) void this.#open(copy, false);
+      return;
+    }
+
+    // save / save-use: an existing palette of the theme's own is updated in place, a new one is added.
+    const saved = this.#store(isNew ? undefined : palette.id, result.name, result.values);
+    if (saved && result.action === "save-use") this.#pick(saved);
+  }
+
+  /** Adds a palette (no id) or updates one of the theme's own. Returns it, or undefined when the theme is full. */
+  #store(id: string | undefined, name: string, values: Record<string, string>): CustomPalette | undefined {
+    const clean = cleanValues(values);
+    if (!clean.colorPrimary) return undefined;
+    if (id && this._value.custom.some((p) => p.id === id)) {
+      const updated: CustomPalette = { id, name: name.trim().slice(0, MAX_NAME) || "My palette", values: clean };
+      this._value = { ...this._value, custom: this._value.custom.map((p) => (p.id === id ? updated : p)) };
+      this.dispatchEvent(new UmbChangeEvent());
+      return updated;
+    }
+
+    if (this._value.custom.length >= MAX_CUSTOM_PALETTES) return undefined;
+    const added: CustomPalette = {
       id: nextPaletteId(this._value.custom),
-      name: this._name.trim().slice(0, MAX_NAME) || `My palette ${this._value.custom.length + 1}`,
-      values,
+      name: name.trim().slice(0, MAX_NAME) || `My palette ${this._value.custom.length + 1}`,
+      values: clean,
     };
-    this._value = { selected: palette.id, custom: [...this._value.custom, palette] };
-    this._naming = false;
-    this._name = "";
+    this._value = { ...this._value, custom: [...this._value.custom, added] };
     this.dispatchEvent(new UmbChangeEvent());
+    return added;
   }
 
   #remove(palette: CustomPalette): void {
@@ -144,119 +183,76 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
     const all = [...this._palettes, ...this._value.custom];
     const selected = all.find((p) => p.id === this._value.selected);
     return html`
-      <div class="grid" role="radiogroup" aria-label="Ready palettes">
-        ${this._palettes.map((palette) => this.#card(palette, palette.mood))}
+      <h4 class="title">Ready palettes</h4>
+      <div class="grid" role="list" aria-label="Ready palettes">
+        ${this._palettes.map((palette) => this.#card(palette, palette.mood, () => this.#open(palette, true)))}
       </div>
-      <h4 class="own-title">Your palettes</h4>
-      <div class="grid" role="radiogroup" aria-label="Your palettes">
-        ${this._value.custom.map((palette) => this.#ownCard(palette))}
-        ${this.#saveCard()}
+      <h4 class="title">Your palettes</h4>
+      <div class="grid" role="list" aria-label="Your palettes">
+        ${this._value.custom.map((palette) => {
+          const failing = paletteChecks(palette.values).filter((c) => !c.pass);
+          return this.#card(
+            palette,
+            failing.length ? `Check contrast: ${failing.map((c) => c.label.toLowerCase()).join(", ")}` : "Readable text (AA)",
+            () => this.#open(palette, false),
+            failing.length > 0,
+          );
+        })}
+        ${this.#newCard()}
       </div>
-      ${selected
-        ? html`<p class="hint">
-            ${matchesPalette(selected, this._current)
-              ? `The colours below are ${selected.name}. Change any of them, then save the theme.`
-              : `Started from ${selected.name}; the colours below have been changed since. Pick it again to go back.`}
-          </p>`
-        : ""}
+      <p class="hint">
+        ${selected
+          ? matchesPalette(selected, this._current)
+            ? html`This theme uses <strong>${selected.name}</strong>. Open a palette to see it, use it or change it.`
+            : html`Started from <strong>${selected.name}</strong>; a colour has been changed since (Advanced › Colour values). Open it and choose "Use" to go back.`
+          : "Open a palette to see it and use it. The theme's colours come from the palette in use."}
+      </p>
     `;
   }
 
-  #ownCard(palette: CustomPalette) {
-    const checks = paletteChecks(palette.values);
-    const failing = checks.filter((c) => !c.pass);
-    const detail = checks.map((c) => `${c.label}: ${c.ratio}:1${c.pass ? "" : " (below 4.5:1)"}`).join("\n");
-    return html`<div class="own">
-      ${this.#card(
-        palette,
-        failing.length ? `Check contrast: ${failing.map((c) => c.label.toLowerCase()).join(", ")}` : "Readable text (AA)",
-        detail,
-        failing.length > 0,
-      )}
-      <button
-        type="button"
-        class="remove"
-        ?disabled=${this.readonly}
-        aria-label=${`Delete palette ${palette.name}`}
-        title="Delete this palette (the colours on the theme stay as they are)"
-        @click=${() => this.#remove(palette)}
-      >
-        <uui-icon name="icon-trash"></uui-icon>
-      </button>
-    </div>`;
-  }
-
-  #saveCard() {
+  #newCard() {
     if (this._value.custom.length >= MAX_CUSTOM_PALETTES) {
-      return html`<p class="hint">A theme keeps up to ${MAX_CUSTOM_PALETTES} palettes. Delete one to save another.</p>`;
+      return html`<p class="hint">A theme keeps up to ${MAX_CUSTOM_PALETTES} palettes. Delete one to add another.</p>`;
     }
 
-    const canSave = !this.readonly && typeof this._current.colorPrimary === "string" && this._current.colorPrimary !== "";
-    if (!this._naming) {
-      return html`<button
-        type="button"
-        class="card save"
-        ?disabled=${!canSave}
-        title=${canSave ? "Keep the colours below as a palette of this theme" : "Set a primary colour first"}
-        @click=${async () => {
-          this._naming = true;
-          this._name = `My palette ${this._value.custom.length + 1}`;
-          // Ready to type: the name box takes focus with its suggested name selected.
-          await this.updateComplete;
-          const input = this.shadowRoot?.querySelector("uui-input") as (HTMLElement & { updateComplete?: Promise<unknown> }) | null;
-          await input?.updateComplete;
-          input?.focus();
-          input?.shadowRoot?.querySelector("input")?.select();
-        }}
-      >
-        <uui-icon name="icon-add"></uui-icon>
-        <strong>Save current colours</strong>
-        <small>Keep the colours below as a palette you can pick again.</small>
-      </button>`;
-    }
-
-    return html`<form
-      class="card save is-naming"
-      @submit=${(e: Event) => {
-        e.preventDefault();
-        this.#save();
-      }}
+    return html`<button
+      type="button"
+      class="card save"
+      ?disabled=${this.readonly}
+      title="Start a palette from the theme's current colours"
+      @click=${() => this.#open({ name: `My palette ${this._value.custom.length + 1}`, values: cleanValues(this._current) }, false, true)}
     >
-      <label>
-        <strong>Palette name</strong>
-        <uui-input
-          .value=${this._name}
-          maxlength=${MAX_NAME}
-          @input=${(e: Event) => (this._name = (e.target as HTMLInputElement).value)}
-        ></uui-input>
-      </label>
-      <span class="actions">
-        <uui-button type="submit" look="primary" compact label="Save palette"></uui-button>
-        <uui-button type="button" look="secondary" compact label="Cancel" @click=${() => (this._naming = false)}></uui-button>
-      </span>
-    </form>`;
+      <uui-icon name="icon-add"></uui-icon>
+      <strong>New palette</strong>
+      <small>Starts from the theme's current colours.</small>
+    </button>`;
   }
 
-  #card(palette: { id: string; name: string; values: Record<string, string> }, caption: string, title = caption, warn = false) {
+  #card(
+    palette: { id: string; name: string; values: Record<string, string> },
+    caption: string,
+    onOpen: () => void,
+    warn = false,
+  ) {
     const on = this._value.selected === palette.id;
+    const v = (alias: string) => asHex(palette.values[alias]);
     return html`
       <button
         type="button"
-        role="radio"
+        role="listitem"
         class="card ${on ? "is-selected" : ""}"
-        ?disabled=${this.readonly}
-        aria-checked=${on ? "true" : "false"}
-        title=${title}
-        @click=${() => this.#pick(palette)}
+        aria-current=${on ? "true" : "false"}
+        title=${`Open ${palette.name}`}
+        @click=${onOpen}
       >
         <span class="swatches" aria-hidden="true">
-          ${SWATCH_ALIASES.map((alias) => html`<span style="background:${palette.values[alias] ?? "transparent"}"></span>`)}
+          ${SWATCH_ALIASES.map((alias) => html`<span style="background:${v(alias) ?? "transparent"}"></span>`)}
         </span>
-        <span class="sample" aria-hidden="true" style="background:${palette.values.colorBackground ?? "#fff"}">
-          <b style="color:${palette.values.colorHeading ?? "#111"}">Aa</b>
-          <i style="background:${palette.values.colorPrimary ?? "#2563eb"}"></i>
+        <span class="sample" aria-hidden="true" style="background:${v("colorBackground") ?? "#fff"}">
+          <b style="color:${v("colorHeading") ?? v("colorText") ?? "#111"}">Aa</b>
+          <i style="background:${v("colorPrimary") ?? "#2563eb"}"></i>
         </span>
-        <strong>${palette.name}</strong>
+        <strong>${palette.name}${on ? html` <span class="badge">In use</span>` : ""}</strong>
         <small class=${warn ? "warn" : ""}>${caption}</small>
       </button>
     `;
@@ -325,13 +321,23 @@ export class UmbfySkColourPalettePickerElement extends UmbLitElement {
         color: var(--uui-color-text-alt);
         line-height: 1.35;
       }
-      .own-title {
+      .title {
         margin: var(--uui-size-space-5) 0 var(--uui-size-space-3);
         font-size: var(--uui-type-default-size);
       }
       .own {
         position: relative;
         display: grid;
+      }
+      .badge {
+        margin-left: 4px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: var(--uui-color-selected);
+        color: var(--uui-color-selected-contrast, #fff);
+        font-size: 10px;
+        font-weight: 600;
+        vertical-align: middle;
       }
       .remove {
         position: absolute;

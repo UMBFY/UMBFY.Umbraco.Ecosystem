@@ -130,6 +130,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        // 0.105: the Colours tab holds only the palettes now (each opens in a sidebar); its one field is "Palettes".
+        NativeThemeProperty palettes = NativeThemeProperties.All.First(p => p.Alias == "colorPalette");
+        await RelabelPropertyAsync(theme, palettes.Alias, palettes.Label, palettes.Description, created, cancellationToken)
+            .ConfigureAwait(false);
+
         // 0.105: the gradient angle was a number box an editor had to picture; it is a dial that draws the
         // direction now. Both store the same whole number over Umbraco.Integer, so a site that already has an
         // angle keeps it and only the control changes.
@@ -153,7 +158,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         await EnsureNativeThemeTabOrderAsync(cancellationToken).ConfigureAwait(false);
-        await ArrangeFontsTabAsync(cancellationToken).ConfigureAwait(false);
+        await ArrangeThemeGroupsAsync(cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(designsFolder, [], [theme], created, cancellationToken).ConfigureAwait(false);
 
         // Before 0.15 the built-in theme selector was the only "Theme" field; it is now the fallback.

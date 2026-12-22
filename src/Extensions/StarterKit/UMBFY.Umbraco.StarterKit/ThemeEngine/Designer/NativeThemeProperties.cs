@@ -182,6 +182,14 @@ public static class NativeThemeProperties
     /// then per-role heading styles, then the smaller text details. Each Fonts property's <c>Group</c> names one;
     /// the installer creates them inside the tab and moves an upgraded site's fields into them.
     /// </summary>
+    public static IReadOnlyList<(string Alias, string Name, int SortOrder)> AdvancedGroups { get; } =
+    [
+        // 0.105: the theme's nine colours, set through the palettes on the Colours tab. Kept here, not removed,
+        // so every theme keeps its values and an expert can still type one in.
+        ("colourValues", "Colour values", 0),
+    ];
+
+    /// <summary>The groups of the Fonts tab, in order (0.105).</summary>
     public static IReadOnlyList<(string Alias, string Name, int SortOrder)> FontsGroups { get; } =
     [
         ("families", "Font families", 0),
@@ -222,37 +230,10 @@ public static class NativeThemeProperties
 
         // --- Colours ---
         NativeThemeProperty.Palette(
-            "colorPalette", "Ready palettes",
-            "Pick a combination to fill in every colour below at once; the built-in ones are checked for readable "
-            + "text. Save the colours below as your own palette to reuse them. Nothing else in the theme changes.",
+            "colorPalette", "Palettes",
+            "The theme's colours come from the palette in use. Open a palette to see it, use it, or copy it; open "
+            + "one of your own to rename it or change a colour. The built-in ones are checked for readable text.",
             ColoursTab, "brand", -10),
-        NativeThemeProperty.Color(
-            "colorPrimary", "Primary", "Main brand colour. Buttons, links and accents derive from it.",
-            ColoursTab, "brand", 0, "Colors.Primary"),
-        NativeThemeProperty.Color(
-            "colorPrimaryHover", "Primary hover", "Leave empty to derive it from the primary colour.",
-            ColoursTab, "brand", 10, "Colors.PrimaryHover"),
-        NativeThemeProperty.Color(
-            "colorSecondary", "Secondary", "Optional second brand colour.",
-            ColoursTab, "brand", 20, "Colors.Secondary"),
-        NativeThemeProperty.Color(
-            "colorAccent", "Accent", "Optional highlight colour.",
-            ColoursTab, "brand", 30, "Colors.Accent"),
-        NativeThemeProperty.Color(
-            "colorBackground", "Page background", "A HEX value, or one of white, warm, cool, tinted.",
-            ColoursTab, "surfaces", 40, "Colors.Background"),
-        NativeThemeProperty.Color(
-            "colorText", "Body text", "Leave empty to derive a readable colour from the background.",
-            ColoursTab, "text", 50, "Colors.Text"),
-        NativeThemeProperty.Color(
-            "colorHeading", "Heading text", "Leave empty to use the body text colour.",
-            ColoursTab, "text", 60, "Colors.Heading"),
-        NativeThemeProperty.Color(
-            "colorLinkHover", "Link hover", "Leave empty to derive it from the primary colour.",
-            ColoursTab, "text", 70, "Colors.LinkHover"),
-        NativeThemeProperty.Color(
-            "colorDark", "Dark surface", "Background of dark sections and the dark colour scheme.",
-            ColoursTab, "surfaces", 80, "Colors.Dark"),
 
         // --- Fonts ---
         NativeThemeProperty.Font(
@@ -684,6 +665,35 @@ public static class NativeThemeProperties
         NativeThemeProperty.Choice(
             "motionHoverLift", "Hover lift", "How far cards and buttons rise on hover.",
             EffectsTab, "motion", 120, "Motion.HoverLift", "hover-lift"),
+
+        // --- Advanced: colour values (0.105, set through the palettes on the Colours tab) ---
+        NativeThemeProperty.Color(
+            "colorPrimary", "Primary", "Main brand colour. Buttons, links and accents derive from it.",
+            AdvancedTab, "colourValues", 0, "Colors.Primary"),
+        NativeThemeProperty.Color(
+            "colorPrimaryHover", "Primary hover", "Leave empty to derive it from the primary colour.",
+            AdvancedTab, "colourValues", 10, "Colors.PrimaryHover"),
+        NativeThemeProperty.Color(
+            "colorSecondary", "Secondary", "Optional second brand colour.",
+            AdvancedTab, "colourValues", 20, "Colors.Secondary"),
+        NativeThemeProperty.Color(
+            "colorAccent", "Accent", "Optional highlight colour.",
+            AdvancedTab, "colourValues", 30, "Colors.Accent"),
+        NativeThemeProperty.Color(
+            "colorBackground", "Page background", "A HEX value, or one of white, warm, cool, tinted.",
+            AdvancedTab, "colourValues", 40, "Colors.Background"),
+        NativeThemeProperty.Color(
+            "colorText", "Body text", "Leave empty to derive a readable colour from the background.",
+            AdvancedTab, "colourValues", 50, "Colors.Text"),
+        NativeThemeProperty.Color(
+            "colorHeading", "Heading text", "Leave empty to use the body text colour.",
+            AdvancedTab, "colourValues", 60, "Colors.Heading"),
+        NativeThemeProperty.Color(
+            "colorLinkHover", "Link hover", "Leave empty to derive it from the primary colour.",
+            AdvancedTab, "colourValues", 70, "Colors.LinkHover"),
+        NativeThemeProperty.Color(
+            "colorDark", "Dark surface", "Background of dark sections and the dark colour scheme.",
+            AdvancedTab, "colourValues", 80, "Colors.Dark"),
 
         // --- Advanced ---
         NativeThemeProperty.Choice(

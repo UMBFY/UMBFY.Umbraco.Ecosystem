@@ -39,10 +39,11 @@ public sealed class ThemePaletteTests
     }
 
     [Fact]
-    public void TheColourAliases_AreTheColoursTabsOwnFields()
+    public void TheColourAliases_AreTheThemesColourValues()
     {
+        // 0.105: the colour values moved from the Colours tab to Advanced › Colour values; palettes set them.
         string[] tab = NativeThemeProperties.All
-            .Where(p => p.Tab == NativeThemeProperties.ColoursTab && p.Kind == NativeThemeValueKind.Color)
+            .Where(p => p.Tab == NativeThemeProperties.AdvancedTab && p.Group == "colourValues" && p.Kind == NativeThemeValueKind.Color)
             .Select(p => p.Alias)
             .OrderBy(a => a)
             .ToArray();

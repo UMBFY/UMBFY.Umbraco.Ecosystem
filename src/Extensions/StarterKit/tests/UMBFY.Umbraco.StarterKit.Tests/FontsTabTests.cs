@@ -57,6 +57,31 @@ public sealed class FontsTabTests
     }
 
     [Fact]
+    public void An_upgraded_theme_has_its_colour_fields_moved_from_Colours_to_Advanced_with_nothing_removed()
+    {
+        // 0.105: the Colours tab holds only the palettes; the nine colour values live in Advanced › Colour values.
+        var theme = new ContentType(Strings, -1) { Alias = "umbfyTheme" };
+        string colours = NativeThemeProperties.ColoursTab;
+        string advanced = NativeThemeProperties.AdvancedTab;
+        foreach (string alias in new[] { "colorPalette", "colorPrimary", "colorDark" })
+        {
+            theme.AddPropertyType(new PropertyType(Strings, "Umbraco.TextBox", ValueStorageType.Nvarchar, alias) { Name = alias }, colours, "Colours");
+        }
+
+        theme.AddPropertyType(new PropertyType(Strings, "Umbraco.TextBox", ValueStorageType.Nvarchar, "customCss") { Name = "customCss" }, advanced, "Advanced");
+        theme.PropertyGroups.First(g => g.Alias == colours).Type = PropertyGroupType.Tab;
+        theme.PropertyGroups.First(g => g.Alias == advanced).Type = PropertyGroupType.Tab;
+
+        Assert.True(StarterKitComponentSchemaInstaller.ArrangeTabGroups(theme, advanced, NativeThemeProperties.AdvancedGroups));
+
+        Assert.Equal(4, theme.PropertyTypes.Count());
+        Assert.Equal(["colorPalette"], theme.PropertyGroups.First(g => g.Alias == colours).PropertyTypes!.Select(p => p.Alias));
+        Assert.Equal(["colorDark", "colorPrimary"], Group(theme, advanced + "/colourValues").Order());
+        Assert.Equal("Colour values", theme.PropertyGroups.First(g => g.Alias == advanced + "/colourValues").Name);
+        Assert.False(StarterKitComponentSchemaInstaller.ArrangeTabGroups(theme, advanced, NativeThemeProperties.AdvancedGroups));
+    }
+
+    [Fact]
     public void Own_font_fields_show_only_while_your_own_font_is_picked()
     {
         Guid themeKey = Guid.NewGuid();

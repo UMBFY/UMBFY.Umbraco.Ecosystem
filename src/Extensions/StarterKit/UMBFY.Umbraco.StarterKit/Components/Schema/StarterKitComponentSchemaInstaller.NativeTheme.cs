@@ -554,26 +554,35 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// the fonts first, then body text, headings, heading styles and text details. The fields shipped loose on
     /// the tab; they are moved into the groups with their values, and nothing is removed.
     /// </summary>
-    private async Task ArrangeFontsTabAsync(CancellationToken cancellationToken)
+    private async Task ArrangeThemeGroupsAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (_contentTypes.Get(SiteBuilderAliases.ThemeDocumentTypeKey) is { } theme && ArrangeFontsTab(theme))
+        if (_contentTypes.Get(SiteBuilderAliases.ThemeDocumentTypeKey) is { } theme
+            && (ArrangeFontsTab(theme) | ArrangeTabGroups(theme, NativeThemeProperties.AdvancedTab, NativeThemeProperties.AdvancedGroups)))
         {
             await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
         }
     }
 
     /// <summary>Puts each Fonts field in its group, in order. True when anything changed.</summary>
-    internal static bool ArrangeFontsTab(IContentType theme)
+    internal static bool ArrangeFontsTab(IContentType theme) =>
+        ArrangeTabGroups(theme, NativeThemeProperties.FontsTab, NativeThemeProperties.FontsGroups);
+
+    /// <summary>
+    /// Puts each of a tab's declared fields in its group, in order, creating the groups inside the tab and moving
+    /// a field from wherever an earlier schema left it (0.105: the colour values moved from Colours to Advanced).
+    /// True when anything changed.
+    /// </summary>
+    internal static bool ArrangeTabGroups(
+        IContentType theme, string tab, IReadOnlyList<(string Alias, string Name, int SortOrder)> groups)
     {
-        string tab = NativeThemeProperties.FontsTab;
         if (!theme.PropertyGroups.Any(g => string.Equals(g.Alias, tab, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }
 
         bool dirty = false;
-        foreach ((string alias, string name, int sortOrder) in NativeThemeProperties.FontsGroups)
+        foreach ((string alias, string name, int sortOrder) in groups)
         {
             NativeThemeProperty[] fields = NativeThemeProperties.All
                 .Where(p => p.Tab == tab && p.Group == alias && theme.PropertyTypeExists(p.Alias))

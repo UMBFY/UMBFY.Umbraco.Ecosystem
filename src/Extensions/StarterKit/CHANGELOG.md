@@ -4,6 +4,17 @@
 
 ### Added
 
+- **Palettes open in a sidebar.** On the theme's Colours tab, opening a palette shows it in a sidebar: a
+  preview, its colours grouped as Brand, Text, and Page and sections, and its contrast. A ready palette can be
+  used or copied to the theme's own palettes. One of the theme's own can be renamed, have any colour changed,
+  be saved, used or deleted. **New palette** starts from the theme's current colours. The card in use is
+  marked "In use" (component schema v33).
+- **Colours tab holds only the palettes.** The nine colour fields moved to **Advanced › Colour values**. They
+  are kept, not removed, so every theme keeps its colours and an expert can still type a value. The palette
+  field is relabelled "Palettes" on upgraded sites.
+- **New image backgrounds start readable.** A new image starts at the weakest overlay (60% or more) that keeps
+  its overlay scheme's text readable, instead of a fixed 60%.
+
 - **Gradient shapes.** Linear, Radial and Angular (conic) for section styles, the Base Content Section and
   the block Background setting (component schema v31). Empty stays linear.
 - **Image repeat and natural size.** An image background can keep its natural size and repeat once, tiled,

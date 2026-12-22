@@ -294,10 +294,26 @@ where it suits.
 
 ### Your palettes (0.105)
 
-Under the ready palettes, **Your palettes** keeps combinations the theme's editors make themselves.
-**Save current colours** stores the nine colours on the tab under a name. A saved palette is picked like a
-ready one. Fields that were empty when it was saved are cleared again, so the theme derives them as before.
-The bin on a card deletes the palette, not the colours.
+The Colours tab holds only the palettes. Clicking a card opens it in a sidebar rather than applying it:
+
+- **A ready palette** shows a preview (page, heading, body text, link, button, dark section), its colours in
+  three groups (Brand; Text; Page and sections) and its contrast. **Use this palette** fills the theme's
+  colours with it. **Copy to my palettes** adds an editable copy and opens it.
+- **One of your palettes** can be renamed and have any colour changed (colour picker or hex; optional colours
+  have Clear, which lets the theme derive them). **Save** keeps the changes, **Save and use** also applies it,
+  **Delete palette** removes the palette, not the colours.
+- **New palette** opens the sidebar on the theme's current colours.
+
+Nothing changes on the theme until an action is chosen, and the theme is still saved with its own Save. The
+card in use is marked **In use**. Fields that were empty when a palette was saved are cleared again when it is
+used, so the theme derives them as before.
+
+The nine colour fields themselves are in **Advanced › Colour values** (moved, not removed: component schema
+v33 moves them into the group on upgrade and relabels the palette field "Palettes"). If one is changed there,
+the Colours tab says the theme started from its palette and has been changed since.
+Evidence: [Colours tab](evidence/2026-12-22-palettes-tab.png),
+[ready palette sidebar](evidence/2026-12-22-palette-sidebar-ready.png),
+[own palette sidebar](evidence/2026-12-22-palette-sidebar-own.png).
 
 - Each card shows its contrast: body text and headings on the background, and a white button label on the
   primary, against WCAG AA 4.5:1. "Check contrast" names the pair that fails. Saving is never blocked; the
