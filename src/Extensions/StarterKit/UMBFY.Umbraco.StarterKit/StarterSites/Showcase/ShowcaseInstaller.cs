@@ -409,7 +409,29 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "The Component Showcase could not be installed for {Home}.", homeKey);
-            return ShowcaseInstallResult.Failed("The showcase could not be installed: " + ex.Message);
+
+            // Pages are created and published through the content service, which commits as it goes, so a
+            // failure late in the install — the site database locked while the scope closed, say — leaves what
+            // it had already written on the website. Saying only "could not be installed" sent the person
+            // looking for a clean site that is not there. Report what is actually on it, from the record the
+            // install keeps, so they can finish the install (it is idempotent) or remove what it left.
+            ShowcaseStatus left = Status(homeKey);
+            string[] standing = left.Pages > 0
+                ?
+                [
+                    left.Pages == 1
+                        ? "One demonstration page was written to the website before this failed. Run the install again to finish it, or remove the showcase to clear it."
+                        : $"{left.Pages} demonstration pages were written to the website before this failed. Run the install again to finish it, or remove the showcase to clear them.",
+                ]
+                : [];
+
+            return new ShowcaseInstallResult(
+                false,
+                null,
+                0,
+                0,
+                standing,
+                "The showcase could not be installed: " + Explain(ex));
         }
 
         // Writing the rows is only half of it: the router answers from a cache of them, which stays stale
@@ -568,7 +590,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "The Component Showcase could not be removed for {Home}.", homeKey);
-            return new ShowcaseRemovalResult(false, 0, "The showcase could not be removed: " + ex.Message);
+            return new ShowcaseRemovalResult(false, 0, "The showcase could not be removed: " + Explain(ex));
         }
     }
 
@@ -633,6 +655,41 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     }
 
     /// <summary>The ids on a node's path, itself excluded: Umbraco stores them on the node.</summary>
+    /// <summary>
+    /// What to tell the person. A locked site database is the one failure here that is not a defect and that
+    /// they can do something about: SQLite allows one writer, so a long write — forty-odd pages created and
+    /// published in one transaction — fails at the end if another connection is busy with the database.
+    /// Umbraco waits out its SQLite timeout first, so the call can take about ten minutes to come back. The
+    /// work is rolled back whole, nothing is half-installed, and the same operation on SQL Server, which
+    /// production uses, is not affected.
+    /// </summary>
+    internal static string Explain(Exception ex)
+    {
+        for (Exception? current = ex; current is not null; current = current.InnerException)
+        {
+            if (current is AggregateException aggregate)
+            {
+                foreach (Exception inner in aggregate.InnerExceptions)
+                {
+                    string explained = Explain(inner);
+                    if (!string.Equals(explained, inner.Message, StringComparison.Ordinal))
+                    {
+                        return explained;
+                    }
+                }
+            }
+
+            if (current.Message.Contains("database is locked", StringComparison.OrdinalIgnoreCase))
+            {
+                return "the site database was locked by something else writing to it, so nothing was changed. "
+                     + "SQLite allows one writer at a time: close the backoffice's other tabs and try again, or "
+                     + "move the website to SQL Server, which production uses.";
+            }
+        }
+
+        return ex.Message;
+    }
+
     /// <summary>What the record says this page was created for, or an empty string.</summary>
     private static string RefOf(ShowcaseRecord record, Guid key) =>
         record.Pages.FirstOrDefault(p => p.Key == key)?.Ref ?? string.Empty;

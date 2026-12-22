@@ -645,3 +645,28 @@ website was created, not a setting.
 So this is a fixture difference, not a visual regression, and the design is unchanged on the 22 pages that
 could be compared. **No baseline was approved, written or replaced.** A clean 24 of 24 needs a website
 seeded with the baselines' name; the pipeline's own `setup` project creates one, which is how CI will run it.
+
+
+## 18. The showcase install and removal on SQLite (2026-12-22, `db342e22` + this commit)
+
+Section 16 recorded a removal that outran the pipeline's 600-second client timeout and put it down as a risk
+against the Remove action. Measured properly, that is not what it is.
+
+| Measurement | Result |
+| --- | --- |
+| Remove a 44-page showcase, host warm | **4.3 s**, `pagesRemoved: 44`, no warnings |
+| Install 44 pages, backoffice open in another tab | **failed after 584 s**: `SQLite Error 5: 'database is locked'` |
+| Install the same pages, nothing else touching the database | **succeeded** |
+
+The host log puts the failure at scope exit, in Umbraco's own relation-tracking handler
+(`ContentRelationsUpdate.PersistRelations`), waiting out SQLite's busy timeout. SQLite allows one writer, so
+a long write — forty-odd pages created and published in one scope — fails at the end if another connection
+is busy with the database; the backoffice polling in a second tab is enough. SQL Server, which production
+uses, is not affected, and the Remove action itself is not slow.
+
+What the failure left behind matters more than the failure. Pages are published through the content service,
+which commits as it goes, so the run that reported "could not be installed" had in fact written and published
+all 44 pages: the next install found them all and returned in 0.5 s with nothing to do. A person reading the
+failure would have gone looking for a clean website. The failure now reports how many demonstration pages are
+standing and what to do with them, and a locked database is reported in words rather than as a raw SQLite
+error.

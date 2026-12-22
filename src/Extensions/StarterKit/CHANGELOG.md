@@ -4,6 +4,13 @@
 
 ### Fixed
 
+- **A showcase install that failed late said nothing about what it had left behind.** Pages are published
+  through the content service, which commits as it goes, so a failure at the end of the install — the site
+  database locked while the scope closed, on SQLite — leaves the pages it had already written. The failure
+  now reports how many are standing and what to do with them: run the install again, which is idempotent, or
+  remove the showcase. A locked site database is also reported in plain words instead of as a raw SQLite
+  error, with what causes it and what to do.
+
 - **An upgrade could reset part of a theme's design.** The backfill that fills the native design tabs from the
   stored design ran once and recorded a fixed stamp, so a later release that added a design property never
   filled that one in. The theme already held native values, so the projection read the new property's

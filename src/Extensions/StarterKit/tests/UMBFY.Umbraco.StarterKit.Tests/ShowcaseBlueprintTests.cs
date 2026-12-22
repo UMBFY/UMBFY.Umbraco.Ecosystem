@@ -268,6 +268,48 @@ public sealed class ShowcaseBlueprintTests
         Assert.Contains("you moved it out of the showcase", body, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A locked site database is the one showcase failure the person can act on, and it reached them as a raw
+    /// SQLite string wrapped in an AggregateException. It is reported in plain words now, and anything else
+    /// still reports what it actually said.
+    /// </summary>
+    [Fact]
+    public void ALockedSiteDatabase_IsReportedInWordsThePersonCanAct0n()
+    {
+        Exception locked = new AggregateException(
+            "One or more errors occurred.",
+            new InvalidOperationException("SQLite Error 5: 'database is locked'."));
+
+        string explained = ShowcaseInstaller.Explain(locked);
+
+        Assert.Contains("locked by something else writing to it", explained, StringComparison.Ordinal);
+        Assert.Contains("nothing was changed", explained, StringComparison.Ordinal);
+        Assert.DoesNotContain("SQLite Error 5", explained, StringComparison.Ordinal);
+
+        Assert.Equal("disk full", ShowcaseInstaller.Explain(new IOException("disk full")));
+    }
+
+    /// <summary>
+    /// A late failure leaves what the install already wrote: pages are published through the content service,
+    /// which commits as it goes. Reporting only "could not be installed" sent the person looking for a clean
+    /// website that was not there, so the failure now reports what is standing on it.
+    /// </summary>
+    [Fact]
+    public void AFailedInstall_SaysWhatItLeftOnTheWebsite()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            SourceRoot(),
+            "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/StarterSites/Showcase/ShowcaseInstaller.cs"));
+
+        int at = source.IndexOf("The Component Showcase could not be installed for", StringComparison.Ordinal);
+        Assert.True(at > 0, "the install's failure path was renamed; this guard has to move with it.");
+        string handler = source[at..(at + 1800)];
+
+        Assert.Contains("ShowcaseStatus left = Status(homeKey);", handler, StringComparison.Ordinal);
+        Assert.Contains("were written to the website before this failed", handler, StringComparison.Ordinal);
+        Assert.Contains("remove the showcase to clear them", handler, StringComparison.Ordinal);
+    }
+
     private static string SourceRoot()
     {
         string dir = Path.GetDirectoryName(typeof(ShowcaseBlueprintTests).Assembly.Location)!;
