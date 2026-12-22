@@ -974,6 +974,54 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-breadcrumbs--underline a { border-bottom-color: color-mix(in srgb, currentColor 35%, transparent); }
 .umbfy-breadcrumbs--underline a:hover { border-bottom-color: currentColor; }
 
+/* Buttons: each step in the theme's own button shape and border width, the current page filled. The trail
+   stays a list of links, so only the look changes. */
+.umbfy-breadcrumbs--buttons ol { gap: .4rem; }
+.umbfy-breadcrumbs--buttons li + li::before { display: none; }
+.umbfy-breadcrumbs--buttons a,
+.umbfy-breadcrumbs--buttons [aria-current="page"] {
+  display: inline-flex; align-items: center;
+  padding: .3rem .75rem;
+  border-radius: var(--umbfy-radius-button, var(--umbfy-radius-medium, .5rem));
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-bottom-width: 1px !important;
+  background: transparent;
+}
+.umbfy-breadcrumbs--buttons a:hover {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.umbfy-breadcrumbs--buttons [aria-current="page"] {
+  background: var(--umbfy-color-primary, #2563eb);
+  border-color: var(--umbfy-color-primary, #2563eb);
+  color: var(--umbfy-color-button-primary-fg, #fff);
+}
+
+/* Floating card: the trail on a raised panel. Over a banner this is what makes it readable on a photograph,
+   because the text no longer sits directly on the image. */
+.umbfy-breadcrumbs--card ol {
+  padding: .45rem .9rem;
+  border-radius: var(--umbfy-radius-medium, .5rem);
+  background: var(--umbfy-color-surface, #fff);
+  border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
+  box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(0, 0, 0, .1));
+  color: var(--umbfy-color-text-secondary, #334155);
+}
+.umbfy-breadcrumbs--card [aria-current="page"] { color: var(--umbfy-color-text-primary, #0f172a); }
+/* Over a banner the card keeps its own surface, so it does not take the band's light-on-dark colours. */
+.umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs--card ol {
+  background: color-mix(in srgb, var(--umbfy-color-surface, #fff) 92%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--umbfy-shadow-medium, 0 8px 20px rgba(0, 0, 0, .16));
+}
+.umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs--card,
+.umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs--card [aria-current="page"] {
+  color: var(--umbfy-color-text-primary, #0f172a);
+}
+/* Buttons over a banner: the outline follows the band's own text colour, which is what keeps it visible on a
+   dark image as well as a light one. */
+.umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs--buttons [aria-current="page"] { color: var(--umbfy-color-button-primary-fg, #fff); }
+
 .umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs {
   color: var(--umbfy-s-muted, var(--umbfy-color-text-secondary, #334155));
 }

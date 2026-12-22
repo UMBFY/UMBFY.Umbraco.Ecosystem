@@ -4,6 +4,10 @@
 
 ### Added
 
+- Breadcrumbs: two more looks beside Simple, Pills and Underline — **Buttons**, each step in the theme's own
+  button shape with the current page filled, and **Floating card**, the trail on a raised panel. Over a banner
+  the card keeps its own surface and a blur behind it, which is what makes a trail readable on a photograph;
+  the buttons' outline follows the band's text colour, so it stays visible on a dark image as well as a light one.
 - Fonts: a face in the theme's Font Library is now pickable by name for the heading and body fonts, in both
   the Theme Designer and the native Fonts tab, instead of its name, fallback category and files being typed
   again beside every role. The Theme Designer's Fonts panel now lists the library itself and says where it is

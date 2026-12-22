@@ -165,6 +165,26 @@ export class UmbfySkBreadcrumbStylePickerElement extends UmbLitElement {
         height: 0.9rem;
         width: 1.8rem;
       }
+      .sketch--buttons span {
+        border-radius: 4px;
+        border: 1.5px solid var(--uui-color-selected);
+        background: transparent;
+        height: 0.85rem;
+        width: 1.9rem;
+      }
+      .sketch--buttons span:last-child {
+        background: var(--uui-color-selected);
+        border-color: var(--uui-color-selected);
+      }
+      .sketch--card {
+        background: color-mix(in srgb, var(--uui-color-text-alt) 22%, var(--uui-color-surface));
+      }
+      .sketch--card span {
+        border-radius: 2px;
+        background: var(--uui-color-surface);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        height: 0.6rem;
+      }
       .tick {
         width: 1.15rem;
         height: 1.15rem;
@@ -194,20 +214,39 @@ export class UmbfySkBreadcrumbStylePickerElement extends UmbLitElement {
   ];
 }
 
-function styleKind(label: string): "simple" | "pills" | "underline" {
+type StyleKind = "simple" | "pills" | "underline" | "buttons" | "card";
+
+function styleKind(label: string): StyleKind {
   const lower = label.toLowerCase();
   if (lower.includes("pill")) return "pills";
   if (lower.includes("underline")) return "underline";
+  if (lower.includes("button")) return "buttons";
+  if (lower.includes("card") || lower.includes("float")) return "card";
   return "simple";
 }
 
+const STYLE_TITLES: Record<StyleKind, string> = {
+  simple: "Simple",
+  pills: "Pills",
+  underline: "Underline",
+  buttons: "Buttons",
+  card: "Floating card",
+};
+
+const STYLE_HELP: Record<StyleKind, string> = {
+  simple: "Text with separators",
+  pills: "Rounded crumbs",
+  underline: "Active link underlined",
+  buttons: "The theme's button shape",
+  card: "A raised bar; legible over a banner",
+};
+
 function titleFor(label: string): string {
-  const kind = styleKind(label);
-  return kind === "pills" ? "Pills" : kind === "underline" ? "Underline" : "Simple";
+  return STYLE_TITLES[styleKind(label)];
 }
 
-function helpFor(kind: "simple" | "pills" | "underline"): string {
-  return kind === "pills" ? "Rounded crumbs" : kind === "underline" ? "Active link underlined" : "Text with separators";
+function helpFor(kind: StyleKind): string {
+  return STYLE_HELP[kind];
 }
 
 function checkSvg() {

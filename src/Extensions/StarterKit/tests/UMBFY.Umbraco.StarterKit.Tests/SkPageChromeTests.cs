@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Xunit;
 
@@ -44,5 +45,33 @@ public sealed class SkPageChromeTests
         Assert.Equal(SiteBuilderAliases.PageLayout, layout[0]);
         Assert.Equal(SiteBuilderAliases.PageBanner, layout[1]);
         Assert.Equal(SiteBuilderAliases.PageBreadcrumbs, layout[2]);
+    }
+    /// <summary>
+    /// The two looks added for V1: each step as a button in the theme's shape, and the trail on a raised card,
+    /// which is what makes it readable when it sits over a banner photograph. Both parse from the label an
+    /// editor picks and from the short form, so a value written by hand or by an import still resolves.
+    /// </summary>
+    [Theory]
+    [InlineData("Buttons", BreadcrumbStyle.Buttons, "umbfy-breadcrumbs--buttons")]
+    [InlineData("button", BreadcrumbStyle.Buttons, "umbfy-breadcrumbs--buttons")]
+    [InlineData("Floating card", BreadcrumbStyle.Card, "umbfy-breadcrumbs--card")]
+    [InlineData("card", BreadcrumbStyle.Card, "umbfy-breadcrumbs--card")]
+    [InlineData("something else", BreadcrumbStyle.Simple, "umbfy-breadcrumbs--simple")]
+    public void TheBreadcrumbLooks_ParseFromWhatIsStored(string stored, BreadcrumbStyle expected, string expectedClass)
+    {
+        BreadcrumbStyle style = BreadcrumbChrome.ParseStyle(stored);
+
+        Assert.Equal(expected, style);
+        Assert.Equal(expectedClass, new BreadcrumbChrome(BreadcrumbPlacement.AfterHeader, style).StyleClass);
+    }
+
+    [Fact]
+    public void EveryBreadcrumbLookOffered_HasAClassOfItsOwn()
+    {
+        string[] classes = SiteBuilderAliases.BreadcrumbStyleLabels
+            .Select(label => new BreadcrumbChrome(BreadcrumbPlacement.AfterHeader, BreadcrumbChrome.ParseStyle(label)).StyleClass)
+            .ToArray();
+
+        Assert.Equal(classes.Length, classes.Distinct(StringComparer.Ordinal).Count());
     }
 }

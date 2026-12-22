@@ -777,6 +777,8 @@ public static class SiteBuilderAliases
         "Simple",
         "Pills",
         "Underline",
+        "Buttons",
+        "Floating card",
     ];
 
     /// <summary>
