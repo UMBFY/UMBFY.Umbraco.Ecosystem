@@ -49,6 +49,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("title", "Title", "Session name. Links to Link when set."),
             ("speaker", "Speaker", "Optional speaker name(s)."),
             ("speakerPhoto", "Speaker Photo", "Optional small round photo beside the speaker name."))),
+        (ComponentSchemaAliases.SiteMapContentKey, Labels(
+            ("startPage", "Start Page", SiteMapStartHelp),
+            ("depth", "Levels", SiteMapDepthHelp),
+            ("showDescriptions", "Show Page Descriptions", "Show each page's search description under its link."))),
         (ComponentSchemaAliases.CardGridContentKey, Labels(
             ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
             ("columns", "Columns", "Cards per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),

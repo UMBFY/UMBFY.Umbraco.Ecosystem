@@ -320,6 +320,41 @@ public sealed class Sk102SeoTests
     }
 
     [Fact]
+    public void AChosenStartPage_IsListedWithThePagesBelowIt()
+    {
+        // The defect: the block listed only the pages BELOW the start page, so an editor who picked a page
+        // with no sub-pages — most pages — got an empty block. An explicit choice is now listed itself; the
+        // default start (the home page) still is not.
+        string mapper = File.ReadAllText(Path.Combine(
+            SourceRoot(),
+            "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/Rendering/ComponentBlockMappers.cs"));
+        string sitemap = mapper[mapper.IndexOf("private IReadOnlyList<SiteMapLink> SiteMapPages", StringComparison.Ordinal)..];
+        sitemap = sitemap[..sitemap.IndexOf("static SiteMapLink Link", StringComparison.Ordinal)];
+        Assert.Contains("IPublishedContent? chosen = PublishedValues.Content(block, \"startPage\")", sitemap, StringComparison.Ordinal);
+        Assert.Contains("IncludeRoot: chosen is not null", sitemap, StringComparison.Ordinal);
+        Assert.DoesNotContain("IncludeRoot: false", sitemap, StringComparison.Ordinal);
+
+        // And the editor is told so, on a new install and on an upgrade.
+        Assert.Equal(
+            "List this page and the pages below it. Leave empty to list the whole website.",
+            StarterKitComponentSchemaInstaller.SiteMapStartHelp);
+        (_, IReadOnlyDictionary<string, (string Name, string Description)> labels) =
+            StarterKitComponentSchemaInstaller.ContentLabels.Single(l => l.ElementKey == ComponentSchemaAliases.SiteMapContentKey);
+        Assert.Equal(StarterKitComponentSchemaInstaller.SiteMapStartHelp, labels["startPage"].Description);
+    }
+
+    private static string SourceRoot()
+    {
+        string dir = Path.GetDirectoryName(typeof(Sk102SeoTests).Assembly.Location)!;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = Path.GetDirectoryName(dir)!;
+        }
+
+        return dir!;
+    }
+
+    [Fact]
     public void BlankKit_HasASiteMapPage()
     {
         StarterSiteBlueprint blank = new EmbeddedStarterSiteCatalog().Find("blank")!;

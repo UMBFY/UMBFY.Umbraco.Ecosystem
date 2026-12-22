@@ -33,7 +33,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "another SEO package adds its own.";
 
     internal const string SiteMapStartHelp =
-        "List the pages below this page. Leave empty to list the whole website.";
+        "List this page and the pages below it. Leave empty to list the whole website.";
 
     internal const string SiteMapDepthHelp = "How many levels of pages to show below the start page.";
 

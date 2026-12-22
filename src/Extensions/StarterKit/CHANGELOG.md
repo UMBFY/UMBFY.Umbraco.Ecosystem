@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- **A Site Map with a Start Page showed nothing.** The block listed only the pages *below* the chosen page, so
+  an editor who picked a page without sub-pages — most pages — got an empty block with nothing to say why. A
+  page chosen as the Start Page is now listed itself, with the pages below it; leaving the picker empty still
+  lists the whole website from the home page, which stays unlisted. The editor help says so, on a new install
+  and on an upgrade.
+
 - **The Component Showcase's Card Grid demonstrated its image styles with cards that had no image.** Four of the
   six card styles — Image Top, Image Side, Horizontal and Featured — are about the picture, but the only cards
   fixture the starter sites ship carries text alone, so those styles showed an empty frame. The showcase now
@@ -19,7 +25,7 @@
   is one of the settings editors reach for most. All eight places that install it now put it on the
   **Responsive** tab, after the per-device Visibility it extends, and **Advanced** holds only what its name
   promises: the anchor id and an extra CSS class. Stored values are untouched — only the tab changes, and an
-  upgraded site is reconciled to it. Schema stamp `starter-kit-component-schema-v21`.
+  upgraded site is reconciled to it. Schema stamp `starter-kit-component-schema-v22`.
 
 ### Fixed
 
@@ -46,7 +52,7 @@
   now carry the same **Responsive → Visibility** field as every block, and the renderer already honoured it —
   per-item settings run through the same appearance mapping, so the item keeps its place in the grid and its
   content and simply is not shown. Added on upgrade as well as on install; nothing else changed.
-  Schema stamp `starter-kit-component-schema-v21`.
+  Schema stamp `starter-kit-component-schema-v22`.
 
 - **The intro and outro switches can now hide the fields they govern (#435).** Umbraco has no conditional
   visibility for content properties, so "Show intro" and "Show outro" governed the page while their heading,
