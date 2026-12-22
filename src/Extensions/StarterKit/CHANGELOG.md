@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Real photos in the starter sites.** Heroes (agency, consultant, physiotherapy), article and case-study covers,
+  and the workspace image are now real photos instead of flat illustrations: ten CC0 photos (public domain, no
+  attribution, no identifiable people), WebP at 1200px, about 500KB in all, recorded with their sources in
+  `StarterSites/Media/PHOTOS.md`. They install as Umbraco Image media and the component showcase picks them up from
+  the kits. Logos, avatars and the SaaS product screen stay themed SVG. Existing sites are untouched: only sites
+  created from a kit after the upgrade get the photos. Evidence:
+  `evidence/2026-12-22-starter-photos-{agency,physio-and-cases}.png`.
+
 - **Heading styles library (new Headings tab).** The Base heading (scale, weight, case, line height, letter
   spacing of every heading) and a card per text role: Display XL and L, Heading 1–6, Body large, Body, Body
   small, Caption, Eyebrow and label, Button label. Each card draws the role in its own font, colour, weight and

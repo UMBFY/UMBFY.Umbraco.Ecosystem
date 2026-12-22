@@ -49,7 +49,6 @@ public interface IStarterSiteImporter
 public sealed partial class StarterSiteImporter : IStarterSiteImporter
 {
     private const string FolderMediaType = "Folder";
-    private const string VectorMediaType = "umbracoMediaVectorGraphics";
 
     private readonly IStarterSiteCatalog _catalog;
     private readonly IBuiltInThemes _themes;
@@ -121,7 +120,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         // SK-08.10: the kit's header and footer become the website's own Header and Footer nodes.
         kit = KitHeaderFooter.Normalize(kit);
 
-        BlueprintValidationResult validation = BlueprintParser.Validate(kit, t => _catalog.Template(t) is not null);
+        BlueprintValidationResult validation = BlueprintParser.Validate(kit, _catalog.HasMedia);
         if (!validation.IsValid)
         {
             return StarterSiteImportResult.Failed("The starter site is invalid: " + string.Join(" ", validation.Errors));
@@ -183,10 +182,16 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             _media.Save(folder, userId);
             foreach (BlueprintMedia item in kit.Media)
             {
-                string svg = SvgTemplates.Render(_catalog.Template(item.Template)!, themeVars, item.Variables);
-                IMedia media = _media.CreateMedia(item.Name.Replace(BlueprintTokens.SiteName, siteName, StringComparison.Ordinal), folder, VectorMediaType, userId);
-                using MemoryStream stream = new(Encoding.UTF8.GetBytes(svg));
-                media.SetValue(_mediaFiles, _mediaUrlGenerators, _shortStrings, _contentTypeProvider, Constants.Conventions.Media.File, item.Ref + ".svg", stream);
+                byte[] bytes = StarterMediaFiles.IsPhoto(item.Template)
+                    ? _catalog.Photo(item.Template)!
+                    : Encoding.UTF8.GetBytes(SvgTemplates.Render(_catalog.Template(item.Template)!, themeVars, item.Variables));
+                IMedia media = _media.CreateMedia(
+                    item.Name.Replace(BlueprintTokens.SiteName, siteName, StringComparison.Ordinal),
+                    folder,
+                    StarterMediaFiles.MediaType(item.Template),
+                    userId);
+                using MemoryStream stream = new(bytes);
+                media.SetValue(_mediaFiles, _mediaUrlGenerators, _shortStrings, _contentTypeProvider, Constants.Conventions.Media.File, StarterMediaFiles.FileName(item.Ref, item.Template), stream);
                 _media.Save(media, userId);
                 refs.Media[item.Ref] = media.Key;
             }

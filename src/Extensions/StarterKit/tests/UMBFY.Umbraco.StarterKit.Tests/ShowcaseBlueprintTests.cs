@@ -145,7 +145,7 @@ public sealed class ShowcaseBlueprintTests
         ShowcasePlan plan = Plan();
         StarterSiteBlueprint blueprint = AsBlueprint(plan);
 
-        BlueprintValidationResult validation = BlueprintParser.Validate(blueprint, t => new EmbeddedStarterSiteCatalog().Template(t) is not null);
+        BlueprintValidationResult validation = BlueprintParser.Validate(blueprint, ((IStarterSiteCatalog)new EmbeddedStarterSiteCatalog()).HasMedia);
         Assert.True(validation.IsValid, string.Join(" ", validation.Errors));
 
         foreach (BlueprintPage page in blueprint.AllPages().Skip(1))

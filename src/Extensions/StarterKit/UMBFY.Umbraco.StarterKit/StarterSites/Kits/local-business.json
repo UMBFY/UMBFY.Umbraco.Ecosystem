@@ -28,8 +28,8 @@
     },
     {
       "ref": "hero",
-      "template": "hero-local.svg",
-      "name": "Our practice"
+      "template": "photo-treatment.webp",
+      "name": "Hero photo — hands-on treatment"
     },
     {
       "ref": "team",
@@ -48,18 +48,18 @@
     },
     {
       "ref": "cover-1",
-      "template": "cover-waves.svg",
-      "name": "Article cover — waves"
+      "template": "photo-cover-architecture.webp",
+      "name": "Article cover — architecture"
     },
     {
       "ref": "cover-2",
-      "template": "cover-circles.svg",
-      "name": "Article cover — circles"
+      "template": "photo-cover-wall.webp",
+      "name": "Article cover — yellow wall"
     },
     {
       "ref": "cover-3",
-      "template": "cover-steps.svg",
-      "name": "Article cover — steps"
+      "template": "photo-cover-notebook.webp",
+      "name": "Article cover — notebook and coffee"
     },
     {
       "ref": "avatar-1",

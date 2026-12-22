@@ -47,7 +47,7 @@
     <Content Remove="StarterSites\Kits\**;StarterSites\Media\**;StarterSites\Showcase\*.json" />
     <None Remove="StarterSites\Kits\**;StarterSites\Media\**;StarterSites\Showcase\*.json" />
     <EmbeddedResource Include="StarterSites\Kits\*.json" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Kits.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="StarterSites\Media\*.svg" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Media.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="StarterSites\Media\*.svg;StarterSites\Media\*.webp" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Media.%(Filename)%(Extension)" />
     <EmbeddedResource Include="StarterSites\Showcase\fixtures.json" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Showcase.fixtures.json" />
   </ItemGroup>
 

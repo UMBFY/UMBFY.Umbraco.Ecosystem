@@ -79,7 +79,6 @@ public interface IShowcaseInstaller
 public sealed partial class ShowcaseInstaller : IShowcaseInstaller
 {
     private const string FolderMediaType = "Folder";
-    private const string VectorMediaType = "umbracoMediaVectorGraphics";
 
     /// <summary>Bumped when the generator's output changes shape; recorded so a site can say it is behind.</summary>
     internal const string GeneratorVersion = "showcase-v2";
@@ -317,16 +316,21 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
                     continue;
                 }
 
-                if (_catalog.Template(item.Template) is not { } template)
+                byte[]? bytes = StarterMediaFiles.IsPhoto(item.Template)
+                    ? _catalog.Photo(item.Template)
+                    : _catalog.Template(item.Template) is { } template
+                        ? Encoding.UTF8.GetBytes(SvgTemplates.Render(template, themeVars, item.Variables))
+                        : null;
+                if (bytes is null)
                 {
                     refs.Warnings.Add($"Demonstration image '{item.Ref}' was skipped: template '{item.Template}' is missing.");
                     continue;
                 }
 
-                IMedia created = _media.CreateMedia(item.Name, folder!, VectorMediaType, userId);
-                using MemoryStream stream = new(Encoding.UTF8.GetBytes(SvgTemplates.Render(template, themeVars, item.Variables)));
+                IMedia created = _media.CreateMedia(item.Name, folder!, StarterMediaFiles.MediaType(item.Template), userId);
+                using MemoryStream stream = new(bytes);
                 created.SetValue(_mediaFiles, _mediaUrlGenerators, _shortStrings, _contentTypeProvider,
-                    Constants.Conventions.Media.File, item.Ref + ".svg", stream);
+                    Constants.Conventions.Media.File, StarterMediaFiles.FileName(item.Ref, item.Template), stream);
                 _media.Save(created, userId);
                 refs.Media[item.Ref] = created.Key;
                 mediaKeys.Add(created.Key);
