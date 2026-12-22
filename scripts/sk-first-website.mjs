@@ -14,6 +14,7 @@
 import { createRequire } from "module";
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
+import { chromiumExecutablePath } from "./lib/chromium-path.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = (() => {
@@ -57,7 +58,7 @@ const shot = async (page, name) => {
 };
 
 const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+  executablePath: chromiumExecutablePath(),
   args: ["--no-sandbox"],
 });
 const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1600, height: 1200 } });

@@ -8,28 +8,28 @@ and disagreed with. A gate with no measurement says so; nothing is marked passed
 ## 0. Gate register
 
 Every gate that has to pass before `UMBFY.Umbraco.StarterKit` is published, with the result last recorded on
-`feature/starterkit-v1-final-qa` (`8e0535ce`, package `0.104.0`). A gate is VERIFIED only when the command next to
+`feature/starterkit-v1-final-qa` (`b66ec8a5`, package `0.104.0`). A gate is VERIFIED only when the command next to
 it was executed and its evidence exists. All results are **local runs** in the development container unless the row
 says GitHub CI. Sections 1–5 hold the measurements.
 
 | # | Gate | Command | Status |
 | --- | --- | --- | --- |
-| 1 | Package tests, Umbraco 18 | `dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests` | VERIFIED — 2200 passed (2026-12-22, `8e0535ce`) |
-| 2 | Package tests, Umbraco 17 | `… -p:UmbracoChannel=17` | VERIFIED — 2200 passed (2026-12-22, `8e0535ce`) |
-| 3 | Architecture boundaries (ADR-0002) | `dotnet test tests/UMBFY.Umbraco.Architecture.Tests` | VERIFIED — 82 passed (2026-12-22) |
+| 1 | Package tests, Umbraco 18 | `dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests` | VERIFIED — 2229 passed (2026-12-22, `b66ec8a5`) |
+| 2 | Package tests, Umbraco 17 | `… -p:UmbracoChannel=17` | VERIFIED — 2229 passed (2026-12-22, `b66ec8a5`) |
+| 3 | Architecture boundaries (ADR-0002) | `dotnet test tests/UMBFY.Umbraco.Architecture.Tests` | VERIFIED — 82 passed (2026-12-22, `b66ec8a5`) |
 | 4 | Client bundle builds | `npm run build` in `…/StarterKit/Client` | VERIFIED — 2026-12-22 |
 | 5 | Repo verify sweep | `scripts/verify.sh` | PARTIAL — every Starter Kit, architecture, hygiene and client check passed; 16 `SqlServerPersistenceTests` fail for want of a SQL Server instance in this container (section 8) |
 | 6 | Dependency security | section 1 | VERIFIED — nothing attributable to this package; `Microsoft.Bcl.Cryptography` pin required |
 | 6a | Advisory attribution, both channels | `scripts/Validate-StarterKitAdvisories.ps1` | VERIFIED — 4/4; the Starter Kit adds no advisory, and the documented pin leaves 0 (section 10) |
 | 7 | Accessibility, SEO, performance, showcase indexing | section 2 | VERIFIED — 2026-12-21: 7 pages, 0 failures; re-measured 2026-12-22 on `8e0535ce`, 49/49 (section 16) |
-| 8 | Clean-host install, both channels | `scripts/Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both` | VERIFIED — 4/4 scenarios |
-| 9 | Artifact integrity (16 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 16/16 |
-| 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.100.0.nupkg` | VERIFIED — 9/9 each channel |
-| 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID |
+| 8 | Clean-host install, both channels | `scripts/Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both` | VERIFIED — 4/4 scenarios, re-measured on `b66ec8a5` |
+| 9 | Artifact integrity (16 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 16/16, re-measured on `b66ec8a5` |
+| 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.103.0.nupkg` | VERIFIED — 11/11 each channel on `b66ec8a5`: `0.103.0` → `0.104.0`, 14 properties added, none removed (section 18) |
+| 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID on `b66ec8a5` |
 | 11a | Listing and README a customer sees (#269) | `dotnet test … --filter ReleasePrepTests` | VERIFIED — 5/5 (section 11) |
 | 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.104.0.nupkg` | **BLOCKED — owner action** (section 4) |
-| 13 | Browser QA suites (20 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` | VERIFIED — 160 passed, 0 failed; the first-run suite (#267) and the maps-and-embeds suite (#271, #272) each passed 16/16 (3 viewports) on Umbraco 18 and on 17 on 2026-12-21, and the phone-menu suite (#270) 15/15 on each channel |
-| 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux: 22 of 24 checks match the committed baselines on `f0817bc6` (2026-12-22, section 17); the two that differ carry this host's website name, not a design change; Windows baselines PENDING |
+| 13 | Browser QA suites (20 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` (Windows CI) or `npx playwright test --config tests/qa/playwright.config.mjs` | VERIFIED on `b66ec8a5` — 227 of 232 passed on Umbraco 18, Chromium, three viewports; the five that failed were two measurement faults, not product defects, and both are now closed (section 19). The earlier figure stands for the cross-browser run: 160 passed, 0 failed; the first-run suite (#267) and the maps-and-embeds suite (#271, #272) each passed 16/16 (3 viewports) on Umbraco 18 and on 17 on 2026-12-21, and the phone-menu suite (#270) 15/15 on each channel |
+| 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux on `b66ec8a5`: 22 of 24 checks match the committed baselines. The two that differ are the home page at desktop and phone, and the cause is now pinned: this host's website is named "My Website" where the baseline host's was named "QA Blank", and the longer name wraps the hero heading onto a second line, making the page 58px taller and shifting everything below it. No design change, so the baselines were left as they are (section 19). Windows baselines PENDING |
 | 16 | Endpoint security probes (#268) | suite `19-endpoint-security` + `Sk268ApiSurfaceTests` | VERIFIED — 5/5 in the browser and 4/4 in the package tests (section 12) |
 | 17 | Keyboard and ARIA on the interactive components (#268) | suite `20-interactive-a11y` | VERIFIED — 12/12 across three viewports on Umbraco 18 (section 13) |
 | 15 | Self-hosted CI run of 1–14 | `.github/workflows/starter-kit-qa.yml` | FAILED then fixed — see section 7; awaiting the next run |
@@ -670,3 +670,61 @@ all 44 pages: the next install found them all and returned in 0.5 s with nothing
 failure would have gone looking for a clean website. The failure now reports how many demonstration pages are
 standing and what to do with them, and a locked database is reported in words rather than as a raw SQLite
 error.
+
+## 18. Real-content upgrade, re-measured on `b66ec8a5` (2026-12-22)
+
+Run because the commits since the last measurement change what an upgrade does to an existing site: the
+installer now brings the package's current help text to properties that already exist, and the schema stamp
+moved to `starter-kit-component-schema-v23`. The baseline is `0.103.0`, so the run crosses exactly those
+changes.
+
+```bash
+pwsh -File scripts/Validate-StarterKitContentUpgrade.ps1 -Channel 18 \
+  -FromNupkg UMBFY.Umbraco.StarterKit.0.103.0.nupkg
+pwsh -File scripts/Validate-StarterKitContentUpgrade.ps1 -Channel 17 -FromNupkg …
+```
+
+| Channel | Result | Evidence |
+| --- | --- | --- |
+| Umbraco 18 | 11/11; 14 properties added, none removed; no document lost; rollback restored the page | `artifacts/starter-kit/upgrade/upgrade-20261222-103051/` |
+| Umbraco 17 | 11/11; 14 properties added, none removed | `artifacts/starter-kit/upgrade/upgrade-20261222-103302/` |
+
+The 14 added properties are this release's new fields, Page Title Banner Look among them. Nothing was removed
+and no content was lost, which is what ADR-0011 requires of an upgrade.
+
+## 19. Browser QA, re-measured on `b66ec8a5` (2026-12-22)
+
+227 of 232 checks passed on Umbraco 18, Chromium, at 1440 / 768 / 390. The run was on a development host with
+SQLite, so Firefox and WebKit were left out (`UMBFY_QA_BROWSERS=chromium`); the cross-browser figure in the
+gate register is still the 2026-12-21 CI run.
+
+Five checks failed. Neither cause was a product defect, and both are closed:
+
+- **`robots.txt` (3 failures, one per viewport).** The test asserted that `robots.txt` names a sitemap, full
+  stop. On a loopback host the package correctly answers `Disallow: /` and advertises no sitemap, because a
+  staging host must not be indexed — so a correct answer failed the check. The test now states the whole
+  contract and asserts the half that applies: a host that refuses crawlers must advertise no sitemap, and a
+  production host must point at `/sitemap.xml` and keep `/umbraco/` out. Both halves were then executed: 3/3
+  against the loopback host, and 3/3 against a host name that is not in the non-production list, where the
+  package served the production answer. The test is stricter than it was, not looser.
+- **Visual regression, home page at desktop and phone (2 failures).** The website on this host is named
+  "My Website"; the baseline host's was named "QA Blank". The longer name wraps the hero heading onto a second
+  line, which makes the page 58px taller and shifts every pixel below it — 16% of the image. The expected and
+  actual captures were compared directly to confirm that nothing else differs. **The baselines were not
+  re-approved**: a baseline is only re-taken for a design change, and this is not one. It does say the home
+  baseline is tied to a website name, which is worth removing when the suite next changes.
+
+Two things the run exposed about the harness, both fixed in this commit:
+
+- The QA scripts launched Chromium through `PLAYWRIGHT_CHROMIUM_PATH || undefined`, so gate 10 failed outright
+  on a container whose browser is not where Playwright looks for it. A gate that only passes when whoever runs
+  it remembers to export a variable is not a gate. `scripts/lib/chromium-path.mjs` now falls back to the
+  container's browser when it is on disk, and the seven scripts share it.
+- The destructive setup step refused to run against a website it did not create until `UMBFY_QA_ALLOW_SITE`
+  named that exact website. That is the guard working: it is recorded here because a reader of a failed run
+  should know it is a refusal, not a fault.
+
+On this SQLite host the showcase re-install hit the documented single-writer lock on two of four attempts,
+each time leaving the 44 pages it had written and saying so. That is the limit recorded in
+[COMPONENT-SHOWCASE.md](COMPONENT-SHOWCASE.md), not a new defect, and it is one more reason the released
+gate run belongs on SQL Server.

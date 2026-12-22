@@ -17,6 +17,7 @@
 import { createRequire } from "module";
 import { mkdirSync, writeFileSync, readFileSync } from "fs";
 import { join } from "path";
+import { chromiumExecutablePath } from "./lib/chromium-path.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = (() => {
@@ -41,7 +42,7 @@ const axeSource = readFileSync(axePath, "utf8");
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+  executablePath: chromiumExecutablePath(),
   // direct:// keeps the audit off any outbound proxy: every request must reach this host.
   args: [`--host-resolver-rules=MAP ${siteHost} ${resolveTo}`, "--proxy-server=direct://", "--proxy-bypass-list=<-loopback>"],
 });

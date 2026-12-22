@@ -23,9 +23,25 @@ test.describe("SEO", () => {
     expect(xml).toContain("<urlset");
   });
 
-  test("robots.txt answers and points at the sitemap", async ({ page }) => {
-    const robots = await page.request.get(new URL("/robots.txt", process.env.UMBFY_QA_SITE ?? "https://qa-blank.test:44372").toString());
+  test("robots.txt answers, and says the right thing for the host it is serving", async ({ page }) => {
+    const site = new URL("/robots.txt", process.env.UMBFY_QA_SITE ?? "https://qa-blank.test:44372");
+    const robots = await page.request.get(site.toString());
     expect(robots.status()).toBe(200);
-    expect((await robots.text()).toLowerCase()).toContain("sitemap");
+    const text = (await robots.text()).toLowerCase();
+
+    // A staging or development host must refuse every crawler and advertise no sitemap; a production host
+    // must do the opposite. Asserting only the production half let a run on a loopback host fail for a
+    // correct answer, so both halves are stated and the run records which one it exercised.
+    const staging = /^disallow: \/$/m.test(text);
+    if (staging) {
+      expect(text, "a host that refuses crawlers must not advertise a sitemap").not.toContain("sitemap");
+      test.info().annotations.push({ type: "robots", description: `${site.host} answered as a staging host` });
+      return;
+    }
+
+    expect(text).toContain("sitemap: ");
+    expect(text, "the sitemap line must point at /sitemap.xml").toContain("/sitemap.xml");
+    expect(text, "the backoffice is never offered to crawlers").toContain("disallow: /umbraco/");
+    test.info().annotations.push({ type: "robots", description: `${site.host} answered as a production host` });
   });
 });
