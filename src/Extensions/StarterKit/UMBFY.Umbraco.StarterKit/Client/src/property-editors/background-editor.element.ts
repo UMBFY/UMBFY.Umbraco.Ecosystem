@@ -78,7 +78,8 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
     if (kind === "media") {
       Object.assign(base, { mediaKey: v.mediaKey, mobileMediaKey: v.mobileMediaKey, fit: v.fit, position: v.position, focalPoint: v.focalPoint, repeat: v.repeat });
       base.schemeId = v.schemeId ?? "dark";
-      base.overlayOpacity = v.overlayOpacity ?? 0.6;
+      // 0.105: a new image starts with an overlay that keeps the text readable on any photo, not a fixed 60%.
+      base.overlayOpacity = v.overlayOpacity ?? this.#readableOverlay(base.schemeId);
     }
     if (kind === "inherit") {
       base.overlayOpacity = v.overlayOpacity;
@@ -119,6 +120,14 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
     `;
   }
 
+  /** The weakest overlay (60% or more) that keeps the scheme's text readable on any photo. */
+  #readableOverlay(schemeId: string | undefined): number {
+    const scheme = schemeById(this.#schemes(), schemeId);
+    if (!scheme) return 0.6;
+    const needed = imageReadability(scheme.foreground, scheme.background, 0, contrastRatio).needed;
+    return Math.max(0.6, needed ?? 0.6);
+  }
+
   /**
    * 0.105: whether the text stays readable on any photo through this overlay, and the one click that makes it so.
    * The text takes the overlay scheme's colour (light text when no scheme is set), so changing the overlay colour
@@ -129,13 +138,15 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
     const text = scheme?.foreground ?? "#f8fafc";
     const check = imageReadability(text, scheme?.background ?? "#000000", opacity, contrastRatio);
     if (check.pass) {
-      return html`<p class="sk-help" role="status">Text reads well on any photo (${check.ratio}:1, ${scheme ? `${scheme.name} text` : "light text"}).</p>`;
+      return html`<p class="sk-help" role="status">
+        Text reads well on any photo: ${check.ratio}:1 with ${scheme ? `the ${scheme.name} overlay's text colour` : "light text"}.
+      </p>`;
     }
 
     if (check.needed === undefined) {
       return html`<p class="sk-warning" role="status">
-        ${scheme ? `${scheme.name}'s` : "The"} text colour is too close to its overlay colour to read on a bright or busy
-        photo. Pick a darker or lighter overlay colour.
+        The ${scheme ? `${scheme.name} overlay's` : ""} text colour is too close to the overlay colour to read on a bright
+        or busy photo. Pick a darker or lighter overlay colour.
       </p>`;
     }
 

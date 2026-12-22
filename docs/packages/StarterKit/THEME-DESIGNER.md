@@ -367,9 +367,12 @@ Evidence: [groups](evidence/2026-12-22-fonts-tab-groups.png), [providers](eviden
   colour is set. Under the overlay the editor shows whether the text reads on any photo. It checks the worst case
   (white under light text, black under dark) through the overlay at WCAG AA 4.5:1. When the text fails, a button
   raises the overlay to the weakest strength that passes. If the overlay colour is too close to its own text
-  colour, it says to pick another.
+  colour, it says to pick another. A new image background starts at that strength (60% or more), so it is
+  readable before anyone touches it. On the QA host the Dark overlay needed 65% (4.9:1); Brand needed 85%.
 
-Evidence: [gradient shape tiles](evidence/2026-12-22-gradient-shapes.png).
+Evidence: [gradient shape tiles](evidence/2026-12-22-gradient-shapes.png),
+[image fit and repeat](evidence/2026-12-22-background-image-repeat.png),
+[readability check](evidence/2026-12-22-background-readability.png).
 
 ## Tag-based typography (SK-R02B, V1 issue #433)
 
