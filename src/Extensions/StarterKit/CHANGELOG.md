@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A floating header no longer draws a faint full-width line across the page when it scrolls.** The outer
+  element of a Floating header (and of a custom header layout whose row floats) spans the viewport while only
+  the inner panel is painted, but the scrolled appearance still put a `box-shadow` on it, which showed as a
+  thin translucent band edge to edge over the content. The shadow now belongs to the headers that are
+  full-width bars, and to the floating panel itself. CSS only; no schema change.
+
 ### Added
 
 - **Each page can turn off its title banner and its breadcrumbs.** The band carrying the page title (shown when

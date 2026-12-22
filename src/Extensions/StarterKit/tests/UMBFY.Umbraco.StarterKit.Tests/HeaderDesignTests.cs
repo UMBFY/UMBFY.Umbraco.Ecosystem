@@ -257,6 +257,40 @@ public sealed class HeaderDesignTests
         Assert.Contains("umbfy-header--bg-gradient", css, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void AFloatingHeaderNeverCarriesTheScrolledShadowOnItsOuterBand()
+    {
+        // The outer element of a Floating header spans the viewport while only the inner panel is painted.
+        // A box-shadow there drew a faint full-width line across the page as soon as it scrolled, so the
+        // shadow belongs to the selectors that exclude Floating, and to the panel.
+        string css = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
+
+        int shared = css.IndexOf(
+            ".umbfy-component--header.umbfy-header--scroll-change.umbfy-header--scrolled:not([class*=\"umbfy-header--scrolled-bg-\"]) {",
+            StringComparison.Ordinal);
+        Assert.True(shared > 0, "the shared scrolled-appearance block is gone; check this rule still holds");
+        string block = css[shared..css.IndexOf('}', shared)];
+        Assert.DoesNotContain("box-shadow", block, StringComparison.Ordinal);
+
+        // Every selector that does paint the scrolled shadow leaves Floating out.
+        foreach (string selector in css.Split("box-shadow: var(--umbfy-shadow-small")[..^1])
+        {
+            string rule = selector[(selector.LastIndexOf('}') + 1)..];
+            if (!rule.Contains("umbfy-header--scrolled", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            Assert.Contains(":not(.umbfy-component--variant-floating)", rule, StringComparison.Ordinal);
+            Assert.Contains(":not(.umbfy-header--has-floating)", rule, StringComparison.Ordinal);
+        }
+
+        Assert.Contains(
+            ".umbfy-component--variant-floating.umbfy-header--scrolled,\n.umbfy-component--variant-floating.umbfy-header--stuck,",
+            css,
+            StringComparison.Ordinal);
+    }
+
     private static string Root()
     {
         string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;

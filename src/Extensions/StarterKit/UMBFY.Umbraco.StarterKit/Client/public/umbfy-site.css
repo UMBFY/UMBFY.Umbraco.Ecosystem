@@ -854,12 +854,21 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-component--header.umbfy-header--scroll-change.umbfy-header--scrolled:not([class*="umbfy-header--scrolled-bg-"]) {
   --umbfy-header-surface: var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff));
   color: var(--umbfy-header-sticky-nav, var(--umbfy-color-text-primary, #0f172a));
-  box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12));
 }
 .umbfy-header--transparent.umbfy-header--scrolled:not(.umbfy-header--scroll-none):not(.umbfy-header--scroll-solid):not(.umbfy-header--scroll-change):not(.umbfy-header--scroll-elevate):not([class*="umbfy-header--scrolled-bg-"]):not(.umbfy-component--variant-floating):not(.umbfy-header--has-floating),
-.umbfy-component--header.umbfy-header--scroll-solid.umbfy-header--scrolled:not(.umbfy-component--variant-floating),
-.umbfy-component--header.umbfy-header--scroll-change.umbfy-header--scrolled:not(.umbfy-component--variant-floating):not([class*="umbfy-header--scrolled-bg-"]) {
+.umbfy-component--header.umbfy-header--scroll-solid.umbfy-header--scrolled:not(.umbfy-component--variant-floating):not(.umbfy-header--has-floating),
+.umbfy-component--header.umbfy-header--scroll-change.umbfy-header--scrolled:not(.umbfy-component--variant-floating):not(.umbfy-header--has-floating):not([class*="umbfy-header--scrolled-bg-"]) {
   background: var(--umbfy-header-surface);
+  box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12));
+}
+/* The outer band of a Floating header, and of a custom layout whose row floats, never carries the
+   scrolled shadow: it spans the viewport, so it reads as a faint full-width line over the page. The
+   shadow belongs to the panel, which the rules below give it. */
+.umbfy-component--variant-floating.umbfy-header--scrolled,
+.umbfy-component--variant-floating.umbfy-header--stuck,
+.umbfy-header--has-floating.umbfy-header--scrolled,
+.umbfy-header--has-floating.umbfy-header--stuck {
+  box-shadow: none;
 }
 .umbfy-component--variant-floating.umbfy-header--transparent.umbfy-header--scrolled:not(.umbfy-header--scroll-none):not(.umbfy-header--scroll-elevate) .umbfy-header__inner,
 .umbfy-component--variant-floating.umbfy-header--scroll-solid.umbfy-header--scrolled .umbfy-header__inner,
