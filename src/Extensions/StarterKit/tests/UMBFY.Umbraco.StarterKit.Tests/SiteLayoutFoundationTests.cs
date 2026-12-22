@@ -1,0 +1,56 @@
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace UMBFY.Umbraco.StarterKit.Tests;
+
+/// <summary>
+/// 0.105 frontend pass: the base text rules of umbfy-site.css must never outrank a component's own class. At class
+/// plus element specificity the list indent beat `.umbfy-social { padding: 0 }` and nine other component lists, and
+/// the list-item rhythm pushed every item but the first out of line in header, footer and legal rows.
+/// </summary>
+public sealed class SiteLayoutFoundationTests
+{
+    private static readonly string Css = File.ReadAllText(Path.Combine(
+        Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
+
+    [Fact]
+    public void Base_list_rules_sit_at_element_specificity()
+    {
+        Assert.Contains(":where(.umbfy-site) :is(ul, ol) { padding-inline-start", Css, StringComparison.Ordinal);
+        Assert.Contains(":where(.umbfy-site) :is(ul, ol):last-child", Css, StringComparison.Ordinal);
+        Assert.DoesNotMatch(new Regex(@"^\.umbfy-site :is\(ul, ol\) \{", RegexOptions.Multiline), Css);
+    }
+
+    [Fact]
+    public void List_item_rhythm_applies_only_to_text_lists_and_named_vertical_lists()
+    {
+        Assert.DoesNotMatch(new Regex(@"^\.umbfy-site li \+ li", RegexOptions.Multiline), Css);
+        Assert.Contains(".umbfy-site :is(ul, ol):not([class]):not(nav :is(ul, ol)) > li + li", Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_countdown_stays_on_one_row_above_phone_width()
+    {
+        Assert.Contains(".umbfy-countdown__units { display: flex; flex-wrap: nowrap;", Css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_footer_keeps_no_empty_band_under_the_copyright_on_desktop()
+    {
+        Assert.Contains(
+            "@media (min-width: 64rem) { .umbfy-js .umbfy-footer__bottom { padding-bottom: 0;",
+            Css,
+            StringComparison.Ordinal);
+    }
+
+    private static string Root()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("Repository root not found.");
+    }
+}

@@ -124,6 +124,15 @@
 
 ### Fixed
 
+- **Frontend layout: rows line up and component lists lose a stray indent.** The site's base list rules outranked
+  every component's own list class, so ten component lists (social links, logo cloud, countdown, pricing plans,
+  statistics, testimonials, process, schedule…) carried a 20px text indent, and every list item but the first got a
+  top margin, which pushed header, top-bar, footer, social and legal links out of line by 2–6px. The base rules now
+  sit at element specificity and the item rhythm applies only to text lists. Also: the countdown stays on one row
+  above phone width (it wrapped 3 + 1 in narrow sections), a phone shows two logos per row instead of one, the
+  footer brand lines up with the top of its link columns, and desktop footers lose the 56px empty band under the
+  copyright (kept below 64rem, where the back-to-top button would cover the legal links). Evidence:
+  `evidence/2026-12-22-frontend-footer-{before,after}.png`.
 - **Showcase removal reads every child (merge blocker).** Removing the showcase checked only the first 500
   children of each page (and the first 200 relations of each image) for customer content, so a customer page
   past that limit could be deleted with its parent, and an image used by the customer's own pages could be
