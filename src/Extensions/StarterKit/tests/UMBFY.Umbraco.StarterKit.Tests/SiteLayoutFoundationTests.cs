@@ -43,6 +43,18 @@ public sealed class SiteLayoutFoundationTests
             StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Headings_fall_back_to_their_scale_tracking_and_running_text_wraps_pretty()
+    {
+        for (int level = 1; level <= 6; level++)
+        {
+            Assert.Contains($"letter-spacing: var(--umbfy-type-h{level}-tracking, var(--umbfy-heading-letter-spacing, var(--umbfy-type-h{level}-letter-spacing, normal)));", Css, StringComparison.Ordinal);
+        }
+
+        Assert.Contains(":where(.umbfy-site) :where(p, li, dd, blockquote, figcaption) { text-wrap: pretty; }", Css, StringComparison.Ordinal);
+        Assert.Contains("-webkit-font-smoothing: antialiased;", Css, StringComparison.Ordinal);
+    }
+
     private static string Root()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);

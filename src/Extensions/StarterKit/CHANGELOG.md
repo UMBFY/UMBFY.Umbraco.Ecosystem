@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Default typography polish.** Headings with no tracking set now use their level's optical tracking from the type
+  scale (h1/h2 slightly tight, h6 slightly open) instead of browser-normal. Running text (paragraphs, list items,
+  quotes, captions) uses `text-wrap: pretty`, so no single-word last lines. The site uses antialiased font smoothing
+  and kerning. A heading row or theme tracking still wins.
+
 - **Real photos in the starter sites.** Heroes (agency, consultant, physiotherapy), article and case-study covers,
   and the workspace image are now real photos instead of flat illustrations: ten CC0 photos (public domain, no
   attribution, no identifiable people), WebP at 1200px, about 500KB in all, recorded with their sources in
@@ -131,6 +136,11 @@
   colour change alone.
 
 ### Fixed
+
+- **Starter-site logos no longer cut off long site names.** The generated logo was a fixed 260px canvas, so a
+  name like "Northbridge Design Collective" showed as "Northbridge Desi". The canvas now grows with the name
+  (`SvgTemplates.LogoWidth`). Logos of existing sites are unchanged; re-create the logo media to pick this up.
+  Evidence: `evidence/2026-12-22-frontend-logo-and-type.png`.
 
 - **Frontend layout: rows line up and component lists lose a stray indent.** The site's base list rules outranked
   every component's own list class, so ten component lists (social links, logo cloud, countdown, pricing plans,

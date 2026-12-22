@@ -80,4 +80,29 @@ public sealed class StarterSitePhotoTests
             Assert.Contains("CC0 1.0", row, StringComparison.Ordinal);
         }
     }
+
+    /// <summary>A long site name widened the text but not the fixed 260px logo canvas, so headers showed "Photo check agenc".</summary>
+    [Theory]
+    [InlineData("Acme")]
+    [InlineData("Photo check agency")]
+    [InlineData("Wilhelmina Maximiliaan Wellness & Movement")]
+    public void The_logo_canvas_grows_with_the_site_name(string name)
+    {
+        var vars = SvgTemplates.ThemeVariables(UMBFY.Umbraco.StarterKit.ThemeEngine.BrandThemeProvider.Launch(), name);
+        int width = int.Parse(vars["logoWidth"], System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(SvgTemplates.LogoWidth(name), width);
+        Assert.True(width >= 56 + name.Length * 22 * 0.3, $"{name}: {width}px is too narrow");
+
+        string svg = SvgTemplates.Render(Catalog.Template("logo.svg")!, vars);
+        Assert.Contains($"viewBox=\"0 0 {width} 56\" width=\"{width}\"", svg, StringComparison.Ordinal);
+        System.Xml.Linq.XDocument.Parse(svg);
+    }
+
+    [Fact]
+    public void A_longer_name_never_gets_a_narrower_logo()
+    {
+        Assert.True(SvgTemplates.LogoWidth("Photo check agency") > SvgTemplates.LogoWidth("Photo check"));
+        Assert.True(SvgTemplates.LogoWidth("Photo check agency") > 260 - 40, "the old canvas was already too small for this name");
+        Assert.Equal(120, SvgTemplates.LogoWidth(""));
+    }
 }
