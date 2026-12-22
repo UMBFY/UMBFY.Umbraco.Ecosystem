@@ -120,6 +120,28 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        // 0.105: the gradient angle was a number box an editor had to picture; it is a dial that draws the
+        // direction now. Both store the same whole number over Umbraco.Integer, so a site that already has an
+        // angle keeps it and only the control changes.
+        IDataType gradientAngle = await EnsureGradientAngleDataTypeAsync(created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        foreach ((Guid element, string alias) in new[]
+                 {
+                     (SiteBuilderAliases.ThemeButtonStyleKey, SiteBuilderAliases.ButtonStyleGradientAngle),
+                     (SiteBuilderAliases.ThemeSectionStyleKey, SiteBuilderAliases.SectionStyleGradientAngle),
+                     (SiteBuilderAliases.ThemeDocumentTypeKey, SiteBuilderAliases.SectionBaseGradientAngle),
+                 })
+        {
+            await RepointPropertyAsync(
+                    element,
+                    alias,
+                    gradientAngle,
+                    [StarterKitDataTypeCatalog.IntegerKey],
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         await EnsureNativeThemeTabOrderAsync(cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(designsFolder, [], [theme], created, cancellationToken).ConfigureAwait(false);
 

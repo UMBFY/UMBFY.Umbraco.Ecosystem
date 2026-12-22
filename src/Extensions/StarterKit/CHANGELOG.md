@@ -4,10 +4,16 @@
 
 ### Added
 
+- **Gradient angle dial.** The angle of a button style's, a section style's and the Sections tab's base
+  gradient is turned on a dial that draws the direction, with eight detents and **Follow the theme** to clear
+  it, in place of a number box. A new property editor, `Umbfy.StarterKit.PropertyEditorUi.AngleDial`, over the
+  same `Umbraco.Integer` value, so a stored angle keeps its meaning; an upgrade moves the three existing fields
+  onto it. The angle still applies only when both gradient ends are set.
+
 - **Page title banner look** (Site Settings › Website): Plain, Muted band, Brand band, Dark band or Centred with
   a rule, chosen from a picker that draws each one. The band a page gets when it does not open with a Hero was a
-  bare line of text, so an otherwise themed site met an unstyled title on every ordinary page. Breadcrumbs placed
-  in the banner sit on the band and take its text colour. Plain is the default, so an upgraded site looks as it
+  bare line of text, so an otherwise themed site met an unstyled title on every ordinary page. The breadcrumb trail
+  keeps its own place above the band in every placement. Plain is the default, so an upgraded site looks as it
   did, and each page can still hide the band on its Layout tab.
 
 - Breadcrumbs: two more looks beside Simple, Pills and Underline — **Buttons**, each step in the theme's own
@@ -25,6 +31,10 @@
   colour change alone.
 
 ### Fixed
+
+- The theme's Button Styles, Section Styles, Fonts and Type Roles blocks were labelled with the AngularJS
+  `{{alias}}` form, which Umbraco 18 prints as written, so an editor adding a button style saw
+  "Add {{buttonName}}". They use UFM's `{=alias}` now, and existing sites are updated on upgrade.
 
 - Help text written after a release never reached a site that already had the field: the installer set a
   property's description only when it created it, so every sentence of help added in a later version appeared

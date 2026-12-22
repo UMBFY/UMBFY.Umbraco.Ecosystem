@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core;
@@ -51,6 +52,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 skipped,
                 cancellationToken)
+            .ConfigureAwait(false);
+
+        // A gradient's direction, turned on a dial that draws the gradient, rather than typed as a number an
+        // editor has to picture. Umbraco.Integer over the same whole number the number box stored, so every
+        // angle already saved keeps its meaning and nothing has to be migrated.
+        IDataType angle = await EnsureGradientAngleDataTypeAsync(created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         // The page background is the one colour that also takes a word (white, warm, cool, tinted), so it has
@@ -128,11 +135,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         IDataType buttonStyles = await EnsureButtonStyleCollectionAsync(
-                dts, choices, color, created, skipped, cancellationToken)
+                dts, choices, color, angle, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         IDataType sectionStyles = await EnsureSectionStyleCollectionAsync(
-                dts, choices, color, buttonStylePicker, created, skipped, cancellationToken)
+                dts, choices, color, angle, buttonStylePicker, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         // V1 issue #434: a field that names one of the theme's own fonts, drawn by the same Style Id Picker as
@@ -220,7 +227,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 p.Label,
                 DataTypeFor(
                     p, dts, color, pageBackground, choices, preset, sectionStyles, buttonStyles,
-                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography),
+                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography, angle),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -241,6 +248,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType color,
+        IDataType angle,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -340,9 +348,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.ButtonStyleGradientTo, "Gradient to", color,
                         "gradient", "Gradient", 10, "The other end of the fill."),
                     Prop(
-                        SiteBuilderAliases.ButtonStyleGradientAngle, "Gradient angle", dts.Integer,
+                        SiteBuilderAliases.ButtonStyleGradientAngle, "Gradient angle", angle,
                         "gradient", "Gradient", 20,
-                        "Degrees, 0 to 360. Empty uses 135, a diagonal from the top left."),
+                        "Turn the dial, which draws the direction it is setting. Empty follows 135, a diagonal "
+                        + "from the top left."),
                     Prop(
                         SiteBuilderAliases.ButtonStyleHoverGradientFrom,
                         "Gradient from, on hover", color,
@@ -365,7 +374,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 skipped,
                 cancellationToken,
-                blockLabel: "{{" + SiteBuilderAliases.ButtonStyleName + "}}",
+                blockLabel: BlockLabel(SiteBuilderAliases.ButtonStyleName),
                 maxBlocks: ButtonStyleCatalog.MaxCustom)
             .ConfigureAwait(false);
     }
@@ -379,6 +388,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType color,
+        IDataType angle,
         IDataType buttonStylePicker,
         List<string> created,
         List<string> skipped,
@@ -410,8 +420,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         "End of the gradient."),
                     Prop(
                         SiteBuilderAliases.SectionStyleGradientAngle, "Gradient angle",
-                        dts.Integer, "style", "Style", 13,
-                        "Direction in degrees, 0 to 360. Empty uses 135, a diagonal."),
+                        angle, "style", "Style", 13,
+                        "Turn the dial, which draws the direction it is setting. Empty follows 135, a diagonal."),
                     Prop(
                         SiteBuilderAliases.SectionStylePadding, "Padding", choices["section-style-padding"],
                         "style", "Style", 20, "Vertical space inside the band."),
@@ -504,7 +514,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 skipped,
                 cancellationToken,
-                blockLabel: "{{" + SiteBuilderAliases.SectionStyleName + "}}",
+                blockLabel: BlockLabel(SiteBuilderAliases.SectionStyleName),
                 maxBlocks: SectionStyleCatalog.MaxCustom)
             .ConfigureAwait(false);
 
@@ -650,7 +660,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 skipped,
                 cancellationToken,
-                blockLabel: "{{" + SiteBuilderAliases.FontEntryName + "}}",
+                blockLabel: BlockLabel(SiteBuilderAliases.FontEntryName),
                 maxBlocks: ThemeEngine.Designer.StyleRegistry.SoftMaxStyles)
             .ConfigureAwait(false);
     }
@@ -729,7 +739,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 skipped,
                 cancellationToken,
-                blockLabel: "{{" + SiteBuilderAliases.TypeRoleName + "}}",
+                blockLabel: BlockLabel(SiteBuilderAliases.TypeRoleName),
                 maxBlocks: TypographyRoles.All.Count)
             .ConfigureAwait(false);
     }
@@ -747,7 +757,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType fontPicker,
         IDataType fontFiles,
         IDataType fontLibrary,
-        IDataType typography) =>
+        IDataType typography,
+        IDataType angle) =>
         property.Kind switch
         {
             NativeThemeValueKind.StyleId => buttonStylePicker,
@@ -766,6 +777,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     ? pageBackground
                     : color,
             NativeThemeValueKind.Integer => dts.Integer,
+            NativeThemeValueKind.Angle => angle,
             NativeThemeValueKind.Boolean => dts.TrueFalse,
             NativeThemeValueKind.Choice => choices[
                 property.ChoiceSetId
@@ -827,4 +839,30 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
     }
+    /// <summary>
+    /// A block's label in the shape Umbraco 18's backoffice renders. UFM takes `{=alias}`; the AngularJS
+    /// backoffice took `{{alias}}`, and that spelling is printed verbatim in the panel's title instead of
+    /// the block's name, so every block list showed a raw token where an editor expected a name.
+    /// </summary>
+    private static string BlockLabel(string alias) => "{=" + alias + "}";
+
+    /// <summary>
+    /// The data type behind a gradient's direction: Umbraco.Integer drawn by the package's angle dial. Shared,
+    /// because the upgrade that moves an existing site's angle fields onto the dial needs the same data type
+    /// the fresh install provisions.
+    /// </summary>
+    private Task<IDataType> EnsureGradientAngleDataTypeAsync(
+        List<string> created, List<string> skipped, CancellationToken cancellationToken) =>
+        _siteDataTypes.EnsureConfiguredEditorAsync(
+            SiteBuilderAliases.GradientAngleDataTypeKey,
+            "UMBFY - Gradient Angle",
+            Constants.PropertyEditors.Aliases.Integer,
+            PropertyEditorCatalog.AngleDial,
+            SchemaFolderCatalog.DtThemeAppearanceKey,
+            ValueStorageType.Integer,
+            new Dictionary<string, object> { ["min"] = 0, ["max"] = 360, ["step"] = 5, ["default"] = 135 },
+            created,
+            skipped,
+            cancellationToken);
+
 }

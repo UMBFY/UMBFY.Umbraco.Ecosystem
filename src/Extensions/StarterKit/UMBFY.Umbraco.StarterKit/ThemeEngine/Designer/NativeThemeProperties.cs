@@ -52,6 +52,9 @@ public enum NativeThemeValueKind
     /// not emit it: a stored file URL cannot name the Media item it came from.
     /// </summary>
     MediaFiles,
+
+    /// <summary>A whole number of degrees, drawn as a dial.</summary>
+    Angle,
 }
 
 /// <summary>A tab of the Theme document type. Aliases and sort orders are a public contract (ADR-0020).</summary>
@@ -107,6 +110,11 @@ public sealed record NativeThemeProperty(
     public static NativeThemeProperty Integer(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.Integer, recipePath, null);
+
+    /// <summary>A whole number of degrees, turned on the dial that draws the gradient it is setting.</summary>
+    public static NativeThemeProperty Angle(
+        string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Angle, recipePath, null);
 
     public static NativeThemeProperty Collection(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
@@ -485,10 +493,10 @@ public static class NativeThemeProperties
             "Base gradient to",
             "End of the base gradient.",
             SectionsTab, "base", 2, "Sections.Base.GradientTo", "section-style-scheme"),
-        NativeThemeProperty.Integer(
+        NativeThemeProperty.Angle(
             SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle,
             "Base gradient angle",
-            "Direction in degrees, 0 to 360. Empty uses 135, a diagonal.",
+            "Turn the dial, which draws the direction it is setting. Empty follows 135, a diagonal.",
             SectionsTab, "base", 3, "Sections.Base.GradientAngle"),
         NativeThemeProperty.Choice(
             SiteBuilder.SiteBuilderAliases.SectionBasePadding,

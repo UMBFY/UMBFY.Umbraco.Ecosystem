@@ -74,6 +74,7 @@ public static class PropertyEditorCatalog
 
     /// <summary>0.76: grid columns (Umbraco.Integer) drawn as pictures.</summary>
     public const string ColumnsPicker = "Umbfy.StarterKit.PropertyEditorUi.ColumnsPicker";
+    public const string AngleDial = "Umbfy.StarterKit.PropertyEditorUi.AngleDial";
 
     /// <summary>
     /// V1 issue #435: a True/False switch whose empty (never saved) value counts as on. `showIntro` was added
@@ -140,6 +141,7 @@ public static class PropertyEditorCatalog
         new(NewsletterTarget, "Newsletter Target", GroupAdvanced, "icon-message", "newsletterTarget", "Choose the newsletter connection and list."),
         new(VisualChoice, "Visual Choice", GroupLayout, "icon-thumbnails-small", "dropdown", "A short list of choices drawn as pictures."),
         new(ColumnsPicker, "Columns Picker", GroupLayout, "icon-columns", "integer", "Items per row drawn as pictures."),
+        new(AngleDial, "Angle Dial", GroupTheme, "icon-navigation", "integer", "A gradient's direction, turned on a dial that draws it."),
         new(StyleIdPicker, "Design Picker", GroupTheme, "icon-palette", "styleId", "One of this theme's own styles — a button, a band or a font — with a preview of each."),
         new(FontPicker, "Font Picker", GroupTheme, "icon-font", "fontId", "Choose a font: system, Google Fonts or a font of your own, each drawn in itself."),
         new(ThemeColor, "Theme Colour", GroupTheme, "icon-colorpicker", "color", "A theme colour: a swatch, its hex value and the palette's own colours to pick from."),
