@@ -16,6 +16,9 @@ product, not a mock-up. Re-take them after a change to what they show.
 
 | `2026-12-22-card-grid-bento.png` | Card Grid › Bento with seven cards at 1280px, from the renderer's own markup and the site CSS: lead 2×2, wide, two tiles, two wide, and the seventh card closing its row. Measured as well with 2, 3, 4, 5, 6 and 12 cards (no empty cells) and at 390px (one even column). |
 
+| `2026-12-22-live-theme-swatches.png` | Theme › Colours › Primary after picking **Rose**, not saved: the swatches are Rose's colours and their lighter and darker variations. The same live colours appeared in the colour fields inside a Button style. |
+| `2026-12-22-live-scheme-cards.png` | The Button style's colour scheme cards after picking **Rose**, not saved: Brand, Brand secondary, Accent and the surfaces are Rose's, with contrast recalculated. The saved theme stayed Forest (`colorPrimary #2F6B3A`). |
+
 ## What these runs found
 
 - The breadcrumb picker's help line still listed only the three original looks; corrected.

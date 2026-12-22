@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Every colour picker follows the theme as you edit it.** A colour field's swatches now show the theme's
+  own colours and lighter and darker variations of its brand colours. The swatches and every colour scheme card
+  follow the open draft, inside Button and Section styles too. Picking a ready palette or changing a colour shows
+  everywhere at once, before saving. New read-only endpoint `POST design/palette/draft`.
+
 - **Starter sites read as designed pages** (new sites only). Every themed kit keeps four composition rules,
   now tested: at most three plain sections in a row, no two neighbouring sections on the same band, every page
   ends with a next step, and no page asks for the same thing twice. SaaS Home's launch agenda now follows its

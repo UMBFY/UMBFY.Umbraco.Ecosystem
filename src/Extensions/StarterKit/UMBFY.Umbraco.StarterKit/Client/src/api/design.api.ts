@@ -157,9 +157,38 @@ export function loadDesignPalette(
   return pending;
 }
 
+const draftCache = new Map<string, Promise<DesignPalette>>();
+
+/**
+ * 0.105: the palette as it would be with the theme's colour fields as they stand on the open draft. One request
+ * per distinct set of colours, shared by every picker on the page; nothing is stored on the server.
+ */
+export function loadDraftDesignPalette(
+  getConfig: StarterKitAuthConfigProvider,
+  documentKey: string,
+  colors: Record<string, string>,
+): Promise<DesignPalette> {
+  const body = JSON.stringify({ documentKey, colors });
+  let pending = draftCache.get(body);
+  if (!pending) {
+    pending = starterKitFetch<DesignPalette>(getConfig, "design/palette/draft", {
+      method: "POST",
+      body,
+      headers: { "Content-Type": "application/json" },
+    }).catch((error: unknown) => {
+      draftCache.delete(body);
+      throw error;
+    });
+    draftCache.set(body, pending);
+  }
+
+  return pending;
+}
+
 /** Forget cached palettes (after a theme change, so the next editor sees it). */
 export function clearDesignPalettes(): void {
   cache.clear();
+  draftCache.clear();
 }
 
 /** WCAG 2.x relative luminance contrast of two hex colours (for previews of explicit text colours). */

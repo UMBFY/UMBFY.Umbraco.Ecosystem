@@ -275,6 +275,14 @@ where it suits.
   them. Fonts, shapes, spacing and the button and section styles are not touched.
 - **After a pick.** Any colour can be changed by hand. The picker then says the colours were started from that
   palette and have changed since; picking it again goes back to it.
+- **Every colour picker follows the draft.** The swatches under each colour field ("This theme's colours", then
+  lighter and darker variations of primary, secondary and accent) and every colour scheme card (Page, Brand,
+  Accent, Dark…) follow the colour fields as they stand on the open draft. That includes the fields inside a
+  Button or Section style. A palette pick, or any colour change, shows everywhere at once, before the theme is
+  saved. The scheme cards come from `POST design/palette/draft`, which builds the palette from the saved recipe
+  with only its colours replaced. It is read only, and a value that is not a colour keeps the saved one
+  (`DraftColors`). Evidence: [swatches](evidence/2026-12-22-live-theme-swatches.png),
+  [scheme cards](evidence/2026-12-22-live-scheme-cards.png).
 - **Readability.** Every palette passes every check in section 4, the warnings as well as the blocking ones,
   so a fresh pick never opens with a readability warning. `ThemePaletteTests` holds them to that.
 - **Where they come from.** `ThemePaletteCatalog` on the server, sent with the theme designer's options, so a
