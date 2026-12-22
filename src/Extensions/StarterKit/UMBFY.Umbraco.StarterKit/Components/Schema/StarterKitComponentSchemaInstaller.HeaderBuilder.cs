@@ -53,7 +53,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(HeaderBuilderAliases.Height, "Height", height, "layout", "Layout", 1, "Compact suits top bars; tall gives the logo room."),
                     Prop(HeaderBuilderAliases.Edge, "Bottom Edge", edge, "layout", "Layout", 2, "A line or a soft shadow under the row."),
                     .. LayoutAppearance(dts),
-                    Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10),
+                    Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10,
+                        "Lets you link straight to this row, e.g. \"top\" \u2192 yoursite.com/page#top."),
                     Prop(SiteBuilderAliases.HideBlock, "Hide This Row", dts.TrueFalse, "responsive", "Responsive", 2, "Temporarily hide the row without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
@@ -67,7 +68,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
             [Prop("menu", "Menu", nav.MenuPicker, "content", "Content", 0, "Leave empty for the website's menu (Settings › Header & Menu), including automatic menus.")]).ConfigureAwait(false);
         await HeaderItemAsync(HeaderBuilderAliases.ButtonsKey, HeaderBuilderAliases.Buttons, "Header Buttons",
             "Call-to-action buttons, e.g. \"Book a demo\".", "icon-link",
-            [Prop("buttons", "Buttons", buttonGroup, "content", "Content", 0)]).ConfigureAwait(false);
+            [Prop("buttons", "Buttons", buttonGroup, "content", "Content", 0,
+                "Each button carries its own style, size and shape. Two is usually enough in a header bar.")])
+            .ConfigureAwait(false);
         await HeaderItemAsync(HeaderBuilderAliases.LinksKey, HeaderBuilderAliases.Links, "Header Links",
             "Small links side by side, e.g. Support, Careers, Log in.", "icon-navigation-horizontal",
             [
@@ -77,8 +80,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await HeaderItemAsync(HeaderBuilderAliases.ContactKey, HeaderBuilderAliases.Contact, "Header Contact Details",
             "Phone and email from Settings › Company.", "icon-phone",
             [
-                Prop("showPhone", "Show Phone", nav.ToggleOn, "content", "Content", 0),
-                Prop("showEmail", "Show Email", nav.ToggleOn, "content", "Content", 1),
+                Prop("showPhone", "Show Phone", nav.ToggleOn, "content", "Content", 0,
+                    "The phone number from Settings \u203a Company. Off hides it here; the number itself stays."),
+                Prop("showEmail", "Show Email", nav.ToggleOn, "content", "Content", 1,
+                    "The email address from Settings \u203a Company. Off hides it here; the address itself stays."),
             ]).ConfigureAwait(false);
         await HeaderItemAsync(HeaderBuilderAliases.SocialKey, HeaderBuilderAliases.Social, "Header Social Links",
             "The social profiles from Settings › Company.", "icon-share-alt",

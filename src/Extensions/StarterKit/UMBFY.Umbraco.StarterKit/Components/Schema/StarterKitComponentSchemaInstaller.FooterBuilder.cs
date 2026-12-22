@@ -55,7 +55,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(FooterBuilderAliases.ColumnWidths, "Column Widths", columnWidths, "layout", "Layout", 0,
                         "How filled columns share the width. Equal, or one wider column (first, middle or last). Empty columns are left out."),
                     Prop(FooterBuilderAliases.VerticalAlign, "Vertical Alignment", verticalAlign, "layout", "Layout", 1, "How columns of different heights line up."),
-                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", 2, "Space between the columns."),
+                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", SettingsOrder["gap"], "Space between the columns."),
                     Prop(FooterBuilderAliases.PhoneLayout, "On Phones", phoneLayout, "layout", "Layout", 3,
                         "Stack: one column per row. Two: two per row. Centre: stacked and centred."),
                     Prop(FooterBuilderAliases.Divider, "Line Above This Row", dts.TrueFalse, "layout", "Layout", 4, "A thin line separating this row from the one above."),
@@ -85,10 +85,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
             [
                 Prop("title", "Title", dts.TextBox, "content", "Content", 0, "Optional heading, e.g. \"Visit us\"."),
                 Prop("style", "Style", contactStyle, "content", "Content", 1, "List: compact. Large: big email and phone links (agency style)."),
-                Prop("showEmail", "Show Email", nav.ToggleOn, "content", "Content", 2),
-                Prop("showPhone", "Show Phone", nav.ToggleOn, "content", "Content", 3),
-                Prop("showAddress", "Show Address", nav.ToggleOn, "content", "Content", 4),
-                Prop("showHours", "Show Opening Hours", nav.ToggleOn, "content", "Content", 5),
+                Prop("showEmail", "Show Email", nav.ToggleOn, "content", "Content", 2, ShowsCompanyDetail("email address")),
+                Prop("showPhone", "Show Phone", nav.ToggleOn, "content", "Content", 3, ShowsCompanyDetail("phone number")),
+                Prop("showAddress", "Show Address", nav.ToggleOn, "content", "Content", 4, ShowsCompanyDetail("address")),
+                Prop("showHours", "Show Opening Hours", nav.ToggleOn, "content", "Content", 5, ShowsCompanyDetail("opening hours")),
             ]).ConfigureAwait(false);
         await FooterItemAsync(FooterBuilderAliases.SocialKey, FooterBuilderAliases.Social, "Footer Social Links",
             "The social profiles from Settings › Company.", "icon-share-alt",
@@ -99,17 +99,18 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await FooterItemAsync(FooterBuilderAliases.TextKey, FooterBuilderAliases.Text, "Footer Text",
             "A heading and formatted text, e.g. about the company or a short notice.", "icon-text",
             [
-                Prop("title", "Title", dts.TextBox, "content", "Content", 0),
-                Prop("text", "Text", dts.RichText, "content", "Content", 1),
+                Prop("title", "Title", dts.TextBox, "content", "Content", 0, "Optional heading above the text."),
+                Prop("text", "Text", dts.RichText, "content", "Content", 1, "Links and basic formatting are allowed."),
                 Prop("style", "Style", textStyle, "content", "Content", 2, "Standard: a small heading. Statement: a large heading, e.g. \"Have a project in mind?\"."),
             ]).ConfigureAwait(false);
         await FooterItemAsync(FooterBuilderAliases.ButtonsKey, FooterBuilderAliases.Buttons, "Footer Buttons",
             "One or more buttons, e.g. \"Start a project\".", "icon-link",
-            [Prop("buttons", "Buttons", buttonGroup, "content", "Content", 0)]).ConfigureAwait(false);
+            [Prop("buttons", "Buttons", buttonGroup, "content", "Content", 0,
+                "Each button carries its own style, size and shape.")]).ConfigureAwait(false);
         await FooterItemAsync(FooterBuilderAliases.ImageKey, FooterBuilderAliases.Image, "Footer Image",
             "A badge, certification or partner logo.", "icon-picture",
             [
-                Prop("image", "Image", dts.SingleImage, "content", "Content", 0),
+                Prop("image", "Image", dts.SingleImage, "content", "Content", 0, "Choose the badge or logo from the media library."),
                 Prop("altText", "Alternative Text", dts.TextBox, "content", "Content", 1, "Describe the image, e.g. \"ISO 27001 certified\"."),
                 Prop("link", "Link", dts.SingleLink, "content", "Content", 2, "Optional."),
                 Prop("size", "Size", imageSize, "content", "Content", 3, "Maximum width: small (80 px), medium (140 px) or large (220 px)."),
@@ -117,7 +118,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         await FooterItemAsync(FooterBuilderAliases.LegalKey, FooterBuilderAliases.Legal, "Footer Copyright & Legal Links",
             "The copyright line and legal links, usually in a bottom row.", "icon-document",
             [
-                Prop("showCopyright", "Show Copyright", nav.ToggleOn, "content", "Content", 0),
+                Prop("showCopyright", "Show Copyright", nav.ToggleOn, "content", "Content", 0,
+                    "Off keeps only the legal links, e.g. where another row already carries the copyright line."),
                 Prop("copyright", "Copyright Text", dts.TextBox, "content", "Content", 1, "Leave empty to use the footer's Copyright Text. {year} becomes the current year."),
                 Prop("links", "Legal Links", dts.NavigationLinks, "content", "Content", 2, "Leave empty to use the footer's Legal Links."),
             ]).ConfigureAwait(false);
@@ -153,4 +155,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             await EnsureElementAsync(key, alias, name, description, icon, SchemaFolderCatalog.DocHeaderFooterBuilderKey, properties, created, skipped, cancellationToken)
                 .ConfigureAwait(false);
     }
+    /// <summary>Help of a footer Contact toggle: the detail it shows, and where that detail is edited.</summary>
+    private static string ShowsCompanyDetail(string detail) =>
+        $"The {detail} from Settings \u203a Company. Off hides it here; the {detail} itself stays.";
 }

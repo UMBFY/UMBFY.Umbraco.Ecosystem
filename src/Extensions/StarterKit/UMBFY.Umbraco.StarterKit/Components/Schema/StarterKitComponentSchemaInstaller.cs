@@ -1693,27 +1693,39 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
         bool dirty = false;
         foreach (SchemaPropertyDefinition definition in properties)
         {
-            if (definition.ReconcileSortOrder &&
-                existing.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, definition.Alias, StringComparison.OrdinalIgnoreCase)) is { } present &&
-                present.SortOrder != definition.SortOrder)
+            if (existing.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, definition.Alias, StringComparison.OrdinalIgnoreCase)) is { } present)
             {
-                present.SortOrder = definition.SortOrder;
-                dirty = true;
-                continue;
-            }
+                if (definition.ReconcileSortOrder && present.SortOrder != definition.SortOrder)
+                {
+                    present.SortOrder = definition.SortOrder;
+                    dirty = true;
+                }
 
-            // Upgrade path: flip label-on-top for visual editors without re-adding the property.
-            if (!definition.IsLegacy &&
-                definition.LabelOnTop &&
-                existing.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, definition.Alias, StringComparison.OrdinalIgnoreCase)) is { LabelOnTop: false } narrow)
-            {
-                narrow.LabelOnTop = true;
-                dirty = true;
+                // Upgrade path: flip label-on-top for visual editors without re-adding the property.
+                if (!definition.IsLegacy && definition.LabelOnTop && !present.LabelOnTop)
+                {
+                    present.LabelOnTop = true;
+                    dirty = true;
+                }
+
+                // 0.105: an existing property kept whatever help it was created with, so every sentence of help
+                // written after a release reached new installs only, and an upgraded site met the same fields with
+                // nothing under them. The package owns these element types, so the help it ships is the help they
+                // carry. Only added or reworded help is applied: a definition without help leaves the field alone,
+                // and a site's own wording on a field the package does not describe is untouched.
+                if (!definition.IsLegacy &&
+                    definition.Description is { Length: > 0 } help &&
+                    !string.Equals(present.Description, help, StringComparison.Ordinal))
+                {
+                    present.Description = help;
+                    dirty = true;
+                }
+
                 continue;
             }
 
             // Legacy (schema v1–v3) fields are only kept where they already exist, never added.
-            if (definition.IsLegacy || existing.PropertyTypeExists(definition.Alias))
+            if (definition.IsLegacy)
             {
                 continue;
             }

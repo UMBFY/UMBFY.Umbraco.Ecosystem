@@ -190,7 +190,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 [
                     Prop("ratio", "Column Widths", ratio, "layout", "Layout", 0, "Width of the left and right column, e.g. 33-67 = one third / two thirds."),
                     Prop("verticalAlign", "Vertical Alignment", verticalAlign, "layout", "Layout", 1, "How columns of different heights line up."),
-                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", 2, "Space between the columns."),
+                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", SettingsOrder["gap"], "Space between the columns."),
                     Prop("reverseOnMobile", "Right column first on mobile", dts.TrueFalse, "layout", "Layout", 3, "Useful when the right column holds an image that should appear first on phones."),
                     .. layoutAppearance,
                 ],
@@ -207,7 +207,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "Column layout.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
                 [
                     Prop("verticalAlign", "Vertical Alignment", verticalAlign, "layout", "Layout", 0, "How columns of different heights line up."),
-                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", 1, "Space between the columns."),
+                    Prop("gap", "Gap", dts.Spacing, "layout", "Layout", SettingsOrder["gap"], "Space between the columns."),
                     .. layoutAppearance,
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
@@ -229,7 +229,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SiteBuilderAliases.ImageBlockSettingsKey, SiteBuilderAliases.ImageBlockSettings, "Image Settings",
                 "Image appearance.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
                 [
-                    Prop("spacing", "Spacing", dts.Spacing, "layout", "Layout", 0),
+                    Prop("spacing", "Spacing", dts.Spacing, "layout", "Layout", SettingsOrder["spacing"], "Space above and below the image."),
                     Prop("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0, "Hide this image on specific devices."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
@@ -964,9 +964,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// <summary>Background, spacing, width and visibility: the look of a section, header or footer row.</summary>
     private static SchemaPropertyDefinition[] LayoutAppearance(StarterKitDataTypeSet dts) =>
     [
-        Prop("background", "Background", dts.Background, "appearance", "Design", 0, "Colour or image behind the whole section. Dark colours and images switch text to a readable colour automatically."),
-        Prop("spacing", "Spacing", dts.Spacing, "layout", "Layout", 6, "Space above and below the section."),
-        Prop("alignment", "Width & Alignment", dts.Layout, "layout", "Layout", 7, "Content width and text alignment."),
+        Prop("background", "Background", dts.Background, "appearance", "Design", SettingsOrder["background"], "Colour or image behind the whole section. Dark colours and images switch text to a readable colour automatically."),
+        Prop("spacing", "Spacing", dts.Spacing, "layout", "Layout", SettingsOrder["spacing"], "Space above and below the section."),
+        Prop("alignment", "Width & Alignment", dts.Layout, "layout", "Layout", SettingsOrder["alignment"], "Content width and text alignment."),
         Prop("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0, "Hide this section on specific devices."),
     ];
 

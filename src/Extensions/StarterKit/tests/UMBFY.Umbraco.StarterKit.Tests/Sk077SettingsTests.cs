@@ -271,4 +271,37 @@ public sealed partial class Sk077SettingsTests
         Assert.Equal("layout", StarterKitComponentSchemaInstaller.SettingsTabOf["gap"]);
         Assert.Equal("appearance", StarterKitComponentSchemaInstaller.SettingsTabOf["variant"]);
     }
+    /// <summary>
+    /// Help written after a release has to reach sites that already have the field. Before 0.105 the installer
+    /// only set Description when it created a property, so every sentence added later appeared on new installs
+    /// alone. The branch that brings an existing property's help up to the package's belongs to the upgrade
+    /// path, so it is pinned here: a definition with help wins, a definition without help changes nothing.
+    /// </summary>
+    [Fact]
+    public void TheInstaller_BringsHelpTextToSitesThatAlreadyHaveTheField()
+    {
+        string installer = File.ReadAllText(Path.Combine(
+            PackageDirectory(), "Components/Schema/StarterKitComponentSchemaInstaller.cs"));
+        int body = installer.IndexOf("private async Task<bool> EnsureMissingPropertiesAsync", StringComparison.Ordinal);
+        Assert.True(body > 0, "EnsureMissingPropertiesAsync is where the upgrade path lives");
+        string method = installer[body..(body + 3000)];
+
+        Assert.Contains("definition.Description is { Length: > 0 } help", method, StringComparison.Ordinal);
+        Assert.Contains("present.Description = help;", method, StringComparison.Ordinal);
+        // Legacy fields are never touched, and neither is a field the package ships no help for.
+        Assert.Contains("!definition.IsLegacy &&", method, StringComparison.Ordinal);
+    }
+
+    private static string PackageDirectory()
+    {
+        string? dir = AppContext.BaseDirectory;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = Path.GetDirectoryName(dir);
+        }
+
+        return Path.Combine(
+            dir ?? throw new InvalidOperationException("Repository root not found."),
+            "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit");
+    }
 }
