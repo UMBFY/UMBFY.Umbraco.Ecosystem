@@ -122,7 +122,9 @@ Global Configuration
 | Privacy & Analytics | Analytics tool, cookie banner (§ 9) |
 
 **On a page**, the **Layout** tab sets **Page Layout** (Default, Narrow, Wide, Full width or Landing page)
-for that page, and can switch **Header**, **Footer** and **Theme** for the page and the pages below it.
+for that page, turns **Show Page Title Banner** and **Show Breadcrumbs** off for that page, and can switch
+**Header**, **Footer** and **Theme** for the page and the pages below it. Both switches are on unless you turn
+them off; the title banner only ever appears on a page that does not open with a Hero.
 
 ### How a website's look is decided
 

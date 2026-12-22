@@ -265,12 +265,31 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 FooterDefinitions(dts, footerVariant, footerColumns, nav, "footer", "Footer", 0),
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
+        // The two page switches are drawn by the Default-On Toggle: a page saved before they existed stores
+        // nothing, and nothing has to mean "as before" — banner and breadcrumbs shown. Umbraco's own True/False
+        // draws an empty value off, which would hide both on every existing page. Ensuring it here is idempotent:
+        // same key, same configuration as the one the block compositions use.
+        IDataType pageShow = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.ShowIntroToggleDataTypeKey,
+                "UMBFY - Show (on unless turned off)",
+                Constants.PropertyEditors.Aliases.Boolean,
+                PropertyEditorCatalog.DefaultOnToggle,
+                SchemaFolderCatalog.DtContentKey,
+                ValueStorageType.Integer,
+                new Dictionary<string, object> { ["default"] = true },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         IContentType layout = await EnsureElementAsync(
                 SiteBuilderAliases.LayoutCompositionKey, SiteBuilderAliases.LayoutComposition, "Layout",
                 "Page layout, plus header, footer and theme overrides for a page and the pages below it (composition).", "icon-layout",
                 SchemaFolderCatalog.DocCompositionsKey,
                 [
                     PageLayoutDefinition(pageLayout),
+                    Prop(SiteBuilderAliases.PageBanner, "Show Page Title Banner", pageShow, "layout", "Layout", 4, PageBannerDescription),
+                    Prop(SiteBuilderAliases.PageBreadcrumbs, "Show Breadcrumbs", pageShow, "layout", "Layout", 5, PageBreadcrumbsDescription),
                     Prop(SiteBuilderAliases.PageHeader, "Header", nav.HeaderPicker, "layout", "Layout", 1, PageHeaderDescription),
                     Prop(SiteBuilderAliases.PageFooter, "Footer", nav.FooterPicker, "layout", "Layout", 2, PageFooterDescription),
                     PageThemeDefinition(themePicker),

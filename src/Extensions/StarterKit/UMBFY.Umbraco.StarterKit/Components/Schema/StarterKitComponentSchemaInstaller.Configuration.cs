@@ -69,9 +69,28 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "Width of this page's sections. Narrow suits reading; Full width runs sections edge to edge; Landing page is " +
         "full width without breadcrumbs. Sections that choose their own width keep it. Applies to this page only.";
 
+    private const string PageBannerDescription =
+        "Shows the band with this page's title, under the breadcrumbs. It only appears when the page does not " +
+        "open with a Hero, which carries its own title. Off hides it; the page still has its heading for search " +
+        "engines and screen readers. Applies to this page only.";
+
+    private const string PageBreadcrumbsDescription =
+        "Shows the trail back to the home page above the content. Off hides it on this page only. " +
+        "Breadcrumbs turned off for the whole website, under Site Settings \u203a Website, stay off either way.";
+
     private const string PageCommonElementsDescription =
         "Common chrome for this page and pages below it: which header and footer to use, and which theme. " +
         "Leave empty to inherit the website defaults. Site-wide breadcrumb placement and the common page notice are set under Site Settings › Website.";
+
+    /// <summary>
+    /// The Layout tab of a page, in order: how wide the page is, then what chrome it shows, then which header,
+    /// footer and theme it inherits. One list, used by the Layout composition and by Home.
+    /// </summary>
+    internal static readonly string[] PageLayoutTabProperties =
+    [
+        SiteBuilderAliases.PageLayout, SiteBuilderAliases.PageBanner, SiteBuilderAliases.PageBreadcrumbs,
+        SiteBuilderAliases.PageHeader, SiteBuilderAliases.PageFooter, SiteBuilderAliases.PageTheme,
+    ];
 
     private static SchemaPropertyDefinition PageLayoutDefinition(IDataType pageLayout) =>
         Prop(SiteBuilderAliases.PageLayout, "Page Layout", pageLayout, "layout", "Layout", 0, PageLayoutDescription);
@@ -161,7 +180,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         await ReconcileTabsAsync(
                 SiteBuilderAliases.LayoutCompositionKey,
-                [("layout", "Layout", [SiteBuilderAliases.PageLayout, SiteBuilderAliases.PageHeader, SiteBuilderAliases.PageFooter, SiteBuilderAliases.PageTheme])],
+                [("layout", "Layout", PageLayoutTabProperties)],
                 [],
                 created,
                 cancellationToken,
@@ -173,7 +192,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
         await ReconcileTabsAsync(
                 SiteBuilderAliases.HomeDocumentTypeKey,
-                [("content", "Content", []), ("site", "Configuration", [SiteBuilderAliases.SiteSettings]), ("layout", "Layout", [SiteBuilderAliases.PageLayout])],
+                [
+                    ("content", "Content", []), ("site", "Configuration", [SiteBuilderAliases.SiteSettings]),
+                    ("layout", "Layout", [SiteBuilderAliases.PageLayout, SiteBuilderAliases.PageBanner, SiteBuilderAliases.PageBreadcrumbs]),
+                ],
                 [],
                 created,
                 cancellationToken)
@@ -217,6 +239,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 new Dictionary<string, (string, string)>
                 {
                     [SiteBuilderAliases.PageLayout] = ("Page Layout", PageLayoutDescription),
+                    [SiteBuilderAliases.PageBanner] = ("Show Page Title Banner", PageBannerDescription),
+                    [SiteBuilderAliases.PageBreadcrumbs] = ("Show Breadcrumbs", PageBreadcrumbsDescription),
                     [SiteBuilderAliases.PageHeader] = ("Header (common)", PageHeaderDescription),
                     [SiteBuilderAliases.PageFooter] = ("Footer (common)", PageFooterDescription),
                     [SiteBuilderAliases.PageTheme] = ("Theme (common)", PageCommonElementsDescription),

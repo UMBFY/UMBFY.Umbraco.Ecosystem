@@ -8,14 +8,21 @@
     var blocks = await Html.UmbfyBlocksAsync(Model);
     var hasBlocks = !string.IsNullOrWhiteSpace(blocks.ToString());
 }
-@if (!Model.UmbfyStartsWithHero())
+@if (Model.UmbfyShowsPageBanner())
 {
-    @* Pages that do not open with a Hero get a simple, visible page title (and the page's h1). *@
+    @* Pages that do not open with a Hero get a simple, visible page title (and the page's h1), unless the
+       page's Layout tab turns the banner off. *@
     <header class="umbfy-page-header">
         <div class="umbfy-container">
             <h1 class="umbfy-page-header__title">@PublishedContentCompat.DisplayName(Model)</h1>
         </div>
     </header>
+}
+else if (!Model.UmbfyStartsWithHero())
+{
+    @* The banner is switched off and no Hero supplies a heading: keep the page's h1 for search engines and
+       screen readers, out of sight. A page without one is a real defect, not a layout choice. *@
+    <h1 class="umbfy-visually-hidden">@PublishedContentCompat.DisplayName(Model)</h1>
 }
 @blocks
 @if (!hasBlocks && site.Render.IsPreview)

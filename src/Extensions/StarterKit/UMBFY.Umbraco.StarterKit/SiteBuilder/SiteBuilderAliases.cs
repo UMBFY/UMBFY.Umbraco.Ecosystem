@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v59";
+    public const string SchemaVersion = "starter-kit-site-builder-v60";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -187,6 +187,12 @@ public static class SiteBuilderAliases
 
     /// <summary>Width and chrome of one page (Layout tab; Home has it too). Not inherited.</summary>
     public const string PageLayout = "pageLayout";
+
+    /// <summary>Per-page switch for the title banner shown when the page does not open with a Hero.</summary>
+    public const string PageBanner = "showPageBanner";
+
+    /// <summary>Per-page switch for the breadcrumb trail. Independent of the site-wide one, which still wins when off.</summary>
+    public const string PageBreadcrumbs = "showPageBreadcrumbs";
 
     // Themes (SK-08.3): Theme nodes, the site's theme and per-page overrides
     public const string ThemeDesign = "design";

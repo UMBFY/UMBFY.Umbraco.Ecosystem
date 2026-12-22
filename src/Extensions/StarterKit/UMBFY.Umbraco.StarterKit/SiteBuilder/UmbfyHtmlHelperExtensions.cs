@@ -442,6 +442,15 @@ public static class UmbfyHtmlHelperExtensions
         };
 
     /// <summary>
+    /// True when the layout should write the band carrying this page's title: the page does not open with a
+    /// Hero (which brings its own), and its "Show Page Title Banner" switch has not been turned off. The switch
+    /// is on unless stored off, so a page saved before it existed renders exactly as before.
+    /// </summary>
+    public static bool UmbfyShowsPageBanner(this IPublishedContent page, string propertyAlias = SiteBuilderAliases.BlocksProperty) =>
+        !page.UmbfyStartsWithHero(propertyAlias) &&
+        PublishedValues.Bool(page, SiteBuilderAliases.PageBanner, defaultValue: true);
+
+    /// <summary>
     /// Default favicon: the site's initials on the theme's primary colour (an inline SVG, so there is
     /// nothing to upload). Sites can override it by adding their own &lt;link rel="icon"&gt; after the head.
     /// </summary>

@@ -196,6 +196,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         FooterRenderModel footer = BuildFooter(footerSource, websiteFooter, values, brand, siteName, theme, settings.Contact, render);
         PageLayout layout = PageLayout.For(page);
         BreadcrumbTrail breadcrumbs = values.Bool(SiteBuilderAliases.ShowBreadcrumbs, defaultValue: true) &&
+                                      // The page's own switch, on unless an editor turned it off. The site-wide
+                                      // one still wins: a website with breadcrumbs off shows none anywhere.
+                                      PublishedValues.Bool(page, SiteBuilderAliases.PageBreadcrumbs, defaultValue: true) &&
                                       !layout.HidesBreadcrumbs && !PublishedContentCompat.SameAs(page, root)
             ? BuildBreadcrumbs(page, root)
             : BreadcrumbTrail.Empty;

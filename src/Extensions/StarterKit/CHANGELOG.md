@@ -4,6 +4,15 @@
 
 ### Added
 
+- **Each page can turn off its title banner and its breadcrumbs.** The band carrying the page title (shown when
+  the page does not open with a Hero) and the breadcrumb trail above it were all-or-nothing: the only way to
+  drop the breadcrumbs was the "Landing page" layout, which also forced full width, and the banner could not be
+  dropped at all. The page's **Layout** tab now holds **Show Page Title Banner** and **Show Breadcrumbs**, both
+  on unless turned off, so a page saved before they existed renders exactly as it did. The website's own
+  breadcrumb switch still wins: off for the site is off everywhere. Turning the banner off on a page with no
+  Hero keeps the page's `h1`, out of sight, rather than leaving the page without one.
+  Schema stamp `starter-kit-site-builder-v60`.
+
 - **Every card, feature, statistic, quote and plan can now be hidden per device.** A grid could already be
   hidden on phones or tablets, but not one item inside it: Card, Feature, Statistic, Testimonial and Plan
   Settings had no Visibility field, so an editor had to delete an item to drop it on small screens. All five
