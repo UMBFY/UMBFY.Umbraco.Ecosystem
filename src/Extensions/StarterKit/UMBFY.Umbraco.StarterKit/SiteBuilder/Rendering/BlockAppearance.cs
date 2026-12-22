@@ -259,10 +259,11 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         if (background is not null && kind == BackgroundStyleValue.KindGradient &&
             background.Gradient is { } gradient && SchemeId(gradient.From) is { } from && SchemeId(gradient.To) is { } to)
         {
-            string stops = "var(" + ColorSchemes.Var(from, "bg") + "), var(" + ColorSchemes.Var(to, "bg") + ")";
-            AppendStyle(style, "background-image", gradient.Type == "radial"
-                ? "radial-gradient(circle at center, " + stops + ")"
-                : "linear-gradient(" + Math.Clamp(gradient.Angle ?? 135, 0, 360).ToString(System.Globalization.CultureInfo.InvariantCulture) + "deg, " + stops + ")");
+            AppendStyle(style, "background-image", ThemeEngine.Designer.GradientCss.Build(
+                gradient.Type,
+                gradient.Angle,
+                "var(" + ColorSchemes.Var(from, "bg") + ")",
+                "var(" + ColorSchemes.Var(to, "bg") + ")"));
             string schemeForText = SchemeId(background.SchemeId) ?? from;
             AddScheme(classes, schemeForText);
             classes.Add("umbfy-has-bg");
@@ -297,9 +298,15 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 AppendStyle(style, "background-image", "url('" + safe + "')");
                 classes.Add("umbfy-has-bg");
                 classes.Add("umbfy-has-bg-image");
-                if (background.Fit is "contain" or "cover")
+                if (background.Fit is "contain" or "cover" or "auto")
                 {
                     AppendStyle(style, "background-size", background.Fit);
+                }
+
+                // 0.105: a pattern or a small picture can tile; the stylesheet's default stays no-repeat.
+                if (background.Repeat is { } repeat && BackgroundStyleValue.Repeats.Contains(repeat) && repeat != "no-repeat")
+                {
+                    AppendStyle(style, "background-repeat", repeat);
                 }
 
                 if (BackgroundPosition(background.Position, background.FocalPoint) is { } position)

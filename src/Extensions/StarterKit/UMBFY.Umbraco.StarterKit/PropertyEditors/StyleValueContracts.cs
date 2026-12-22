@@ -140,8 +140,12 @@ public sealed record BackgroundStyleValue(
     string? SchemeId = null,
     BackgroundGradient? Gradient = null,
     string? Position = null,
-    Guid? MobileMediaKey = null)
+    Guid? MobileMediaKey = null,
+    string? Repeat = null)
 {
+    /// <summary>0.105: how an image repeats. Empty is <c>no-repeat</c>, as every image background was before.</summary>
+    public static IReadOnlyList<string> Repeats { get; } = ["no-repeat", "repeat", "repeat-x", "repeat-y"];
+
     public const string KindScheme = "scheme";
     public const string KindGradient = "gradient";
     public const string KindInherit = "inherit";
@@ -155,7 +159,7 @@ public sealed record BackgroundStyleValue(
 }
 
 /// <summary>A two-colour gradient between colour schemes (SK-08.12).</summary>
-/// <param name="Type"><c>linear</c> or <c>radial</c>.</param>
+/// <param name="Type"><c>linear</c>, <c>radial</c> or (0.105) <c>conic</c>, shown as "Angular".</param>
 /// <param name="From">Scheme id of the first colour.</param>
 /// <param name="To">Scheme id of the second colour.</param>
 /// <param name="Angle">Linear direction in degrees (0–360).</param>

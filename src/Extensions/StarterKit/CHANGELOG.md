@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Gradient shapes.** Linear, Radial and Angular (conic) for section styles, the Base Content Section and
+  the block Background setting (component schema v31). Empty stays linear.
+- **Image repeat and natural size.** An image background can keep its natural size and repeat once, tiled,
+  across or down.
+- **Readable text on images.** The Background editor checks the text against the worst-case photo through the
+  overlay (AA 4.5:1). One click raises the overlay to the weakest strength that passes.
+
 - **Fonts tab in groups.** Font families, Body text, Headings, Heading styles and Text details, in that order.
   Upgraded sites have their fields moved into the groups with their values (component schema v30).
 - **Font provider step.** The font picker starts with Google Fonts, System fonts, Font library or Your own font,

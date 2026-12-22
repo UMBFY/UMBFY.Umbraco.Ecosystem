@@ -1058,6 +1058,37 @@ export const THEME_FONT_HOSTING: VisualChoiceSet = {
   ],
 };
 
+/** A gradient's shape, painted in the tile's own colour fading out (0.105). */
+const gradientShape = (type: "linear" | "radial" | "conic") => {
+  if (type === "conic") {
+    // Eight wedges round the centre, each a step fainter: the turn of an angular gradient.
+    const wedges = Array.from({ length: 8 }, (_, i) => {
+      const a = (i * Math.PI) / 4;
+      const b = ((i + 1) * Math.PI) / 4;
+      const p = (t: number, r: number) => `${(30 + Math.cos(t) * r).toFixed(1)},${(22 + Math.sin(t) * r).toFixed(1)}`;
+      return svg`<path d=${`M30,22 L${p(a, 15)} A15,15 0 0 1 ${p(b, 15)} Z`} fill="currentColor" fill-opacity=${(0.9 - i * 0.1).toFixed(2)} />`;
+    });
+    return draw(svg`${frame()}${wedges}`);
+  }
+
+  const id = `umbfy-gradient-${type}`;
+  return draw(svg`${frame()}<defs>${type === "radial"
+    ? svg`<radialGradient id=${id}><stop offset="0" stop-color="currentColor" stop-opacity="0.9" /><stop offset="1" stop-color="currentColor" stop-opacity="0.08" /></radialGradient>`
+    : svg`<linearGradient id=${id} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="currentColor" stop-opacity="0.9" /><stop offset="1" stop-color="currentColor" stop-opacity="0.08" /></linearGradient>`}</defs>
+    <rect x="12" y="8" width="36" height="28" rx="3" fill=${`url(#${id})`} />`);
+};
+
+export const THEME_GRADIENT_TYPES: VisualChoiceSet = {
+  id: "gradient-type",
+  label: "Gradient shape",
+  inherit: { label: "Default", detail: "Linear", visual: gradientShape("linear") },
+  options: [
+    { value: "linear", label: "Linear", help: "A straight blend at the angle", visual: gradientShape("linear") },
+    { value: "radial", label: "Radial", help: "Spreads from the centre", visual: gradientShape("radial") },
+    { value: "conic", label: "Angular", help: "Turns round the centre from the angle", visual: gradientShape("conic") },
+  ],
+};
+
 export const THEME_TYPE_SCALES: VisualChoiceSet = {
   id: "type-scale",
   label: "Type scale",
@@ -1354,7 +1385,7 @@ export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Obj
     THEME_MOBILE_PADDINGS, THEME_CARD_PADDINGS, THEME_RHYTHMS, THEME_PARAGRAPH_SPACINGS,
     THEME_GUTTERS, THEME_GRID_GAPS, THEME_LIST_INDENTS, THEME_LIST_ITEM_SPACES,
     THEME_HEADING_ALIGNMENTS,
-    THEME_FONT_HOSTING, THEME_TYPE_SCALES, THEME_LINE_HEIGHTS, THEME_HEADING_TRACKINGS, THEME_BODY_TRACKINGS,
+    THEME_FONT_HOSTING, THEME_GRADIENT_TYPES, THEME_TYPE_SCALES, THEME_LINE_HEIGHTS, THEME_HEADING_TRACKINGS, THEME_BODY_TRACKINGS,
     THEME_BUTTON_TRACKINGS, THEME_CONTENT_WIDTHS, THEME_SECTION_WIDTHS, THEME_DENSITIES,
     THEME_BREAKPOINTS, THEME_LOGO_SIZES, THEME_MOTION_SPEEDS, THEME_MOTION_EASINGS,
     THEME_HOVER_LIFTS, THEME_DARK_MODES, THEME_BUTTON_ICON_SIZES, THEME_BUTTON_ICON_GAPS,

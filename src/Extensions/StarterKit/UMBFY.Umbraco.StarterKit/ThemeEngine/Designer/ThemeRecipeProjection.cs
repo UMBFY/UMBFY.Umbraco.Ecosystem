@@ -342,6 +342,7 @@ public static class ThemeRecipeProjection
             ["sectionBaseGradientFrom"] = sectionBase.GradientFrom,
             ["sectionBaseGradientTo"] = sectionBase.GradientTo,
             ["sectionBaseGradientAngle"] = sectionBase.GradientAngle?.ToString(CultureInfo.InvariantCulture),
+            ["sectionBaseGradientType"] = sectionBase.GradientType,
             ["sectionBasePadding"] = sectionBase.Padding,
             ["sectionBaseBorder"] = sectionBase.Border,
             ["sectionBaseRadius"] = sectionBase.Radius,
@@ -418,6 +419,7 @@ public static class ThemeRecipeProjection
                 GradientFrom = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientFrom),
                 GradientTo = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientTo),
                 GradientAngle = Degrees(Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientAngle)),
+                GradientType = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientType),
                 Padding = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStylePadding),
                 Border = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleBorder),
                 Radius = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleRadius),
@@ -491,6 +493,7 @@ public static class ThemeRecipeProjection
             GradientTo = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo, prior.GradientTo),
             GradientAngle = native.Integer(
                 SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle, prior.GradientAngle),
+            GradientType = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientType, prior.GradientType),
             Padding = native.Text(SiteBuilder.SiteBuilderAliases.SectionBasePadding, prior.Padding),
             Border = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseBorder, prior.Border),
             Radius = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseRadius, prior.Radius),

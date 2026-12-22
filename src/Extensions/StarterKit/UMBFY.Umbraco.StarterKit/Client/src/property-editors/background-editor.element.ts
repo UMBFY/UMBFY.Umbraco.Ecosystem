@@ -11,7 +11,7 @@ import { consumeDesignPalette, contrastLabel } from "../shared/design-palette.js
 import { contrastRatio, type DesignPalette, type DesignScheme } from "../api/design.api.js";
 import { backgroundSummary, previewBackground, schemeById } from "../shared/background.js";
 import { fitLabel, normalizePlacement, PLACEMENT_ANCHORS } from "../shared/background-placement.js";
-import { BACKGROUND_KINDS, GRADIENT_DIRECTIONS, OVERLAY_STOPS, overlayText, showsContentOverlay } from "../shared/background-choices.js";
+import { BACKGROUND_KINDS, BACKGROUND_REPEATS, GRADIENT_DIRECTIONS, OVERLAY_STOPS, imageReadability, overlayText, showsContentOverlay } from "../shared/background-choices.js";
 import { controlStyles, optionGrid, segmented, stopSlider, swatchPicker } from "../shared/visual-controls.js";
 import { UMB_BLOCK_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/block";
 
@@ -76,7 +76,7 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
       base.overlayOpacity = v.overlayOpacity;
     }
     if (kind === "media") {
-      Object.assign(base, { mediaKey: v.mediaKey, mobileMediaKey: v.mobileMediaKey, fit: v.fit, position: v.position, focalPoint: v.focalPoint });
+      Object.assign(base, { mediaKey: v.mediaKey, mobileMediaKey: v.mobileMediaKey, fit: v.fit, position: v.position, focalPoint: v.focalPoint, repeat: v.repeat });
       base.schemeId = v.schemeId ?? "dark";
       base.overlayOpacity = v.overlayOpacity ?? 0.6;
     }
@@ -115,10 +115,36 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
         onInput: (value) => this.#commit({ ...v, overlayOpacity: value }),
         preview: html`<span class="bg-overlay-preview" style=${`--tint:${tint};--alpha:${opacity}`}><b>Aa</b></span>`,
       })}
-      ${opacity > 0 && opacity < 0.6
-        ? html`<p class="sk-warning" role="status">Below 60% the photo decides how readable the text is. Check the page on a phone and a desktop before publishing.</p>`
-        : nothing}
+      ${this.#readability(v, opacity)}
     `;
+  }
+
+  /**
+   * 0.105: whether the text stays readable on any photo through this overlay, and the one click that makes it so.
+   * The text takes the overlay scheme's colour (light text when no scheme is set), so changing the overlay colour
+   * also changes the text: the check says which.
+   */
+  #readability(v: BackgroundStyleValue, opacity: number) {
+    const scheme = schemeById(this.#schemes(), v.schemeId);
+    const text = scheme?.foreground ?? "#f8fafc";
+    const check = imageReadability(text, scheme?.background ?? "#000000", opacity, contrastRatio);
+    if (check.pass) {
+      return html`<p class="sk-help" role="status">Text reads well on any photo (${check.ratio}:1, ${scheme ? `${scheme.name} text` : "light text"}).</p>`;
+    }
+
+    if (check.needed === undefined) {
+      return html`<p class="sk-warning" role="status">
+        ${scheme ? `${scheme.name}'s` : "The"} text colour is too close to its overlay colour to read on a bright or busy
+        photo. Pick a darker or lighter overlay colour.
+      </p>`;
+    }
+
+    return html`<p class="sk-warning" role="status">
+      On the brightest part of a photo the text drops to ${check.ratio}:1, below the 4.5:1 that reads comfortably.
+      <uui-button look="secondary" compact ?disabled=${this.readonly}
+        label=${`Raise the overlay to ${overlayText(check.needed)}`}
+        @click=${() => this.#commit({ ...v, overlayOpacity: check.needed })}></uui-button>
+    </p>`;
   }
 
   #schemes(): DesignScheme[] {
@@ -211,7 +237,12 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
                 <div class="sk-row">
                   <div class="sk-field">
                     <span class="sk-label">Fit</span>
-                    ${segmented("Fit", v.fit ?? "cover", (["cover", "contain"] as const).map((fit) => ({ value: fit, label: fitLabel(fit) })), (fit) => this.#commit({ ...v, fit: fit as "cover" | "contain" }))}
+                    ${segmented("Fit", v.fit ?? "cover", (["cover", "contain", "auto"] as const).map((fit) => ({ value: fit, label: fitLabel(fit) })), (fit) => this.#commit({ ...v, fit, repeat: fit === "cover" ? undefined : v.repeat }))}
+                    ${(v.fit ?? "cover") === "cover"
+                      ? nothing
+                      : html`<span class="sk-label">Repeat</span>
+                          ${segmented("Repeat", v.repeat ?? "no-repeat", BACKGROUND_REPEATS.map((r) => ({ value: r.value, label: r.label })), (repeat) => this.#commit({ ...v, repeat: repeat === "no-repeat" ? undefined : (repeat as BackgroundStyleValue["repeat"]) }))}
+                          <span class="sk-help">Tile a pattern or a small picture. A photo that fills the area never repeats.</span>`}
                   </div>
                   <div class="sk-field">
                     <span class="sk-label" id="sk-bg-anchor">Image focus</span>
@@ -274,18 +305,19 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
 
   #gradient(v: BackgroundStyleValue) {
     const g = v.gradient ?? {};
-    const radial = g.type === "radial";
+    const shape = g.type ?? "linear";
+    const radial = shape === "radial";
     const angle = g.angle ?? 135;
     const setGradient = (patch: Partial<NonNullable<BackgroundStyleValue["gradient"]>>) => this.#commit({ ...v, gradient: { ...g, ...patch } });
     return html`
       <div class="sk-field">
         <span class="sk-label">Shape</span>
-        ${segmented("Gradient shape", radial ? "radial" : "linear", [{ value: "linear", label: "Straight" }, { value: "radial", label: "From the centre" }], (type) => setGradient({ type: type as "linear" | "radial" }))}
+        ${segmented("Gradient shape", shape, [{ value: "linear", label: "Linear" }, { value: "radial", label: "Radial" }, { value: "conic", label: "Angular" }], (type) => setGradient({ type: type as "linear" | "radial" | "conic" }))}
       </div>
       ${radial
         ? nothing
         : optionGrid({
-            label: "Direction",
+            label: shape === "conic" ? "Starts at" : "Direction",
             value: GRADIENT_DIRECTIONS.some((d) => d.angle === angle) ? String(angle) : null,
             options: GRADIENT_DIRECTIONS.map((d) => ({ value: String(d.angle), label: d.arrow, ariaLabel: d.label })),
             layout: "pills",

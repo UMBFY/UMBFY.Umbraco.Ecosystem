@@ -354,6 +354,23 @@ The Fonts tab reads top to bottom in the order an editor works:
 
 Evidence: [groups](evidence/2026-12-22-fonts-tab-groups.png), [providers](evidence/2026-12-22-font-providers.png).
 
+## Gradient shapes, image repeat and text on images (0.105)
+
+- **Gradient shape:** section styles (and the Base Content Section) have a **Gradient shape** field: Linear (a
+  straight blend at the angle), Radial (spreads from the centre) or Angular (CSS `conic-gradient`, turning round
+  the centre from the angle). The block **Background** setting offers the same three shapes. Empty is linear, so
+  existing gradients look the same. One helper (`GradientCss`) writes the CSS for both.
+- **Image repeat:** an image background can be **Fill area**, **Show whole image** or, new, **Natural size**.
+  When the image does not fill the area, **Repeat** offers Once, Tile, Across and Down. Empty is no-repeat, as
+  before. Only those four values reach the page.
+- **Text on an image:** the text takes the overlay colour scheme's text colour, or light text when no overlay
+  colour is set. Under the overlay the editor shows whether the text reads on any photo. It checks the worst case
+  (white under light text, black under dark) through the overlay at WCAG AA 4.5:1. When the text fails, a button
+  raises the overlay to the weakest strength that passes. If the overlay colour is too close to its own text
+  colour, it says to pick another.
+
+Evidence: [gradient shape tiles](evidence/2026-12-22-gradient-shapes.png).
+
 ## Tag-based typography (SK-R02B, V1 issue #433)
 
 Typography is set once per theme and applies by HTML tag, so a heading, a list, a quote, a caption, a table or a

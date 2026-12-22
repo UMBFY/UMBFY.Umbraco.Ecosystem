@@ -529,6 +529,12 @@ public static class NativeThemeProperties
             "Turn the dial, which draws the direction it is setting. Empty follows 135, a diagonal.",
             SectionsTab, "base", 3, "Sections.Base.GradientAngle"),
         NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientType,
+            "Base gradient shape",
+            "Linear blends in a straight line at the angle; Radial spreads from the centre; Angular turns round the "
+            + "centre, starting at the angle. Empty is linear.",
+            SectionsTab, "base", 3, "Sections.Base.GradientType", "gradient-type"),
+        NativeThemeProperty.Choice(
             SiteBuilder.SiteBuilderAliases.SectionBasePadding,
             "Base padding",
             "Vertical space inside a content section. Choosing None means no padding at all.",

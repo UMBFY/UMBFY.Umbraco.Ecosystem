@@ -48,6 +48,9 @@ public static class ThemeChoiceSets
             "dark-mode"),
         new("font-hosting", "UMBFY - Font Hosting", Key("02"), ["google", "self"],
             "font-hosting"),
+        // 0.105: the shape of a section gradient; empty paints linear, as every gradient did before.
+        new("gradient-type", "UMBFY - Gradient Shape", Key("3c"), ["linear", "radial", "conic"],
+            "gradient-type"),
         new("type-scale", "UMBFY - Heading Scale", Key("03"), ["compact", "balanced", "dramatic"],
             "type-scale"),
         new("line-height", "UMBFY - Line Height", Key("04"), ["tight", "normal", "relaxed"],

@@ -38,6 +38,7 @@ internal static class NativeStyleCollections
                 (SiteBuilderAliases.SectionStyleGradientFrom, s.GradientFrom),
                 (SiteBuilderAliases.SectionStyleGradientTo, s.GradientTo),
                 (SiteBuilderAliases.SectionStyleGradientAngle, Number(s.GradientAngle)),
+                (SiteBuilderAliases.SectionStyleGradientType, s.GradientType),
                 (SiteBuilderAliases.SectionStylePadding, s.Padding),
                 (SiteBuilderAliases.SectionStyleBorder, s.Border),
                 (SiteBuilderAliases.SectionStyleRadius, s.Radius),

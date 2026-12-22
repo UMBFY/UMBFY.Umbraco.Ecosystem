@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
@@ -18,7 +17,8 @@ public sealed record DesignSectionStyle(
     string? GradientFrom = null,
     string? GradientTo = null,
     int? GradientAngle = null,
-    DesignStylePreview? Preview = null);
+    DesignStylePreview? Preview = null,
+    string? GradientType = null);
 
 /// <summary>
 /// V1 issue #434: a style's colours resolved to real CSS values, so a backoffice editor can draw the band as it
@@ -61,6 +61,9 @@ public sealed record RecipeSectionStyle
 
     /// <summary>Linear gradient angle in degrees (default 135).</summary>
     public int? GradientAngle { get; init; }
+
+    /// <summary>Gradient shape (0.105): <c>linear</c> (empty), <c>radial</c> or <c>conic</c> ("Angular").</summary>
+    public string? GradientType { get; init; }
 
     /// <summary>Vertical padding: <c>none</c>, <c>compact</c>, <c>comfortable</c>, <c>spacious</c> or <c>extra</c>.</summary>
     public string? Padding { get; init; }
@@ -171,6 +174,7 @@ public sealed record RecipeSectionStyle
             GradientFrom = from,
             GradientTo = to,
             GradientAngle = GradientAngle is >= 0 and <= 360 ? GradientAngle : from is null ? null : 135,
+            GradientType = GradientCss.Normalize(GradientType),
             Padding = ThemeRecipe.Optional(Padding, "none", "compact", "comfortable", "spacious", "extra"),
             Border = ThemeRecipe.Optional(Border, "none", "thin", "medium", "thick"),
             Radius = ThemeRecipe.Optional(Radius, "square", "small", "rounded", "large"),
@@ -389,8 +393,7 @@ public static class SectionStyleCatalog
         string? background = Paint(style.Scheme, surface: true);
         if (Paint(style.GradientFrom, surface: true) is { } from && Paint(style.GradientTo, surface: true) is { } to)
         {
-            background = FormattableString.Invariant(
-                $"linear-gradient({style.GradientAngle ?? 135}deg,{from},{to})");
+            background = GradientCss.Build(style.GradientType, style.GradientAngle, from, to);
         }
 
         return new DesignStylePreview(
@@ -421,7 +424,8 @@ public static class SectionStyleCatalog
             s.GradientFrom,
             s.GradientTo,
             s.GradientAngle,
-            preview);
+            preview,
+            s.GradientType);
 
     /// <summary>A theme's section style by id, or null when the id is unknown (the section then renders unstyled).</summary>
     internal static RecipeSectionStyle? Find(string? id, RecipeSections? sections)
@@ -516,6 +520,7 @@ public static class SectionStyleCatalog
             || style.GradientFrom is not null
             || style.GradientTo is not null
             || style.GradientAngle is not null
+            || style.GradientType is not null
             || style.Padding is not null
             || style.Border is not null
             || style.Radius is not null
@@ -540,6 +545,7 @@ public static class SectionStyleCatalog
             GradientFrom = ownGradient ? style.GradientFrom : @base.GradientFrom,
             GradientTo = ownGradient ? style.GradientTo : @base.GradientTo,
             GradientAngle = ownGradient ? style.GradientAngle : @base.GradientAngle,
+            GradientType = ownGradient ? style.GradientType : @base.GradientType,
             Padding = style.Padding ?? @base.Padding,
             Border = style.Border ?? @base.Border,
             Radius = style.Radius ?? @base.Radius,
@@ -603,11 +609,13 @@ public static class SectionStyleCatalog
 
         if (s.GradientFrom is { } from && s.GradientTo is { } to)
         {
-            int angle = s.GradientAngle ?? 135;
-            body.Append("background-image:linear-gradient(")
-                .Append(angle.ToString(CultureInfo.InvariantCulture)).Append("deg,")
-                .Append("var(").Append(ColorSchemes.Var(from, "bg")).Append("),")
-                .Append("var(").Append(ColorSchemes.Var(to, "bg")).Append("));");
+            body.Append("background-image:")
+                .Append(GradientCss.Build(
+                    s.GradientType,
+                    s.GradientAngle,
+                    "var(" + ColorSchemes.Var(from, "bg") + ")",
+                    "var(" + ColorSchemes.Var(to, "bg") + ")"))
+                .Append(';');
             if (s.Scheme is null)
             {
                 body.Append("color:var(").Append(ColorSchemes.Var(from, "fg")).Append(");");

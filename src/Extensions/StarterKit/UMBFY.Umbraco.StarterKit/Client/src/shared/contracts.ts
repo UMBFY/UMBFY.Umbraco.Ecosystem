@@ -57,7 +57,8 @@ export interface LayoutStyleValue {
 export type BackgroundKind = "inherit" | "transparent" | "semantic" | "custom" | "media" | "scheme" | "gradient";
 
 export interface BackgroundGradient {
-  type?: "linear" | "radial";
+  /** 0.105: "conic" is shown as "Angular". */
+  type?: "linear" | "radial" | "conic";
   from?: string;
   to?: string;
   angle?: number;
@@ -79,6 +80,8 @@ export interface BackgroundStyleValue {
   gradient?: BackgroundGradient;
   position?: string;
   mobileMediaKey?: string;
+  /** 0.105: how the image repeats; empty is no-repeat. */
+  repeat?: "no-repeat" | "repeat" | "repeat-x" | "repeat-y";
 }
 
 export interface ResponsiveStyleValue {

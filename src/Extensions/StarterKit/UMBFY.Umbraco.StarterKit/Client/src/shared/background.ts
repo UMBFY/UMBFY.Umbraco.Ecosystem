@@ -39,9 +39,12 @@ export function previewBackground(value: BackgroundStyleValue, schemes: DesignSc
     case "gradient": {
       const from = schemeById(schemes, value.gradient?.from)?.background ?? "#2563eb";
       const to = schemeById(schemes, value.gradient?.to)?.background ?? "#0f172a";
+      const angle = value.gradient?.angle ?? 135;
       const css = value.gradient?.type === "radial"
         ? `radial-gradient(circle at center, ${from}, ${to})`
-        : `linear-gradient(${value.gradient?.angle ?? 135}deg, ${from}, ${to})`;
+        : value.gradient?.type === "conic"
+          ? `conic-gradient(from ${angle}deg at 50% 50%, ${from}, ${to}, ${from})`
+          : `linear-gradient(${angle}deg, ${from}, ${to})`;
       return `${base};background:${css}${text}`;
     }
     case "media": {

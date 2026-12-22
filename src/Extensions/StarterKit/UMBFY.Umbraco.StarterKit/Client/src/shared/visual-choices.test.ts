@@ -172,6 +172,7 @@ describe("theme design language (V1 issue #434)", () => {
     "list-item-space",
     "heading-align",
     "font-hosting",
+    "gradient-type",
     "type-scale",
     "line-height",
     "heading-tracking",

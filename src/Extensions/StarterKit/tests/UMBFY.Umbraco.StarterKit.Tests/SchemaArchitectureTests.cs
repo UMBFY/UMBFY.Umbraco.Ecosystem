@@ -98,7 +98,7 @@ public sealed class SchemaArchitectureTests
     [Fact]
     public void SchemaInstallerVersion_IsCurrent()
     {
-        Assert.Equal("starter-kit-component-schema-v30", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v31", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.Equal("umbfy.starterkit.component-schema/4", Core.StarterKitSchemaVersions.ComponentSchemaInstaller);
     }
 

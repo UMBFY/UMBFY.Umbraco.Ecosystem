@@ -225,6 +225,8 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="SectionStyleGradientFrom" />
     public const string SectionStyleGradientAngle = "styleGradientAngle";
+    /// <summary>0.105: the gradient's shape, linear (empty), radial or conic ("Angular").</summary>
+    public const string SectionStyleGradientType = "styleGradientType";
 
     /// <summary>
     /// THEME-R05: the permanent Base Content Section, edited as native fields on the Sections tab rather than as
@@ -241,6 +243,8 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="SectionBaseScheme" />
     public const string SectionBaseGradientAngle = "sectionBaseGradientAngle";
+    /// <inheritdoc cref="SectionStyleGradientType" />
+    public const string SectionBaseGradientType = "sectionBaseGradientType";
 
     /// <inheritdoc cref="SectionBaseScheme" />
     public const string SectionBasePadding = "sectionBasePadding";

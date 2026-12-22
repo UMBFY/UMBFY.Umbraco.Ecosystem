@@ -439,6 +439,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         angle, "style", "Style", 13,
                         "Turn the dial, which draws the direction it is setting. Empty follows 135, a diagonal."),
                     Prop(
+                        SiteBuilderAliases.SectionStyleGradientType, "Gradient shape",
+                        choices["gradient-type"], "style", "Style", 14,
+                        "Linear blends in a straight line at the angle; Radial spreads from the centre; Angular "
+                        + "turns round the centre, starting at the angle. Empty is linear."),
+                    Prop(
                         SiteBuilderAliases.SectionStylePadding, "Padding", choices["section-style-padding"],
                         "style", "Style", 20, "Vertical space inside the band."),
                     Prop(
