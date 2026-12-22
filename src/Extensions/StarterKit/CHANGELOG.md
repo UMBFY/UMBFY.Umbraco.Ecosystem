@@ -24,8 +24,19 @@
   inside `prefers-reduced-motion: no-preference`, so a person whose system asks for less motion keeps the
   colour change alone.
 
+### Fixed
+
+- Help text written after a release never reached a site that already had the field: the installer set a
+  property's description only when it created it, so every sentence of help added in a later version appeared
+  on fresh installs alone, and an upgraded site met the same fields with nothing under them. The installer now
+  brings an existing property's help up to the package's on upgrade. A field the package ships no help for is
+  left alone, and legacy fields are untouched.
+
 ### Changed
 
+- Header and footer: the thirteen fields that shipped with no help at all now have it — the header row's
+  Anchor Id, the header and footer button groups, the header's Show Phone / Show Email, the four footer
+  contact toggles, the footer text's Title and Text, the footer image, and Show Copyright.
 - Block settings: the tab and position of each settings field are now declared in one place — the same maps
   the installer's reconciler applies — instead of being written out a second time on each element, where the
   two had drifted (Alignment and Gap were declared on Design, the reconciler moved them to Layout). The
