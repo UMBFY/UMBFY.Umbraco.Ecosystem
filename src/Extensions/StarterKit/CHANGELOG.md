@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- **The intro and outro switches can now hide the fields they govern (#435).** Umbraco has no conditional
+  visibility for content properties, so "Show intro" and "Show outro" governed the page while their heading,
+  text and buttons stayed on screen either way. `GET /umbraco/management/api/v1/umbfy/starter-kit/property-rules`
+  writes the rules for [UMBFY Property Rules](https://www.nuget.org/packages/UMBFY.Umbraco.PropertyRules) — free,
+  MIT and standalone — built from the element types the site actually has, for an administrator to import under
+  Settings. Two rules per headed element, both show-on-match and hide-otherwise, nothing made required and
+  nothing cleared. This package still does not reference Property Rules, does not install it and behaves exactly
+  as before without it. See [PROPERTY-RULES.md](../../../docs/packages/StarterKit/PROPERTY-RULES.md).
+
 ### Changed
 
 - **The heading editor shows one field and keeps the rest behind one panel.** Heading text is all an editor

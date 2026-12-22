@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Shared.DependencyInjection;
+using UMBFY.Umbraco.StarterKit.PropertyRules;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.AssetPipeline.Compilation;
 using UMBFY.Umbraco.StarterKit.AssetPipeline.Http;
@@ -69,6 +70,10 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IThemeAuthorizationService, ThemeAuthorizationService>();
         // Production default: backoffice-aware gate (deny when unauthenticated).
         builder.Services.AddSingleton<IBuiltInThemes, BuiltInThemes>();
+
+        // The intro/outro rules this package offers UMBFY Property Rules. Scoped: it reads the live
+        // element types. Nothing here depends on that package being installed.
+        builder.Services.AddScoped<IStarterKitPropertyRulesService, StarterKitPropertyRulesService>();
         builder.Services.AddSingleton<IInteractionTrackingExtensionPoint, NullInteractionTrackingExtensionPoint>();
         builder.Services.AddSingleton<IComponentRegistry, ComponentRegistry>();
         builder.Services.AddSingleton<IComponentCatalog, ComponentCatalog>();
