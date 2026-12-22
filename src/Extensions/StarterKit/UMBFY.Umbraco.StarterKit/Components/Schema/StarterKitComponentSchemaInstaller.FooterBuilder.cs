@@ -61,7 +61,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(FooterBuilderAliases.Divider, "Line Above This Row", dts.TrueFalse, "layout", "Layout", 4, "A thin line separating this row from the one above."),
                     .. LayoutAppearance(dts),
                     Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to this row, e.g. \"contact\"."),
-                    Prop(SiteBuilderAliases.HideBlock, "Hide This Row", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the row without deleting it."),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Row", dts.TrueFalse, "responsive", "Responsive", 2, "Temporarily hide the row without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -127,7 +127,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 [
                     Prop(FooterBuilderAliases.Align, "Alignment", itemAlign, "layout", "Layout", 0, "Start, centre or end of its column."),
                     Prop("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0, "Hide this item on specific devices."),
-                    Prop(SiteBuilderAliases.HideBlock, "Hide This Item", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the item without deleting it."),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Item", dts.TrueFalse, "responsive", "Responsive", 2, "Temporarily hide the item without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 

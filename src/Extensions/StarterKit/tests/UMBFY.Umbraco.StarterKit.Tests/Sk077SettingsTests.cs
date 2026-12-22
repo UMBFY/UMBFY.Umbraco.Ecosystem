@@ -141,6 +141,63 @@ public sealed partial class Sk077SettingsTests
     }
 
     [Fact]
+    public void HidingABlockSitsWithVisibility_AndAdvancedIsOnlyForDevelopers()
+    {
+        // Hiding a block is the first thing an editor reaches for; it was filed under Advanced beside the CSS
+        // class. It belongs after the per-device Visibility it extends.
+        Assert.Equal("responsive", StarterKitComponentSchemaInstaller.SettingsTabOf[SiteBuilderAliases.HideBlock]);
+        Assert.True(
+            StarterKitComponentSchemaInstaller.SettingsOrder[SiteBuilderAliases.HideBlock] >
+            StarterKitComponentSchemaInstaller.SettingsOrder["responsive"],
+            "Visibility comes before Hide This Block");
+
+        // Advanced now holds only what its name promises.
+        string[] advanced = [.. StarterKitComponentSchemaInstaller.SettingsTabOf
+            .Where(p => p.Value == "advanced")
+            .Select(p => p.Key)
+            .OrderBy(a => a, StringComparer.Ordinal)];
+        Assert.Equal([SiteBuilderAliases.AnchorId, SiteBuilderAliases.CssClass], advanced);
+
+        // Every place that installs the property agrees with the map, so an upgraded site is reconciled to it.
+        string[] sources =
+        [
+            "StarterKitComponentSchemaInstaller.Marketing.cs", "StarterKitComponentSchemaInstaller.HeaderBuilder.cs",
+            "StarterKitComponentSchemaInstaller.SiteBuilder.cs", "StarterKitComponentSchemaInstaller.FooterBuilder.cs",
+        ];
+        int placements = 0;
+        foreach (string file in sources)
+        {
+            string text = File.ReadAllText(Path.Combine(
+                SourceRoot(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Components/Schema", file));
+            foreach (string piece in text.Split("SiteBuilderAliases.HideBlock")[1..])
+            {
+                string head = piece[..Math.Min(piece.Length, 220)];
+                if (!head.Contains("\"Hide This", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                placements++;
+                Assert.DoesNotContain("\"Advanced\"", head, StringComparison.Ordinal);
+                Assert.Contains("\"Responsive\"", head, StringComparison.Ordinal);
+            }
+        }
+
+        Assert.Equal(8, placements);
+    }
+
+    private static string SourceRoot()
+    {
+        string dir = Path.GetDirectoryName(typeof(Sk077SettingsTests).Assembly.Location)!;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = Path.GetDirectoryName(dir)!;
+        }
+
+        return dir!;
+    }
+
+    [Fact]
     public void Upgrade_DoesNotRewriteLabelsOrButtonEditors()
     {
         // The heading help ContentLabels sets is the one the Heading editor step sets (they took turns on every run).

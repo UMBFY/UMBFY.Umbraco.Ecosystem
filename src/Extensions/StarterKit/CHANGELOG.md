@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed
+
+- **Hiding a block moved out of Advanced, next to Visibility.** *Hide This Block* (and *Hide This Row* /
+  *Hide This Item* in the header and footer builders) sat under **Advanced**, beside the CSS class, although it
+  is one of the settings editors reach for most. All eight places that install it now put it on the
+  **Responsive** tab, after the per-device Visibility it extends, and **Advanced** holds only what its name
+  promises: the anchor id and an extra CSS class. Stored values are untouched — only the tab changes, and an
+  upgraded site is reconciled to it. Schema stamp `starter-kit-component-schema-v21`.
+
 ### Fixed
 
 - **A floating header no longer draws a faint full-width line across the page when it scrolls.** The outer
@@ -27,7 +36,7 @@
   now carry the same **Responsive → Visibility** field as every block, and the renderer already honoured it —
   per-item settings run through the same appearance mapping, so the item keeps its place in the grid and its
   content and simply is not shown. Added on upgrade as well as on install; nothing else changed.
-  Schema stamp `starter-kit-component-schema-v20`.
+  Schema stamp `starter-kit-component-schema-v21`.
 
 - **The intro and outro switches can now hide the fields they govern (#435).** Umbraco has no conditional
   visibility for content properties, so "Show intro" and "Show outro" governed the page while their heading,

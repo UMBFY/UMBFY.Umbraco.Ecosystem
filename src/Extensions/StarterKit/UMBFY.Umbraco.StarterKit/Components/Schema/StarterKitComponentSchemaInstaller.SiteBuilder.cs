@@ -284,7 +284,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop("variant", "Style", contactFormStyle, "layout", "Layout", 0, "Stacked: intro above the form. Split: intro left, form right. Card: form in a raised card."),
                     .. layoutAppearance,
                     Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to the form, e.g. \"contact\" → yoursite.com/page#contact."),
-                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the form without deleting it."),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "responsive", "Responsive", 2, "Temporarily hide the form without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -305,7 +305,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 [
                     .. layoutAppearance,
                     Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10),
-                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "responsive", "Responsive", 2,
+                        "Temporarily hide the block on every screen, without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -717,10 +718,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
         new(
             SiteBuilderAliases.HideBlock,
             "Hide This Block",
-            "advanced",
-            "Advanced",
-            11,
-            "Temporarily hide the block on the website without deleting it.",
+            "responsive",
+            "Responsive",
+            2,
+            "Temporarily hide the block on every screen, without deleting it.",
             static d => d.TrueFalse),
 
         // 0.104 (#435): the renderer has sanitised editor class names since SK-08.12 (up to three, never a package

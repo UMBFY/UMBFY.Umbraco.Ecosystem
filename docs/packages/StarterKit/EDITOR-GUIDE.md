@@ -83,9 +83,11 @@ Each block has two parts: **Content** (what it says) and **Settings** (how it lo
 | **Background** | *Theme colour* (recommended), a custom colour, or an image from the media library. Text turns light automatically on dark backgrounds. |
 | **Spacing** | How much space above and below the block. |
 | **Width & Alignment** | Narrow / wide content and left / centred text. |
-| **Visibility** | Show or hide the block on phones, tablets and desktops. |
+| **Visibility** (Responsive) | Show or hide the block on phones, tablets and desktops. |
+| **Hide This Block** (Responsive) | Temporarily remove the block from every screen without deleting it. |
 | **Anchor Id** (Advanced) | Link straight to the block, e.g. `pricing` → `yoursite.com/page#pricing`. |
-| **Hide This Block** (Advanced) | Temporarily remove the block from the website without deleting it. |
+
+The **Advanced** tab holds only what a developer needs: the anchor id and an extra CSS class.
 
 ## 5. Buttons, icons and links
 

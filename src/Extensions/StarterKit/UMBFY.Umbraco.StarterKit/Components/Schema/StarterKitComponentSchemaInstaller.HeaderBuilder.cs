@@ -54,7 +54,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(HeaderBuilderAliases.Edge, "Bottom Edge", edge, "layout", "Layout", 2, "A line or a soft shadow under the row."),
                     .. LayoutAppearance(dts),
                     Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10),
-                    Prop(SiteBuilderAliases.HideBlock, "Hide This Row", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the row without deleting it."),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Row", dts.TrueFalse, "responsive", "Responsive", 2, "Temporarily hide the row without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -114,7 +114,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(HeaderBuilderAliases.InPhoneMenu, "Move into the Phone Menu", nav.ToggleOn, "responsive", "Responsive", 1,
                         "On phones, show this in the menu that opens from the menu button instead of in the bar. Menus always go there; the logo never does."),
                     Prop("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0, "Hide this item on specific devices."),
-                    Prop(SiteBuilderAliases.HideBlock, "Hide This Item", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the item without deleting it."),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Item", dts.TrueFalse, "responsive", "Responsive", 2, "Temporarily hide the item without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 

@@ -479,7 +479,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
         [HeaderBuilderAliases.InPhoneMenu] = "responsive",
         [SiteBuilderAliases.AnchorId] = "advanced",
         [SiteBuilderAliases.CssClass] = "advanced",
-        [SiteBuilderAliases.HideBlock] = "advanced",
+        // 0.105: hiding a block is the first thing an editor looks for and it was filed under Advanced, next to
+        // the CSS class. It belongs beside the per-device Visibility it extends. Advanced is now what its name
+        // says: an anchor id and a CSS class, for the person writing the stylesheet.
+        [SiteBuilderAliases.HideBlock] = "responsive",
     };
 
     private static readonly (string Alias, string Name, int Sort)[] SettingsTabs =
@@ -515,6 +518,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         ["alignment"] = 11,
         ["responsive"] = 0,
         [HeaderBuilderAliases.InPhoneMenu] = 1,
+        [SiteBuilderAliases.HideBlock] = 2,
     };
 
     /// <summary>Settings outside the block catalogue that take the same tabs (0.77).</summary>
