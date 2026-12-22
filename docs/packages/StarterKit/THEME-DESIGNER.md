@@ -292,6 +292,20 @@ where it suits.
   projection never reads it. Ids are stored on themes and are never renamed or removed.
 
 
+### Block background: Image or Video (0.105)
+
+A block takes its colours from **Settings › Section style** (cards drawn from the Sections library), so its
+**Background** is only for a picture behind the text: **Theme** (nothing), **Image**, or **Video**. Video
+(`kind: "video"`, `mediaKey` the file, optional `posterMediaKey`) renders as classes plus
+`--umbfy-bg-video:url(...)` on the block, and `umbfy-bg-video.js` adds a muted, looping, inline `<video>`
+under the overlay and a pause/play button. The poster is the block's ordinary background image, so it shows
+without JavaScript, before playback and for reduced motion. Only `.mp4`, `.webm`, `.m4v` and `.ogv` render;
+the URL passes the same checks as image URLs. Older Colour, Gradient, None, Custom and Theme colour values
+keep rendering and show as an "Older setting" tile only on a block that already uses one.
+Evidence: [editor](evidence/2026-12-22-block-background-video-editor.png),
+[older value](evidence/2026-12-22-block-background-older-colour.png),
+[site](evidence/2026-12-22-block-background-video-site.png) (QA page restored afterwards).
+
 ### Button styles library (0.105)
 
 The Buttons tab is a library too, built on the same parts as Sections (`StyleLibraries.Buttons`): the Base

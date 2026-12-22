@@ -182,6 +182,33 @@ public sealed class DesignEditorTests
         Assert.StartsWith("background-image:conic-gradient(from 45deg at 50% 50%,var(--umbfy-scheme-accent-bg)", conic.InlineStyle);
     }
 
+    /// <summary>0.105: a video background carries the file for umbfy-bg-video.js and the poster as the image.</summary>
+    [Fact]
+    public void VideoBackground_CarriesTheFileThePosterAndTheOverlay()
+    {
+        Guid film = Guid.NewGuid();
+        Guid still = Guid.NewGuid();
+        FakeMediaResolver media = new();
+        media.ByKey[film] = "/media/loop.mp4";
+        media.ByKey[still] = "/media/still.jpg";
+        BlockAppearance look = Map(media, ("background",
+            $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"video","mediaKey":"{{film}}","posterMediaKey":"{{still}}","schemeId":"dark","overlayOpacity":0.5}"""));
+
+        Assert.Contains("--umbfy-bg-video:url('/media/loop.mp4');", look.InlineStyle);
+        Assert.Contains("background-image:url('/media/still.jpg');", look.InlineStyle);
+        Assert.Contains("umbfy-has-bg-video", look.Classes);
+        Assert.Contains("umbfy-has-bg-image", look.Classes);
+        Assert.Contains("umbfy-has-overlay", look.Classes);
+        Assert.Contains("umbfy-on-dark", look.Classes);
+
+        // Not a video file (an image picked by mistake, or a script): nothing is rendered for it.
+        media.ByKey[film] = "/media/photo.jpg";
+        BlockAppearance wrong = Map(media, ("background",
+            $$"""{"schemaVersion":"{{Pev}}","mode":"preset","kind":"video","mediaKey":"{{film}}"}"""));
+        Assert.DoesNotContain("umbfy-has-bg-video", wrong.Classes);
+        Assert.DoesNotContain("--umbfy-bg-video", wrong.InlineStyle ?? string.Empty);
+    }
+
     [Fact]
     public void ImageBackground_SchemeColoursTheOverlay_PositionAndPhoneImage()
     {
@@ -255,6 +282,8 @@ public sealed class DesignEditorTests
         Assert.True(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "scheme", SchemeId: "brand")).IsValid);
         Assert.False(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "scheme")).IsValid);
         Assert.True(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "gradient", Gradient: new BackgroundGradient("linear", "brand", "dark", 45))).IsValid);
+        Assert.False(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "video")).IsValid);
+        Assert.True(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "video", MediaKey: Guid.NewGuid())).IsValid);
         // 0.105: conic ("Angular") joined linear and radial; anything else is still refused.
         Assert.True(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "gradient", Gradient: new BackgroundGradient("conic", "brand", "dark"))).IsValid);
         Assert.False(v.ValidateBackground(new BackgroundStyleValue(Pev, StyleValueMode.Preset, Kind: "gradient", Gradient: new BackgroundGradient("spiral", "brand", "dark"))).IsValid);

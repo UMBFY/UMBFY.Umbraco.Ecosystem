@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Block background: Image or Video.** A block's colours now come from its Section style, so its Background
+  offers only Theme, **Image** and the new **Video**: an MP4/WebM file, muted and looping behind the content,
+  with an optional poster image and the same overlay as an image. The poster shows without JavaScript, until
+  the film plays, and for visitors who ask for reduced motion; a pause/play button meets WCAG 2.2.2
+  (`umbfy-bg-video.js`, added to `UmbfyScripts()`). Only video files render (.mp4, .webm, .m4v, .ogv).
+  The older Colour, Gradient, None and Custom backgrounds still render, and still show in the editor on a block
+  that uses one, marked "Older setting", with a pointer to Section style.
 - **Button styles library.** The Buttons tab works the same way: the Base button and each named style as
   cards (at rest and on hover), plus **New button style**. The sidebar previews the button at rest, on
   hover/focus/press, with an icon (live, try it), on a dark band and on a phone, with its hover effect. Settings

@@ -235,6 +235,12 @@ public sealed class PropertyEditorValueValidator
             errors.Add("Media background requires mediaKey.");
         }
 
+        if (string.Equals(value.Kind, BackgroundStyleValue.KindVideo, StringComparison.OrdinalIgnoreCase) &&
+            value.MediaKey is null)
+        {
+            errors.Add("Video background requires mediaKey (the video file).");
+        }
+
         if (string.Equals(value.Kind, BackgroundStyleValue.KindScheme, StringComparison.OrdinalIgnoreCase) &&
             !ColorSchemes.IsValidId(value.SchemeId))
         {

@@ -17,6 +17,10 @@ export function backgroundSummary(value: BackgroundStyleValue, schemes: DesignSc
       return value.schemeId && (value.overlayOpacity ?? 0) > 0
         ? `Image + ${name(value.schemeId)} overlay ${Math.round((value.overlayOpacity ?? 0) * 100)}%`
         : "Image";
+    case "video":
+      return value.schemeId && (value.overlayOpacity ?? 0) > 0
+        ? `Video + ${name(value.schemeId)} overlay ${Math.round((value.overlayOpacity ?? 0) * 100)}%`
+        : "Video";
     case "custom":
       return `Custom colour ${value.customColor ?? ""}`.trim();
     case "transparent":

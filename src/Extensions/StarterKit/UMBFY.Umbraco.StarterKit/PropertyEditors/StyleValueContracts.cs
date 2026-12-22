@@ -141,7 +141,8 @@ public sealed record BackgroundStyleValue(
     BackgroundGradient? Gradient = null,
     string? Position = null,
     Guid? MobileMediaKey = null,
-    string? Repeat = null)
+    string? Repeat = null,
+    Guid? PosterMediaKey = null)
 {
     /// <summary>0.105: how an image repeats. Empty is <c>no-repeat</c>, as every image background was before.</summary>
     public static IReadOnlyList<string> Repeats { get; } = ["no-repeat", "repeat", "repeat-x", "repeat-y"];
@@ -153,6 +154,16 @@ public sealed record BackgroundStyleValue(
     public const string KindSemantic = "semantic";
     public const string KindCustom = "custom";
     public const string KindMedia = "media";
+
+    /// <summary>
+    /// 0.105: a muted, looping video behind the block (<see cref="MediaKey"/> is the video file). The optional
+    /// <see cref="PosterMediaKey"/> image shows until it plays, without JavaScript and for visitors who ask for
+    /// reduced motion.
+    /// </summary>
+    public const string KindVideo = "video";
+
+    /// <summary>Video files a background plays; anything else is not rendered.</summary>
+    public static IReadOnlyList<string> VideoExtensions { get; } = [".mp4", ".webm", ".m4v", ".ogv"];
 
     public static BackgroundStyleValue Inherit() =>
         new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Inherit, Kind: KindInherit);

@@ -333,6 +333,28 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 return true;
             }
         }
+        else if (background is not null && kind == BackgroundStyleValue.KindVideo && background.MediaKey is Guid videoKey &&
+                 VideoUrl(_media.UrlForKey(videoKey)) is { } video)
+        {
+            // 0.105: the video itself is added by umbfy-bg-video.js, which reads it from --umbfy-bg-video; the
+            // poster is an ordinary background image, so it shows without JavaScript and for reduced motion.
+            AppendStyle(style, "--umbfy-bg-video", "url('" + video + "')");
+            classes.Add("umbfy-has-bg");
+            classes.Add("umbfy-has-bg-image");
+            classes.Add("umbfy-has-bg-video");
+            if (background.PosterMediaKey is Guid posterKey && SafeUrl(_media.UrlForKey(posterKey)) is { } poster)
+            {
+                AppendStyle(style, "background-image", "url('" + poster + "')");
+            }
+
+            if (SchemeId(background.SchemeId) is { } videoScheme)
+            {
+                AddScheme(classes, videoScheme);
+            }
+
+            ApplyOverlay(background, classes, style);
+            return true;
+        }
         else if (background is not null && kind == BackgroundStyleValue.KindTransparent)
         {
             AppendStyle(style, "background", "transparent");
@@ -668,6 +690,14 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
     private static void AppendStyle(StringBuilder style, string property, string value) =>
         style.Append(property).Append(':').Append(value).Append(';');
+
+    /// <summary>A safe URL of a video file a background can play (<see cref="BackgroundStyleValue.VideoExtensions"/>).</summary>
+    internal static string? VideoUrl(string? url) =>
+        SafeUrl(url) is { } safe &&
+        BackgroundStyleValue.VideoExtensions.Any(ext =>
+            safe.Split('?', '#')[0].EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+            ? safe
+            : null;
 
     internal static string? SafeUrl(string? url)
     {

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { BACKGROUND_KINDS, GRADIENT_DIRECTIONS, HERO_CONTENT_TYPE_KEY, OVERLAY_STOPS, imageReadability, showsContentOverlay } from "./background-choices.js";
+import { BACKGROUND_KINDS, backgroundKindChoices, GRADIENT_DIRECTIONS, HERO_CONTENT_TYPE_KEY, OVERLAY_STOPS, imageReadability, showsContentOverlay } from "./background-choices.js";
 import { contrastRatio } from "../api/design.api.js";
 import { headingLooks, headingOwnedSettings, TEXT_PRESETS } from "./typography.js";
 
 describe("background choices (0.77)", () => {
   it("offers every kind the renderer knows, as tiles", () => {
-    expect(BACKGROUND_KINDS.map((k) => k.value)).toEqual(["scheme", "gradient", "media", "transparent", "custom"]);
+    expect(BACKGROUND_KINDS.map((k) => k.value)).toEqual(["media", "video"]);
+    // An older kind still shows on a block that uses it, and only there.
+    expect(backgroundKindChoices("gradient").map((k) => k.value)).toEqual(["media", "video", "gradient"]);
+    expect(backgroundKindChoices("scheme").map((k) => k.value)).toEqual(["media", "video", "scheme"]);
+    expect(backgroundKindChoices("inherit").map((k) => k.value)).toEqual(["media", "video"]);
     expect(GRADIENT_DIRECTIONS.map((d) => d.angle)).toEqual([0, 45, 90, 135, 180, 225, 270, 315]);
     // 135° is the default direction and must be one of the arrows.
     expect(GRADIENT_DIRECTIONS.some((d) => d.angle === 135)).toBe(true);

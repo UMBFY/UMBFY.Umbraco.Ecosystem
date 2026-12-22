@@ -189,6 +189,25 @@ body.umbfy-site {
 .umbfy-component--hero.umbfy-has-overlay > .umbfy-hero__inner { position: relative; z-index: 2; }
 .umbfy-has-bg-image a:not(.umbfy-btn) { color: inherit; }
 @media (max-width: 39.99rem) { .umbfy-has-bg-mobile { background-image: var(--umbfy-bg-image-sm) !important; } }
+/* Block video background (0.105, umbfy-bg-video.js): the video sits under the overlay, which sits under the copy. */
+.umbfy-has-bg-video { position: relative; }
+.umbfy-has-bg-video > video.umbfy-bg-video {
+  /* Above .umbfy-site video { height: auto }, which would size it by the film rather than the block. */
+  position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; max-width: none;
+  object-fit: cover; border-radius: inherit; pointer-events: none;
+}
+.umbfy-bg-video__toggle {
+  position: absolute; right: .75rem; bottom: .75rem; z-index: 3;
+  width: 2.25rem; height: 2.25rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .55);
+  background: rgba(15, 23, 42, .55); color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0;
+}
+.umbfy-bg-video__toggle::before { content: ""; width: .7rem; height: .8rem; border-inline: .22rem solid currentColor; box-sizing: border-box; }
+.umbfy-bg-video__toggle[data-state="paused"]::before {
+  border: 0; width: 0; height: 0; margin-left: .15rem;
+  border-top: .42rem solid transparent; border-bottom: .42rem solid transparent; border-left: .65rem solid currentColor;
+}
+.umbfy-bg-video__toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media print { .umbfy-bg-video, .umbfy-bg-video__toggle { display: none; } }
 
 /* Visibility per device (Visibility editor). */
 @media (max-width: 39.99rem) { .umbfy-hide-mobile { display: none !important; } }
@@ -4242,3 +4261,4 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-main.umbfy-layout--wide { --umbfy-section-width: var(--umbfy-container-extra-wide, 90rem); }
 .umbfy-main.umbfy-layout--full,
 .umbfy-main.umbfy-layout--landing { --umbfy-section-width: 100%; }
+

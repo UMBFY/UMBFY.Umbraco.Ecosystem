@@ -5,14 +5,30 @@ import type { BackgroundKind, BackgroundStyleValue } from "./contracts.js";
  * background, gradient directions and overlay strengths. The stored value is unchanged (BackgroundStyleValue).
  */
 
-/** Kinds offered as tiles; "inherit" is the Default tile and "semantic" only shows for older values. */
-export const BACKGROUND_KINDS: ReadonlyArray<{ value: Exclude<BackgroundKind, "inherit" | "semantic">; label: string; help: string }> = [
-  { value: "scheme", label: "Colour", help: "Theme colours, text matches" },
-  { value: "gradient", label: "Gradient", help: "Blend of two colours" },
+type BackgroundKindChoice = { value: Exclude<BackgroundKind, "inherit" | "semantic">; label: string; help: string };
+
+/**
+ * Kinds offered as tiles (0.105): a block's colours come from its Section style, so its Background is only a
+ * picture or a video; "inherit" is the Theme tile.
+ */
+export const BACKGROUND_KINDS: ReadonlyArray<BackgroundKindChoice> = [
   { value: "media", label: "Image", help: "Photo behind the text" },
-  { value: "transparent", label: "None", help: "See-through" },
-  { value: "custom", label: "Custom", help: "Any colour (advanced)" },
+  { value: "video", label: "Video", help: "Muted, looping film" },
 ];
+
+/** Kinds from before 0.105: still rendered, and offered only on a block that already uses one. */
+export const LEGACY_BACKGROUND_KINDS: ReadonlyArray<BackgroundKindChoice> = [
+  { value: "scheme", label: "Colour", help: "Older setting" },
+  { value: "gradient", label: "Gradient", help: "Older setting" },
+  { value: "transparent", label: "None", help: "Older setting" },
+  { value: "custom", label: "Custom", help: "Older setting" },
+];
+
+/** The tiles a block's Background shows: Image and Video, plus the older kind it already uses, if any. */
+export function backgroundKindChoices(current: BackgroundKind | string | undefined): BackgroundKindChoice[] {
+  const legacy = LEGACY_BACKGROUND_KINDS.find((k) => k.value === current);
+  return legacy ? [...BACKGROUND_KINDS, legacy] : [...BACKGROUND_KINDS];
+}
 
 /** Linear gradient directions as CSS angles (0° points up), drawn as arrows. */
 export const GRADIENT_DIRECTIONS: ReadonlyArray<{ angle: number; arrow: string; label: string }> = [
