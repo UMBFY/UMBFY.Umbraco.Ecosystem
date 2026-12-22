@@ -40,6 +40,23 @@ body.umbfy-site {
   --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
   --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
 }
+/* A nested block carries data-umbfy-theme, which re-declares the theme's token values and would otherwise
+   cancel the flip above for everything inside a dark band. Re-apply it to descendants that do not paint a
+   surface of their own (a block with its own background, scheme or named section style keeps its colours, as
+   ADR-0022 requires), and stop at the nearest such surface: everything inside a nested light band belongs to
+   that band, so inverting it there would put near-white text on a light background. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is([data-umbfy-theme], .umbfy-block):not(.umbfy-has-bg):not(.umbfy-scheme):not(.umbfy-on-dark):not([class*="umbfy-section-style--"]):not(:is(.umbfy-has-bg, .umbfy-scheme, [class*="umbfy-section-style--"]):not(.umbfy-on-dark, .umbfy-has-bg-image) *) {
+  --umbfy-color-text-primary: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-secondary: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-muted: var(--umbfy-color-text-inverse, #f8fafc);
+  --umbfy-color-text-heading: var(--umbfy-color-text-inverse, #f8fafc);
+}
+/* The dark band's own computed colour is inherited by everything inside it, so a nested band that paints its
+   own light surface has to take its text colour back: re-declaring the tokens is not enough, because only
+   headings read a token directly while body copy simply inherits. */
+:is(.umbfy-on-dark, .umbfy-has-bg-image) :is(.umbfy-has-bg, .umbfy-scheme, [class*="umbfy-section-style--"]):not(.umbfy-on-dark):not(.umbfy-has-bg-image) {
+  color: var(--umbfy-color-text-primary, #0f172a);
+}
 .umbfy-on-dark a:not(.umbfy-btn), .umbfy-on-dark .umbfy-stat__value,
 .umbfy-has-bg-image a:not(.umbfy-btn), .umbfy-has-bg-image .umbfy-stat__value { color: inherit; }
 .umbfy-on-dark .umbfy-eyebrow,
@@ -71,12 +88,27 @@ body.umbfy-site {
    one place. A tag carries the semantics; a visual size is overridden with the .umbfy-type-* role classes below,
    which never change the tag. Fallbacks are the values that shipped before, so a theme that sets nothing looks
    unchanged. */
-.umbfy-site h1 { font-family: var(--umbfy-type-h1-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3.25rem)); font-weight: var(--umbfy-type-h1-weight, 700); line-height: var(--umbfy-type-h1-line-height, var(--umbfy-heading-line-height, 1.2)); }
-.umbfy-site h2 { font-family: var(--umbfy-type-h2-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h2-size, clamp(1.6rem, 2.5vw + 1rem, 2.4rem)); font-weight: var(--umbfy-type-h2-weight, 700); line-height: var(--umbfy-type-h2-line-height, var(--umbfy-heading-line-height, 1.2)); }
-.umbfy-site h3 { font-family: var(--umbfy-type-h3-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h3-size, 1.35rem); font-weight: var(--umbfy-type-h3-weight, 600); line-height: var(--umbfy-type-h3-line-height, var(--umbfy-heading-line-height, 1.2)); }
-.umbfy-site h4 { font-family: var(--umbfy-type-h4-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h4-size, 1.15rem); font-weight: var(--umbfy-type-h4-weight, 600); line-height: var(--umbfy-type-h4-line-height, var(--umbfy-heading-line-height, 1.2)); }
-.umbfy-site h5 { font-family: var(--umbfy-type-h5-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h5-size, 1.05rem); font-weight: var(--umbfy-type-h5-weight, 600); line-height: var(--umbfy-type-h5-line-height, var(--umbfy-heading-line-height, 1.3)); }
-.umbfy-site h6 { font-family: var(--umbfy-type-h6-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h6-size, 1rem); font-weight: var(--umbfy-type-h6-weight, 600); line-height: var(--umbfy-type-h6-line-height, var(--umbfy-heading-line-height, 1.3)); text-transform: var(--umbfy-type-h6-text-transform, var(--umbfy-heading-text-transform, none)); }
+.umbfy-site h1 { font-family: var(--umbfy-type-h1-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3.25rem)); font-weight: var(--umbfy-type-h1-weight, 700); line-height: var(--umbfy-type-h1-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h1-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h1-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h1-tracking, var(--umbfy-heading-letter-spacing, normal)); }
+.umbfy-site h2 { font-family: var(--umbfy-type-h2-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h2-size, clamp(1.6rem, 2.5vw + 1rem, 2.4rem)); font-weight: var(--umbfy-type-h2-weight, 700); line-height: var(--umbfy-type-h2-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h2-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h2-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h2-tracking, var(--umbfy-heading-letter-spacing, normal)); }
+.umbfy-site h3 { font-family: var(--umbfy-type-h3-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h3-size, 1.35rem); font-weight: var(--umbfy-type-h3-weight, 600); line-height: var(--umbfy-type-h3-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h3-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h3-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h3-tracking, var(--umbfy-heading-letter-spacing, normal)); }
+.umbfy-site h4 { font-family: var(--umbfy-type-h4-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h4-size, 1.15rem); font-weight: var(--umbfy-type-h4-weight, 600); line-height: var(--umbfy-type-h4-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h4-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h4-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h4-tracking, var(--umbfy-heading-letter-spacing, normal)); }
+.umbfy-site h5 { font-family: var(--umbfy-type-h5-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h5-size, 1.05rem); font-weight: var(--umbfy-type-h5-weight, 600); line-height: var(--umbfy-type-h5-line-height, var(--umbfy-heading-line-height, 1.3)); color: var(--umbfy-type-h5-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h5-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h5-tracking, var(--umbfy-heading-letter-spacing, normal)); }
+.umbfy-site h6 { font-family: var(--umbfy-type-h6-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h6-size, 1rem); font-weight: var(--umbfy-type-h6-weight, 600); line-height: var(--umbfy-type-h6-line-height, var(--umbfy-heading-line-height, 1.3)); text-transform: var(--umbfy-type-h6-text-transform, var(--umbfy-heading-text-transform, none)); color: var(--umbfy-type-h6-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); letter-spacing: var(--umbfy-type-h6-tracking, var(--umbfy-heading-letter-spacing, normal)); }
+/* 0.105 heading styles: a heading that takes another level's look (.umbfy-type-*) takes that level's colour too.
+   Unset, every one falls back to the theme's heading colour, as before. */
+.umbfy-site :is(h1, h2, h3, h4, h5, h6).umbfy-type-display-xl { color: var(--umbfy-type-display-xl-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); }
+.umbfy-site :is(h1, h2, h3, h4, h5, h6).umbfy-type-display-l { color: var(--umbfy-type-display-l-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); }
+.umbfy-site :is(h1, h2, h3, h4, h5, h6).umbfy-type-h1 { color: var(--umbfy-type-h1-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); }
+.umbfy-site :is(h1, h2, h3, h4, h5, h6).umbfy-type-h2 { color: var(--umbfy-type-h2-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); }
+.umbfy-site :is(h1, h2, h3, h4, h5, h6).umbfy-type-h3 { color: var(--umbfy-type-h3-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); }
+.umbfy-site :is(h1, h2, h3, h4, h5, h6).umbfy-type-h4 { color: var(--umbfy-type-h4-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); }
+.umbfy-site :is(h1, h2, h3, h4, h5, h6).umbfy-type-h5 { color: var(--umbfy-type-h5-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); }
+.umbfy-site :is(h1, h2, h3, h4, h5, h6).umbfy-type-h6 { color: var(--umbfy-type-h6-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); }
+/* A band with colours of its own keeps its own heading colour, so a per-level colour set for the page never makes
+   a heading unreadable on a scheme, a dark band or a photo. Section styles that set text reset them the same way. */
+:is(.umbfy-scheme, .umbfy-on-dark, .umbfy-has-bg-image) {
+  --umbfy-type-display-xl-color: initial; --umbfy-type-display-l-color: initial; --umbfy-type-h1-color: initial; --umbfy-type-h2-color: initial; --umbfy-type-h3-color: initial; --umbfy-type-h4-color: initial; --umbfy-type-h5-color: initial; --umbfy-type-h6-color: initial;
+}
 .umbfy-site p { margin: 0 0 var(--umbfy-paragraph-space, var(--umbfy-space-4, 1rem)); }
 .umbfy-site p:last-child { margin-bottom: 0; }
 .umbfy-site :is(small, .umbfy-small) { font-size: var(--umbfy-type-body-small-size, .875em); line-height: var(--umbfy-type-body-small-line-height, 1.5); }
@@ -172,6 +204,25 @@ body.umbfy-site {
 .umbfy-component--hero.umbfy-has-overlay > .umbfy-hero__inner { position: relative; z-index: 2; }
 .umbfy-has-bg-image a:not(.umbfy-btn) { color: inherit; }
 @media (max-width: 39.99rem) { .umbfy-has-bg-mobile { background-image: var(--umbfy-bg-image-sm) !important; } }
+/* Block video background (0.105, umbfy-bg-video.js): the video sits under the overlay, which sits under the copy. */
+.umbfy-has-bg-video { position: relative; }
+.umbfy-has-bg-video > video.umbfy-bg-video {
+  /* Above .umbfy-site video { height: auto }, which would size it by the film rather than the block. */
+  position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; max-width: none;
+  object-fit: cover; border-radius: inherit; pointer-events: none;
+}
+.umbfy-bg-video__toggle {
+  position: absolute; right: .75rem; bottom: .75rem; z-index: 3;
+  width: 2.25rem; height: 2.25rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .55);
+  background: rgba(15, 23, 42, .55); color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0;
+}
+.umbfy-bg-video__toggle::before { content: ""; width: .7rem; height: .8rem; border-inline: .22rem solid currentColor; box-sizing: border-box; }
+.umbfy-bg-video__toggle[data-state="paused"]::before {
+  border: 0; width: 0; height: 0; margin-left: .15rem;
+  border-top: .42rem solid transparent; border-bottom: .42rem solid transparent; border-left: .65rem solid currentColor;
+}
+.umbfy-bg-video__toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media print { .umbfy-bg-video, .umbfy-bg-video__toggle { display: none; } }
 
 /* Visibility per device (Visibility editor). */
 @media (max-width: 39.99rem) { .umbfy-hide-mobile { display: none !important; } }
@@ -283,7 +334,6 @@ body.umbfy-site {
 /* Destructive buttons (SK-08.12) use the theme's error scheme. */
 .umbfy-btn.umbfy-btn--destructive { background: var(--umbfy-scheme-error-bg, #b91c1c); color: var(--umbfy-scheme-error-fg, #fff); border-color: var(--umbfy-scheme-error-bg, #b91c1c); }
 .umbfy-btn.umbfy-btn--destructive:hover { background: var(--umbfy-scheme-error-hover, #991b1b); border-color: var(--umbfy-scheme-error-hover, #991b1b); }
-
 
 /* ---------------------------------------------------------------- shared section header */
 .umbfy-section-header { max-width: 48rem; margin-bottom: var(--umbfy-space-10, 2.5rem); }
@@ -837,12 +887,21 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-component--header.umbfy-header--scroll-change.umbfy-header--scrolled:not([class*="umbfy-header--scrolled-bg-"]) {
   --umbfy-header-surface: var(--umbfy-header-sticky-bg, var(--umbfy-color-surface-primary, #fff));
   color: var(--umbfy-header-sticky-nav, var(--umbfy-color-text-primary, #0f172a));
-  box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12));
 }
 .umbfy-header--transparent.umbfy-header--scrolled:not(.umbfy-header--scroll-none):not(.umbfy-header--scroll-solid):not(.umbfy-header--scroll-change):not(.umbfy-header--scroll-elevate):not([class*="umbfy-header--scrolled-bg-"]):not(.umbfy-component--variant-floating):not(.umbfy-header--has-floating),
-.umbfy-component--header.umbfy-header--scroll-solid.umbfy-header--scrolled:not(.umbfy-component--variant-floating),
-.umbfy-component--header.umbfy-header--scroll-change.umbfy-header--scrolled:not(.umbfy-component--variant-floating):not([class*="umbfy-header--scrolled-bg-"]) {
+.umbfy-component--header.umbfy-header--scroll-solid.umbfy-header--scrolled:not(.umbfy-component--variant-floating):not(.umbfy-header--has-floating),
+.umbfy-component--header.umbfy-header--scroll-change.umbfy-header--scrolled:not(.umbfy-component--variant-floating):not(.umbfy-header--has-floating):not([class*="umbfy-header--scrolled-bg-"]) {
   background: var(--umbfy-header-surface);
+  box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(15,23,42,.12));
+}
+/* The outer band of a Floating header, and of a custom layout whose row floats, never carries the
+   scrolled shadow: it spans the viewport, so it reads as a faint full-width line over the page. The
+   shadow belongs to the panel, which the rules below give it. */
+.umbfy-component--variant-floating.umbfy-header--scrolled,
+.umbfy-component--variant-floating.umbfy-header--stuck,
+.umbfy-header--has-floating.umbfy-header--scrolled,
+.umbfy-header--has-floating.umbfy-header--stuck {
+  box-shadow: none;
 }
 .umbfy-component--variant-floating.umbfy-header--transparent.umbfy-header--scrolled:not(.umbfy-header--scroll-none):not(.umbfy-header--scroll-elevate) .umbfy-header__inner,
 .umbfy-component--variant-floating.umbfy-header--scroll-solid.umbfy-header--scrolled .umbfy-header__inner,
@@ -948,6 +1007,54 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-breadcrumbs--underline a { border-bottom-color: color-mix(in srgb, currentColor 35%, transparent); }
 .umbfy-breadcrumbs--underline a:hover { border-bottom-color: currentColor; }
 
+/* Buttons: each step in the theme's own button shape and border width, the current page filled. The trail
+   stays a list of links, so only the look changes. */
+.umbfy-breadcrumbs--buttons ol { gap: .4rem; }
+.umbfy-breadcrumbs--buttons li + li::before { display: none; }
+.umbfy-breadcrumbs--buttons a,
+.umbfy-breadcrumbs--buttons [aria-current="page"] {
+  display: inline-flex; align-items: center;
+  padding: .3rem .75rem;
+  border-radius: var(--umbfy-radius-button, var(--umbfy-radius-medium, .5rem));
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-bottom-width: 1px !important;
+  background: transparent;
+}
+.umbfy-breadcrumbs--buttons a:hover {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.umbfy-breadcrumbs--buttons [aria-current="page"] {
+  background: var(--umbfy-color-primary, #2563eb);
+  border-color: var(--umbfy-color-primary, #2563eb);
+  color: var(--umbfy-color-button-primary-fg, #fff);
+}
+
+/* Floating card: the trail on a raised panel. Over a banner this is what makes it readable on a photograph,
+   because the text no longer sits directly on the image. */
+.umbfy-breadcrumbs--card ol {
+  padding: .45rem .9rem;
+  border-radius: var(--umbfy-radius-medium, .5rem);
+  background: var(--umbfy-color-surface, #fff);
+  border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
+  box-shadow: var(--umbfy-shadow-small, 0 1px 3px rgba(0, 0, 0, .1));
+  color: var(--umbfy-color-text-secondary, #334155);
+}
+.umbfy-breadcrumbs--card [aria-current="page"] { color: var(--umbfy-color-text-primary, #0f172a); }
+/* Over a banner the card keeps its own surface, so it does not take the band's light-on-dark colours. */
+.umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs--card ol {
+  background: color-mix(in srgb, var(--umbfy-color-surface, #fff) 92%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--umbfy-shadow-medium, 0 8px 20px rgba(0, 0, 0, .16));
+}
+.umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs--card,
+.umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs--card [aria-current="page"] {
+  color: var(--umbfy-color-text-primary, #0f172a);
+}
+/* Buttons over a banner: the outline follows the band's own text colour, which is what keeps it visible on a
+   dark image as well as a light one. */
+.umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs--buttons [aria-current="page"] { color: var(--umbfy-color-button-primary-fg, #fff); }
+
 .umbfy-breadcrumbs-bar--in-banner .umbfy-breadcrumbs {
   color: var(--umbfy-s-muted, var(--umbfy-color-text-secondary, #334155));
 }
@@ -965,6 +1072,23 @@ html.umbfy-nav-open { overflow: hidden; }
 }
 .umbfy-page-header { padding-block: var(--umbfy-space-12, 3rem) var(--umbfy-space-6, 1.5rem); }
 .umbfy-page-header__title { margin: 0 !important; }
+
+/* 0.105: looks of the page title band (Site Settings > Website > Page Title Banner Look). Plain keeps the
+   band above; the others paint a full-width band so an ordinary page reads as designed as a Hero page. */
+.umbfy-page-header--muted,
+.umbfy-page-header--brand,
+.umbfy-page-header--dark { padding-block: var(--umbfy-space-10, 2.5rem); margin-bottom: var(--umbfy-space-8, 2rem); }
+.umbfy-page-header--muted {
+  background: var(--umbfy-color-surface-muted, #f1f5f9);
+  border-block-end: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
+}
+.umbfy-page-header--brand { background: var(--umbfy-color-brand, #2563eb); color: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-page-header--dark { background: var(--umbfy-color-surface-inverse, #0f172a); color: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-page-header--centred { text-align: center; }
+.umbfy-page-header--centred .umbfy-page-header__title {
+  padding-block-end: var(--umbfy-space-4, 1rem);
+  border-block-end: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
+}
 
 /* ---------------------------------------------------------------- footer */
 .umbfy-component--footer {
@@ -2514,6 +2638,9 @@ html:not(.umbfy-js) .umbfy-code__copy { display: none; }
 /* Scoped under .umbfy-site so the site's link colour (.umbfy-site a:not(.umbfy-btn)) never wins over the dock's. */
 .umbfy-site .umbfy-dock .umbfy-dock__link {
   position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
+  /* min-width:0 lets a long entry name shrink to its share of the bar; without it the button keeps its
+     min-content width and neighbouring labels overlap on a phone (#270). */
+  min-width: 0; max-width: 100%;
   min-height: 4rem; padding: .375rem .25rem; color: inherit; background: none; border: 0; border-radius: 0;
   font: inherit; font-size: .7rem; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -2914,10 +3041,28 @@ html.umbfy-motion-on [class*="umbfy-cd--parallax-"].umbfy-has-bg-image {
   .umbfy-component--card-grid.umbfy-component--variant-featured .umbfy-card:first-child { grid-column: span 2; grid-row: span 2; }
   .umbfy-component--card-grid.umbfy-component--variant-featured .umbfy-card:first-child .umbfy-card__title { font-size: var(--umbfy-type-h3-size, 1.35rem) !important; }
 }
+/* Card Grid › Bento (0.105): a tiled pattern of six that repeats, set by position so editors never size cards.
+   1 = lead (2×2), 2 = wide, 3–4 = tiles, 5–6 = wide: twelve cells, exactly three full rows of four.
+   A card given its own Width or Height keeps it: the pattern skips it. Phones stack evenly. */
+@media (min-width: 64rem) {
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card-grid__items {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(12rem, auto);
+    grid-auto-flow: row dense;
+  }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card { height: 100%; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:nth-child(6n + 1):not(.umbfy-card--span, .umbfy-card--row-span) { grid-column: span 2; grid-row: span 2; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:is(:nth-child(6n + 2), :nth-child(6n + 5), :nth-child(6n)):not(.umbfy-card--span) { grid-column: span 2; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:nth-child(6n + 1) .umbfy-card__title { font-size: var(--umbfy-type-h3-size, 1.35rem) !important; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:nth-child(6n + 1) .umbfy-card__media { aspect-ratio: auto; flex: 1 1 auto; min-height: 12rem; object-fit: cover; }
+  /* A grid that stops mid-pattern closes its last row, so it never ends in a hole. */
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:last-child:nth-child(6n + 3):not(.umbfy-card--span) { grid-column: span 2; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:last-child:nth-child(6n + 2):not(.umbfy-card--row-span) { grid-row: span 2; }
+  .umbfy-component--card-grid.umbfy-component--variant-bento .umbfy-card:last-child:is(:nth-child(6n + 5), :nth-child(6n + 1)):not(.umbfy-card--span) { grid-column: 1 / -1; grid-row: auto; }
+}
 /* Related Content › Compact */
 .umbfy-component--related-content.umbfy-component--variant-compact .umbfy-card { --umbfy-card-padding: var(--umbfy-space-4, 1rem); }
 .umbfy-component--related-content.umbfy-component--variant-compact .umbfy-card__media { aspect-ratio: 16 / 7; }
-
 
 /* CTA banner: Split (copy beside the image once the band is wide enough) and Full Background. */
 @container umbfy-cta (min-width: 48rem) {
@@ -3737,7 +3882,6 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
   backdrop-filter: saturate(1.2) blur(8px);
 }
 
-
 /* ---------- Around: countdown, schedule, case studies ---------- */
 .umbfy-countdown { text-align: center; }
 .umbfy-countdown__units { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--umbfy-space-4, 1rem) var(--umbfy-space-6, 1.5rem); list-style: none; margin: 0; padding: 0; }
@@ -4105,6 +4249,26 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-site-map__description,
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-site-map__empty { color: inherit; opacity: .8; }
 
+/* Back to top (0.105, umbfy-back-to-top.js): appears after 60% of a screen of scrolling, in the theme's brand colours.
+   It sits above the content but below the consent banner and modal dialogs. */
+.umbfy-back-to-top {
+  position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 40; display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border: 1px solid var(--umbfy-scheme-brand-border, transparent); border-radius: 999px; cursor: pointer;
+  background: var(--umbfy-scheme-brand-bg, var(--umbfy-color-primary, #2563eb));
+  color: var(--umbfy-scheme-brand-fg, #fff);
+  box-shadow: 0 6px 18px rgb(0 0 0 / .18);
+  opacity: 0; visibility: hidden; transform: translateY(.75rem);
+  transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s, background-color .15s ease;
+}
+.umbfy-back-to-top.is-visible { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.umbfy-back-to-top:hover { background: var(--umbfy-scheme-brand-hover, var(--umbfy-color-primary-hover, #1d4ed8)); }
+.umbfy-back-to-top:focus-visible { outline: 3px solid var(--umbfy-focus-color, var(--umbfy-color-primary, #2563eb)); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .umbfy-back-to-top { transition: none; } }
+@media print { .umbfy-back-to-top { display: none; } }
+/* The button rests over the footer's last row: keep the legal links clear of it. */
+.umbfy-js .umbfy-footer__bottom { padding-bottom: 3.5rem; }
+
 /* ---------- page layout (SK-08.4.7) ----------
    A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the
    site's width, and a section or block that chooses its own width (--umbfy-block-width) keeps it. */
@@ -4112,3 +4276,4 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-main.umbfy-layout--wide { --umbfy-section-width: var(--umbfy-container-extra-wide, 90rem); }
 .umbfy-main.umbfy-layout--full,
 .umbfy-main.umbfy-layout--landing { --umbfy-section-width: 100%; }
+

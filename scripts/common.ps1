@@ -161,6 +161,33 @@ function Resolve-UmbfyPackedArtifact {
     }
 }
 
+function Assert-UmbfyArtifactIdentity {
+    # Identity of a nupkg a validation host is about to install or restart on: the provenance sidecar beside
+    # it, checked against the file's own bytes. Installation evidence is only evidence if the artifact can be
+    # named, so this fails closed unless the caller says the package is deliberately unidentified (#266).
+    param(
+        [Parameter(Mandatory)][string]$Nupkg,
+        [switch]$AllowUnidentified
+    )
+
+    $sha = (Get-FileHash -LiteralPath $Nupkg -Algorithm SHA256).Hash
+    $sidecar = "$Nupkg.build.json"
+    if (-not (Test-Path -LiteralPath $sidecar)) {
+        if (-not $AllowUnidentified) {
+            throw "$(Split-Path $Nupkg -Leaf) carries no provenance, so the host cannot say which build it is running. Pack it with scripts/Pack-Extension.ps1, or pass -AllowUnidentifiedPackage."
+        }
+
+        return [pscustomobject]@{ Sha256 = $sha; SourceId = $null; BuiltUtc = $null; Sidecar = $null }
+    }
+
+    $record = Get-Content -LiteralPath $sidecar -Raw | ConvertFrom-Json
+    if ($record.sha256 -ne $sha) {
+        throw "$(Split-Path $Nupkg -Leaf) does not match its provenance: the file hashes to $sha, the record says $($record.sha256)."
+    }
+
+    return [pscustomobject]@{ Sha256 = $sha; SourceId = $record.sourceId; BuiltUtc = $record.builtUtc; Sidecar = $sidecar }
+}
+
 function Add-UmbfyDependenciesToFeed {
     # Clean-install checks restore from a local feed: every extension needs Shared and Hub, so pack them when the
     # artifacts are missing and copy the primary nupkgs into the feed.

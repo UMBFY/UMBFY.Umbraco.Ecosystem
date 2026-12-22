@@ -40,14 +40,17 @@ public sealed class TypographyRolesTests
         Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<RecipeTypeRole>>(Project(rows).Type.Roles));
 
     [Fact]
-    public void Typography_is_a_collection_on_the_fonts_tab()
+    public void Typography_is_a_collection_set_through_the_headings_library()
     {
         NativeThemeProperty property = NativeThemeProperties.All
             .Single(p => p.Alias == SiteBuilderAliases.ThemeTypography);
 
         Assert.Equal(NativeThemeValueKind.Collection, property.Kind);
-        Assert.Equal(NativeThemeProperties.FontsTab, property.Tab);
+        // 0.105: the Headings tab's library edits it; the collection itself is kept in Advanced.
+        Assert.Equal(NativeThemeProperties.AdvancedTab, property.Tab);
+        Assert.Equal("headingValues", property.Group);
         Assert.Equal("Type.Roles", property.RecipePath);
+        Assert.Equal(SiteBuilderAliases.ThemeTypography, StyleLibraries.Headings.CollectionAlias);
     }
 
     [Fact]

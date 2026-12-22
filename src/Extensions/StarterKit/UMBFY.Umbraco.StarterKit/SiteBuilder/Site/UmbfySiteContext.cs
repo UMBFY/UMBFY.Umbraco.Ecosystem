@@ -100,6 +100,9 @@ public sealed record UmbfySiteContext(
     /// <summary>Where and how breadcrumbs render (Site Settings › Website).</summary>
     public BreadcrumbChrome BreadcrumbChrome { get; init; } = BreadcrumbChrome.Default;
 
+    /// <summary>Look of the page title band (0.105). Site-wide; a page can still hide the band.</summary>
+    public PageBannerChrome PageBannerChrome { get; init; } = PageBannerChrome.Default;
+
     /// <summary>Optional notice shown on every page (Site Settings › Website).</summary>
     public string? CommonNotice { get; init; }
 }
@@ -196,6 +199,9 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
         FooterRenderModel footer = BuildFooter(footerSource, websiteFooter, values, brand, siteName, theme, settings.Contact, render);
         PageLayout layout = PageLayout.For(page);
         BreadcrumbTrail breadcrumbs = values.Bool(SiteBuilderAliases.ShowBreadcrumbs, defaultValue: true) &&
+                                      // The page's own switch, on unless an editor turned it off. The site-wide
+                                      // one still wins: a website with breadcrumbs off shows none anywhere.
+                                      PublishedValues.Bool(page, SiteBuilderAliases.PageBreadcrumbs, defaultValue: true) &&
                                       !layout.HidesBreadcrumbs && !PublishedContentCompat.SameAs(page, root)
             ? BuildBreadcrumbs(page, root)
             : BreadcrumbTrail.Empty;
@@ -222,6 +228,7 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             BreadcrumbChrome = new BreadcrumbChrome(
                 BreadcrumbChrome.ParsePlacement(values.Text(SiteBuilderAliases.BreadcrumbPlacement)),
                 BreadcrumbChrome.ParseStyle(values.Text(SiteBuilderAliases.BreadcrumbStyle))),
+            PageBannerChrome = new PageBannerChrome(PageBannerChrome.Parse(values.Text(SiteBuilderAliases.PageBannerStyle))),
             CommonNotice = values.Text(SiteBuilderAliases.CommonNotice),
         };
     }

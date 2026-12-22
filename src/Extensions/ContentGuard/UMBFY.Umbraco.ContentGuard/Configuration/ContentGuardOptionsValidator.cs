@@ -28,6 +28,9 @@ public sealed class ContentGuardOptionsValidator : IValidateOptions<ContentGuard
         if (options.PublishGuard.ConfirmationTtlSeconds is < 30 or > 3600)
             return ValidateOptionsResult.Fail("UMBFY:ContentGuard:PublishGuard:ConfirmationTtlSeconds must be between 30 and 3600.");
 
+        if (options.PublishGuard.IndexInitializationWaitSeconds is < 0 or > 600)
+            return ValidateOptionsResult.Fail("UMBFY:ContentGuard:PublishGuard:IndexInitializationWaitSeconds must be between 0 and 600.");
+
         if (options.PublishGuard.VisibleTake is < 1 or > 100)
             return ValidateOptionsResult.Fail("UMBFY:ContentGuard:PublishGuard:VisibleTake must be between 1 and 100.");
 

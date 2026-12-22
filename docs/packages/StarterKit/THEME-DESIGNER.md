@@ -263,6 +263,154 @@ A Theme that a site's settings use cannot be moved to the recycle bin. The messa
   - The schema moves to site-builder v6, which adds the Theme type, the `siteTheme` and `pageTheme` pickers, and relabels `theme` as "Built-in Theme".
   - No content is moved, and existing sites render byte-identical HTML (verified on seven sites upgraded from 0.13).
 
+## Ready palettes (0.105)
+
+The top of the theme's **Colours** tab offers twelve ready colour combinations: Ocean, Corporate, Midnight,
+Lavender, Forest, Mint, Sunset, Terracotta, Rose, Coral, Gold and Monochrome. Each card draws the
+palette's brand, second, highlight, page and dark colours, a heading sample and a button, and says in one line
+where it suits.
+
+- **What a pick does.** It fills all nine colour fields on the open draft, the way **Based on** fills the tabs,
+  so the fields stay the one owner of each value: **Save and publish** saves them, **Discard changes** undoes
+  them. Fonts, shapes, spacing and the button and section styles are not touched.
+- **After a pick.** Any colour can be changed by hand. The picker then says the colours were started from that
+  palette and have changed since; picking it again goes back to it.
+- **Every colour picker follows the draft.** The swatches under each colour field ("This theme's colours", then
+  lighter and darker variations of primary, secondary and accent) and every colour scheme card (Page, Brand,
+  Accent, Dark…) follow the colour fields as they stand on the open draft. That includes the fields inside a
+  Button or Section style. A palette pick, or any colour change, shows everywhere at once, before the theme is
+  saved. The scheme cards come from `POST design/palette/draft`, which builds the palette from the saved recipe
+  with only its colours replaced. It is read only, and a value that is not a colour keeps the saved one
+  (`DraftColors`). Evidence: [swatches](evidence/2026-12-22-live-theme-swatches.png),
+  [scheme cards](evidence/2026-12-22-live-scheme-cards.png).
+- **Readability.** Every palette passes every check in section 4, the warnings as well as the blocking ones,
+  so a fresh pick never opens with a readability warning. `ThemePaletteTests` holds them to that.
+- **Where they come from.** `ThemePaletteCatalog` on the server, sent with the theme designer's options, so a
+  later package version's palettes reach a site without a data type change. Values are written through
+  `ThemeRecipeProjection.Flatten`, exactly as a preset writes them. The field itself (`colorPalette`, editor
+  `Umbfy.StarterKit.PropertyEditorUi.ColourPalette`) only stores the id of the palette last applied; the
+  projection never reads it. Ids are stored on themes and are never renamed or removed.
+
+
+### Colour scales (0.105)
+
+The palette sidebar draws a ten-step scale under each colour (`colourScale` in `palette-library.ts`: 50–400
+towards white, 500 the colour, 600–900 towards black). Clicking a step sets that field. A field's scale comes
+from `scaleSource`: Primary hover and Link hover use the Primary; an empty Secondary or Accent uses the Primary;
+an empty Heading uses Text, then Dark; an empty Text uses Dark. Each step's tooltip gives its contrast on the
+page background, and "Aa" marks the readable ones (4.5:1).
+Evidence: [scales](evidence/2026-12-22-palette-colour-scales.png).
+
+### Block background: Image or Video (0.105)
+
+A block takes its colours from **Settings › Section style** (cards drawn from the Sections library), so its
+**Background** is only for a picture behind the text: **Theme** (nothing), **Image**, or **Video**. Video
+(`kind: "video"`, `mediaKey` the file, optional `posterMediaKey`) renders as classes plus
+`--umbfy-bg-video:url(...)` on the block, and `umbfy-bg-video.js` adds a muted, looping, inline `<video>`
+under the overlay and a pause/play button. The poster is the block's ordinary background image, so it shows
+without JavaScript, before playback and for reduced motion. Only `.mp4`, `.webm`, `.m4v` and `.ogv` render;
+the URL passes the same checks as image URLs. Older Colour, Gradient, None, Custom and Theme colour values
+keep rendering and show as an "Older setting" tile only on a block that already uses one.
+Evidence: [editor](evidence/2026-12-22-block-background-video-editor.png),
+[older value](evidence/2026-12-22-block-background-older-colour.png),
+[site](evidence/2026-12-22-block-background-video-site.png) (QA page restored afterwards).
+
+### Button styles library (0.105)
+
+The Buttons tab is a library too, built on the same parts as Sections (`StyleLibraries.Buttons`): the Base
+button and each named style as cards showing the button at rest and on hover, and **New button style**. The
+sidebar's preview shows the button at rest, on hover/focus/press, with an icon (live: hover it to see the hover
+effect), on a dark band, and on a phone (full width when the style says so). Settings are grouped: Kind and
+colour scheme; Colours (fill, label, border, gradient); Hover, focus and press (hover colours, hover gradient,
+hover effect); Shape and size; Label; Icon; On mobile; and, for the Base button only, Every button on the site
+(the theme-wide corners and case). The fields and `themeButtonStyles` moved to **Advanced › Button style
+values** (component schema v35). A solid style with its own fill and no hover colour now darkens its own fill
+on hover rather than switching to the scheme's hover colour.
+Evidence: [library](evidence/2026-12-22-button-library.png), [sidebar](evidence/2026-12-22-button-style-sidebar.png).
+
+### Heading styles library (0.105)
+
+A block's own **Heading override**, **Intro text override** and **Body text override** are on its Advanced tab
+(schema v37): the theme's heading styles cover them, so the Design tab shows only Style, Section style, Background
+and Design & Motion. A value set before 0.105 is kept and still wins.
+
+The Headings tab (after Fonts) is a library of fixed styles (`StyleLibraries.Headings`, `Roles` in its
+configuration): the **Base heading** and one card per role of `TypographyRoles.All`, grouped Display, Headings,
+Body text, Small text. A role's style is its typography row (`themeTypography`, keyed by role); there is no "New
+style", the sidebar has no name box, and **Reset to base** removes the row. Settings: Font, colour and weight;
+Case and spacing; Size on each screen. The preview (`typeLook`) mirrors `ThemeRecipeBuilder.Typography`, so card
+and sidebar sizes match the site. The Base heading holds the scale, weight, uppercase, line height and letter
+spacing; the heading font pickers stay on Fonts.
+
+CSS: a row writes `--umbfy-type-<role>-weight`, `-color` and, for its own letter spacing, `-tracking` (read by
+`h1`–`h6` before the Base heading's spacing, since the scale always sets `-letter-spacing`). `h1`–`h6` and
+`.umbfy-type-*` read `-color`; `.umbfy-scheme`, `.umbfy-on-dark`, `.umbfy-has-bg-image` and any Section style
+that sets heading or text colour reset it to `initial`, so a band keeps readable headings. A heading block's
+weight class (`umbfy-heading--weight-*`) still wins. Fields moved to **Advanced › Heading style values**
+(component schema v36). Fix: dropdown picks inside a block are stored as JSON text and are now read as the pick.
+Evidence: [library](evidence/2026-12-22-heading-library.png), [base](evidence/2026-12-22-heading-base-sidebar.png),
+[Heading 2 sidebar](evidence/2026-12-22-heading-style-sidebar.png), [site](evidence/2026-12-22-heading-style-site.png).
+
+### Section styles library (0.105)
+
+The Sections tab holds one field, **Section styles**: the Base section and each named style as a card drawn in
+its own colours, and **New section style**. Clicking a card opens a sidebar:
+
+- A **live preview** stays at the top and follows every change: eyebrow (and its rule), heading, description,
+  body text, a link (hover it), highlighted words, list markers, muted text and a button with a text link.
+  A named style is drawn over the Base section, as on the site.
+- The settings below are grouped: Background; Text; Links and highlights; Buttons; Border, corners and shadow;
+  Spacing and alignment; On mobile. Each group says how many of its settings the style sets. Every field uses
+  the editor it has always had (scheme tiles, colour swatches, the angle dial).
+- **Save** (or **Add style**), **Duplicate**, **Delete style**. Nothing changes on the theme until then, and the
+  theme is still saved with its own Save; Discard changes undoes it.
+
+Storage is unchanged. The library (`sectionStyleLibrary`, data type "UMBFY - Section Style Library") stores
+nothing: it writes the base fields and the `themeSectionStyles` Block List, which moved to **Advanced › Section
+style values** (component schema v34). A named style keeps its block key, so blocks that use it keep it after
+a rename. The field map (base alias, named alias, role, group) is `StyleLibraries.cs`; the client receives it
+as the data type's configuration, and `StyleLibraryTests` fails if a field is left out of it.
+Evidence: [library](evidence/2026-12-22-section-library.png),
+[sidebar](evidence/2026-12-22-section-style-sidebar.png).
+
+### Your palettes (0.105)
+
+The Colours tab holds only the palettes. Clicking a card opens it in a sidebar rather than applying it:
+
+- **A ready palette** shows a preview (page, heading, body text, link, button, dark section), its colours in
+  three groups (Brand; Text; Page and sections) and its contrast. **Use this palette** fills the theme's
+  colours with it. **Copy to my palettes** adds an editable copy and opens it.
+- **One of your palettes** can be renamed and have any colour changed (colour picker or hex; optional colours
+  have Clear, which lets the theme derive them). **Save** keeps the changes, **Save and use** also applies it,
+  **Delete palette** removes the palette, not the colours.
+- **New palette** opens the sidebar on the theme's current colours.
+
+Nothing changes on the theme until an action is chosen, and the theme is still saved with its own Save. The
+card in use is marked **In use**. Fields that were empty when a palette was saved are cleared again when it is
+used, so the theme derives them as before.
+
+The nine colour fields themselves are in **Advanced › Colour values** (moved, not removed: component schema
+v33 moves them into the group on upgrade and relabels the palette field "Palettes"). If one is changed there,
+the Colours tab says the theme started from its palette and has been changed since.
+Evidence: [Colours tab](evidence/2026-12-22-palettes-tab.png),
+[ready palette sidebar](evidence/2026-12-22-palette-sidebar-ready.png),
+[own palette sidebar](evidence/2026-12-22-palette-sidebar-own.png).
+
+- Each card shows its contrast: body text and headings on the background, and a white button label on the
+  primary, against WCAG AA 4.5:1. "Check contrast" names the pair that fails. Saving is never blocked; the
+  built-in palettes are the ones guaranteed to pass.
+- Every colour field offers the saved palettes' colours as a **Your palettes** swatch row, after the theme's
+  own colours and their variations. That includes the fields inside Button and Section styles.
+- Storage: the palette field's own value. With no saved palettes it is the id last applied, as before. With
+  any, it is `{"selected":"…","custom":[{"id":"custom-1","name":"…","values":{alias: colour}}]}`. Up to 24
+  palettes per theme; names up to 40 characters; ids are never reused. On read, anything that is not a hex
+  colour (or a background word) is dropped, so nothing else reaches a style attribute. The field moved to
+  "UMBFY - Colour Palettes" (text storage), because the first data type held 512 characters. Upgraded sites
+  are re-pointed; only the id of the palette last applied was stored before, and it is not carried over.
+- Palettes belong to one theme. Copying them to another theme is not built yet.
+
+Evidence: [Your palettes](evidence/2026-12-22-your-palettes.png).
+
 ## Colour schemes and button styles (0.34.0)
 
 Two libraries live under **Colours → Advanced** (Simple mode links across so everyday brand editing stays short):
@@ -278,6 +426,50 @@ Two libraries live under **Colours → Advanced** (Simple mode links across so e
 
 Both are stored in the recipe (`palette.schemes`, `buttons.styles`) and compiled into the theme's stylesheet;
 the preview API returns the resolved schemes.
+
+## The Fonts tab (0.105)
+
+The Fonts tab reads top to bottom in the order an editor works:
+
+| Group | Fields |
+| --- | --- |
+| Font families | Font library (the faces the theme may use), Font hosting |
+| Body text | Body font, its own-font name, category and files, base size, weight, line height, letter spacing, paragraph spacing |
+| Headings | Heading font, its own-font name, category and files, heading scale, weight, uppercase, line height, letter spacing |
+| Heading styles | Typography: per-role styles (font from the library, size per screen width, case, spacing) |
+| Text details | Bold weight, list indent and spacing, table header weight, link underline |
+
+- **Upgrades:** the fields shipped loose on the tab. The schema step (component schema v30) creates the five
+  groups inside the tab and moves the fields into them with their values. Nothing is removed, and a second run
+  changes nothing.
+- **Font picker:** choosing a font starts with where it comes from: **Google Fonts** (with Sans, Serif, Display
+  and Mono filters), **System fonts** (download nothing), **Font library** (this theme's own list) or **Your own
+  font** (files from Media). The picker opens on the provider of the stored font. Choosing "Your own font"
+  stores `custom`, as before. The body font previews running text; the heading font previews a headline.
+- **Own-font fields:** the name, category and files fields beside each font apply only to "Your own font". With
+  [Property Rules](PROPERTY-RULES.md) imported, they show only while it is the choice.
+
+Evidence: [groups](evidence/2026-12-22-fonts-tab-groups.png), [providers](evidence/2026-12-22-font-providers.png).
+
+## Gradient shapes, image repeat and text on images (0.105)
+
+- **Gradient shape:** section styles (and the Base Content Section) have a **Gradient shape** field: Linear (a
+  straight blend at the angle), Radial (spreads from the centre) or Angular (CSS `conic-gradient`, turning round
+  the centre from the angle). The block **Background** setting offers the same three shapes. Empty is linear, so
+  existing gradients look the same. One helper (`GradientCss`) writes the CSS for both.
+- **Image repeat:** an image background can be **Fill area**, **Show whole image** or, new, **Natural size**.
+  When the image does not fill the area, **Repeat** offers Once, Tile, Across and Down. Empty is no-repeat, as
+  before. Only those four values reach the page.
+- **Text on an image:** the text takes the overlay colour scheme's text colour, or light text when no overlay
+  colour is set. Under the overlay the editor shows whether the text reads on any photo. It checks the worst case
+  (white under light text, black under dark) through the overlay at WCAG AA 4.5:1. When the text fails, a button
+  raises the overlay to the weakest strength that passes. If the overlay colour is too close to its own text
+  colour, it says to pick another. A new image background starts at that strength (60% or more), so it is
+  readable before anyone touches it. On the QA host the Dark overlay needed 65% (4.9:1); Brand needed 85%.
+
+Evidence: [gradient shape tiles](evidence/2026-12-22-gradient-shapes.png),
+[image fit and repeat](evidence/2026-12-22-background-image-repeat.png),
+[readability check](evidence/2026-12-22-background-readability.png).
 
 ## Tag-based typography (SK-R02B, V1 issue #433)
 

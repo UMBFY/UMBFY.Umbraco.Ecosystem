@@ -101,6 +101,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 cancellationToken)
             .ConfigureAwait(false);
+        // 0.105: the palette field moves to text storage so it can keep the theme's own palettes. Only the id of
+        // the palette last applied was stored before, and the colour fields themselves keep every colour.
+        await RepointPropertyAsync(
+                SiteBuilderAliases.ThemeDocumentTypeKey,
+                "colorPalette",
+                nativeProperties.First(p => p.Alias == "colorPalette").DataType,
+                [SiteBuilderAliases.ColourPaletteDataTypeKey],
+                created,
+                cancellationToken)
+            .ConfigureAwait(false);
         // "Based on" shipped as a plain text box in 0.103: re-point it at the preset picker. Both store text,
         // so a theme keeps the preset id it already has.
         await RepointPropertyAsync(
@@ -120,7 +130,35 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 .ConfigureAwait(false);
         }
 
+        // 0.105: the Colours tab holds only the palettes now (each opens in a sidebar); its one field is "Palettes".
+        NativeThemeProperty palettes = NativeThemeProperties.All.First(p => p.Alias == "colorPalette");
+        await RelabelPropertyAsync(theme, palettes.Alias, palettes.Label, palettes.Description, created, cancellationToken)
+            .ConfigureAwait(false);
+
+        // 0.105: the gradient angle was a number box an editor had to picture; it is a dial that draws the
+        // direction now. Both store the same whole number over Umbraco.Integer, so a site that already has an
+        // angle keeps it and only the control changes.
+        IDataType gradientAngle = await EnsureGradientAngleDataTypeAsync(created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+        foreach ((Guid element, string alias) in new[]
+                 {
+                     (SiteBuilderAliases.ThemeButtonStyleKey, SiteBuilderAliases.ButtonStyleGradientAngle),
+                     (SiteBuilderAliases.ThemeSectionStyleKey, SiteBuilderAliases.SectionStyleGradientAngle),
+                     (SiteBuilderAliases.ThemeDocumentTypeKey, SiteBuilderAliases.SectionBaseGradientAngle),
+                 })
+        {
+            await RepointPropertyAsync(
+                    element,
+                    alias,
+                    gradientAngle,
+                    [StarterKitDataTypeCatalog.IntegerKey],
+                    created,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         await EnsureNativeThemeTabOrderAsync(cancellationToken).ConfigureAwait(false);
+        await ArrangeThemeGroupsAsync(cancellationToken).ConfigureAwait(false);
         await EnsureDocumentStructureAsync(designsFolder, [], [theme], created, cancellationToken).ConfigureAwait(false);
 
         // Before 0.15 the built-in theme selector was the only "Theme" field; it is now the fallback.

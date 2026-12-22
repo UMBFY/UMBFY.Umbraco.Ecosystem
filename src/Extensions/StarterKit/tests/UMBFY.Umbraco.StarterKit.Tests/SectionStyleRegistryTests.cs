@@ -169,7 +169,7 @@ public sealed class SectionStyleRegistryTests
     [Fact]
     public void Names_are_trimmed_capped_and_defaulted()
     {
-        Assert.Equal("umbfy-s1", new RecipeSectionStyle { Id = "umbfy-s1" }.NormalizeFields().Name);
+        Assert.Equal(SectionStyleCatalog.UnnamedName, new RecipeSectionStyle { Id = "umbfy-s1" }.NormalizeFields().Name);
         Assert.Equal(
             SectionStyleCatalog.DefaultName,
             new RecipeSectionStyle { Id = StyleRegistry.SectionDefaultId }.NormalizeFields().Name);

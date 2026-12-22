@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core;
@@ -52,6 +53,48 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 skipped,
                 cancellationToken)
             .ConfigureAwait(false);
+
+        // A gradient's direction, turned on a dial that draws the gradient, rather than typed as a number an
+        // editor has to picture. Umbraco.Integer over the same whole number the number box stored, so every
+        // angle already saved keeps its meaning and nothing has to be migrated.
+        IDataType angle = await EnsureGradientAngleDataTypeAsync(created, skipped, cancellationToken)
+            .ConfigureAwait(false);
+
+        // The Colours tab's palettes. The value is the id last applied, or (0.105) JSON that also holds the theme's
+        // own palettes: {"selected":"…","custom":[{"id","name","values":{alias:colour}}]}. Text storage, because
+        // a few palettes outgrow the 512 characters a Plain.String over Nvarchar holds; the built-in palettes come
+        // from the theme designer's options, so a newer package's palettes reach a site without a change here.
+        IDataType palette = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.ColourPaletteLibraryDataTypeKey,
+                "UMBFY - Colour Palettes",
+                Constants.PropertyEditors.Aliases.PlainString,
+                PropertyEditorCatalog.ColourPalette,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Ntext,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // 0.105: the style libraries (cards and a sidebar over the fields they edit). They store nothing of their
+        // own; the configuration tells the client which fields are the base style and which the named ones.
+        Dictionary<string, IDataType> libraries = new(StringComparer.Ordinal);
+        foreach (StyleLibrary library in StyleLibraries.All)
+        {
+            libraries[library.Alias] = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                    library.DataTypeKey,
+                    library.DataTypeName,
+                    Constants.PropertyEditors.Aliases.PlainString,
+                    PropertyEditorCatalog.StyleLibrary,
+                    SchemaFolderCatalog.DtThemeAppearanceKey,
+                    ValueStorageType.Nvarchar,
+                    new Dictionary<string, object>(StringComparer.Ordinal) { ["library"] = library.ToConfigJson() },
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         // The page background is the one colour that also takes a word (white, warm, cool, tinted), so it has
         // a data type of its own: the words are offered there and nowhere else.
@@ -108,8 +151,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             // reconcile: the item list is package-owned, so an upgrade that adds a value updates the data type.
             // V1 issue #434: a set with a picture set is drawn by the shared Visual Choice editor — the same
             // tiles a block's settings use. A set that needs the theme's own colours to be drawn names its own
-            // editor instead; only the font host, whose values are words with nothing to draw, is still a
-            // plain core drop-down.
+            // editor instead. 0.105: the font host, the last plain drop-down, has tiles too.
             choices[set.Id] = await _siteDataTypes.EnsureDropdownAsync(
                     set.Key,
                     set.Name,
@@ -128,11 +170,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         }
 
         IDataType buttonStyles = await EnsureButtonStyleCollectionAsync(
-                dts, choices, color, created, skipped, cancellationToken)
+                dts, choices, color, angle, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         IDataType sectionStyles = await EnsureSectionStyleCollectionAsync(
-                dts, choices, color, buttonStylePicker, created, skipped, cancellationToken)
+                dts, choices, color, angle, buttonStylePicker, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         // V1 issue #434: a field that names one of the theme's own fonts, drawn by the same Style Id Picker as
@@ -155,7 +197,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             .ConfigureAwait(false);
 
         IDataType typography = await EnsureTypographyCollectionAsync(
-                dts, choices, fontRef, created, skipped, cancellationToken)
+                dts, choices, fontRef, color, created, skipped, cancellationToken)
             .ConfigureAwait(false);
 
         // The drop-down the picker replaced (schema v43-v45, never released): an install provisioned with it
@@ -220,7 +262,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 p.Label,
                 DataTypeFor(
                     p, dts, color, pageBackground, choices, preset, sectionStyles, buttonStyles,
-                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography),
+                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography, angle, palette, libraries),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -241,6 +283,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType color,
+        IDataType angle,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -326,6 +369,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         "Border on hover, focus and press", color,
                         "ink", "Colours", 50, "One value for all three states, so they cannot disagree."),
                     Prop(
+                        SiteBuilderAliases.ButtonStyleHoverEffect,
+                        "Movement on hover and focus", choices["button-style-hover-effect"],
+                        "ink", "Colours", 60,
+                        "What the button does under the pointer, beside changing colour. Dropped for anyone "
+                        + "whose system asks for less motion."),
+                    Prop(
                         SiteBuilderAliases.ButtonStyleGradientFrom, "Gradient from", color,
                         "gradient", "Gradient", 0,
                         "A gradient fill instead of the flat one. Both ends must be set, or the button keeps "
@@ -334,9 +383,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.ButtonStyleGradientTo, "Gradient to", color,
                         "gradient", "Gradient", 10, "The other end of the fill."),
                     Prop(
-                        SiteBuilderAliases.ButtonStyleGradientAngle, "Gradient angle", dts.Integer,
+                        SiteBuilderAliases.ButtonStyleGradientAngle, "Gradient angle", angle,
                         "gradient", "Gradient", 20,
-                        "Degrees, 0 to 360. Empty uses 135, a diagonal from the top left."),
+                        "Turn the dial, which draws the direction it is setting. Empty follows 135, a diagonal "
+                        + "from the top left."),
                     Prop(
                         SiteBuilderAliases.ButtonStyleHoverGradientFrom,
                         "Gradient from, on hover", color,
@@ -359,7 +409,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 skipped,
                 cancellationToken,
-                blockLabel: "{{" + SiteBuilderAliases.ButtonStyleName + "}}",
+                blockLabel: BlockLabel(SiteBuilderAliases.ButtonStyleName),
                 maxBlocks: ButtonStyleCatalog.MaxCustom)
             .ConfigureAwait(false);
     }
@@ -373,6 +423,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType color,
+        IDataType angle,
         IDataType buttonStylePicker,
         List<string> created,
         List<string> skipped,
@@ -404,8 +455,13 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         "End of the gradient."),
                     Prop(
                         SiteBuilderAliases.SectionStyleGradientAngle, "Gradient angle",
-                        dts.Integer, "style", "Style", 13,
-                        "Direction in degrees, 0 to 360. Empty uses 135, a diagonal."),
+                        angle, "style", "Style", 13,
+                        "Turn the dial, which draws the direction it is setting. Empty follows 135, a diagonal."),
+                    Prop(
+                        SiteBuilderAliases.SectionStyleGradientType, "Gradient shape",
+                        choices["gradient-type"], "style", "Style", 14,
+                        "Linear blends in a straight line at the angle; Radial spreads from the centre; Angular "
+                        + "turns round the centre, starting at the angle. Empty is linear."),
                     Prop(
                         SiteBuilderAliases.SectionStylePadding, "Padding", choices["section-style-padding"],
                         "style", "Style", 20, "Vertical space inside the band."),
@@ -498,7 +554,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 skipped,
                 cancellationToken,
-                blockLabel: "{{" + SiteBuilderAliases.SectionStyleName + "}}",
+                blockLabel: BlockLabel(SiteBuilderAliases.SectionStyleName),
                 maxBlocks: SectionStyleCatalog.MaxCustom)
             .ConfigureAwait(false);
 
@@ -512,6 +568,89 @@ public sealed partial class StarterKitComponentSchemaInstaller
     /// end rather than in its declared place. Only the package's own tabs are touched, and only their sort
     /// order; a tab a site added keeps its position. Idempotent.
     /// </summary>
+    /// <summary>
+    /// 0.105: groups the Fonts tab the way an editor works through it (<see cref="NativeThemeProperties.FontsGroups"/>):
+    /// the fonts first, then body text, headings, heading styles and text details. The fields shipped loose on
+    /// the tab; they are moved into the groups with their values, and nothing is removed.
+    /// </summary>
+    private async Task ArrangeThemeGroupsAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_contentTypes.Get(SiteBuilderAliases.ThemeDocumentTypeKey) is { } theme
+            && (ArrangeFontsTab(theme) | ArrangeTabGroups(theme, NativeThemeProperties.AdvancedTab, NativeThemeProperties.AdvancedGroups)))
+        {
+            await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Puts each Fonts field in its group, in order. True when anything changed.</summary>
+    internal static bool ArrangeFontsTab(IContentType theme) =>
+        ArrangeTabGroups(theme, NativeThemeProperties.FontsTab, NativeThemeProperties.FontsGroups);
+
+    /// <summary>
+    /// Puts each of a tab's declared fields in its group, in order, creating the groups inside the tab and moving
+    /// a field from wherever an earlier schema left it (0.105: the colour values moved from Colours to Advanced).
+    /// True when anything changed.
+    /// </summary>
+    internal static bool ArrangeTabGroups(
+        IContentType theme, string tab, IReadOnlyList<(string Alias, string Name, int SortOrder)> groups)
+    {
+        if (!theme.PropertyGroups.Any(g => string.Equals(g.Alias, tab, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        bool dirty = false;
+        foreach ((string alias, string name, int sortOrder) in groups)
+        {
+            NativeThemeProperty[] fields = NativeThemeProperties.All
+                .Where(p => p.Tab == tab && p.Group == alias && theme.PropertyTypeExists(p.Alias))
+                .ToArray();
+            if (fields.Length == 0)
+            {
+                continue;
+            }
+
+            string groupAlias = tab + "/" + alias;
+            PropertyGroup? group = FindThemeGroup(theme, groupAlias);
+            if (group is null)
+            {
+                theme.AddPropertyGroup(groupAlias, name);
+                group = FindThemeGroup(theme, groupAlias)!;
+                dirty = true;
+            }
+
+            if (group.Type != PropertyGroupType.Group || group.Name != name || group.SortOrder != sortOrder)
+            {
+                group.Type = PropertyGroupType.Group;
+                group.Name = name;
+                group.SortOrder = sortOrder;
+                dirty = true;
+            }
+
+            foreach (NativeThemeProperty field in fields)
+            {
+                bool inGroup = group.PropertyTypes?.Any(t => string.Equals(t.Alias, field.Alias, StringComparison.OrdinalIgnoreCase)) == true;
+                if (!inGroup && theme.MovePropertyType(field.Alias, groupAlias))
+                {
+                    dirty = true;
+                }
+
+                IPropertyType type = theme.PropertyTypes.First(t => string.Equals(t.Alias, field.Alias, StringComparison.OrdinalIgnoreCase));
+                if (type.SortOrder != field.SortOrder)
+                {
+                    type.SortOrder = field.SortOrder;
+                    dirty = true;
+                }
+            }
+        }
+
+        return dirty;
+    }
+
+    private static PropertyGroup? FindThemeGroup(IContentType theme, string alias) =>
+        theme.PropertyGroups.FirstOrDefault(g => string.Equals(g.Alias, alias, StringComparison.OrdinalIgnoreCase));
+
     private async Task EnsureNativeThemeTabOrderAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -644,7 +783,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 skipped,
                 cancellationToken,
-                blockLabel: "{{" + SiteBuilderAliases.FontEntryName + "}}",
+                blockLabel: BlockLabel(SiteBuilderAliases.FontEntryName),
                 maxBlocks: ThemeEngine.Designer.StyleRegistry.SoftMaxStyles)
             .ConfigureAwait(false);
     }
@@ -658,6 +797,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         StarterKitDataTypeSet dts,
         IReadOnlyDictionary<string, IDataType> choices,
         IDataType fontRef,
+        IDataType color,
         List<string> created,
         List<string> skipped,
         CancellationToken cancellationToken)
@@ -694,6 +834,15 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         SiteBuilderAliases.TypeRoleTransform, "Letter case", choices["type-transform"],
                         "role", "Role", 40, "Empty follows the theme."),
                     Prop(
+                        SiteBuilderAliases.TypeRoleWeight, "Weight", choices["font-weight"],
+                        "role", "Role", 50, "How heavy the text is. Empty follows the theme."),
+                    Prop(
+                        SiteBuilderAliases.TypeRoleColor, "Colour", color,
+                        "role", "Role", 60,
+                        "Text colour on the page. In a band with colours of its own (a colour scheme, a dark or "
+                        + "image background, a section style) the band's colour stays, so text there is readable. "
+                        + "Empty follows the theme."),
+                    Prop(
                         SiteBuilderAliases.TypeRoleSizeMobile, "Size on mobile (px)", dts.Integer,
                         "sizes", "Size by screen", 0,
                         "The size this role starts at, on the smallest screen. Empty follows the theme."),
@@ -723,7 +872,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 created,
                 skipped,
                 cancellationToken,
-                blockLabel: "{{" + SiteBuilderAliases.TypeRoleName + "}}",
+                blockLabel: BlockLabel(SiteBuilderAliases.TypeRoleName),
                 maxBlocks: TypographyRoles.All.Count)
             .ConfigureAwait(false);
     }
@@ -741,7 +890,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType fontPicker,
         IDataType fontFiles,
         IDataType fontLibrary,
-        IDataType typography) =>
+        IDataType typography,
+        IDataType angle,
+        IDataType palette,
+        IReadOnlyDictionary<string, IDataType> libraries) =>
         property.Kind switch
         {
             NativeThemeValueKind.StyleId => buttonStylePicker,
@@ -760,6 +912,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     ? pageBackground
                     : color,
             NativeThemeValueKind.Integer => dts.Integer,
+            NativeThemeValueKind.Angle => angle,
+            NativeThemeValueKind.Palette => palette,
+            NativeThemeValueKind.Library => libraries[property.Alias],
             NativeThemeValueKind.Boolean => dts.TrueFalse,
             NativeThemeValueKind.Choice => choices[
                 property.ChoiceSetId
@@ -799,6 +954,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
         bool alreadyOnAdvanced = advanced.PropertyTypes?.Any(p => p.Alias == snapshot.Alias) == true;
         if (alreadyOnAdvanced && snapshot.SortOrder == SnapshotSortOrder && snapshot.Name == SnapshotName)
         {
+            // 0.105: the move left the snapshot's old "Design" tab behind, empty, as the theme's first tab.
+            if (RemoveEmptyTabs(theme))
+            {
+                await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            }
+
             return;
         }
 
@@ -819,6 +980,51 @@ public sealed partial class StarterKitComponentSchemaInstaller
             theme.AddPropertyType(moved, advancedTab, advanced.Name ?? "Advanced");
         }
 
+        RemoveEmptyTabs(theme);
         await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Removes the theme's tabs and groups that hold no field and no group (0.105). Only empty containers go, so
+    /// no field and no value is touched.
+    /// </summary>
+    internal static bool RemoveEmptyTabs(IContentType theme)
+    {
+        PropertyGroup[] empty = theme.PropertyGroups
+            .Where(g => (g.PropertyTypes?.Count ?? 0) == 0 &&
+                !theme.PropertyGroups.Any(child => child.Alias.StartsWith(g.Alias + "/", StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        foreach (PropertyGroup group in empty)
+        {
+            theme.RemovePropertyGroup(group.Alias);
+        }
+
+        return empty.Length > 0;
+    }
+    /// <summary>
+    /// A block's label in the shape Umbraco 18's backoffice renders. UFM takes `{=alias}`; the AngularJS
+    /// backoffice took `{{alias}}`, and that spelling is printed verbatim in the panel's title instead of
+    /// the block's name, so every block list showed a raw token where an editor expected a name.
+    /// </summary>
+    private static string BlockLabel(string alias) => "{=" + alias + "}";
+
+    /// <summary>
+    /// The data type behind a gradient's direction: Umbraco.Integer drawn by the package's angle dial. Shared,
+    /// because the upgrade that moves an existing site's angle fields onto the dial needs the same data type
+    /// the fresh install provisions.
+    /// </summary>
+    private Task<IDataType> EnsureGradientAngleDataTypeAsync(
+        List<string> created, List<string> skipped, CancellationToken cancellationToken) =>
+        _siteDataTypes.EnsureConfiguredEditorAsync(
+            SiteBuilderAliases.GradientAngleDataTypeKey,
+            "UMBFY - Gradient Angle",
+            Constants.PropertyEditors.Aliases.Integer,
+            PropertyEditorCatalog.AngleDial,
+            SchemaFolderCatalog.DtThemeAppearanceKey,
+            ValueStorageType.Integer,
+            new Dictionary<string, object> { ["min"] = 0, ["max"] = 360, ["step"] = 5, ["default"] = 135 },
+            created,
+            skipped,
+            cancellationToken);
+
 }

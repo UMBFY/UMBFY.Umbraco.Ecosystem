@@ -5,13 +5,22 @@
 | Component id | `umbfy.component.card-grid` |
 | Content alias | `umbfyCardGrid` |
 | Settings alias | `umbfyCardGridSettings` |
-| Variants | standard,image-top,image-side,horizontal,featured,minimal |
+| Variants | standard,image-top,image-side,horizontal,featured,minimal,bento |
 | Rendering | `IMarketingMarkupRenderer` + Razor partial |
 | Markup | `<div class="umbfy-card-grid__items">` with `<article class="umbfy-card">` per item (not `ul`/`li`) |
 | Theme | Active theme CSS + appearance tokens |
 | Button Group | Reused where applicable (SK-06) |
 
 See [MARKETING-COMPONENTS.md](./MARKETING-COMPONENTS.md) for catalogue, validation, a11y and schema notes.
+
+## Bento (0.105)
+
+A tiled layout set by position, so editors never size cards by hand. On desktops (64rem and up) the grid has four
+columns and repeats a pattern of six cards that fills exactly three rows: a large lead card (two columns, two
+rows), a wide card, two tiles, then two wide cards. A grid that stops mid-pattern closes its last row (2, 3, 5 or
+7 cards never leave a hole). A card given its own **Width** or **Height** keeps it and the pattern skips it.
+Phones and tablets stack the cards in one even column. Measured on the QA host with 2 to 12 cards:
+[evidence](evidence/2026-12-22-card-grid-bento.png).
 
 ## Card Settings (0.34.0, SK-08.12)
 

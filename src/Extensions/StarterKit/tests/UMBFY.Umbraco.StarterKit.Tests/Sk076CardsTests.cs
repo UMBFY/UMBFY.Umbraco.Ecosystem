@@ -71,14 +71,21 @@ public sealed class Sk076CardsTests
     public void ItemSettings_GetTheItemDesign_AndClearTabs()
     {
         Assert.Equal(5, StarterKitComponentSchemaInstaller.ItemSettingsKeys.Length);
-        Assert.Equal(["Card", "Style", "Text", "Size"], StarterKitComponentSchemaInstaller.CardSettingsTabs.Select(t => t.Name));
-        Assert.Equal(["Style", "Text", "Size"], StarterKitComponentSchemaInstaller.ItemSettingsTabs.Select(t => t.Name));
+        // 0.104: the same two tab names the block itself uses, so a card does not speak a second vocabulary.
+        Assert.Equal(["Design", "Layout", "Responsive"], StarterKitComponentSchemaInstaller.CardSettingsTabs.Select(t => t.Name));
+        Assert.Equal(["Design", "Layout", "Responsive"], StarterKitComponentSchemaInstaller.ItemSettingsTabs.Select(t => t.Name));
+        Assert.Equal(["design", "layout", "responsive"], StarterKitComponentSchemaInstaller.ItemSettingsTabs.Select(t => t.Alias));
+
+        // 0.105: every item can be hidden per device, like the grid around it.
+        Assert.All(
+            new[] { StarterKitComponentSchemaInstaller.CardSettingsTabs, StarterKitComponentSchemaInstaller.ItemSettingsTabs },
+            tabs => Assert.Equal(["responsive"], tabs.Single(x => x.Alias == "responsive").Properties));
 
         // Every Card Settings property has a tab, once.
         string[] placed = StarterKitComponentSchemaInstaller.CardSettingsTabs.SelectMany(t => t.Properties).ToArray();
         Assert.Equal(placed.Length, placed.Distinct().Count());
         Assert.Equal(
-            ["background", "cardType", "columnSpan", SiteBuilderAliases.ComponentDesign, "imagePosition", "imageRatio", "rowSpan", SiteBuilderAliases.TextStyle, SiteBuilderAliases.TitleStyle],
+            ["background", "cardType", "columnSpan", SiteBuilderAliases.ComponentDesign, "imagePosition", "imageRatio", "responsive", "rowSpan", SiteBuilderAliases.TextStyle, SiteBuilderAliases.TitleStyle],
             placed.Order(StringComparer.Ordinal));
 
         IReadOnlyDictionary<string, (string Name, string Description)> card = StarterKitComponentSchemaInstaller.ItemSettingsLabels

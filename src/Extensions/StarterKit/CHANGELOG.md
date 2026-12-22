@@ -2,6 +2,366 @@
 
 ## Unreleased
 
+### Added
+
+- **Heading styles library (new Headings tab).** The Base heading (scale, weight, case, line height, letter
+  spacing of every heading) and a card per text role: Display XL and L, Heading 1–6, Body large, Body, Body
+  small, Caption, Eyebrow and label, Button label. Each card draws the role in its own font, colour, weight and
+  size. Opening one shows a live preview with its size on phone, tablet, desktop and wide screens; every setting
+  is optional and an empty one follows the base. "Reset to base" removes the role's own settings. Roles gain
+  **Weight** and **Colour**; a colour applies to headings on the page, and a band with colours of its own
+  (a colour scheme, a dark or image background, or a Section style that sets text colours) keeps its own
+  heading colour so text stays readable. Heading tags now also read their level's case and letter spacing.
+  A heading block's own weight still wins over the theme. The base fields and `themeTypography` moved from
+  Fonts to **Advanced › Heading style values** (component schema v36).
+
+- **Colour scales in the palette sidebar.** Under every colour, ten steps from lightest (50) to darkest (900),
+  so an editor sees the colour's range and picks a step with one click. Hover colours and an empty Secondary or
+  Accent show the Primary's steps; an empty Heading or Text colour shows the Dark colour's. Each step names its
+  contrast on the page, and "Aa" marks the steps that are readable as text (4.5:1). Built-in palettes show their
+  scales read-only.
+- **Block background: Image or Video.** A block's colours now come from its Section style, so its Background
+  offers only Theme, **Image** and the new **Video**: an MP4/WebM file, muted and looping behind the content,
+  with an optional poster image and the same overlay as an image. The poster shows without JavaScript, until
+  the film plays, and for visitors who ask for reduced motion; a pause/play button meets WCAG 2.2.2
+  (`umbfy-bg-video.js`, added to `UmbfyScripts()`). Only video files render (.mp4, .webm, .m4v, .ogv).
+  The older Colour, Gradient, None and Custom backgrounds still render, and still show in the editor on a block
+  that uses one, marked "Older setting", with a pointer to Section style.
+- **Button styles library.** The Buttons tab works the same way: the Base button and each named style as
+  cards (at rest and on hover), plus **New button style**. The sidebar previews the button at rest, on
+  hover/focus/press, with an icon (live, try it), on a dark band and on a phone, with its hover effect. Settings
+  are grouped: Kind and colour scheme; Colours; Hover, focus and press; Shape and size; Label; Icon; On mobile;
+  and, on the Base button only, Every button on the site. The 21 fields and the collection moved to
+  **Advanced › Button style values** (component schema v35).
+- **Section styles library.** The Sections tab shows the Base section and every named section style as cards
+  drawn in their own colours, plus **New section style**. Opening one edits it in a sidebar: a live preview
+  (eyebrow, heading, description, body text, link with hover, highlight, list markers, muted text, button) on
+  top, and its settings below in groups (Background; Text; Links and highlights; Buttons; Border, corners and
+  shadow; Spacing and alignment; On mobile), each on the editor it already had. Save, Duplicate and Delete
+  style. The 24 base fields and the Section styles collection moved to **Advanced › Section style values**:
+  moved, not removed, and they still do all the rendering (component schema v34).
+- **Palettes open in a sidebar.** On the theme's Colours tab, opening a palette shows it in a sidebar: a
+  preview, its colours grouped as Brand, Text, and Page and sections, and its contrast. A ready palette can be
+  used or copied to the theme's own palettes. One of the theme's own can be renamed, have any colour changed,
+  be saved, used or deleted. **New palette** starts from the theme's current colours. The card in use is
+  marked "In use" (component schema v33).
+- **Colours tab holds only the palettes.** The nine colour fields moved to **Advanced › Colour values**. They
+  are kept, not removed, so every theme keeps its colours and an expert can still type a value. The palette
+  field is relabelled "Palettes" on upgraded sites.
+- **New image backgrounds start readable.** A new image starts at the weakest overlay (60% or more) that keeps
+  its overlay scheme's text readable, instead of a fixed 60%.
+
+- **Gradient shapes.** Linear, Radial and Angular (conic) for section styles, the Base Content Section and
+  the block Background setting (component schema v31). Empty stays linear.
+- **Image repeat and natural size.** An image background can keep its natural size and repeat once, tiled,
+  across or down.
+- **Readable text on images.** The Background editor checks the text against the worst-case photo through the
+  overlay (AA 4.5:1). One click raises the overlay to the weakest strength that passes.
+
+- **Fonts tab in groups.** Font families, Body text, Headings, Heading styles and Text details, in that order.
+  Upgraded sites have their fields moved into the groups with their values (component schema v30).
+- **Font provider step.** The font picker starts with Google Fonts, System fonts, Font library or Your own font,
+  then lists that provider's fonts (Google with category filters). The body font previews running text.
+- **Property Rules for own fonts.** The rules export now includes two Theme rules: a font's name, category and
+  files fields show only while "Your own font" is picked.
+
+- **Your palettes.** The Colours tab saves the theme's current colours as a named palette, next to the ready
+  ones. Pick it again later, or delete it. Each saved palette shows its text and button contrast. Every colour
+  field, including those in Button and Section styles, offers the saved palettes' colours as a swatch row. The
+  palette field moves to a text-stored data type ("UMBFY - Colour Palettes"); upgraded sites are re-pointed.
+
+- **Back to top.** Every page gets a round "Back to top" button in the theme's brand colours. It appears after
+  60% of a screen of scrolling, respects reduced motion, moves keyboard focus to the main content, and is hidden
+  in print. The footer's last row keeps clear of it.
+- **Font hosting is a picker**: "From Google" or "On your site" tiles, like every other theme choice.
+
+- **Every colour picker follows the theme as you edit it.** A colour field's swatches now show the theme's
+  own colours and lighter and darker variations of its brand colours. The swatches and every colour scheme card
+  follow the open draft, inside Button and Section styles too. Picking a ready palette or changing a colour shows
+  everywhere at once, before saving. New read-only endpoint `POST design/palette/draft`.
+
+- **Starter sites read as designed pages** (new sites only). Every themed kit keeps four composition rules,
+  now tested: at most three plain sections in a row, no two neighbouring sections on the same band, every page
+  ends with a next step, and no page asks for the same thing twice. SaaS Home's launch agenda now follows its
+  countdown; SaaS Blog ends with the free trial instead of a second email ask; Local Business Prices and
+  Consultant Services and Case studies end with a booking or consultation call to action.
+
+- **Card Grid › Bento** layout: a large lead card, a wide card and smaller tiles in a pattern of six that
+  fills whole rows and repeats, with no card sizing by the editor. Grids that stop mid-pattern close their last
+  row; a card's own Width or Height still wins; phones get one even column. Variants 185 to 186.
+
+- **Ready palettes** on the theme's Colours tab: twelve colour combinations (Ocean, Corporate, Midnight,
+  Lavender, Forest, Mint, Sunset, Terracotta, Rose, Coral, Gold, Monochrome), drawn as cards with a heading and
+  button sample. A pick fills every colour field on the draft, like **Based on**, so save, publish and discard
+  work as usual, and nothing else in the theme changes. Every palette passes every readability check, warnings
+  included. New property editor `Umbfy.StarterKit.PropertyEditorUi.ColourPalette`.
+
+- **Gradient angle dial.** The angle of a button style's, a section style's and the Sections tab's base
+  gradient is turned on a dial that draws the direction, with eight detents and **Follow the theme** to clear
+  it, in place of a number box. A new property editor, `Umbfy.StarterKit.PropertyEditorUi.AngleDial`, over the
+  same `Umbraco.Integer` value, so a stored angle keeps its meaning; an upgrade moves the three existing fields
+  onto it. The angle still applies only when both gradient ends are set.
+
+- **Page title banner look** (Site Settings › Website): Plain, Muted band, Brand band, Dark band or Centred with
+  a rule, chosen from a picker that draws each one. The band a page gets when it does not open with a Hero was a
+  bare line of text, so an otherwise themed site met an unstyled title on every ordinary page. The breadcrumb trail
+  keeps its own place above the band in every placement. Plain is the default, so an upgraded site looks as it
+  did, and each page can still hide the band on its Layout tab.
+
+- Breadcrumbs: two more looks beside Simple, Pills and Underline — **Buttons**, each step in the theme's own
+  button shape with the current page filled, and **Floating card**, the trail on a raised panel. Over a banner
+  the card keeps its own surface and a blur behind it, which is what makes a trail readable on a photograph;
+  the buttons' outline follows the band's text colour, so it stays visible on a dark image as well as a light one.
+- Fonts: a face in the theme's Font Library is now pickable by name for the heading and body fonts, in both
+  the Theme Designer and the native Fonts tab, instead of its name, fallback category and files being typed
+  again beside every role. The Theme Designer's Fonts panel now lists the library itself and says where it is
+  edited. A role naming an entry that no longer exists still falls back to the catalogue.
+- Theme Designer: a button style now carries its own hover, focus and pressed colours and a movement
+  (lift, grow, sheen or press) in the style card itself, with a live normal/hover preview. One set of colours
+  serves all three states, so a button cannot answer the mouse and ignore the keyboard, and the movement sits
+  inside `prefers-reduced-motion: no-preference`, so a person whose system asks for less motion keeps the
+  colour change alone.
+
+### Fixed
+
+- **Showcase removal reads every child (merge blocker).** Removing the showcase checked only the first 500
+  children of each page (and the first 200 relations of each image) for customer content, so a customer page
+  past that limit could be deleted with its parent, and an image used by the customer's own pages could be
+  deleted. Every paged read now goes to the end (`ShowcaseInstaller.AllPages`).
+- **Instagram connections are stored one row per connection (merge blocker).** Every save rewrote one shared
+  list, so saves of different connections on two servers at once lost one of them. Each connection now has its
+  own key/value row; the old list is still read and is moved to rows on the next write, and a delete leaves an
+  empty row so the old list cannot bring the connection back.
+- **Variant acceptance needs this component's own block.** The QA pass accepted any block on the page in the
+  variant, so a variant id shared with another component (30 are) could report a missing design as exercised.
+  A variant now passes only on an element with this component's kind class, read from its preview render.
+- A role picked in the theme's Typography collection in the backoffice was ignored: inside a block Umbraco
+  stores a dropdown's pick as JSON text (`"[\"h2\"]"`), which the recipe read literally and dropped. Such
+  picks (role, weight, case) are now read as the pick.
+- A solid button style with its own fill and no hover colour turned to its colour scheme's hover colour on
+  hover. It now darkens its own fill (`color-mix(in srgb,<fill> 86%,#000)`); a hover colour of its own still
+  wins, and styles without their own fill compile as before.
+
+- **Saved button and section styles showed their old look in the pickers** until the backoffice was
+  reloaded: the theme's palette was cached for the whole session. It is now shared for five seconds, so pickers
+  on one screen still make one request and a theme saved a moment ago shows in the next editor opened.
+- **Section style tiles** draw each style's own heading, text, eyebrow and link colours, so styles that differ
+  only in text colour no longer look the same. The **button style picker** lists the theme's own styles beside
+  Theme default and keeps the built-in looks in a "Built-in looks" group (open when the theme has none of its
+  own, or when one is in use). A style left unnamed is listed as "Unnamed button style" / "Unnamed section style"
+  instead of its internal id.
+- **Legacy fields left on the Content tab** on upgraded sites (Hero's "Heading Level", "Video URL" and the
+  other fields earlier schemas created) move to the Advanced tab under their "(legacy)" name. Nothing is
+  deleted; the renderer still falls back to their values.
+- **The theme's empty "Design" tab** left behind when the recipe snapshot moved to Advanced is removed.
+
+- **Site Map with a chosen Start Page listed nothing.** It left out every page marked "Hide From Search
+  Engines", so picking a section kept out of search, such as the Component Showcase, emptied the block and it
+  hid itself on the live page. A chosen Start Page now lists its section; a page's own "Hide From Site Map
+  Page" still leaves it out, the whole-site default is unchanged, and `/sitemap.xml` never lists such pages.
+- Blocks whose heading is stored as plain text, which is how the starter sites write them, were labelled
+  "Untitled" in the page builder (326 on a showcase site). The label now shows the text either way.
+- The theme's Button Styles, Section Styles, Fonts and Type Roles blocks were labelled with the AngularJS
+  `{{alias}}` form, which Umbraco 18 prints as written, so an editor adding a button style saw
+  "Add {{buttonName}}". They use UFM's `{=alias}` now, and existing sites are updated on upgrade.
+
+- Help text written after a release never reached a site that already had the field: the installer set a
+  property's description only when it created it, so every sentence of help added in a later version appeared
+  on fresh installs alone, and an upgraded site met the same fields with nothing under them. The installer now
+  brings an existing property's help up to the package's on upgrade. A field the package ships no help for is
+  left alone, and legacy fields are untouched.
+
+### Changed
+
+- **Block settings: overrides moved to Advanced (schema v37).** Section style, Background and Design & Motion
+  are all a block's Design tab shows now. Heading override, Intro text override and Body text override, which
+  the Headings and Sections libraries cover, sit on Advanced after Anchor and CSS class, each saying it is
+  usually left empty. Nothing is removed and set values are kept; Background's help now says its colours come
+  from the Section style.
+
+- Browser evidence for this work, taken on a running Umbraco 18 host and kept in
+  `docs/packages/StarterKit/evidence`. Two corrections came out of it: the breadcrumb picker's help line
+  still listed only the three original looks, and the page banner help claimed a trail placed in the banner
+  would sit on the band and take its colour. The trail renders above the band in every placement, so that
+  claim was wrong and the CSS written for it could never match; both are gone.
+- Forms, lists and the rest: the last twelve fields with no help at all now have it — the contact form's Ask
+  for Phone Number / Company / Subject (and that "Phone Number Is Required" turns the first on by itself),
+  the search results' Anchor Id, an article's Author, the video's Description, the mega menu's Featured Text,
+  the footer's Call to Action Text and Buttons and Show Social Links, the image's Rounded Corners and the
+  spacer's Show Divider Line. A test now fails if a field is declared without help, so the gap cannot regrow.
+- A field's name and help come from one place. The declarations said "Variant" while the label map the
+  installer applies afterwards said "Style", so what an editor read depended on which ran last; the
+  declarations now read the label map.
+- Header and footer: the thirteen fields that shipped with no help at all now have it — the header row's
+  Anchor Id, the header and footer button groups, the header's Show Phone / Show Email, the four footer
+  contact toggles, the footer text's Title and Text, the footer image, and Show Copyright.
+- Block settings: the tab and position of each settings field are now declared in one place — the same maps
+  the installer's reconciler applies — instead of being written out a second time on each element, where the
+  two had drifted (Alignment and Gap were declared on Design, the reconciler moved them to Layout). The
+  backoffice is unchanged, because the reconciler runs on every install; what changes is that the two can no
+  longer disagree, and a test holds them together. The Hero, which declared its own tabs by hand, now does the
+  same.
+- Grid blocks: Columns, Gap, Alignment and Grid Layout now say how they relate — Grid Layout sets each device
+  and wins over the other three, which was true at render but written down nowhere. Variant, Alignment,
+  Typography and Gap carry help text for the first time.
+- Theme Designer: a gradient's angle is now a dial carrying the gradient itself, instead of a slider and a
+  number. It can be dragged, clicked at any of the eight compass angles, or moved with the arrow keys, and it
+  is a slider to assistive technology.
+
+### Fixed
+
+- **A showcase install that failed late said nothing about what it had left behind.** Pages are published
+  through the content service, which commits as it goes, so a failure at the end of the install — the site
+  database locked while the scope closed, on SQLite — leaves the pages it had already written. The failure
+  now reports how many are standing and what to do with them: run the install again, which is idempotent, or
+  remove the showcase. A locked site database is also reported in plain words instead of as a raw SQLite
+  error, with what causes it and what to do.
+
+- **An upgrade could reset part of a theme's design.** The backfill that fills the native design tabs from the
+  stored design ran once and recorded a fixed stamp, so a later release that added a design property never
+  filled that one in. The theme already held native values, so the projection read the new property's
+  emptiness as a deliberate clear and wrote the package default over what the stored design said — the part of
+  the design that property owns was lost on the theme's next save. The stamp now carries the set of design
+  properties it covered, so adding one makes the backfill run again; filling is additive and only ever writes
+  an empty property, so re-running it changes nothing else.
+- **Removing the Component Showcase took a demonstration page the editor had moved out of it.** Removal works
+  from the pages it recorded, by key, wherever they now sit. A page moved into the customer's own part of the
+  tree is theirs: only the showcase index page and what still sits under it is removed now, and anything moved
+  out is kept and reported, as a page with the customer's own pages underneath it already was.
+
+- **A Site Map with a Start Page showed nothing.** The block listed only the pages *below* the chosen page, so
+  an editor who picked a page without sub-pages — most pages — got an empty block with nothing to say why. A
+  page chosen as the Start Page is now listed itself, with the pages below it; leaving the picker empty still
+  lists the whole website from the home page, which stays unlisted. The editor help says so, on a new install
+  and on an upgrade.
+
+- **The Component Showcase's Card Grid demonstrated its image styles with cards that had no image.** Four of the
+  six card styles — Image Top, Image Side, Horizontal and Featured — are about the picture, but the only cards
+  fixture the starter sites ship carries text alone, so those styles showed an empty frame. The showcase now
+  puts the packaged, theme-coloured cover SVGs on card items that have none (a card that already has an image
+  keeps it), so the page demonstrates what the styles do. Generator version `showcase-v2`: an existing showcase
+  page is never overwritten, so a site that installed the old one is reported as outdated — delete its **Card
+  Grid** page and install again to pick the new one up.
+
+### Changed
+
+- **Hiding a block moved out of Advanced, next to Visibility.** *Hide This Block* (and *Hide This Row* /
+  *Hide This Item* in the header and footer builders) sat under **Advanced**, beside the CSS class, although it
+  is one of the settings editors reach for most. All eight places that install it now put it on the
+  **Responsive** tab, after the per-device Visibility it extends, and **Advanced** holds only what its name
+  promises: the anchor id and an extra CSS class. Stored values are untouched — only the tab changes, and an
+  upgraded site is reconciled to it. Schema stamp `starter-kit-component-schema-v22`.
+
+### Fixed
+
+- **A floating header no longer draws a faint full-width line across the page when it scrolls.** The outer
+  element of a Floating header (and of a custom header layout whose row floats) spans the viewport while only
+  the inner panel is painted, but the scrolled appearance still put a `box-shadow` on it, which showed as a
+  thin translucent band edge to edge over the content. The shadow now belongs to the headers that are
+  full-width bars, and to the floating panel itself. CSS only; no schema change.
+
+### Added
+
+- **Each page can turn off its title banner and its breadcrumbs.** The band carrying the page title (shown when
+  the page does not open with a Hero) and the breadcrumb trail above it were all-or-nothing: the only way to
+  drop the breadcrumbs was the "Landing page" layout, which also forced full width, and the banner could not be
+  dropped at all. The page's **Layout** tab now holds **Show Page Title Banner** and **Show Breadcrumbs**, both
+  on unless turned off, so a page saved before they existed renders exactly as it did. The website's own
+  breadcrumb switch still wins: off for the site is off everywhere. Turning the banner off on a page with no
+  Hero keeps the page's `h1`, out of sight, rather than leaving the page without one.
+  Schema stamp `starter-kit-site-builder-v60`.
+
+- **Every card, feature, statistic, quote and plan can now be hidden per device.** A grid could already be
+  hidden on phones or tablets, but not one item inside it: Card, Feature, Statistic, Testimonial and Plan
+  Settings had no Visibility field, so an editor had to delete an item to drop it on small screens. All five
+  now carry the same **Responsive → Visibility** field as every block, and the renderer already honoured it —
+  per-item settings run through the same appearance mapping, so the item keeps its place in the grid and its
+  content and simply is not shown. Added on upgrade as well as on install; nothing else changed.
+  Schema stamp `starter-kit-component-schema-v22`.
+
+- **The intro and outro switches can now hide the fields they govern (#435).** Umbraco has no conditional
+  visibility for content properties, so "Show intro" and "Show outro" governed the page while their heading,
+  text and buttons stayed on screen either way. `GET /umbraco/management/api/v1/umbfy/starter-kit/property-rules`
+  writes the rules for [UMBFY Property Rules](https://www.nuget.org/packages/UMBFY.Umbraco.PropertyRules) — free,
+  MIT and standalone — built from the element types the site actually has, for an administrator to import under
+  Settings. Two rules per headed element, both show-on-match and hide-otherwise, nothing made required and
+  nothing cleared. This package still does not reference Property Rules, does not install it and behaves exactly
+  as before without it. See [PROPERTY-RULES.md](../../../docs/packages/StarterKit/PROPERTY-RULES.md).
+
+### Changed
+
+- **The heading editor shows one field and keeps the rest behind one panel.** Heading text is all an editor
+  sees; the HTML tag, size, alignment, eyebrow and decorative line are grouped under "Heading options", whose
+  closed summary says what is set (`H2 · Medium · Follow section · Eyebrow “OUR SERVICES” above`). Nothing was
+  removed and no stored value changed — a block built before this opens the same. The live preview is gone: the
+  canvas behind the sidebar already shows the heading, at the site's own type.
+
+### Security
+
+- **The form-submission export and delete now require an administrator (#268).** Listing enquiries stays with
+  the Content section, but taking a CSV copy of every enquiry, or deleting one for good, is personal data and
+  irreversible. `StarterKitThemesController` and `StarterKitPropertyEditorsController` also state their own
+  policy instead of inheriting "any backoffice user", so every endpoint this package adds names the access it
+  needs — held by `Sk268ApiSurfaceTests`.
+
+### Fixed
+
+- **Installing the Component Showcase again now repairs pages that are published but unreachable (#268).** An
+  install cut short part-way (a locked database at scope exit) leaves the pages published while the published
+  content cache never hears of them: the site answers 404, Umbraco reports no URL for them, and the status
+  endpoint still reads "installed, nothing missing". Pressing Install again took the quick path and answered
+  success. It now re-registers the pages' URL segments first, reading them by key from the database rather
+  than walking the branch, and says plainly when that cannot be done until the next restart.
+- **The Component Showcase demonstrated the Image Gallery with an empty page (#268).** The harvested fixture
+  had captions and no pictures, and the renderer hides a gallery with no items, so the page showed labels and
+  nothing else. The showcase now ships its own gallery fixture with five packaged pictures and the lightbox
+  on, and the acceptance pass fails a component whose page carries no block of it at all instead of recording
+  it as skipped.
+- **Bottom dock labels no longer overlap on a phone (#270).** Five entries at 390px ran into one another,
+  because each dock button kept its min-content width. `.umbfy-dock__link` now carries `min-width: 0` and
+  `max-width: 100%`, so a long entry name is cut with an ellipsis inside its own column. Give an entry a
+  **Short Label** to choose what it reads instead.
+- **QA pipeline:** `showcaseUrls` threw on a host whose pages answer with a relative URL, which is every host
+  without a domain. It now parses the URL against a base and keeps the path, as the suites expect.
+
+### Changed
+
+- **Column layouts now match what a block can store (#265).** The Columns component advertised a one-column and
+  a four-column design that no block could save. It now offers the five widths the Two Columns block really
+  accepts — 50/50, 30/70, 70/30, 25/75 and 75/25 — plus three equal columns, which is the Three Columns block.
+- **Button Group says where it is used.** It is the shared button editor other components use for their own
+  button fields, not a block added to a page, and its catalogue description now says so.
+
+### Added
+
+- **Multisite isolation proven on upgrade (#266).** The real-content upgrade run now snapshots every website
+  on the installation and compares them afterwards: a website that does not hold the edited page must keep its
+  documents and serve the same bytes from the same address. A run that cannot show isolation, because the seed
+  left fewer than two websites, reports that rather than passing quietly.
+- **Three artifact-integrity checks (#266).** The packed artifact is opened and refused if it carries a
+  `content/` or `contentFiles/` entry, a build file with a `<Target>` that would run inside a consumer's build,
+  or a loose `.cshtml` — the three ways a NuGet package could reach a file in a customer's own project.
+- **Browser acceptance for maps and embeds (#271, #272).** QA suite `17-maps-and-embeds` proves on a rendered
+  page that nothing reaches a map or embed provider before the visitor asks, that every frame is titled, lazy,
+  referrer-safe and sandboxed, that HTML Embed's `srcdoc` frame withholds `allow-same-origin`, and that no
+  editor content becomes inline script, an event handler or a `javascript:` link.
+- **Component acceptance report (#265).** `docs/packages/StarterKit/COMPONENT-ACCEPTANCE.md` gives every
+  registered component and variant an explicit result, generated from the registry so it cannot drift. The
+  Component Showcase demonstrates four more column layouts than before.
+
+## 0.104.0
+
+**Instagram connections and snapshots now live in the site database, so a farm shares them.** Connections,
+encrypted tokens and feed snapshots were files under `umbraco/Data/UMBFY.StarterKit/instagram/`, which each server
+keeps its own copy of: in a load-balanced farm the front-end servers never saw what the scheduling server wrote,
+and a rebuilt container lost the lot. They are now kept in the site's own database through Umbraco's key/value
+table — no second database, no new schema — and are backed up and restored with the site. Render paths still read
+from memory, refreshed on write and otherwise every 30 seconds, which is how another node's snapshot becomes
+visible. Tokens are still encrypted with Data Protection, so a multi-server install must share its key ring; a
+payload a node cannot decrypt is reported as such instead of failing silently. A site upgrading from the file
+layout is imported once in the background, idempotently, and its files are left in place, so
+`UMBFY:StarterKit:Instagram:Storage: FileSystem` reverts a single server exactly.
+
 **A band's buttons are picked from the theme's own styles, with a preview of each.** V1 issue #434. The field
 offered the Base Button and the six built-in variants as words, because a drop-down's values have to be a fixed
 list and a theme defines its own button styles. It is now a shared Style Id Picker: a plain id stored as text,

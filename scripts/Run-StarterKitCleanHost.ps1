@@ -15,7 +15,11 @@ param(
 
     [int]$StartupTimeoutSeconds = 240,
 
-    [switch]$SkipRestoreBuild
+    [switch]$SkipRestoreBuild,
+
+    # Allow a package that carries no provenance sidecar (a published nupkg, say). Without it the host
+    # refuses to start rather than produce installation evidence for an artifact it cannot identify (#266).
+    [switch]$AllowUnidentifiedPackage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -92,6 +96,15 @@ if ($needsMaterialize -or -not $SkipRestoreBuild) {
         Copy-Item $NupkgPath $feedDir
         $snupkg = [System.IO.Path]::ChangeExtension($NupkgPath, '.snupkg')
         if (Test-Path $snupkg) { Copy-Item $snupkg $feedDir }
+
+        # The provenance travels into the feed with the package, so a later restart out of this same host
+        # can name the artifact it is running rather than report a bare hash (#266).
+        $identity = Assert-UmbfyArtifactIdentity -Nupkg $NupkgPath -AllowUnidentified:$AllowUnidentifiedPackage
+        $packageSha256 = $identity.Sha256
+        if (-not $packageSourceId) { $packageSourceId = $identity.SourceId }
+        if (-not $packageBuiltUtc) { $packageBuiltUtc = $identity.BuiltUtc }
+        if ($identity.Sidecar) { Copy-Item $identity.Sidecar $feedDir }
+
         $packageVersion = [regex]::Match((Split-Path $NupkgPath -Leaf), 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
 
         # Shared and Hub are required published dependencies of every extension. Pack them into the local feed.
@@ -141,7 +154,10 @@ else {
         if (-not $feedNupkg -and $NupkgPath) { $feedNupkg = Get-Item -LiteralPath $NupkgPath }
         if ($feedNupkg) {
             $packageVersion = [regex]::Match($feedNupkg.Name, 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
-            $packageSha256 = (Get-FileHash -LiteralPath $feedNupkg.FullName -Algorithm SHA256).Hash
+            $identity = Assert-UmbfyArtifactIdentity -Nupkg $feedNupkg.FullName -AllowUnidentified:$AllowUnidentifiedPackage
+            $packageSha256 = $identity.Sha256
+            $packageSourceId = $identity.SourceId
+            $packageBuiltUtc = $identity.BuiltUtc
         }
     }
 }

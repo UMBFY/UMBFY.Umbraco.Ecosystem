@@ -26,6 +26,7 @@ public static class PropertyEditorCatalog
     public const string PageLayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker";
     public const string AnalyticsProviderPicker = "Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker";
     public const string BreadcrumbStylePicker = "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker";
+    public const string PageBannerStylePicker = "Umbfy.StarterKit.PropertyEditorUi.PageBannerStylePicker";
     public const string BreadcrumbPlacementPicker = "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbPlacementPicker";
     /// <summary>Visual checkbox/chip UI for DropDown.Flexible (Button Size / Shape / Icon Position, etc.).</summary>
     public const string DropdownChipPicker = "Umbfy.StarterKit.PropertyEditorUi.DropdownChipPicker";
@@ -73,6 +74,9 @@ public static class PropertyEditorCatalog
 
     /// <summary>0.76: grid columns (Umbraco.Integer) drawn as pictures.</summary>
     public const string ColumnsPicker = "Umbfy.StarterKit.PropertyEditorUi.ColumnsPicker";
+    public const string AngleDial = "Umbfy.StarterKit.PropertyEditorUi.AngleDial";
+    public const string ColourPalette = "Umbfy.StarterKit.PropertyEditorUi.ColourPalette";
+    public const string StyleLibrary = "Umbfy.StarterKit.PropertyEditorUi.StyleLibrary";
 
     /// <summary>
     /// V1 issue #435: a True/False switch whose empty (never saved) value counts as on. `showIntro` was added
@@ -122,6 +126,7 @@ public static class PropertyEditorCatalog
         new(PageLayoutPicker, "Page Layout Picker", GroupLayout, "icon-layout", "pageLayout", "Page width preset (default, narrow, wide, full, landing)."),
         new(AnalyticsProviderPicker, "Analytics Provider Picker", GroupTracking, "icon-chart", "analyticsProvider", "Choose the website's analytics provider."),
         new(BreadcrumbStylePicker, "Breadcrumb Style Picker", GroupLayout, "icon-navigation-horizontal", "breadcrumbStyle", "Choose how breadcrumbs look."),
+        new(PageBannerStylePicker, "Page Banner Style Picker", GroupLayout, "icon-application-window-alt", "pageBannerStyle", "Choose how the page title band looks."),
         new(BreadcrumbPlacementPicker, "Breadcrumb Placement Picker", GroupLayout, "icon-navigation-horizontal", "breadcrumbPlacement", "Choose where breadcrumbs appear."),
         new(DropdownChipPicker, "Dropdown Chip Picker", GroupAdvanced, "icon-bulleted-list", "dropdown", "Chip buttons for a short list of choices."),
         new(Choice, "Choice Cards", GroupAdvanced, "icon-thumbnails-small", "dropdown", "Visual cards for a list of choices."),
@@ -138,6 +143,9 @@ public static class PropertyEditorCatalog
         new(NewsletterTarget, "Newsletter Target", GroupAdvanced, "icon-message", "newsletterTarget", "Choose the newsletter connection and list."),
         new(VisualChoice, "Visual Choice", GroupLayout, "icon-thumbnails-small", "dropdown", "A short list of choices drawn as pictures."),
         new(ColumnsPicker, "Columns Picker", GroupLayout, "icon-columns", "integer", "Items per row drawn as pictures."),
+        new(AngleDial, "Angle Dial", GroupTheme, "icon-navigation", "integer", "A gradient's direction, turned on a dial that draws it."),
+        new(StyleLibrary, "Style Library", GroupTheme, "icon-layers", "string", "A theme's base and named styles as cards, each edited in a sidebar with a live preview."),
+        new(ColourPalette, "Colour Palette", GroupTheme, "icon-colorpicker", "string", "Ready colour combinations that fill a theme's Colours tab in one pick."),
         new(StyleIdPicker, "Design Picker", GroupTheme, "icon-palette", "styleId", "One of this theme's own styles — a button, a band or a font — with a preview of each."),
         new(FontPicker, "Font Picker", GroupTheme, "icon-font", "fontId", "Choose a font: system, Google Fonts or a font of your own, each drawn in itself."),
         new(ThemeColor, "Theme Colour", GroupTheme, "icon-colorpicker", "color", "A theme colour: a swatch, its hex value and the palette's own colours to pick from."),

@@ -2,7 +2,7 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.103.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
+**Package:** `0.104.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
 
 **V1 release programme (epic [#430](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues/430)):** scope freeze, component acceptance matrix and the binding migration contract live in [SK-R01-AUDIT-MATRIX.md](./SK-R01-AUDIT-MATRIX.md). Read it before changing theme persistence, headings, section styles or component schema.
 
@@ -79,6 +79,8 @@ dotnet build src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/UMBFY.Umbraco.St
 .\scripts\Validate-StarterKit-CleanInstall.ps1
 ```
 
+Every gate that has to pass before publishing, its command and its last recorded result: [RELEASE-GATES.md](./RELEASE-GATES.md).
+
 ## Clean CMS validation (SK-00.1)
 
 Isolated vanilla + NuGet CMS install against fresh SQLite databases (Umbraco 17 and 18). See [CLEAN-VALIDATION.md](./CLEAN-VALIDATION.md).
@@ -108,6 +110,7 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 - Newsletter/CRM integrations, consent-gated marketing pixels, UTM attribution (SK-09): [MARKETING.md](./MARKETING.md)
 - Header styles and Header Design (SK-08.4.3): [HEADER-STYLES.md](./HEADER-STYLES.md)
 - Menu Design and structured mega menus (SK-08.4.4): [MENU-STYLES.md](./MENU-STYLES.md)
+- Hiding the intro and outro fields when their switches are off (#435): [PROPERTY-RULES.md](./PROPERTY-RULES.md)
 - Footer layouts and Footer Design (SK-08.4.5): [FOOTER-STYLES.md](./FOOTER-STYLES.md)
 - Component Design & Motion (SK-08.4.6): [COMPONENT-MOTION.md](./COMPONENT-MOTION.md)
 - Global Configuration, Page Layout and production validation (SK-08.4.7): [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md), [PRODUCTION-VALIDATION.md](./PRODUCTION-VALIDATION.md)
@@ -165,7 +168,11 @@ consumer project that references only the four `Umbraco.Cms.*` packages (see
 | 17.9.0 | 1 (`Microsoft.Bcl.Cryptography`) |
 | 18.4.0 | 1 (`Microsoft.Bcl.Cryptography`) |
 
-None of them is a dependency this package declares.
+None of them is a dependency this package declares, and that is checked rather than asserted:
+`scripts/Validate-StarterKitAdvisories.ps1` restores a vanilla consumer and one with the packed Starter Kit at
+each pinned host version and fails if installing the package adds any advisory, or if the pin above stops
+clearing this one. It runs in the self-hosted QA workflow and writes
+`artifacts/starter-kit/advisories/<runId>.json`.
 
 ## Testing
 

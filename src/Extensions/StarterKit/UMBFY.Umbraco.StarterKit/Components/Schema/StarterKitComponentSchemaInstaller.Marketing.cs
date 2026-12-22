@@ -63,7 +63,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop("variant", "Style", style, "layout", "Layout", 0, "Stacked: text above the form. Inline: email and button on one line. Card: in a raised card. Banner: a full-width coloured band."),
                     .. layoutAppearance,
                     Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10, "Lets you link straight to the signup, e.g. \"newsletter\" → yoursite.com/page#newsletter."),
-                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "advanced", "Advanced", 11, "Temporarily hide the signup without deleting it."),
+                    Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "responsive", "Responsive", 2, "Temporarily hide the signup without deleting it."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         return target;

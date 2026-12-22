@@ -23,6 +23,7 @@ import { createRequire } from "module";
 import { createHash } from "crypto";
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
+import { chromiumExecutablePath } from "./lib/chromium-path.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = (() => {
@@ -51,7 +52,7 @@ mkdirSync(out, { recursive: true });
 
 const run = Date.now().toString(36);
 const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+  executablePath: chromiumExecutablePath(),
   args: [`--host-resolver-rules=MAP *.${suffix} ${resolveTo}`],
 });
 const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 } });

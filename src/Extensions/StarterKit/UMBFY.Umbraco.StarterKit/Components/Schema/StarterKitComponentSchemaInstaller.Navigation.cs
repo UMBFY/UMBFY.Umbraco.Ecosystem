@@ -94,7 +94,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.MegaColumns, "Mega Menu Columns", megaColumns, "mega", "Mega Menu", 0, "How many columns the links use. Category Headings start a new column."),
                     Prop(SiteBuilderAliases.MegaWidth, "Mega Menu Width", megaWidth, "mega", "Mega Menu", 1, "Aligned to the page content, or the full width of the window."),
                     Prop(SiteBuilderAliases.FeaturedTitle, "Featured Title", dts.TextBox, "mega", "Mega Menu", 2, "Optional highlight panel next to the links, e.g. \"New: Summer collection\"."),
-                    Prop(SiteBuilderAliases.FeaturedText, "Featured Text", dts.Description, "mega", "Mega Menu", 3),
+                    Prop(SiteBuilderAliases.FeaturedText, "Featured Text", dts.Description, "mega", "Mega Menu", 3,
+                        "Short text in the highlight panel, under its title."),
                     Prop(SiteBuilderAliases.FeaturedImage, "Featured Image", dts.SingleImage, "mega", "Mega Menu", 4, "Optional. Loaded only when the menu is opened."),
                     Prop(SiteBuilderAliases.FeaturedLink, "Featured Button", dts.SingleLink, "mega", "Mega Menu", 5, "Optional call to action, e.g. \"Shop now\"."),
                     Prop(SiteBuilderAliases.MenuItemShowInDock, "Show in Bottom Dock", dts.TrueFalse, "dock", "Bottom Dock", 0, DockEntryHelp),
@@ -206,11 +207,14 @@ public sealed partial class StarterKitComponentSchemaInstaller
         Prop(SiteBuilderAliases.FooterColumns, "Footer Link Columns", footerColumns, group, groupName, offset + 1, "Groups of links, e.g. Company, Services, Legal."),
         Prop(SiteBuilderAliases.Copyright, "Copyright Text", dts.TextBox, group, groupName, offset + 3, "Use {year} for the current year, e.g. \"© {year} Acme Ltd.\""),
         Prop(SiteBuilderAliases.FooterCtaHeading, "Call to Action Heading", dts.TextBox, group, groupName, offset + 4, "Optional band above the footer, e.g. \"Ready to start?\"."),
-        Prop(SiteBuilderAliases.FooterCtaText, "Call to Action Text", dts.Description, group, groupName, offset + 5),
-        Prop(SiteBuilderAliases.FooterCtaButtons, "Call to Action Buttons", nav.ButtonGroup, group, groupName, offset + 6),
+        Prop(SiteBuilderAliases.FooterCtaText, "Call to Action Text", dts.Description, group, groupName, offset + 5,
+            "Short line under the call-to-action heading."),
+        Prop(SiteBuilderAliases.FooterCtaButtons, "Call to Action Buttons", nav.ButtonGroup, group, groupName, offset + 6,
+            "Buttons in the call-to-action band, e.g. \"Book a call\". Without one the band is text only."),
         Prop(SiteBuilderAliases.LegalLinks, "Legal Links", dts.NavigationLinks, group, groupName, offset + 7, "Small links next to the copyright, e.g. Privacy, Terms, Cookie settings (link to #cookie-settings)."),
         Prop(SiteBuilderAliases.ShowContact, "Show Contact Details", nav.ToggleOn, group, groupName, offset + 8, ShowContactDescription),
-        Prop(SiteBuilderAliases.ShowSocialLinks, "Show Social Links", nav.ToggleOn, group, groupName, offset + 9),
+        Prop(SiteBuilderAliases.ShowSocialLinks, "Show Social Links", nav.ToggleOn, group, groupName, offset + 9,
+            "The social profiles from Settings \u203a Company. Off hides them in the footer; the profiles themselves stay."),
         Prop(SiteBuilderAliases.FooterNewsletter, "Newsletter Signup", nav.FooterNewsletter, group, groupName, offset + 10, FooterNewsletterDescription),
         Prop(SiteBuilderAliases.FooterDesign, "Footer Design", nav.FooterDesign, group, groupName, offset + 11, "Fine-tune the chosen Footer Style: columns, spacing, width, background, dividers, shape, headings, call to action, social links and phone layout. Leave on Default to keep the style as designed.") with { LabelOnTop = true },
         .. nav.FooterLayout is { } footerLayout
@@ -265,12 +269,31 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 FooterDefinitions(dts, footerVariant, footerColumns, nav, "footer", "Footer", 0),
                 created, skipped, cancellationToken, isElement: false).ConfigureAwait(false);
 
+        // The two page switches are drawn by the Default-On Toggle: a page saved before they existed stores
+        // nothing, and nothing has to mean "as before" — banner and breadcrumbs shown. Umbraco's own True/False
+        // draws an empty value off, which would hide both on every existing page. Ensuring it here is idempotent:
+        // same key, same configuration as the one the block compositions use.
+        IDataType pageShow = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.ShowIntroToggleDataTypeKey,
+                "UMBFY - Show (on unless turned off)",
+                Constants.PropertyEditors.Aliases.Boolean,
+                PropertyEditorCatalog.DefaultOnToggle,
+                SchemaFolderCatalog.DtContentKey,
+                ValueStorageType.Integer,
+                new Dictionary<string, object> { ["default"] = true },
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         IContentType layout = await EnsureElementAsync(
                 SiteBuilderAliases.LayoutCompositionKey, SiteBuilderAliases.LayoutComposition, "Layout",
                 "Page layout, plus header, footer and theme overrides for a page and the pages below it (composition).", "icon-layout",
                 SchemaFolderCatalog.DocCompositionsKey,
                 [
                     PageLayoutDefinition(pageLayout),
+                    Prop(SiteBuilderAliases.PageBanner, "Show Page Title Banner", pageShow, "layout", "Layout", 4, PageBannerDescription),
+                    Prop(SiteBuilderAliases.PageBreadcrumbs, "Show Breadcrumbs", pageShow, "layout", "Layout", 5, PageBreadcrumbsDescription),
                     Prop(SiteBuilderAliases.PageHeader, "Header", nav.HeaderPicker, "layout", "Layout", 1, PageHeaderDescription),
                     Prop(SiteBuilderAliases.PageFooter, "Footer", nav.FooterPicker, "layout", "Layout", 2, PageFooterDescription),
                     PageThemeDefinition(themePicker),

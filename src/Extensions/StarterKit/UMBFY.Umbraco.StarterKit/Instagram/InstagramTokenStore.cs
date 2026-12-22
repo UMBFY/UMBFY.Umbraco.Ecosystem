@@ -115,6 +115,9 @@ public interface IInstagramConnectionStore
 
     /// <summary>Render path: the last saved snapshot, read synchronously. Snapshots are replaced atomically, so no lock is needed.</summary>
     InstagramFeedSnapshot? ReadSnapshot(Guid connectionId);
+
+    /// <summary>Every connection on this install, whatever website it belongs to. For the background sync only.</summary>
+    Task<IReadOnlyList<InstagramConnection>> ListAllInternalAsync(CancellationToken cancellationToken = default);
 }
 
 public sealed class InstagramConnectionStore : IInstagramConnectionStore

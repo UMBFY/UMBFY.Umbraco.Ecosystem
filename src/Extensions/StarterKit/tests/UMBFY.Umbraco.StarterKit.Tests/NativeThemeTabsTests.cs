@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.Composers;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using System.Reflection;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
@@ -58,7 +59,7 @@ public sealed class NativeThemeTabsTests
         "section-style-shadow", "align",
         "button-style-base", "button-style-scheme", "button-style-size", "button-corners", "text-case",
         "text-weight", "button-style-font", "button-style-tracking", "button-style-icon-size",
-        "button-style-icon-gap", "button-style-mobile-width",
+        "button-style-icon-gap", "button-style-mobile-width", "button-style-hover-effect",
         // Font Library entry fields (V1 issue #434).
         "font-source", "font-style", "font-weight", "font-stack",
         // Typography row fields (V1 issue #434).
@@ -252,6 +253,59 @@ public sealed class NativeThemeTabsTests
             recipe, alias => current.GetValueOrDefault(alias), current.ContainsKey);
 
         Assert.Empty(second);
+    }
+
+    /// <summary>
+    /// The reset an upgrade used to cause: the backfill's stamp was fixed, so once it had run a release that
+    /// added a native property never filled that one in. The theme already held native values, so the
+    /// projection read the new property's emptiness as a deliberate clear and wrote the package default over
+    /// what the stored design said, and that part of the design was lost on the theme's next save. The stamp
+    /// now carries the alias set, so adding a property makes the backfill run again.
+    /// </summary>
+    [Fact]
+    public void AddingANativeProperty_MakesTheBackfillRunAgain()
+    {
+        string before = StarterKitSchemaStartupHandler.AliasDigest(["colorPrimary", "fontHeadingId"]);
+        string after = StarterKitSchemaStartupHandler.AliasDigest(["colorPrimary", "fontHeadingId", "sectionPadding"]);
+
+        Assert.NotEqual(before, after);
+        Assert.Equal(before, StarterKitSchemaStartupHandler.AliasDigest(["fontHeadingId", "colorPrimary"]));
+        Assert.Equal(
+            "v1-complete-" + StarterKitSchemaStartupHandler.AliasDigest(NativeThemeProperties.Aliases),
+            StarterKitSchemaStartupHandler.NativeThemeComplete);
+    }
+
+    /// <summary>
+    /// What the fixed stamp cost: a property added after the backfill had run stayed empty, and the projection
+    /// then replaced the stored recipe's value with the package default. The backfill's own plan still fills
+    /// such a property from the recipe, which is what re-running it restores.
+    /// </summary>
+    [Fact]
+    public void AnEmptyPropertyOnAnAdoptedTheme_LosesTheStoredDesign_UntilTheBackfillFillsIt()
+    {
+        ThemeRecipe stored = new() { Colors = new RecipeColors { Primary = "#123456" }, Type = new RecipeType { Scale = "dramatic" } };
+
+        // The upgraded theme: one native property filled (so the theme counts as adopted), the newly added
+        // typeScale still empty.
+        Dictionary<string, string?> native = new(StringComparer.Ordinal)
+        {
+            ["colorPrimary"] = "#123456",
+            ["typeScale"] = string.Empty,
+        };
+
+        ThemeRecipe projected = ThemeRecipeProjection.Project(native, stored);
+        Assert.NotEqual("dramatic", projected.Type?.Scale);
+
+        IReadOnlyDictionary<string, string?> plan = NativeThemeBackfill.Plan(
+            stored, alias => native.GetValueOrDefault(alias), native.ContainsKey);
+        Assert.Equal("dramatic", plan["typeScale"]);
+
+        foreach ((string alias, string? value) in plan)
+        {
+            native[alias] = value;
+        }
+
+        Assert.Equal("dramatic", ThemeRecipeProjection.Project(native, stored).Type?.Scale);
     }
 
     private static string Root()

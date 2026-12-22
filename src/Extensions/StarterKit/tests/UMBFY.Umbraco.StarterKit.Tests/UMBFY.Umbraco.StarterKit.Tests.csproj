@@ -6,6 +6,9 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <!-- The package references the Management API with PrivateAssets=all, so consumers never see it. The
+         tests do: Sk268ApiSurfaceTests reflects over the controllers to prove each one requires a policy. -->
+    <PackageReference Include="Umbraco.Cms.Api.Management" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">
       <PrivateAssets>all</PrivateAssets>

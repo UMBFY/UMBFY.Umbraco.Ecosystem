@@ -50,6 +50,7 @@ public sealed record UmbfySitemapPage(
 /// <param name="MaxDepth">Levels below the start page (hidden pages do not count as a level).</param>
 /// <param name="IncludeRoot">List the start page itself (the XML sitemap lists Home; the block lists what is below its start page).</param>
 /// <param name="Cacheable">False in preview, where unpublished pages show.</param>
+/// <param name="ChosenBranch">The Site Map block lists a section an editor chose: pages kept out of search engines are listed there.</param>
 public sealed record UmbfySitemapScope(
     UmbfySitemapKind Kind,
     UmbfyEntitlements Entitlements,
@@ -58,7 +59,8 @@ public sealed record UmbfySitemapScope(
     string Origin = "",
     int MaxDepth = int.MaxValue,
     bool IncludeRoot = true,
-    bool Cacheable = true);
+    bool Cacheable = true,
+    bool ChosenBranch = false);
 
 /// <summary>
 /// The pages a sitemap lists (0.102). One set of rules for <c>/sitemap.xml</c> and the Site Map block, so what
@@ -81,9 +83,16 @@ public static class UmbfySitemapRules
     /// <summary>
     /// A page listed in the chosen sitemap: not "Hide From Search Engines" (search engines must not be sent to it,
     /// and such pages are usually utility pages like a thank-you page) and not hidden from that sitemap.
+    /// <para>
+    /// Except in a branch an editor chose for the Site Map block (<paramref name="chosenBranch"/>): "Hide From Search
+    /// Engines" is an instruction to search engines, and an editor who picks a section to list for visitors means
+    /// that section. Without this a section kept out of search, such as the Component Showcase, produced an empty
+    /// block that hid itself. The page's own "Hide From Site Map Page" switch still applies, and the XML sitemap
+    /// never lists such a page.
+    /// </para>
     /// </summary>
-    public static bool Lists(UmbfySitemapKind kind, IPublishedElement page) =>
-        !PublishedValues.Bool(page, SiteBuilderAliases.NoIndex) &&
+    public static bool Lists(UmbfySitemapKind kind, IPublishedElement page, bool chosenBranch = false) =>
+        (kind == UmbfySitemapKind.Html && chosenBranch || !PublishedValues.Bool(page, SiteBuilderAliases.NoIndex)) &&
         !PublishedValues.Bool(page, kind == UmbfySitemapKind.Xml ? SiteBuilderAliases.HideFromXmlSitemap : SiteBuilderAliases.HideFromHtmlSitemap);
 
     /// <summary>
@@ -152,7 +161,8 @@ public sealed class UmbfySitemap : IUmbfySitemap
             scope.Domains?.PrimaryOrigin,
             scope.Origin,
             scope.MaxDepth,
-            scope.IncludeRoot);
+            scope.IncludeRoot,
+            scope.ChosenBranch);
         return _cache.GetOrCreate(key, entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = Lifetime;
@@ -185,7 +195,7 @@ public sealed class UmbfySitemap : IUmbfySitemap
 
         string? url = UmbfySitemapRules.IsPage(node) &&
                       node.Key != walk.Scope.NotFoundKey &&
-                      UmbfySitemapRules.Lists(walk.Scope.Kind, node)
+                      UmbfySitemapRules.Lists(walk.Scope.Kind, node, walk.Scope.ChosenBranch)
             ? Url(node, walk.Scope)
             : null;
         if (url is null)

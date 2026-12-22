@@ -415,7 +415,7 @@ public static class UmbfyHtmlHelperExtensions
         return new HtmlString(UmbfyConsentMarkup.Render(settings, site.IsNonPublic));
     }
 
-    /// <summary>Progressive-enhancement scripts (mobile navigation, tabs, countdown, forms, hero video, carousels, statistics count-up, gallery lightbox, click-to-load maps and embeds, code copy buttons). Place before &lt;/body&gt;.</summary>
+    /// <summary>Progressive-enhancement scripts (mobile navigation, tabs, countdown, forms, hero video, carousels, statistics count-up, gallery lightbox, click-to-load maps and embeds, code copy buttons, back to top, block video backgrounds). Place before &lt;/body&gt;.</summary>
     public static IHtmlContent UmbfyScripts(this IHtmlHelper html) =>
         new HtmlString(
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-mobile-nav.js\"></script>\n" +
@@ -427,7 +427,9 @@ public static class UmbfyHtmlHelperExtensions
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-stats.js\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-lightbox.js\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-embed.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-code.js\"></script>\n");
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-code.js\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-back-to-top.js\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-bg-video.js\"></script>\n");
 
     /// <summary>
     /// True when the page's first block already provides an h1 (a Hero), so the layout does not add
@@ -440,6 +442,15 @@ public static class UmbfyHtmlHelperExtensions
             BlockListModel list => list.FirstOrDefault()?.Content?.ContentType.Alias == Components.Schema.ComponentSchemaAliases.HeroContent,
             _ => false,
         };
+
+    /// <summary>
+    /// True when the layout should write the band carrying this page's title: the page does not open with a
+    /// Hero (which brings its own), and its "Show Page Title Banner" switch has not been turned off. The switch
+    /// is on unless stored off, so a page saved before it existed renders exactly as before.
+    /// </summary>
+    public static bool UmbfyShowsPageBanner(this IPublishedContent page, string propertyAlias = SiteBuilderAliases.BlocksProperty) =>
+        !page.UmbfyStartsWithHero(propertyAlias) &&
+        PublishedValues.Bool(page, SiteBuilderAliases.PageBanner, defaultValue: true);
 
     /// <summary>
     /// Default favicon: the site's initials on the theme's primary colour (an inline SVG, so there is

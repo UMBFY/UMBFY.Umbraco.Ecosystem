@@ -13,6 +13,8 @@
     <Authors>UMBFY</Authors>
     <Copyright>Copyright © UMBFY</Copyright>
     <PackageId>UMBFY.Umbraco.Collaboration</PackageId>
+    <!-- MIT on purpose: this package gates no paid feature and everything depends on it. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Title>UMBFY Collaboration for Umbraco</Title>
     <Description>UMBFY Collaboration adds real-time presence, editing awareness, change notifications, and conflict prevention to the Umbraco backoffice for Umbraco CMS 17.x and 18.x. Redis is optional for multi-node hosts.</Description>
     <PackageTags>umbraco;umbraco-marketplace;collaboration;presence;realtime;backoffice;umbraco-v17;umbraco-v18;UMBFY</PackageTags>
@@ -22,7 +24,6 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/Collaboration/</PackageOutputPath>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>

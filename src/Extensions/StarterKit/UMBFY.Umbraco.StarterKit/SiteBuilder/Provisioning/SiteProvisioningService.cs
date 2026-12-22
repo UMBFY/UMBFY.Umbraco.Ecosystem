@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.StarterSites;
+using UMBFY.Umbraco.StarterKit.StarterSites.Showcase;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.ContentEditing;
@@ -80,7 +81,9 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
     private readonly IIdKeyMap _idKeys;
     private readonly IShortStringHelper _shortStrings;
     private readonly ICoreScopeProvider _scopes;
+    private readonly IDocumentUrlService _urls;
     private readonly IWebsiteSettingsProvisioner _settings;
+    private readonly IShowcaseInstaller _showcase;
     private readonly ILogger<SiteProvisioningService> _logger;
 
     public SiteProvisioningService(
@@ -91,7 +94,9 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
         IIdKeyMap idKeys,
         IShortStringHelper shortStrings,
         ICoreScopeProvider scopes,
+        IDocumentUrlService urls,
         IWebsiteSettingsProvisioner settings,
+        IShowcaseInstaller showcase,
         ILogger<SiteProvisioningService> logger)
     {
         _content = content;
@@ -101,7 +106,9 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
         _idKeys = idKeys;
         _shortStrings = shortStrings;
         _scopes = scopes;
+        _urls = urls;
         _settings = settings;
+        _showcase = showcase;
         _logger = logger;
     }
 
@@ -143,6 +150,8 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
 
         List<string> warnings = [];
         string sourceName = source.Name ?? string.Empty;
+        Guid? branchRoot = null;
+        SiteProvisioningResult result;
         try
         {
             using ICoreScope scope = _scopes.CreateCoreScope();
@@ -153,6 +162,15 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
             IContent home = _content.Copy(source, Constants.System.Root, relateToOriginal: false, recursive: true, userId)
                 ?? throw new InvalidOperationException("The pages could not be copied.");
             List<(IContent Source, IContent Copy)> pages = Pair(source, home, warnings);
+
+            // The Component Showcase belongs to the website it was installed on: the ownership record names
+            // that site's nodes, so copies of it would be demonstration pages no record owns — never removable,
+            // never upgraded, and counted against the original. Leave them out of the copy.
+            int showcasePages = DropCopiedShowcase(source, pages, userId);
+            if (showcasePages > 0)
+            {
+                warnings.Add($"The Component Showcase ({showcasePages} pages) was not copied. Install it on \"{name}\" from Getting Started when you want it.");
+            }
 
             List<(IContent Source, IContent Copy)> settingsNodes = [];
             IContent settings;
@@ -200,16 +218,30 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
             }
 
             // 3. Publish what was published in the source, parents first.
+            List<IContent> routable = [];
             foreach ((IContent original, IContent copy) in settingsNodes.Concat(pages))
             {
                 if (PublishedContentCompat.IsPublished(original))
                 {
-                    PublishResult published = _content.Publish(_content.GetById(copy.Id) ?? copy, ["*"], userId);
-                    if (!published.Success)
+                    IContent target = _content.GetById(copy.Id) ?? copy;
+                    PublishResult published = _content.Publish(target, ["*"], userId);
+                    if (published.Success)
+                    {
+                        routable.Add(target);
+                    }
+                    else
                     {
                         warnings.Add($"\"{copy.Name}\" was copied but not published ({published.Result}).");
                     }
                 }
+            }
+
+            // Publishing through IContentService does not write the routing table that IDocumentUrlService owns,
+            // so a copied page answers 404 until the next full rebuild. Register the segments here.
+            if (routable.Count > 0)
+            {
+                await _urls.CreateOrUpdateUrlSegmentsAsync(routable).ConfigureAwait(false);
+                branchRoot = routable[0].Key;
             }
 
             if (settingsNodes.Count == 0)
@@ -255,13 +287,30 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
                 pages.Count,
                 settingsNodes.Count,
                 string.Join(", ", hosts));
-            return new SiteProvisioningResult(true, home.Key, settings.Key, pages.Count, settingsNodes.Count, group, warnings);
+            result = new SiteProvisioningResult(true, home.Key, settings.Key, pages.Count, settingsNodes.Count, group, warnings);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "Website {Source} could not be cloned", sourceName);
             return SiteProvisioningResult.Failed("The website could not be copied: " + ex.Message);
         }
+
+        // The router answers from a cache of those routing rows, which stays stale until it is refreshed.
+        // This runs once the write scope has closed: asked for inside it, the branch walk waits on the write
+        // lock the scope still holds and the copy never finishes.
+        if (branchRoot is { } branch)
+        {
+            try
+            {
+                await _urls.CreateOrUpdateUrlSegmentsWithDescendantsAsync(branch).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "The URLs of the copy of {Source} could not be refreshed", sourceName);
+            }
+        }
+
+        return result;
     }
 
     public async Task<EditorGroupResult> CreateEditorGroupAsync(Guid homeKey, Guid userKey, Guid? mediaStartKey = null, CancellationToken cancellationToken = default)
@@ -361,6 +410,37 @@ public sealed partial class SiteProvisioningService : ISiteProvisioningService
     }
 
     /// <summary>Source and copy, node by node in tree order (parents before children).</summary>
+    /// <summary>
+    /// Deletes the copies of the source site's showcase pages and drops them from the pairs, so nothing further
+    /// in the clone remaps, saves or publishes them. Returns how many pages went.
+    /// </summary>
+    private int DropCopiedShowcase(IContent source, List<(IContent Source, IContent Copy)> pages, int userId)
+    {
+        HashSet<Guid> owned = [.. _showcase.OwnedPages(source.Key)];
+        if (owned.Count == 0)
+        {
+            return 0;
+        }
+
+        List<IContent> copies = [.. pages.Where(p => owned.Contains(p.Source.Key)).Select(p => p.Copy)];
+        if (copies.Count == 0)
+        {
+            return 0;
+        }
+
+        // Deepest first, so each copy goes before the copy it sits under.
+        foreach (IContent copy in copies.OrderByDescending(c => c.Level))
+        {
+            if (_content.GetById(copy.Id) is { } live)
+            {
+                _content.Delete(live, userId);
+            }
+        }
+
+        pages.RemoveAll(p => owned.Contains(p.Source.Key));
+        return copies.Count;
+    }
+
     private List<(IContent Source, IContent Copy)> Pair(IContent source, IContent copy, List<string> warnings)
     {
         List<(IContent, IContent)> pairs = [(source, copy)];

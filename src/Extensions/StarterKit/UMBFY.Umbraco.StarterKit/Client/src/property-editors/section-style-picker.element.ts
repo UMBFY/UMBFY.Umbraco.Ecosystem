@@ -5,8 +5,8 @@ import { SCHEMA_VERSION, type SectionStyleValue } from "../shared/contracts.js";
 import { normalizeValue, withSchemaVersion } from "../shared/base-editor.js";
 import { editorStyles } from "../shared/styles.js";
 import { consumeDesignPalette } from "../shared/design-palette.js";
-import { sectionPreview, sectionPreviewStyles } from "../shared/section-preview.js";
-import type { DesignPalette, DesignScheme, DesignSectionStyle } from "../api/design.api.js";
+import { bandTile, sectionPreview, sectionPreviewStyles } from "../shared/section-preview.js";
+import type { DesignPalette, DesignSectionStyle } from "../api/design.api.js";
 
 const DEFAULT: SectionStyleValue = { schemaVersion: SCHEMA_VERSION, mode: "inherit" };
 
@@ -16,23 +16,6 @@ const PADDING_LABELS: Record<string, string> = {
   comfortable: "Comfortable",
   spacious: "Spacious",
   extra: "Extra space",
-};
-
-const PADDING_PREVIEW: Record<string, string> = {
-  none: "2px",
-  compact: "6px",
-  comfortable: "11px",
-  spacious: "15px",
-  extra: "19px",
-};
-
-const RADIUS_PREVIEW: Record<string, string> = { square: "0", small: "4px", rounded: "10px", large: "18px" };
-
-const SHADOW_PREVIEW: Record<string, string> = {
-  none: "none",
-  soft: "0 1px 3px rgba(0,0,0,.14)",
-  medium: "0 4px 10px rgba(0,0,0,.18)",
-  strong: "0 10px 22px rgba(0,0,0,.26)",
 };
 
 /** What a style does, in the words an editor reads under its name. */
@@ -45,38 +28,6 @@ function describe(style: DesignSectionStyle): string {
   if (style.shadow && style.shadow !== "none") parts.push(style.shadow + " shadow");
   if (style.border) parts.push("border");
   return parts.length ? parts.join(" · ") : "Plain band";
-}
-
-function scheme(schemes: DesignScheme[], id: string | null | undefined): DesignScheme | undefined {
-  return id ? schemes.find((s) => s.id === id) : undefined;
-}
-
-/** Inline style of the band drawing: the style's own colours, space and frame. */
-function bandStyle(style: DesignSectionStyle, schemes: DesignScheme[]): string {
-  const own = scheme(schemes, style.scheme);
-  const from = scheme(schemes, style.gradientFrom);
-  const to = scheme(schemes, style.gradientTo);
-  const page = scheme(schemes, "page");
-  const declarations: string[] = [
-    `padding-block:${PADDING_PREVIEW[style.padding ?? "comfortable"] ?? PADDING_PREVIEW.comfortable}`,
-    `border-radius:${RADIUS_PREVIEW[style.radius ?? "square"] ?? "0"}`,
-    `box-shadow:${SHADOW_PREVIEW[style.shadow ?? "none"] ?? "none"}`,
-    `text-align:${style.align === "start" ? "left" : style.align === "end" ? "right" : "center"}`,
-  ];
-
-  if (from && to) {
-    declarations.push(`background-image:linear-gradient(${style.gradientAngle ?? 135}deg,${from.background},${to.background})`);
-    declarations.push(`color:${from.foreground}`);
-  } else {
-    declarations.push(`background-color:${own?.background ?? page?.background ?? "transparent"}`);
-    declarations.push(`color:${own?.foreground ?? page?.foreground ?? "inherit"}`);
-  }
-
-  if (style.border) {
-    declarations.push(`border:1px solid ${own?.border ?? page?.border ?? "currentColor"}`);
-  }
-
-  return declarations.join(";");
 }
 
 /**
@@ -135,13 +86,13 @@ export class UmbfySkSectionStylePickerElement extends UmbLitElement {
 
         <p class="sk-help">
           Band styles come from this page's theme (Theme, Sections tab). Changing one there changes every block
-          that uses it. A Background on this block still wins over the style's colours.
+          that uses it. An image or video Background on this block sits behind the content, with the style's colours on top.
         </p>
 
         <div class="grid" role="listbox" aria-label="Section styles">
           <button type="button" role="option" class="card ${!current ? "is-selected" : ""}"
             aria-selected=${!current ? "true" : "false"} ?disabled=${this.readonly} @click=${() => this.#reset()}>
-            <span class="band" aria-hidden="true" style=${base ? bandStyle(base, schemes) : ""}>Aa</span>
+            ${bandTile(base, schemes)}
             <strong>${base?.name ?? "Base Content Section"}</strong>
             <span class="meta">${base ? describe(base) : "The theme's default band"}</span>
           </button>
@@ -150,7 +101,7 @@ export class UmbfySkSectionStylePickerElement extends UmbLitElement {
             return html`<button type="button" role="option" class="card ${selected ? "is-selected" : ""}"
               aria-selected=${selected ? "true" : "false"} ?disabled=${this.readonly}
               @click=${() => this.#choose(s.id)}>
-              <span class="band" aria-hidden="true" style=${bandStyle(s, schemes)}>Aa</span>
+              ${bandTile(s, schemes)}
               <strong>${s.name}</strong>
               <span class="meta">${describe(s)}</span>
             </button>`;

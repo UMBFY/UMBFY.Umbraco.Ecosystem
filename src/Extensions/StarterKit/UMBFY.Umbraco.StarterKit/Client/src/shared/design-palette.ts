@@ -1,7 +1,9 @@
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import type { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_ENTITY_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/workspace";
-import { documentKeyFrom, loadDesignPalette, type DesignPalette } from "../api/design.api.js";
+import { documentKeyFrom, loadDesignPalette, loadDraftDesignPalette, type DesignPalette } from "../api/design.api.js";
+import { observeDocumentDraft } from "./theme-draft.js";
+import { THEME_COLOUR_FIELDS } from "./theme-swatches.js";
 
 /**
  * Gives a design editor the palette (colour schemes, button styles, text presets) of the theme used by the
@@ -17,9 +19,40 @@ export function consumeDesignPalette(host: UmbLitElement, onPalette: (palette: D
     started = true;
     const documentKey = documentKeyFrom(workspace, window.location.pathname);
     loadDesignPalette(getConfig as never, documentKey)
-      .then((palette) => onPalette(palette))
+      .then((palette) => {
+        if (!draftShown) onPalette(palette);
+      })
       .catch(() => onPalette(undefined));
+    config = getConfig;
+    key = documentKey;
+    schedule();
   };
+
+  // 0.105: on a theme, follow its colour fields as they stand on the open draft, so a ready palette or any
+  // colour change shows in every colour scheme picker at once, before the theme is saved. Fields that are not
+  // on the document (any other page) stay undefined, and nothing extra is asked of the server.
+  let config: (() => Promise<unknown>) | undefined;
+  let key: string | undefined;
+  let draftShown = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const draft: Record<string, string> = {};
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!config || !key || !draft.colorPrimary) return;
+      loadDraftDesignPalette(config as never, key, { ...draft })
+        .then((palette) => {
+          draftShown = true;
+          onPalette(palette);
+        })
+        .catch(() => undefined);
+    }, 150);
+  };
+  observeDocumentDraft(host, THEME_COLOUR_FIELDS.map(([alias]) => alias), (alias, value) => {
+    if (typeof value === "string" && value.trim()) draft[alias] = value.trim();
+    else delete draft[alias];
+    schedule();
+  });
 
   host.consumeContext(UMB_ENTITY_WORKSPACE_CONTEXT, (context) => {
     workspace = context ? { entityType: context.getEntityType(), unique: context.getUnique() } : undefined;

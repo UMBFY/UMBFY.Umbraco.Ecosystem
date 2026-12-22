@@ -342,6 +342,7 @@ public static class ThemeRecipeProjection
             ["sectionBaseGradientFrom"] = sectionBase.GradientFrom,
             ["sectionBaseGradientTo"] = sectionBase.GradientTo,
             ["sectionBaseGradientAngle"] = sectionBase.GradientAngle?.ToString(CultureInfo.InvariantCulture),
+            ["sectionBaseGradientType"] = sectionBase.GradientType,
             ["sectionBasePadding"] = sectionBase.Padding,
             ["sectionBaseBorder"] = sectionBase.Border,
             ["sectionBaseRadius"] = sectionBase.Radius,
@@ -418,6 +419,7 @@ public static class ThemeRecipeProjection
                 GradientFrom = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientFrom),
                 GradientTo = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientTo),
                 GradientAngle = Degrees(Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientAngle)),
+                GradientType = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleGradientType),
                 Padding = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStylePadding),
                 Border = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleBorder),
                 Radius = Field(entry, SiteBuilder.SiteBuilderAliases.SectionStyleRadius),
@@ -491,6 +493,7 @@ public static class ThemeRecipeProjection
             GradientTo = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo, prior.GradientTo),
             GradientAngle = native.Integer(
                 SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle, prior.GradientAngle),
+            GradientType = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseGradientType, prior.GradientType),
             Padding = native.Text(SiteBuilder.SiteBuilderAliases.SectionBasePadding, prior.Padding),
             Border = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseBorder, prior.Border),
             Radius = native.Text(SiteBuilder.SiteBuilderAliases.SectionBaseRadius, prior.Radius),
@@ -592,6 +595,8 @@ public static class ThemeRecipeProjection
                     ?? @base.HoverBackgroundColor,
                 HoverBorderColor = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverBorderColor)
                     ?? @base.HoverBorderColor,
+                HoverEffect = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleHoverEffect)
+                    ?? @base.HoverEffect,
                 GradientFrom = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleGradientFrom)
                     ?? @base.GradientFrom,
                 GradientTo = Field(entry, SiteBuilder.SiteBuilderAliases.ButtonStyleGradientTo)
@@ -784,6 +789,8 @@ public static class ThemeRecipeProjection
                 LineHeight = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleLineHeight)),
                 LetterSpacing = Fraction(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleLetterSpacing)),
                 Transform = Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleTransform),
+                Weight = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleWeight)),
+                Color = Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleColor),
                 SizeMobile = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleSizeMobile)),
                 SizeTablet = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleSizeTablet)),
                 SizeDesktop = Whole(Field(entry, SiteBuilder.SiteBuilderAliases.TypeRoleSizeDesktop)),
@@ -834,8 +841,30 @@ public static class ThemeRecipeProjection
         {
             null => null,
             JsonValue v when v.TryGetValue(out string? s) => s,
+            JsonValue n when n.GetValueKind() == System.Text.Json.JsonValueKind.Number => n.ToJsonString(),
+            // A choice picker stores its pick as a one-item array (["700"]).
+            JsonArray { Count: 1 } a when a[0] is JsonValue item && item.TryGetValue(out string? only) => only,
+            JsonArray { Count: 0 } => null,
             _ => value.ToJsonString(),
         };
+
+        // Inside a block, Umbraco stores a dropdown's pick as the JSON text of its array ("[\"h2\"]").
+        if (text is not null && value is JsonValue && text.TrimStart().StartsWith('['))
+        {
+            try
+            {
+                text = JsonNode.Parse(text) switch
+                {
+                    JsonArray { Count: 1 } a when a[0] is JsonValue item && item.TryGetValue(out string? only) => only,
+                    JsonArray { Count: 0 } => null,
+                    _ => text,
+                };
+            }
+            catch (JsonException)
+            {
+                // Not JSON: keep the text as written.
+            }
+        }
 
         return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }

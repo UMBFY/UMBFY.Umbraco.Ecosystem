@@ -77,24 +77,37 @@ const LINE_WIDTH_OPTIONS: readonly { value: HeadingLineWidth; label: string }[] 
   { value: "l", label: "Long" },
 ];
 
-/** Summary of the choices under "More heading options", e.g. "Eyebrow below · Line above heading". */
-export function headingExtrasSummary(value: HeadingValue): string {
+/**
+ * One line describing everything the options panel holds, so a closed panel still says what is set:
+ * e.g. `H2 · Medium · Follow section · Eyebrow "OUR SERVICES" below · Line above heading`.
+ */
+export function headingOptionsSummary(value: HeadingValue, element?: string): string {
   const parts: string[] = [];
+  parts.push((element || value.element || "h2").toUpperCase());
+  parts.push(WEIGHT_OPTIONS.find((o) => o.value === (value.weight || "m"))?.label ?? "Medium");
+  parts.push(ALIGN_OPTIONS.find((o) => o.value === (value.align ?? "auto"))?.label ?? "Follow section");
+
+  const eyebrow = (value.eyebrow ?? "").trim();
   const position = value.eyebrowPosition || "top";
-  if (position === "bottom") parts.push("Eyebrow below");
-  if (position === "none" && value.eyebrow?.trim()) parts.push("Eyebrow hidden");
+  if (eyebrow) {
+    const where = position === "none" ? "hidden" : position === "bottom" ? "below" : "above";
+    parts.push(`Eyebrow “${eyebrow.length > 24 ? `${eyebrow.slice(0, 23)}…` : eyebrow}” ${where}`);
+  }
+
   const line = value.line || "none";
   if (line !== "none") {
     const label = LINE_OPTIONS.find((o) => o.value === line)?.label ?? line;
     parts.push(`Line ${label.toLowerCase()}`);
   }
-  return parts.length ? parts.join(" · ") : "Eyebrow position, decorative line";
+
+  return parts.join(" · ");
 }
 
 /**
- * Heading editor (0.87): what is typed is always in view. The eyebrow and heading text are plain fields; tag, size
- * and alignment sit in one row of visual choices under them; eyebrow position and the decorative line are under
- * "More heading options". A live preview shows the result. Fits the Block Grid sidebar.
+ * Heading editor: one required field in view — the heading text — and everything else behind a single
+ * "Heading options" panel, whose closed summary says what is set, so an editor who only wants a heading sees
+ * only a heading. Nothing is hidden from someone who wants it: the panel holds the eyebrow, the HTML tag, size,
+ * alignment, the eyebrow's position and the decorative line. No preview: the canvas is the preview.
  */
 @customElement("umbfy-sk-heading-editor")
 export class UmbfySkHeadingEditorElement extends UmbLitElement {
@@ -127,6 +140,12 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
   @state() private _value: HeadingValue = { ...DEFAULT };
   @state() private _elements: string[] = [...DEFAULT_ELEMENTS];
   @state() private _defaultElement = "h2";
+  /** Whether the options panel is open. Kept here so a re-render (every keystroke commits) does not close it. */
+  @state() private _open = false;
+
+  #onToggle(event: Event): void {
+    this._open = (event.target as HTMLDetailsElement).open;
+  }
 
   #commit(patch: Partial<HeadingValue>): void {
     if (this.readonly) return;
@@ -137,35 +156,14 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
     this.dispatchEvent(new UmbChangeEvent());
   }
 
-  #effectiveLine(): HeadingLine {
-    const line = this._value.line || "none";
-    const position = this._value.eyebrowPosition || "top";
-    const eyebrowOn = position !== "none" && !!(this._value.eyebrow ?? "").trim();
-    if (!eyebrowOn && (line === "eyebrow-top" || line === "eyebrow-bottom")) return "none";
-    return line;
-  }
-
   override render() {
     const v = this._value;
     const element = this._elements.includes(v.element ?? "") ? v.element! : this._defaultElement;
-    const eyebrow = v.eyebrow ?? "";
     const title = v.text ?? "";
-    const align = v.align ?? "auto";
-    const showEyebrow = (v.eyebrowPosition || "top") !== "none" && !!eyebrow.trim();
 
     return html`
       <fieldset class="sk-editor sk-heading" ?disabled=${this.readonly}>
         <legend class="vc-visually-hidden">Heading</legend>
-        <label class="sk-field sk-field--stack">
-          <span class="sk-field-label">Eyebrow <span class="sk-optional">optional</span></span>
-          <input
-            class="sk-input sk-input--eyebrow"
-            type="text"
-            .value=${eyebrow}
-            placeholder="A short line above the heading, e.g. OUR SERVICES"
-            @input=${(e: Event) => this.#commit({ eyebrow: (e.target as HTMLInputElement).value })}
-          />
-        </label>
         <label class="sk-field sk-field--stack">
           <span class="sk-field-label">Heading text</span>
           <textarea
@@ -178,33 +176,13 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
           ></textarea>
         </label>
 
-        <div class="sk-heading-row">
-          ${this.#group("HTML tag", "sk-group--tags", this._elements.map((el) => ({
-            value: el,
-            label: el === "p" ? "P" : el.toUpperCase(),
-            title: el === "p" ? "Paragraph: not a heading for search engines and screen readers" : el === "h1" ? "Heading 1: one per page, normally the hero" : `Heading ${el.slice(1)}`,
-          })), element, (el) => this.#commit({ element: el }))}
-          ${this.#group("Size", "", WEIGHT_OPTIONS.map((o) => ({ value: o.value, label: o.label, title: o.label })), v.weight || "m", (w) => this.#commit({ weight: w as HeadingWeight }))}
-          ${this.#group("Alignment", "sk-group--align", ALIGN_OPTIONS.map((o) => ({
-            value: o.value,
-            label: o.label,
-            title: `${o.label}: ${o.help}`,
-            icon: html`<span class="sk-align-glyph sk-align-glyph--${o.value}" aria-hidden="true"><i></i><i></i><i></i></span>`,
-          })), align, (a) => this.#commit({ align: a as HeadingAlign }))}
-        </div>
-        ${element === "h1"
-          ? html`<p class="sk-note" role="status">Use one H1 per page, normally the page's main (hero) heading.</p>`
-          : nothing}
-
-        <details class="sk-more">
+        <details class="sk-more" ?open=${this._open} @toggle=${this.#onToggle}>
           <summary>
-            <span class="sk-more-title">More heading options</span>
-            <span class="sk-more-summary">${headingExtrasSummary(v)}</span>
+            <span class="sk-more-title">Heading options</span>
+            <span class="sk-more-summary">${headingOptionsSummary(v, element)}</span>
           </summary>
-          <div class="sk-more-body">${this.#extras(eyebrow)}</div>
+          <div class="sk-more-body">${this.#options(element)}</div>
         </details>
-
-        ${this.#preview(title, eyebrow, showEyebrow, element)}
       </fieldset>
     `;
   }
@@ -239,16 +217,52 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
     </div>`;
   }
 
-  #extras(eyebrow: string) {
+  #options(element: string) {
     const v = this._value;
+    const eyebrow = v.eyebrow ?? "";
     const position = v.eyebrowPosition || "top";
     const eyebrowOn = position !== "none" && !!eyebrow.trim();
     const line = v.line || "none";
+    const align = v.align ?? "auto";
+
     return html`
-      ${this.#group("Eyebrow position", "", POSITION_OPTIONS.map((o) => ({ value: o.value, label: o.label, title: o.value === "none" ? "Keep the text but do not show it" : `${o.label} the heading` })), position, (p) => this.#commit({ eyebrowPosition: p as EyebrowPosition }))}
-      ${eyebrow.trim() ? nothing : html`<p class="sk-note">Type an eyebrow above to show it.</p>`}
+      <p class="sk-sub">Appearance</p>
+      <div class="sk-heading-row">
+        ${this.#group("HTML tag", "sk-group--tags", this._elements.map((el) => ({
+          value: el,
+          label: el === "p" ? "P" : el.toUpperCase(),
+          title: el === "p" ? "Paragraph: not a heading for search engines and screen readers" : el === "h1" ? "Heading 1: one per page, normally the hero" : `Heading ${el.slice(1)}`,
+        })), element, (el) => this.#commit({ element: el }))}
+        ${this.#group("Size", "", WEIGHT_OPTIONS.map((o) => ({ value: o.value, label: o.label, title: o.label })), v.weight || "m", (w) => this.#commit({ weight: w as HeadingWeight }))}
+        ${this.#group("Alignment", "sk-group--align", ALIGN_OPTIONS.map((o) => ({
+          value: o.value,
+          label: o.label,
+          title: `${o.label}: ${o.help}`,
+          icon: html`<span class="sk-align-glyph sk-align-glyph--${o.value}" aria-hidden="true"><i></i><i></i><i></i></span>`,
+        })), align, (a) => this.#commit({ align: a as HeadingAlign }))}
+      </div>
+      ${element === "h1"
+        ? html`<p class="sk-note" role="status">Use one H1 per page, normally the page's main (hero) heading.</p>`
+        : nothing}
+
+      <p class="sk-sub">Eyebrow</p>
+      <label class="sk-field sk-field--stack">
+        <span class="sk-field-label">Eyebrow text <span class="sk-optional">optional</span></span>
+        <input
+          class="sk-input sk-input--eyebrow"
+          type="text"
+          .value=${eyebrow}
+          placeholder="A short line above the heading, e.g. OUR SERVICES"
+          @input=${(e: Event) => this.#commit({ eyebrow: (e.target as HTMLInputElement).value })}
+        />
+      </label>
+      ${eyebrow.trim()
+        ? this.#group("Eyebrow position", "", POSITION_OPTIONS.map((o) => ({ value: o.value, label: o.label, title: o.value === "none" ? "Keep the text but do not show it" : `${o.label} the heading` })), position, (pos) => this.#commit({ eyebrowPosition: pos as EyebrowPosition }))
+        : nothing}
+
+      <p class="sk-sub">Decorative line</p>
       <div class="sk-field sk-field--stack">
-        <span class="sk-field-label" id="sk-line-label">Decorative line</span>
+        <span class="sk-field-label" id="sk-line-label">Placement</span>
         <div class="sk-line-opts" role="radiogroup" aria-labelledby="sk-line-label" @keydown=${onRadioKeys}>
           ${LINE_OPTIONS.map((o) => {
             const eyebrowLine = o.value === "eyebrow-top" || o.value === "eyebrow-bottom";
@@ -274,39 +288,6 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
       ${line !== "none"
         ? this.#group("Line width", "", LINE_WIDTH_OPTIONS.map((o) => ({ value: o.value, label: o.label, title: `${o.label} line` })), v.lineWidth || "m", (w) => this.#commit({ lineWidth: w as HeadingLineWidth }))
         : nothing}
-    `;
-  }
-
-  #preview(title: string, eyebrow: string, showEyebrow: boolean, element: string) {
-    const v = this._value;
-    const line = this.#effectiveLine();
-    const lineWidth = v.lineWidth || "m";
-    const position = v.eyebrowPosition || "top";
-    const align = v.align ?? "auto";
-    const bar = html`<span class="sk-prev-line" data-width=${lineWidth} aria-hidden="true"></span>`;
-    const eyebrowEl = showEyebrow
-      ? html`<div class="sk-prev-eyebrow">
-          ${line === "eyebrow-top" ? bar : nothing}
-          <span class="sk-prev-eyebrow-text">${eyebrow}</span>
-          ${line === "eyebrow-bottom" ? bar : nothing}
-        </div>`
-      : nothing;
-    const titleEl = html`<div class="sk-prev-title">
-      ${line === "top" ? bar : nothing}
-      <span class="sk-prev-title-text">${title.trim() ? title : html`<span class="sk-prev-empty">Heading text</span>`}</span>
-      ${line === "bottom" ? bar : nothing}
-    </div>`;
-    const caption = [element.toUpperCase(), WEIGHT_OPTIONS.find((o) => o.value === (v.weight || "m"))?.label, ALIGN_OPTIONS.find((o) => o.value === align)?.label]
-      .filter(Boolean)
-      .join(" · ");
-
-    return html`
-      <div class="sk-preview" data-weight=${v.weight || "m"} data-align=${align === "auto" ? "start" : align} aria-hidden="true">
-        <span class="sk-preview-caption">Preview · ${caption}</span>
-        ${position === "top" ? eyebrowEl : nothing}
-        ${titleEl}
-        ${position === "bottom" ? eyebrowEl : nothing}
-      </div>
     `;
   }
 
@@ -509,6 +490,11 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
         opacity: 0.55;
       }
       .sk-more[open] > summary::after { transform: translateY(-25%) rotate(-135deg); }
+      .sk-more > summary:hover { background: var(--uui-color-surface-alt); }
+      .sk-more[open] > summary {
+        background: var(--uui-color-surface-alt);
+        border-bottom: 1px solid var(--uui-color-border);
+      }
       .sk-more > summary:focus-visible {
         outline: 2px solid var(--uui-color-focus);
         outline-offset: -2px;
@@ -528,72 +514,27 @@ export class UmbfySkHeadingEditorElement extends UmbLitElement {
         display: grid;
         gap: var(--uui-size-space-3);
         padding: 0.75rem;
+      }
+      /* Three named groups, so six controls read as three decisions rather than a wall. */
+      .sk-sub {
+        margin: 0;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--uui-color-text-alt);
+      }
+      .sk-sub:not(:first-child) {
+        margin-top: var(--uui-size-space-2);
+        padding-top: var(--uui-size-space-3);
         border-top: 1px solid var(--uui-color-border);
       }
 
       /* —— Live preview —— */
-      .sk-preview {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-        padding: var(--uui-size-space-3) var(--uui-size-space-4);
-        border: 1px dashed var(--uui-color-border);
-        border-radius: var(--uui-border-radius);
-        background: var(--uui-color-surface-alt, var(--uui-color-surface));
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-      .sk-preview-caption {
-        font-size: 10.5px;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        color: var(--uui-color-text-alt);
-        text-align: start;
-        align-self: stretch;
-      }
-      .sk-preview[data-align="center"] { text-align: center; align-items: center; }
-      .sk-preview[data-align="end"] { text-align: end; align-items: flex-end; }
-      .sk-prev-eyebrow,
-      .sk-prev-title {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-        max-width: 100%;
-        align-items: inherit;
-      }
-      .sk-prev-eyebrow-text {
-        font-size: 11.5px;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--uui-color-text-alt);
-      }
-      .sk-prev-title-text { line-height: 1.25; }
-      .sk-prev-empty {
-        color: var(--uui-color-text-alt);
-        opacity: 0.7;
-        font-weight: 500;
-      }
-      .sk-preview[data-weight="s"] .sk-prev-title-text { font-weight: 550; font-size: 1.05rem; }
-      .sk-preview[data-weight="m"] .sk-prev-title-text { font-weight: 650; font-size: 1.25rem; }
-      .sk-preview[data-weight="l"] .sk-prev-title-text { font-weight: 750; font-size: 1.45rem; }
-      .sk-preview[data-weight="d"] .sk-prev-title-text { font-weight: 800; font-size: 1.7rem; }
-      .sk-prev-line {
-        display: block;
-        height: 3px;
-        border-radius: 1px;
-        background: var(--uui-color-selected);
-        max-width: 100%;
-      }
-      .sk-prev-line[data-width="s"] { width: 40px; }
-      .sk-prev-line[data-width="m"] { width: 80px; }
-      .sk-prev-line[data-width="l"] { width: 120px; }
-
-      /* —— Decorative line tiles —— */
+      /* Five placements: three per row where there is room, so the set never ends in a lone fifth button. */
       .sk-line-opts {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
         gap: 6px;
       }
       .sk-line-btn {

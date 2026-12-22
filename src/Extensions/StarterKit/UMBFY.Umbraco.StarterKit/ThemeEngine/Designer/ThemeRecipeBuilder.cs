@@ -57,8 +57,8 @@ public static class ThemeRecipeBuilder
         ColorPalette light = palette.ToColorPalette();
         ColorPalette dark = r.DarkMode == "auto" ? BuildDarkPalette(palette) : light;
 
-        ThemeFont heading = r.Fonts.Heading.Resolve();
-        ThemeFont body = r.Fonts.Body.Resolve();
+        ThemeFont heading = RoleFont(r.Fonts, r.Fonts.Heading);
+        ThemeFont body = RoleFont(r.Fonts, r.Fonts.Body);
 
         BorderRadiusScale radii = Radii(r.Shape.Corners);
         SpacingScale spacing = Spacing(r.Layout.Density, r.Spacing?.Unit, r.Spacing?.BaseStep);
@@ -158,11 +158,21 @@ public static class ThemeRecipeBuilder
         ThemeRecipe r = recipe.Normalize();
         return ThemeFontCatalog.GoogleStylesheetUrl(FontWeights(
             r,
-            new[] { r.Fonts.Heading.Resolve(), r.Fonts.Body.Resolve() }
+            new[] { RoleFont(r.Fonts, r.Fonts.Heading), RoleFont(r.Fonts, r.Fonts.Body) }
                 .Concat(LibraryFonts(r))
                 .Where(f => f.Source == ThemeFont.SourceGoogle)
                 .DistinctBy(f => f.Id)));
     }
+
+    /// <summary>
+    /// The face a role actually uses: a Font Library entry when the role names one, otherwise the catalogue
+    /// font it names. This is what makes a library entry pickable for headings and body text, so a face added
+    /// once is reused rather than described again field by field (V1 issue #434).
+    /// </summary>
+    internal static ThemeFont RoleFont(RecipeFonts fonts, RecipeFont role) =>
+        (fonts.Library ?? []).FirstOrDefault(f => string.Equals(f.Id, role.Id, StringComparison.Ordinal)) is { } entry
+            ? entry.Resolve()
+            : role.Resolve();
 
     /// <summary>The families named by the theme's Font Library (V1 issue #434); empty when it has none.</summary>
     private static IEnumerable<ThemeFont> LibraryFonts(ThemeRecipe r) =>
@@ -175,7 +185,7 @@ public static class ThemeRecipeBuilder
     /// </summary>
     private static IEnumerable<(ThemeFont Font, int Weight)> FontWeights(ThemeRecipe r, IEnumerable<ThemeFont> fonts)
     {
-        ThemeFont body = r.Fonts.Body.Resolve();
+        ThemeFont body = RoleFont(r.Fonts, r.Fonts.Body);
         foreach (ThemeFont font in fonts)
         {
             yield return (font, r.Type.HeadingWeight);

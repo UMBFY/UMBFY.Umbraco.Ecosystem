@@ -66,7 +66,8 @@ Defaults are production-safe; change them only if you want a different policy.
         "Enabled": true,
         "Policy": "RequireConfirmation",
         "ConfirmationTtlSeconds": 300,
-        "VisibleTake": 25
+        "VisibleTake": 25,
+        "IndexInitializationWaitSeconds": 60
       },
       "MultilingualValidation": {
         "Enabled": true,
@@ -83,8 +84,16 @@ Defaults are production-safe; change them only if you want a different policy.
 | `RequireConfirmation` | Require an explicit, single-use confirmation. **Default.** |
 | `Block` | Refuse while the item is still referenced. |
 
-Invalid values fail at startup rather than silently: a TTL outside 30–3600 seconds, a `VisibleTake` outside 1–100 or
-an unknown policy name stops the site with a configuration error. The three feature switches are independent.
+Invalid values fail at startup rather than silently: a TTL outside 30–3600 seconds, a `VisibleTake` outside 1–100, an
+`IndexInitializationWaitSeconds` outside 0–600, or an unknown policy name stops the site with a configuration error.
+The three feature switches are independent.
+
+`IndexInitializationWaitSeconds` (default 60) is how long a publish waits for the dependency index to finish its
+**first** build. On a fresh install the index is built in the background after the host starts, so a publish arriving
+first would meet an index that has never been built and be refused as `IndexUnhealthy` with nothing an editor could
+do about it. Publish Guard initialises the index and waits instead. It is an ordering fix, not a bypass: an index
+error, a rebuild that does not finish in time, or a real policy verdict still refuse the publish. Set it to `0` to
+keep the old immediate decision.
 
 ## 5. Which references are detected
 

@@ -17,6 +17,7 @@
 import { createRequire } from "module";
 import { mkdirSync, writeFileSync, readFileSync } from "fs";
 import { join } from "path";
+import { chromiumExecutablePath } from "./lib/chromium-path.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = (() => {
@@ -41,7 +42,7 @@ const axeSource = readFileSync(axePath, "utf8");
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
+  executablePath: chromiumExecutablePath(),
   // direct:// keeps the audit off any outbound proxy: every request must reach this host.
   args: [`--host-resolver-rules=MAP ${siteHost} ${resolveTo}`, "--proxy-server=direct://", "--proxy-bypass-list=<-loopback>"],
 });
@@ -169,6 +170,12 @@ const audit = async (url, name) => {
     transfer: { requests: transfer.length, bytes, byType, uncachedStaticAssets: uncached.length, withoutContentLength },
     axe: { violations: axe.violations.length, serious: serious.length, passedChecks: axe.passes, incomplete: axe.incomplete, detail: axe.violations },
   };
+  if (new URL(url).pathname.startsWith("/component-showcase")) {
+    const robots = (seo.robots ?? "").toLowerCase();
+    record.showcaseNoindex = robots.includes("noindex");
+    if (!record.showcaseNoindex) fail(`${name} is a showcase page without noindex (robots: ${seo.robots ?? "none"})`);
+  }
+
   report.pages.push(record);
   console.log(`  ${name}: ${status} · LCP ${vitals.lcpMs}ms · CLS ${vitals.cls} · ${(bytes / 1024).toFixed(0)} kB in ${transfer.length} requests · axe ${axe.violations.length} violation(s), ${axe.passes} check(s) passed`);
   return record;
@@ -183,20 +190,45 @@ for (const file of ["robots.txt", "sitemap.xml"]) {
   const body = status === 200 ? await page.content() : "";
   report.siteFiles[file] = { status, bytes: body.length };
   if (status !== 200) fail(`${file} answered ${status}`);
+
+  // The Component Showcase is demonstration content. It must not be advertised to search engines, so it
+  // belongs in neither the sitemap nor the index — and a site that lost that default should not ship.
+  if (file === "sitemap.xml" && status === 200) {
+    const listed = (body.match(/component-showcase/g) ?? []).length;
+    report.siteFiles[file].showcaseUrls = listed;
+    if (listed > 0) fail(`sitemap.xml lists ${listed} Component Showcase URL(s)`);
+  }
 }
 
 await audit(site + "/", "home");
 
-// Follow the main menu for the rest, in the order an editor put them there.
-const links = await page.evaluate((origin) => {
-  const nav = document.querySelector("nav, header nav, .umbfy-nav") || document;
-  return [...nav.querySelectorAll("a[href]")]
+// Follow the main menu for the rest, in the order an editor put them there. A site whose header menu is
+// still empty is audited from the links the home page does carry (the footer, a site map), because a gate
+// that quietly measures one page of a nine-page site reads as a pass and proves almost nothing.
+// Links are matched by host, not by the whole origin: a site bound to a hostname writes its URLs without
+// the development port, so comparing origins would find nothing on a site that links to itself correctly.
+const { links, discovery } = await page.evaluate((host) => {
+  const same = (list) => [...list]
     .map((a) => a.href)
-    .filter((h) => h.startsWith(origin) && !h.includes("#") && h !== origin + "/");
-}, site);
-for (const href of [...new Set(links)].slice(0, pagesToAudit)) {
-  const name = new URL(href).pathname.replace(/\//g, "-").replace(/^-|-$/g, "") || "page";
-  await audit(href, name);
+    .filter((h) => {
+      try {
+        const url = new URL(h);
+        return url.hostname === host && url.protocol.startsWith("http") && !url.hash && url.pathname !== "/";
+      }
+      catch { return false; }
+    })
+    .map((h) => new URL(h).pathname);
+  const nav = document.querySelector("nav, header nav, .umbfy-nav");
+  const fromMenu = nav ? same(nav.querySelectorAll("a[href]")) : [];
+  return fromMenu.length > 0
+    ? { links: fromMenu, discovery: "the main menu" }
+    : { links: same(document.querySelectorAll("a[href]")), discovery: "the links on the home page" };
+}, siteHost);
+report.discovery = { from: discovery, found: [...new Set(links)].length, audited: Math.min([...new Set(links)].length, pagesToAudit) };
+console.log(`  pages found from ${discovery}: ${report.discovery.found}`);
+for (const path of [...new Set(links)].slice(0, pagesToAudit)) {
+  const name = path.replace(/\//g, "-").replace(/^-|-$/g, "") || "page";
+  await audit(site + path, name);
 }
 
 writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));

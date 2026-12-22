@@ -283,4 +283,53 @@ public sealed class FontLibraryTests
 
         Assert.Equal(900, Assert.Single(projected.Fonts.Library!).Weight);
     }
+    /// <summary>
+    /// A face described once in the Font Library can be picked for headings and body text, so an editor does
+    /// not type the family, its fallback category and its files again beside every role. The id survives
+    /// normalisation and the theme compiles with that face rather than the catalogue default.
+    /// </summary>
+    [Fact]
+    public void AFontLibraryEntry_CanBeTheHeadingFont_AndSurvivesNormalisation()
+    {
+        RecipeLibraryFont entry = new()
+        {
+            Id = "umbfy-f-1",
+            Name = "Brand Display",
+            Source = RecipeLibraryFont.SourceGoogle,
+            Family = "google:inter",
+            Weight = 700,
+        };
+
+        RecipeFonts fonts = new()
+        {
+            Heading = new RecipeFont { Id = "umbfy-f-1" },
+            Body = new RecipeFont { Id = "system:sans" },
+            Library = [entry],
+        };
+
+        RecipeFonts normalized = fonts.Normalize();
+
+        Assert.Equal("umbfy-f-1", normalized.Heading.Id);
+        Assert.Equal("system:sans", normalized.Body.Id);
+        Assert.Equal(entry.Resolve().Stack, ThemeRecipeBuilder.RoleFont(normalized, normalized.Heading).Stack);
+    }
+
+    /// <summary>
+    /// A role naming an id the library does not hold still falls back to the catalogue, so a library entry
+    /// that was deleted cannot leave a theme with no font at all.
+    /// </summary>
+    [Fact]
+    public void ARoleNamingAMissingLibraryEntry_FallsBackToTheCatalogue()
+    {
+        RecipeFonts fonts = new()
+        {
+            Heading = new RecipeFont { Id = "umbfy-f-9" },
+            Body = new RecipeFont { Id = "system:sans" },
+        };
+
+        RecipeFonts normalized = fonts.Normalize();
+
+        Assert.NotEqual("umbfy-f-9", normalized.Heading.Id);
+        Assert.False(string.IsNullOrEmpty(ThemeRecipeBuilder.RoleFont(normalized, normalized.Heading).Stack));
+    }
 }

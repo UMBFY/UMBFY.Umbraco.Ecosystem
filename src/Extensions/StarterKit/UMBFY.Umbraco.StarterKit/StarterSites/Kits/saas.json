@@ -389,6 +389,52 @@
         }
       },
       {
+        "type": "schedule",
+        "heading": "Launch week agenda",
+        "eyebrow": "Live sessions",
+        "description": "Join the virtual launch — demos, workshops and office hours.",
+        "items": [
+          {
+            "day": "Day one",
+            "time": "09:00 – 09:45",
+            "title": "Keynote: the next chapter",
+            "description": "Product vision and the AI workflow roadmap.",
+            "speaker": "Maya Chen"
+          },
+          {
+            "day": "Day one",
+            "time": "11:00 – 12:00",
+            "title": "Hands-on: build your first automation",
+            "description": "A guided workshop for new and existing customers.",
+            "speaker": "Lucas Berg"
+          },
+          {
+            "day": "Day two",
+            "time": "10:00 – 10:45",
+            "title": "Security deep dive",
+            "description": "SSO, audit logs and how we keep customer data safe.",
+            "speaker": "Amara Diallo"
+          },
+          {
+            "day": "Day two",
+            "time": "15:00 – 16:00",
+            "title": "Office hours",
+            "description": "Bring your questions — our team will be live.",
+            "speaker": "Product team"
+          }
+        ],
+        "settings": {
+          "variant": "days",
+          "componentDesign": {
+            "animation": "fade"
+          },
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
+          }
+        }
+      },
+      {
         "type": "features",
         "heading": "Everything your team needs in one place",
         "columns": 3,
@@ -469,6 +515,10 @@
           "variant": "horizontal",
           "componentDesign": {
             "animation": "stagger"
+          },
+          "background": {
+            "kind": "semantic",
+            "colorTokenId": "color.surface.secondary"
           }
         }
       },
@@ -669,48 +719,6 @@
           "alignment": {
             "textAlignment": "center",
             "containerWidth": "narrow"
-          }
-        }
-      },
-      {
-        "type": "schedule",
-        "heading": "Launch week agenda",
-        "eyebrow": "Live sessions",
-        "description": "Join the virtual launch — demos, workshops and office hours.",
-        "items": [
-          {
-            "day": "Day one",
-            "time": "09:00 – 09:45",
-            "title": "Keynote: the next chapter",
-            "description": "Product vision and the AI workflow roadmap.",
-            "speaker": "Maya Chen"
-          },
-          {
-            "day": "Day one",
-            "time": "11:00 – 12:00",
-            "title": "Hands-on: build your first automation",
-            "description": "A guided workshop for new and existing customers.",
-            "speaker": "Lucas Berg"
-          },
-          {
-            "day": "Day two",
-            "time": "10:00 – 10:45",
-            "title": "Security deep dive",
-            "description": "SSO, audit logs and how we keep customer data safe.",
-            "speaker": "Amara Diallo"
-          },
-          {
-            "day": "Day two",
-            "time": "15:00 – 16:00",
-            "title": "Office hours",
-            "description": "Bring your questions — our team will be live.",
-            "speaker": "Product team"
-          }
-        ],
-        "settings": {
-          "variant": "days",
-          "componentDesign": {
-            "animation": "fade"
           }
         }
       },
@@ -1293,21 +1301,25 @@
           },
           {
             "type": "cta",
-            "heading": "Get the best posts in your inbox",
-            "description": "One email a month. No spam.",
+            "heading": "Ready to ship faster?",
+            "description": "Try {{siteName}} free for 14 days. No credit card needed.",
             "buttons": [
               {
-                "label": "Subscribe",
+                "label": "Start free trial",
                 "style": "secondary",
+                "page": "pricing"
+              },
+              {
+                "label": "Book a demo",
+                "style": "outline",
                 "page": "contact"
               }
             ],
             "settings": {
               "background": {
                 "kind": "semantic",
-                "colorTokenId": "color.surface.secondary"
-              },
-              "variant": "horizontal"
+                "colorTokenId": "color.primary"
+              }
             }
           }
         ],

@@ -171,6 +171,8 @@ describe("theme design language (V1 issue #434)", () => {
     "list-indent",
     "list-item-space",
     "heading-align",
+    "font-hosting",
+    "gradient-type",
     "type-scale",
     "line-height",
     "heading-tracking",
@@ -187,6 +189,7 @@ describe("theme design language (V1 issue #434)", () => {
     "dark-mode",
     "button-icon-size",
     "button-icon-gap",
+    "button-hover-effect",
     "button-font",
   ];
 

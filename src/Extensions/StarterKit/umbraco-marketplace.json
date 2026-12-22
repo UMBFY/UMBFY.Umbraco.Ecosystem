@@ -1,21 +1,26 @@
 {
   "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
   "Title": "UMBFY Starter Kit for Umbraco",
-  "Description": "Reusable website-building foundation for Umbraco with design tokens, themes, and component contracts.",
+  "Description": "Reusable website-building foundation for Umbraco 17 and 18: a global design system on native theme tabs, 36 Block Grid components with 186 built-in variants, 41 visual property editors, starter sites, header and footer builders, and additive schema upgrades.",
   "Category": "Themes & Starter Kits",
-  "LicenseType": "Free",
   "PackageType": "Package",
   "AuthorDetails": {
     "Name": "UMBFY",
     "Url": "https://umbfy.com",
-    "ImageUrl": "https://avatars.githubusercontent.com/u/UMBFY"
+    "ImageUrl": "https://avatars.githubusercontent.com/UMBFY"
   },
-  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
+  "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues",
   "DocumentationUrl": "https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/docs/packages/StarterKit",
   "Tags": [
     "starter-kit",
     "design-system",
     "themes",
-    "components"
+    "components",
+    "block-grid",
+    "property-editors"
+  ],
+  "LicenseTypes": [
+    "Free",
+    "Subscription"
   ]
 }

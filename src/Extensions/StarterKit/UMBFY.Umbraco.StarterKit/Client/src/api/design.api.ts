@@ -136,7 +136,24 @@ export function documentKeyFrom(
   return match && GUID.test(match[1]) ? match[1].toLowerCase() : undefined;
 }
 
+/**
+ * How long a fetched palette is shared. Long enough for every picker on one screen to share one request, short
+ * enough that a theme saved a moment ago shows in the next editor opened (0.105: entries used to live until the
+ * backoffice was reloaded, so saved button and section styles looked unchanged).
+ */
+export const PALETTE_TTL_MS = 5000;
+
 const cache = new Map<string, Promise<DesignPalette>>();
+const stamps = new Map<string, number>();
+
+function fresh(map: Map<string, Promise<DesignPalette>>, key: string): Promise<DesignPalette> | undefined {
+  const at = stamps.get(key);
+  if (at === undefined || Date.now() - at > PALETTE_TTL_MS) {
+    map.delete(key);
+    return undefined;
+  }
+  return map.get(key);
+}
 
 /** The design palette for a document (or the default theme), shared by every editor on the page. */
 export function loadDesignPalette(
@@ -144,7 +161,7 @@ export function loadDesignPalette(
   documentKey: string | undefined,
 ): Promise<DesignPalette> {
   const key = documentKey ?? "";
-  let pending = cache.get(key);
+  let pending = fresh(cache, key);
   if (!pending) {
     const query = documentKey ? `?documentKey=${encodeURIComponent(documentKey)}` : "";
     pending = starterKitFetch<DesignPalette>(getConfig, `design/palette${query}`).catch((error: unknown) => {
@@ -152,6 +169,36 @@ export function loadDesignPalette(
       throw error;
     });
     cache.set(key, pending);
+    stamps.set(key, Date.now());
+  }
+
+  return pending;
+}
+
+const draftCache = new Map<string, Promise<DesignPalette>>();
+
+/**
+ * 0.105: the palette as it would be with the theme's colour fields as they stand on the open draft. One request
+ * per distinct set of colours, shared by every picker on the page; nothing is stored on the server.
+ */
+export function loadDraftDesignPalette(
+  getConfig: StarterKitAuthConfigProvider,
+  documentKey: string,
+  colors: Record<string, string>,
+): Promise<DesignPalette> {
+  const body = JSON.stringify({ documentKey, colors });
+  let pending = fresh(draftCache, body);
+  if (!pending) {
+    pending = starterKitFetch<DesignPalette>(getConfig, "design/palette/draft", {
+      method: "POST",
+      body,
+      headers: { "Content-Type": "application/json" },
+    }).catch((error: unknown) => {
+      draftCache.delete(body);
+      throw error;
+    });
+    draftCache.set(body, pending);
+    stamps.set(body, Date.now());
   }
 
   return pending;
@@ -160,6 +207,8 @@ export function loadDesignPalette(
 /** Forget cached palettes (after a theme change, so the next editor sees it). */
 export function clearDesignPalettes(): void {
   cache.clear();
+  draftCache.clear();
+  stamps.clear();
 }
 
 /** WCAG 2.x relative luminance contrast of two hex colours (for previews of explicit text colours). */

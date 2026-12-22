@@ -31,8 +31,12 @@ Knows what references what, and uses that to protect deletes and publishes. Docs
 
 ## Known interaction
 
-On fresh installs with the Starter Kit, Publish Guard can cancel the starter Home publish while the index is still
-initialising (IndexUnhealthy). Treat any fix as a policy/ordering change with tests, not a bypass.
+On fresh installs with the Starter Kit, Publish Guard used to cancel the starter Home publish while the index was
+still initialising (IndexUnhealthy). Fixed as an ordering change: `PublishGuardService` initialises an index that has
+**never** been built and waits up to `PublishGuard:IndexInitializationWaitSeconds` (default 60) before deciding, then
+judges on real dependency data. An index with a recorded error is never rebuilt by the guard, a rebuild that does not
+finish in time still refuses the publish, and `0` restores the immediate decision. Keep it that way: no fix here may
+permit a publish the index refuses.
 
 ## Tests
 

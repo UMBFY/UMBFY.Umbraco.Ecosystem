@@ -74,6 +74,15 @@ public sealed record RecipeButtonStyle
     public string? HoverBorderColor { get; init; }
 
     /// <summary>
+    /// What the button does under the pointer or keyboard focus, beside changing colour: <c>none</c>,
+    /// <c>lift</c>, <c>grow</c>, <c>sheen</c> or <c>press</c>. The motion is the shipped stylesheet's own
+    /// (ADR-0015: no second animation engine), and every one of them is dropped under
+    /// <c>prefers-reduced-motion: reduce</c>, so a person who asked their system for less motion gets the
+    /// colour change alone.
+    /// </summary>
+    public string? HoverEffect { get; init; }
+
+    /// <summary>
     /// V1 issue #434: a gradient fill, as a pair. Each end takes the same values as
     /// <see cref="BackgroundColor" />; the pair is kept only when both ends are valid, so a half-set gradient
     /// can never leave a button with no fill. Set, it overrides <see cref="BackgroundColor" />.
@@ -147,7 +156,8 @@ public sealed record RecipeButtonStyle
         {
             Id = id,
             Name = name.Length == 0
-                ? (id == StyleRegistry.ButtonDefaultId ? ButtonStyleCatalog.DefaultName : id)
+                // 0.105: an unnamed style used to be listed under its internal id ("umbfy-btn-7ce7…").
+                ? (id == StyleRegistry.ButtonDefaultId ? ButtonStyleCatalog.DefaultName : ButtonStyleCatalog.UnnamedName)
                 : name[..Math.Min(name.Length, 40)],
             Base = ThemeRecipe.OneOf(Base, "solid", "solid", "outline", "ghost", "link"),
             Scheme = ColorSchemes.IsValidId(scheme) ? scheme : "brand",
@@ -168,6 +178,7 @@ public sealed record RecipeButtonStyle
             HoverTextColor = RecipeHeaderAppearance.ColorToken(HoverTextColor),
             HoverBackgroundColor = RecipeHeaderAppearance.ColorToken(HoverBackgroundColor),
             HoverBorderColor = RecipeHeaderAppearance.ColorToken(HoverBorderColor),
+            HoverEffect = ThemeRecipe.Optional(HoverEffect, "none", "lift", "grow", "sheen", "press"),
             GradientFrom = from,
             GradientTo = to,
             GradientAngle = GradientAngle is { } angle && from is not null && to is not null
@@ -282,6 +293,9 @@ public static class ButtonStyleCatalog
     /// <summary>Name of the permanent Base Button, as the pickers and the docs call it.</summary>
     public const string DefaultName = "Base Button";
 
+    /// <summary>What a style the editor left unnamed is called in the pickers (0.105).</summary>
+    public const string UnnamedName = "Unnamed button style";
+
     public static RecipeButtonStyle CreateDefault() => new()
     {
         Id = DefaultId,
@@ -309,6 +323,7 @@ public static class ButtonStyleCatalog
             || style.HoverTextColor is not null
             || style.HoverBackgroundColor is not null
             || style.HoverBorderColor is not null
+            || style.HoverEffect is not null
             || style.GradientFrom is not null
             || style.GradientTo is not null
             || style.HoverGradientFrom is not null
@@ -551,6 +566,15 @@ public static class ButtonStyleCatalog
         css.Append(s.Base == "link"
             ? "color:var(--umbfy-color-text-link-hover,var(--umbfy-color-text-link));"
             : "background:" + (s.Base == "solid" ? hover : bg) + ";color:" + fg + ";border-color:" + (s.Base == "solid" ? hover : bg) + ";");
+        // 0.105: a solid style with a fill of its own and no hover colour darkens its own fill on hover, rather
+        // than jumping to its colour scheme's hover colour. A style without its own fill compiles as before.
+        if (s.Base == "solid" && s.HoverBackgroundColor is null && s.HoverGradientFrom is null
+            && Color(s.BackgroundColor) is { } ownFill)
+        {
+            string darker = "color-mix(in srgb," + ownFill + " 86%,#000)";
+            css.Append("background:").Append(darker).Append(";border-color:").Append(darker).Append(';');
+        }
+
         Declare(css, "background", Color(s.HoverBackgroundColor));
         Declare(css, "background", Gradient(s.HoverGradientFrom, s.HoverGradientTo, s.GradientAngle));
         Declare(css, "color", Color(s.HoverTextColor));
@@ -562,6 +586,8 @@ public static class ButtonStyleCatalog
         // go here: the derived hover above stays where it was, so a theme that sets none compiles the CSS it
         // already compiled, which the schema-1 CSS hash tests hold us to. Focus also keeps the global
         // :focus-visible ring, which is what makes focus visible on a style with no colours of its own.
+        AppendHoverEffect(css, sel, s);
+
         StringBuilder states = new();
         Declare(states, "background", Color(s.HoverBackgroundColor));
         Declare(states, "background", Gradient(s.HoverGradientFrom, s.HoverGradientTo, s.GradientAngle));
@@ -578,6 +604,50 @@ public static class ButtonStyleCatalog
     /// What the style changes on a small screen (V1 issue #433), at the width the site stylesheet already
     /// switches at. A link button has no padding to change, the same exception the desktop padding makes.
     /// </summary>
+    /// <summary>
+    /// The style's hover motion. It is the shipped stylesheet's own transform and nothing else: no library, no
+    /// script, no second animation engine (ADR-0015). Everything here sits inside
+    /// <c>prefers-reduced-motion: no-preference</c>, so a person whose system asks for less motion keeps the
+    /// colour change and loses the movement, which is the part that makes people ill.
+    /// </summary>
+    internal static void AppendHoverEffect(StringBuilder css, string sel, RecipeButtonStyle s)
+    {
+        if (s.HoverEffect is not { Length: > 0 } effect || effect == "none")
+        {
+            return;
+        }
+
+        css.Append("@media (prefers-reduced-motion: no-preference){");
+        css.Append(sel).Append("{transition:transform .18s ease-out,box-shadow .18s ease-out,background .18s ease-out,color .18s ease-out,border-color .18s ease-out;}");
+
+        switch (effect)
+        {
+            case "lift":
+                css.Append(sel).Append(":hover,").Append(sel).Append(":focus-visible{transform:translateY(-2px);box-shadow:var(--umbfy-shadow-medium,0 8px 20px rgba(0,0,0,.16));}");
+                css.Append(sel).Append(":active{transform:translateY(0);}");
+                break;
+            case "grow":
+                css.Append(sel).Append(":hover,").Append(sel).Append(":focus-visible{transform:scale(1.04);}");
+                css.Append(sel).Append(":active{transform:scale(.99);}");
+                break;
+            case "press":
+                css.Append(sel).Append(":hover,").Append(sel).Append(":focus-visible{transform:translateY(1px);}");
+                css.Append(sel).Append(":active{transform:translateY(2px);}");
+                break;
+            case "sheen":
+                // The sheen is a gradient sweeping across the button under a clip, so it needs no extra element
+                // in the markup and cannot escape the button's own box.
+                css.Append(sel).Append("{position:relative;overflow:hidden;isolation:isolate;}");
+                css.Append(sel).Append("::after{content:\"\";position:absolute;inset:0;z-index:-1;transform:translateX(-120%);")
+                   .Append("background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.35) 50%,transparent 80%);")
+                   .Append("transition:transform .55s ease-out;pointer-events:none;}");
+                css.Append(sel).Append(":hover::after,").Append(sel).Append(":focus-visible::after{transform:translateX(120%);}");
+                break;
+        }
+
+        css.AppendLine("}");
+    }
+
     private static void AppendMobile(StringBuilder css, string sel, RecipeButtonStyle s)
     {
         StringBuilder body = new();

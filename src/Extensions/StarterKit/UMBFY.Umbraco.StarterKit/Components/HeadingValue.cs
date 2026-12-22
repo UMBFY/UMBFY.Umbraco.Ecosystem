@@ -37,8 +37,14 @@ public sealed record HeadingValue(
     /// UFM fragment for Block Grid / Block List labels (avoids [object Object] on Plain.Json).
     /// Heximal expressions (Umbraco UFM) do not support optional chaining (<c>?.</c>) or <c>typeof</c>;
     /// those parse failures render as an empty label.
+    /// <para>
+    /// A heading is stored either as the heading editor's object or, in blocks a starter site wrote, as plain
+    /// text. <c>heading.text</c> alone labelled every plain-text block "Untitled" (326 on a showcase site), so a
+    /// string is used as it stands; only a string has a <c>length</c>. Checked against Umbraco 17's and 18's
+    /// own expression engine.
+    /// </para>
     /// </summary>
-    public const string LabelExpression = "${heading.text || 'Untitled'}";
+    public const string LabelExpression = "${heading.text ? heading.text : heading.length ? heading : 'Untitled'}";
 
     public int Level =>
         Element.Length == 2 && Element[0] == 'h' && char.IsAsciiDigit(Element[1])

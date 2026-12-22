@@ -1,4 +1,5 @@
-import { PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_CHOICE, PE_COLUMNS_PICKER, PE_COMPONENT_DESIGNER, PE_DESIGN_SNAPSHOT, PE_THEME_PRESET_PICKER, PE_DROPDOWN_CHIP_PICKER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER, PE_VISUAL_CHOICE, PE_STYLE_ID_PICKER, PE_DEFAULT_ON_TOGGLE, PE_FONT_PICKER, PE_THEME_COLOR, PE_SCHEME_PICKER } from "../constants.js";
+import { PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_PAGE_BANNER_STYLE_PICKER, PE_CHOICE, PE_COLUMNS_PICKER, PE_ANGLE_DIAL, PE_COLOUR_PALETTE,
+  PE_STYLE_LIBRARY, PE_COMPONENT_DESIGNER, PE_DESIGN_SNAPSHOT, PE_THEME_PRESET_PICKER, PE_DROPDOWN_CHIP_PICKER, PE_FOOTER_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_HEADER_DESIGNER, PE_ICON_PICKER, PE_MENU_DESIGNER, PE_NEWSLETTER_TARGET, PE_THEME_DESIGNER, PE_VARIANT_PICKER, PE_VISUAL_CHOICE, PE_STYLE_ID_PICKER, PE_DEFAULT_ON_TOGGLE, PE_FONT_PICKER, PE_THEME_COLOR, PE_SCHEME_PICKER } from "../constants.js";
 
 /**
  * Site Builder editors. Unlike the styling editors (Umbraco.Plain.Json), these run on built-in
@@ -193,6 +194,19 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
   },
   {
     type: "propertyEditorUi",
+    alias: PE_PAGE_BANNER_STYLE_PICKER,
+    name: "UMBFY Page Banner Style Picker",
+    elementName: "umbfy-sk-page-banner-style-picker",
+    element: () => import("./page-banner-style-picker.element.js"),
+    meta: {
+      label: "Page Banner Style Picker",
+      icon: "icon-application-window-alt",
+      group: "Pickers",
+      propertyEditorSchemaAlias: "Umbraco.DropDown.Flexible",
+    },
+  },
+  {
+    type: "propertyEditorUi",
     alias: PE_BREADCRUMB_PLACEMENT_PICKER,
     name: "UMBFY Breadcrumb Placement Picker",
     elementName: "umbfy-sk-breadcrumb-placement-picker",
@@ -293,6 +307,45 @@ export const siteBuilderManifests: Array<UmbExtensionManifest> = [
           },
         ],
       },
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_ANGLE_DIAL,
+    name: "UMBFY Angle Dial",
+    elementName: "umbfy-sk-angle-dial",
+    element: () => import("./angle-dial.element.js"),
+    meta: {
+      label: "Angle Dial",
+      icon: "icon-navigation",
+      group: "Pickers",
+      propertyEditorSchemaAlias: "Umbraco.Integer",
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_STYLE_LIBRARY,
+    name: "UMBFY Style Library",
+    elementName: "umbfy-sk-style-library",
+    element: () => import("./style-library.element.js"),
+    meta: {
+      label: "Style Library",
+      icon: "icon-layers",
+      group: "Pickers",
+      propertyEditorSchemaAlias: "Umbraco.Plain.String",
+    },
+  },
+  {
+    type: "propertyEditorUi",
+    alias: PE_COLOUR_PALETTE,
+    name: "UMBFY Colour Palette",
+    elementName: "umbfy-sk-colour-palette-picker",
+    element: () => import("./colour-palette-picker.element.js"),
+    meta: {
+      label: "Colour Palette",
+      icon: "icon-colorpicker",
+      group: "Pickers",
+      propertyEditorSchemaAlias: "Umbraco.Plain.String",
     },
   },
   {

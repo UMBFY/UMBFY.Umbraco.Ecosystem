@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headingExtrasSummary, normalizeHeadingValue } from "./heading-editor.element.js";
+import { headingOptionsSummary, normalizeHeadingValue } from "./heading-editor.element.js";
 
 describe("normalizeHeadingValue", () => {
   it("keeps legacy plain text", () => {
@@ -92,9 +92,31 @@ describe("heading alignment (0.87)", () => {
     expect(normalizeHeadingValue({ align: "justify" }).align).toBe("auto");
   });
 
-  it("summarises the extra options", () => {
-    expect(headingExtrasSummary(normalizeHeadingValue({}))).toBe("Eyebrow position, decorative line");
-    expect(headingExtrasSummary(normalizeHeadingValue({ eyebrow: "Hi", eyebrowPosition: "bottom", line: "top" }))).toBe("Eyebrow below · Line above heading");
-    expect(headingExtrasSummary(normalizeHeadingValue({ eyebrow: "Hi", eyebrowPosition: "none" }))).toBe("Eyebrow hidden");
+  it("summarises everything the closed options panel holds", () => {
+    expect(headingOptionsSummary(normalizeHeadingValue({}))).toBe("H2 · Medium · Follow section");
+    expect(headingOptionsSummary(normalizeHeadingValue({ element: "h1", weight: "d", align: "center" }))).toBe(
+      "H1 · Display · Centre",
+    );
+    expect(headingOptionsSummary(normalizeHeadingValue({ eyebrow: "Hi", eyebrowPosition: "bottom", line: "top" }))).toBe(
+      "H2 · Medium · Follow section · Eyebrow “Hi” below · Line above heading",
+    );
+    expect(headingOptionsSummary(normalizeHeadingValue({ eyebrow: "Hi", eyebrowPosition: "none" }))).toBe(
+      "H2 · Medium · Follow section · Eyebrow “Hi” hidden",
+    );
   });
+
+  it("names the tag actually in use, not only the saved one", () => {
+    expect(headingOptionsSummary(normalizeHeadingValue({ element: "h2" }), "h3")).toContain("H3");
+  });
+
+  it("says nothing about an eyebrow that holds only spaces", () => {
+    expect(headingOptionsSummary(normalizeHeadingValue({ eyebrow: "   " }))).toBe("H2 · Medium · Follow section");
+  });
+
+  it("shortens a long eyebrow instead of filling the line", () => {
+    const summary = headingOptionsSummary(normalizeHeadingValue({ eyebrow: "A rather long eyebrow line for one block" }));
+    expect(summary).toContain("…");
+    expect(summary.length).toBeLessThan(80);
+  });
+
 });

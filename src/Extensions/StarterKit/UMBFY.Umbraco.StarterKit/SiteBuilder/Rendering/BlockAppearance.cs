@@ -259,10 +259,11 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         if (background is not null && kind == BackgroundStyleValue.KindGradient &&
             background.Gradient is { } gradient && SchemeId(gradient.From) is { } from && SchemeId(gradient.To) is { } to)
         {
-            string stops = "var(" + ColorSchemes.Var(from, "bg") + "), var(" + ColorSchemes.Var(to, "bg") + ")";
-            AppendStyle(style, "background-image", gradient.Type == "radial"
-                ? "radial-gradient(circle at center, " + stops + ")"
-                : "linear-gradient(" + Math.Clamp(gradient.Angle ?? 135, 0, 360).ToString(System.Globalization.CultureInfo.InvariantCulture) + "deg, " + stops + ")");
+            AppendStyle(style, "background-image", ThemeEngine.Designer.GradientCss.Build(
+                gradient.Type,
+                gradient.Angle,
+                "var(" + ColorSchemes.Var(from, "bg") + ")",
+                "var(" + ColorSchemes.Var(to, "bg") + ")"));
             string schemeForText = SchemeId(background.SchemeId) ?? from;
             AddScheme(classes, schemeForText);
             classes.Add("umbfy-has-bg");
@@ -297,9 +298,15 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 AppendStyle(style, "background-image", "url('" + safe + "')");
                 classes.Add("umbfy-has-bg");
                 classes.Add("umbfy-has-bg-image");
-                if (background.Fit is "contain" or "cover")
+                if (background.Fit is "contain" or "cover" or "auto")
                 {
                     AppendStyle(style, "background-size", background.Fit);
+                }
+
+                // 0.105: a pattern or a small picture can tile; the stylesheet's default stays no-repeat.
+                if (background.Repeat is { } repeat && BackgroundStyleValue.Repeats.Contains(repeat) && repeat != "no-repeat")
+                {
+                    AppendStyle(style, "background-repeat", repeat);
                 }
 
                 if (BackgroundPosition(background.Position, background.FocalPoint) is { } position)
@@ -325,6 +332,28 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 // A light scheme on the image still paints readable scheme fg via .umbfy-scheme.
                 return true;
             }
+        }
+        else if (background is not null && kind == BackgroundStyleValue.KindVideo && background.MediaKey is Guid videoKey &&
+                 VideoUrl(_media.UrlForKey(videoKey)) is { } video)
+        {
+            // 0.105: the video itself is added by umbfy-bg-video.js, which reads it from --umbfy-bg-video; the
+            // poster is an ordinary background image, so it shows without JavaScript and for reduced motion.
+            AppendStyle(style, "--umbfy-bg-video", "url('" + video + "')");
+            classes.Add("umbfy-has-bg");
+            classes.Add("umbfy-has-bg-image");
+            classes.Add("umbfy-has-bg-video");
+            if (background.PosterMediaKey is Guid posterKey && SafeUrl(_media.UrlForKey(posterKey)) is { } poster)
+            {
+                AppendStyle(style, "background-image", "url('" + poster + "')");
+            }
+
+            if (SchemeId(background.SchemeId) is { } videoScheme)
+            {
+                AddScheme(classes, videoScheme);
+            }
+
+            ApplyOverlay(background, classes, style);
+            return true;
         }
         else if (background is not null && kind == BackgroundStyleValue.KindTransparent)
         {
@@ -661,6 +690,14 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
     private static void AppendStyle(StringBuilder style, string property, string value) =>
         style.Append(property).Append(':').Append(value).Append(';');
+
+    /// <summary>A safe URL of a video file a background can play (<see cref="BackgroundStyleValue.VideoExtensions"/>).</summary>
+    internal static string? VideoUrl(string? url) =>
+        SafeUrl(url) is { } safe &&
+        BackgroundStyleValue.VideoExtensions.Any(ext =>
+            safe.Split('?', '#')[0].EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+            ? safe
+            : null;
 
     internal static string? SafeUrl(string? url)
     {

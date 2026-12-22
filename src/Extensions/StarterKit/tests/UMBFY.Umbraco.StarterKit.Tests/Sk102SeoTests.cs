@@ -41,6 +41,31 @@ public sealed class Sk102SeoTests
         Assert.Equal(inHtml, UmbfySitemapRules.Lists(UmbfySitemapKind.Html, page));
     }
 
+    [Theory]
+    [InlineData(false, false, true, true)]
+    [InlineData(true, false, true, false)] // a section kept out of search: listed only where the editor chose it
+    [InlineData(false, true, false, false)] // Hide From Site Map Page: out everywhere, chosen or not
+    [InlineData(true, true, false, false)]
+    public void AChosenStartPage_ListsItsSection_EvenWhenKeptOutOfSearch(bool noIndex, bool hideHtml, bool inChosen, bool inWholeSite)
+    {
+        // Picking the Component Showcase, which is kept out of search engines, emptied the block, so it hid itself
+        // and the editor saw nothing at all on the live page.
+        var page = Fake.Element(
+            SiteBuilderAliases.PageDocumentType,
+            (SiteBuilderAliases.NoIndex, noIndex),
+            (SiteBuilderAliases.HideFromHtmlSitemap, hideHtml ? "1" : "0"));
+
+        Assert.Equal(inChosen, UmbfySitemapRules.Lists(UmbfySitemapKind.Html, page, chosenBranch: true));
+        Assert.Equal(inWholeSite, UmbfySitemapRules.Lists(UmbfySitemapKind.Html, page));
+    }
+
+    [Fact]
+    public void TheXmlSitemap_NeverListsAPageKeptOutOfSearch_WhateverTheBlockChose()
+    {
+        var page = Fake.Element(SiteBuilderAliases.PageDocumentType, (SiteBuilderAliases.NoIndex, true));
+        Assert.False(UmbfySitemapRules.Lists(UmbfySitemapKind.Xml, page, chosenBranch: true));
+    }
+
     [Fact]
     public void PagesWithoutTheSwitches_AreListed() =>
         Assert.True(UmbfySitemapRules.Lists(UmbfySitemapKind.Html, Fake.Element(SiteBuilderAliases.PageDocumentType)));
@@ -317,6 +342,44 @@ public sealed class Sk102SeoTests
         Assert.Equal("auto", ids[0]);
         Assert.DoesNotContain("FAQPage", ids);
         Assert.All(StarterKitComponentSchemaInstaller.StructuredDataTypeItems.Split(','), i => Assert.Equal(2, i.Split('|').Length));
+    }
+
+    [Fact]
+    public void AChosenStartPage_IsListedWithThePagesBelowIt()
+    {
+        // The defect: the block listed only the pages BELOW the start page, so an editor who picked a page
+        // with no sub-pages — most pages — got an empty block. An explicit choice is now listed itself; the
+        // default start (the home page) still is not.
+        string mapper = File.ReadAllText(Path.Combine(
+            SourceRoot(),
+            "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/Rendering/ComponentBlockMappers.cs"));
+        string sitemap = mapper[mapper.IndexOf("private IReadOnlyList<SiteMapLink> SiteMapPages", StringComparison.Ordinal)..];
+        sitemap = sitemap[..sitemap.IndexOf("static SiteMapLink Link", StringComparison.Ordinal)];
+        Assert.Contains("IPublishedContent? chosen = PublishedValues.Content(block, \"startPage\")", sitemap, StringComparison.Ordinal);
+        Assert.Contains("IncludeRoot: chosen is not null", sitemap, StringComparison.Ordinal);
+        Assert.DoesNotContain("IncludeRoot: false", sitemap, StringComparison.Ordinal);
+        // The chosen section is listed even where it is kept out of search engines.
+        Assert.Contains("ChosenBranch: chosen is not null", sitemap, StringComparison.Ordinal);
+
+        // And the editor is told so, on a new install and on an upgrade.
+        Assert.Equal(
+            "List this page and the pages below it, including pages kept out of search engines; a page's own " +
+            "\"Hide From Site Map Page\" still leaves it out. Leave empty to list the whole website.",
+            StarterKitComponentSchemaInstaller.SiteMapStartHelp);
+        (_, IReadOnlyDictionary<string, (string Name, string Description)> labels) =
+            StarterKitComponentSchemaInstaller.ContentLabels.Single(l => l.ElementKey == ComponentSchemaAliases.SiteMapContentKey);
+        Assert.Equal(StarterKitComponentSchemaInstaller.SiteMapStartHelp, labels["startPage"].Description);
+    }
+
+    private static string SourceRoot()
+    {
+        string dir = Path.GetDirectoryName(typeof(Sk102SeoTests).Assembly.Location)!;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = Path.GetDirectoryName(dir)!;
+        }
+
+        return dir!;
     }
 
     [Fact]

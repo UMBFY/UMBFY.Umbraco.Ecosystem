@@ -1,4 +1,4 @@
-import { svg, type TemplateResult } from "@umbraco-cms/backoffice/external/lit";
+import { nothing, svg, type TemplateResult } from "@umbraco-cms/backoffice/external/lit";
 import type { InheritChoice, VisualOption } from "./visual-controls.js";
 
 /**
@@ -1042,6 +1042,53 @@ const typeScale = (ratio: number) =>
     return svg`<rect class="line line--title" x="8" y=${8 + i * 9} width=${44 - i * 8} height=${h} rx=${h / 2} />`;
   })}${line(8, 36, 44)}`);
 
+/** 0.105: where Google fonts are served from — a cloud outside the page, or a box inside the site's frame. */
+const fontHost = (self: boolean) =>
+  draw(svg`${frame()}${self
+    ? svg`<rect class="line line--title" x="20" y="13" width="20" height="18" rx="3" />${line(24, 18, 12)}${line(24, 24, 12)}`
+    : svg`<circle class="line line--title" cx="24" cy="22" r="7" /><circle class="line line--title" cx="34" cy="20" r="9" /><rect class="line line--title" x="17" y="22" width="26" height="8" rx="4" />`}`);
+
+export const THEME_FONT_HOSTING: VisualChoiceSet = {
+  id: "font-hosting",
+  label: "Font hosting",
+  inherit: { label: "Default", detail: "From Google", visual: fontHost(false) },
+  options: [
+    { value: "google", label: "From Google", help: "Loaded from Google Fonts", visual: fontHost(false) },
+    { value: "self", label: "On your site", help: "Copied to your site; visitors never contact Google", visual: fontHost(true) },
+  ],
+};
+
+/** A gradient's shape, painted in the tile's own colour fading out (0.105). */
+const gradientShape = (type: "linear" | "radial" | "conic") => {
+  if (type === "conic") {
+    // Eight wedges round the centre, each a step fainter: the turn of an angular gradient.
+    const wedges = Array.from({ length: 8 }, (_, i) => {
+      const a = (i * Math.PI) / 4;
+      const b = ((i + 1) * Math.PI) / 4;
+      const p = (t: number, r: number) => `${(30 + Math.cos(t) * r).toFixed(1)},${(22 + Math.sin(t) * r).toFixed(1)}`;
+      return svg`<path d=${`M30,22 L${p(a, 15)} A15,15 0 0 1 ${p(b, 15)} Z`} fill="currentColor" fill-opacity=${(0.9 - i * 0.1).toFixed(2)} />`;
+    });
+    return draw(svg`${frame()}${wedges}`);
+  }
+
+  const id = `umbfy-gradient-${type}`;
+  return draw(svg`${frame()}<defs>${type === "radial"
+    ? svg`<radialGradient id=${id}><stop offset="0" stop-color="currentColor" stop-opacity="0.9" /><stop offset="1" stop-color="currentColor" stop-opacity="0.08" /></radialGradient>`
+    : svg`<linearGradient id=${id} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="currentColor" stop-opacity="0.9" /><stop offset="1" stop-color="currentColor" stop-opacity="0.08" /></linearGradient>`}</defs>
+    <rect x="12" y="8" width="36" height="28" rx="3" fill=${`url(#${id})`} />`);
+};
+
+export const THEME_GRADIENT_TYPES: VisualChoiceSet = {
+  id: "gradient-type",
+  label: "Gradient shape",
+  inherit: { label: "Default", detail: "Linear", visual: gradientShape("linear") },
+  options: [
+    { value: "linear", label: "Linear", help: "A straight blend at the angle", visual: gradientShape("linear") },
+    { value: "radial", label: "Radial", help: "Spreads from the centre", visual: gradientShape("radial") },
+    { value: "conic", label: "Angular", help: "Turns round the centre from the angle", visual: gradientShape("conic") },
+  ],
+};
+
 export const THEME_TYPE_SCALES: VisualChoiceSet = {
   id: "type-scale",
   label: "Type scale",
@@ -1294,8 +1341,38 @@ export const THEME_BUTTON_FONTS: VisualChoiceSet = {
   ],
 };
 
+/** A button at rest and the same button answering the pointer, so the motion is visible while choosing it. */
+const hoverMotion = (kind: "none" | "lift" | "grow" | "sheen" | "press") => {
+  const y = kind === "lift" ? -4 : kind === "press" ? 3 : 0;
+  const grow = kind === "grow" ? 1.08 : 1;
+  const w = 40 * grow;
+  const h = 16 * grow;
+  return draw(svg`<rect class="cell" x="6" y=${H / 2 - 8} width="40" height="16" rx="4" opacity="0.35" />
+    <g transform=${`translate(${(40 - w) / 2 + 6} ${(16 - h) / 2 + H / 2 - 8 + y})`}>
+      <rect class="cell cell--on" x="0" y="0" width=${w} height=${h} rx="4" />
+      ${kind === "sheen"
+        ? svg`<rect class="line line--light" x=${w * 0.45} y="2" width="5" height=${h - 4} rx="2" transform=${`skewX(-18)`} />`
+        : nothing}
+    </g>
+    ${kind === "lift" ? svg`<rect class="line line--light" x="10" y=${H / 2 + 10} width="32" height="3" rx="1.5" />` : nothing}`);
+};
+
+export const THEME_BUTTON_HOVER_EFFECTS: VisualChoiceSet = {
+  id: "button-hover-effect",
+  label: "Movement on hover",
+  inherit: { label: "Default", detail: "Colour change only", visual: hoverMotion("none") },
+  options: [
+    { value: "none", label: "None", visual: hoverMotion("none") },
+    { value: "lift", label: "Lift", visual: hoverMotion("lift") },
+    { value: "grow", label: "Grow", visual: hoverMotion("grow") },
+    { value: "sheen", label: "Sheen", visual: hoverMotion("sheen") },
+    { value: "press", label: "Press", visual: hoverMotion("press") },
+  ],
+};
+
 export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Object.fromEntries(
   [
+    THEME_BUTTON_HOVER_EFFECTS,
     CARD_TYPES, IMAGE_POSITIONS, ASPECT_RATIOS, CARD_WIDTHS, CARD_HEIGHTS, GRID_COLUMNS,
     COLUMN_RATIOS, MEDIA_WIDTHS, FOOTER_COLUMN_WIDTHS, FOOTER_PHONE_LAYOUTS, ITEM_ALIGNMENTS,
     HEADER_SHAPES, HEADER_HEIGHTS, HEADER_EDGES, CONTACT_FORM_STYLES, NEWSLETTER_STYLES, NEWSLETTER_NAME_FIELDS,
@@ -1308,7 +1385,7 @@ export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Obj
     THEME_MOBILE_PADDINGS, THEME_CARD_PADDINGS, THEME_RHYTHMS, THEME_PARAGRAPH_SPACINGS,
     THEME_GUTTERS, THEME_GRID_GAPS, THEME_LIST_INDENTS, THEME_LIST_ITEM_SPACES,
     THEME_HEADING_ALIGNMENTS,
-    THEME_TYPE_SCALES, THEME_LINE_HEIGHTS, THEME_HEADING_TRACKINGS, THEME_BODY_TRACKINGS,
+    THEME_FONT_HOSTING, THEME_GRADIENT_TYPES, THEME_TYPE_SCALES, THEME_LINE_HEIGHTS, THEME_HEADING_TRACKINGS, THEME_BODY_TRACKINGS,
     THEME_BUTTON_TRACKINGS, THEME_CONTENT_WIDTHS, THEME_SECTION_WIDTHS, THEME_DENSITIES,
     THEME_BREAKPOINTS, THEME_LOGO_SIZES, THEME_MOTION_SPEEDS, THEME_MOTION_EASINGS,
     THEME_HOVER_LIFTS, THEME_DARK_MODES, THEME_BUTTON_ICON_SIZES, THEME_BUTTON_ICON_GAPS,

@@ -48,6 +48,22 @@ Images are **SVG illustrations generated from templates in the chosen theme's co
 site's initials, hero art, avatars, client wordmarks, article covers), so a new site looks finished
 immediately and nothing needs licensing. Replace them with real photography in the Media section.
 
+### Page composition rules (0.105)
+
+Every themed kit (all but Blank) keeps four rules, held by `StarterSiteLayoutRulesTests`:
+
+- **Rhythm:** never more than three sections in a row on the plain page background; a tinted, dark or brand band
+  breaks a longer run. A hero starts a new run.
+- **No twin bands:** two neighbouring sections never share the same tinted background.
+- **A next step:** every page ends with a call to action, a contact form or a newsletter signup. Contact, legal and
+  404 pages are exempt.
+- **One ask per page:** a newsletter signup is never followed by a banner asking for the same email.
+
+0.105 fixed what the rules found: SaaS Home ran six plain sections (its launch agenda now sits with its countdown
+and How it works is tinted), Agency Home ran four, SaaS Blog asked for the email twice (it now ends with the trial),
+and Local Business Prices and Consultant Services and Case studies ended without a next step. These change new
+sites only; an installed site's pages are never rewritten.
+
 ## 2. Creating a site
 
 **Backoffice:** Content › *Starter Sites* dashboard › choose kit › choose theme › site name (and optional

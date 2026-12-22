@@ -36,6 +36,30 @@ function paint(style: DesignSectionStyle, schemes: DesignScheme[]): string {
   return declarations.join(";");
 }
 
+/**
+ * 0.105: the small drawing on a band style's tile: an eyebrow, a heading bar, two lines of text and a link,
+ * each in the style's own resolved colours, so a style that only changes text colours no longer looks like
+ * every other style on the same background. Inline styles only, because the tile lives in other elements'
+ * shadow roots.
+ */
+export function bandTile(style: DesignSectionStyle | undefined, schemes: readonly DesignScheme[]): TemplateResult {
+  const p = style?.preview;
+  const own = schemes.find((s) => s.id === style?.scheme);
+  const page = schemes.find((s) => s.id === "page");
+  const text = p?.text ?? own?.foreground ?? page?.foreground ?? "#1f2937";
+  const background = p?.background ?? own?.background ?? page?.background ?? "#ffffff";
+  const bar = (color: string, width: string, height = "4px") =>
+    html`<span style="display:block;height:${height};width:${width};border-radius:2px;background:${color}"></span>`;
+  return html`<span
+    aria-hidden="true"
+    style="display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:6px;min-height:52px;box-sizing:border-box;background:${background};border:1px solid ${p?.border ?? own?.border ?? "rgba(0,0,0,.12)"}"
+    >${bar(p?.eyebrow ?? p?.link ?? own?.link ?? text, "24%", "3px")}${bar(p?.heading ?? text, "58%", "6px")}${bar(
+      text,
+      "88%",
+    )}${bar(p?.muted ?? text, "70%")}${bar(p?.link ?? own?.link ?? page?.link ?? text, "30%")}</span
+  >`;
+}
+
 /** The specimen for one band. `label` names what is being previewed. */
 export function sectionPreview(
   style: DesignSectionStyle | undefined,

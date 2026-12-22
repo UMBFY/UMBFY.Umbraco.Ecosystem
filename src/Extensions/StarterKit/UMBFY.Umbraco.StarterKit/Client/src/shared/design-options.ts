@@ -4,11 +4,11 @@ import { contrastLabel } from "./design-palette.js";
 import { BUILT_IN_BUTTON_STYLES, buttonPreviewStyle } from "./buttons.js";
 import { BUTTON_DEFAULT_ID } from "./theme-designer.js";
 import { themeStyleOptions, type StylePickerOption } from "./style-picker.js";
+import { bandTile } from "./section-preview.js";
 import type {
   DesignButtonStyle,
   DesignPalette,
   DesignScheme,
-  DesignSectionStyle,
 } from "../api/design.api.js";
 
 /**
@@ -49,30 +49,6 @@ export function designSourceLabel(kind: DesignSourceKind): string {
 function humanise(id: string): string {
   const words = id.replace(/[-_]+/g, " ").trim();
   return words.length ? words[0].toUpperCase() + words.slice(1) : id;
-}
-
-const RADIUS: Record<string, string> = { square: "0", small: "3px", rounded: "6px", large: "10px" };
-
-function schemeOf(schemes: readonly DesignScheme[], id: string | null | undefined): DesignScheme | undefined {
-  return id ? schemes.find((s) => s.id === id) : undefined;
-}
-
-/** A small band drawn with the style's own colours and frame. */
-function bandPreview(style: DesignSectionStyle, schemes: readonly DesignScheme[]): string {
-  const own = schemeOf(schemes, style.scheme);
-  const from = schemeOf(schemes, style.gradientFrom);
-  const to = schemeOf(schemes, style.gradientTo);
-  const page = schemeOf(schemes, "page");
-  const background =
-    from && to
-      ? `linear-gradient(${style.gradientAngle ?? 135}deg, ${from.background}, ${to.background})`
-      : (own?.background ?? page?.background ?? "var(--uui-color-surface)");
-  return [
-    `background:${background}`,
-    `color:${own?.foreground ?? from?.foreground ?? page?.foreground ?? "inherit"}`,
-    `border-radius:${RADIUS[style.radius ?? "rounded"] ?? RADIUS.rounded}`,
-    `border:${style.border && style.border !== "none" ? `1px solid ${own?.border ?? "currentColor"}` : "1px solid transparent"}`,
-  ].join(";");
 }
 
 /**
@@ -165,7 +141,7 @@ export function designOptions(
       value: style.id,
       label: style.name,
       ariaLabel: `${style.name} band style`,
-      visual: html`<span class="sk-band" style=${bandPreview(style, schemes)}>Aa</span>`,
+      visual: bandTile(style, schemes),
     }));
   }
 

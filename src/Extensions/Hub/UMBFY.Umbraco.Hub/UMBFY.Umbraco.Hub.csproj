@@ -13,6 +13,8 @@
     <Authors>krishparmar;UMBFY</Authors>
     <Copyright>Copyright © UMBFY</Copyright>
     <PackageId>UMBFY.Umbraco.Hub</PackageId>
+    <!-- MIT on purpose: this package gates no paid feature and everything depends on it. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Title>UMBFY Hub for Umbraco</Title>
     <Description>UMBFY Hub is the shared Umbraco backoffice home for UMBFY packages. It discovers installed UMBFY packages through the shared registry and provides overview, package details, and extensibility hooks for configuration, health, and support.</Description>
     <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;umbfy;hub;backoffice;packages;ecosystem;umbraco-v17;umbraco-v18</PackageTags>
@@ -22,7 +24,6 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/Hub/</PackageOutputPath>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>

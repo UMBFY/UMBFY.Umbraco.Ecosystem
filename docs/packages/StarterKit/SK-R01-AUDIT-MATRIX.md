@@ -73,7 +73,7 @@ Columns: **Cat** = catalogue category · **V** = declared variants · **H** = Bl
 | schedule | content | 5 | ✓ | — | ✓ | B | list | Refactor |
 | case-study | cards | 6 | ✓ | — | ✓ | B | grid | Refactor |
 | map | media | 6 | ✓ | — | ✓ | B | split | Refactor |
-| instagram-feed | media | 3 | ✓ | — | ✓ | B | grid | Retain (snapshot storage caveat) |
+| instagram-feed | media | 3 | ✓ | — | ✓ | B | grid | Retain |
 | embed | media | 3 | ✓ | — | ✓ | B | contained | Retain |
 | html-embed | media | 3 | ✓ | — | ✓ | B | contained | Retain |
 | code | content | 3 | ✓ | — | ✓ | B | dark | Retain |
@@ -229,7 +229,7 @@ silently deleted; no two competing implementations survive a completed migration
 | B4 | Heading JSON → Intro/Outro across 27 elements, with draft/published/culture backfill | Blocks #435, then #436 | No |
 | B5 | Native conditional visibility unverified on Umbraco 17 | Blocks #435 field hiding | Only if a package dependency is the answer |
 | B6 | Content Guard Publish Guard can cancel the starter Home publish on fresh installs (`IndexUnhealthy`) | Blocks #266, #273 | No — existing known issue |
-| B7 | Instagram snapshot storage is per-server file system | Multi-server hosting caveat for #268/#269 | Documented limitation vs. shared storage work |
+| B7 | Instagram snapshot storage is per-server file system | Resolved: state moved to the site database (key/value); multi-server needs a shared DataProtection key ring | Closed |
 | B8 | 5 overlapping preset sources (`DesignPresets`, `ThemeRecipePresets`, `BrandThemes`, `BuiltInThemes`, `ColorSchemes.BuiltIn`) | Consolidation needed before #433 presets | No |
 | B9 | `feature/starter-kit` 0.104.0 is 187 commits behind `develop` | First-boot starter site work must be rebased or it is lost | Yes — confirm it rebases onto develop |
 | B10 | Commercial feature allocation and permanent expiry policy | #269 | Yes — per epic #430 |
@@ -244,3 +244,26 @@ components listed in Phase 10 beyond the P1 candidates.
 
 Re-run the component acceptance matrix in §2 against the final release candidate; this inventory is scope
 freeze, not release verification.
+
+## 8. Release-candidate re-run (2026-12-21, package 0.104.0)
+
+§2 has been re-run as asked above, against the release candidate rather than the frozen baseline, and is now
+generated rather than written: [COMPONENT-ACCEPTANCE.md](./COMPONENT-ACCEPTANCE.md), produced by
+`ComponentAcceptanceTests` from `IComponentRegistry` and the showcase plan, so it cannot drift from the code.
+
+- **36 components, 185 variants, every one with an explicit result. 0 PENDING.** Each variant is rendered
+  through the real renderer and has to carry its own `data-umbfy-variant`, on Umbraco 18 and 17.
+- **158 Accepted** — rendered and demonstrated on a Component Showcase page a customer can open.
+- **27 render but are not demonstrated as a page block**, each with its reason: 25 are site chrome (one header,
+  footer, navigation, branding, breadcrumbs and social-links design is in force at a time, chosen in Site
+  Settings), and 2 are the Button Group editor, which other components use for their button fields.
+
+Two registry/schema mismatches that §2 recorded as gaps are closed rather than carried forward:
+
+| Mismatch | Closed by |
+| --- | --- |
+| Columns advertised `one` and `four-equal`, which no block can store | The component now advertises the five ratios the Two Columns block really accepts (50/50, 30/70, 70/30, 25/75, 75/25), written to its own Column Widths setting, plus `three-equal`, demonstrated with the Three Columns block |
+| Button Group was described as a stand-alone Block Grid component; no `umbfyButtonGroup` element type exists | Its catalogue description now says it is configured inside another component's buttons, so no editor looks for a block that cannot be added |
+
+Still open on #265: a human visual pass over all 185 variants. The browser suites cover the showcase pages and
+the design-system pages, not every variant, and no row in the report claims a person has looked at it.

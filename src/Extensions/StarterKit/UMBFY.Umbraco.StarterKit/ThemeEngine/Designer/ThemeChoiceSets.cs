@@ -46,7 +46,11 @@ public static class ThemeChoiceSets
     [
         new("dark-mode", "UMBFY - Dark Mode", Key("01"), ["off", "auto"],
             "dark-mode"),
-        new("font-hosting", "UMBFY - Font Hosting", Key("02"), ["google", "self"]),
+        new("font-hosting", "UMBFY - Font Hosting", Key("02"), ["google", "self"],
+            "font-hosting"),
+        // 0.105: the shape of a section gradient; empty paints linear, as every gradient did before.
+        new("gradient-type", "UMBFY - Gradient Shape", Key("3c"), ["linear", "radial", "conic"],
+            "gradient-type"),
         new("type-scale", "UMBFY - Heading Scale", Key("03"), ["compact", "balanced", "dramatic"],
             "type-scale"),
         new("line-height", "UMBFY - Line Height", Key("04"), ["tight", "normal", "relaxed"],
@@ -216,6 +220,12 @@ public static class ThemeChoiceSets
             Key("35"),
             ["auto", "full"],
             "button-mobile-width"),
+        new(
+            "button-style-hover-effect",
+            "UMBFY - Button Style Hover Effect",
+            Key("40"),
+            ["none", "lift", "grow", "sheen", "press"],
+            "button-hover-effect"),
     ];
 
     /// <summary>

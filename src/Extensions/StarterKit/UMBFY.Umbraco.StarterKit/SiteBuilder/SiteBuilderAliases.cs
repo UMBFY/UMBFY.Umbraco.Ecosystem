@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v58";
+    public const string SchemaVersion = "starter-kit-site-builder-v60";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -115,6 +115,8 @@ public static class SiteBuilderAliases
     public const string BreadcrumbPlacement = "breadcrumbPlacement";
     /// <summary>SK-08.14: <c>simple</c>, <c>pills</c> or <c>underline</c>.</summary>
     public const string BreadcrumbStyle = "breadcrumbStyle";
+    /// <summary>0.105: look of the page title band — <c>plain</c>, <c>muted</c>, <c>brand</c>, <c>dark</c> or <c>centred</c>.</summary>
+    public const string PageBannerStyle = "pageBannerStyle";
     /// <summary>SK-08.14: short notice shown on every page (common page chrome).</summary>
     public const string CommonNotice = "commonNotice";
     public const string NotFoundPage = "notFoundPage";
@@ -188,6 +190,12 @@ public static class SiteBuilderAliases
     /// <summary>Width and chrome of one page (Layout tab; Home has it too). Not inherited.</summary>
     public const string PageLayout = "pageLayout";
 
+    /// <summary>Per-page switch for the title banner shown when the page does not open with a Hero.</summary>
+    public const string PageBanner = "showPageBanner";
+
+    /// <summary>Per-page switch for the breadcrumb trail. Independent of the site-wide one, which still wins when off.</summary>
+    public const string PageBreadcrumbs = "showPageBreadcrumbs";
+
     // Themes (SK-08.3): Theme nodes, the site's theme and per-page overrides
     public const string ThemeDesign = "design";
 
@@ -217,6 +225,8 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="SectionStyleGradientFrom" />
     public const string SectionStyleGradientAngle = "styleGradientAngle";
+    /// <summary>0.105: the gradient's shape, linear (empty), radial or conic ("Angular").</summary>
+    public const string SectionStyleGradientType = "styleGradientType";
 
     /// <summary>
     /// THEME-R05: the permanent Base Content Section, edited as native fields on the Sections tab rather than as
@@ -233,6 +243,8 @@ public static class SiteBuilderAliases
 
     /// <inheritdoc cref="SectionBaseScheme" />
     public const string SectionBaseGradientAngle = "sectionBaseGradientAngle";
+    /// <inheritdoc cref="SectionStyleGradientType" />
+    public const string SectionBaseGradientType = "sectionBaseGradientType";
 
     /// <inheritdoc cref="SectionBaseScheme" />
     public const string SectionBasePadding = "sectionBasePadding";
@@ -393,6 +405,9 @@ public static class SiteBuilderAliases
     /// <inheritdoc cref="ButtonStyleTextColor" />
     public const string ButtonStyleHoverBorderColor = "buttonHoverBorderColor";
 
+    /// <summary>How a button of this style answers the mouse and the keyboard: a motion, not a colour.</summary>
+    public const string ButtonStyleHoverEffect = "buttonHoverEffect";
+
     public const string ButtonStyleGradientFrom = "buttonGradientFrom";
 
     public const string ButtonStyleGradientTo = "buttonGradientTo";
@@ -490,6 +505,8 @@ public static class SiteBuilderAliases
     public const string TypeRoleLineHeight = "typeRoleLineHeight";
     public const string TypeRoleLetterSpacing = "typeRoleLetterSpacing";
     public const string TypeRoleTransform = "typeRoleTransform";
+    public const string TypeRoleWeight = "typeRoleWeight";
+    public const string TypeRoleColor = "typeRoleColor";
     public const string TypeRoleSizeMobile = "typeRoleSizeMobile";
     public const string TypeRoleSizeTablet = "typeRoleSizeTablet";
     public const string TypeRoleSizeDesktop = "typeRoleSizeDesktop";
@@ -705,6 +722,25 @@ public static class SiteBuilderAliases
     public static readonly Guid SocialPlatformDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000029");
     public static readonly Guid CurrencyDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002a");
     public static readonly Guid GridColumnsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002b");
+    public static readonly Guid GradientAngleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000098");
+
+    /// <summary>"UMBFY - Colour Palette": the Colours tab's ready palettes (stores the id last applied).</summary>
+    public static readonly Guid ColourPaletteDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000099");
+
+    /// <summary>
+    /// "UMBFY - Colour Palettes" (0.105): the same editor over text storage, so the field can also keep the theme's
+    /// own palettes. The 0.105 field was Plain.String over Nvarchar, which holds 512 characters.
+    /// </summary>
+    public static readonly Guid ColourPaletteLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009a");
+
+    /// <summary>0.105: the Sections tab's style library (cards and a sidebar over the section fields).</summary>
+    public static readonly Guid SectionStyleLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009b");
+
+    /// <summary>0.105: the Buttons tab's style library.</summary>
+    public static readonly Guid ButtonStyleLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009c");
+
+    /// <summary>0.105: the Headings tab's style library (per-role heading and text styles).</summary>
+    public static readonly Guid HeadingStyleLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009d");
     public static readonly Guid RatingDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002c");
     public static readonly Guid ItemCountDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002d");
     public static readonly Guid PageSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002e");
@@ -750,6 +786,7 @@ public static class SiteBuilderAliases
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid BreadcrumbPlacementDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000030");
     public static readonly Guid BreadcrumbStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000031");
+    public static readonly Guid PageBannerStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000053");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
     public static readonly Guid NewsletterNameFieldsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000017");
 
@@ -768,6 +805,18 @@ public static class SiteBuilderAliases
         "Simple",
         "Pills",
         "Underline",
+        "Buttons",
+        "Floating card",
+    ];
+
+    /// <summary>Dropdown labels for <see cref="Site.PageBannerStyle"/>.</summary>
+    public static IReadOnlyList<string> PageBannerStyleLabels { get; } =
+    [
+        "Plain",
+        "Muted band",
+        "Brand band",
+        "Dark band",
+        "Centred with a rule",
     ];
 
     /// <summary>
@@ -776,7 +825,7 @@ public static class SiteBuilderAliases
     /// </summary>
     public static IReadOnlyList<string> SiteConfigurationProperties { get; } =
     [
-        SiteName, Logo, LogoAlt, LogoInverse, Favicon, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, CommonNotice, NotFoundPage, ContactEmail,
+        SiteName, Logo, LogoAlt, LogoInverse, Favicon, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, PageBannerStyle, CommonNotice, NotFoundPage, ContactEmail,
         SearchResultsPage, StructuredDataEnabled,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,

@@ -300,6 +300,97 @@ export function stopSlider(c: StopSliderConfig): TemplateResult {
   </div>`;
 }
 
+// ------------------------------------------------------------------ angle dial
+
+export interface AngleDialConfig {
+  label: string;
+  help?: string;
+  /** Degrees, 0-360. CSS gradient convention: 0 points up, 90 points right. */
+  value: number;
+  /** Degrees per arrow key and per detent snap. */
+  step?: number;
+  /** What the angle is applied to, drawn inside the dial (a gradient, usually). */
+  preview?: string;
+  onInput: (value: number) => void;
+}
+
+/** The eight compass angles a person actually reaches for. */
+const DIAL_DETENTS = [0, 45, 90, 135, 180, 225, 270, 315];
+
+const wrap360 = (value: number): number => ((Math.round(value) % 360) + 360) % 360;
+
+/**
+ * A dial for an angle: drag the handle, click a detent, or use the arrow keys. The dial itself carries the
+ * preview, so the person sees the gradient turn under the handle rather than reading a number and imagining
+ * it. It is a slider to assistive technology — role, min, max, value and a spoken value in degrees — and
+ * every angle it can reach by dragging is reachable from the keyboard.
+ */
+export function angleDial(c: AngleDialConfig): TemplateResult {
+  const step = c.step ?? 5;
+  const value = wrap360(c.value);
+  const set = (next: number) => c.onInput(wrap360(next));
+
+  // Screen coordinates to degrees, in the same convention as CSS gradients: up is 0, clockwise.
+  const fromPointer = (host: HTMLElement, event: PointerEvent) => {
+    const box = host.getBoundingClientRect();
+    const dx = event.clientX - (box.left + box.width / 2);
+    const dy = event.clientY - (box.top + box.height / 2);
+    set(Math.round((Math.atan2(dx, -dy) * 180) / Math.PI / step) * step);
+  };
+
+  const drag = (event: PointerEvent) => {
+    const host = event.currentTarget as HTMLElement;
+    host.setPointerCapture(event.pointerId);
+    fromPointer(host, event);
+    const move = (e: PointerEvent) => fromPointer(host, e);
+    const stop = () => {
+      host.removeEventListener("pointermove", move);
+      host.removeEventListener("pointerup", stop);
+      host.removeEventListener("pointercancel", stop);
+    };
+    host.addEventListener("pointermove", move);
+    host.addEventListener("pointerup", stop);
+    host.addEventListener("pointercancel", stop);
+  };
+
+  const keys = (event: KeyboardEvent) => {
+    const by: Record<string, number> = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step };
+    if (event.key in by) {
+      event.preventDefault();
+      set(value + by[event.key]);
+      return;
+    }
+
+    if (event.key === "Home") {
+      event.preventDefault();
+      set(0);
+    } else if (event.key === "PageUp" || event.key === "PageDown") {
+      event.preventDefault();
+      set(value + (event.key === "PageUp" ? 45 : -45));
+    }
+  };
+
+  return html`<div class="vc-field vc-dial-field">
+    <span class="vc-label">${c.label} <output class="vc-slider-value">${value}°</output></span>
+    ${c.help ? html`<span class="vc-help">${c.help}</span>` : nothing}
+    <div class="vc-dial-row">
+      <div class="vc-dial" role="slider" tabindex="0"
+        aria-label=${c.label} aria-valuemin="0" aria-valuemax="360" aria-valuenow=${value} aria-valuetext=${`${value} degrees`}
+        style=${`--vc-angle:${value}deg;${c.preview ? `--vc-dial-face:${c.preview}` : ""}`}
+        @pointerdown=${drag} @keydown=${keys}>
+        <span class="vc-dial-face" aria-hidden="true"></span>
+        <span class="vc-dial-needle" aria-hidden="true"></span>
+        <span class="vc-dial-handle" aria-hidden="true"></span>
+      </div>
+      <div class="vc-dial-detents">
+        ${DIAL_DETENTS.map((d) => html`<button type="button" class="vc-dial-detent"
+          aria-pressed=${d === value ? "true" : "false"} aria-label=${`${c.label}: ${d} degrees`}
+          @click=${() => set(d)}>${d}°</button>`)}
+      </div>
+    </div>
+  </div>`;
+}
+
 // ------------------------------------------------------------------ segmented
 
 /** Two to four short, mutually exclusive choices in one row (e.g. Solid | Gradient). */
@@ -375,6 +466,33 @@ export const controlStyles = css`
 
   .vc-slider-value { font-weight: 400; color: var(--uui-color-text-alt); font-variant-numeric: tabular-nums; }
   .vc-slider-row { display: flex; gap: 14px; align-items: center; }
+  .vc-dial-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .vc-dial {
+    position: relative; width: 84px; height: 84px; border-radius: 50%; flex: 0 0 auto; cursor: grab;
+    border: 1px solid var(--uui-color-border); background: var(--uui-color-surface-alt); touch-action: none;
+  }
+  .vc-dial:focus-visible { outline: 2px solid var(--uui-color-focus); outline-offset: 2px; }
+  .vc-dial:active { cursor: grabbing; }
+  .vc-dial-face {
+    position: absolute; inset: 8px; border-radius: 50%; background: var(--vc-dial-face, var(--uui-color-surface));
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+  }
+  .vc-dial-needle {
+    position: absolute; left: 50%; top: 50%; width: 2px; height: 34px; margin-left: -1px; border-radius: 2px;
+    background: var(--uui-color-text); transform-origin: 50% 100%; transform: translateY(-100%) rotate(var(--vc-angle));
+  }
+  .vc-dial-handle {
+    position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%;
+    background: var(--uui-color-selected); border: 2px solid var(--uui-color-surface);
+    transform: rotate(var(--vc-angle)) translateY(-34px);
+  }
+  .vc-dial-detents { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; }
+  .vc-dial-detent {
+    font: inherit; font-size: 11px; padding: 2px 6px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--uui-color-border); background: var(--uui-color-surface); color: inherit;
+  }
+  .vc-dial-detent[aria-pressed="true"] { border-color: var(--uui-color-selected); background: var(--uui-color-selected); color: var(--uui-color-selected-contrast); }
+  @media (prefers-reduced-motion: no-preference) { .vc-dial-needle, .vc-dial-handle { transition: transform 90ms ease-out; } }
   .vc-slider-track { flex: 1; min-width: 0; padding: 0 12px 26px; position: relative; }
   .vc-slider-track input { width: 100%; margin: 0; accent-color: var(--uui-color-selected); }
   .vc-stops { position: absolute; left: 20px; right: 20px; bottom: 0; height: 22px; }

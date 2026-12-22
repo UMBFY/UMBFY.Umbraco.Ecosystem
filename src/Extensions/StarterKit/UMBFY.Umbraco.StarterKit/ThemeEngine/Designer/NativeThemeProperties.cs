@@ -52,6 +52,21 @@ public enum NativeThemeValueKind
     /// not emit it: a stored file URL cannot name the Media item it came from.
     /// </summary>
     MediaFiles,
+
+    /// <summary>A whole number of degrees, drawn as a dial.</summary>
+    Angle,
+
+    /// <summary>
+    /// The ready colour palette last applied (<see cref="ThemePaletteCatalog"/>). Picking one fills the Colours
+    /// tab's own fields; the id itself is only a record of the choice, so the projection never reads it.
+    /// </summary>
+    Palette,
+
+    /// <summary>
+    /// 0.105: a style library (<see cref="StyleLibraries"/>): cards and a sidebar over other fields. It owns no
+    /// value, so the projection never reads it.
+    /// </summary>
+    Library,
 }
 
 /// <summary>A tab of the Theme document type. Aliases and sort orders are a public contract (ADR-0020).</summary>
@@ -108,6 +123,20 @@ public sealed record NativeThemeProperty(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.Integer, recipePath, null);
 
+    /// <summary>A ready colour palette: picking one fills the Colours tab.</summary>
+    public static NativeThemeProperty Library(StyleLibrary library, int sort) =>
+        new(library.Alias, library.Label, library.Description, library.Tab, "library", sort, NativeThemeValueKind.Library,
+            "Library." + library.Kind, null);
+
+    public static NativeThemeProperty Palette(
+        string alias, string label, string description, string tab, string group, int sort) =>
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Palette, "Palette", null);
+
+    /// <summary>A whole number of degrees, turned on the dial that draws the gradient it is setting.</summary>
+    public static NativeThemeProperty Angle(
+        string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
+        new(alias, label, description, tab, group, sort, NativeThemeValueKind.Angle, recipePath, null);
+
     public static NativeThemeProperty Collection(
         string alias, string label, string description, string tab, string group, int sort, string recipePath) =>
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.Collection, recipePath, null);
@@ -157,6 +186,31 @@ public static class NativeThemeProperties
     public const string GeneralTab = "themeGeneral";
     public const string ColoursTab = "themeColours";
     public const string FontsTab = "themeFonts";
+    public const string HeadingsTab = "themeHeadings";
+
+    /// <summary>
+    /// The groups of the Fonts tab, in order (0.105): the fonts the theme may use, then body text, then headings,
+    /// then per-role heading styles, then the smaller text details. Each Fonts property's <c>Group</c> names one;
+    /// the installer creates them inside the tab and moves an upgraded site's fields into them.
+    /// </summary>
+    public static IReadOnlyList<(string Alias, string Name, int SortOrder)> AdvancedGroups { get; } =
+    [
+        // 0.105: the theme's nine colours, set through the palettes on the Colours tab. Kept here, not removed,
+        // so every theme keeps its values and an expert can still type one in.
+        ("colourValues", "Colour values", 0),
+        ("sectionValues", "Section style values", 10),
+        ("buttonValues", "Button style values", 20),
+        ("headingValues", "Heading style values", 30),
+    ];
+
+    /// <summary>The groups of the Fonts tab, in order (0.105).</summary>
+    public static IReadOnlyList<(string Alias, string Name, int SortOrder)> FontsGroups { get; } =
+    [
+        ("families", "Font families", 0),
+        ("body", "Body text", 10),
+        ("headings", "Headings", 20),
+        ("details", "Text details", 40),
+    ];
     public const string SpacesTab = "themeSpaces";
     public const string ButtonsTab = "themeButtons";
     public const string SectionsTab = "themeSections";
@@ -168,6 +222,7 @@ public static class NativeThemeProperties
         new(GeneralTab, "General", 0),
         new(ColoursTab, "Colours", 10),
         new(FontsTab, "Fonts", 20),
+        new(HeadingsTab, "Headings", 25),
         new(SpacesTab, "Spaces", 30),
         new(ButtonsTab, "Buttons", 40),
         new(SectionsTab, "Sections", 50),
@@ -188,107 +243,70 @@ public static class NativeThemeProperties
             GeneralTab, "general", 10, "DarkMode", "dark-mode"),
 
         // --- Colours ---
-        NativeThemeProperty.Color(
-            "colorPrimary", "Primary", "Main brand colour. Buttons, links and accents derive from it.",
-            ColoursTab, "brand", 0, "Colors.Primary"),
-        NativeThemeProperty.Color(
-            "colorPrimaryHover", "Primary hover", "Leave empty to derive it from the primary colour.",
-            ColoursTab, "brand", 10, "Colors.PrimaryHover"),
-        NativeThemeProperty.Color(
-            "colorSecondary", "Secondary", "Optional second brand colour.",
-            ColoursTab, "brand", 20, "Colors.Secondary"),
-        NativeThemeProperty.Color(
-            "colorAccent", "Accent", "Optional highlight colour.",
-            ColoursTab, "brand", 30, "Colors.Accent"),
-        NativeThemeProperty.Color(
-            "colorBackground", "Page background", "A HEX value, or one of white, warm, cool, tinted.",
-            ColoursTab, "surfaces", 40, "Colors.Background"),
-        NativeThemeProperty.Color(
-            "colorText", "Body text", "Leave empty to derive a readable colour from the background.",
-            ColoursTab, "text", 50, "Colors.Text"),
-        NativeThemeProperty.Color(
-            "colorHeading", "Heading text", "Leave empty to use the body text colour.",
-            ColoursTab, "text", 60, "Colors.Heading"),
-        NativeThemeProperty.Color(
-            "colorLinkHover", "Link hover", "Leave empty to derive it from the primary colour.",
-            ColoursTab, "text", 70, "Colors.LinkHover"),
-        NativeThemeProperty.Color(
-            "colorDark", "Dark surface", "Background of dark sections and the dark colour scheme.",
-            ColoursTab, "surfaces", 80, "Colors.Dark"),
+        NativeThemeProperty.Palette(
+            "colorPalette", "Palettes",
+            "The theme's colours come from the palette in use. Open a palette to see it, use it, or copy it; open "
+            + "one of your own to rename it or change a colour. The built-in ones are checked for readable text.",
+            ColoursTab, "brand", -10),
 
         // --- Fonts ---
         NativeThemeProperty.Font(
             "fontHeadingId", "Heading font", "System fonts download nothing; Google Fonts cover most designs; \"Your own font\" uses files from the Media library.",
-            FontsTab, "families", 0, "Fonts.Heading.Id"),
+            FontsTab, "headings", 200, "Fonts.Heading.Id"),
         NativeThemeProperty.Text(
             "fontHeadingName", "Heading font name", "Shown in the backoffice. Leave empty to use the catalogue name.",
-            FontsTab, "families", 10, "Fonts.Heading.Name"),
+            FontsTab, "headings", 210, "Fonts.Heading.Name"),
         NativeThemeProperty.Text(
             "fontHeadingCategory", "Heading font category", "Catalogue category, e.g. serif or sans-serif.",
-            FontsTab, "families", 20, "Fonts.Heading.Category"),
+            FontsTab, "headings", 220, "Fonts.Heading.Category"),
         NativeThemeProperty.MediaFiles(
             "fontHeadingFiles", "Heading font files", "Only for your own font: .woff2 (or .woff) files from the Media library, one per weight.",
-            FontsTab, "families", 25, "Fonts.Heading.Files"),
+            FontsTab, "headings", 230, "Fonts.Heading.Files"),
         NativeThemeProperty.Font(
             "fontBodyId", "Body font", "System fonts download nothing; Google Fonts cover most designs; \"Your own font\" uses files from the Media library.",
-            FontsTab, "families", 30, "Fonts.Body.Id"),
+            FontsTab, "body", 100, "Fonts.Body.Id"),
         NativeThemeProperty.Text(
             "fontBodyName", "Body font name", "Shown in the backoffice. Leave empty to use the catalogue name.",
-            FontsTab, "families", 40, "Fonts.Body.Name"),
+            FontsTab, "body", 110, "Fonts.Body.Name"),
         NativeThemeProperty.Text(
             "fontBodyCategory", "Body font category", "Catalogue category, e.g. serif or sans-serif.",
-            FontsTab, "families", 50, "Fonts.Body.Category"),
+            FontsTab, "body", 120, "Fonts.Body.Category"),
         NativeThemeProperty.MediaFiles(
             "fontBodyFiles", "Body font files", "Only for your own font: .woff2 (or .woff) files from the Media library, one per weight.",
-            FontsTab, "families", 55, "Fonts.Body.Files"),
+            FontsTab, "body", 130, "Fonts.Body.Files"),
         NativeThemeProperty.Choice(
             "fontHosting", "Font hosting", "Self-hosted fonts mean visitors never contact Google.",
-            FontsTab, "families", 60, "Fonts.Hosting", "font-hosting"),
+            FontsTab, "families", 10, "Fonts.Hosting", "font-hosting"),
         NativeThemeProperty.Integer(
             "typeBaseSize", "Base text size", "Body text size in pixels, 15 to 20.",
-            FontsTab, "scale", 70, "Type.BaseSize"),
-        NativeThemeProperty.Choice(
-            "typeScale", "Heading scale", "How much bigger each heading level is than the last.",
-            FontsTab, "scale", 80, "Type.Scale", "type-scale"),
-        NativeThemeProperty.Integer(
-            "typeHeadingWeight", "Heading weight", "400 to 900, in hundreds.",
-            FontsTab, "scale", 90, "Type.HeadingWeight"),
-        NativeThemeProperty.Boolean(
-            "typeUppercaseHeadings", "Uppercase headings", "Render headings in capitals.",
-            FontsTab, "scale", 100, "Type.UppercaseHeadings"),
+            FontsTab, "body", 140, "Type.BaseSize"),
         NativeThemeProperty.Choice(
             "typeLineHeight", "Body line height", "Space between lines of body text.",
-            FontsTab, "rhythm", 110, "Type.LineHeight", "line-height"),
-        NativeThemeProperty.Choice(
-            "typeHeadingLineHeight", "Heading line height", "Leave empty to follow the body line height.",
-            FontsTab, "rhythm", 120, "Type.HeadingLineHeight", "line-height"),
-        NativeThemeProperty.Choice(
-            "typeHeadingTracking", "Heading letter spacing", "Leave empty for the font's own spacing.",
-            FontsTab, "rhythm", 130, "Type.HeadingTracking", "heading-tracking"),
+            FontsTab, "body", 160, "Type.LineHeight", "line-height"),
         NativeThemeProperty.Choice(
             "typeBodyTracking", "Body letter spacing", "Leave empty for the font's own spacing.",
-            FontsTab, "rhythm", 140, "Type.BodyTracking", "body-tracking"),
+            FontsTab, "body", 170, "Type.BodyTracking", "body-tracking"),
         NativeThemeProperty.Choice(
             "typeParagraphSpacing", "Paragraph spacing", "Gap between paragraphs.",
-            FontsTab, "rhythm", 150, "Type.ParagraphSpacing", "paragraph-spacing"),
+            FontsTab, "body", 180, "Type.ParagraphSpacing", "paragraph-spacing"),
         NativeThemeProperty.Choice(
             "typeBodyWeight", "Body weight", "Leave empty for the font's regular weight.",
-            FontsTab, "rhythm", 160, "Type.BodyWeight", "body-weight"),
+            FontsTab, "body", 150, "Type.BodyWeight", "body-weight"),
         NativeThemeProperty.Choice(
             "typeStrongWeight", "Bold text weight", "How heavy bold text is, in text and rich text.",
-            FontsTab, "tags", 170, "Type.StrongWeight", "text-weight"),
+            FontsTab, "details", 400, "Type.StrongWeight", "text-weight"),
         NativeThemeProperty.Choice(
             "typeListIndent", "List indent", "How far bulleted and numbered lists are indented.",
-            FontsTab, "tags", 180, "Type.ListIndent", "list-indent"),
+            FontsTab, "details", 410, "Type.ListIndent", "list-indent"),
         NativeThemeProperty.Choice(
             "typeListItemSpace", "List item spacing", "Gap between items in a list.",
-            FontsTab, "tags", 190, "Type.ListItemSpace", "list-item-space"),
+            FontsTab, "details", 420, "Type.ListItemSpace", "list-item-space"),
         NativeThemeProperty.Choice(
             "typeTableHeadWeight", "Table header weight", "How heavy table header cells are.",
-            FontsTab, "tags", 200, "Type.TableHeadWeight", "text-weight"),
+            FontsTab, "details", 430, "Type.TableHeadWeight", "text-weight"),
         NativeThemeProperty.Choice(
             "typeLinkUnderline", "Link underline", "Whether links in text are underlined.",
-            FontsTab, "tags", 210, "Type.LinkUnderline", "link-underline"),
+            FontsTab, "details", 440, "Type.LinkUnderline", "link-underline"),
 
         NativeThemeProperty.Collection(
             SiteBuilder.SiteBuilderAliases.ThemeFonts,
@@ -298,20 +316,12 @@ public static class NativeThemeProperties
             + "(regular, italic, bold). Each font keeps its own identity, so text using it keeps its face when "
             + "the library is renamed or reordered.",
             FontsTab,
-            "library",
-            220,
+            "families",
+            5,
             "Fonts.Library"),
 
-        NativeThemeProperty.Collection(
-            SiteBuilder.SiteBuilderAliases.ThemeTypography,
-            "Typography",
-            "Set a role by hand: which font from the library it uses, its line height, letter spacing, case and "
-            + "its size at each screen width. Every field is optional and an empty one follows the settings "
-            + "above, so a row only changes what it fills in.",
-            FontsTab,
-            "typography",
-            230,
-            "Type.Roles"),
+        // --- Headings (0.105: the library; its fields are in Advanced › Heading style values) ---
+        NativeThemeProperty.Library(StyleLibraries.Headings, 0),
 
         // --- Spaces ---
         NativeThemeProperty.Integer(
@@ -352,253 +362,11 @@ public static class NativeThemeProperties
             "layoutHeadingAlign", "Heading alignment", "Default alignment of section headings.",
             SpacesTab, "layout", 100, "Layout.HeadingAlign", "align"),
 
-        // --- Buttons ---
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseBase,
-            "Base button style",
-            "The look every named button style starts from. A named style that leaves a field empty uses the "
-                + "value set here.",
-            ButtonsTab, "base", 0, "Buttons.Base.Base", "button-style-base"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseScheme,
-            "Base button colours",
-            "Colour scheme of the base button.",
-            ButtonsTab, "base", 1, "Buttons.Base.Scheme", "button-style-scheme"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseShape,
-            "Base button corners",
-            "Corner shape of the base button. Empty follows the theme's own button corners.",
-            ButtonsTab, "base", 2, "Buttons.Base.Shape", "button-corners"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseSize,
-            "Base button padding",
-            "Padding of the base button. Empty follows the theme.",
-            ButtonsTab, "base", 3, "Buttons.Base.Size", "button-style-size"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseCase,
-            "Base button label case",
-            "Label case of the base button. Empty follows the theme.",
-            ButtonsTab, "base", 4, "Buttons.Base.Case", "text-case"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseWeight,
-            "Base button label weight",
-            "Label weight of the base button. Empty follows the theme.",
-            ButtonsTab, "base", 5, "Buttons.Base.Weight", "text-weight"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseBorderWidth,
-            "Base button border width",
-            "Border drawn around the base button. Empty follows the theme.",
-            ButtonsTab, "base", 6, "Buttons.Base.BorderWidth", "border-width"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseFont,
-            "Base button label font",
-            "Which of the theme's two fonts button labels use. Empty keeps the page's font.",
-            ButtonsTab, "base", 13, "Buttons.Base.Font", "button-style-font"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseLetterSpacing,
-            "Base button letter spacing",
-            "Tracking of the base button's label. Empty follows the theme.",
-            ButtonsTab, "base", 14, "Buttons.Base.LetterSpacing", "button-style-tracking"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseIconSize,
-            "Base button icon size",
-            "Size of an icon next to the label. Empty keeps the shipped size.",
-            ButtonsTab, "base", 15, "Buttons.Base.IconSize", "button-style-icon-size"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseIconGap,
-            "Base button icon spacing",
-            "Space between the icon and the label. Empty follows the theme.",
-            ButtonsTab, "base", 16, "Buttons.Base.IconGap", "button-style-icon-gap"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileSize,
-            "Base button padding on mobile",
-            "Empty keeps the padding the base button already has.",
-            ButtonsTab, "base", 17, "Buttons.Base.MobileSize", "button-style-size"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileWidth,
-            "Base button width on mobile",
-            "Full makes the button span the width of its container on a small screen.",
-            ButtonsTab, "base", 18, "Buttons.Base.MobileWidth", "button-style-mobile-width"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor,
-            "Base button fill",
-            "Empty derives the fill from the button's kind and colour scheme, as it always has.",
-            ButtonsTab, "base", 7, "Buttons.Base.BackgroundColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseTextColor,
-            "Base button label colour",
-            "Empty derives the label colour from the colour scheme.",
-            ButtonsTab, "base", 8, "Buttons.Base.TextColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseBorderColor,
-            "Base button border colour",
-            "Empty derives the border colour from the colour scheme.",
-            ButtonsTab, "base", 9, "Buttons.Base.BorderColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBackgroundColor,
-            "Base button fill on hover, focus and press",
-            "One value for all three states, so they cannot disagree.",
-            ButtonsTab, "base", 10, "Buttons.Base.HoverBackgroundColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverTextColor,
-            "Base button label on hover, focus and press",
-            "One value for all three states, so they cannot disagree.",
-            ButtonsTab, "base", 11, "Buttons.Base.HoverTextColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBorderColor,
-            "Base button border on hover, focus and press",
-            "One value for all three states, so they cannot disagree.",
-            ButtonsTab, "base", 12, "Buttons.Base.HoverBorderColor"),
-        NativeThemeProperty.Choice(
-            "shapeButtons", "Button corners", "Corner shape of every button.",
-            ButtonsTab, "shape", 100, "Shape.Buttons", "button-corners"),
-        NativeThemeProperty.Choice(
-            "shapeButtonCase", "Button text case", "Render button labels in capitals.",
-            ButtonsTab, "shape", 110, "Shape.ButtonCase", "text-case"),
+        // --- Buttons (0.105: the library; its fields are in Advanced › Button style values) ---
+        NativeThemeProperty.Library(StyleLibraries.Buttons, 0),
 
-        NativeThemeProperty.Collection(
-            SiteBuilder.SiteBuilderAliases.ThemeButtonStyles,
-            "Button styles",
-            "Named looks a button can take: base, colours, corners, padding and label. Leave a field empty to "
-            + "follow the Base Button and the settings above. Every style keeps its own identity, so a button "
-            + "using one keeps its look when the style is renamed.",
-            ButtonsTab,
-            "styles",
-            20,
-            "Buttons"),
-
-        // --- Sections ---
-        // The permanent Base Content Section. Native fields rather than a collection entry: it cannot be
-        // deleted, renamed or reordered, and every named style inherits from it (V1 issue #433).
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseScheme,
-            "Base colours",
-            "Colour scheme every content section starts from. Empty keeps the page background.",
-            SectionsTab, "base", 0, "Sections.Base.Scheme", "section-style-scheme"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseGradientFrom,
-            "Base gradient from",
-            "Set both ends to start every section from a gradient instead of a flat scheme.",
-            SectionsTab, "base", 1, "Sections.Base.GradientFrom", "section-style-scheme"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo,
-            "Base gradient to",
-            "End of the base gradient.",
-            SectionsTab, "base", 2, "Sections.Base.GradientTo", "section-style-scheme"),
-        NativeThemeProperty.Integer(
-            SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle,
-            "Base gradient angle",
-            "Direction in degrees, 0 to 360. Empty uses 135, a diagonal.",
-            SectionsTab, "base", 3, "Sections.Base.GradientAngle"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBasePadding,
-            "Base padding",
-            "Vertical space inside a content section. Choosing None means no padding at all.",
-            SectionsTab, "base", 4, "Sections.Base.Padding", "section-style-padding"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseBorder,
-            "Base frame",
-            "Border drawn around a content section.",
-            SectionsTab, "base", 5, "Sections.Base.Border", "border-width"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseRadius,
-            "Base corners",
-            "Corner radius of a content section.",
-            SectionsTab, "base", 6, "Sections.Base.Radius", "section-style-corners"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseShadow,
-            "Base shadow",
-            "Elevation under a content section.",
-            SectionsTab, "base", 7, "Sections.Base.Shadow", "section-style-shadow"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseAlign,
-            "Base text alignment",
-            "Alignment inside a content section. A block's own alignment still wins.",
-            SectionsTab, "base", 8, "Sections.Base.Align", "align"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseHeadingColor,
-            "Base heading colour",
-            "Heading colour inside the band. Empty follows the band's colour scheme, as it always has.",
-            SectionsTab, "base", 9, "Sections.Base.HeadingColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseTextColor,
-            "Base text colour",
-            "Body text colour inside the band. Empty follows the band's colour scheme.",
-            SectionsTab, "base", 10, "Sections.Base.TextColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseMutedColor,
-            "Base muted text colour",
-            "Descriptions, captions and secondary copy. Empty follows the band's colour scheme.",
-            SectionsTab, "base", 11, "Sections.Base.MutedColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowColor,
-            "Base eyebrow colour",
-            "The small label above a heading. Empty keeps the theme's own eyebrow colour.",
-            SectionsTab, "base", 12, "Sections.Base.EyebrowColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseLinkColor,
-            "Base link colour",
-            "Links inside the band. Empty follows the band's colour scheme.",
-            SectionsTab, "base", 13, "Sections.Base.LinkColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseLinkHoverColor,
-            "Base link hover and focus colour",
-            "Used for both hover and keyboard focus, so the two never disagree.",
-            SectionsTab, "base", 14, "Sections.Base.LinkHoverColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseMarkerColor,
-            "Base list marker colour",
-            "Bullets and numbers inside the band. Empty uses the text colour.",
-            SectionsTab, "base", 15, "Sections.Base.MarkerColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseBorderColor,
-            "Base border colour",
-            "Borders and rules inside the band, including its own frame.",
-            SectionsTab, "base", 16, "Sections.Base.BorderColor"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseGap,
-            "Base inner spacing",
-            "Space between a heading, its text and its buttons inside the band. Empty follows the theme's own "
-                + "vertical rhythm; None means no space at all.",
-            SectionsTab, "base", 17, "Sections.Base.Gap", "section-style-gap"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowPosition,
-            "Base eyebrow position",
-            "Where the small label sits: above the heading, or below it.",
-            SectionsTab, "base", 18, "Sections.Base.EyebrowPosition", "section-style-eyebrow"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowLine,
-            "Base eyebrow rule",
-            "A short decorative rule above or below the eyebrow.",
-            SectionsTab, "base", 19, "Sections.Base.EyebrowLine", "section-style-eyebrow-line"),
-        NativeThemeProperty.StyleId(
-            SiteBuilder.SiteBuilderAliases.SectionBaseButtons,
-            "Base buttons",
-            "The button style the band's own buttons use. A button that already carries a style of its own "
-                + "keeps it.",
-            SectionsTab, "base", 20, "Sections.Base.Buttons"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseMobilePadding,
-            "Base padding on mobile",
-            "Vertical space inside the band on a small screen. Empty follows the padding above and the theme's "
-                + "own mobile reduction.",
-            SectionsTab, "base", 21, "Sections.Base.MobilePadding", "section-style-padding"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseMobileAlign,
-            "Base text alignment on mobile",
-            "Alignment on a small screen. A block's own alignment still wins.",
-            SectionsTab, "base", 22, "Sections.Base.MobileAlign", "align"),
-
-        NativeThemeProperty.Collection(
-            SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,
-            "Section styles",
-            "Named bands a component can sit in: background, padding, frame and alignment. Leave a field empty "
-            + "to inherit the Base Content Section. Every style keeps its own identity, so a page using one "
-            + "keeps its look when the style is renamed.",
-            SectionsTab,
-            "styles",
-            20,
-            "Sections"),
+        // --- Sections (0.105: the library; its fields are in Advanced › Section style values) ---
+        NativeThemeProperty.Library(StyleLibraries.Sections, 0),
 
         // --- Effects ---
         NativeThemeProperty.Choice(
@@ -640,6 +408,321 @@ public static class NativeThemeProperties
         NativeThemeProperty.Choice(
             "motionHoverLift", "Hover lift", "How far cards and buttons rise on hover.",
             EffectsTab, "motion", 120, "Motion.HoverLift", "hover-lift"),
+
+        // --- Advanced: colour values (0.105, set through the palettes on the Colours tab) ---
+        NativeThemeProperty.Color(
+            "colorPrimary", "Primary", "Main brand colour. Buttons, links and accents derive from it.",
+            AdvancedTab, "colourValues", 0, "Colors.Primary"),
+        NativeThemeProperty.Color(
+            "colorPrimaryHover", "Primary hover", "Leave empty to derive it from the primary colour.",
+            AdvancedTab, "colourValues", 10, "Colors.PrimaryHover"),
+        NativeThemeProperty.Color(
+            "colorSecondary", "Secondary", "Optional second brand colour.",
+            AdvancedTab, "colourValues", 20, "Colors.Secondary"),
+        NativeThemeProperty.Color(
+            "colorAccent", "Accent", "Optional highlight colour.",
+            AdvancedTab, "colourValues", 30, "Colors.Accent"),
+        NativeThemeProperty.Color(
+            "colorBackground", "Page background", "A HEX value, or one of white, warm, cool, tinted.",
+            AdvancedTab, "colourValues", 40, "Colors.Background"),
+        NativeThemeProperty.Color(
+            "colorText", "Body text", "Leave empty to derive a readable colour from the background.",
+            AdvancedTab, "colourValues", 50, "Colors.Text"),
+        NativeThemeProperty.Color(
+            "colorHeading", "Heading text", "Leave empty to use the body text colour.",
+            AdvancedTab, "colourValues", 60, "Colors.Heading"),
+        NativeThemeProperty.Color(
+            "colorLinkHover", "Link hover", "Leave empty to derive it from the primary colour.",
+            AdvancedTab, "colourValues", 70, "Colors.LinkHover"),
+        NativeThemeProperty.Color(
+            "colorDark", "Dark surface", "Background of dark sections and the dark colour scheme.",
+            AdvancedTab, "colourValues", 80, "Colors.Dark"),
+
+        // --- Advanced: button style values (0.105, edited through the Buttons library) ---
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBase,
+            "Base button style",
+            "The look every named button style starts from. A named style that leaves a field empty uses the "
+                + "value set here.",
+            AdvancedTab, "buttonValues", 300, "Buttons.Base.Base", "button-style-base"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseScheme,
+            "Base button colours",
+            "Colour scheme of the base button.",
+            AdvancedTab, "buttonValues", 301, "Buttons.Base.Scheme", "button-style-scheme"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseShape,
+            "Base button corners",
+            "Corner shape of the base button. Empty follows the theme's own button corners.",
+            AdvancedTab, "buttonValues", 302, "Buttons.Base.Shape", "button-corners"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseSize,
+            "Base button padding",
+            "Padding of the base button. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 303, "Buttons.Base.Size", "button-style-size"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseCase,
+            "Base button label case",
+            "Label case of the base button. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 304, "Buttons.Base.Case", "text-case"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseWeight,
+            "Base button label weight",
+            "Label weight of the base button. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 305, "Buttons.Base.Weight", "text-weight"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBorderWidth,
+            "Base button border width",
+            "Border drawn around the base button. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 306, "Buttons.Base.BorderWidth", "border-width"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseFont,
+            "Base button label font",
+            "Which of the theme's two fonts button labels use. Empty keeps the page's font.",
+            AdvancedTab, "buttonValues", 313, "Buttons.Base.Font", "button-style-font"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseLetterSpacing,
+            "Base button letter spacing",
+            "Tracking of the base button's label. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 314, "Buttons.Base.LetterSpacing", "button-style-tracking"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseIconSize,
+            "Base button icon size",
+            "Size of an icon next to the label. Empty keeps the shipped size.",
+            AdvancedTab, "buttonValues", 315, "Buttons.Base.IconSize", "button-style-icon-size"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseIconGap,
+            "Base button icon spacing",
+            "Space between the icon and the label. Empty follows the theme.",
+            AdvancedTab, "buttonValues", 316, "Buttons.Base.IconGap", "button-style-icon-gap"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileSize,
+            "Base button padding on mobile",
+            "Empty keeps the padding the base button already has.",
+            AdvancedTab, "buttonValues", 317, "Buttons.Base.MobileSize", "button-style-size"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseMobileWidth,
+            "Base button width on mobile",
+            "Full makes the button span the width of its container on a small screen.",
+            AdvancedTab, "buttonValues", 318, "Buttons.Base.MobileWidth", "button-style-mobile-width"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBackgroundColor,
+            "Base button fill",
+            "Empty derives the fill from the button's kind and colour scheme, as it always has.",
+            AdvancedTab, "buttonValues", 307, "Buttons.Base.BackgroundColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseTextColor,
+            "Base button label colour",
+            "Empty derives the label colour from the colour scheme.",
+            AdvancedTab, "buttonValues", 308, "Buttons.Base.TextColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseBorderColor,
+            "Base button border colour",
+            "Empty derives the border colour from the colour scheme.",
+            AdvancedTab, "buttonValues", 309, "Buttons.Base.BorderColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBackgroundColor,
+            "Base button fill on hover, focus and press",
+            "One value for all three states, so they cannot disagree.",
+            AdvancedTab, "buttonValues", 310, "Buttons.Base.HoverBackgroundColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverTextColor,
+            "Base button label on hover, focus and press",
+            "One value for all three states, so they cannot disagree.",
+            AdvancedTab, "buttonValues", 311, "Buttons.Base.HoverTextColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.ButtonBaseHoverBorderColor,
+            "Base button border on hover, focus and press",
+            "One value for all three states, so they cannot disagree.",
+            AdvancedTab, "buttonValues", 312, "Buttons.Base.HoverBorderColor"),
+        NativeThemeProperty.Choice(
+            "shapeButtons", "Button corners", "Corner shape of every button.",
+            AdvancedTab, "buttonValues", 400, "Shape.Buttons", "button-corners"),
+        NativeThemeProperty.Choice(
+            "shapeButtonCase", "Button text case", "Render button labels in capitals.",
+            AdvancedTab, "buttonValues", 410, "Shape.ButtonCase", "text-case"),
+
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeButtonStyles,
+            "Button styles",
+            "Named looks a button can take: base, colours, corners, padding and label. Leave a field empty to "
+            + "follow the Base Button and the settings above. Every style keeps its own identity, so a button "
+            + "using one keeps its look when the style is renamed.",
+            AdvancedTab,
+            "buttonValues",
+            500,
+            "Buttons"),
+
+        // --- Advanced: section style values (0.105, edited through the Sections library) ---
+        // The permanent Base Content Section. Native fields rather than a collection entry: it cannot be
+        // deleted, renamed or reordered, and every named style inherits from it (V1 issue #433).
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseScheme,
+            "Base colours",
+            "Colour scheme every content section starts from. Empty keeps the page background.",
+            AdvancedTab, "sectionValues", 100, "Sections.Base.Scheme", "section-style-scheme"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientFrom,
+            "Base gradient from",
+            "Set both ends to start every section from a gradient instead of a flat scheme.",
+            AdvancedTab, "sectionValues", 101, "Sections.Base.GradientFrom", "section-style-scheme"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo,
+            "Base gradient to",
+            "End of the base gradient.",
+            AdvancedTab, "sectionValues", 102, "Sections.Base.GradientTo", "section-style-scheme"),
+        NativeThemeProperty.Angle(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle,
+            "Base gradient angle",
+            "Turn the dial, which draws the direction it is setting. Empty follows 135, a diagonal.",
+            AdvancedTab, "sectionValues", 103, "Sections.Base.GradientAngle"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientType,
+            "Base gradient shape",
+            "Linear blends in a straight line at the angle; Radial spreads from the centre; Angular turns round the "
+            + "centre, starting at the angle. Empty is linear.",
+            AdvancedTab, "sectionValues", 103, "Sections.Base.GradientType", "gradient-type"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBasePadding,
+            "Base padding",
+            "Vertical space inside a content section. Choosing None means no padding at all.",
+            AdvancedTab, "sectionValues", 104, "Sections.Base.Padding", "section-style-padding"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseBorder,
+            "Base frame",
+            "Border drawn around a content section.",
+            AdvancedTab, "sectionValues", 105, "Sections.Base.Border", "border-width"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseRadius,
+            "Base corners",
+            "Corner radius of a content section.",
+            AdvancedTab, "sectionValues", 106, "Sections.Base.Radius", "section-style-corners"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseShadow,
+            "Base shadow",
+            "Elevation under a content section.",
+            AdvancedTab, "sectionValues", 107, "Sections.Base.Shadow", "section-style-shadow"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseAlign,
+            "Base text alignment",
+            "Alignment inside a content section. A block's own alignment still wins.",
+            AdvancedTab, "sectionValues", 108, "Sections.Base.Align", "align"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseHeadingColor,
+            "Base heading colour",
+            "Heading colour inside the band. Empty follows the band's colour scheme, as it always has.",
+            AdvancedTab, "sectionValues", 109, "Sections.Base.HeadingColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseTextColor,
+            "Base text colour",
+            "Body text colour inside the band. Empty follows the band's colour scheme.",
+            AdvancedTab, "sectionValues", 110, "Sections.Base.TextColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMutedColor,
+            "Base muted text colour",
+            "Descriptions, captions and secondary copy. Empty follows the band's colour scheme.",
+            AdvancedTab, "sectionValues", 111, "Sections.Base.MutedColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowColor,
+            "Base eyebrow colour",
+            "The small label above a heading. Empty keeps the theme's own eyebrow colour.",
+            AdvancedTab, "sectionValues", 112, "Sections.Base.EyebrowColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseLinkColor,
+            "Base link colour",
+            "Links inside the band. Empty follows the band's colour scheme.",
+            AdvancedTab, "sectionValues", 113, "Sections.Base.LinkColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseLinkHoverColor,
+            "Base link hover and focus colour",
+            "Used for both hover and keyboard focus, so the two never disagree.",
+            AdvancedTab, "sectionValues", 114, "Sections.Base.LinkHoverColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMarkerColor,
+            "Base list marker colour",
+            "Bullets and numbers inside the band. Empty uses the text colour.",
+            AdvancedTab, "sectionValues", 115, "Sections.Base.MarkerColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseBorderColor,
+            "Base border colour",
+            "Borders and rules inside the band, including its own frame.",
+            AdvancedTab, "sectionValues", 116, "Sections.Base.BorderColor"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGap,
+            "Base inner spacing",
+            "Space between a heading, its text and its buttons inside the band. Empty follows the theme's own "
+                + "vertical rhythm; None means no space at all.",
+            AdvancedTab, "sectionValues", 117, "Sections.Base.Gap", "section-style-gap"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowPosition,
+            "Base eyebrow position",
+            "Where the small label sits: above the heading, or below it.",
+            AdvancedTab, "sectionValues", 118, "Sections.Base.EyebrowPosition", "section-style-eyebrow"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowLine,
+            "Base eyebrow rule",
+            "A short decorative rule above or below the eyebrow.",
+            AdvancedTab, "sectionValues", 119, "Sections.Base.EyebrowLine", "section-style-eyebrow-line"),
+        NativeThemeProperty.StyleId(
+            SiteBuilder.SiteBuilderAliases.SectionBaseButtons,
+            "Base buttons",
+            "The button style the band's own buttons use. A button that already carries a style of its own "
+                + "keeps it.",
+            AdvancedTab, "sectionValues", 120, "Sections.Base.Buttons"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMobilePadding,
+            "Base padding on mobile",
+            "Vertical space inside the band on a small screen. Empty follows the padding above and the theme's "
+                + "own mobile reduction.",
+            AdvancedTab, "sectionValues", 121, "Sections.Base.MobilePadding", "section-style-padding"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMobileAlign,
+            "Base text alignment on mobile",
+            "Alignment on a small screen. A block's own alignment still wins.",
+            AdvancedTab, "sectionValues", 122, "Sections.Base.MobileAlign", "align"),
+
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,
+            "Section styles",
+            "Named bands a component can sit in: background, padding, frame and alignment. Leave a field empty "
+            + "to inherit the Base Content Section. Every style keeps its own identity, so a page using one "
+            + "keeps its look when the style is renamed.",
+            AdvancedTab,
+            "sectionValues",
+            200,
+            "Sections"),
+
+        // --- Heading style values (0.105: set through the Headings library) ---
+        NativeThemeProperty.Choice(
+            "typeScale", "Heading scale", "How much bigger each heading level is than the last.",
+            AdvancedTab, "headingValues", 300, "Type.Scale", "type-scale"),
+
+        NativeThemeProperty.Integer(
+            "typeHeadingWeight", "Heading weight", "400 to 900, in hundreds.",
+            AdvancedTab, "headingValues", 310, "Type.HeadingWeight"),
+
+        NativeThemeProperty.Boolean(
+            "typeUppercaseHeadings", "Uppercase headings", "Render headings in capitals.",
+            AdvancedTab, "headingValues", 320, "Type.UppercaseHeadings"),
+
+        NativeThemeProperty.Choice(
+            "typeHeadingLineHeight", "Heading line height", "Leave empty to follow the body line height.",
+            AdvancedTab, "headingValues", 330, "Type.HeadingLineHeight", "line-height"),
+
+        NativeThemeProperty.Choice(
+            "typeHeadingTracking", "Heading letter spacing", "Leave empty for the font's own spacing.",
+            AdvancedTab, "headingValues", 340, "Type.HeadingTracking", "heading-tracking"),
+
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeTypography,
+            "Typography",
+            "Set a role by hand: which font from the library it uses, its line height, letter spacing, case and "
+            + "its size at each screen width. Every field is optional and an empty one follows the settings "
+            + "above, so a row only changes what it fills in.",
+            AdvancedTab,
+            "headingValues",
+            400,
+            "Type.Roles"),
 
         // --- Advanced ---
         NativeThemeProperty.Choice(

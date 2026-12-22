@@ -1,0 +1,164 @@
+// Signing in to the backoffice once per worker, and calling the Management API with the token the
+// backoffice itself obtained. No arbitrary waits: every step waits on the condition it asserts.
+import { expect } from "@playwright/test";
+
+export const backofficeOrigin = () => process.env.UMBFY_QA_BACKOFFICE ?? "https://localhost:44372";
+
+export const credentials = () => {
+  const user = process.env.UMBFY_BO_USER;
+  const password = process.env.UMBFY_BO_PASSWORD;
+  if (!user || !password) {
+    throw new Error("Set UMBFY_BO_USER and UMBFY_BO_PASSWORD (an administrator) before running the QA suites.");
+  }
+
+  return { user, password };
+};
+
+/**
+ * Signs in and returns a caller for the Management API. The token is read from the backoffice's own
+ * requests, so the suites never mint one of their own and never hold a password beyond the sign-in form.
+ */
+export async function signIn(page) {
+  const origin = backofficeOrigin();
+  const { user, password } = credentials();
+  let authorization = "";
+  page.on("request", (request) => {
+    const header = request.headers().authorization;
+    if (header && request.url().includes("/management/api/")) {
+      authorization = header;
+    }
+  });
+
+  await page.goto(`${origin}/umbraco/login`, { waitUntil: "domcontentloaded" });
+  await page.locator("#username-input input, input[name=username], input[type=email]").first().fill(user);
+  const secret = page.locator("#password-input input, input[name=password], input[type=password]").first();
+  await secret.fill(password);
+  await page.keyboard.press("Enter");
+  // The form has the value now, and a failure here writes a page snapshot into the run's artifacts: clear the
+  // field first so no artifact can carry the password.
+  await secret.fill("").catch(() => {});
+  await page.waitForURL(/\/umbraco\/section\//, { timeout: 60_000 });
+  await expect.poll(() => authorization, { timeout: 60_000, message: "no Management API token was issued" })
+    .not.toBe("");
+
+  const api = async (path, { method = "GET", data } = {}) => {
+    const response = await page.request.fetch(`${origin}/umbraco/management/api/v1/${path}`, {
+      method,
+      headers: { authorization, "content-type": "application/json" },
+      data,
+      timeout: 600_000,
+    });
+    const text = await response.text();
+    let body;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = text;
+    }
+
+    return { status: response.status(), ok: response.ok(), body };
+  };
+
+  return { api, origin };
+}
+
+/** The website the front-end suites run against, and the Starter Kit nodes under it. */
+export async function siteUnderTest(api) {
+  const status = await api("umbfy/starter-kit/getting-started");
+  const site = status.body?.websites?.[0];
+  if (!site) {
+    throw new Error("No Starter Kit website exists on this host; the run's setup project creates one.");
+  }
+
+  return site;
+}
+
+/** The name this pipeline gives the website it creates for itself. */
+export const QA_SITE_NAME = "QA Pipeline";
+
+/**
+ * The website the whole run works on, created if the host has none. A clean CI host starts with an empty
+ * content tree, so the pipeline provisions its own fixture rather than depending on one being there.
+ *
+ * The result says who the website belongs to. The run deletes content on it, so a website it did not create
+ * is only touched when the person running it names that website: see {@link assertDisposable}.
+ */
+export async function ensureSiteUnderTest(api) {
+  const status = await api("umbfy/starter-kit/getting-started");
+  const existing = status.body?.websites?.[0];
+  if (existing) return { ...existing, createdByThisRun: false };
+
+  const catalog = await api("umbfy/starter-kit/starter-sites");
+  const kit = catalog.body?.kits?.[0] ?? catalog.body?.items?.[0];
+  const theme = kit?.themes?.[0] ?? catalog.body?.themes?.[0];
+  if (!kit) throw new Error("the host offers no starter site to create");
+
+  const created = await api("umbfy/starter-kit/starter-sites", {
+    method: "POST",
+    data: {
+      kitId: kit.id ?? kit.kitId,
+      themeId: theme?.id ?? theme ?? "",
+      siteName: "QA Pipeline",
+      includeComponentShowcase: true,
+    },
+  });
+  if (!created.ok || created.body?.success === false) {
+    throw new Error(`creating the QA website failed: ${created.status} ${JSON.stringify(created.body)}`);
+  }
+
+  return { ...(await siteUnderTest(api)), createdByThisRun: true };
+}
+
+/**
+ * Guards the one destructive step in the pipeline: removing the Component Showcase from a website and
+ * installing it again. A website this run created is its own to empty. Any other website is somebody's, and
+ * could be a live one on a shared host, so the run refuses it unless whoever started it named that exact
+ * website — by its home key, or by its name — in UMBFY_QA_ALLOW_SITE.
+ */
+export function assertDisposable(site) {
+  if (site.createdByThisRun) return;
+
+  const allowed = (process.env.UMBFY_QA_ALLOW_SITE ?? "").trim();
+  const names = [site.homeKey, site.name].filter(Boolean).map((v) => String(v).toLowerCase());
+  if (allowed && names.includes(allowed.toLowerCase())) return;
+
+  throw new Error(
+    `This run would remove and reinstall the Component Showcase on "${site.name}" (${site.homeKey}), a website `
+    + "it did not create. Set UMBFY_QA_ALLOW_SITE to that website's name or home key to confirm it is a "
+    + "disposable QA website, or run the pipeline against a host with no Starter Kit website so it creates "
+    + `its own ("${QA_SITE_NAME}").`,
+  );
+}
+
+/**
+ * Every page of the Component Showcase, by the name the backoffice shows, with the URL Umbraco itself
+ * publishes for it. Slugging a name here would only test the slug rule: Umbraco writes "+" as "plus",
+ * folds accents, and resolves collisions, so the site is asked instead.
+ */
+export async function showcaseUrls(api, homeKey) {
+  const children = async (id) => {
+    const response = await api(`tree/document/children?parentId=${id}&skip=0&take=200`);
+    return response.ok ? (response.body.items ?? []) : [];
+  };
+  const nameOf = (node) => node.variants?.[0]?.name ?? node.name ?? "";
+
+  const roots = await children(homeKey);
+  const showcase = roots.find((node) => nameOf(node) === "Component Showcase");
+  if (!showcase) return new Map();
+
+  const pages = [];
+  for (const category of await children(showcase.id)) {
+    for (const leaf of await children(category.id)) pages.push(leaf);
+  }
+
+  const urls = new Map();
+  for (const page of pages) {
+    const response = await api(`document/urls?id=${page.id}`);
+    const url = response.body?.[0]?.urlInfos?.find((u) => !u.isExternal)?.url;
+    // Umbraco answers with an absolute URL on a host that has a domain, and a relative one otherwise, so the
+    // origin is only a base for parsing: what the suites navigate with is the path.
+    if (url) urls.set(nameOf(page).toLowerCase(), new URL(url, "https://umbfy.invalid").pathname);
+  }
+
+  return urls;
+}

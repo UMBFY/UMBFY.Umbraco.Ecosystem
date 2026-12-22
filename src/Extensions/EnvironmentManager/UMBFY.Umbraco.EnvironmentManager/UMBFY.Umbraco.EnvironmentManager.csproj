@@ -13,6 +13,9 @@
     <Authors>krishparmar;UMBFY</Authors>
     <Copyright>Copyright © UMBFY</Copyright>
     <PackageId>UMBFY.Umbraco.EnvironmentManager</PackageId>
+    <!-- Commercial: this package's own code decides whether a paid feature runs, so it is not MIT. -->
+    <PackageLicenseFile>LICENSE-COMMERCIAL.txt</PackageLicenseFile>
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <Title>UMBFY Environment Manager</Title>
     <Description>UMBFY Environment Manager for comparing, planning, approving, promoting, verifying, recovering, and bootstrapping Umbraco environments across single-node and multi-node installations. Includes commercial entitlement enforcement via the shared UMBFY licensing SDK.</Description>
     <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;umbfy;environment-manager;environments;comparison;promotion;umbraco-v17;umbraco-v18</PackageTags>
@@ -22,7 +25,6 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/EnvironmentManager/</PackageOutputPath>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -60,6 +62,7 @@
     <None Remove="packages.*.lock.json" />
     <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" Pack="false" />
     <None Include="icon.png" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE-COMMERCIAL.txt" Pack="true" PackagePath="\" />
     <None Include="..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
     <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />

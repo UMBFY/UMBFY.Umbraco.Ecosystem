@@ -22,6 +22,8 @@ export const PE_ANALYTICS_PROVIDER_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker";
 export const PE_BREADCRUMB_STYLE_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker";
+export const PE_PAGE_BANNER_STYLE_PICKER =
+  "Umbfy.StarterKit.PropertyEditorUi.PageBannerStylePicker";
 export const PE_BREADCRUMB_PLACEMENT_PICKER =
   "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbPlacementPicker";
 export const PE_SPACING_PICKER = "Umbfy.StarterKit.PropertyEditorUi.SpacingPicker";
@@ -76,6 +78,9 @@ export const PE_LAYOUT_PREVIEW = "Umbfy.StarterKit.PropertyEditorUi.LayoutPrevie
 export const PE_VISUAL_CHOICE = "Umbfy.StarterKit.PropertyEditorUi.VisualChoice";
 /** 0.76: grid columns (a number) as pictures. */
 export const PE_COLUMNS_PICKER = "Umbfy.StarterKit.PropertyEditorUi.ColumnsPicker";
+export const PE_ANGLE_DIAL = "Umbfy.StarterKit.PropertyEditorUi.AngleDial";
+export const PE_COLOUR_PALETTE = "Umbfy.StarterKit.PropertyEditorUi.ColourPalette";
+export const PE_STYLE_LIBRARY = "Umbfy.StarterKit.PropertyEditorUi.StyleLibrary";
 export const PE_STYLE_ID_PICKER = "Umbfy.StarterKit.PropertyEditorUi.StyleIdPicker";
 /** V1 issue #434: the theme's heading and body font fields. */
 export const PE_FONT_PICKER = "Umbfy.StarterKit.PropertyEditorUi.FontPicker";
@@ -85,4 +90,4 @@ export const PE_THEME_COLOR = "Umbfy.StarterKit.PropertyEditorUi.ThemeColor";
 /** V1 issue #434: the colour scheme of a base button or a section style, drawn in the theme's own colours. */
 export const PE_SCHEME_PICKER = "Umbfy.StarterKit.PropertyEditorUi.SchemePicker";
 
-export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_THEME_PRESET_PICKER, PE_DESIGN_SNAPSHOT, PE_NEWSLETTER_TARGET, PE_HEADER_DESIGNER, PE_MENU_DESIGNER, PE_FOOTER_DESIGNER, PE_COMPONENT_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_CHOICE, PE_DROPDOWN_CHIP_PICKER, PE_VISUAL_CHOICE, PE_FONT_PICKER, PE_STYLE_ID_PICKER, PE_COLUMNS_PICKER, PE_DEFAULT_ON_TOGGLE, PE_THEME_COLOR, PE_SCHEME_PICKER] as const;
+export const SITE_BUILDER_EDITOR_ALIASES = [PE_VARIANT_PICKER, PE_ICON_PICKER, PE_THEME_DESIGNER, PE_THEME_PRESET_PICKER, PE_DESIGN_SNAPSHOT, PE_NEWSLETTER_TARGET, PE_HEADER_DESIGNER, PE_MENU_DESIGNER, PE_FOOTER_DESIGNER, PE_COMPONENT_DESIGNER, PE_LAYOUT_PREVIEW, PE_PAGE_LAYOUT_PICKER, PE_ANALYTICS_PROVIDER_PICKER, PE_BREADCRUMB_STYLE_PICKER, PE_PAGE_BANNER_STYLE_PICKER, PE_BREADCRUMB_PLACEMENT_PICKER, PE_CHOICE, PE_DROPDOWN_CHIP_PICKER, PE_VISUAL_CHOICE, PE_FONT_PICKER, PE_STYLE_ID_PICKER, PE_ANGLE_DIAL, PE_STYLE_LIBRARY, PE_COLOUR_PALETTE, PE_COLUMNS_PICKER, PE_DEFAULT_ON_TOGGLE, PE_THEME_COLOR, PE_SCHEME_PICKER] as const;
