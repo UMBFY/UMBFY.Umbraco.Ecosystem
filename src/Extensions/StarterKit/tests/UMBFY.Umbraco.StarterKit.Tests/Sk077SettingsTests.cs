@@ -74,7 +74,7 @@ public sealed partial class Sk077SettingsTests
     /// picture), a style id, and where the fonts are hosted.
     /// </summary>
     [Fact]
-    public void OnlyTheChoicesWithNothingToDraw_AreStillPlainDropdowns()
+    public void EveryThemeChoice_IsDrawn_NoPlainDropdownsRemain()
     {
         string[] plain = [.. ThemeChoiceSets.All
             .Where(s => s.Visual is null && s.EditorUi is null)
@@ -82,8 +82,8 @@ public sealed partial class Sk077SettingsTests
             .Order(StringComparer.Ordinal)];
 
         // The two colour-scheme sets are drawn too, by the Scheme Picker: their values are this theme's own
-        // schemes, which no fixed picture set can draw. Only the font host is still a word with nothing to draw.
-        Assert.Equal(["font-hosting"], plain);
+        // schemes, which no fixed picture set can draw. 0.105: the font host, the last word-only set, has tiles.
+        Assert.Empty(plain);
         Assert.Equal(
             ThemeChoiceSets.All.Count - plain.Length,
             ThemeChoiceSets.All.Count(s => s.Visual is not null || s.EditorUi is not null));
@@ -287,7 +287,7 @@ public sealed partial class Sk077SettingsTests
             PackageDirectory(), "Components/Schema/StarterKitComponentSchemaInstaller.cs"));
         int body = installer.IndexOf("private async Task<bool> EnsureMissingPropertiesAsync", StringComparison.Ordinal);
         Assert.True(body > 0, "EnsureMissingPropertiesAsync is where the upgrade path lives");
-        string method = installer[body..(body + 3000)];
+        string method = installer[body..(body + 6000)];
 
         Assert.Contains("definition.Description is { Length: > 0 } help", method, StringComparison.Ordinal);
         Assert.Contains("present.Description = help;", method, StringComparison.Ordinal);

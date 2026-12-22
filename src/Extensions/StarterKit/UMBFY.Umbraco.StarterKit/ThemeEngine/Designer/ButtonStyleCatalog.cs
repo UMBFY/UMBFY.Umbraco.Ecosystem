@@ -156,7 +156,8 @@ public sealed record RecipeButtonStyle
         {
             Id = id,
             Name = name.Length == 0
-                ? (id == StyleRegistry.ButtonDefaultId ? ButtonStyleCatalog.DefaultName : id)
+                // 0.105: an unnamed style used to be listed under its internal id ("umbfy-btn-7ce7…").
+                ? (id == StyleRegistry.ButtonDefaultId ? ButtonStyleCatalog.DefaultName : ButtonStyleCatalog.UnnamedName)
                 : name[..Math.Min(name.Length, 40)],
             Base = ThemeRecipe.OneOf(Base, "solid", "solid", "outline", "ghost", "link"),
             Scheme = ColorSchemes.IsValidId(scheme) ? scheme : "brand",
@@ -291,6 +292,9 @@ public static class ButtonStyleCatalog
 
     /// <summary>Name of the permanent Base Button, as the pickers and the docs call it.</summary>
     public const string DefaultName = "Base Button";
+
+    /// <summary>What a style the editor left unnamed is called in the pickers (0.105).</summary>
+    public const string UnnamedName = "Unnamed button style";
 
     public static RecipeButtonStyle CreateDefault() => new()
     {

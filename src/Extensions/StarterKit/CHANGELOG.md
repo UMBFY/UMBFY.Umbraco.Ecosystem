@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Back to top.** Every page gets a round "Back to top" button in the theme's brand colours. It appears after
+  60% of a screen of scrolling, respects reduced motion, moves keyboard focus to the main content, and is hidden
+  in print. The footer's last row keeps clear of it.
+- **Font hosting is a picker**: "From Google" or "On your site" tiles, like every other theme choice.
+
 - **Every colour picker follows the theme as you edit it.** A colour field's swatches now show the theme's
   own colours and lighter and darker variations of its brand colours. The swatches and every colour scheme card
   follow the open draft, inside Button and Section styles too. Picking a ready palette or changing a colour shows
@@ -52,6 +57,19 @@
   colour change alone.
 
 ### Fixed
+
+- **Saved button and section styles showed their old look in the pickers** until the backoffice was
+  reloaded: the theme's palette was cached for the whole session. It is now shared for five seconds, so pickers
+  on one screen still make one request and a theme saved a moment ago shows in the next editor opened.
+- **Section style tiles** draw each style's own heading, text, eyebrow and link colours, so styles that differ
+  only in text colour no longer look the same. The **button style picker** lists the theme's own styles beside
+  Theme default and keeps the built-in looks in a "Built-in looks" group (open when the theme has none of its
+  own, or when one is in use). A style left unnamed is listed as "Unnamed button style" / "Unnamed section style"
+  instead of its internal id.
+- **Legacy fields left on the Content tab** on upgraded sites (Hero's "Heading Level", "Video URL" and the
+  other fields earlier schemas created) move to the Advanced tab under their "(legacy)" name. Nothing is
+  deleted; the renderer still falls back to their values.
+- **The theme's empty "Design" tab** left behind when the recipe snapshot moved to Advanced is removed.
 
 - **Site Map with a chosen Start Page listed nothing.** It left out every page marked "Hide From Search
   Engines", so picking a section kept out of search, such as the Component Showcase, emptied the block and it

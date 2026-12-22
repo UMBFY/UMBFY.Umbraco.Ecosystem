@@ -171,6 +171,7 @@ describe("theme design language (V1 issue #434)", () => {
     "list-indent",
     "list-item-space",
     "heading-align",
+    "font-hosting",
     "type-scale",
     "line-height",
     "heading-tracking",

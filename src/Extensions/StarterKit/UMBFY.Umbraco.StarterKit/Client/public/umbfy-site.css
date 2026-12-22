@@ -4215,6 +4215,26 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-site-map__description,
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-site-map__empty { color: inherit; opacity: .8; }
 
+/* Back to top (0.105, umbfy-back-to-top.js): appears after 60% of a screen of scrolling, in the theme's brand colours.
+   It sits above the content but below the consent banner and modal dialogs. */
+.umbfy-back-to-top {
+  position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 40; display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0;
+  border: 1px solid var(--umbfy-scheme-brand-border, transparent); border-radius: 999px; cursor: pointer;
+  background: var(--umbfy-scheme-brand-bg, var(--umbfy-color-primary, #2563eb));
+  color: var(--umbfy-scheme-brand-fg, #fff);
+  box-shadow: 0 6px 18px rgb(0 0 0 / .18);
+  opacity: 0; visibility: hidden; transform: translateY(.75rem);
+  transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s, background-color .15s ease;
+}
+.umbfy-back-to-top.is-visible { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.umbfy-back-to-top:hover { background: var(--umbfy-scheme-brand-hover, var(--umbfy-color-primary-hover, #1d4ed8)); }
+.umbfy-back-to-top:focus-visible { outline: 3px solid var(--umbfy-focus-color, var(--umbfy-color-primary, #2563eb)); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .umbfy-back-to-top { transition: none; } }
+@media print { .umbfy-back-to-top { display: none; } }
+/* The button rests over the footer's last row: keep the legal links clear of it. */
+.umbfy-js .umbfy-footer__bottom { padding-bottom: 3.5rem; }
+
 /* ---------- page layout (SK-08.4.7) ----------
    A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the
    site's width, and a section or block that chooses its own width (--umbfy-block-width) keeps it. */

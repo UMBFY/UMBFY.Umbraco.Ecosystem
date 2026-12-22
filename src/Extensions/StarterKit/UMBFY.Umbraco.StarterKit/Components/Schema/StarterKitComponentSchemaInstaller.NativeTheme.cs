@@ -130,8 +130,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             // reconcile: the item list is package-owned, so an upgrade that adds a value updates the data type.
             // V1 issue #434: a set with a picture set is drawn by the shared Visual Choice editor — the same
             // tiles a block's settings use. A set that needs the theme's own colours to be drawn names its own
-            // editor instead; only the font host, whose values are words with nothing to draw, is still a
-            // plain core drop-down.
+            // editor instead. 0.105: the font host, the last plain drop-down, has tiles too.
             choices[set.Id] = await _siteDataTypes.EnsureDropdownAsync(
                     set.Key,
                     set.Name,
@@ -834,6 +833,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
         bool alreadyOnAdvanced = advanced.PropertyTypes?.Any(p => p.Alias == snapshot.Alias) == true;
         if (alreadyOnAdvanced && snapshot.SortOrder == SnapshotSortOrder && snapshot.Name == SnapshotName)
         {
+            // 0.105: the move left the snapshot's old "Design" tab behind, empty, as the theme's first tab.
+            if (RemoveEmptyTabs(theme))
+            {
+                await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            }
+
             return;
         }
 
@@ -854,7 +859,26 @@ public sealed partial class StarterKitComponentSchemaInstaller
             theme.AddPropertyType(moved, advancedTab, advanced.Name ?? "Advanced");
         }
 
+        RemoveEmptyTabs(theme);
         await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Removes the theme's tabs and groups that hold no field and no group (0.105). Only empty containers go, so
+    /// no field and no value is touched.
+    /// </summary>
+    internal static bool RemoveEmptyTabs(IContentType theme)
+    {
+        PropertyGroup[] empty = theme.PropertyGroups
+            .Where(g => (g.PropertyTypes?.Count ?? 0) == 0 &&
+                !theme.PropertyGroups.Any(child => child.Alias.StartsWith(g.Alias + "/", StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        foreach (PropertyGroup group in empty)
+        {
+            theme.RemovePropertyGroup(group.Alias);
+        }
+
+        return empty.Length > 0;
     }
     /// <summary>
     /// A block's label in the shape Umbraco 18's backoffice renders. UFM takes `{=alias}`; the AngularJS

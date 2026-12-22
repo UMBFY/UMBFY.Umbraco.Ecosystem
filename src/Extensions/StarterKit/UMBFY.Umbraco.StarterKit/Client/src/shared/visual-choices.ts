@@ -1042,6 +1042,22 @@ const typeScale = (ratio: number) =>
     return svg`<rect class="line line--title" x="8" y=${8 + i * 9} width=${44 - i * 8} height=${h} rx=${h / 2} />`;
   })}${line(8, 36, 44)}`);
 
+/** 0.105: where Google fonts are served from — a cloud outside the page, or a box inside the site's frame. */
+const fontHost = (self: boolean) =>
+  draw(svg`${frame()}${self
+    ? svg`<rect class="line line--title" x="20" y="13" width="20" height="18" rx="3" />${line(24, 18, 12)}${line(24, 24, 12)}`
+    : svg`<circle class="line line--title" cx="24" cy="22" r="7" /><circle class="line line--title" cx="34" cy="20" r="9" /><rect class="line line--title" x="17" y="22" width="26" height="8" rx="4" />`}`);
+
+export const THEME_FONT_HOSTING: VisualChoiceSet = {
+  id: "font-hosting",
+  label: "Font hosting",
+  inherit: { label: "Default", detail: "From Google", visual: fontHost(false) },
+  options: [
+    { value: "google", label: "From Google", help: "Loaded from Google Fonts", visual: fontHost(false) },
+    { value: "self", label: "On your site", help: "Copied to your site; visitors never contact Google", visual: fontHost(true) },
+  ],
+};
+
 export const THEME_TYPE_SCALES: VisualChoiceSet = {
   id: "type-scale",
   label: "Type scale",
@@ -1338,7 +1354,7 @@ export const VISUAL_CHOICE_SETS: Readonly<Record<string, VisualChoiceSet>> = Obj
     THEME_MOBILE_PADDINGS, THEME_CARD_PADDINGS, THEME_RHYTHMS, THEME_PARAGRAPH_SPACINGS,
     THEME_GUTTERS, THEME_GRID_GAPS, THEME_LIST_INDENTS, THEME_LIST_ITEM_SPACES,
     THEME_HEADING_ALIGNMENTS,
-    THEME_TYPE_SCALES, THEME_LINE_HEIGHTS, THEME_HEADING_TRACKINGS, THEME_BODY_TRACKINGS,
+    THEME_FONT_HOSTING, THEME_TYPE_SCALES, THEME_LINE_HEIGHTS, THEME_HEADING_TRACKINGS, THEME_BODY_TRACKINGS,
     THEME_BUTTON_TRACKINGS, THEME_CONTENT_WIDTHS, THEME_SECTION_WIDTHS, THEME_DENSITIES,
     THEME_BREAKPOINTS, THEME_LOGO_SIZES, THEME_MOTION_SPEEDS, THEME_MOTION_EASINGS,
     THEME_HOVER_LIFTS, THEME_DARK_MODES, THEME_BUTTON_ICON_SIZES, THEME_BUTTON_ICON_GAPS,

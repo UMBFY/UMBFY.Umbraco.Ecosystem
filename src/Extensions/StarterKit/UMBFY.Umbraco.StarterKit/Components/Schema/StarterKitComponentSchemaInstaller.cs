@@ -1697,6 +1697,38 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     dirty = true;
                 }
 
+                // 0.105: a legacy field stayed wherever an early schema created it, so upgraded sites met
+                // "Heading Level" and "Video URL" on the Content tab beside the fields that replaced them. It is
+                // moved to its tab (Advanced) under its "(legacy)" name; the field and its values are kept, and
+                // the renderer still falls back to them.
+                if (definition.IsLegacy)
+                {
+                    PropertyGroup? group = existing.PropertyGroups.FirstOrDefault(g =>
+                        g.PropertyTypes?.Any(t => string.Equals(t.Alias, present.Alias, StringComparison.OrdinalIgnoreCase)) == true);
+                    if (group is null || !string.Equals(group.Alias, definition.GroupAlias, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!existing.PropertyGroups.Any(g => string.Equals(g.Alias, definition.GroupAlias, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            existing.AddPropertyGroup(definition.GroupAlias, definition.GroupName);
+                            EnsureGroupIsTab(existing, definition.GroupAlias);
+                        }
+
+                        if (existing.MovePropertyType(present.Alias, definition.GroupAlias))
+                        {
+                            present.SortOrder = definition.SortOrder;
+                            dirty = true;
+                        }
+                    }
+
+                    if (!string.Equals(present.Name, definition.Name, StringComparison.Ordinal))
+                    {
+                        present.Name = definition.Name;
+                        dirty = true;
+                    }
+
+                    continue;
+                }
+
                 // Upgrade path: flip label-on-top for visual editors without re-adding the property.
                 if (!definition.IsLegacy && definition.LabelOnTop && !present.LabelOnTop)
                 {

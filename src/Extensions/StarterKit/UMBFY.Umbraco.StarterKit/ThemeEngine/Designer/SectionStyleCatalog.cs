@@ -165,7 +165,7 @@ public sealed record RecipeSectionStyle
         {
             Id = id,
             Name = name.Length == 0
-                ? (id == StyleRegistry.SectionDefaultId ? SectionStyleCatalog.DefaultName : id)
+                ? (id == StyleRegistry.SectionDefaultId ? SectionStyleCatalog.DefaultName : SectionStyleCatalog.UnnamedName)
                 : name[..Math.Min(name.Length, 40)],
             Scheme = ColorSchemes.IsValidId(schemeRaw) ? schemeRaw : null,
             GradientFrom = from,
@@ -278,6 +278,9 @@ public static class SectionStyleCatalog
     public const string DefaultId = StyleRegistry.SectionDefaultId;
 
     public const string DefaultName = "Base Content Section";
+
+    /// <summary>What a style the editor left unnamed is called in the pickers (0.105).</summary>
+    public const string UnnamedName = "Unnamed section style";
 
     /// <summary>Class that applies a section style.</summary>
     public static string ClassFor(string styleId) => "umbfy-section-style--" + styleId;
