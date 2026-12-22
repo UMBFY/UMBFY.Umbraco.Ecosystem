@@ -38,7 +38,7 @@ public sealed class SiteLayoutFoundationTests
     public void The_footer_keeps_no_empty_band_under_the_copyright_on_desktop()
     {
         Assert.Contains(
-            "@media (min-width: 64rem) { .umbfy-js .umbfy-footer__bottom { padding-bottom: 0;",
+            "  .umbfy-js .umbfy-footer__bottom {\n    padding-bottom: 0;\n    padding-inline-end: max(0px, 4.25rem",
             Css,
             StringComparison.Ordinal);
     }

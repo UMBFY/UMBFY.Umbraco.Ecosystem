@@ -4283,7 +4283,16 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
    than the button plus its offset, so a little room at the end of the row is enough; below that the row stacks and
    the room goes underneath. A band of empty footer under the copyright on every desktop page was the old cost. */
 .umbfy-js .umbfy-footer__bottom { padding-bottom: 3.5rem; }
-@media (min-width: 64rem) { .umbfy-js .umbfy-footer__bottom { padding-bottom: 0; padding-inline-end: var(--umbfy-space-4, 1rem); } }
+@media (min-width: 64rem) {
+  /* Room the button needs (offset 1rem + 2.75rem + .5rem clear) less the room the page gutter already gives, so a wide
+     screen keeps the legal links flush with the container edge. */
+  .umbfy-js .umbfy-footer__bottom {
+    padding-bottom: 0;
+    padding-inline-end: max(0px, 4.25rem
+      - (100vw - min(100vw, var(--umbfy-block-width, var(--umbfy-section-width, var(--umbfy-container-wide, 80rem))))) / 2
+      - var(--umbfy-container-gutter, 1rem) * 1.5);
+  }
+}
 
 /* ---------- page layout (SK-08.4.7) ----------
    A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the
