@@ -34,6 +34,14 @@
 
 ### Changed
 
+- Forms, lists and the rest: the last twelve fields with no help at all now have it — the contact form's Ask
+  for Phone Number / Company / Subject (and that "Phone Number Is Required" turns the first on by itself),
+  the search results' Anchor Id, an article's Author, the video's Description, the mega menu's Featured Text,
+  the footer's Call to Action Text and Buttons and Show Social Links, the image's Rounded Corners and the
+  spacer's Show Divider Line. A test now fails if a field is declared without help, so the gap cannot regrow.
+- A field's name and help come from one place. The declarations said "Variant" while the label map the
+  installer applies afterwards said "Style", so what an editor read depended on which ran last; the
+  declarations now read the label map.
 - Header and footer: the thirteen fields that shipped with no help at all now have it — the header row's
   Anchor Id, the header and footer button groups, the header's Show Phone / Show Email, the four footer
   contact toggles, the footer text's Title and Text, the footer image, and Show Copyright.

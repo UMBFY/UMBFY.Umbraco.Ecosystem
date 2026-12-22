@@ -258,10 +258,13 @@ public sealed partial class Sk077SettingsTests
     [Fact]
     public void AFreshInstall_PutsEverySettingsFieldWhereTheUpgradeWouldPutIt()
     {
-        foreach ((string alias, string name, string help) in StarterKitComponentSchemaInstaller.AppearanceFields)
+        foreach (string alias in StarterKitComponentSchemaInstaller.AppearanceFields)
         {
             Assert.True(StarterKitComponentSchemaInstaller.SettingsTabOf.ContainsKey(alias), alias + " has no tab");
             Assert.True(StarterKitComponentSchemaInstaller.SettingsOrder.ContainsKey(alias), alias + " has no position");
+            Assert.True(StarterKitComponentSchemaInstaller.SettingsLabels.ContainsKey(alias), alias + " has no label");
+
+            (string name, string help) = StarterKitComponentSchemaInstaller.SettingsLabels[alias];
             Assert.False(string.IsNullOrWhiteSpace(name));
             Assert.False(string.IsNullOrWhiteSpace(help), alias + " has no help text");
         }
@@ -304,4 +307,42 @@ public sealed partial class Sk077SettingsTests
             dir ?? throw new InvalidOperationException("Repository root not found."),
             "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit");
     }
+    /// <summary>
+    /// 0.105: every field the installer declares carries help, or is covered by a label map. Twelve shipped
+    /// with none, which an editor meets as a control with no explanation. The check reads the installer's own
+    /// source, so a new field without help fails here rather than in a backoffice.
+    /// </summary>
+    [Fact]
+    public void NoSettingsField_ShipsWithoutHelpText()
+    {
+        // Fields whose name is the whole explanation, or whose text comes from a label map applied afterwards.
+        string[] documentedElsewhere = ["sectionStyle", "background", "spacing", "responsive"];
+        List<string> bare = [];
+
+        foreach (string file in Directory.GetFiles(
+            Path.Combine(PackageDirectory(), "Components/Schema"), "StarterKitComponentSchemaInstaller.*.cs"))
+        {
+            foreach (string line in File.ReadAllLines(file))
+            {
+                string text = line.Trim();
+                Match match = BareProp().Match(text);
+                if (!match.Success || text.Contains("isLegacy", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string alias = match.Groups[1].Value;
+                if (!documentedElsewhere.Contains(alias, StringComparer.Ordinal))
+                {
+                    bare.Add($"{Path.GetFileName(file)}: {alias}");
+                }
+            }
+        }
+
+        Assert.True(bare.Count == 0, "Fields declared without help: " + string.Join(", ", bare));
+    }
+
+    /// <summary>A one-line Prop(...) that stops at the sort order, i.e. one declared with no help text.</summary>
+    [GeneratedRegex("""^(?:props\.Add\()?(?:FullWidth)?Prop\(\s*(?:[A-Za-z.]*Aliases\.)?"?(\w+)"?\s*,\s*"[^"]*"\s*,\s*[^,]+,\s*"\w+"\s*,\s*"[^"]*"\s*,\s*[^,"]+\)[,)]*$""")]
+    private static partial Regex BareProp();
 }

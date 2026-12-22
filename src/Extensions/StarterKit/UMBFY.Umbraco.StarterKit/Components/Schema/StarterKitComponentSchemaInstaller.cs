@@ -1480,17 +1480,13 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
     }
 
     /// <summary>
-    /// The settings fields a block declares for itself, with the help an editor reads. The tab and the order
-    /// are not here: they come from <see cref="SettingsTabOf"/> and <see cref="SettingsOrder"/>, so a fresh
-    /// install cannot disagree with an upgraded site about where a field lives.
+    /// The settings fields a block declares for itself. Their name and help come from
+    /// <see cref="SettingsLabels"/>, which the installer also applies to every component's settings, and their
+    /// tab and order from <see cref="SettingsTabOf"/> and <see cref="SettingsOrder"/> — so one field reads the
+    /// same on every block, wherever it was declared. 0.105: the declarations said "Variant" and the labels
+    /// said "Style", and whichever ran last decided what an editor saw.
     /// </summary>
-    internal static readonly (string Alias, string Name, string Help)[] AppearanceFields =
-    [
-        ("variant", "Variant", "The block's shape: which arrangement of this component to draw."),
-        ("alignment", "Alignment", "Where the text sits in this block: left, centred or right."),
-        ("typography", "Typography", "Body text style for this block only. Empty follows the theme."),
-        ("gap", "Gap", "Space between the items inside this block. Empty follows the theme's spacing. Grid Layout wins where it sets a gap of its own."),
-    ];
+    internal static readonly string[] AppearanceFields = ["variant", "alignment", "typography", "gap"];
 
     /// <summary>
     /// One settings field, on the tab and at the position the reconciler would give it. Appearance editors use
@@ -1498,7 +1494,7 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
     /// </summary>
     private static SchemaPropertyDefinition Appearance(string alias, IDataType dataType)
     {
-        (string _, string name, string help) = AppearanceFields.First(f => f.Alias == alias);
+        (string name, string help) = SettingsLabels[alias];
         string tab = SettingsTabOf[alias];
         return FullWidthProp(alias, name, dataType, tab, SettingsTabs.First(t => t.Alias == tab).Name, SettingsOrder[alias], help);
     }

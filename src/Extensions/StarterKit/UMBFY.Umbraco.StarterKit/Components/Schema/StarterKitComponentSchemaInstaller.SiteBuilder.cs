@@ -222,7 +222,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop("caption", "Caption", dts.TextBox, "content", "Content", 2, "Optional text shown below the image."),
                     Prop("link", "Link", dts.SingleLink, "content", "Content", 3, "Optional — makes the image clickable."),
                     Prop("aspectRatio", "Shape", aspectRatio, "content", "Content", 4, "Crop the image to a fixed shape, or \"auto\" to keep its original proportions."),
-                    Prop("rounded", "Rounded Corners", dts.TrueFalse, "content", "Content", 5),
+                    Prop("rounded", "Rounded Corners", dts.TrueFalse, "content", "Content", 5,
+                        "Rounds the image to the theme\u2019s corner radius."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
         await EnsureElementAsync(
@@ -240,7 +241,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 SchemaFolderCatalog.DocLayoutBlocksKey,
                 [
                     Prop("size", "Size", spacerSize, "content", "Content", 0, "How much space to add."),
-                    Prop("showDivider", "Show Divider Line", dts.TrueFalse, "content", "Content", 1),
+                    Prop("showDivider", "Show Divider Line", dts.TrueFalse, "content", "Content", 1,
+                        "Draws a thin line across the space, separating what is above from what is below."),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
 
@@ -266,9 +268,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 [
                     Prop("heading", "Heading", dts.Heading, "content", "Content", 0, "Title text and the HTML tag (h1–h6 or paragraph)."),
                     Prop("description", "Intro Text", dts.Description, "content", "Content", 1, "Short text above the form, e.g. how quickly you reply."),
-                    Prop("showPhone", "Ask for Phone Number", dts.TrueFalse, "fields", "Fields", 0),
-                    Prop("showCompany", "Ask for Company", dts.TrueFalse, "fields", "Fields", 1),
-                    Prop("showSubject", "Ask for Subject", dts.TrueFalse, "fields", "Fields", 2),
+                    Prop("showPhone", "Ask for Phone Number", dts.TrueFalse, "fields", "Fields", 0,
+                        "Adds a phone field the visitor may leave empty. \"Phone Number Is Required\" below makes it "
+                        + "compulsory, and turns this on by itself."),
+                    Prop("showCompany", "Ask for Company", dts.TrueFalse, "fields", "Fields", 1, AsksFor("company name")),
+                    Prop("showSubject", "Ask for Subject", dts.TrueFalse, "fields", "Fields", 2, AsksFor("subject line")),
                     Prop("consentText", "Consent Checkbox Text", dts.TextBox, "fields", "Fields", 3, "Optional. When filled in, visitors must tick this box, e.g. \"I agree to the privacy policy\"."),
                     Prop("privacyLink", "Privacy Policy Link", dts.SingleLink, "fields", "Fields", 4, "Optional link shown next to the consent checkbox."),
                     Prop("submitLabel", "Button Text", dts.TextBox, "fields", "Fields", 5, "Defaults to \"Send message\"."),
@@ -304,7 +308,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "Search results appearance.", "icon-settings", SchemaFolderCatalog.DocComponentSettingsKey,
                 [
                     .. layoutAppearance,
-                    Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10),
+                    Prop(SiteBuilderAliases.AnchorId, "Anchor Id", dts.TextBox, "advanced", "Advanced", 10,
+                        "Lets you link straight to these results, e.g. \"results\" \u2192 yoursite.com/search#results."),
                     Prop(SiteBuilderAliases.HideBlock, "Hide This Block", dts.TrueFalse, "responsive", "Responsive", 2,
                         "Temporarily hide the block on every screen, without deleting it."),
                 ],
@@ -445,7 +450,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 "A blog post or news article: date, author, summary, image and text.", "icon-newspaper", SchemaFolderCatalog.DocPagesKey,
                 [
                     Prop(SiteBuilderAliases.ArticleDate, "Publish Date", date, "content", "Content", 0, "Shown on the article and used to sort listings (newest first)."),
-                    Prop(SiteBuilderAliases.ArticleAuthor, "Author", dts.TextBox, "content", "Content", 1),
+                    Prop(SiteBuilderAliases.ArticleAuthor, "Author", dts.TextBox, "content", "Content", 1,
+                        "Shown on the article and on its listing card. Leave empty to show none."),
                     Prop(SiteBuilderAliases.ArticleExcerpt, "Summary", dts.Description, "content", "Content", 2, "One or two sentences shown in listings and under the title."),
                     Prop(SiteBuilderAliases.ArticleImage, "Header Image", dts.SingleImage, "content", "Content", 3, "Shown at the top of the article and on listing cards."),
                     Prop(SiteBuilderAliases.ArticleBody, "Article Text", dts.RichText, "content", "Content", 4, "The main text. Use headings, lists, links and quotes."),
@@ -980,4 +986,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
         await _siteDataTypes.ReplaceConfigurationAsync(blockGrid, configuration, created, cancellationToken).ConfigureAwait(false);
     }
+    /// <summary>Help of a form field toggle: what it asks for, and that it is optional for the visitor.</summary>
+    private static string AsksFor(string field) =>
+        $"Adds an optional {field} to the form. Required fields are the name, the email address and the message.";
+
 }
