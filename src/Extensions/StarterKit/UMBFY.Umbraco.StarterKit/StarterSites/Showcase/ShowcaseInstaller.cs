@@ -466,6 +466,21 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             HashSet<Guid> recorded = [.. nodes.Keys];
             HashSet<Guid> keep = [.. nodes.Where(n => HasUnrecordedDescendant(n.Value, recorded)).Select(n => n.Key)];
 
+            // A page the customer has moved out of the showcase is theirs now: they kept it on purpose, in their
+            // own part of the tree, so removing the showcase must not take it with them. Only the index page and
+            // what still sits under it is removed. With no index page left there is nothing to measure against,
+            // so the recorded pages are treated as they were before.
+            if (nodes.Values.FirstOrDefault(n => RefOf(record, n.Key) == ShowcaseBlueprintBuilder.IndexRef) is { } indexPage)
+            {
+                foreach (IContent node in nodes.Values)
+                {
+                    if (node.Key != indexPage.Key && !AncestorIds(node).Contains(indexPage.Id))
+                    {
+                        keep.Add(node.Key);
+                    }
+                }
+            }
+
             // Umbraco deletes a page's descendants with it, and every delete raises its notifications and its
             // cache work. So the tops of the removable subtrees are deleted, not all forty-odd pages one by
             // one: the same pages go, in seconds rather than minutes. Nothing is assumed from that — every
@@ -497,8 +512,8 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             if (keptPages > 0)
             {
                 warnings.Add(keptPages == 1
-                    ? "One demonstration page was kept because your own pages sit underneath it. Move or delete those first to remove it."
-                    : $"{keptPages} demonstration pages were kept because your own pages sit underneath them. Move or delete those first to remove them.");
+                    ? "One demonstration page was kept because it is now yours: your own pages sit underneath it, or you moved it out of the showcase. Delete it yourself if you do not want it."
+                    : $"{keptPages} demonstration pages were kept because they are now yours: your own pages sit underneath them, or you moved them out of the showcase. Delete them yourself if you do not want them.");
             }
 
             // Images: one an editor reused on a page outside the showcase stays, and so does the folder for as
@@ -618,6 +633,10 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     }
 
     /// <summary>The ids on a node's path, itself excluded: Umbraco stores them on the node.</summary>
+    /// <summary>What the record says this page was created for, or an empty string.</summary>
+    private static string RefOf(ShowcaseRecord record, Guid key) =>
+        record.Pages.FirstOrDefault(p => p.Key == key)?.Ref ?? string.Empty;
+
     private static IEnumerable<int> AncestorIds(IContent node) =>
         node.Path.Split(',').Select(p => int.TryParse(p, out int id) ? id : -1).Where(id => id > 0 && id != node.Id);
 

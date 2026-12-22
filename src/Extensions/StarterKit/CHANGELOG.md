@@ -4,6 +4,18 @@
 
 ### Fixed
 
+- **An upgrade could reset part of a theme's design.** The backfill that fills the native design tabs from the
+  stored design ran once and recorded a fixed stamp, so a later release that added a design property never
+  filled that one in. The theme already held native values, so the projection read the new property's
+  emptiness as a deliberate clear and wrote the package default over what the stored design said — the part of
+  the design that property owns was lost on the theme's next save. The stamp now carries the set of design
+  properties it covered, so adding one makes the backfill run again; filling is additive and only ever writes
+  an empty property, so re-running it changes nothing else.
+- **Removing the Component Showcase took a demonstration page the editor had moved out of it.** Removal works
+  from the pages it recorded, by key, wherever they now sit. A page moved into the customer's own part of the
+  tree is theirs: only the showcase index page and what still sits under it is removed now, and anything moved
+  out is kept and reported, as a page with the customer's own pages underneath it already was.
+
 - **A Site Map with a Start Page showed nothing.** The block listed only the pages *below* the chosen page, so
   an editor who picked a page without sub-pages — most pages — got an empty block with nothing to say why. A
   page chosen as the Start Page is now listed itself, with the pages below it; leaving the picker empty still

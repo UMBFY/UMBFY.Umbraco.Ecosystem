@@ -247,6 +247,38 @@ public sealed class ShowcaseBlueprintTests
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Removal is by recorded key, so a demonstration page the editor had moved out of the showcase — into
+    /// their own part of the tree, because they wanted to keep it — was deleted with the rest. Only the index
+    /// page and what still sits under it is removed now; anything moved out is kept and reported.
+    /// </summary>
+    [Fact]
+    public void ADemonstrationPageMovedOutOfTheShowcase_IsNotRemovedWithIt()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            SourceRoot(),
+            "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/StarterSites/Showcase/ShowcaseInstaller.cs"));
+
+        int removal = source.IndexOf("public async Task<ShowcaseRemovalResult> RemoveAsync", StringComparison.Ordinal);
+        Assert.True(removal > 0, "RemoveAsync was renamed; this guard has to move with it.");
+        string body = source[removal..];
+
+        Assert.Contains("ShowcaseBlueprintBuilder.IndexRef", body, StringComparison.Ordinal);
+        Assert.Contains("!AncestorIds(node).Contains(indexPage.Id)", body, StringComparison.Ordinal);
+        Assert.Contains("you moved it out of the showcase", body, StringComparison.Ordinal);
+    }
+
+    private static string SourceRoot()
+    {
+        string dir = Path.GetDirectoryName(typeof(ShowcaseBlueprintTests).Assembly.Location)!;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "UMBFY.Umbraco.Ecosystem.sln")))
+        {
+            dir = Path.GetDirectoryName(dir)!;
+        }
+
+        return dir!;
+    }
+
     private static string RepositoryRoot()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);

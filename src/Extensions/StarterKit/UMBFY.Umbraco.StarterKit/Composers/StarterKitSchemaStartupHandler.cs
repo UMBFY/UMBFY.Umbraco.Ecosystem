@@ -7,6 +7,7 @@ using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
 using UMBFY.Umbraco.StarterKit.StarterSites;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
 
@@ -39,7 +40,22 @@ public sealed class StarterKitSchemaStartupHandler :
     public const string LegacyEyebrowsStampKey = "UMBFY.StarterKit.LegacyEyebrows";
     public const string LegacyEyebrowsComplete = "v1-complete";
     public const string NativeThemeStampKey = "UMBFY.StarterKit.NativeTheme";
-    public const string NativeThemeComplete = "v1-complete";
+
+    /// <summary>
+    /// The backfill's stamp carries the set of native theme properties it covered, because a later release that
+    /// adds one has to fill that one in too. With a fixed stamp the backfill ran once and never again: the new
+    /// property stayed empty on an upgraded theme, and because the theme already held native values the
+    /// projection read that emptiness as a deliberate clear and wrote the package default into the design
+    /// snapshot on the theme's next save, so the part of the design that property owns was lost. Filling is
+    /// additive and only ever writes an empty property (ADR-0011), so re-running it is safe.
+    /// </summary>
+    public static string NativeThemeComplete { get; } = "v1-complete-" + AliasDigest(NativeThemeProperties.Aliases);
+
+    internal static string AliasDigest(IEnumerable<string> aliases)
+    {
+        string joined = string.Join(",", aliases.OrderBy(a => a, StringComparer.Ordinal));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(joined)))[..8].ToLowerInvariant();
+    }
 
     private readonly IStarterKitSchemaUpgrader _upgrader;
     private readonly IStarterSiteFirstBoot _firstBoot;
