@@ -173,6 +173,12 @@
 
 ### Changed
 
+- **Block settings: overrides moved to Advanced (schema v37).** Section style, Background and Design & Motion
+  are all a block's Design tab shows now. Heading override, Intro text override and Body text override, which
+  the Headings and Sections libraries cover, sit on Advanced after Anchor and CSS class, each saying it is
+  usually left empty. Nothing is removed and set values are kept; Background's help now says its colours come
+  from the Section style.
+
 - Browser evidence for this work, taken on a running Umbraco 18 host and kept in
   `docs/packages/StarterKit/evidence`. Two corrections came out of it: the breadcrumb picker's help line
   still listed only the three original looks, and the page banner help claimed a trail placed in the banner

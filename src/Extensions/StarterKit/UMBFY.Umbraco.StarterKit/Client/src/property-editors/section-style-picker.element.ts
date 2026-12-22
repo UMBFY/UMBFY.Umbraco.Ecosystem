@@ -86,7 +86,7 @@ export class UmbfySkSectionStylePickerElement extends UmbLitElement {
 
         <p class="sk-help">
           Band styles come from this page's theme (Theme, Sections tab). Changing one there changes every block
-          that uses it. A Background on this block still wins over the style's colours.
+          that uses it. An image or video Background on this block sits behind the content, with the style's colours on top.
         </p>
 
         <div class="grid" role="listbox" aria-label="Section styles">

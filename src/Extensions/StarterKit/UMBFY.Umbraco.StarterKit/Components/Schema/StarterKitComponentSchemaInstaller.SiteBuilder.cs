@@ -673,7 +673,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
     /// <summary>Help of Heading Style: what it adds to the Heading editor in Content (which owns tag, size and alignment).</summary>
     internal const string HeadingStyleHelp =
-        "The heading's theme look: text style, colour, font and spacing. Tag, size, weight and alignment are set on the heading itself (Content › Heading).";
+        "Usually left empty: headings follow the theme (Headings tab) and this block's Section style, and tag, size, weight and alignment are set on the heading itself (Content › Heading). Set it only to make this one heading different.";
 
     /// <summary>Friendly labels + help text for the shared settings properties.</summary>
     internal static readonly IReadOnlyDictionary<string, (string Name, string Description)> SettingsLabels =
@@ -681,13 +681,13 @@ public sealed partial class StarterKitComponentSchemaInstaller
         {
             ["variant"] = ("Style", "How this block is laid out. Pick the card that looks closest to what you want."),
             ["sectionStyle"] = ("Section style", "A band style from the theme (Theme, Sections tab): its colours, padding, corners, shadow and border. Empty: the theme's Base Content Section."),
-            ["background"] = ("Background", "Colour or image behind the block. Theme colours keep the site consistent."),
+            ["background"] = ("Background", "An image or a video behind the block. Its colours come from the Section style above."),
             ["spacing"] = ("Spacing", "Space above and below the block."),
             ["alignment"] = ("Width & Alignment", "Content width and text alignment."),
             ["gap"] = ("Gap", "Space between items."),
             ["responsive"] = ("Visibility", "Choose which devices show this block."),
-            [SiteBuilderAliases.HeadingStyle] = ("Heading Style", HeadingStyleHelp),
-            ["typography"] = ("Body Text Style", "Size, weight and colour of the body text. The heading and intro have their own styles."),
+            [SiteBuilderAliases.HeadingStyle] = (HeadingOverrideName, HeadingStyleHelp),
+            ["typography"] = ("Body text override", "Usually left empty: body text follows the theme (Headings tab › Body) and this block's Section style. Set it only to make this one block's text different."),
             [SiteBuilderAliases.CssClass] = ("CSS Class", "Up to three of your own class names, e.g. \"team-intro\". Separate them with spaces. Package classes (umbfy-…) are ignored."),
         };
 

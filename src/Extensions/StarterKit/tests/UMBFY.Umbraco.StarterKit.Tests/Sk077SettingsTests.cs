@@ -120,16 +120,21 @@ public sealed partial class Sk077SettingsTests
         }
 
         Assert.Equal("Visibility", StarterKitComponentSchemaInstaller.SettingsLabels["responsive"].Name);
-        Assert.Equal("Body Text Style", StarterKitComponentSchemaInstaller.SettingsLabels["typography"].Name);
+        Assert.Equal("Body text override", StarterKitComponentSchemaInstaller.SettingsLabels["typography"].Name);
     }
 
     [Fact]
     public void Settings_StyleComesFirst_SharedLayoutLast()
     {
         IReadOnlyDictionary<string, int> order = StarterKitComponentSchemaInstaller.SettingsOrder;
-        string[] design = ["variant", "background", "typography", SiteBuilderAliases.HeadingStyle, SiteBuilderAliases.TextStyle, SiteBuilderAliases.ComponentDesign];
+        // 0.105: Design holds Style, Section style (composition), Background and Design & Motion; the text overrides
+        // moved to Advanced, after the anchor id and CSS class, since the theme's libraries style text.
+        string[] design = ["variant", "background", SiteBuilderAliases.ComponentDesign];
         Assert.Equal(design, design.OrderBy(a => order[a]));
         Assert.All(design, a => Assert.Equal("appearance", StarterKitComponentSchemaInstaller.SettingsTabOf[a]));
+        string[] overrides = [SiteBuilderAliases.HeadingStyle, SiteBuilderAliases.TextStyle, "typography"];
+        Assert.All(overrides, a => Assert.Equal("advanced", StarterKitComponentSchemaInstaller.SettingsTabOf[a]));
+        Assert.Equal(overrides, overrides.OrderBy(a => StarterKitComponentSchemaInstaller.AdvancedOrder[a]));
 
         // A block's own layout choices (sort 0–4) come before Gap, Spacing and Width.
         Assert.True(order["gap"] > 4 && order["gap"] < order["spacing"] && order["spacing"] < order["alignment"]);
@@ -151,12 +156,16 @@ public sealed partial class Sk077SettingsTests
             StarterKitComponentSchemaInstaller.SettingsOrder["responsive"],
             "Visibility comes before Hide This Block");
 
-        // Advanced now holds only what its name promises.
+        // Advanced holds what its name promises: an anchor id, a CSS class and (0.105) the per-block text overrides
+        // that are normally left empty.
         string[] advanced = [.. StarterKitComponentSchemaInstaller.SettingsTabOf
             .Where(p => p.Value == "advanced")
             .Select(p => p.Key)
             .OrderBy(a => a, StringComparer.Ordinal)];
-        Assert.Equal([SiteBuilderAliases.AnchorId, SiteBuilderAliases.CssClass], advanced);
+        Assert.Equal(
+            new[] { SiteBuilderAliases.AnchorId, SiteBuilderAliases.CssClass, SiteBuilderAliases.HeadingStyle, SiteBuilderAliases.TextStyle, "typography" }
+                .OrderBy(a => a, StringComparer.Ordinal),
+            advanced);
 
         // Every place that installs the property agrees with the map, so an upgraded site is reconciled to it.
         string[] sources =

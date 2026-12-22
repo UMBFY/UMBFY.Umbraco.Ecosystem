@@ -330,6 +330,10 @@ Evidence: [library](evidence/2026-12-22-button-library.png), [sidebar](evidence/
 
 ### Heading styles library (0.105)
 
+A block's own **Heading override**, **Intro text override** and **Body text override** are on its Advanced tab
+(schema v37): the theme's heading styles cover them, so the Design tab shows only Style, Section style, Background
+and Design & Motion. A value set before 0.105 is kept and still wins.
+
 The Headings tab (after Fonts) is a library of fixed styles (`StyleLibraries.Headings`, `Roles` in its
 configuration): the **Base heading** and one card per role of `TypographyRoles.All`, grouped Display, Headings,
 Body text, Small text. A role's style is its typography row (`themeTypography`, keyed by role); there is no "New

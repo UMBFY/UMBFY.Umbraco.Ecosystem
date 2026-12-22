@@ -369,7 +369,7 @@ public sealed class ComponentFrameworkTests
         Assert.Equal("umbfyTextSection", ComponentSchemaAliases.TextSectionContent);
         Assert.Equal("umbfyTextSectionSettings", ComponentSchemaAliases.TextSectionSettings);
         Assert.Equal("umbfyButton", ComponentSchemaAliases.Button);
-        Assert.Equal("starter-kit-component-schema-v36", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v37", ComponentSchemaAliases.SchemaInstallerVersion);
         Assert.NotEqual(Guid.Empty, ComponentSchemaAliases.TextSectionContentKey);
         Assert.Equal(
             StarterKitSchemaVersions.ComponentSchemaInstaller,

@@ -425,11 +425,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ];
             if (HeadedSettingsKeys.Contains(key))
             {
-                props.Add(Prop(SiteBuilderAliases.HeadingStyle, "Heading Style", design.HeadingStyle, "appearance", "Design", 4,
-                    HeadingStyleHelp));
+                props.Add(Prop(SiteBuilderAliases.HeadingStyle, HeadingOverrideName, design.HeadingStyle, "advanced", "Advanced",
+                    AdvancedOrder[SiteBuilderAliases.HeadingStyle], HeadingStyleHelp));
                 if (!NoIntroSettingsKeys.Contains(key))
                 {
-                    props.Add(Prop(SiteBuilderAliases.TextStyle, "Intro Text Style", design.TextStyle, "appearance", "Design", 5, "Look of the introduction below the heading."));
+                    props.Add(Prop(SiteBuilderAliases.TextStyle, IntroOverrideName, design.TextStyle, "advanced", "Advanced",
+                        AdvancedOrder[SiteBuilderAliases.TextStyle], IntroOverrideHelp));
                 }
             }
 
@@ -452,6 +453,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
             await EnsureMissingPropertiesAsync(settings, [.. props], cancellationToken).ConfigureAwait(false);
             await ReconcileSettingsTabsAsync(key, created, cancellationToken).ConfigureAwait(false);
+            if (HeadedSettingsKeys.Contains(key) && !NoIntroSettingsKeys.Contains(key))
+            {
+                await EnsurePropertyLabelsAsync(key, IntroOverrideLabel, created, cancellationToken).ConfigureAwait(false);
+            }
             await EnsurePropertyLabelsAsync(key, DesignAndMotionLabel, created, cancellationToken).ConfigureAwait(false);
         }
     }
@@ -459,16 +464,23 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private static readonly IReadOnlyDictionary<string, (string Name, string Description)> DesignAndMotionLabel =
         Labels(
             (SiteBuilderAliases.ComponentDesign, "Design & Motion", DesignAndMotionHelp),
-            (SiteBuilderAliases.HeadingStyle, "Heading Style", HeadingStyleHelp));
+            (SiteBuilderAliases.HeadingStyle, HeadingOverrideName, HeadingStyleHelp));
+
+    /// <summary>0.105: the intro's own override, now in Advanced (the theme and Section style style it).</summary>
+    private static readonly IReadOnlyDictionary<string, (string Name, string Description)> IntroOverrideLabel =
+        Labels((SiteBuilderAliases.TextStyle, IntroOverrideName, IntroOverrideHelp));
 
     /// <summary>Package tab of each settings property (properties in a site's own tab are left where they are).</summary>
     internal static readonly IReadOnlyDictionary<string, string> SettingsTabOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["variant"] = "appearance",
         ["background"] = "appearance",
-        ["typography"] = "appearance",
-        [SiteBuilderAliases.HeadingStyle] = "appearance",
-        [SiteBuilderAliases.TextStyle] = "appearance",
+        // 0.105: the per-block text overrides moved to Advanced. Headings and text take their look from the theme
+        // (Headings tab) and the block's Section style, so Design keeps Style, Section style, Background and
+        // Design & Motion. Nothing is removed: a value already set still renders and can still be edited there.
+        ["typography"] = "advanced",
+        [SiteBuilderAliases.HeadingStyle] = "advanced",
+        [SiteBuilderAliases.TextStyle] = "advanced",
         [SiteBuilderAliases.ComponentDesign] = "appearance",
         ["heroHeight"] = "layout",
         ["spacing"] = "layout",
@@ -522,6 +534,19 @@ public sealed partial class StarterKitComponentSchemaInstaller
         [HeaderBuilderAliases.InPhoneMenu] = 1,
         [SiteBuilderAliases.HideBlock] = 2,
     };
+
+    /// <summary>0.105: the text overrides sit after the anchor id and CSS class in Advanced.</summary>
+    internal static readonly IReadOnlyDictionary<string, int> AdvancedOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    {
+        [SiteBuilderAliases.HeadingStyle] = 20,
+        [SiteBuilderAliases.TextStyle] = 21,
+        ["typography"] = 22,
+    };
+
+    internal const string HeadingOverrideName = "Heading override";
+    internal const string IntroOverrideName = "Intro text override";
+    internal const string IntroOverrideHelp =
+        "Usually left empty: the intro follows the theme (Headings tab › Body large) and this block's Section style. Set it only to make this one intro different.";
 
     /// <summary>Settings outside the block catalogue that take the same tabs (0.77).</summary>
     internal static readonly Guid[] BuilderSettingsKeys =
@@ -597,6 +622,18 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 if (!type.LabelOnTop)
                 {
                     type.LabelOnTop = true;
+                    dirty = true;
+                }
+            }
+        }
+
+        foreach (PropertyGroup group in contentType.PropertyGroups.Where(g => string.Equals(g.Alias, "advanced", StringComparison.OrdinalIgnoreCase)))
+        {
+            foreach (IPropertyType type in group.PropertyTypes ?? Enumerable.Empty<IPropertyType>())
+            {
+                if (AdvancedOrder.TryGetValue(type.Alias, out int order) && type.SortOrder != order)
+                {
+                    type.SortOrder = order;
                     dirty = true;
                 }
             }
