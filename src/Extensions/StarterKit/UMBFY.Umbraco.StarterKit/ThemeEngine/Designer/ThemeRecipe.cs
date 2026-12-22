@@ -237,18 +237,37 @@ public sealed class RecipeFonts
     /// </summary>
     public List<RecipeLibraryFont>? Library { get; init; }
 
-    public RecipeFonts Normalize() => new()
+    public RecipeFonts Normalize()
     {
-        Heading = (Heading ?? new RecipeFont()).Normalize(),
-        Body = (Body ?? new RecipeFont()).Normalize(),
-        Hosting = ThemeRecipe.OneOf(Hosting, "google", "google", "self"),
-        // An empty library and no library mean the same thing, so "has a library" stays one check.
-        Library = Library?.Select(f => f.Normalize()).OfType<RecipeLibraryFont>()
+        List<RecipeLibraryFont>? library = Library?.Select(f => f.Normalize()).OfType<RecipeLibraryFont>()
             .GroupBy(f => f.Id, StringComparer.Ordinal).Select(g => g.First())
             .Take(StyleRegistry.SoftMaxStyles).ToList() is { Count: > 0 } kept
             ? kept
-            : null,
-    };
+            : null;
+
+        return new RecipeFonts
+        {
+            Heading = Role(Heading, library),
+            Body = Role(Body, library),
+            Hosting = ThemeRecipe.OneOf(Hosting, "google", "google", "self"),
+            Library = library,
+        };
+    }
+
+    /// <summary>
+    /// A role's font: a Font Library entry when the role names one that the library actually holds, otherwise
+    /// whatever the catalogue makes of it. Keeping the id here is what lets a person add a face to the library
+    /// once — Google, system or their own files — and then pick it for headings and body text instead of
+    /// typing its name, its fallback category and its files again (V1 issue #434).
+    /// </summary>
+    internal static RecipeFont Role(RecipeFont? role, IReadOnlyList<RecipeLibraryFont>? library)
+    {
+        RecipeFont font = role ?? new RecipeFont();
+        return library is { Count: > 0 } && library.Any(f => string.Equals(f.Id, font.Id, StringComparison.Ordinal))
+            ? new RecipeFont { Id = font.Id }
+            : font.Normalize();
+    }
+
 }
 
 public sealed class RecipeFont

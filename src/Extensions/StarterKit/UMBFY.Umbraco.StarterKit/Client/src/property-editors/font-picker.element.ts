@@ -6,9 +6,14 @@ import type { StarterKitAuthConfigProvider } from "../api/starter-kit.api.js";
 import { serverErrorMessage } from "../api/starter-kit.api.js";
 import { fetchThemeFonts, type ThemeDesignerFont } from "../api/theme-designer.api.js";
 import { controlStyles, loadFontSpecimens, specimenPicker } from "../shared/visual-controls.js";
+import { consumeDesignPalette } from "../shared/design-palette.js";
+import type { DesignLibraryFont } from "../api/design.api.js";
 
 /** The value an editor stores for a font of the site's own; the name, category and files are their own fields. */
 const CUSTOM = "custom";
+
+/** The group a face from this theme's own Font Library sits in. */
+const LIBRARY = "library";
 
 const SAMPLE = "Heading looks like this";
 
@@ -19,6 +24,7 @@ const FILTERS = [
   { value: "serif", label: "Serif" },
   { value: "display", label: "Display" },
   { value: "mono", label: "Mono" },
+  { value: LIBRARY, label: "This theme" },
   { value: CUSTOM, label: "Your own" },
 ];
 
@@ -52,6 +58,7 @@ export class UmbfySkFontPickerElement extends UmbLitElement {
 
   @state() private _selected = "";
   @state() private _fonts: ThemeDesignerFont[] = [];
+  @state() private _library: DesignLibraryFont[] = [];
   @state() private _loaded = false;
   @state() private _error?: string;
   @state() private _search = "";
@@ -65,6 +72,11 @@ export class UmbfySkFontPickerElement extends UmbLitElement {
       if (!auth) return;
       this.#getConfig = async () => auth.getOpenApiConfiguration();
       void this.#load();
+    });
+    // The theme being edited resolves to itself in the scoped design API, so the Font Library listed here is
+    // the one on this theme's Fonts tab, not another site's.
+    consumeDesignPalette(this, (palette) => {
+      this._library = palette?.fonts ?? [];
     });
   }
 
@@ -90,13 +102,23 @@ export class UmbfySkFontPickerElement extends UmbLitElement {
     return this._loaded
       && this._selected.length > 0
       && this._selected !== CUSTOM
-      && !this._fonts.some((f) => f.id === this._selected);
+      && !this._fonts.some((f) => f.id === this._selected)
+      && !this._library.some((f) => f.id === this._selected);
   }
 
   override render() {
     const google = this._fonts.filter((f) => f.source === "google");
     loadFontSpecimens(google.map((f) => f.name), SAMPLE + google.map((f) => f.name).join(""));
     const items = [
+      // The theme's own Font Library first: a face added there once is picked here by name, instead of its
+      // name, fallback category and files being typed again beside every role (V1 issue #434).
+      ...this._library.map((f) => ({
+        value: f.id,
+        label: f.name,
+        family: f.stack,
+        group: LIBRARY,
+        badge: "Font Library",
+      })),
       { value: CUSTOM, label: "Your own font", family: FALLBACK, group: CUSTOM, badge: "From Media" },
       ...this._fonts.map((f) => ({
         value: f.id,
@@ -123,6 +145,12 @@ export class UmbfySkFontPickerElement extends UmbLitElement {
         onFilter: (value) => (this._filter = value),
         onChange: (id) => this.#choose(id),
       })}
+      ${this._library.length === 0 && this._selected !== CUSTOM
+        ? html`<p class="sk-font-note" role="status">
+            Adding a face to this theme's <strong>Font Library</strong> makes it pickable here by name, for
+            headings, body text and any typography role, with its weights and files described once.
+          </p>`
+        : nothing}
       ${this._selected === CUSTOM
         ? html`<p class="sk-font-note" role="status">
             Fill in the font name, the category it falls back to and the .woff2 files below. Until a file is

@@ -54,6 +54,20 @@ export interface RecipeButtonStyle {
   hoverEffect?: "none" | "lift" | "grow" | "sheen" | "press" | null;
 }
 
+/** One face in the theme's Font Library; edited on the theme's Fonts tab, picked by id everywhere else. */
+export interface RecipeLibraryFont {
+  id: string;
+  name?: string | null;
+  /** "system", "google" or "custom". */
+  source?: string | null;
+  /** Catalogue id of the family; ignored for a custom face. */
+  family?: string | null;
+  style?: string | null;
+  weight?: number | null;
+  /** Custom faces: the family name as it is written in @font-face. */
+  customName?: string | null;
+}
+
 /** SK-08.14: a heading or paragraph style defined by the theme. */
 export interface RecipeTextStyle {
   id: string;
@@ -187,7 +201,16 @@ export interface ThemeRecipe {
   header?: RecipeHeaderAppearance | null;
   /** THEME-R06: Footer appearance palette. */
   footer?: RecipeFooterAppearance | null;
-  fonts: { heading: RecipeFont; body: RecipeFont; hosting: "google" | "self" };
+  fonts: {
+    heading: RecipeFont;
+    body: RecipeFont;
+    hosting: "google" | "self";
+    /**
+     * The theme's Font Library (V1 issue #434): each face described once — Google, system or the site's own
+     * files — and then picked by id for headings, body text and typography roles.
+     */
+    library?: RecipeLibraryFont[] | null;
+  };
   type: {
     baseSize: number;
     scale: "compact" | "balanced" | "dramatic";

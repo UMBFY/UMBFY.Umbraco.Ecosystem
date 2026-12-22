@@ -4,6 +4,10 @@
 
 ### Added
 
+- Fonts: a face in the theme's Font Library is now pickable by name for the heading and body fonts, in both
+  the Theme Designer and the native Fonts tab, instead of its name, fallback category and files being typed
+  again beside every role. The Theme Designer's Fonts panel now lists the library itself and says where it is
+  edited. A role naming an entry that no longer exists still falls back to the catalogue.
 - Theme Designer: a button style now carries its own hover, focus and pressed colours and a movement
   (lift, grow, sheen or press) in the style card itself, with a live normal/hover preview. One set of colours
   serves all three states, so a button cannot answer the mouse and ignore the keyboard, and the movement sits
