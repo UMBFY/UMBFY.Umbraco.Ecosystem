@@ -115,6 +115,8 @@ public static class SiteBuilderAliases
     public const string BreadcrumbPlacement = "breadcrumbPlacement";
     /// <summary>SK-08.14: <c>simple</c>, <c>pills</c> or <c>underline</c>.</summary>
     public const string BreadcrumbStyle = "breadcrumbStyle";
+    /// <summary>0.105: look of the page title band — <c>plain</c>, <c>muted</c>, <c>brand</c>, <c>dark</c> or <c>centred</c>.</summary>
+    public const string PageBannerStyle = "pageBannerStyle";
     /// <summary>SK-08.14: short notice shown on every page (common page chrome).</summary>
     public const string CommonNotice = "commonNotice";
     public const string NotFoundPage = "notFoundPage";
@@ -759,6 +761,7 @@ public static class SiteBuilderAliases
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid BreadcrumbPlacementDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000030");
     public static readonly Guid BreadcrumbStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000031");
+    public static readonly Guid PageBannerStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000053");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
     public static readonly Guid NewsletterNameFieldsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000017");
 
@@ -781,13 +784,23 @@ public static class SiteBuilderAliases
         "Floating card",
     ];
 
+    /// <summary>Dropdown labels for <see cref="Site.PageBannerStyle"/>.</summary>
+    public static IReadOnlyList<string> PageBannerStyleLabels { get; } =
+    [
+        "Plain",
+        "Muted band",
+        "Brand band",
+        "Dark band",
+        "Centred with a rule",
+    ];
+
     /// <summary>
     /// Properties that belong to a site's configuration. They live on Site Settings / Global Defaults
     /// (through <see cref="SiteConfigurationComposition"/>) and were on Home before 0.13.
     /// </summary>
     public static IReadOnlyList<string> SiteConfigurationProperties { get; } =
     [
-        SiteName, Logo, LogoAlt, LogoInverse, Favicon, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, CommonNotice, NotFoundPage, ContactEmail,
+        SiteName, Logo, LogoAlt, LogoInverse, Favicon, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, PageBannerStyle, CommonNotice, NotFoundPage, ContactEmail,
         SearchResultsPage, StructuredDataEnabled,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,

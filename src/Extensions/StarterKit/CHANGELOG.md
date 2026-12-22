@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Page title banner look** (Site Settings › Website): Plain, Muted band, Brand band, Dark band or Centred with
+  a rule, chosen from a picker that draws each one. The band a page gets when it does not open with a Hero was a
+  bare line of text, so an otherwise themed site met an unstyled title on every ordinary page. Breadcrumbs placed
+  in the banner sit on the band and take its text colour. Plain is the default, so an upgraded site looks as it
+  did, and each page can still hide the band on its Layout tab.
+
 - Breadcrumbs: two more looks beside Simple, Pills and Underline — **Buttons**, each step in the theme's own
   button shape with the current page filled, and **Floating card**, the trail on a raised panel. Over a banner
   the card keeps its own surface and a blur behind it, which is what makes a trail readable on a photograph;
@@ -18,15 +24,14 @@
   inside `prefers-reduced-motion: no-preference`, so a person whose system asks for less motion keeps the
   colour change alone.
 
-### Fixed
-
-- Block settings: a fresh install put **Alignment** and **Gap** on the Design tab while every upgraded site had
-  them on Layout, because the declarations and the upgrade reconciler each carried their own copy of the tab
-  map. Both now read one map, so the same package shows the same backoffice either way, and Layout no longer
-  holds Spacing alone while the two fields that arrange a block sit elsewhere.
-
 ### Changed
 
+- Block settings: the tab and position of each settings field are now declared in one place — the same maps
+  the installer's reconciler applies — instead of being written out a second time on each element, where the
+  two had drifted (Alignment and Gap were declared on Design, the reconciler moved them to Layout). The
+  backoffice is unchanged, because the reconciler runs on every install; what changes is that the two can no
+  longer disagree, and a test holds them together. The Hero, which declared its own tabs by hand, now does the
+  same.
 - Grid blocks: Columns, Gap, Alignment and Grid Layout now say how they relate — Grid Layout sets each device
   and wins over the other three, which was true at render but written down nowhere. Variant, Alignment,
   Typography and Gap carry help text for the first time.

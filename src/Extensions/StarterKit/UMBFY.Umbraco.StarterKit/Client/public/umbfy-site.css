@@ -1040,6 +1040,26 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-page-header { padding-block: var(--umbfy-space-12, 3rem) var(--umbfy-space-6, 1.5rem); }
 .umbfy-page-header__title { margin: 0 !important; }
 
+/* 0.105: looks of the page title band (Site Settings > Website > Page Title Banner Look). Plain keeps the
+   band above; the others paint a full-width band so an ordinary page reads as designed as a Hero page. */
+.umbfy-page-header--muted,
+.umbfy-page-header--brand,
+.umbfy-page-header--dark { padding-block: var(--umbfy-space-10, 2.5rem); margin-bottom: var(--umbfy-space-8, 2rem); }
+.umbfy-page-header--muted {
+  background: var(--umbfy-color-surface-muted, #f1f5f9);
+  border-block-end: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
+}
+.umbfy-page-header--brand { background: var(--umbfy-color-brand, #2563eb); color: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-page-header--dark { background: var(--umbfy-color-surface-inverse, #0f172a); color: var(--umbfy-color-text-inverse, #f8fafc); }
+.umbfy-page-header--centred { text-align: center; }
+.umbfy-page-header--centred .umbfy-page-header__title {
+  padding-block-end: var(--umbfy-space-4, 1rem);
+  border-block-end: 1px solid var(--umbfy-color-border-subtle, #e2e8f0);
+}
+/* A trail placed in the banner sits on the band, so it follows the band's text colour. */
+.umbfy-page-header--brand + .umbfy-breadcrumbs-bar,
+.umbfy-page-header--dark + .umbfy-breadcrumbs-bar { background: transparent; border: 0; }
+
 /* ---------------------------------------------------------------- footer */
 .umbfy-component--footer {
   margin-top: auto; padding-block: var(--umbfy-footer-py, var(--umbfy-space-12, 3rem));

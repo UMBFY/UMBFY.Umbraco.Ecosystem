@@ -782,11 +782,13 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
                     // background / spacing / responsive: umbfyBlockChrome composition (v13).
                     // Overlay strength: Style → Background. Text Colour / Heading Style / Intro Text Style
                     // are retired on Hero (Heading Editor + Background cover look and contrast).
-                    FullWidthProp("variant", "Variant", dts.Variant(ComponentSchemaAliases.HeroSettingsKey), "appearance", "Appearance", 0),
-                    Prop("heroHeight", "Height", dts.HeroHeight, "layout", "Layout", 1,
+                    // 0.105: the Hero wrote its own tabs out by hand, so a fresh install put Alignment on Design
+                    // while every upgraded site had it on Layout. Both now come from the shared maps.
+                    Appearance("variant", dts.Variant(ComponentSchemaAliases.HeroSettingsKey)),
+                    Prop("heroHeight", "Height", dts.HeroHeight, "layout", "Layout", SettingsOrder["heroHeight"],
                         "Small, Medium, Large, or Fit to viewport. With Card / Elevated / Inverted this sizes the floating panel; otherwise the full section band."),
                     Prop("backgroundToken", "Background Token (legacy)", dts.TextBox, "advanced", "Advanced", 90, isLegacy: true),
-                    FullWidthProp("alignment", "Layout / Alignment", dts.Layout, "appearance", "Appearance", 2),
+                    Appearance("alignment", dts.Layout),
                 ],
                 created, skipped, cancellationToken).ConfigureAwait(false);
     }

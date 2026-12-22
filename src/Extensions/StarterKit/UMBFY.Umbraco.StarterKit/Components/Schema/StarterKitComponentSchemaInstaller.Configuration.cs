@@ -78,6 +78,11 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "Shows the trail back to the home page above the content. Off hides it on this page only. " +
         "Breadcrumbs turned off for the whole website, under Site Settings \u203a Website, stay off either way.";
 
+    internal const string PageBannerStyleHelp =
+        "How the band carrying a page's title looks on pages that do not open with a Hero: plain text, a muted, " +
+        "brand-coloured or dark band, or centred with a rule. Breadcrumbs placed in the banner sit on the band " +
+        "and switch to a readable colour. Each page can still hide the band on its Layout tab.";
+
     private const string PageCommonElementsDescription =
         "Common chrome for this page and pages below it: which header and footer to use, and which theme. " +
         "Leave empty to inherit the website defaults. Site-wide breadcrumb placement and the common page notice are set under Site Settings › Website.";
@@ -103,7 +108,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             SiteBuilderAliases.SiteName, SiteBuilderAliases.Logo, SiteBuilderAliases.LogoAlt, SiteBuilderAliases.LogoInverse, SiteBuilderAliases.Favicon, SiteBuilderAliases.PublicEmail,
             SiteBuilderAliases.Phone, SiteBuilderAliases.Address, SiteBuilderAliases.OpeningHours, SiteBuilderAliases.SocialLinks,
         ]),
-        ("site", "Website", [SiteBuilderAliases.ShowBreadcrumbs, SiteBuilderAliases.BreadcrumbPlacement, SiteBuilderAliases.BreadcrumbStyle, SiteBuilderAliases.CommonNotice, SiteBuilderAliases.NotFoundPage, SiteBuilderAliases.ContactEmail, SiteBuilderAliases.SearchResultsPage, SiteBuilderAliases.StructuredDataEnabled]),
+        ("site", "Website", [SiteBuilderAliases.ShowBreadcrumbs, SiteBuilderAliases.BreadcrumbPlacement, SiteBuilderAliases.BreadcrumbStyle, SiteBuilderAliases.PageBannerStyle, SiteBuilderAliases.CommonNotice, SiteBuilderAliases.NotFoundPage, SiteBuilderAliases.ContactEmail, SiteBuilderAliases.SearchResultsPage, SiteBuilderAliases.StructuredDataEnabled]),
         ("design", "Design", [SiteBuilderAliases.SiteTheme, SiteBuilderAliases.Theme]),
         ("header", "Header & Menu", []),
         ("footer", "Footer", []),

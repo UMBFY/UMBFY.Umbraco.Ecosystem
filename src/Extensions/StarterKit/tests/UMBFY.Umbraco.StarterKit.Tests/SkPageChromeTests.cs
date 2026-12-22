@@ -74,4 +74,33 @@ public sealed class SkPageChromeTests
 
         Assert.Equal(classes.Length, classes.Distinct(StringComparer.Ordinal).Count());
     }
+    [Theory]
+    [InlineData("Plain", PageBannerStyle.Plain)]
+    [InlineData("Muted band", PageBannerStyle.Muted)]
+    [InlineData("Brand band", PageBannerStyle.Brand)]
+    [InlineData("Dark band", PageBannerStyle.Dark)]
+    [InlineData("Centred with a rule", PageBannerStyle.Centred)]
+    [InlineData("", PageBannerStyle.Plain)]
+    [InlineData("something else", PageBannerStyle.Plain)]
+    public void ThePageBannerLooks_ParseFromWhatIsStored(string stored, PageBannerStyle expected)
+        => Assert.Equal(expected, PageBannerChrome.Parse(stored));
+
+    [Fact]
+    public void EveryPageBannerLookOffered_HasAClassOfItsOwn_AndOnlyTheBandsAreDark()
+    {
+        // The labels are what the site stores, so each has to parse to a style of its own, and each style
+        // but Plain has to carry a class the stylesheet knows.
+        PageBannerStyle[] styles = [.. SiteBuilderAliases.PageBannerStyleLabels.Select(PageBannerChrome.Parse)];
+        Assert.Equal(styles.Length, styles.Distinct().Count());
+        Assert.Equal(Enum.GetValues<PageBannerStyle>().Length, styles.Length);
+
+        foreach (PageBannerStyle style in styles)
+        {
+            string css = new PageBannerChrome(style).StyleClass;
+            Assert.Equal(style == PageBannerStyle.Plain, css.Length == 0);
+            Assert.Equal(style is PageBannerStyle.Brand or PageBannerStyle.Dark, new PageBannerChrome(style).IsDark);
+        }
+
+        Assert.Equal(styles.Length, styles.Select(s => new PageBannerChrome(s).StyleClass).Distinct().Count());
+    }
 }

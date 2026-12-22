@@ -26,6 +26,7 @@ public static class PropertyEditorCatalog
     public const string PageLayoutPicker = "Umbfy.StarterKit.PropertyEditorUi.PageLayoutPicker";
     public const string AnalyticsProviderPicker = "Umbfy.StarterKit.PropertyEditorUi.AnalyticsProviderPicker";
     public const string BreadcrumbStylePicker = "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbStylePicker";
+    public const string PageBannerStylePicker = "Umbfy.StarterKit.PropertyEditorUi.PageBannerStylePicker";
     public const string BreadcrumbPlacementPicker = "Umbfy.StarterKit.PropertyEditorUi.BreadcrumbPlacementPicker";
     /// <summary>Visual checkbox/chip UI for DropDown.Flexible (Button Size / Shape / Icon Position, etc.).</summary>
     public const string DropdownChipPicker = "Umbfy.StarterKit.PropertyEditorUi.DropdownChipPicker";
@@ -122,6 +123,7 @@ public static class PropertyEditorCatalog
         new(PageLayoutPicker, "Page Layout Picker", GroupLayout, "icon-layout", "pageLayout", "Page width preset (default, narrow, wide, full, landing)."),
         new(AnalyticsProviderPicker, "Analytics Provider Picker", GroupTracking, "icon-chart", "analyticsProvider", "Choose the website's analytics provider."),
         new(BreadcrumbStylePicker, "Breadcrumb Style Picker", GroupLayout, "icon-navigation-horizontal", "breadcrumbStyle", "Choose how breadcrumbs look."),
+        new(PageBannerStylePicker, "Page Banner Style Picker", GroupLayout, "icon-application-window-alt", "pageBannerStyle", "Choose how the page title band looks."),
         new(BreadcrumbPlacementPicker, "Breadcrumb Placement Picker", GroupLayout, "icon-navigation-horizontal", "breadcrumbPlacement", "Choose where breadcrumbs appear."),
         new(DropdownChipPicker, "Dropdown Chip Picker", GroupAdvanced, "icon-bulleted-list", "dropdown", "Chip buttons for a short list of choices."),
         new(Choice, "Choice Cards", GroupAdvanced, "icon-thumbnails-small", "dropdown", "Visual cards for a list of choices."),

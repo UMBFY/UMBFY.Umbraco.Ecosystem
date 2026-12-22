@@ -12,7 +12,7 @@
 {
     @* Pages that do not open with a Hero get a simple, visible page title (and the page's h1), unless the
        page's Layout tab turns the banner off. *@
-    <header class="umbfy-page-header">
+    <header class="umbfy-page-header @site.PageBannerChrome.StyleClass@(site.PageBannerChrome.IsDark ? " umbfy-on-dark" : string.Empty)">
         <div class="umbfy-container">
             <h1 class="umbfy-page-header__title">@PublishedContentCompat.DisplayName(Model)</h1>
         </div>
