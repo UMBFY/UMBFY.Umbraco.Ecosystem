@@ -24,6 +24,79 @@ public sealed class ShowcaseBlueprintTests
         return new ShowcaseBlueprintBuilder(registry, new EmbeddedStarterSiteCatalog()).Build();
     }
 
+    /// <summary>Every <c>$media:</c> token anywhere in the plan, with the page it was found on.</summary>
+    private static List<(string Page, string Ref)> MediaTokens(ShowcasePlan plan)
+    {
+        List<(string, string)> found = [];
+        void Walk(string page, JsonNode? node)
+        {
+            switch (node)
+            {
+                case JsonArray array:
+                    foreach (JsonNode? item in array)
+                    {
+                        Walk(page, item);
+                    }
+
+                    break;
+                case JsonObject obj:
+                    foreach (KeyValuePair<string, JsonNode?> pair in obj)
+                    {
+                        Walk(page, pair.Value);
+                    }
+
+                    break;
+                case JsonValue value when value.TryGetValue(out string? text) && text is not null &&
+                                          text.StartsWith(BlueprintTokens.Media, StringComparison.Ordinal):
+                    found.Add((page, text[BlueprintTokens.Media.Length..]));
+                    break;
+            }
+        }
+
+        foreach (BlueprintPage page in plan.Pages.SelectMany(p => p.SelfAndDescendants()))
+        {
+            Walk(page.Name, page.Values);
+            Walk(page.Name, page.Blocks);
+        }
+
+        return found;
+    }
+
+    [Fact]
+    public void EveryDemonstrationImageThePagesAskFor_IsOneThePlanCreates()
+    {
+        // A reference the plan never creates is dropped on install (MediaItems skips it) or renders as a broken
+        // image, and neither is caught by a page count: the install reports success either way.
+        ShowcasePlan plan = Plan();
+        HashSet<string> created = new(plan.Media.Select(m => m.Ref), StringComparer.Ordinal);
+        List<(string Page, string Ref)> asked = MediaTokens(plan);
+
+        Assert.NotEmpty(asked);
+        string[] dangling = [.. asked.Where(a => !created.Contains(a.Ref)).Select(a => $"{a.Page} → {a.Ref}").Distinct()];
+        Assert.Equal([], dangling);
+    }
+
+    [Fact]
+    public void TheCardAndMediaPages_ActuallyShowAPicture()
+    {
+        // The pages whose whole point is a picture must carry one, or the showcase demonstrates an empty shell.
+        ShowcasePlan plan = Plan();
+        ILookup<string, string> byPage = MediaTokens(plan).ToLookup(t => t.Page, t => t.Ref, StringComparer.OrdinalIgnoreCase);
+
+        foreach (string page in new[] { "Card Grid", "Image Gallery", "Logo Wall" })
+        {
+            BlueprintPage? found = plan.Pages
+                .SelectMany(p => p.SelfAndDescendants())
+                .FirstOrDefault(p => string.Equals(p.Name, page, StringComparison.OrdinalIgnoreCase));
+            if (found is null)
+            {
+                continue;
+            }
+
+            Assert.True(byPage[page].Any(), $"the {page} page demonstrates no image");
+        }
+    }
+
     [Fact]
     public void EveryRegisteredComponent_HasAnExplicitResult()
     {

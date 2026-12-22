@@ -265,6 +265,19 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
             ["settings"] = new JsonObject { ["variant"] = "tree" },
         };
 
+    /// <summary>
+    /// Pictures the showcase puts on a component's list items when the harvested fixture has none. The Card Grid
+    /// is why this exists: four of its six styles (Image Top, Image Side, Horizontal, Featured) are about the
+    /// picture, and the only shipped cards fixture carries text alone, so those styles demonstrated an empty
+    /// frame. The refs are the packaged, theme-coloured covers the galleries already use — nothing downloaded,
+    /// nothing hand-kept. A card that already has an image keeps it.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, (string Property, IReadOnlyList<string> Refs)> ItemImages =
+        new Dictionary<string, (string, IReadOnlyList<string>)>(StringComparer.OrdinalIgnoreCase)
+        {
+            [StarterKitConstants.CardGridComponentId] = ("image", ["$media:cover-1", "$media:cover-2", "$media:cover-3"]),
+        };
+
     /// <summary>The harvested block, re-pointed at this variant, with links that would dangle sent to the index.</summary>
     private JsonObject VariantBlock(
         JsonObject fixture,
@@ -300,6 +313,22 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
         if (settingOverride is { } so)
         {
             settings[so.Property] = so.Value;
+        }
+
+        if (componentId is not null && ItemImages.TryGetValue(componentId, out (string Property, IReadOnlyList<string> Refs) pictures) &&
+            block["items"] is JsonArray items)
+        {
+            int next = 0;
+            foreach (JsonNode? item in items)
+            {
+                if (item is not JsonObject entry || entry[pictures.Property] is not null)
+                {
+                    continue;
+                }
+
+                entry[pictures.Property] = pictures.Refs[next % pictures.Refs.Count];
+                next++;
+            }
         }
 
         Rewrite(block, mediaRefs);

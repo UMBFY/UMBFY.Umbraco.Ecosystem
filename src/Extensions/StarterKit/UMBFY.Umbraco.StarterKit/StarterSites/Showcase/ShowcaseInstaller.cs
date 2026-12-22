@@ -82,7 +82,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     private const string VectorMediaType = "umbracoMediaVectorGraphics";
 
     /// <summary>Bumped when the generator's output changes shape; recorded so a site can say it is behind.</summary>
-    internal const string GeneratorVersion = "showcase-v1";
+    internal const string GeneratorVersion = "showcase-v2";
 
     private readonly IShowcaseBlueprintBuilder _builder;
     private readonly IStarterSiteCatalog _catalog;

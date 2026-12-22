@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fixed
+
+- **The Component Showcase's Card Grid demonstrated its image styles with cards that had no image.** Four of the
+  six card styles — Image Top, Image Side, Horizontal and Featured — are about the picture, but the only cards
+  fixture the starter sites ship carries text alone, so those styles showed an empty frame. The showcase now
+  puts the packaged, theme-coloured cover SVGs on card items that have none (a card that already has an image
+  keeps it), so the page demonstrates what the styles do. Generator version `showcase-v2`: an existing showcase
+  page is never overwritten, so a site that installed the old one is reported as outdated — delete its **Card
+  Grid** page and install again to pick the new one up.
+
 ### Changed
 
 - **Hiding a block moved out of Advanced, next to Visibility.** *Hide This Block* (and *Hide This Row* /
