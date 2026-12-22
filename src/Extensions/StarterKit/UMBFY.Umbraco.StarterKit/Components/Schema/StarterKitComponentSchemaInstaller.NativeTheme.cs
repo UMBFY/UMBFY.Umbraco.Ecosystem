@@ -77,6 +77,25 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // 0.105: the style libraries (cards and a sidebar over the fields they edit). They store nothing of their
+        // own; the configuration tells the client which fields are the base style and which the named ones.
+        Dictionary<string, IDataType> libraries = new(StringComparer.Ordinal);
+        foreach (StyleLibrary library in StyleLibraries.All)
+        {
+            libraries[library.Alias] = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                    library.DataTypeKey,
+                    library.DataTypeName,
+                    Constants.PropertyEditors.Aliases.PlainString,
+                    PropertyEditorCatalog.StyleLibrary,
+                    SchemaFolderCatalog.DtThemeAppearanceKey,
+                    ValueStorageType.Nvarchar,
+                    new Dictionary<string, object>(StringComparer.Ordinal) { ["library"] = library.ToConfigJson() },
+                    created,
+                    skipped,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         // The page background is the one colour that also takes a word (white, warm, cool, tinted), so it has
         // a data type of its own: the words are offered there and nowhere else.
         IDataType pageBackground = await _siteDataTypes.EnsureConfiguredEditorAsync(
@@ -243,7 +262,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 p.Label,
                 DataTypeFor(
                     p, dts, color, pageBackground, choices, preset, sectionStyles, buttonStyles,
-                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography, angle, palette),
+                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography, angle, palette, libraries),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -863,7 +882,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType fontLibrary,
         IDataType typography,
         IDataType angle,
-        IDataType palette) =>
+        IDataType palette,
+        IReadOnlyDictionary<string, IDataType> libraries) =>
         property.Kind switch
         {
             NativeThemeValueKind.StyleId => buttonStylePicker,
@@ -884,6 +904,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             NativeThemeValueKind.Integer => dts.Integer,
             NativeThemeValueKind.Angle => angle,
             NativeThemeValueKind.Palette => palette,
+            NativeThemeValueKind.Library => libraries[property.Alias],
             NativeThemeValueKind.Boolean => dts.TrueFalse,
             NativeThemeValueKind.Choice => choices[
                 property.ChoiceSetId

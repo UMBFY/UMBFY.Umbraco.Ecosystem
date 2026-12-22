@@ -189,14 +189,17 @@ public sealed class SectionStyleCollectionTests
     // ------------------------------------------------------------------ schema
 
     [Fact]
-    public void The_collection_is_a_native_property_on_its_own_tab()
+    public void The_collection_is_a_native_property_in_Advanced_edited_through_the_Sections_library()
     {
+        // 0.105: the Sections tab shows the style library; the collection it edits sits in Advanced.
         NativeThemeProperty property = Assert.Single(
             NativeThemeProperties.All,
             p => p.Alias == SiteBuilderAliases.ThemeSectionStyles);
 
         Assert.Equal(NativeThemeValueKind.Collection, property.Kind);
-        Assert.Equal(NativeThemeProperties.SectionsTab, property.Tab);
+        Assert.Equal(NativeThemeProperties.AdvancedTab, property.Tab);
+        Assert.Equal("sectionValues", property.Group);
+        Assert.Equal(StyleLibraries.Sections.CollectionAlias, property.Alias);
         Assert.Equal("Sections", property.RecipePath);
         Assert.Null(property.ChoiceSetId);
     }

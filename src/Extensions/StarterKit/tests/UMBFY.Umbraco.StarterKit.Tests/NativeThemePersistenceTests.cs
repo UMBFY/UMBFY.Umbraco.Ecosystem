@@ -109,7 +109,7 @@ public sealed class NativeThemePersistenceTests
         // property must be inside.
         Assert.Equal(
             NativeThemeProperties.All
-                .Where(p => p.Kind is not (NativeThemeValueKind.Collection or NativeThemeValueKind.MediaFiles or NativeThemeValueKind.Palette))
+                .Where(p => p.Kind is not (NativeThemeValueKind.Collection or NativeThemeValueKind.MediaFiles or NativeThemeValueKind.Palette or NativeThemeValueKind.Library))
                 .Select(p => p.Alias)
                 .OrderBy(a => a, StringComparer.Ordinal),
             flattened.Keys.OrderBy(a => a, StringComparer.Ordinal));

@@ -730,6 +730,9 @@ public static class SiteBuilderAliases
     /// own palettes. The 0.105 field was Plain.String over Nvarchar, which holds 512 characters.
     /// </summary>
     public static readonly Guid ColourPaletteLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009a");
+
+    /// <summary>0.105: the Sections tab's style library (cards and a sidebar over the section fields).</summary>
+    public static readonly Guid SectionStyleLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009b");
     public static readonly Guid RatingDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002c");
     public static readonly Guid ItemCountDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002d");
     public static readonly Guid PageSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002e");

@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Section styles library.** The Sections tab shows the Base section and every named section style as cards
+  drawn in their own colours, plus **New section style**. Opening one edits it in a sidebar: a live preview
+  (eyebrow, heading, description, body text, link with hover, highlight, list markers, muted text, button) on
+  top, and its settings below in groups (Background; Text; Links and highlights; Buttons; Border, corners and
+  shadow; Spacing and alignment; On mobile), each on the editor it already had. Save, Duplicate and Delete
+  style. The 24 base fields and the Section styles collection moved to **Advanced › Section style values**:
+  moved, not removed, and they still do all the rendering (component schema v34).
 - **Palettes open in a sidebar.** On the theme's Colours tab, opening a palette shows it in a sidebar: a
   preview, its colours grouped as Brand, Text, and Page and sections, and its contrast. A ready palette can be
   used or copied to the theme's own palettes. One of the theme's own can be renamed, have any colour changed,

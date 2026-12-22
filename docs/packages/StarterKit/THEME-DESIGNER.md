@@ -292,6 +292,28 @@ where it suits.
   projection never reads it. Ids are stored on themes and are never renamed or removed.
 
 
+### Section styles library (0.105)
+
+The Sections tab holds one field, **Section styles**: the Base section and each named style as a card drawn in
+its own colours, and **New section style**. Clicking a card opens a sidebar:
+
+- A **live preview** stays at the top and follows every change: eyebrow (and its rule), heading, description,
+  body text, a link (hover it), highlighted words, list markers, muted text and a button with a text link.
+  A named style is drawn over the Base section, as on the site.
+- The settings below are grouped: Background; Text; Links and highlights; Buttons; Border, corners and shadow;
+  Spacing and alignment; On mobile. Each group says how many of its settings the style sets. Every field uses
+  the editor it has always had (scheme tiles, colour swatches, the angle dial).
+- **Save** (or **Add style**), **Duplicate**, **Delete style**. Nothing changes on the theme until then, and the
+  theme is still saved with its own Save; Discard changes undoes it.
+
+Storage is unchanged. The library (`sectionStyleLibrary`, data type "UMBFY - Section Style Library") stores
+nothing: it writes the base fields and the `themeSectionStyles` Block List, which moved to **Advanced › Section
+style values** (component schema v34). A named style keeps its block key, so blocks that use it keep it after
+a rename. The field map (base alias, named alias, role, group) is `StyleLibraries.cs`; the client receives it
+as the data type's configuration, and `StyleLibraryTests` fails if a field is left out of it.
+Evidence: [library](evidence/2026-12-22-section-library.png),
+[sidebar](evidence/2026-12-22-section-style-sidebar.png).
+
 ### Your palettes (0.105)
 
 The Colours tab holds only the palettes. Clicking a card opens it in a sidebar rather than applying it:

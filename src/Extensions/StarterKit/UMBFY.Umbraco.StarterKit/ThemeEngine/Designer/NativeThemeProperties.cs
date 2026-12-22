@@ -61,6 +61,12 @@ public enum NativeThemeValueKind
     /// tab's own fields; the id itself is only a record of the choice, so the projection never reads it.
     /// </summary>
     Palette,
+
+    /// <summary>
+    /// 0.105: a style library (<see cref="StyleLibraries"/>): cards and a sidebar over other fields. It owns no
+    /// value, so the projection never reads it.
+    /// </summary>
+    Library,
 }
 
 /// <summary>A tab of the Theme document type. Aliases and sort orders are a public contract (ADR-0020).</summary>
@@ -118,6 +124,10 @@ public sealed record NativeThemeProperty(
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.Integer, recipePath, null);
 
     /// <summary>A ready colour palette: picking one fills the Colours tab.</summary>
+    public static NativeThemeProperty Library(StyleLibrary library, int sort) =>
+        new(library.Alias, library.Label, library.Description, library.Tab, "library", sort, NativeThemeValueKind.Library,
+            "Library", null);
+
     public static NativeThemeProperty Palette(
         string alias, string label, string description, string tab, string group, int sort) =>
         new(alias, label, description, tab, group, sort, NativeThemeValueKind.Palette, "Palette", null);
@@ -187,6 +197,7 @@ public static class NativeThemeProperties
         // 0.105: the theme's nine colours, set through the palettes on the Colours tab. Kept here, not removed,
         // so every theme keeps its values and an expert can still type one in.
         ("colourValues", "Colour values", 0),
+        ("sectionValues", "Section style values", 10),
     ];
 
     /// <summary>The groups of the Fonts tab, in order (0.105).</summary>
@@ -486,144 +497,8 @@ public static class NativeThemeProperties
             20,
             "Buttons"),
 
-        // --- Sections ---
-        // The permanent Base Content Section. Native fields rather than a collection entry: it cannot be
-        // deleted, renamed or reordered, and every named style inherits from it (V1 issue #433).
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseScheme,
-            "Base colours",
-            "Colour scheme every content section starts from. Empty keeps the page background.",
-            SectionsTab, "base", 0, "Sections.Base.Scheme", "section-style-scheme"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseGradientFrom,
-            "Base gradient from",
-            "Set both ends to start every section from a gradient instead of a flat scheme.",
-            SectionsTab, "base", 1, "Sections.Base.GradientFrom", "section-style-scheme"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo,
-            "Base gradient to",
-            "End of the base gradient.",
-            SectionsTab, "base", 2, "Sections.Base.GradientTo", "section-style-scheme"),
-        NativeThemeProperty.Angle(
-            SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle,
-            "Base gradient angle",
-            "Turn the dial, which draws the direction it is setting. Empty follows 135, a diagonal.",
-            SectionsTab, "base", 3, "Sections.Base.GradientAngle"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseGradientType,
-            "Base gradient shape",
-            "Linear blends in a straight line at the angle; Radial spreads from the centre; Angular turns round the "
-            + "centre, starting at the angle. Empty is linear.",
-            SectionsTab, "base", 3, "Sections.Base.GradientType", "gradient-type"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBasePadding,
-            "Base padding",
-            "Vertical space inside a content section. Choosing None means no padding at all.",
-            SectionsTab, "base", 4, "Sections.Base.Padding", "section-style-padding"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseBorder,
-            "Base frame",
-            "Border drawn around a content section.",
-            SectionsTab, "base", 5, "Sections.Base.Border", "border-width"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseRadius,
-            "Base corners",
-            "Corner radius of a content section.",
-            SectionsTab, "base", 6, "Sections.Base.Radius", "section-style-corners"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseShadow,
-            "Base shadow",
-            "Elevation under a content section.",
-            SectionsTab, "base", 7, "Sections.Base.Shadow", "section-style-shadow"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseAlign,
-            "Base text alignment",
-            "Alignment inside a content section. A block's own alignment still wins.",
-            SectionsTab, "base", 8, "Sections.Base.Align", "align"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseHeadingColor,
-            "Base heading colour",
-            "Heading colour inside the band. Empty follows the band's colour scheme, as it always has.",
-            SectionsTab, "base", 9, "Sections.Base.HeadingColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseTextColor,
-            "Base text colour",
-            "Body text colour inside the band. Empty follows the band's colour scheme.",
-            SectionsTab, "base", 10, "Sections.Base.TextColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseMutedColor,
-            "Base muted text colour",
-            "Descriptions, captions and secondary copy. Empty follows the band's colour scheme.",
-            SectionsTab, "base", 11, "Sections.Base.MutedColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowColor,
-            "Base eyebrow colour",
-            "The small label above a heading. Empty keeps the theme's own eyebrow colour.",
-            SectionsTab, "base", 12, "Sections.Base.EyebrowColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseLinkColor,
-            "Base link colour",
-            "Links inside the band. Empty follows the band's colour scheme.",
-            SectionsTab, "base", 13, "Sections.Base.LinkColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseLinkHoverColor,
-            "Base link hover and focus colour",
-            "Used for both hover and keyboard focus, so the two never disagree.",
-            SectionsTab, "base", 14, "Sections.Base.LinkHoverColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseMarkerColor,
-            "Base list marker colour",
-            "Bullets and numbers inside the band. Empty uses the text colour.",
-            SectionsTab, "base", 15, "Sections.Base.MarkerColor"),
-        NativeThemeProperty.Color(
-            SiteBuilder.SiteBuilderAliases.SectionBaseBorderColor,
-            "Base border colour",
-            "Borders and rules inside the band, including its own frame.",
-            SectionsTab, "base", 16, "Sections.Base.BorderColor"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseGap,
-            "Base inner spacing",
-            "Space between a heading, its text and its buttons inside the band. Empty follows the theme's own "
-                + "vertical rhythm; None means no space at all.",
-            SectionsTab, "base", 17, "Sections.Base.Gap", "section-style-gap"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowPosition,
-            "Base eyebrow position",
-            "Where the small label sits: above the heading, or below it.",
-            SectionsTab, "base", 18, "Sections.Base.EyebrowPosition", "section-style-eyebrow"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowLine,
-            "Base eyebrow rule",
-            "A short decorative rule above or below the eyebrow.",
-            SectionsTab, "base", 19, "Sections.Base.EyebrowLine", "section-style-eyebrow-line"),
-        NativeThemeProperty.StyleId(
-            SiteBuilder.SiteBuilderAliases.SectionBaseButtons,
-            "Base buttons",
-            "The button style the band's own buttons use. A button that already carries a style of its own "
-                + "keeps it.",
-            SectionsTab, "base", 20, "Sections.Base.Buttons"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseMobilePadding,
-            "Base padding on mobile",
-            "Vertical space inside the band on a small screen. Empty follows the padding above and the theme's "
-                + "own mobile reduction.",
-            SectionsTab, "base", 21, "Sections.Base.MobilePadding", "section-style-padding"),
-        NativeThemeProperty.Choice(
-            SiteBuilder.SiteBuilderAliases.SectionBaseMobileAlign,
-            "Base text alignment on mobile",
-            "Alignment on a small screen. A block's own alignment still wins.",
-            SectionsTab, "base", 22, "Sections.Base.MobileAlign", "align"),
-
-        NativeThemeProperty.Collection(
-            SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,
-            "Section styles",
-            "Named bands a component can sit in: background, padding, frame and alignment. Leave a field empty "
-            + "to inherit the Base Content Section. Every style keeps its own identity, so a page using one "
-            + "keeps its look when the style is renamed.",
-            SectionsTab,
-            "styles",
-            20,
-            "Sections"),
+        // --- Sections (0.105: the library; its fields are in Advanced › Section style values) ---
+        NativeThemeProperty.Library(StyleLibraries.Sections, 0),
 
         // --- Effects ---
         NativeThemeProperty.Choice(
@@ -694,6 +569,145 @@ public static class NativeThemeProperties
         NativeThemeProperty.Color(
             "colorDark", "Dark surface", "Background of dark sections and the dark colour scheme.",
             AdvancedTab, "colourValues", 80, "Colors.Dark"),
+
+        // --- Advanced: section style values (0.105, edited through the Sections library) ---
+        // The permanent Base Content Section. Native fields rather than a collection entry: it cannot be
+        // deleted, renamed or reordered, and every named style inherits from it (V1 issue #433).
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseScheme,
+            "Base colours",
+            "Colour scheme every content section starts from. Empty keeps the page background.",
+            AdvancedTab, "sectionValues", 100, "Sections.Base.Scheme", "section-style-scheme"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientFrom,
+            "Base gradient from",
+            "Set both ends to start every section from a gradient instead of a flat scheme.",
+            AdvancedTab, "sectionValues", 101, "Sections.Base.GradientFrom", "section-style-scheme"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientTo,
+            "Base gradient to",
+            "End of the base gradient.",
+            AdvancedTab, "sectionValues", 102, "Sections.Base.GradientTo", "section-style-scheme"),
+        NativeThemeProperty.Angle(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientAngle,
+            "Base gradient angle",
+            "Turn the dial, which draws the direction it is setting. Empty follows 135, a diagonal.",
+            AdvancedTab, "sectionValues", 103, "Sections.Base.GradientAngle"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGradientType,
+            "Base gradient shape",
+            "Linear blends in a straight line at the angle; Radial spreads from the centre; Angular turns round the "
+            + "centre, starting at the angle. Empty is linear.",
+            AdvancedTab, "sectionValues", 103, "Sections.Base.GradientType", "gradient-type"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBasePadding,
+            "Base padding",
+            "Vertical space inside a content section. Choosing None means no padding at all.",
+            AdvancedTab, "sectionValues", 104, "Sections.Base.Padding", "section-style-padding"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseBorder,
+            "Base frame",
+            "Border drawn around a content section.",
+            AdvancedTab, "sectionValues", 105, "Sections.Base.Border", "border-width"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseRadius,
+            "Base corners",
+            "Corner radius of a content section.",
+            AdvancedTab, "sectionValues", 106, "Sections.Base.Radius", "section-style-corners"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseShadow,
+            "Base shadow",
+            "Elevation under a content section.",
+            AdvancedTab, "sectionValues", 107, "Sections.Base.Shadow", "section-style-shadow"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseAlign,
+            "Base text alignment",
+            "Alignment inside a content section. A block's own alignment still wins.",
+            AdvancedTab, "sectionValues", 108, "Sections.Base.Align", "align"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseHeadingColor,
+            "Base heading colour",
+            "Heading colour inside the band. Empty follows the band's colour scheme, as it always has.",
+            AdvancedTab, "sectionValues", 109, "Sections.Base.HeadingColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseTextColor,
+            "Base text colour",
+            "Body text colour inside the band. Empty follows the band's colour scheme.",
+            AdvancedTab, "sectionValues", 110, "Sections.Base.TextColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMutedColor,
+            "Base muted text colour",
+            "Descriptions, captions and secondary copy. Empty follows the band's colour scheme.",
+            AdvancedTab, "sectionValues", 111, "Sections.Base.MutedColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowColor,
+            "Base eyebrow colour",
+            "The small label above a heading. Empty keeps the theme's own eyebrow colour.",
+            AdvancedTab, "sectionValues", 112, "Sections.Base.EyebrowColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseLinkColor,
+            "Base link colour",
+            "Links inside the band. Empty follows the band's colour scheme.",
+            AdvancedTab, "sectionValues", 113, "Sections.Base.LinkColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseLinkHoverColor,
+            "Base link hover and focus colour",
+            "Used for both hover and keyboard focus, so the two never disagree.",
+            AdvancedTab, "sectionValues", 114, "Sections.Base.LinkHoverColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMarkerColor,
+            "Base list marker colour",
+            "Bullets and numbers inside the band. Empty uses the text colour.",
+            AdvancedTab, "sectionValues", 115, "Sections.Base.MarkerColor"),
+        NativeThemeProperty.Color(
+            SiteBuilder.SiteBuilderAliases.SectionBaseBorderColor,
+            "Base border colour",
+            "Borders and rules inside the band, including its own frame.",
+            AdvancedTab, "sectionValues", 116, "Sections.Base.BorderColor"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseGap,
+            "Base inner spacing",
+            "Space between a heading, its text and its buttons inside the band. Empty follows the theme's own "
+                + "vertical rhythm; None means no space at all.",
+            AdvancedTab, "sectionValues", 117, "Sections.Base.Gap", "section-style-gap"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowPosition,
+            "Base eyebrow position",
+            "Where the small label sits: above the heading, or below it.",
+            AdvancedTab, "sectionValues", 118, "Sections.Base.EyebrowPosition", "section-style-eyebrow"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseEyebrowLine,
+            "Base eyebrow rule",
+            "A short decorative rule above or below the eyebrow.",
+            AdvancedTab, "sectionValues", 119, "Sections.Base.EyebrowLine", "section-style-eyebrow-line"),
+        NativeThemeProperty.StyleId(
+            SiteBuilder.SiteBuilderAliases.SectionBaseButtons,
+            "Base buttons",
+            "The button style the band's own buttons use. A button that already carries a style of its own "
+                + "keeps it.",
+            AdvancedTab, "sectionValues", 120, "Sections.Base.Buttons"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMobilePadding,
+            "Base padding on mobile",
+            "Vertical space inside the band on a small screen. Empty follows the padding above and the theme's "
+                + "own mobile reduction.",
+            AdvancedTab, "sectionValues", 121, "Sections.Base.MobilePadding", "section-style-padding"),
+        NativeThemeProperty.Choice(
+            SiteBuilder.SiteBuilderAliases.SectionBaseMobileAlign,
+            "Base text alignment on mobile",
+            "Alignment on a small screen. A block's own alignment still wins.",
+            AdvancedTab, "sectionValues", 122, "Sections.Base.MobileAlign", "align"),
+
+        NativeThemeProperty.Collection(
+            SiteBuilder.SiteBuilderAliases.ThemeSectionStyles,
+            "Section styles",
+            "Named bands a component can sit in: background, padding, frame and alignment. Leave a field empty "
+            + "to inherit the Base Content Section. Every style keeps its own identity, so a page using one "
+            + "keeps its look when the style is renamed.",
+            AdvancedTab,
+            "sectionValues",
+            200,
+            "Sections"),
 
         // --- Advanced ---
         NativeThemeProperty.Choice(
