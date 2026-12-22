@@ -763,7 +763,8 @@ public sealed class MarketingBlockMapper : IUmbfyBlockMapper
                 site?.Settings.NotFoundPage?.Key,
                 MaxDepth: SiteMapLayout.Depth(PublishedValues.Text(block, "depth")),
                 IncludeRoot: chosen is not null,
-                Cacheable: !context.Render.IsPreview));
+                Cacheable: !context.Render.IsPreview,
+                ChosenBranch: chosen is not null));
         return pages.Select(Link).ToArray();
 
         static SiteMapLink Link(Seo.UmbfySitemapPage page) =>

@@ -32,6 +32,12 @@
 
 ### Fixed
 
+- **Site Map with a chosen Start Page listed nothing.** It left out every page marked "Hide From Search
+  Engines", so picking a section kept out of search, such as the Component Showcase, emptied the block and it
+  hid itself on the live page. A chosen Start Page now lists its section; a page's own "Hide From Site Map
+  Page" still leaves it out, the whole-site default is unchanged, and `/sitemap.xml` never lists such pages.
+- Blocks whose heading is stored as plain text, which is how the starter sites write them, were labelled
+  "Untitled" in the page builder (326 on a showcase site). The label now shows the text either way.
 - The theme's Button Styles, Section Styles, Fonts and Type Roles blocks were labelled with the AngularJS
   `{{alias}}` form, which Umbraco 18 prints as written, so an editor adding a button style saw
   "Add {{buttonName}}". They use UFM's `{=alias}` now, and existing sites are updated on upgrade.

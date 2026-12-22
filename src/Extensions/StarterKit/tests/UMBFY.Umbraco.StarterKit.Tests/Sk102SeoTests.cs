@@ -41,6 +41,31 @@ public sealed class Sk102SeoTests
         Assert.Equal(inHtml, UmbfySitemapRules.Lists(UmbfySitemapKind.Html, page));
     }
 
+    [Theory]
+    [InlineData(false, false, true, true)]
+    [InlineData(true, false, true, false)] // a section kept out of search: listed only where the editor chose it
+    [InlineData(false, true, false, false)] // Hide From Site Map Page: out everywhere, chosen or not
+    [InlineData(true, true, false, false)]
+    public void AChosenStartPage_ListsItsSection_EvenWhenKeptOutOfSearch(bool noIndex, bool hideHtml, bool inChosen, bool inWholeSite)
+    {
+        // Picking the Component Showcase, which is kept out of search engines, emptied the block, so it hid itself
+        // and the editor saw nothing at all on the live page.
+        var page = Fake.Element(
+            SiteBuilderAliases.PageDocumentType,
+            (SiteBuilderAliases.NoIndex, noIndex),
+            (SiteBuilderAliases.HideFromHtmlSitemap, hideHtml ? "1" : "0"));
+
+        Assert.Equal(inChosen, UmbfySitemapRules.Lists(UmbfySitemapKind.Html, page, chosenBranch: true));
+        Assert.Equal(inWholeSite, UmbfySitemapRules.Lists(UmbfySitemapKind.Html, page));
+    }
+
+    [Fact]
+    public void TheXmlSitemap_NeverListsAPageKeptOutOfSearch_WhateverTheBlockChose()
+    {
+        var page = Fake.Element(SiteBuilderAliases.PageDocumentType, (SiteBuilderAliases.NoIndex, true));
+        Assert.False(UmbfySitemapRules.Lists(UmbfySitemapKind.Xml, page, chosenBranch: true));
+    }
+
     [Fact]
     public void PagesWithoutTheSwitches_AreListed() =>
         Assert.True(UmbfySitemapRules.Lists(UmbfySitemapKind.Html, Fake.Element(SiteBuilderAliases.PageDocumentType)));
@@ -333,10 +358,13 @@ public sealed class Sk102SeoTests
         Assert.Contains("IPublishedContent? chosen = PublishedValues.Content(block, \"startPage\")", sitemap, StringComparison.Ordinal);
         Assert.Contains("IncludeRoot: chosen is not null", sitemap, StringComparison.Ordinal);
         Assert.DoesNotContain("IncludeRoot: false", sitemap, StringComparison.Ordinal);
+        // The chosen section is listed even where it is kept out of search engines.
+        Assert.Contains("ChosenBranch: chosen is not null", sitemap, StringComparison.Ordinal);
 
         // And the editor is told so, on a new install and on an upgrade.
         Assert.Equal(
-            "List this page and the pages below it. Leave empty to list the whole website.",
+            "List this page and the pages below it, including pages kept out of search engines; a page's own " +
+            "\"Hide From Site Map Page\" still leaves it out. Leave empty to list the whole website.",
             StarterKitComponentSchemaInstaller.SiteMapStartHelp);
         (_, IReadOnlyDictionary<string, (string Name, string Description)> labels) =
             StarterKitComponentSchemaInstaller.ContentLabels.Single(l => l.ElementKey == ComponentSchemaAliases.SiteMapContentKey);
