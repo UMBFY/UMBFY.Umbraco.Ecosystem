@@ -45,3 +45,34 @@ export async function registry(api) {
 
   return items;
 }
+
+/**
+ * The kind classes a component writes on its root in one variant, read from the component's own preview render
+ * (`umbfy-component--{kind}` beside `umbfy-component--variant-{variant}`). A component's kind is not always the
+ * last part of its registry id (one Columns component renders the Two and Three Columns blocks), so it is asked
+ * of the renderer rather than guessed.
+ */
+export function kindClassesIn(html, variantId) {
+  const kinds = new Set();
+  const variantClass = `umbfy-component--variant-${variantId}`;
+  for (const match of String(html ?? "").matchAll(/class\s*=\s*"([^"]*)"/g)) {
+    const tokens = match[1].split(/\s+/);
+    if (!tokens.includes(variantClass)) continue;
+    for (const token of tokens) {
+      if (token.startsWith("umbfy-component--") && !token.startsWith("umbfy-component--variant-")) {
+        kinds.add(token.slice("umbfy-component--".length));
+      }
+    }
+  }
+
+  return [...kinds];
+}
+
+/**
+ * The selectors that prove this component rendered in this variant: its own kind class and the variant class on
+ * one element. Never the variant class alone: variant ids such as "split" or "centered" are shared by several
+ * components, and another component's block on the same page would otherwise count as this one's.
+ */
+export function variantSelectors(kinds, variantId) {
+  return [...new Set(kinds)].filter(Boolean).map((kind) => `.umbfy-component--${kind}.umbfy-component--variant-${variantId}`);
+}

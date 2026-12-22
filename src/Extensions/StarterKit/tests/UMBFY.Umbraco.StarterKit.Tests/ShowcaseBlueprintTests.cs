@@ -269,6 +269,54 @@ public sealed class ShowcaseBlueprintTests
     }
 
     /// <summary>
+    /// Merge blocker: removal read only the first 500 children of each page, so a customer page past them went
+    /// unseen and was deleted with its parent. Every paged read now goes to the end.
+    /// </summary>
+    [Fact]
+    public void Paged_reads_go_to_the_end_lazily_and_stop_on_an_empty_page()
+    {
+        int[] items = Enumerable.Range(0, 1201).ToArray();
+        List<long> pagesRead = [];
+        (IEnumerable<int>, long) Read(long page, int size)
+        {
+            pagesRead.Add(page);
+            return (items.Skip((int)(page * size)).Take(size), items.Length);
+        }
+
+        Assert.Equal(items, ShowcaseInstaller.AllPages<int>(Read));
+        Assert.Equal([0L, 1L, 2L], pagesRead);
+
+        // A customer page on the third page is found.
+        pagesRead.Clear();
+        Assert.Equal(1100, ShowcaseInstaller.AllPages<int>(Read).First(i => i == 1100));
+        Assert.Equal([0L, 1L, 2L], pagesRead);
+
+        // Lazy: a hit on the first page reads no further.
+        pagesRead.Clear();
+        Assert.Equal(3, ShowcaseInstaller.AllPages<int>(Read).First(i => i == 3));
+        Assert.Equal([0L], pagesRead);
+
+        // A total that overstates what is there cannot loop forever.
+        Assert.Empty(ShowcaseInstaller.AllPages<int>((_, _) => ([], 10_000)));
+    }
+
+    [Fact]
+    public void No_showcase_read_stops_at_its_first_page()
+    {
+        string source = File.ReadAllText(Path.Combine(
+            SourceRoot(),
+            "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/StarterSites/Showcase/ShowcaseInstaller.cs"));
+
+        // Only a count may read one fixed page (GetPagedChildren(id, 0, 1, out total)).
+        string[] firstPageReads = System.Text.RegularExpressions.Regex
+            .Matches(source, @"GetPaged\w+\([^,]+,\s*0\s*,\s*(\d+)")
+            .Select(m => m.Value)
+            .Where(m => !m.EndsWith(" 1", StringComparison.Ordinal) && !m.EndsWith(",1", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Empty(firstPageReads);
+    }
+
+    /// <summary>
     /// A locked site database is the one showcase failure the person can act on, and it reached them as a raw
     /// SQLite string wrapped in an AggregateException. It is reported in plain words now, and anything else
     /// still reports what it actually said.

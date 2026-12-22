@@ -124,6 +124,17 @@
 
 ### Fixed
 
+- **Showcase removal reads every child (merge blocker).** Removing the showcase checked only the first 500
+  children of each page (and the first 200 relations of each image) for customer content, so a customer page
+  past that limit could be deleted with its parent, and an image used by the customer's own pages could be
+  deleted. Every paged read now goes to the end (`ShowcaseInstaller.AllPages`).
+- **Instagram connections are stored one row per connection (merge blocker).** Every save rewrote one shared
+  list, so saves of different connections on two servers at once lost one of them. Each connection now has its
+  own key/value row; the old list is still read and is moved to rows on the next write, and a delete leaves an
+  empty row so the old list cannot bring the connection back.
+- **Variant acceptance needs this component's own block.** The QA pass accepted any block on the page in the
+  variant, so a variant id shared with another component (30 are) could report a missing design as exercised.
+  A variant now passes only on an element with this component's kind class, read from its preview render.
 - A role picked in the theme's Typography collection in the backoffice was ignored: inside a block Umbraco
   stores a dropdown's pick as JSON text (`"[\"h2\"]"`), which the recipe read literally and dropped. Such
   picks (role, weight, case) are now read as the pick.

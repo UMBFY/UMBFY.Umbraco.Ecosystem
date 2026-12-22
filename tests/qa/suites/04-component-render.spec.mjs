@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { signIn, siteUnderTest, showcaseUrls } from "../lib/backoffice.mjs";
-import { registry, record } from "../lib/acceptance.mjs";
+import { registry, record, kindClassesIn, variantSelectors } from "../lib/acceptance.mjs";
 import { open } from "../lib/site.mjs";
 
 /**
@@ -49,33 +49,35 @@ test("every registered component has an explicit acceptance result", async ({ pa
     });
     if (!ok) { failures.push(`${component.id} (${path}): HTTP ${status}, ${blocks} blocks ${errors.join(" | ")}`); continue; }
 
-    // A variant passes only when an element on this component's page was rendered in that variant. Looking for
-    // the variant's id anywhere in the HTML passed on a heading or a data attribute that merely named it,
-    // which is how a variant that never rendered could be reported as covered.
-    //
-    // The renderer writes umbfy-component--{kind}, where the kind is the component's short name rather than its
-    // registry id, so the strict pair is tried first and a component whose kind class is spelled differently
-    // falls back to the variant class on a component root of its own page. Either way it is the DOM that
-    // answers, and the row says which selector matched.
-    const kind = (component.id ?? "").split(".").pop();
+    // A variant passes only when an element on this component's page was rendered as this component, in that
+    // variant: its own kind class and the variant class on one element. The kind comes from the component's own
+    // preview render, because it is not always the last part of the registry id. The variant class alone is
+    // never enough: ids such as "split" are shared by several components, and another component's block on the
+    // same page then reported a variant of this one as exercised.
+    const fallbackKind = (component.id ?? "").split(".").pop();
     let rendered = 0;
     for (const variant of component.variants ?? []) {
-      const strict = `.umbfy-component--${kind}.umbfy-component--variant-${variant.id}`;
-      const onPage = `.umbfy-component.umbfy-component--variant-${variant.id}`;
-      const exact = await page.locator(strict).count();
-      const nearby = exact > 0 ? 0 : await page.locator(onPage).count();
+      const preview = await api(`umbfy/starter-kit/components/${encodeURIComponent(component.id)}/preview?variant=${encodeURIComponent(variant.id)}`);
+      const previewKinds = preview.ok ? kindClassesIn(preview.body, variant.id) : [];
+      const selectors = variantSelectors(previewKinds.length > 0 ? previewKinds : [fallbackKind], variant.id);
+      let matched = null;
+      let count = 0;
+      for (const selector of selectors) {
+        count = await page.locator(selector).count();
+        if (count > 0) { matched = selector; break; }
+      }
+
       rows.push({
         project: testInfo.project.name,
         component: component.id,
         variant: variant.id,
-        result: exact > 0 || nearby > 0 ? "PASS" : "SKIPPED",
-        reason: exact > 0
-          ? `${exact} element(s) match ${strict}`
-          : nearby > 0
-            ? `${nearby} element(s) match ${onPage} on this component's page`
-            : `no element matches ${strict}: the page does not render this component in this variant`,
+        result: matched ? "PASS" : "SKIPPED",
+        reason: matched
+          ? `${count} element(s) match ${matched}`
+          : `no element matches ${selectors.join(" or ")}: the page does not render this component in this variant`
+            + (previewKinds.length > 0 ? "" : " (its preview gave no kind class, so the registry id was used)"),
       });
-      if (exact > 0 || nearby > 0) rendered += 1;
+      if (matched) rendered += 1;
     }
 
     // A component with a page of its own is one the showcase plan says it demonstrates. If not one of its

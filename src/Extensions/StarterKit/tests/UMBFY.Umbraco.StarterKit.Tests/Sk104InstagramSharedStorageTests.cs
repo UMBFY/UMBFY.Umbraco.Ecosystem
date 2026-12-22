@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
@@ -130,12 +131,65 @@ public sealed class Sk104InstagramSharedStorageTests : IDisposable
         Assert.Equal("second-node", nodeB.FindCached(connection.ConnectionId)!.Username);
     }
 
+    /// <summary>
+    /// Merge blocker: every save rewrote one shared list, so two servers saving different connections at once
+    /// lost one of them. Here node B saves while node A is in the middle of its own save; both survive.
+    /// </summary>
+    [Fact]
+    public async Task ConcurrentSavesOfDifferentConnectionsOnTwoServers_BothSurvive()
+    {
+        FakeKeyValueService shared = new();
+        DatabaseInstagramConnectionStore nodeA = new(shared, TimeProvider.System);
+        DatabaseInstagramConnectionStore nodeB = new(shared, TimeProvider.System);
+        Guid website = Guid.NewGuid();
+        InstagramConnection fromA = Connection(website, "from-a");
+        InstagramConnection fromB = Connection(website, "from-b");
+
+        // Node A has read what is stored and is about to write when node B's save lands.
+        shared.BeforeNextWrite = () => nodeB.SaveAsync(fromB).GetAwaiter().GetResult();
+        await nodeA.SaveAsync(fromA);
+
+        string[] names = [.. (await nodeA.ListAsync(website)).Select(c => c.Username)];
+        Assert.Equal(["from-a", "from-b"], names);
+        Assert.Equal(names, (await nodeB.ListAsync(website)).Select(c => c.Username));
+
+        // A delete on one server leaves the other server's connection alone.
+        fromB.Username = "from-b-renamed";
+        shared.BeforeNextWrite = () => nodeB.SaveAsync(fromB).GetAwaiter().GetResult();
+        await nodeA.DeleteAsync(fromA.ConnectionId);
+        Assert.Equal(["from-b-renamed"], (await nodeA.ListAsync(website)).Select(c => c.Username));
+    }
+
+    [Fact]
+    public async Task TheOldSharedListIsStillRead_AndMovedToOneRowPerConnectionOnTheNextWrite()
+    {
+        FakeKeyValueService keyValues = new();
+        Guid website = Guid.NewGuid();
+        InstagramConnection kept = Connection(website, "kept");
+        InstagramConnection removed = Connection(website, "removed");
+        keyValues.SetValue(InstagramStateKeysForTests.Connections, JsonSerializer.Serialize(new[] { kept, removed }));
+        DatabaseInstagramConnectionStore store = new(keyValues, TimeProvider.System);
+
+        Assert.Equal(2, (await store.ListAsync(website)).Count);
+
+        await store.DeleteAsync(removed.ConnectionId);
+
+        Assert.Equal("kept", Assert.Single(await store.ListAsync(website)).Username);
+        Assert.Equal(string.Empty, keyValues.GetValue(InstagramStateKeysForTests.Connections));
+        Assert.NotNull(keyValues.GetValue(InstagramStateKeysForTests.Connection(kept.ConnectionId)));
+
+        // A server still on the old list cannot bring the deleted connection back.
+        keyValues.SetValue(InstagramStateKeysForTests.Connections, JsonSerializer.Serialize(new[] { kept, removed }));
+        Assert.Equal("kept", Assert.Single(await store.ListAsync(website)).Username);
+    }
+
     [Fact]
     public void AnUnreadableStoredValueNeverThrowsOnARenderPath()
     {
         FakeKeyValueService keyValues = new();
         keyValues.SetValue(InstagramStateKeysForTests.Connections, "{not json");
         keyValues.SetValue(InstagramStateKeysForTests.Snapshot(Guid.Empty), "{not json");
+        keyValues.SetValue(InstagramStateKeysForTests.Connection(Guid.NewGuid()), "{not json");
         DatabaseInstagramConnectionStore store = new(keyValues, TimeProvider.System);
 
         Assert.Empty(store.ListCached(Guid.NewGuid()));
@@ -250,6 +304,9 @@ public sealed class Sk104InstagramSharedStorageTests : IDisposable
     {
         public const string Connections = "Umbfy.StarterKit.Instagram.Connections";
 
+        public static string Connection(Guid connectionId) =>
+            "Umbfy.StarterKit.Instagram.Connection." + connectionId.ToString("N");
+
         public static string Snapshot(Guid connectionId) =>
             "Umbfy.StarterKit.Instagram.Snapshot." + connectionId.ToString("N");
     }
@@ -274,7 +331,19 @@ public sealed class Sk104InstagramSharedStorageTests : IDisposable
             Values.Where(p => p.Key.StartsWith(keyPrefix, StringComparison.Ordinal))
                 .ToDictionary(p => p.Key, p => (string?)p.Value);
 
-        public void SetValue(string key, string value) => Values[key] = value;
+        /// <summary>Runs once, just before the next write: another server's save landing mid-save.</summary>
+        public Action? BeforeNextWrite { get; set; }
+
+        public void SetValue(string key, string value)
+        {
+            if (BeforeNextWrite is { } before)
+            {
+                BeforeNextWrite = null;
+                before();
+            }
+
+            Values[key] = value;
+        }
 
         public void SetValue(string key, string originalValue, string newValue)
         {

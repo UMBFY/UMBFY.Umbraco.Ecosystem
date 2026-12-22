@@ -12,7 +12,16 @@ namespace UMBFY.Umbraco.StarterKit.Instagram;
 /// </summary>
 internal static class InstagramStateKeys
 {
+    /// <summary>
+    /// The list every connection was kept in before 0.105. Still read, and moved to one key per connection on the
+    /// next write: a whole-list read-modify-write from two servers at once lost one of the saves.
+    /// </summary>
     public const string Connections = "Umbfy.StarterKit.Instagram.Connections";
+
+    /// <summary>0.105: one key per connection, so saves of different connections never touch the same row.</summary>
+    public const string ConnectionPrefix = "Umbfy.StarterKit.Instagram.Connection.";
+
+    public static string Connection(Guid connectionId) => ConnectionPrefix + connectionId.ToString("N");
     public const string ImportedFromDisk = "Umbfy.StarterKit.Instagram.ImportedFromDisk";
 
     public static string Snapshot(Guid connectionId) =>
@@ -81,7 +90,8 @@ public sealed class DatabaseInstagramTokenService : IInstagramTokenService
 }
 
 /// <summary>
-/// Connection metadata and feed snapshots in the site database. Render paths still read from memory (ADR-0015):
+/// Connection metadata and feed snapshots in the site database, one row per connection (0.105), so two servers
+/// saving different connections at once cannot overwrite each other. Render paths still read from memory (ADR-0015):
 /// the cache is refreshed on every write by this node and otherwise re-read on a short interval, which is what
 /// lets a snapshot written by another node appear here.
 /// </summary>
@@ -120,18 +130,13 @@ public sealed class DatabaseInstagramConnectionStore : IInstagramConnectionStore
     {
         lock (_gate)
         {
-            List<InstagramConnection> all = ReadConnectionsUnlocked(force: true).ToList();
-            int index = all.FindIndex(c => c.ConnectionId == connection.ConnectionId);
-            if (index >= 0)
-            {
-                all[index] = connection;
-            }
-            else
-            {
-                all.Add(connection);
-            }
+            MigrateLegacyListUnlocked();
 
-            WriteConnectionsUnlocked(all);
+            // Only this connection's row is written: nothing another server saved meanwhile is replaced.
+            _keyValues.SetValue(
+                InstagramStateKeys.Connection(connection.ConnectionId),
+                JsonSerializer.Serialize(connection, JsonOptions));
+            ReadConnectionsUnlocked(force: true);
         }
 
         return Task.CompletedTask;
@@ -141,11 +146,13 @@ public sealed class DatabaseInstagramConnectionStore : IInstagramConnectionStore
     {
         lock (_gate)
         {
-            WriteConnectionsUnlocked(ReadConnectionsUnlocked(force: true)
-                .Where(c => c.ConnectionId != connectionId)
-                .ToList());
+            MigrateLegacyListUnlocked();
+
+            // An empty row marks the connection deleted, so the pre-0.105 list can never bring it back.
+            _keyValues.SetValue(InstagramStateKeys.Connection(connectionId), string.Empty);
             _keyValues.SetValue(InstagramStateKeys.Snapshot(connectionId), string.Empty);
             _cachedSnapshots.Remove(connectionId);
+            ReadConnectionsUnlocked(force: true);
         }
 
         return Task.CompletedTask;
@@ -202,18 +209,25 @@ public sealed class DatabaseInstagramConnectionStore : IInstagramConnectionStore
             return _cachedConnections;
         }
 
-        string? stored = _keyValues.GetValue(InstagramStateKeys.Connections);
-        IReadOnlyList<InstagramConnection> connections;
-        try
+        IReadOnlyDictionary<string, string?> rows = _keyValues.FindByKeyPrefix(InstagramStateKeys.ConnectionPrefix)
+            ?? new Dictionary<string, string?>();
+        List<InstagramConnection> connections = [];
+        foreach (string? row in rows.Values)
         {
-            connections = string.IsNullOrWhiteSpace(stored)
-                ? []
-                : JsonSerializer.Deserialize<List<InstagramConnection>>(stored, JsonOptions) ?? [];
+            // An empty row is a deleted connection; one that cannot be read is skipped, never thrown on a render.
+            if (TryRead<InstagramConnection>(row) is { } connection)
+            {
+                connections.Add(connection);
+            }
         }
-        catch (JsonException)
+
+        // Connections still only in the pre-0.105 list, until a write moves them to their own rows.
+        foreach (InstagramConnection legacy in TryRead<List<InstagramConnection>>(_keyValues.GetValue(InstagramStateKeys.Connections)) ?? [])
         {
-            // A render must not throw on a value it cannot read; the next write replaces it.
-            connections = _cachedConnections ?? [];
+            if (!rows.ContainsKey(InstagramStateKeys.Connection(legacy.ConnectionId)))
+            {
+                connections.Add(legacy);
+            }
         }
 
         _cachedConnections = connections;
@@ -221,11 +235,50 @@ public sealed class DatabaseInstagramConnectionStore : IInstagramConnectionStore
         return connections;
     }
 
-    private void WriteConnectionsUnlocked(IReadOnlyList<InstagramConnection> connections)
+    /// <summary>
+    /// Moves the pre-0.105 list to one row per connection, once. A connection that already has a row, including
+    /// an empty one left by a delete, keeps it. Safe to run on several servers: each copies the same rows.
+    /// </summary>
+    private void MigrateLegacyListUnlocked()
     {
-        _keyValues.SetValue(InstagramStateKeys.Connections, JsonSerializer.Serialize(connections, JsonOptions));
-        _cachedConnections = connections.ToArray();
-        _connectionsReadAt = _time.GetUtcNow();
+        string? legacy = _keyValues.GetValue(InstagramStateKeys.Connections);
+        if (string.IsNullOrWhiteSpace(legacy))
+        {
+            return;
+        }
+
+        if (TryRead<List<InstagramConnection>>(legacy) is { } connections)
+        {
+            foreach (InstagramConnection connection in connections)
+            {
+                string key = InstagramStateKeys.Connection(connection.ConnectionId);
+                if (_keyValues.GetValue(key) is null)
+                {
+                    _keyValues.SetValue(key, JsonSerializer.Serialize(connection, JsonOptions));
+                }
+            }
+        }
+
+        // An unreadable list is cleared too: nothing could be recovered from it, and it would be re-read forever.
+        _keyValues.SetValue(InstagramStateKeys.Connections, string.Empty);
+    }
+
+    private static T? TryRead<T>(string? stored)
+        where T : class
+    {
+        if (string.IsNullOrWhiteSpace(stored))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<T>(stored, JsonOptions);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private InstagramFeedSnapshot? ReadSnapshotCore(Guid connectionId, bool force)

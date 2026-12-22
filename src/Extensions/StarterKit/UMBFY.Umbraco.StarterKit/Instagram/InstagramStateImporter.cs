@@ -50,7 +50,8 @@ public sealed class InstagramStateImporter : IInstagramStateImporter
         }
 
         // An install that already has connections in the database is not an upgrade from disk: do not touch it.
-        if (!string.IsNullOrWhiteSpace(_keyValues.GetValue(InstagramStateKeys.Connections)))
+        if (!string.IsNullOrWhiteSpace(_keyValues.GetValue(InstagramStateKeys.Connections))
+            || (_keyValues.FindByKeyPrefix(InstagramStateKeys.ConnectionPrefix)?.Count ?? 0) > 0)
         {
             _keyValues.SetValue(InstagramStateKeys.ImportedFromDisk, Mark("database already had connections"));
             return Task.FromResult(0);

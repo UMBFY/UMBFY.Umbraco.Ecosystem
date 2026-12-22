@@ -309,7 +309,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             IReadOnlyDictionary<string, string> themeVars = ThemeVariables(home);
             foreach (BlueprintMedia item in plan.Media)
             {
-                IMedia? existing = folder is null ? null : _media.GetPagedChildren(folder.Id, 0, 500, out _)
+                IMedia? existing = folder is null ? null : AllPages<IMedia>((page, size) => (_media.GetPagedChildren(folder.Id, page, size, out long total), total))
                     .FirstOrDefault(m => string.Equals(m.Name, item.Name, StringComparison.Ordinal));
                 if (existing is not null)
                 {
@@ -643,7 +643,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             return null;
         }
 
-        foreach (IContent child in _content.GetPagedChildren(parentId, 0, 200, out _))
+        foreach (IContent child in AllPages<IContent>((page, size) => (_content.GetPagedChildren(parentId, page, size, out long total), total)))
         {
             if (legacy.Contains(child.Key) && string.Equals(child.Name, page.Name, StringComparison.Ordinal))
             {
@@ -700,7 +700,9 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     /// <summary>Whether anything the record does not own sits under this page, at any depth.</summary>
     private bool HasUnrecordedDescendant(IContent node, HashSet<Guid> recorded)
     {
-        foreach (IContent child in _content.GetPagedChildren(node.Id, 0, 500, out _))
+        // Every child, not the first page: a customer page past the first page would otherwise go unseen and be
+        // deleted with its parent.
+        foreach (IContent child in AllPages<IContent>((page, size) => (_content.GetPagedChildren(node.Id, page, size, out long total), total)))
         {
             if (!recorded.Contains(child.Key) || HasUnrecordedDescendant(child, recorded))
             {
@@ -719,10 +721,35 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     /// </summary>
     private bool ReferencedElsewhere(IMedia media, HashSet<Guid> removedPages)
     {
-        IEnumerable<IUmbracoEntity> related = _relations
-            .GetPagedParentEntitiesByChildId(media.Id, 0, 200, out _, UmbracoObjectTypes.Document)
-            .Concat(_relations.GetPagedChildEntitiesByParentId(media.Id, 0, 200, out _, UmbracoObjectTypes.Document));
+        // Every relation, not the first page: an image used by more pages than one page holds would otherwise be
+        // judged by the removed pages alone.
+        IEnumerable<IUmbracoEntity> related =
+            AllPages<IUmbracoEntity>((page, size) => (_relations.GetPagedParentEntitiesByChildId(media.Id, page, size, out long total, UmbracoObjectTypes.Document), total))
+            .Concat(AllPages<IUmbracoEntity>((page, size) => (_relations.GetPagedChildEntitiesByParentId(media.Id, page, size, out long total, UmbracoObjectTypes.Document), total)));
         return related.Any(e => !removedPages.Contains(e.Key));
+    }
+
+    /// <summary>
+    /// Reads a paged Umbraco query to the end, a page at a time (lazily, so a caller that stops early reads no
+    /// further). Stops on an empty page too, so a total that changes underneath cannot loop forever.
+    /// </summary>
+    internal static IEnumerable<T> AllPages<T>(Func<long, int, (IEnumerable<T> Items, long Total)> read, int pageSize = 500)
+    {
+        for (long page = 0; ; page++)
+        {
+            (IEnumerable<T> items, long total) = read(page, pageSize);
+            int count = 0;
+            foreach (T item in items)
+            {
+                count++;
+                yield return item;
+            }
+
+            if (count == 0 || (page + 1) * pageSize >= total)
+            {
+                yield break;
+            }
+        }
     }
 
     /// <summary>Keeps one entry per node, so installing twice never records the same page twice.</summary>
