@@ -8,20 +8,20 @@ and disagreed with. A gate with no measurement says so; nothing is marked passed
 ## 0. Gate register
 
 Every gate that has to pass before `UMBFY.Umbraco.StarterKit` is published, with the result last recorded on
-`feature/starterkit-v1-final-qa` (`bddd75ab`, package `0.104.0`). A gate is VERIFIED only when the command next to
+`feature/starterkit-v1-final-qa` (`8e0535ce`, package `0.104.0`). A gate is VERIFIED only when the command next to
 it was executed and its evidence exists. All results are **local runs** in the development container unless the row
 says GitHub CI. Sections 1–5 hold the measurements.
 
 | # | Gate | Command | Status |
 | --- | --- | --- | --- |
-| 1 | Package tests, Umbraco 18 | `dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests` | VERIFIED — 2176 passed (2026-12-21) |
-| 2 | Package tests, Umbraco 17 | `… -p:UmbracoChannel=17` | VERIFIED — 2176 passed (2026-12-21) |
-| 3 | Architecture boundaries (ADR-0002) | `dotnet test tests/UMBFY.Umbraco.Architecture.Tests` | VERIFIED — 62 passed |
-| 4 | Client bundle builds | `npm run build` in `…/StarterKit/Client` | VERIFIED |
+| 1 | Package tests, Umbraco 18 | `dotnet test src/Extensions/StarterKit/tests/UMBFY.Umbraco.StarterKit.Tests` | VERIFIED — 2200 passed (2026-12-22, `8e0535ce`) |
+| 2 | Package tests, Umbraco 17 | `… -p:UmbracoChannel=17` | VERIFIED — 2200 passed (2026-12-22, `8e0535ce`) |
+| 3 | Architecture boundaries (ADR-0002) | `dotnet test tests/UMBFY.Umbraco.Architecture.Tests` | VERIFIED — 82 passed (2026-12-22) |
+| 4 | Client bundle builds | `npm run build` in `…/StarterKit/Client` | VERIFIED — 2026-12-22 |
 | 5 | Repo verify sweep | `scripts/verify.sh` | PARTIAL — every Starter Kit, architecture, hygiene and client check passed; 16 `SqlServerPersistenceTests` fail for want of a SQL Server instance in this container (section 8) |
 | 6 | Dependency security | section 1 | VERIFIED — nothing attributable to this package; `Microsoft.Bcl.Cryptography` pin required |
 | 6a | Advisory attribution, both channels | `scripts/Validate-StarterKitAdvisories.ps1` | VERIFIED — 4/4; the Starter Kit adds no advisory, and the documented pin leaves 0 (section 10) |
-| 7 | Accessibility, SEO, performance, showcase indexing | section 2 | VERIFIED — 2026-12-21: 7 pages, 0 failures |
+| 7 | Accessibility, SEO, performance, showcase indexing | section 2 | VERIFIED — 2026-12-21: 7 pages, 0 failures; re-measured 2026-12-22 on `8e0535ce`, 49/49 (section 16) |
 | 8 | Clean-host install, both channels | `scripts/Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both` | VERIFIED — 4/4 scenarios |
 | 9 | Artifact integrity (16 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 16/16 |
 | 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.100.0.nupkg` | VERIFIED — 9/9 each channel |
@@ -29,7 +29,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 11a | Listing and README a customer sees (#269) | `dotnet test … --filter ReleasePrepTests` | VERIFIED — 5/5 (section 11) |
 | 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.104.0.nupkg` | **BLOCKED — owner action** (section 4) |
 | 13 | Browser QA suites (20 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` | VERIFIED — 160 passed, 0 failed; the first-run suite (#267) and the maps-and-embeds suite (#271, #272) each passed 16/16 (3 viewports) on Umbraco 18 and on 17 on 2026-12-21, and the phone-menu suite (#270) 15/15 on each channel |
-| 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux; Windows baselines PENDING |
+| 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux against the pipeline's own website; **not re-measured** on `8e0535ce` (section 16); Windows baselines PENDING |
 | 16 | Endpoint security probes (#268) | suite `19-endpoint-security` + `Sk268ApiSurfaceTests` | VERIFIED — 5/5 in the browser and 4/4 in the package tests (section 12) |
 | 17 | Keyboard and ARIA on the interactive components (#268) | suite `20-interactive-a11y` | VERIFIED — 12/12 across three viewports on Umbraco 18 (section 13) |
 | 15 | Self-hosted CI run of 1–14 | `.github/workflows/starter-kit-qa.yml` | FAILED then fixed — see section 7; awaiting the next run |
@@ -569,3 +569,55 @@ clears the condition. PENDING a run on a host where the crash is forced.
 
 The lock contention behind it is the Content Guard startup defect in section 14, seen again: on this host the
 publish loop stopped for 9 min 40 s waiting for a write lock before failing.
+
+
+## 16. Re-verification of the gates this branch's last five commits touch (2026-12-22, `8e0535ce`)
+
+Five commits since the register was last measured changed the page template (`showPageBanner`,
+`showPageBreadcrumbs` and the visually hidden `h1`), the header CSS, the block settings tabs, the Component
+Showcase generator (`showcase-v2`) and the Site Map's Start Page. Two schema stamps moved
+(`starter-kit-site-builder-v60`, `starter-kit-component-schema-v22`). These are the gates that cover them.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1, 2 | package tests, both channels | 2200/2200 on Umbraco 18 and on 17 |
+| 3 | architecture | 82/82 |
+| 4 | client bundle | built |
+| 7 | suites `02-schema`, `03-showcase-lifecycle`, `11-seo`, `12-accessibility` | **49/49**, three viewports, Umbraco 18 |
+| — | suite `09-navigation` | 9/9, three viewports |
+| 14 | suite `15-visual-regression` | **no valid measurement** — see below |
+
+The showcase was removed and generated afresh by the pipeline's setup step before that run, so the 49 cover
+the new generator, not a showcase left over from an earlier version.
+
+### Gate 14 was not measured, and its baselines were not touched
+
+25 of 33 screenshots matched; the 8 that did not are the home page at two viewports and the six design-system
+pages at 390px. Every difference is the **website's name**: the committed baselines were taken against the
+website the pipeline generates ("QA Blank"), and this run used a pre-existing QA website ("My Website"), whose
+name in the logo, breadcrumb and footer shifts the page by a pixel and cascades. Typography, spacing, colour
+and the header are identical. That is neither a pass nor a regression, so nothing was approved: the run set
+`CI=1`, under which Playwright writes no baseline, changed or missing. The gate has to run against the website
+the baselines belong to.
+
+### Three things this run established about the pipeline itself
+
+- **The website's host name must resolve on the machine.** `page.request` — the API context the SEO suite uses
+  for `/robots.txt` and `/sitemap.xml` — does **not** honour Chromium's `--host-resolver-rules`, which the
+  config sets for page navigations, so it resolves through the operating system and fails with `ENOTFOUND`
+  where `qa-blank.test` is not in the hosts file. The hosts entry in QA-PIPELINE.md is not optional; without
+  it two SEO cases fail for a reason that has nothing to do with the product.
+- **Pointing the suite at a loopback address fails the SEO gate by design.** `127.0.0.1` and `localhost` are
+  default non-production hosts, so `/robots.txt` correctly answers `Disallow: /` with no `Sitemap:` line. Run
+  the suite against the site's host name, as the config's default does.
+- **Removing the showcase can outlast the client's 600 s timeout on SQLite.** The same `DELETE` that finished
+  in an earlier run the same day exceeded ten minutes on the second, on a database that had been through
+  several remove-and-install cycles; the host stayed healthy and the showcase stayed installed. The Remove
+  action on a SQLite site needs either a longer client timeout or a background job before V1 is called done;
+  it is recorded here as a risk, not as a failure of the gate.
+
+### What the re-run confirmed about the card images
+
+A showcase generated from scratch by the pipeline (not by repairing one page) renders card media on
+`/component-showcase/cards-and-listings/card-grid/`, which is the fix in `11f00d20` arriving through the
+normal install path.
