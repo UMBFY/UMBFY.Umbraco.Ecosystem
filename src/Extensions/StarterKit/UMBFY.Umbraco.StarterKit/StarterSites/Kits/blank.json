@@ -462,6 +462,7 @@
           {
             "type": "listing",
             "heading": "Related Content",
+            "content": "$page:home",
             "maxItems": 3,
             "settings": {
               "variant": "standard"

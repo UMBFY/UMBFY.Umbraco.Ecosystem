@@ -63,6 +63,51 @@ public sealed class ShowcaseBlueprintTests
     }
 
     [Fact]
+    public void EveryPageAReferenceNames_IsOneThePlanCreates_SoAPageListingHasSomethingToList()
+    {
+        // A fixture harvested from a starter site named that site's pages ("content": "$page:insights"), which the
+        // showcase does not create; the Page Listing then listed nothing and was hidden as empty.
+        ShowcasePlan plan = Plan();
+        HashSet<string> refs = plan.Pages.SelectMany(p => p.SelfAndDescendants()).Select(p => p.Ref).ToHashSet(StringComparer.Ordinal);
+        List<string> dangling = [];
+        void Walk(string page, JsonNode? node)
+        {
+            switch (node)
+            {
+                case JsonArray array:
+                    foreach (JsonNode? item in array)
+                    {
+                        Walk(page, item);
+                    }
+
+                    break;
+                case JsonObject obj:
+                    foreach (KeyValuePair<string, JsonNode?> pair in obj)
+                    {
+                        Walk(page, pair.Value);
+                    }
+
+                    break;
+                case JsonValue value when value.TryGetValue(out string? text) && text is not null &&
+                                          text.StartsWith(BlueprintTokens.Page, StringComparison.Ordinal) &&
+                                          !refs.Contains(text[BlueprintTokens.Page.Length..]):
+                    dangling.Add($"{page}: {text}");
+                    break;
+            }
+        }
+
+        foreach (BlueprintPage page in plan.Pages.SelectMany(p => p.SelfAndDescendants()))
+        {
+            Walk(page.Name, page.Blocks);
+        }
+
+        Assert.Empty(dangling);
+        Assert.Contains(
+            plan.Pages.SelectMany(p => p.SelfAndDescendants()).Single(p => p.Name == "Page Listing").Blocks.OfType<JsonObject>(),
+            b => (string?)b["type"] == "listing" && (string?)b["content"] == BlueprintTokens.Page + ShowcaseBlueprintBuilder.IndexRef);
+    }
+
+    [Fact]
     public void EveryDemonstrationImageThePagesAskFor_IsOneThePlanCreates()
     {
         // A reference the plan never creates is dropped on install (MediaItems skips it) or renders as a broken
