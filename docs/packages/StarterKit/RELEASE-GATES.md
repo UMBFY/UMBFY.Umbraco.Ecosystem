@@ -728,3 +728,71 @@ On this SQLite host the showcase re-install hit the documented single-writer loc
 each time leaving the 44 pages it had written and saying so. That is the limit recorded in
 [COMPONENT-SHOWCASE.md](COMPONENT-SHOWCASE.md), not a new defect, and it is one more reason the released
 gate run belongs on SQL Server.
+
+## 20. Release-candidate re-run on `develop` (2026-12-23, `ea205744` + this commit)
+
+`develop` after the content groups, font sets and article widths (component schema `v39`, package `0.104.0`,
+`Unreleased` in the changelog). Every result is a **local run** in the development container; nothing here is a
+GitHub CI result. The package was packed from the commit (`sourceId …:clean`), not taken from an earlier nupkg:
+`Validate-Package.ps1` validates whatever nupkg is in `artifacts/packages`, and the first attempt of this run
+validated one built on 2026-12-22 until `Pack-Extension.ps1` was run first.
+
+| # | Gate | Result |
+| --- | --- | --- |
+| 1, 2 | package tests | 2359/2359 on Umbraco 18 and on 17 (after the fixes below) |
+| 3 | architecture | 82/82 |
+| 4 | client bundle | built |
+| 6a | advisory attribution | 4/4; the Starter Kit adds no advisory |
+| 8 | clean-host install | 4/4 scenarios (17 and 18, baseline and installed) |
+| 9 | artifact integrity | 16/16 |
+| 10 | real-content upgrade 0.103.0 → current, 18 and 17 | **18 of 19 on each channel** — see below |
+| 11 | package shape | VALID |
+| 12 | dependencies on nuget.org | **BLOCKED — owner action**, unchanged: Hub not published, Shared only 1.0.0 against `[1.1.0,2.0.0)` |
+| 13 | browser QA, 231 checks, Chromium, 1440/768/390 | **207 passed**; the 24 that did not are gate 14 |
+| 14 | visual regression | **no valid measurement**: the host's website is "My Website" on a green theme, the baselines are "QA Blank" on the default theme (as in section 16). Nothing was re-approved |
+
+### What the first browser run found, and what was fixed
+
+The first run of gate 13 on `ea205744` passed 195 of 231. Apart from gate 14, four checks failed at all three
+viewports:
+
+- **Page Listing had no demonstration (product gap, fixed).** The stricter variant check from `966003f4` (a variant
+  passes only with this component's own kind class) exposed that the showcase's Page Listing blocks listed
+  nothing and were hidden as empty. The fixture came from the blank starter kit, whose listing had no source, and
+  the showcase only re-pointed harvested `"page"` links, never a `$page:` reference in another field. Now the
+  blank kit's listing lists Home's pages (`"content": "$page:home"`), and the showcase points any page reference it
+  does not create at its own index. `ShowcaseBlueprintTests` asserts that no block names a page the plan does not
+  create. This was SK-08.14's "Related Content kit sample".
+- **Performance budget, 12 scripts against 10 (fixed at the cause).** 0.105 added Back to top and block video
+  backgrounds as two more scripts on every page. The budget was not raised: a page now writes three scripts
+  (header menu, Back to top, `umbfy-enhance.js`), and the loader imports each of the other ten only when the page
+  has its markup. A site's own `<script>` tag for one of them still works. `EnhancementLoaderTests` pins the three
+  and checks that every loader selector names a hook its script reads.
+- **Visual pickers "not installed" (measurement fault, fixed).** The suite searched for `UMBFY -` with `take=200`;
+  the package now ships 245 such data types, so Spacer Size fell past the first page. Each name is now searched
+  on its own.
+- **Getting Started ticks 54 against 6 (measurement fault, fixed).** The dashboard shows a checklist for every
+  website; the test compared the whole page with the first website's steps, which only held on a host with one
+  website. It now compares every website and requires the step count to match exactly.
+
+After the fixes all four pass at all three viewports, and the full run passes 207 of 231 (the 24 are gate 14).
+
+### Gate 10: an untouched website's page changed — owner decision
+
+Everything an upgrade must keep was kept on both channels: 61 documents, the unpublished edit, the published page,
+the version history and the rollback; 23 properties added and none removed. One check failed: "every other website
+came through untouched" compares the home page of a website nobody edited, byte for byte, before and after the
+upgrade. It differed by exactly the script tags 0.105 writes on every page (Back to top, and now the loader). No
+content changed. The check is doing what it says, so it was left as it is. Whether a release may change the
+markup every page carries (and so whether this check should compare content rather than bytes) is the owner's
+decision, not something to settle by editing the gate.
+
+Re-measured on this commit (packed from it, `sourceId c0081b44…:clean`): clean-host install 4/4, integrity
+16/16, upgrade 18 of 19 on each channel. The untouched home page is now 586 bytes *smaller* than before the upgrade
+(57 547 → 56 961 on 18): the same script tags, fewer of them. Same decision as above.
+
+### Showcase install on SQLite
+
+The setup step hit `SQLite Error 5: database is locked` on its first two attempts this session, then installed in
+20 seconds on a restarted host. This is the documented single-writer limit (section 18), not a new defect; the
+release run belongs on SQL Server.

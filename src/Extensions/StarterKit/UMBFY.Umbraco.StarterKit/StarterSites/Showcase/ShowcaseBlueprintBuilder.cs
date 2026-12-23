@@ -336,6 +336,15 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
     }
 
     /// <summary>
+    /// A <c>$page:</c> reference to a page of the starter site the fixture was harvested from, which this plan does
+    /// not create. A Page Listing whose source is such a page listed nothing and was hidden as empty; pointed at the
+    /// showcase index, it lists the showcase's own sections.
+    /// </summary>
+    internal static bool DanglingPageRef(string text) =>
+        text.StartsWith(BlueprintTokens.Page, StringComparison.Ordinal)
+        && !text[BlueprintTokens.Page.Length..].StartsWith(IndexRef, StringComparison.Ordinal);
+
+    /// <summary>
     /// Collects the media the block uses, and points every page link at the showcase index: a fixture harvested
     /// from a starter site links to that site's pages, which this plan does not create.
     /// </summary>
@@ -351,10 +360,17 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
 
                 foreach (KeyValuePair<string, JsonNode?> pair in obj.ToList())
                 {
-                    if (pair.Value is JsonValue value && value.TryGetValue(out string? text) &&
-                        text.StartsWith(BlueprintTokens.Media, StringComparison.Ordinal))
+                    if (pair.Value is JsonValue value && value.TryGetValue(out string? text))
                     {
-                        mediaRefs.Add(text[BlueprintTokens.Media.Length..]);
+                        if (text.StartsWith(BlueprintTokens.Media, StringComparison.Ordinal))
+                        {
+                            mediaRefs.Add(text[BlueprintTokens.Media.Length..]);
+                        }
+                        else if (DanglingPageRef(text))
+                        {
+                            obj[pair.Key] = BlueprintTokens.Page + IndexRef;
+                        }
+
                         continue;
                     }
 
@@ -363,9 +379,15 @@ public sealed class ShowcaseBlueprintBuilder : IShowcaseBlueprintBuilder
 
                 break;
             case JsonArray array:
-                foreach (JsonNode? item in array)
+                for (int i = 0; i < array.Count; i++)
                 {
-                    Rewrite(item, mediaRefs);
+                    if (array[i] is JsonValue value && value.TryGetValue(out string? text) && DanglingPageRef(text))
+                    {
+                        array[i] = BlueprintTokens.Page + IndexRef;
+                        continue;
+                    }
+
+                    Rewrite(array[i], mediaRefs);
                 }
 
                 break;

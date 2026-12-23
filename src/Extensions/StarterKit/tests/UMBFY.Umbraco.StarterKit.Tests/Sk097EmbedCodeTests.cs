@@ -201,7 +201,7 @@ public sealed class Sk097EmbedCodeTests
         string js = Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-code.js");
         Assert.Contains("navigator.clipboard.writeText(text)", js, StringComparison.Ordinal);
         Assert.Contains("code.textContent", js, StringComparison.Ordinal);
-        Assert.Contains("umbfy-code.js", Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/UmbfyHtmlHelperExtensions.cs"), StringComparison.Ordinal);
+        Assert.Contains("umbfy-code.js", (Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/UmbfyHtmlHelperExtensions.cs") + Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-enhance.js")), StringComparison.Ordinal);
         Assert.Contains("App_Plugins/UMBFY.StarterKit/umbfy-code.js", Read("tests/StarterKit/CleanHost/Fixtures/expected-installed.json"), StringComparison.Ordinal);
 
         string variants = Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/src/shared/variants.ts");

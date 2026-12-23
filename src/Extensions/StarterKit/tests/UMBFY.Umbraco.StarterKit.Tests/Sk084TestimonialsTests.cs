@@ -88,8 +88,11 @@ public sealed class Sk084TestimonialsTests
         Assert.Contains("[data-umbfy-carousel]", script, StringComparison.Ordinal);
         Assert.Contains("prefers-reduced-motion", script, StringComparison.Ordinal);
 
+        // 0.105: loaded through umbfy-enhance.js, which UmbfyScripts writes on every page, on a page with a carousel.
         string helpers = File.ReadAllText(Path.Combine(Root, "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/UmbfyHtmlHelperExtensions.cs"));
-        Assert.Contains("umbfy-carousel.js", helpers, StringComparison.Ordinal);
+        Assert.Contains("umbfy-enhance.js", helpers, StringComparison.Ordinal);
+        string loader = File.ReadAllText(Path.Combine(Root, "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-enhance.js"));
+        Assert.Contains("[\"umbfy-carousel.js\", \"[data-umbfy-carousel]\"]", loader, StringComparison.Ordinal);
         string fixture = File.ReadAllText(Path.Combine(Root, "tests/StarterKit/CleanHost/Fixtures/expected-installed.json"));
         Assert.Contains("App_Plugins/UMBFY.StarterKit/umbfy-carousel.js", fixture, StringComparison.Ordinal);
     }

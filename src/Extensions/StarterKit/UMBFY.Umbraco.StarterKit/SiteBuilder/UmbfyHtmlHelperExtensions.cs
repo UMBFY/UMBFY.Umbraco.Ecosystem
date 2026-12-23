@@ -415,21 +415,17 @@ public static class UmbfyHtmlHelperExtensions
         return new HtmlString(UmbfyConsentMarkup.Render(settings, site.IsNonPublic));
     }
 
-    /// <summary>Progressive-enhancement scripts (mobile navigation, tabs, countdown, forms, hero video, carousels, statistics count-up, gallery lightbox, click-to-load maps and embeds, code copy buttons, back to top, block video backgrounds). Place before &lt;/body&gt;.</summary>
+    /// <summary>
+    /// Progressive-enhancement scripts. Place before &lt;/body&gt;. The header menu and Back to top are on every page;
+    /// 0.105: the rest (tabs, countdown, forms, hero video, carousels, statistics count-up, gallery lightbox,
+    /// click-to-load maps and embeds, code copy buttons, block video backgrounds) are loaded by umbfy-enhance.js only
+    /// on a page that has their markup, so a page no longer downloads twelve scripts whatever it shows.
+    /// </summary>
     public static IHtmlContent UmbfyScripts(this IHtmlHelper html) =>
         new HtmlString(
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-mobile-nav.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-tabs.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-countdown.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-forms.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-hero-video.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-carousel.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-stats.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-lightbox.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-embed.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-code.js\"></script>\n" +
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-back-to-top.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-bg-video.js\"></script>\n");
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-enhance.js\"></script>\n");
 
     /// <summary>
     /// True when the page's first block already provides an h1 (a Hero), so the layout does not add

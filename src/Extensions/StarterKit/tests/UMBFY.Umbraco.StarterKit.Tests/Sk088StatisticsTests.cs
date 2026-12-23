@@ -133,7 +133,7 @@ public sealed class Sk088StatisticsTests
         Assert.Contains("el.textContent = final", script, StringComparison.Ordinal); // ends on the server's text
         Assert.Contains("aria-hidden", script, StringComparison.Ordinal);
 
-        Assert.Contains("umbfy-stats.js", Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/UmbfyHtmlHelperExtensions.cs"), StringComparison.Ordinal);
+        Assert.Contains("umbfy-stats.js", (Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/UmbfyHtmlHelperExtensions.cs") + Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-enhance.js")), StringComparison.Ordinal);
         Assert.Contains("App_Plugins/UMBFY.StarterKit/umbfy-stats.js", Read("tests/StarterKit/CleanHost/Fixtures/expected-installed.json"), StringComparison.Ordinal);
     }
 

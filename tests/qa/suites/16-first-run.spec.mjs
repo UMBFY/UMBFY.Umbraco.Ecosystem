@@ -33,8 +33,13 @@ test.describe("First-run setup and Help (#267)", () => {
 
     const sites = status.body?.websites ?? [];
     expect(sites.length, "the QA website should be reported by the setup status").toBeGreaterThan(0);
-    const steps = sites[0].steps ?? [];
-    expect(steps.length, "a website with no checklist steps is a broken first run").toBeGreaterThan(0);
+    for (const site of sites) {
+      expect((site.steps ?? []).length, `${site.name ?? "a website"} has no checklist steps: a broken first run`).toBeGreaterThan(0);
+    }
+
+    // The dashboard shows a checklist for every website on the host, so the page is compared with all of them,
+    // not with the first one alone (which only held on a host with a single website).
+    const steps = sites.flatMap((site) => site.steps ?? []);
 
     await openDashboard(page, "getting-started", "umbfy-sk-getting-started");
 
@@ -42,7 +47,7 @@ test.describe("First-run setup and Help (#267)", () => {
     const rendered = page.locator("ol.steps li.step");
     await expect(rendered.first()).toBeVisible();
     expect(await rendered.count(), "the checklist must show every step the API reports")
-      .toBeGreaterThanOrEqual(steps.length);
+      .toBe(steps.length);
 
     const doneInApi = steps.filter((s) => s.done).length;
     const doneOnPage = await page.locator("ol.steps li.step .visually-hidden", { hasText: /^Done$/ }).count();
