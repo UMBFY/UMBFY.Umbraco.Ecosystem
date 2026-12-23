@@ -716,7 +716,10 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             cta.IsEmpty ? null : cta,
             _links.ResolveMany(source.Links(SiteBuilderAliases.LegalLinks)).Where(l => l.CanRender).ToArray(),
             design.IsEmpty ? null : design,
-            newsletter);
+            newsletter)
+        {
+            ShowCredit = site.Bool(SiteBuilderAliases.ShowSiteCredit, defaultValue: true),
+        };
     }
 
     /// <summary>The website's social profiles (Settings › Company), in order.</summary>

@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v60";
+    public const string SchemaVersion = "starter-kit-site-builder-v61";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -110,6 +110,9 @@ public static class SiteBuilderAliases
     public const string FooterColumns = "footerColumns";
     public const string SocialLinks = "socialLinks";
     public const string Copyright = "copyright";
+
+    /// <summary>0.105: "Designed &amp; developed by UMBFY" under the copyright (on unless turned off).</summary>
+    public const string ShowSiteCredit = "showSiteCredit";
     public const string ShowBreadcrumbs = "showBreadcrumbs";
     /// <summary>SK-08.14: <c>after-header</c>, <c>in-banner</c>, <c>after-banner</c> or <c>before-footer</c>.</summary>
     public const string BreadcrumbPlacement = "breadcrumbPlacement";
@@ -829,7 +832,7 @@ public static class SiteBuilderAliases
     public static IReadOnlyList<string> SiteConfigurationProperties { get; } =
     [
         SiteName, Logo, LogoAlt, LogoInverse, Favicon, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, PageBannerStyle, CommonNotice, NotFoundPage, ContactEmail,
-        SearchResultsPage, StructuredDataEnabled,
+        SearchResultsPage, StructuredDataEnabled, ShowSiteCredit,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
         WebsiteHeader, HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign, Header.HeaderBuilderAliases.HeaderLayoutPreview, Header.HeaderBuilderAliases.HeaderLayout,
