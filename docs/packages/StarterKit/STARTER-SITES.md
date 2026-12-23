@@ -133,7 +133,14 @@ with no backoffice click. Set it in `appsettings.json` (or environment variables
 ## 3. Blueprint format
 
 Kits are JSON files embedded in the package (`StarterSites/Kits/*.json`), with SVG templates in
-`StarterSites/Media/*.svg`. Values are written in a compact, editor-neutral form and converted by
+`StarterSites/Media/*.svg` and real photos in `StarterSites/Media/*.webp` (0.105).
+
+**Photos (0.105).** A media entry whose template ends in `.webp` (or `.jpg`) is a bundled photo: it is installed as
+an Umbraco **Image** as it is, while an `.svg` template is recoloured to the theme and installed as a vector graphic.
+Heroes, article covers, case studies and the workspace image use photos; logos, avatars, the team illustration and
+the product screen stay SVG. Every photo is CC0, shows no identifiable person, and is recorded with its source in
+`StarterSites/Media/PHOTOS.md`; tests fail if one is missing from that record, is not a WebP, is over 150KB, or
+appears twice in one kit. Values are written in a compact, editor-neutral form and converted by
 `BlueprintValueConverter` according to the target property editor:
 
 ```json

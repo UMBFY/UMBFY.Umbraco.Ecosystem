@@ -340,6 +340,9 @@ public sealed partial class StarterKitComponentSchemaInstaller : IStarterKitComp
             await EnsureSiteBuilderAsync(dts, buttonGroup, socialLinks, blockGrid, created, skipped, diagnostics, cancellationToken)
                 .ConfigureAwait(false);
 
+            // 0.105: last, after every step that places Content fields: Intro, Content and Outro groups.
+            await ArrangeContentGroupsAsync(created, cancellationToken).ConfigureAwait(false);
+
             if (_options.Value.InstallDemoDocumentTypes)
             {
                 await EnsureDemoDocumentTypeAsync(

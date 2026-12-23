@@ -24,7 +24,14 @@ body.umbfy-site {
   font-weight: var(--umbfy-body-weight, 400);
   color: var(--umbfy-color-text-primary, #0f172a);
   background: var(--umbfy-color-surface-page, #fff);
+  /* 0.105: crisper glyphs on macOS (light text on dark sections no longer looks bold) and kerning/ligatures on. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
 }
+/* 0.105: no single-word last lines in running text; headings already balance. Browsers without support ignore it. */
+:where(.umbfy-site) :where(p, li, dd, blockquote, figcaption) { text-wrap: pretty; }
 .umbfy-main { flex: 1 0 auto; outline: none; }
 .umbfy-site img, .umbfy-site video { max-width: 100%; height: auto; }
 .umbfy-site a:not(.umbfy-btn) { color: var(--umbfy-color-text-link, #2563eb); text-underline-offset: 0.15em; }
@@ -88,12 +95,14 @@ body.umbfy-site {
    one place. A tag carries the semantics; a visual size is overridden with the .umbfy-type-* role classes below,
    which never change the tag. Fallbacks are the values that shipped before, so a theme that sets nothing looks
    unchanged. */
-.umbfy-site h1 { font-family: var(--umbfy-type-h1-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3.25rem)); font-weight: var(--umbfy-type-h1-weight, 700); line-height: var(--umbfy-type-h1-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h1-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h1-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h1-tracking, var(--umbfy-heading-letter-spacing, normal)); }
-.umbfy-site h2 { font-family: var(--umbfy-type-h2-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h2-size, clamp(1.6rem, 2.5vw + 1rem, 2.4rem)); font-weight: var(--umbfy-type-h2-weight, 700); line-height: var(--umbfy-type-h2-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h2-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h2-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h2-tracking, var(--umbfy-heading-letter-spacing, normal)); }
-.umbfy-site h3 { font-family: var(--umbfy-type-h3-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h3-size, 1.35rem); font-weight: var(--umbfy-type-h3-weight, 600); line-height: var(--umbfy-type-h3-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h3-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h3-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h3-tracking, var(--umbfy-heading-letter-spacing, normal)); }
-.umbfy-site h4 { font-family: var(--umbfy-type-h4-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h4-size, 1.15rem); font-weight: var(--umbfy-type-h4-weight, 600); line-height: var(--umbfy-type-h4-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h4-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h4-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h4-tracking, var(--umbfy-heading-letter-spacing, normal)); }
-.umbfy-site h5 { font-family: var(--umbfy-type-h5-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h5-size, 1.05rem); font-weight: var(--umbfy-type-h5-weight, 600); line-height: var(--umbfy-type-h5-line-height, var(--umbfy-heading-line-height, 1.3)); color: var(--umbfy-type-h5-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h5-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h5-tracking, var(--umbfy-heading-letter-spacing, normal)); }
-.umbfy-site h6 { font-family: var(--umbfy-type-h6-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h6-size, 1rem); font-weight: var(--umbfy-type-h6-weight, 600); line-height: var(--umbfy-type-h6-line-height, var(--umbfy-heading-line-height, 1.3)); text-transform: var(--umbfy-type-h6-text-transform, var(--umbfy-heading-text-transform, none)); color: var(--umbfy-type-h6-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); letter-spacing: var(--umbfy-type-h6-tracking, var(--umbfy-heading-letter-spacing, normal)); }
+/* 0.105: with no heading row or theme tracking set, a heading uses its level's optical tracking from the type scale
+   (h1 and h2 slightly tight, h6 slightly open) instead of browser-normal, which read loose at display sizes. */
+.umbfy-site h1 { font-family: var(--umbfy-type-h1-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h1-size, clamp(2rem, 4vw + 1rem, 3.25rem)); font-weight: var(--umbfy-type-h1-weight, 700); line-height: var(--umbfy-type-h1-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h1-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h1-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h1-tracking, var(--umbfy-heading-letter-spacing, var(--umbfy-type-h1-letter-spacing, normal))); }
+.umbfy-site h2 { font-family: var(--umbfy-type-h2-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h2-size, clamp(1.6rem, 2.5vw + 1rem, 2.4rem)); font-weight: var(--umbfy-type-h2-weight, 700); line-height: var(--umbfy-type-h2-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h2-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h2-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h2-tracking, var(--umbfy-heading-letter-spacing, var(--umbfy-type-h2-letter-spacing, normal))); }
+.umbfy-site h3 { font-family: var(--umbfy-type-h3-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h3-size, 1.35rem); font-weight: var(--umbfy-type-h3-weight, 600); line-height: var(--umbfy-type-h3-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h3-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h3-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h3-tracking, var(--umbfy-heading-letter-spacing, var(--umbfy-type-h3-letter-spacing, normal))); }
+.umbfy-site h4 { font-family: var(--umbfy-type-h4-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h4-size, 1.15rem); font-weight: var(--umbfy-type-h4-weight, 600); line-height: var(--umbfy-type-h4-line-height, var(--umbfy-heading-line-height, 1.2)); color: var(--umbfy-type-h4-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h4-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h4-tracking, var(--umbfy-heading-letter-spacing, var(--umbfy-type-h4-letter-spacing, normal))); }
+.umbfy-site h5 { font-family: var(--umbfy-type-h5-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h5-size, 1.05rem); font-weight: var(--umbfy-type-h5-weight, 600); line-height: var(--umbfy-type-h5-line-height, var(--umbfy-heading-line-height, 1.3)); color: var(--umbfy-type-h5-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); text-transform: var(--umbfy-type-h5-text-transform, var(--umbfy-heading-text-transform, none)); letter-spacing: var(--umbfy-type-h5-tracking, var(--umbfy-heading-letter-spacing, var(--umbfy-type-h5-letter-spacing, normal))); }
+.umbfy-site h6 { font-family: var(--umbfy-type-h6-font-family, var(--umbfy-font-family-heading, inherit)); font-size: var(--umbfy-type-h6-size, 1rem); font-weight: var(--umbfy-type-h6-weight, 600); line-height: var(--umbfy-type-h6-line-height, var(--umbfy-heading-line-height, 1.3)); text-transform: var(--umbfy-type-h6-text-transform, var(--umbfy-heading-text-transform, none)); color: var(--umbfy-type-h6-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); letter-spacing: var(--umbfy-type-h6-tracking, var(--umbfy-heading-letter-spacing, var(--umbfy-type-h6-letter-spacing, normal))); }
 /* 0.105 heading styles: a heading that takes another level's look (.umbfy-type-*) takes that level's colour too.
    Unset, every one falls back to the theme's heading colour, as before. */
 .umbfy-site :is(h1, h2, h3, h4, h5, h6).umbfy-type-display-xl { color: var(--umbfy-type-display-xl-color, var(--umbfy-color-text-heading, var(--umbfy-color-text-primary, #0f172a))); }
@@ -115,10 +124,17 @@ body.umbfy-site {
 .umbfy-site :is(strong, b) { font-weight: var(--umbfy-strong-weight, 650); }
 .umbfy-site :is(em, i) { font-style: italic; }
 /* Lists: marker colour and item rhythm come from the spacing scale, not from each component. */
-.umbfy-site :is(ul, ol) { padding-inline-start: var(--umbfy-list-indent, 1.25em); margin: 0 0 var(--umbfy-paragraph-space, var(--umbfy-space-4, 1rem)); }
-.umbfy-site :is(ul, ol):last-child { margin-bottom: 0; }
-.umbfy-site li { line-height: var(--umbfy-type-body-line-height, 1.6); }
-.umbfy-site li + li { margin-top: var(--umbfy-list-item-space, .35em); }
+/* Base list rules sit at element specificity (:where), so a component's own list class always wins: at class plus
+   element they outranked `.umbfy-social { padding: 0 }` and gave every component list a text indent. */
+:where(.umbfy-site) :is(ul, ol) { padding-inline-start: var(--umbfy-list-indent, 1.25em); margin: 0 0 var(--umbfy-paragraph-space, var(--umbfy-space-4, 1rem)); }
+:where(.umbfy-site) :is(ul, ol):last-child { margin-bottom: 0; }
+:where(.umbfy-site) li { line-height: var(--umbfy-type-body-line-height, 1.6); }
+/* Only text lists (no class of their own) get the item rhythm. A component list is laid out by its component, often
+   as a row (navigation, social links, legal links), where a top margin on every item but the first pushed them out
+   of line. Lists inside a nav are laid out by the nav (its rows and columns set their own gap). */
+.umbfy-site :is(ul, ol):not([class]):not(nav :is(ul, ol)) > li + li { margin-top: var(--umbfy-list-item-space, .35em); }
+/* Component lists that stack vertically keep the same rhythm they had before. */
+.umbfy-site :is(.umbfy-site-map__list, .umbfy-nav__children, .umbfy-mega__links, .umbfy-mobile-nav .umbfy-nav__list) > li + li { margin-top: var(--umbfy-list-item-space, .35em); }
 .umbfy-site :is(ul, ol) ::marker, .umbfy-site li::marker { color: var(--umbfy-list-marker-color, currentColor); }
 .umbfy-site blockquote { font-size: var(--umbfy-type-body-large-size, 1.125rem); line-height: var(--umbfy-type-body-large-line-height, 1.6); }
 /* V1 issue #434: highlighted text. A band's own highlight colours set these; with none set the browser's own
@@ -433,6 +449,24 @@ body.umbfy-site {
 .umbfy-nav__list { list-style: none; margin: 0; padding: 0; }
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav { margin-inline-start: auto; display: none; }
 :is(.umbfy-header__inner, .umbfy-header-menu) > .umbfy-nav .umbfy-nav__list { display: flex; gap: var(--umbfy-header-menu-gap, var(--umbfy-space-6, 1.5rem)); }
+/* 0.105: on desktop a menu label or header button never breaks mid-label ("Case / studies"). If the row is still too
+   full, umbfy-mobile-nav.js adds --tight (a narrower menu gap), then --collapsed (the menu moves behind the menu button,
+   as on a tablet). Without JavaScript whole items wrap to a second row instead. */
+@media (min-width: 64rem) {
+  .umbfy-header__inner > .umbfy-nav .umbfy-nav__list { flex-wrap: wrap; row-gap: 0; }
+  .umbfy-header__inner > .umbfy-nav .umbfy-nav__list > .umbfy-nav__item,
+  .umbfy-header__inner > .umbfy-header__cta .umbfy-btn { white-space: nowrap; }
+  .umbfy-header__inner > .umbfy-header__cta { flex-shrink: 0; }
+  .umbfy-component--header.umbfy-header--tight { --umbfy-header-menu-gap: var(--umbfy-space-4, 1rem); }
+  .umbfy-component--header.umbfy-header--collapsed .umbfy-header__inner > .umbfy-nav { display: none; }
+  .umbfy-component--header.umbfy-header--collapsed .umbfy-header__inner > .umbfy-header__cta { margin-inline-start: auto; }
+  .umbfy-component--header.umbfy-header--collapsed .umbfy-header__menu-toggle { display: inline-flex; order: 10; margin-inline-start: var(--umbfy-space-2, .5rem); }
+}
+/* 0.105: a sticky header with no shadow setting lifts softly once the page scrolls, so it reads as above the content. */
+.umbfy-component--header.umbfy-header--stuck:not([class*="umbfy-header--shadow-"], .umbfy-component--variant-floating, .umbfy-header--transparent) {
+  --umbfy-header-shadow: 0 1px 0 rgba(15, 23, 42, .03), 0 8px 20px -12px rgba(15, 23, 42, .22);
+}
+:where(.umbfy-component--header.umbfy-header--sticky) { transition: box-shadow var(--umbfy-motion-duration-normal, 200ms) var(--umbfy-motion-easing, ease); }
 .umbfy-nav__item { position: relative; }
 .umbfy-nav__link { display: block; padding-block: var(--umbfy-space-2, .5rem); color: var(--umbfy-header-nav, inherit) !important; text-decoration: none; font-weight: 500; }
 .umbfy-nav__link:hover { color: var(--umbfy-header-nav-hover, var(--umbfy-color-primary, #2563eb)) !important; }
@@ -1112,6 +1146,8 @@ html.umbfy-nav-open { overflow: hidden; }
   opacity: 1; text-decoration: underline;
 }
 .umbfy-footer__inner { display: grid; gap: var(--umbfy-space-8, 2rem); }
+/* The brand lines up with the top of the link columns beside it, not with their middle. */
+.umbfy-footer__inner > .umbfy-brand { align-self: start; }
 .umbfy-footer__groups { display: grid; gap: var(--umbfy-footer-gap, var(--umbfy-space-8, 2rem)); grid-template-columns: var(--umbfy-footer-cols, repeat(auto-fit, minmax(10rem, 1fr))); }
 .umbfy-footer__group-title,
 .umbfy-site .umbfy-component--footer .umbfy-footer__group-title {
@@ -1521,6 +1557,9 @@ html.umbfy-nav-open { overflow: hidden; }
 
 /* ---------------------------------------------------------------- hero */
 .umbfy-component--hero { background: var(--umbfy-color-surface-secondary, #f1f5f9); padding-block: var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)); }
+/* 0.105: on phones the default hero padding drops from space-20 to space-12, so the heading and first button are on
+   the first screen; an explicit Spacing setting (--umbfy-block-pad) still wins. */
+@media (max-width: 39.99rem) { .umbfy-component--hero { padding-block: var(--umbfy-block-pad, var(--umbfy-space-12, 3rem)); } }
 .umbfy-hero__inner { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: center; }
 /* Shared heading chrome (umbfyBlockHeading) — Hero, Text Section, marketing intros */
 .umbfy-heading,
@@ -1807,6 +1846,8 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-text-end .umbfy-card__body > :is(.umbfy-badge, .umbfy-card__mark) { align-self: flex-end; }
 .umbfy-card__title { margin: 0 !important; font-size: var(--umbfy-type-h4-size, 1.15rem) !important; }
 .umbfy-card__title a { color: inherit; text-decoration: none; }
+/* 0.105: the whole card is the link (title ::after); underline the title on hover/focus so it is clear what opens. */
+.umbfy-card:is(:hover, :focus-within) .umbfy-card__title a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
 .umbfy-card__title a::after { content: ""; position: absolute; inset: 0; }
 .umbfy-card p { color: var(--umbfy-color-text-secondary, #334155); }
 .umbfy-card__mark { display: inline-flex; line-height: 0; }
@@ -2070,7 +2111,9 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-stat__label { font-weight: 600; margin: var(--umbfy-space-2, .5rem) 0 0 !important; }
 .umbfy-stat__desc { font-size: .9rem; color: var(--umbfy-color-text-muted, #64748b); }
 
-.umbfy-logo-cloud__list { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--umbfy-space-8, 2rem) var(--umbfy-space-12, 3rem); }
+/* The column gap shrinks on phones: at a fixed 3rem two 10rem logos did not fit a 390px screen side by side, so
+   five logos stacked one per row down a whole screen. */
+.umbfy-logo-cloud__list { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--umbfy-space-6, 1.5rem) clamp(var(--umbfy-space-4, 1rem), 4vw, var(--umbfy-space-12, 3rem)); }
 /* Height and width caps together keep square marks and long wordmarks at a similar visual weight. */
 .umbfy-logo-cloud__item img { display: block; width: auto; height: auto; max-width: min(100%, 10rem); max-height: 3rem; object-fit: contain; filter: grayscale(1); opacity: .75; transition: filter var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)), opacity var(--umbfy-motion-hover, var(--umbfy-motion-duration-normal, 200ms)); }
 .umbfy-logo-cloud__item a:hover img, .umbfy-logo-cloud__item img:hover { filter: none; opacity: 1; }
@@ -2359,6 +2402,31 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-text-center .umbfy-text-section__box > * { margin-inline: auto; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-text-section__box { background: rgb(255 255 255 / .08); }
 .umbfy-article__footer { padding-block: var(--umbfy-space-8, 2rem) var(--umbfy-space-16, 4rem); }
+
+/* Article width (0.105). The text column follows the theme and the page's own Page Layout instead of the bare
+   narrow container, which a "narrow" theme sets to 36rem: too tight for long-form text. Default: the theme's
+   narrow width plus 8rem, kept between 44rem and 52rem (≈ 65–80 characters at body-large). The image breaks out
+   wider than the text, as editorial layouts do, and never past the page's content width.
+   --umbfy-article-width / --umbfy-article-media-width override both. */
+.umbfy-article {
+  --umbfy-article-text: var(--umbfy-article-width, clamp(44rem, calc(var(--umbfy-container-narrow, 40rem) + 8rem), 52rem));
+  --umbfy-article-media: var(--umbfy-article-media-width, min(calc(var(--umbfy-article-text) + 16rem), var(--umbfy-container-default, 64rem)));
+}
+.umbfy-layout--narrow .umbfy-article {
+  --umbfy-article-text: var(--umbfy-article-width, var(--umbfy-container-narrow, 40rem));
+  --umbfy-article-media: var(--umbfy-article-media-width, calc(var(--umbfy-article-text) + 8rem));
+}
+.umbfy-layout--wide .umbfy-article {
+  --umbfy-article-text: var(--umbfy-article-width, min(calc(var(--umbfy-container-narrow, 40rem) + 16rem), 60rem));
+  --umbfy-article-media: var(--umbfy-article-media-width, var(--umbfy-container-wide, 80rem));
+}
+:is(.umbfy-layout--full, .umbfy-layout--landing) .umbfy-article {
+  --umbfy-article-text: var(--umbfy-article-width, var(--umbfy-container-default, 64rem));
+  --umbfy-article-media: var(--umbfy-article-media-width, 100%);
+}
+.umbfy-article .umbfy-container--narrow { max-width: var(--umbfy-article-text); }
+.umbfy-article .umbfy-article__image.umbfy-container { max-width: var(--umbfy-article-media); }
+:is(.umbfy-layout--full, .umbfy-layout--landing) .umbfy-article__image img { border-radius: 0; }
 
 /* ---------------------------------------------------------------- contact form */
 .umbfy-contact-form__layout { display: grid; gap: var(--umbfy-space-8, 2rem); }
@@ -3748,6 +3816,28 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
   .umbfy-component--variant-app-mock .umbfy-hero__media { grid-column: 2; grid-row: 1 / span 6; }
 }
 
+/* 0.105: split heroes. The media used to span "1 / span 6" rows; with three text items the three empty rows still
+   added their gaps (about 96px of dead space under the hero) and a taller image pushed the text to the top. Now a
+   flexible row above and below the text absorbs the difference, so text and media centre against each other, each
+   text item has its own row, and the spacing between them is a margin, so an empty row costs nothing (!important
+   because the description resets its own margin with !important against the base paragraph rules). */
+@media (min-width: 64rem) {
+  @supports selector(:nth-child(1 of a)) {
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner { grid-template-rows: minmax(0, 1fr) repeat(8, auto) minmax(0, 1fr); row-gap: 0; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > .umbfy-hero__media { grid-row: 1 / -1; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(1 of :not(.umbfy-hero__media)) { grid-row: 2; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(2 of :not(.umbfy-hero__media)) { grid-row: 3; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(3 of :not(.umbfy-hero__media)) { grid-row: 4; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(4 of :not(.umbfy-hero__media)) { grid-row: 5; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(5 of :not(.umbfy-hero__media)) { grid-row: 6; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(6 of :not(.umbfy-hero__media)) { grid-row: 7; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(7 of :not(.umbfy-hero__media)) { grid-row: 8; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(8 of :not(.umbfy-hero__media)) { grid-row: 9; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :not(.umbfy-hero__media) ~ :not(.umbfy-hero__media) { margin-top: var(--umbfy-space-8, 2rem) !important; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :not(.umbfy-hero__media) ~ .umbfy-hero__actions { margin-top: calc(var(--umbfy-space-8, 2rem) + var(--umbfy-space-2, .5rem)) !important; }
+  }
+}
+
 /* ---------- team (0.91): Grid, Cards, Featured First, Compact, Round Photos, List, Side by Side ---------- */
 .umbfy-team__list { display: grid; gap: var(--umbfy-card-gap, var(--umbfy-space-6, 1.5rem)); grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
 @media (min-width: 64rem) {
@@ -3884,7 +3974,9 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 
 /* ---------- Around: countdown, schedule, case studies ---------- */
 .umbfy-countdown { text-align: center; }
-.umbfy-countdown__units { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--umbfy-space-4, 1rem) var(--umbfy-space-6, 1.5rem); list-style: none; margin: 0; padding: 0; }
+/* One row from tablets up: four units that wrapped 3 + 1 in a narrow section read as a broken timer. Phones go two
+   by two below. */
+.umbfy-countdown__units { display: flex; flex-wrap: nowrap; justify-content: center; gap: var(--umbfy-space-4, 1rem); list-style: none; margin: 0; padding: 0; }
 /* Centred by default (heading too); Start / End alignment moves the heading and the timer together. */
 .umbfy-component--countdown:not(.umbfy-text-start):not(.umbfy-text-end) .umbfy-section-header { text-align: center; margin-inline: auto; }
 .umbfy-component--countdown.umbfy-text-start .umbfy-countdown { text-align: start; }
@@ -4266,8 +4358,20 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 .umbfy-back-to-top:focus-visible { outline: 3px solid var(--umbfy-focus-color, var(--umbfy-color-primary, #2563eb)); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .umbfy-back-to-top { transition: none; } }
 @media print { .umbfy-back-to-top { display: none; } }
-/* The button rests over the footer's last row: keep the legal links clear of it. */
+/* The button rests over the footer's last row: keep the legal links clear of it. From 64rem the page gutter is wider
+   than the button plus its offset, so a little room at the end of the row is enough; below that the row stacks and
+   the room goes underneath. A band of empty footer under the copyright on every desktop page was the old cost. */
 .umbfy-js .umbfy-footer__bottom { padding-bottom: 3.5rem; }
+@media (min-width: 64rem) {
+  /* Room the button needs (offset 1rem + 2.75rem + .5rem clear) less the room the page gutter already gives, so a wide
+     screen keeps the legal links flush with the container edge. */
+  .umbfy-js .umbfy-footer__bottom {
+    padding-bottom: 0;
+    padding-inline-end: max(0px, 4.25rem
+      - (100vw - min(100vw, var(--umbfy-block-width, var(--umbfy-section-width, var(--umbfy-container-wide, 80rem))))) / 2
+      - var(--umbfy-container-gutter, 1rem) * 1.5);
+  }
+}
 
 /* ---------- page layout (SK-08.4.7) ----------
    A page's Layout tab sets the width of its sections. Only <main> changes: the header and footer keep the

@@ -39,23 +39,23 @@
     },
     {
       "ref": "workspace",
-      "template": "workspace.svg",
-      "name": "Team at work"
+      "template": "photo-workspace.webp",
+      "name": "Photo — laptop by a window"
     },
     {
       "ref": "cover-1",
-      "template": "cover-grid.svg",
-      "name": "Article cover — grid"
+      "template": "photo-cover-towers.webp",
+      "name": "Article cover — towers"
     },
     {
       "ref": "cover-2",
-      "template": "cover-steps.svg",
-      "name": "Article cover — steps"
+      "template": "photo-cover-notebook.webp",
+      "name": "Article cover — notebook and coffee"
     },
     {
       "ref": "cover-3",
-      "template": "cover-waves.svg",
-      "name": "Article cover — waves"
+      "template": "photo-cover-architecture.webp",
+      "name": "Article cover — architecture"
     },
     {
       "ref": "client-1",

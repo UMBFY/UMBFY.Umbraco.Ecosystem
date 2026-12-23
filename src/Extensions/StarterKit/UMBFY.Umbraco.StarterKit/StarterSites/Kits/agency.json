@@ -28,8 +28,8 @@
     },
     {
       "ref": "hero",
-      "template": "hero-studio.svg",
-      "name": "Hero illustration"
+      "template": "photo-studio.webp",
+      "name": "Hero photo — design studio desk"
     },
     {
       "ref": "team",
@@ -38,38 +38,38 @@
     },
     {
       "ref": "workspace",
-      "template": "workspace.svg",
-      "name": "Workspace"
+      "template": "photo-workspace.webp",
+      "name": "Photo — laptop by a window"
     },
     {
       "ref": "cover-1",
-      "template": "cover-waves.svg",
-      "name": "Article cover — waves"
+      "template": "photo-cover-architecture.webp",
+      "name": "Article cover — architecture"
     },
     {
       "ref": "cover-2",
-      "template": "cover-grid.svg",
-      "name": "Article cover — grid"
+      "template": "photo-cover-towers.webp",
+      "name": "Article cover — towers"
     },
     {
       "ref": "cover-3",
-      "template": "cover-circles.svg",
-      "name": "Article cover — circles"
+      "template": "photo-cover-wall.webp",
+      "name": "Article cover — yellow wall"
     },
     {
       "ref": "case-1",
-      "template": "cover-lines.svg",
-      "name": "Case study — Northwind"
+      "template": "photo-cover-skyline.webp",
+      "name": "Article cover — skyline"
     },
     {
       "ref": "case-2",
-      "template": "cover-steps.svg",
-      "name": "Case study — Fabrikam"
+      "template": "photo-cover-notebook.webp",
+      "name": "Article cover — notebook and coffee"
     },
     {
       "ref": "case-3",
-      "template": "cover-circles.svg",
-      "name": "Case study — Contoso"
+      "template": "photo-cover-bridge.webp",
+      "name": "Article cover — bridge at night"
     },
     {
       "ref": "client-1",

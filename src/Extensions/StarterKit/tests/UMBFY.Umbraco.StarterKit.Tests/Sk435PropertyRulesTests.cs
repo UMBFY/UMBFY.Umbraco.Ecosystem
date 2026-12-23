@@ -39,12 +39,22 @@ public sealed class Sk435PropertyRulesTests
             Assert.Equal(StarterKitPropertyRules.RuleSchemaVersion, rule.Specification.SchemaVersion);
             Assert.Equal("and", rule.Specification.Condition.Logic);
             Assert.Single(rule.Specification.Condition.Conditions);
-            Assert.Equal("isTrue", rule.Specification.Condition.Conditions[0].Operator);
         });
+
+        // "Show outro" is off by default, so "is ticked" is right. "Show intro" is on unless turned off and an
+        // untouched block stores nothing, which Property Rules reads as not ticked: the intro rule fires only on an
+        // explicit off ("equals false" never matches an empty value).
+        RuleCondition outro = export.Rules.Select(r => r.Specification.Condition.Conditions[0])
+            .Single(c => c.PropertyAlias == ComponentSchemaAliases.ShowOutroAlias);
+        Assert.Equal("isTrue", outro.Operator);
+        RuleCondition intro = export.Rules.Select(r => r.Specification.Condition.Conditions[0])
+            .Single(c => c.PropertyAlias == ComponentSchemaAliases.ShowIntroAlias);
+        Assert.Equal("equals", intro.Operator);
+        Assert.Equal(["false"], intro.Values);
     }
 
     [Fact]
-    public void The_intro_rule_shows_the_heading_and_the_text_under_it_and_hides_them_otherwise()
+    public void The_intro_rule_hides_the_heading_and_the_text_under_it_when_turned_off_and_shows_them_otherwise()
     {
         ExportedRule intro = StarterKitPropertyRules
             .Build([Full(CardsKey, "umbfyCardsContent")], DateTimeOffset.UnixEpoch)
@@ -53,8 +63,9 @@ public sealed class Sk435PropertyRulesTests
         Assert.Equal(["heading", "description"], intro.Specification.Targets.Select(t => t.PropertyAlias));
         Assert.All(intro.Specification.Targets, target =>
         {
-            Assert.Equal("show", target.OnMatch.Visibility);
-            Assert.Equal("hide", target.OnMismatch.Visibility);
+            // The condition is "turned off", so a match hides and anything else (on, or never set) shows.
+            Assert.Equal("hide", target.OnMatch.Visibility);
+            Assert.Equal("show", target.OnMismatch.Visibility);
 
             // Hiding a field must not make it required or read-only: the rule governs what is on screen and
             // nothing else, so a block that is switched off still publishes.

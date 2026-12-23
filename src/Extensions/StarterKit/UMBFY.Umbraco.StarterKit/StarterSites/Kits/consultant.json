@@ -27,13 +27,13 @@
     },
     {
       "ref": "hero",
-      "template": "hero-advisor.svg",
-      "name": "Growth chart"
+      "template": "photo-advisor.webp",
+      "name": "Hero photo — bright meeting room"
     },
     {
       "ref": "workspace",
-      "template": "workspace.svg",
-      "name": "Office"
+      "template": "photo-workspace.webp",
+      "name": "Photo — laptop by a window"
     },
     {
       "ref": "team",
@@ -42,18 +42,18 @@
     },
     {
       "ref": "cover-1",
-      "template": "cover-steps.svg",
-      "name": "Insight cover — steps"
+      "template": "photo-cover-notebook.webp",
+      "name": "Article cover — notebook and coffee"
     },
     {
       "ref": "cover-2",
-      "template": "cover-lines.svg",
-      "name": "Insight cover — lines"
+      "template": "photo-cover-skyline.webp",
+      "name": "Article cover — skyline"
     },
     {
       "ref": "cover-3",
-      "template": "cover-grid.svg",
-      "name": "Insight cover — grid"
+      "template": "photo-cover-towers.webp",
+      "name": "Article cover — towers"
     },
     {
       "ref": "client-1",

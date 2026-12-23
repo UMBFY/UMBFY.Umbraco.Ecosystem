@@ -4,6 +4,55 @@
 
 ### Added
 
+- **Fonts tab simplified, like Colours.** A new **Font set** picker at the top offers twelve ready heading + body
+  pairings, each drawn in its own fonts. Picking one fills Heading font and Body font, which can still be changed
+  one by one. The Fonts tab now shows only Font set, Heading font, Body font, Font hosting, base text size, line
+  height and **Your fonts**, which is the one place to add a font of your own. The pickers' duplicate "Your own
+  font" source is gone, except for a theme that still uses it. The earlier own-font fields and the text
+  fine-tuning moved to Advanced (Own font (earlier versions), Text details), with their values kept. Schema stamp
+  `starter-kit-component-schema-v39`. 42 visual property editors.
+
+- **Intro, Content and Outro groups on every section's Content tab.** A headed section's Content tab is now three
+  groups: **Intro** (Show intro, Heading, the text under it), **Content** (what the block is about) and **Outro**
+  (Show outro and the closing block). The intro's text (`description`) moved into a new shared composition,
+  **UMBFY Block Intro Text** (`umbfyBlockIntroText`, fixed key `…000053`), next to the existing Heading and Intro
+  compositions; Text Section and FAQ keep their own `introduction`, which also sits in Intro. Block values are
+  stored by alias, so every block keeps its text; a site that had pointed a section's description at its own data
+  type keeps it there. Hero and CTA Banner get the same groups (no intro switch). Schema stamp
+  `starter-kit-component-schema-v38`. Verified on a copy of a populated v37 database: the upgrade reports
+  success, every section's fields are in the three groups, and pages render the existing intro text unchanged.
+- **Property Rules: the intro rule no longer hides the heading of untouched blocks.** "Show intro" is on unless
+  turned off, so a block nobody has opened since it arrived stores no value, which Property Rules reads as not
+  ticked: the old "is ticked → show" rule hid Heading and Description while the switch showed on. The intro rule
+  now fires on an explicit off only ("equals false → hide, otherwise show"); the outro rule is unchanged. The
+  export also covers Text Section's and FAQ's `introduction`. **After upgrading, fetch the rules again and import
+  them with Overwrite** — the moved `description` has a new property key. Checked in the backoffice on Feature
+  Grid: as opened, off, back on, and with the outro on.
+- **Articles follow the theme and the page's Page Layout.** The article text used the theme's bare narrow
+  container, which a "narrow" theme sets to 36rem (576px), too tight for long-form reading. The text column is now
+  the theme's narrow width plus 8rem, kept between 44rem and 52rem (narrow theme 44rem, standard 48rem, wide
+  52rem). The cover image breaks out wider than the text, up to the page's content width. The article's own
+  **Page Layout** now applies: Narrow (reading width), Wide, Full width / Landing (image edge to edge, square
+  corners). `--umbfy-article-width` and `--umbfy-article-media-width` override both. Measured at 1920px on a
+  narrow theme: text 576 → 704px, image 896px; Narrow 576/704, Wide 832/1088, Full 896/full width; phones unchanged.
+
+- **Header and card polish.** A sticky header with no shadow setting gets a soft shadow once the page scrolls (an
+  explicit Header › Shadow setting still wins; floating and transparent headers are unchanged). Linked cards underline
+  their title on hover and keyboard focus, so it is clear the whole card opens.
+
+- **Default typography polish.** Headings with no tracking set now use their level's optical tracking from the type
+  scale (h1/h2 slightly tight, h6 slightly open) instead of browser-normal. Running text (paragraphs, list items,
+  quotes, captions) uses `text-wrap: pretty`, so no single-word last lines. The site uses antialiased font smoothing
+  and kerning. A heading row or theme tracking still wins.
+
+- **Real photos in the starter sites.** Heroes (agency, consultant, physiotherapy), article and case-study covers,
+  and the workspace image are now real photos instead of flat illustrations: ten CC0 photos (public domain, no
+  attribution, no identifiable people), WebP at 1200px, about 500KB in all, recorded with their sources in
+  `StarterSites/Media/PHOTOS.md`. They install as Umbraco Image media and the component showcase picks them up from
+  the kits. Logos, avatars and the SaaS product screen stay themed SVG. Existing sites are untouched: only sites
+  created from a kit after the upgrade get the photos. Evidence:
+  `evidence/2026-12-22-starter-photos-{agency,physio-and-cases}.png`.
+
 - **Heading styles library (new Headings tab).** The Base heading (scale, weight, case, line height, letter
   spacing of every heading) and a card per text role: Display XL and L, Heading 1–6, Body large, Body, Body
   small, Caption, Eyebrow and label, Button label. Each card draws the role in its own font, colour, weight and
@@ -124,6 +173,34 @@
 
 ### Fixed
 
+- **Split heroes no longer end in a band of empty space, and their text centres against the image.** The hero media
+  spanned six grid rows; with three text items the three empty rows still added their gaps, about 96px under the
+  content (agency hero 725 → 629px tall at 1440px), and a photo taller than the text pushed the text to the top. Split
+  left / right and app-mock heroes now use a flexible row above and below the text. Spacing between heading,
+  description and buttons is unchanged. On phones the default hero padding is `space-12` instead of `space-20`, so
+  the heading and first button fit on the first screen; an explicit Spacing setting still wins.
+  Evidence: `evidence/2026-12-23-frontend-hero.png`.
+
+- **Desktop headers no longer break menu labels or the header button.** With a long menu in a narrow container,
+  labels wrapped mid-label ("Case / studies") and the button went onto two lines. Labels and buttons now stay on one
+  line. When the row is too full, the menu gap narrows (`umbfy-header--tight`); if it still does not fit, the menu moves
+  behind the menu button, as on a tablet (`umbfy-header--collapsed`), and the drawer works the same at any width.
+  Without JavaScript, whole items wrap to a second row. Evidence: `evidence/2026-12-22-frontend-header-collapse.png`.
+
+- **Starter-site logos no longer cut off long site names.** The generated logo was a fixed 260px canvas, so a
+  name like "Northbridge Design Collective" showed as "Northbridge Desi". The canvas now grows with the name
+  (`SvgTemplates.LogoWidth`). Logos of existing sites are unchanged; re-create the logo media to pick this up.
+  Evidence: `evidence/2026-12-22-frontend-logo-and-type.png`.
+
+- **Frontend layout: rows line up and component lists lose a stray indent.** The site's base list rules outranked
+  every component's own list class, so ten component lists (social links, logo cloud, countdown, pricing plans,
+  statistics, testimonials, process, schedule…) carried a 20px text indent, and every list item but the first got a
+  top margin, which pushed header, top-bar, footer, social and legal links out of line by 2–6px. The base rules now
+  sit at element specificity and the item rhythm applies only to text lists. Also: the countdown stays on one row
+  above phone width (it wrapped 3 + 1 in narrow sections), a phone shows two logos per row instead of one, the
+  footer brand lines up with the top of its link columns, and desktop footers lose the 56px empty band under the
+  copyright (kept below 64rem, where the back-to-top button would cover the legal links). Evidence:
+  `evidence/2026-12-22-frontend-footer-{before,after}.png`.
 - **Showcase removal reads every child (merge blocker).** Removing the showcase checked only the first 500
   children of each page (and the first 200 relations of each image) for customer content, so a customer page
   past that limit could be deleted with its parent, and an image used by the customer's own pages could be

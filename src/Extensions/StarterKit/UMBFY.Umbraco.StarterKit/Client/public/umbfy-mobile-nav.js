@@ -11,6 +11,9 @@
  * - Header Design (SK-08.4.3): scroll state for any header that reacts to scrolling, hide-on-scroll
  *   (sticky headers hide while scrolling down and return when scrolling up), and the phone menu as a
  *   modal drawer / full screen, or a non-modal panel under the header ("dropdown").
+ * - Tight desktop header (0.105): when the brand, menu and buttons do not fit on one row (a long menu in a narrow
+ *   container), the header gets --tight, which narrows the menu gap; if that is still not enough it gets --collapsed:
+ *   the menu moves behind the menu button, exactly as on a tablet. Items never break mid-label.
  * - Bottom dock (0.95): its Menu entry is a second toggle for the same phone menu; focus returns to whichever
  *   toggle opened it. A dock set to hide on scroll slides away while scrolling down.
  *
@@ -257,6 +260,36 @@
     // Keyboard users tabbing into a hidden header bring it back.
     header.addEventListener("focusin", () => header.classList.remove("umbfy-header--hidden"));
   }
+
+  /* ------------------------------------------------------------ tight desktop header */
+  const desktop = window.matchMedia("(min-width: 64rem)");
+  const fitHeaders = () => {
+    document.querySelectorAll(".umbfy-component--header .umbfy-header__inner").forEach((inner) => {
+      const header = inner.closest(".umbfy-component--header");
+      header.classList.remove("umbfy-header--tight", "umbfy-header--collapsed");
+      if (!desktop.matches) return;
+      const list = inner.querySelector(":scope > .umbfy-nav .umbfy-nav__list");
+      const first = list && list.firstElementChild;
+      const tooFull = () => (!!first && list.getBoundingClientRect().height > first.getBoundingClientRect().height * 1.5)
+        || inner.scrollWidth > inner.clientWidth + 1;
+      if (!tooFull()) return;
+      header.classList.add("umbfy-header--tight");
+      if (tooFull()) header.classList.add("umbfy-header--collapsed");
+    });
+  };
+  fitHeaders();
+  if ("ResizeObserver" in window) {
+    let pending = false;
+    const observer = new ResizeObserver(() => {
+      if (pending) return;
+      pending = true;
+      window.requestAnimationFrame(() => { pending = false; fitHeaders(); });
+    });
+    document.querySelectorAll(".umbfy-component--header .umbfy-header__inner").forEach((inner) => observer.observe(inner));
+  } else {
+    window.addEventListener("resize", fitHeaders, { passive: true });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHeaders);
 
   /* ------------------------------------------------------------ bottom dock */
   const dock = document.querySelector("[data-umbfy-dock].umbfy-dock--hide-on-scroll");
