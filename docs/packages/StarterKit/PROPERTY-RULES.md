@@ -38,7 +38,7 @@ That is the whole change. Two rules per headed element type, and two on the Them
 
 | Rule | When | Then | Otherwise |
 | --- | --- | --- | --- |
-| Intro | `showIntro` is ticked | show `heading` and `description` | hide both |
+| Intro | `showIntro` is explicitly turned off (`equals false`) | hide `heading` and `description` (or `introduction`) | show them |
 | Outro | `showOutro` is ticked | show `outroHeading`, `outroDescription`, `outroButtons` | hide all three |
 | Heading font (Theme) | `fontHeadingId` is `custom` ("Your own font") | show `fontHeadingName`, `fontHeadingCategory`, `fontHeadingFiles` | hide all three |
 | Body font (Theme) | `fontBodyId` is `custom` | show `fontBodyName`, `fontBodyCategory`, `fontBodyFiles` | hide all three |
@@ -53,7 +53,22 @@ Property Rules, does not install it, does not write its tables and does nothing 
 It writes a payload; an administrator imports it. That is also what makes the change theirs: the rules are
 ordinary rules afterwards, editable, removable, and visible next to any others on the content type.
 
+Why the intro rule reads "turned off" rather than "ticked": **Show intro** is on unless turned off, so a block
+nobody has opened since it arrived stores nothing for it, and Property Rules reads an empty value as not ticked.
+"Ticked → show" would hide the heading of every such block while its switch showed on. "Equals false" never
+matches an empty value, so those blocks keep their heading, and only an editor's own off hides it. **Show outro**
+is off by default, so "ticked → show" is right for it.
+
+## Where the fields sit (0.105)
+
+A section's Content tab has three groups: **Intro** (Show intro, Heading, and the text under it), **Content** and
+**Outro** (Show outro, Outro heading, Outro text, Outro buttons). The text under the heading comes from the shared
+**UMBFY Block Intro Text** composition, so the rules target that composition's `description` on every section.
+
 ## Re-importing
+
+**After upgrading to 0.105, import again with Overwrite.** The upgrade moves each section's `description` into
+the Intro Text composition, which gives it a new property key; rules from an earlier file point at the old key.
 
 Each rule's id is derived from the element type and the part, so the file always carries the same two ids for
 the same element. Importing it again updates those two rules rather than adding another pair — and if an

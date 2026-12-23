@@ -319,6 +319,16 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     continue;
                 }
 
+                // 0.105: a field already in one of the Content tab's groups (Intro, Content, Outro) is placed; the
+                // group step owns its position, so moving it back to the tab would only be undone again.
+                if (string.Equals(groupAlias, ContentTab, StringComparison.OrdinalIgnoreCase)
+                    && contentType.PropertyGroups.Any(g => g.Alias != null
+                        && g.Alias.StartsWith(ContentTab + "/", StringComparison.OrdinalIgnoreCase)
+                        && g.PropertyTypes?.Contains(alias) == true))
+                {
+                    continue;
+                }
+
                 if (!(group.PropertyTypes?.Contains(alias) ?? false))
                 {
                     contentType.MovePropertyType(alias, groupAlias);

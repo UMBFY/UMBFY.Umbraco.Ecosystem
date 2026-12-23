@@ -99,7 +99,7 @@ public static class ComponentSchemaAliases
     public const string InstagramManualPost = "umbfyInstagramManualPost";
     public const string DemoSk07DocumentType = "umbfySk07DemoPage";
 
-    public const string SchemaInstallerVersion = "starter-kit-component-schema-v37";
+    public const string SchemaInstallerVersion = "starter-kit-component-schema-v38";
 
     // Element compositions (shared Block Grid fields — aliases stay stable for content JSON)
     public const string BlockHeadingComposition = "umbfyBlockHeading";
@@ -111,6 +111,12 @@ public static class ComponentSchemaAliases
 
     /// <summary>0.104 (#435): the intro's own switch, separate from the heading it hides.</summary>
     public const string BlockIntroComposition = "umbfyBlockIntro";
+
+    /// <summary>
+    /// 0.105: the intro's text under the heading (<c>description</c>), shared by every section that has one, so the
+    /// intro's switch, heading and text all come from compositions and sit together in the Intro group.
+    /// </summary>
+    public const string BlockIntroTextComposition = "umbfyBlockIntroText";
 
     /// <summary>0.104 (#435): the shared accessible-label field for items that carry a link.</summary>
     public const string ItemAccessibilityComposition = "umbfyItemAccessibility";
@@ -225,5 +231,6 @@ public static class ComponentSchemaAliases
     public static readonly Guid BlockChromeCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000042");
     public static readonly Guid BlockOutroCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000050");
     public static readonly Guid BlockIntroCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000051");
+    public static readonly Guid BlockIntroTextCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000053");
     public static readonly Guid ItemAccessibilityCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000052");
 }

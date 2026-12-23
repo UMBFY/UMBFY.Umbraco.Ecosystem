@@ -312,6 +312,24 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // 0.105: the intro's text joins its switch and heading in a composition. Every section that introduces its
+        // body with a "description" gets it; Text Section and FAQ keep their own "introduction", Content + Media has
+        // none. Block values are stored by alias, so moving the property keeps every block's text.
+        IContentType introText = await EnsureElementAsync(
+                ComponentSchemaAliases.BlockIntroTextCompositionKey,
+                ComponentSchemaAliases.BlockIntroTextComposition,
+                "UMBFY Block Intro Text",
+                "Shared text under a section's heading (composition).",
+                "icon-paragraph",
+                SchemaFolderCatalog.DocCompositionsKey,
+                [
+                    Prop("description", "Description", dts.Description, "content", "Content", 2, "Short paragraph under the heading."),
+                ],
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         foreach (Guid key in HeadingCompositionTargets)
         {
             await AttachCompositionAsync(key, heading, ["heading"], created, cancellationToken).ConfigureAwait(false);
@@ -359,6 +377,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
         {
             await AttachCompositionAsync(key, intro, [ComponentSchemaAliases.ShowIntroAlias], created, cancellationToken)
                 .ConfigureAwait(false);
+            if (HasPackageDescription(key, dts.Description.Key))
+            {
+                await MoveDescriptionToIntroTextAsync(key, introText, created, cancellationToken).ConfigureAwait(false);
+            }
             await AttachCompositionAsync(
                     key,
                     outro,
@@ -382,6 +404,60 @@ public sealed partial class StarterKitComponentSchemaInstaller
         {
             await AttachCompositionAsync(key, chrome, ["sectionStyle", "background", "spacing", "responsive"], created, cancellationToken)
                 .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// 0.105: true when the section's own "description" is still on the package's Description data type, so moving it
+    /// into the Intro Text composition changes nothing an editor sees. A site that pointed it at its own data type
+    /// keeps it, as with every repoint (ADR-0011).
+    /// </summary>
+    private bool HasPackageDescription(Guid elementKey, Guid descriptionDataTypeKey) =>
+        _contentTypes.Get(elementKey) is { } element
+        && element.PropertyTypes.FirstOrDefault(p => string.Equals(p.Alias, "description", StringComparison.OrdinalIgnoreCase)) is { } own
+        && own.DataTypeKey == descriptionDataTypeKey;
+
+    /// <summary>
+    /// 0.105: removes the section's own "description" and attaches the Intro Text composition, which brings the same
+    /// alias back on the same data type. Block values are stored by alias, so every block keeps its text.
+    /// (<see cref="IsLocallyDefinedProperty"/> reads <c>CompositionPropertyTypes</c>, which also lists a type's own
+    /// properties, so <see cref="AttachCompositionAsync"/> never strips one; this does it explicitly, for this one
+    /// field only, and leaves the other attachments as they have always behaved.)
+    /// </summary>
+    private async Task MoveDescriptionToIntroTextAsync(Guid elementKey, IContentType introText, List<string> created, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_contentTypes.Get(elementKey) is not { } element || element.ContentTypeCompositionExists(introText.Alias))
+        {
+            return;
+        }
+
+        // One save: the own field goes and the composition that brings it back comes in together, so a failure
+        // leaves the section exactly as it was (and the next start tries again).
+        element.RemovePropertyType("description");
+        try
+        {
+            if (!element.AddContentType(introText))
+            {
+                _logger.LogWarning("Could not attach the Intro Text composition to {Element}; its description stays its own.", element.Alias);
+                return;
+            }
+        }
+        catch (InvalidCompositionException ex)
+        {
+            _logger.LogWarning(ex, "Could not attach the Intro Text composition to {Element}; its description stays its own.", element.Alias);
+            return;
+        }
+
+        Attempt<ContentTypeOperationStatus> update =
+            await _contentTypes.UpdateAsync(element, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (update.Success)
+        {
+            created.Add(element.Alias + ":" + introText.Alias + ":composition");
+        }
+        else
+        {
+            _logger.LogWarning("Could not move {Element}'s description to the Intro Text composition: {Status}", element.Alias, update.Result);
         }
     }
 

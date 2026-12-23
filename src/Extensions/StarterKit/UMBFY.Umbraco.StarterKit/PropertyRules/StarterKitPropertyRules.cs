@@ -38,8 +38,11 @@ public static class StarterKitPropertyRules
     /// </summary>
     private static readonly Guid RuleNamespace = Guid.Parse("a1000001-0435-4000-8000-000000000001");
 
-    /// <summary>The intro's switch and the fields it governs, in the order the renderer writes them.</summary>
-    private static readonly string[] IntroTargets = ["heading", "description"];
+    /// <summary>
+    /// The intro's switch and the fields it governs, in the order the renderer writes them. 0.105: Text Section and
+    /// FAQ name their intro text "introduction".
+    /// </summary>
+    private static readonly string[] IntroTargets = ["heading", "description", "introduction"];
 
     /// <summary>The outro's switch and the three fields that make up the closing block.</summary>
     private static readonly string[] OutroTargets =
@@ -65,10 +68,14 @@ public static class StarterKitPropertyRules
 
         foreach (RuleElement element in elements.OrderBy(e => e.Alias, StringComparer.Ordinal))
         {
+            // "Show intro" is on unless turned off, and a block that was never opened stores nothing for it. Property
+            // Rules reads an empty value as not ticked, so "is ticked" would hide the heading of every existing block.
+            // The rule therefore fires on an explicit off only: "equals false" never matches an empty value.
             Add(rules, element, ComponentSchemaAliases.ShowIntroAlias, IntroTargets, "intro",
                 "Intro: the section header follows its switch",
                 "While \"Show intro\" is on, the heading and the text under it are shown. Off hides them here as "
-                + "well as on the page; nothing is cleared.");
+                + "well as on the page; nothing is cleared.",
+                "equals", ["false"], hideOnMatch: true);
 
             Add(rules, element, ComponentSchemaAliases.ShowOutroAlias, OutroTargets, "outro",
                 "Outro: the closing block follows its switch",
@@ -101,7 +108,8 @@ public static class StarterKitPropertyRules
         string name,
         string description,
         string @operator = "isTrue",
-        IReadOnlyList<string>? values = null)
+        IReadOnlyList<string>? values = null,
+        bool hideOnMatch = false)
     {
         if (!element.Properties.TryGetValue(switchAlias, out Guid switchKey))
         {
@@ -115,7 +123,9 @@ public static class StarterKitPropertyRules
             {
                 // Show on match, hide otherwise. A target that acted only on the match would leave the field
                 // hidden for good the first time the switch went off.
-                targets.Add(new RuleTarget(key, alias, "currentElement", Show, Hide));
+                targets.Add(hideOnMatch
+                    ? new RuleTarget(key, alias, "currentElement", Hide, Show)
+                    : new RuleTarget(key, alias, "currentElement", Show, Hide));
             }
         }
 

@@ -4,6 +4,23 @@
 
 ### Added
 
+- **Intro, Content and Outro groups on every section's Content tab.** A headed section's Content tab is now three
+  groups: **Intro** (Show intro, Heading, the text under it), **Content** (what the block is about) and **Outro**
+  (Show outro and the closing block). The intro's text (`description`) moved into a new shared composition,
+  **UMBFY Block Intro Text** (`umbfyBlockIntroText`, fixed key `…000053`), next to the existing Heading and Intro
+  compositions; Text Section and FAQ keep their own `introduction`, which also sits in Intro. Block values are
+  stored by alias, so every block keeps its text; a site that had pointed a section's description at its own data
+  type keeps it there. Hero and CTA Banner get the same groups (no intro switch). Schema stamp
+  `starter-kit-component-schema-v38`. Verified on a copy of a populated v37 database: the upgrade reports
+  success, every section's fields are in the three groups, and pages render the existing intro text unchanged.
+- **Property Rules: the intro rule no longer hides the heading of untouched blocks.** "Show intro" is on unless
+  turned off, so a block nobody has opened since it arrived stores no value, which Property Rules reads as not
+  ticked: the old "is ticked → show" rule hid Heading and Description while the switch showed on. The intro rule
+  now fires on an explicit off only ("equals false → hide, otherwise show"); the outro rule is unchanged. The
+  export also covers Text Section's and FAQ's `introduction`. **After upgrading, fetch the rules again and import
+  them with Overwrite** — the moved `description` has a new property key. Checked in the backoffice on Feature
+  Grid: as opened, off, back on, and with the outro on.
+
 - **Header and card polish.** A sticky header with no shadow setting gets a soft shadow once the page scrolls (an
   explicit Header › Shadow setting still wins; floating and transparent headers are unchanged). Linked cards underline
   their title on hover and keyboard focus, so it is clear the whole card opens.
