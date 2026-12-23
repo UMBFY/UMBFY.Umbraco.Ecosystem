@@ -1557,6 +1557,9 @@ html.umbfy-nav-open { overflow: hidden; }
 
 /* ---------------------------------------------------------------- hero */
 .umbfy-component--hero { background: var(--umbfy-color-surface-secondary, #f1f5f9); padding-block: var(--umbfy-block-pad, var(--umbfy-space-20, 5rem)); }
+/* 0.105: on phones the default hero padding drops from space-20 to space-12, so the heading and first button are on
+   the first screen; an explicit Spacing setting (--umbfy-block-pad) still wins. */
+@media (max-width: 39.99rem) { .umbfy-component--hero { padding-block: var(--umbfy-block-pad, var(--umbfy-space-12, 3rem)); } }
 .umbfy-hero__inner { display: grid; gap: var(--umbfy-space-8, 2rem); align-items: center; }
 /* Shared heading chrome (umbfyBlockHeading) — Hero, Text Section, marketing intros */
 .umbfy-heading,
@@ -3786,6 +3789,28 @@ iframe[data-umbfy-hero-player] { pointer-events: none; }
 @media (min-width: 48rem) {
   .umbfy-component--hero.umbfy-component--variant-app-mock.umbfy-hero--has-media .umbfy-hero__inner { grid-template-columns: 1.1fr .9fr; column-gap: var(--umbfy-space-16, 4rem); }
   .umbfy-component--variant-app-mock .umbfy-hero__media { grid-column: 2; grid-row: 1 / span 6; }
+}
+
+/* 0.105: split heroes. The media used to span "1 / span 6" rows; with three text items the three empty rows still
+   added their gaps (about 96px of dead space under the hero) and a taller image pushed the text to the top. Now a
+   flexible row above and below the text absorbs the difference, so text and media centre against each other, each
+   text item has its own row, and the spacing between them is a margin, so an empty row costs nothing (!important
+   because the description resets its own margin with !important against the base paragraph rules). */
+@media (min-width: 64rem) {
+  @supports selector(:nth-child(1 of a)) {
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner { grid-template-rows: minmax(0, 1fr) repeat(8, auto) minmax(0, 1fr); row-gap: 0; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > .umbfy-hero__media { grid-row: 1 / -1; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(1 of :not(.umbfy-hero__media)) { grid-row: 2; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(2 of :not(.umbfy-hero__media)) { grid-row: 3; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(3 of :not(.umbfy-hero__media)) { grid-row: 4; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(4 of :not(.umbfy-hero__media)) { grid-row: 5; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(5 of :not(.umbfy-hero__media)) { grid-row: 6; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(6 of :not(.umbfy-hero__media)) { grid-row: 7; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(7 of :not(.umbfy-hero__media)) { grid-row: 8; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :nth-child(8 of :not(.umbfy-hero__media)) { grid-row: 9; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :not(.umbfy-hero__media) ~ :not(.umbfy-hero__media) { margin-top: var(--umbfy-space-8, 2rem) !important; }
+  .umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner > :not(.umbfy-hero__media) ~ .umbfy-hero__actions { margin-top: calc(var(--umbfy-space-8, 2rem) + var(--umbfy-space-2, .5rem)) !important; }
+  }
 }
 
 /* ---------- team (0.91): Grid, Cards, Featured First, Compact, Round Photos, List, Side by Side ---------- */

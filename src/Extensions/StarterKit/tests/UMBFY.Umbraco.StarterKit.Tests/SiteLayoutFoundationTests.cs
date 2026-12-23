@@ -81,6 +81,25 @@ public sealed class SiteLayoutFoundationTests
         Assert.Contains(".umbfy-card:is(:hover, :focus-within) .umbfy-card__title a { text-decoration: underline;", Css, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Split heroes spanned "1 / span 6" rows: with three text items the empty rows still added their gaps (about
+    /// 96px under the hero) and a taller image pushed the text to the top.
+    /// </summary>
+    [Fact]
+    public void Split_heroes_centre_text_against_media_without_empty_row_gaps()
+    {
+        const string inner = ".umbfy-component--hero:is(.umbfy-component--variant-split-left, .umbfy-component--variant-split-right, .umbfy-component--variant-app-mock).umbfy-hero--has-media .umbfy-hero__inner";
+        Assert.Contains(inner + " { grid-template-rows: minmax(0, 1fr) repeat(8, auto) minmax(0, 1fr); row-gap: 0; }", Css, StringComparison.Ordinal);
+        Assert.Contains(inner + " > .umbfy-hero__media { grid-row: 1 / -1; }", Css, StringComparison.Ordinal);
+        for (int k = 1; k <= 8; k++)
+        {
+            Assert.Contains($"{inner} > :nth-child({k} of :not(.umbfy-hero__media)) {{ grid-row: {k + 1}; }}", Css, StringComparison.Ordinal);
+        }
+
+        Assert.Contains(inner + " > :not(.umbfy-hero__media) ~ :not(.umbfy-hero__media) { margin-top: var(--umbfy-space-8, 2rem) !important; }", Css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-width: 39.99rem) { .umbfy-component--hero { padding-block: var(--umbfy-block-pad, var(--umbfy-space-12, 3rem)); } }", Css, StringComparison.Ordinal);
+    }
+
     private static string Root()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);

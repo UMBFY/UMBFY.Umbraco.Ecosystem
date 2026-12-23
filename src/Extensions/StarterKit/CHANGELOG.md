@@ -141,6 +141,14 @@
 
 ### Fixed
 
+- **Split heroes no longer end in a band of empty space, and their text centres against the image.** The hero media
+  spanned six grid rows; with three text items the three empty rows still added their gaps, about 96px under the
+  content (agency hero 725 → 629px tall at 1440px), and a photo taller than the text pushed the text to the top. Split
+  left / right and app-mock heroes now use a flexible row above and below the text. Spacing between heading,
+  description and buttons is unchanged. On phones the default hero padding is `space-12` instead of `space-20`, so
+  the heading and first button fit on the first screen; an explicit Spacing setting still wins.
+  Evidence: `evidence/2026-12-23-frontend-hero.png`.
+
 - **Desktop headers no longer break menu labels or the header button.** With a long menu in a narrow container,
   labels wrapped mid-label ("Case / studies") and the button went onto two lines. Labels and buttons now stay on one
   line. When the row is too full, the menu gap narrows (`umbfy-header--tight`); if it still does not fit, the menu moves
