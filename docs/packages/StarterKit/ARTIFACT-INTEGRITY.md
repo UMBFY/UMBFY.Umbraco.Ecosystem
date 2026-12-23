@@ -13,7 +13,7 @@ Every pack writes a provenance sidecar beside the nupkg, `<nupkg>.build.json`:
 ```json
 {
   "packageId": "UMBFY.Umbraco.StarterKit",
-  "nupkg": "UMBFY.Umbraco.StarterKit.0.104.0.nupkg",
+  "nupkg": "UMBFY.Umbraco.StarterKit.0.105.0.nupkg",
   "sha256": "…",
   "sourceId": "<tree>:<dirty>",
   "commit": "…",
