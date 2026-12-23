@@ -33,4 +33,15 @@ public sealed class HubSummaryResponseModel
     public string? PortalSupportUrl { get; init; }
 
     public string? PortalInstallationsUrl { get; init; }
+
+    /// <summary>
+    /// Whether the backoffice is being served from a development host.
+    /// </summary>
+    /// <remarks>
+    /// On localhost, a loopback address or a .localhost, .local or .test name, every feature is
+    /// already enabled and no licence applies. Asking someone to connect an account there invites
+    /// them to spend a site of their allowance on a machine that never needed one, and the site
+    /// count is what they are paying for.
+    /// </remarks>
+    public bool IsDevelopmentHost { get; init; }
 }

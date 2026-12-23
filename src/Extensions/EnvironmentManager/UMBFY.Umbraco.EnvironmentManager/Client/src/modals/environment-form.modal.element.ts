@@ -36,7 +36,15 @@ export class UmbfyEmEnvironmentFormModalElement extends UmbModalBaseElement<
   @state() private _name = "";
   @state() private _type = "Staging";
   @state() private _endpoint = "";
-  @state() private _authenticationType = "ApiKey";
+  /**
+   * Pairing is the way environments get connected, so a hand-made one starts with no credential.
+   *
+   * This defaulted to "ApiKey", which made the API key field required: opening the form and
+   * pressing Save produced "API key is required for remote ApiKey authentication." before the
+   * operator had done anything wrong. The key, when there is one, comes from the other
+   * environment's share code rather than being typed.
+   */
+  @state() private _authenticationType = "None";
   @state() private _expectedRemoteIdentity = "";
   @state() private _apiKey = "";
   @state() private _isEnabled = true;
@@ -52,12 +60,12 @@ export class UmbfyEmEnvironmentFormModalElement extends UmbModalBaseElement<
       this._name = env.name;
       this._type = env.type;
       this._endpoint = env.endpoint ?? "";
-      this._authenticationType = env.authenticationType || "ApiKey";
+      this._authenticationType = env.authenticationType || "None";
       this._expectedRemoteIdentity = env.expectedRemoteIdentity ?? "";
       this._isEnabled = env.isEnabled;
     } else if (this.data?.mode === "create") {
       this._type = "Staging";
-      this._authenticationType = "ApiKey";
+      this._authenticationType = "None";
     }
   }
 

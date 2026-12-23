@@ -1,0 +1,92 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+    <RootNamespace>UMBFY.Umbraco.PropertyRules</RootNamespace>
+    <AssemblyName>UMBFY.Umbraco.PropertyRules</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <Version>0.1.0</Version>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <Company>UMBFY Technologies LLP</Company>
+    <Authors>krishparmar;UMBFY</Authors>
+    <Copyright>Copyright © UMBFY Technologies LLP</Copyright>
+    <PackageId>UMBFY.Umbraco.PropertyRules</PackageId>
+    <Title>UMBFY Property Rules</Title>
+    <Description>UMBFY Property Rules is a free, standalone no-code conditional engine for Umbraco property editors. Show, hide, disable, make read-only or conditionally require any Document Type or Element Type property based on the values of other properties, with immediate reaction in the content editor and enforcement on publish. Works in Block List, Block Grid, nested blocks, block settings and culture variants. No account, no licence key and no external service: everything runs against your own Umbraco database. For Umbraco CMS 17 and 18.</Description>
+    <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;umbfy;property-rules;conditional;conditional-validation;conditional-visibility;validation;property-editor;document-type;element-type;block-grid;block-list;no-code;free</PackageTags>
+    <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/PropertyRules</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageOutputPath>$(RepoRoot)artifacts/packages/PropertyRules/</PackageOutputPath>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <ClientDir>$(MSBuildProjectDirectory)\Client</ClientDir>
+    <ClientOutDir>$(MSBuildProjectDirectory)\wwwroot\App_Plugins\UMBFY.PropertyRules</ClientOutDir>
+    <ClientEntryJs>$(ClientOutDir)\umbfy-property-rules.js</ClientEntryJs>
+    <SkipClientBuild Condition="'$(SkipClientBuild)' == ''">false</SkipClientBuild>
+  </PropertyGroup>
+
+  <!--
+    ADR-0019 D1: Property Rules is a free standalone package. It must NOT reference
+    UMBFY.Umbraco.Shared, UMBFY.Umbraco.Hub or any other UMBFY assembly, directly or
+    transitively, so that installing it never pulls in the Hub, licensing or portal
+    connectivity. PropertyRules_MustNotReferenceAnyUmbfyAssembly in the architecture
+    tests fails the build if that ever changes.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Umbraco.Cms.Core" />
+    <PackageReference Include="Umbraco.Cms.Infrastructure" />
+    <PackageReference Include="Umbraco.Cms.Web.Common" />
+    <PackageReference Include="Umbraco.Cms.Api.Management" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Remove="Client\**" />
+    <Content Remove="packages.*.lock.json" />
+    <None Remove="packages.*.lock.json" />
+    <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" Pack="false" />
+    <None Include="icon.png" Pack="true" PackagePath="\" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />
+    <ClientBuildInput Include="$(ClientDir)\src\**\*.*" />
+    <ClientBuildInput Include="$(ClientDir)\public\**\*.*" />
+    <ClientBuildInput Include="$(ClientDir)\package.json" />
+    <ClientBuildInput Include="$(ClientDir)\tsconfig.json" />
+    <ClientBuildInput Include="$(ClientDir)\vite.config.ts" />
+  </ItemGroup>
+
+  <Target Name="RestorePropertyRulesNpm"
+          BeforeTargets="BuildPropertyRulesClient"
+          Condition="'$(SkipClientBuild)' != 'true' And !Exists('$(RepoRoot)node_modules')">
+    <Message Importance="high" Text="UMBFY.PropertyRules: restoring npm dependencies..." />
+    <Exec Command="npm ci" WorkingDirectory="$(RepoRoot)" />
+  </Target>
+
+  <Target Name="BuildPropertyRulesClient"
+          BeforeTargets="ResolveStaticWebAssetsConfiguration;AssignTargetPaths;PrepareForBuild"
+          Condition="'$(SkipClientBuild)' != 'true'"
+          Inputs="@(ClientBuildInput)"
+          Outputs="$(ClientEntryJs)">
+    <Message Importance="high" Text="UMBFY.PropertyRules: building App_Plugins into wwwroot..." />
+    <MakeDir Directories="$(ClientOutDir)" Condition="!Exists('$(ClientOutDir)')" />
+    <Exec Command="npm run build --workspace @umbfy/umbraco-property-rules" WorkingDirectory="$(RepoRoot)" />
+    <Error Text="Client build did not produce $(ClientEntryJs)." Condition="!Exists('$(ClientEntryJs)')" />
+  </Target>
+  <ItemGroup>
+    <!-- The tests cover internal helpers such as PublishedCultureReader directly. -->
+    <InternalsVisibleTo Include="UMBFY.Umbraco.PropertyRules.Tests" />
+  </ItemGroup>
+
+</Project>

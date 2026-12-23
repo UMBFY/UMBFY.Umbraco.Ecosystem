@@ -13,6 +13,7 @@ using UMBFY.Umbraco.EnvironmentManager.Tests.Helpers;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
 using Xunit;
+using Umbraco.Cms.Core.Configuration;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Tests.Api;
 
@@ -186,7 +187,12 @@ public sealed class EnvironmentsControllerTests
             LocalEnvironmentType = "Local",
         });
         var validator = new RemoteEndpointValidator(options);
-        var registryService = new EnvironmentRegistryService(registry, credentials, validator);
+        var registryService = new EnvironmentRegistryService(
+            registry,
+            credentials,
+            validator,
+            new UmbracoVersion(),
+            new EnvironmentManagerModule());
         var connectionService = new EnvironmentConnectionService(registry, credentials, remote, validator);
         var capabilities = new EnvironmentCapabilityCatalog(registry);
         var diagnostics = new EnvironmentDiagnosticsService(

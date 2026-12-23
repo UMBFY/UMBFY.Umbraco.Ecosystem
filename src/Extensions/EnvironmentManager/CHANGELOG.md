@@ -44,8 +44,83 @@
 
 - **Installs the UMBFY Hub:** the package now depends on `UMBFY.Umbraco.Hub` (`[1.0.0,2.0.0)`), so the UMBFY section, "Connect UMBFY Account", licences and update checks come with it. Nothing contacts the UMBFY portal until the site is connected.
 
+### Changed
+
+- **Differences are grouped by Umbraco type, and a promotion can be narrowed to some of them.**
+  Everything arrived as one flat list, so finding the document type you changed meant reading every
+  row, and the plan was always built from the whole comparison. The plan endpoint has always
+  accepted `{ mode: "selected", differenceIds }`, matched against each difference's stable key —
+  the UI simply never sent it. Items and whole categories can now be ticked, and Create plan
+  promotes the selection when there is one. Categories fold away, and the list says when it is
+  showing only the first page of a large comparison rather than implying it is the whole set.
+- **A difference opens in a sidebar instead of a pane pinned beside the list.** The detail pane took
+  half the width of the view and stood empty until something was picked, which is most of the time,
+  so the list of differences was squeezed into the other half. The detail is now an Umbraco sidebar
+  modal — the backoffice's own answer to "tell me more about this row" — and the list has the full
+  width. The comparison-wide dependency counts stayed on the compare screen, where they describe
+  what they are about, rather than following one item into its sidebar.
+- **The comparison summary reads as five counts of the same kind.** `.conflict` styled both the
+  summary badge and the detail-panel alert, so the alert's 2px border and padding inflated the
+  Conflicts chip into a mis-sized box next to four small ones. The counts are now equal-width
+  cells, a zero is muted rather than competing, and each difference row carries its state as a
+  coloured edge instead of one more grey border.
+- **Sync & Deploy shows one stage at a time.** Selecting environments, the comparison, the
+  differences, the plan, preflight, approval, execution, verification and recovery all rendered in
+  one column, so the page answered "everything at once" to the question "what do I do now?". Each
+  stage now shows its own work; the chosen pair stays on screen in a compact bar with a way back to
+  change it, and the step rail — which looked like four buttons and did nothing — returns to any
+  stage already reached. A request to skip ahead is ignored: there is no plan to review before one
+  is built.
+- **Pairing is the way environments get connected.** "Share this environment" was hidden inside an
+  unlabelled "More…" dropdown, while the route beside it opened a form that defaulted Authentication
+  to "API key" and then refused to save without one — so the first attempt at adding an environment
+  by hand always ended in "API key is required for remote ApiKey authentication." before the
+  operator had done anything wrong. Share is now a button of its own, a new environment starts with
+  no credential, and the single-environment panel points at pairing with the full form named as the
+  fallback for a peer that cannot generate a code.
+
 ### Fixed
 
+- **A single operator can approve their own promotion.** The approval policy forbids self-approval and
+  nothing carried configuration into it, so the evaluator always fell back to its own default: on a site
+  with one backoffice user, a promotion they requested could never be approved by anyone and `Approve`
+  failed with `SelfApprovalNotAllowed`. The policy is now built from
+  `UMBFY:EnvironmentManager:Approval` — `RequesterCanApproveOwnPlan` (off by default, so team
+  governance is unchanged) plus the three required-approval counts, each floored at `1` so a `0` in
+  configuration cannot remove the gate. While self-approval is off, the approval panel says who has to
+  approve and which setting changes it, instead of only failing on the click.
+- **Comparing no longer fails because an environment has never been snapshotted.** `Compare` resolved
+  "the latest successful snapshot" for each side and threw `Source environment has no successful
+  snapshot.` when there was none. Whichever direction happened to have one worked, so the apparent
+  fix was to swap source and target — which silently compares the wrong way round and then plans a
+  promotion in that direction. Comparing with `useLatestSuccessfulSnapshots` now captures a snapshot
+  for a side that has none, which is what asking to compare implies. A snapshot that already exists
+  is still reused, an explicitly named snapshot id is never replaced by a fresh capture, and a
+  capture that fails reports which environment and why instead of a bare "no successful snapshot".
+- **A site that has been restarted is no longer mistaken for a cluster.** Node heartbeats live in the
+  shared database, so they outlive the process that wrote them. A node past the stale threshold was
+  marked Stale but still counted towards the topology for ever, and each application start takes a
+  new node identity from the hosting instance id. A single site restarted a few times therefore
+  reported itself as a multi-node cluster with Partial confidence, and readiness blocked every
+  promotion on a site with no cluster at all. A node silent for more than an hour no longer counts —
+  far longer than the stale threshold, so a peer that is merely restarting, deploying or recycling
+  still counts and promotion safety does not quietly relax.
+- **The local environment shows its own Umbraco version.** It is registered with no endpoint, because
+  there is nothing to call: it is this site. Nothing ever probed it, so the one environment a new
+  install has appeared on every screen with "—" for its Umbraco version and "—" for when it was last
+  checked. The version is in process; it is now recorded at start-up.
+- **The dashboard no longer contradicts itself on a fresh install.** `setupIncomplete` records only
+  that nobody clicked through the setup guide to the end, and it was counted as a problem: a fresh
+  install showed "Needs attention 1" linking to an empty Activity list, and a warning that setup was
+  incomplete, next to a readiness badge reading Ready. Whether the guide was finished is now a
+  suggestion beside the guide, not a count of problems. "Ready" also had the info tone, which the
+  backoffice theme paints the same pink-red as the active tab, so a healthy system announced itself
+  in the colour everything else uses for trouble.
+- **Sync & Deploy no longer offers a comparison it cannot run.** With one environment registered both
+  selects showed it — no target had been chosen, and the select had no empty option to show for that
+  — so the screen looked ready and refused to work, and the button was disabled with nothing to say.
+  A single-environment install now gets the reason and a way to connect a second environment, on both
+  Sync & Deploy and Environments, and Compare says what is missing when it cannot run.
 - **Lists no longer page in memory.** Ten NPoco stores (deployments, approvals, promotion plans, drift
   baselines/checks/events, recovery plans/assessments/approvals/executions, credential audits) fetched the whole
   table and then applied `Skip`/`Take` in LINQ, so every request read every row. They now page in SQL with

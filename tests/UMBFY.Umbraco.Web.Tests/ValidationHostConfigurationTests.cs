@@ -159,7 +159,15 @@ public sealed class ValidationHostConfigurationTests
     [Fact]
     public void CompiledChannel_MatchesDefaultHostWhenTestsAreNotRetargeted()
     {
+        // The host must compile as 18 by default. When the run itself was retargeted with
+        // -p:UmbracoChannel=17, the host is expected to report 17 and asserting 18 would be
+        // asserting the opposite of what was asked for, which is what the test's name has
+        // always said.
+#if UMBRACO_CHANNEL_17
+        Assert.Equal("17", UMBFY.Umbraco.Web.CompiledUmbracoChannel.Value);
+#else
         Assert.Equal("18", UMBFY.Umbraco.Web.CompiledUmbracoChannel.Value);
+#endif
     }
 
     [Fact]

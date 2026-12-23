@@ -3,6 +3,7 @@ using UMBFY.Umbraco.EnvironmentManager.Domain.Connection;
 using UMBFY.Umbraco.EnvironmentManager.Domain.Environments;
 using UMBFY.Umbraco.EnvironmentManager.Security;
 using UMBFY.Umbraco.Shared;
+using Umbraco.Cms.Core.Configuration;
 
 namespace UMBFY.Umbraco.EnvironmentManager.Services;
 
@@ -12,15 +13,64 @@ public sealed class EnvironmentRegistryService
     private readonly IEnvironmentRegistry _registry;
     private readonly IEnvironmentCredentialStore _credentials;
     private readonly RemoteEndpointValidator _endpointValidator;
+    private readonly IUmbracoVersion _umbracoVersion;
+    private readonly IEnvironmentManagerModule _module;
 
     public EnvironmentRegistryService(
         IEnvironmentRegistry registry,
         IEnvironmentCredentialStore credentials,
-        RemoteEndpointValidator endpointValidator)
+        RemoteEndpointValidator endpointValidator,
+        IUmbracoVersion umbracoVersion,
+        IEnvironmentManagerModule module)
     {
         _registry = Ensure.NotNull(registry, nameof(registry));
         _credentials = Ensure.NotNull(credentials, nameof(credentials));
         _endpointValidator = Ensure.NotNull(endpointValidator, nameof(endpointValidator));
+        _umbracoVersion = Ensure.NotNull(umbracoVersion, nameof(umbracoVersion));
+        _module = Ensure.NotNull(module, nameof(module));
+    }
+
+    /// <summary>
+    /// Fills in what this installation already knows about itself, for the environment that is
+    /// this installation.
+    /// </summary>
+    /// <remarks>
+    /// The local environment is registered with no endpoint, so nothing ever probed it and its
+    /// connection state stayed empty. Every screen then showed the one environment a new install
+    /// has with "—" for its Umbraco version and "—" for when it was last checked, as though the
+    /// package could not see the site it is running inside. There is nothing to probe: the version
+    /// is in process.
+    /// </remarks>
+    public async Task<ManagedEnvironment> DescribeLocalInstanceAsync(
+        ManagedEnvironment local,
+        CancellationToken cancellationToken = default)
+    {
+        Ensure.NotNull(local, nameof(local));
+
+        string version = _umbracoVersion.Version.ToString(3);
+        if (local.Type != EnvironmentType.Local
+            || string.Equals(local.Connection.DetectedUmbracoVersion, version, StringComparison.Ordinal))
+        {
+            return local;
+        }
+
+        var connection = new EnvironmentConnectionState(
+            local.Connection.AuthenticationType,
+            local.Connection.CredentialReference,
+            local.Connection.ExpectedRemoteIdentity,
+            local.Connection.VerifiedRemoteIdentity,
+            ConnectionStatus.Healthy,
+            lastCheckedUtc: DateTimeOffset.UtcNow,
+            lastSuccessfulConnectionUtc: DateTimeOffset.UtcNow,
+            detectedUmbracoVersion: version,
+            detectedPackageVersion: _module.Version,
+            local.Connection.DetectedProtocolVersion,
+            local.Connection.LastHealthState,
+            lastStatusDetail: "This installation.",
+            local.Connection.DiscoveredCapabilities);
+
+        return await _registry.UpdateConnectionStateAsync(local.Id, connection, actor: null, cancellationToken)
+            .ConfigureAwait(false) ?? local;
     }
 
     public Task<IReadOnlyList<ManagedEnvironment>> ListAsync(CancellationToken cancellationToken = default) =>

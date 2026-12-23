@@ -1,0 +1,178 @@
+/**
+ * English UI text.
+ *
+ * Every user-facing string in this package lives here or in `ar.ts`; none is inlined in a
+ * component. `ar.completeness.test.ts` fails if a key exists here and not there, so a new
+ * string cannot ship untranslated.
+ */
+
+export default {
+  umbfyPropertyRules: {
+    // Generic
+    name: "Property Rules",
+    description:
+      "Show, hide, disable or conditionally require properties, based on the value of other properties. No code.",
+
+    // Property picker
+    properties: "Properties",
+    searchProperties: "Search properties",
+    searchPropertiesPlaceholder: "Name, alias or editor",
+    noPropertiesMatch: "No property matches your search.",
+    selectedCount: "%0% selected",
+    selected: "Selected",
+    ungrouped: "Other properties",
+    mandatory: "Mandatory",
+    mandatoryOnContentType: "This property is Mandatory on the content type itself.",
+    variesByCulture: "Varies by culture",
+    variesByCultureHint: "This property holds a separate value per language.",
+    inherited: "Inherited",
+    inheritedHint: "This property comes from a composition.",
+    operatorNotSupportedHere:
+      "This property's editor does not support the comparison this rule needs.",
+
+    // Conditional validation, shown to content editors
+    // Rule list (the Property Rules tab on a Document Type or Element Type)
+    createRule: "Create rule",
+    searchRules: "Search rules",
+    status: "Status",
+    statusAll: "All",
+    statusEnabled: "Enabled",
+    statusDisabled: "Disabled",
+    ruleCount: "%0% rules",
+    noRulesYet: "No rules yet. Create one to make a property appear, disappear, lock or become required based on another property.",
+    noRulesMatch: "No rule matches your search.",
+    mandatoryClash: "At least one rule hides a property that this content type marks Mandatory. An editor would not be able to publish. Clear Mandatory on the property and let the rule require it instead.",
+    priorityLabel: "Priority %0%",
+    errorCount: "%0% errors",
+    warningCount: "%0% warnings",
+    enable: "Enable",
+    disable: "Disable",
+    duplicate: "Duplicate",
+    duplicatedDisabled: "The copy was created disabled, so it cannot change the editor until you have reviewed it.",
+    deleteHeadline: "Delete this rule?",
+    deleteContent: "The rule is removed and properties go back to their normal behaviour. Property values are not touched.",
+    deleteFailed: "The rule could not be deleted.",
+    saveFailed: "The rule could not be saved.",
+    saveConflict: "Somebody else saved this rule while you were editing it. Close the editor and open the rule again to see their version.",
+    loadFailed: "The rules could not be loaded.",
+
+    overviewHeadline: "Property rule problems",
+    overviewHint: "Every problem found across all stored rules. Rules are configured on the content type they belong to; nothing here changes or removes a rule.",
+    noProblems: "No problems found in any rule.",
+    refresh: "Refresh",
+
+    save: "Save",
+    cancel: "Cancel",
+
+    // Rule editor
+    newRuleHeadline: "New property rule",
+    editRuleHeadline: "Edit property rule",
+    sectionIdentity: "Rule",
+    ruleName: "Name",
+    ruleNamePlaceholder: "What this rule does, in a few words",
+    ruleDescription: "Description",
+    ruleDescriptionHint: "Optional. Why this rule exists, for whoever reads it next.",
+    enabled: "Enabled",
+
+    sectionConditions: "When",
+    conditionsHint: "The rule applies when these conditions are met. With no condition at all, an And rule always applies and an Or rule never does.",
+    logic: "Combine conditions with",
+    logicHint: "And: every condition must be met. Or: at least one. Not: none of them.",
+    logic_and: "And",
+    logic_or: "Or",
+    logic_not: "Not",
+    noConditions: "No conditions yet.",
+    addCondition: "Add condition",
+    removeCondition: "Remove condition",
+    operator: "Comparison",
+    comparisonValue: "Value",
+    lowerBound: "From",
+    upperBound: "To",
+    noValueNeeded: "This comparison needs no value.",
+
+    sectionTargets: "Then",
+    targetsHint: "What happens to these properties. Both branches are set, so the rule reverses itself when the condition stops being met.",
+    noTargets: "No properties yet. A rule needs at least one.",
+    addTarget: "Add property",
+    removeTarget: "Remove property",
+    targetMandatoryWarning: "This property is Mandatory on the content type. Hiding it would leave a document nobody can publish. Clear Mandatory on the property and let this rule require it instead.",
+    whenMatched: "When the conditions are met",
+    whenNotMatched: "Otherwise",
+
+    axisVisibility: "Visibility",
+    axisVisibilityHint: "Hiding a property never clears its value.",
+    axisValidation: "Required",
+    axisValidationHint: "A conditional requirement is checked again on the server when the content is published.",
+    axisEditability: "Editing",
+    axisEditabilityHint: "This is an editing convenience, not a permission. Use user permissions to control access.",
+    choice_noChange: "Leave as it is",
+    choice_show: "Show",
+    choice_hide: "Hide",
+    choice_required: "Required",
+    choice_optional: "Optional",
+    choice_editable: "Editable",
+    choice_disabled: "Disabled",
+    choice_readOnly: "Read-only",
+    validationMessage: "Message when it is empty",
+    validationMessageHint: "Optional. Shown to the editor instead of the default wording.",
+
+    chooseProperty: "Choose a property",
+    changeProperty: "Change property",
+    // Carries the visible text, so the accessible name contains it (WCAG 2.5.3,
+    // Label in Name): a voice-control user says what they can see.
+    changePropertyNamed: "%0% %1% \u2014 change property",
+
+    sectionDiagnostics: "Problems",
+    diagnosticsHint: "Checked on the server as you type. Nothing is changed or deleted for you.",
+    severityError: "Error",
+    severityWarning: "Warning",
+    errorsBlockSave: "Errors must be fixed before this rule can be saved.",
+
+    sectionPreview: "Try it",
+    showPreview: "Try this rule",
+    hidePreview: "Hide",
+    previewHint: "Enter test values to see what the rule would do. Nothing is saved and no content is touched; this uses the same engine as the editor.",
+    previewNeedsConditions: "Add a condition first.",
+    previewValuePlaceholder: "Test value",
+    previewVisible: "Visible",
+    previewHidden: "Hidden",
+    previewRequired: "Required",
+    previewOptional: "Optional",
+    previewEditable: "Editable",
+    previewLocked: "Locked",
+
+    sectionAdvanced: "Advanced",
+    showAdvanced: "Show advanced settings",
+    hideAdvanced: "Hide advanced settings",
+    priority: "Priority",
+    priorityHint: "When two rules disagree about the same property, the higher priority wins.",
+
+    // Comparisons
+    op_isEmpty: "is empty",
+    op_isNotEmpty: "has a value",
+    op_equals: "is",
+    op_notEquals: "is not",
+    op_isTrue: "is ticked",
+    op_isFalse: "is not ticked",
+    op_contains: "contains",
+    op_notContains: "does not contain",
+    op_startsWith: "starts with",
+    op_endsWith: "ends with",
+    op_matchesRegex: "matches the pattern",
+    op_greaterThan: "is greater than",
+    op_greaterThanOrEqual: "is greater than or equal to",
+    op_lessThan: "is less than",
+    op_lessThanOrEqual: "is less than or equal to",
+    op_between: "is between",
+    op_before: "is before",
+    op_after: "is after",
+    op_containsAny: "includes any of",
+    op_containsAll: "includes all of",
+    op_containsNone: "includes none of",
+    op_countEquals: "has exactly this many items",
+    op_countGreaterThan: "has more items than",
+    op_countLessThan: "has fewer items than",
+
+    conditionalRequired: "This field is required by a property rule.",
+  },
+} as const;

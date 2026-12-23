@@ -732,6 +732,18 @@ a.metric-card:hover { text-decoration: none; color: var(--ui-text); border-color
 .chip-list { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.08rem 0.45rem; border: 1px solid var(--ui-border); border-radius: 6px; background: var(--ui-surface-2); font-family: var(--ui-mono); font-size: 0.74rem; color: var(--ui-text); white-space: nowrap; }
 
+/* ---------- Inline plan choice ---------- */
+/* Shown on a package card when the product has more than one sellable plan, so the customer picks
+   without leaving the page they are already on. */
+.plan-choice { margin-top: 0.6rem; border-top: 1px solid var(--ui-border); padding-top: 0.5rem; }
+.plan-choice > summary { cursor: pointer; font-size: 0.85rem; color: var(--ui-text-muted); }
+.plan-choice > summary:hover { color: var(--ui-text); }
+.plan-choice-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid var(--ui-border); }
+.plan-choice-row:last-child { border-bottom: 0; }
+.plan-choice-row strong { display: block; font-size: 0.9rem; }
+.plan-features > summary { cursor: pointer; font-size: 0.78rem; color: var(--ui-text-muted); margin-top: 0.2rem; }
+.plan-features ul { margin: 0.3rem 0 0; padding-left: 1.1rem; font-size: 0.8rem; color: var(--ui-text-muted); }
+
 /* ---------- Badges ---------- */
 .status-badge,
 .badge {

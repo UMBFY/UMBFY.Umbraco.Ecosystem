@@ -1,0 +1,11 @@
+{
+  // Typechecks the test suite and its helpers, which do run in Node and may read the
+  // shared fixture corpus from disk. Kept apart from tsconfig.json so Node's types never
+  // leak into the browser bundle.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["@umbraco-cms/backoffice/extension-types", "node"]
+  },
+  "include": ["src"],
+  "exclude": []
+}

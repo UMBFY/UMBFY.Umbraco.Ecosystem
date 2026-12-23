@@ -31,6 +31,7 @@ where it came from and what enforces it.
 | [0021](0021-content-studio-siwc-distribution.md) | Sign in with ChatGPT / BYOAI distribution principles — **Accepted (principles)** 2026-12-05; operational ChatGPT login still blocked on OpenAI eligibility | Content Studio AI |
 | [0022](0022-content-studio-business-brand-intelligence.md) | Business and brand intelligence: structured profiles, site assignment, culture overrides, knowledge provenance — **Accepted** for M3.9.1 foundations 2026-12-05 (OD-17/OD-18) | Content Studio |
 | [0023](0023-content-studio-independent-of-umbraco-ai.md) | Content Studio AI remains independent of Umbraco.AI — study as reference only; no direct/transitive deps — **Accepted** 2026-12-05 | Content Studio AI family |
+| [0024](0024-property-rules-standalone-conditional-engine.md) | Property Rules: standalone, free conditional-behaviour engine on native property guards | Repo, Property Rules |
 
 ## Writing a new ADR
 

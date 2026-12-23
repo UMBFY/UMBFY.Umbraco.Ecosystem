@@ -210,6 +210,15 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
     return this._data?.environments.items.find((e) => e.id === id)?.name ?? id.slice(0, 8);
   }
 
+  /**
+   * Things an operator would actually act on.
+   *
+   * `setupIncomplete` used to count here, but it only records that nobody clicked through the
+   * setup guide to the end — not that anything is wrong. On a fresh install that put a warning
+   * "1" on the dashboard, linking to an Activity list with nothing in it, while the readiness
+   * check right beside it reported Ready. Whether the guide was finished belongs next to the
+   * guide, not in a count of problems.
+   */
   #needsAttention(data: DashboardSummaryDto): number {
     const unhealthy = Math.max(0, data.environments.total - data.environments.healthy);
     return (
@@ -217,8 +226,7 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       data.approvals.pending +
       data.deployments.failed +
       data.deployments.recoveryRequired +
-      data.deployments.verificationMismatch +
-      (data.setupIncomplete ? 1 : 0)
+      data.deployments.verificationMismatch
     );
   }
 
@@ -329,12 +337,12 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                       `
                     : data.setupIncomplete
                       ? html`
-                          <div class="alert">
+                          <div class="alert alert--quiet">
                             <span>${this.localize.term("environmentManager_overviewSetupHint")}</span>
                             <uui-button
                               look="secondary"
                               compact
-                              label="Open setup"
+                              label=${this.localize.term("environmentManager_overviewOpenSetup")}
                               @click=${() => this.#openSetup()}
                             ></uui-button>
                           </div>
@@ -353,14 +361,16 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
                       icon="icon-truck"
                       label=${this.localize.term("environmentManager_overviewMetricActiveOps")}
                       value=${String(data.deployments.active)}
-                      meta=${`${data.deployments.active} in progress`}
+                      meta=${this.localize.term("environmentManager_overviewMetricActiveOpsMeta")}
                       href=${`${UMBFY_EM_SECTION_PATH}/view/activity`}
                     ></umbfy-em-metric-card>
                     <umbfy-em-metric-card
                       icon="icon-alert"
                       label=${this.localize.term("environmentManager_overviewMetricAttention")}
                       value=${String(this.#needsAttention(data))}
-                      meta=${data.approvals.pending ? `${data.approvals.pending} pending approvals` : "Issues & approvals"}
+                      meta=${data.approvals.pending
+                        ? `${data.approvals.pending} ${this.localize.term("environmentManager_overviewMetricPendingApprovals")}`
+                        : this.localize.term("environmentManager_overviewMetricAttentionMeta")}
                       href=${`${UMBFY_EM_SECTION_PATH}/view/activity`}
                       ?warn=${this.#needsAttention(data) > 0}
                     ></umbfy-em-metric-card>
@@ -544,6 +554,17 @@ export class UmbfyEnvironmentManagerOverviewElement extends UmbLitElement {
       .alert span {
         margin-right: auto;
         font-weight: 600;
+      }
+
+      /* An unfinished setup guide is a suggestion, not a warning. In the warning colour, beside
+         a "Ready" badge, it read as a contradiction. */
+      .alert--quiet {
+        border-left-color: var(--uui-color-border-emphasis, var(--uui-color-border));
+      }
+
+      .alert--quiet span {
+        font-weight: 500;
+        color: var(--uui-color-text-alt);
       }
 
       /* auto-fit with a 340px cap left a single environment stranded beside a screen of

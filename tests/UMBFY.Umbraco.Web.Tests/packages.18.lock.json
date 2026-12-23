@@ -2281,6 +2281,15 @@
           "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
         }
       },
+      "umbfy.umbraco.propertyrules": {
+        "type": "Project",
+        "dependencies": {
+          "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Core": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Infrastructure": "[17.0.0, 19.0.0)",
+          "Umbraco.Cms.Web.Common": "[17.0.0, 19.0.0)"
+        }
+      },
       "umbfy.umbraco.shared": {
         "type": "Project",
         "dependencies": {
@@ -2308,6 +2317,7 @@
           "UMBFY.Umbraco.EnvironmentManager": "[1.0.0-rc.1, )",
           "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.MediaOrder": "[2.0.0, )",
+          "UMBFY.Umbraco.PropertyRules": "[0.1.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "UMBFY.Umbraco.StarterKit": "[0.103.0, )",
           "Umbraco.Cms": "[18.1.1, )",

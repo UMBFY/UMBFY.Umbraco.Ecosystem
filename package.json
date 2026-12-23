@@ -19,6 +19,7 @@
     "build:content-studio": "npm run build --workspace @umbfy/umbraco-content-studio",
     "build:environment-manager": "npm run build --workspace @umbfy/umbraco-environment-manager",
     "build:hub": "npm run build --workspace @umbfy/umbraco-hub",
+    "build:property-rules": "npm run build --workspace @umbfy/umbraco-property-rules",
     "build:starter-kit": "npm run build --workspace @umbfy/umbraco-starter-kit",
     "check": "npm run check --workspaces --if-present",
     "typecheck": "npm run check --workspaces --if-present",

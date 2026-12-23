@@ -6,26 +6,10 @@ import "./compare.element.js";
 import type { SyncStage, SyncStageDetail } from "./compare.element.js";
 
 const STAGES: Array<{ stage: SyncStage; label: string; hint: string }> = [
-  {
-    stage: "select",
-    label: "1. Select",
-    hint: "Choose source and destination environments. Identical selection is blocked by the planner.",
-  },
-  {
-    stage: "compare",
-    label: "2. Compare",
-    hint: "Run comparison, inspect differences, dependencies, and impact.",
-  },
-  {
-    stage: "review",
-    label: "3. Review",
-    hint: "Review the server-side plan: approvals, risks, and blockers.",
-  },
-  {
-    stage: "deploy",
-    label: "4. Deploy",
-    hint: "Authorize and execute. Progress reflects durable server state — closing this view does not cancel a running transfer.",
-  },
+  { stage: "select", label: "environmentManager_syncStageSelect", hint: "environmentManager_syncStageSelectHint" },
+  { stage: "compare", label: "environmentManager_syncStageCompare", hint: "environmentManager_syncStageCompareHint" },
+  { stage: "review", label: "environmentManager_syncStageReview", hint: "environmentManager_syncStageReviewHint" },
+  { stage: "deploy", label: "environmentManager_syncStageDeploy", hint: "environmentManager_syncStageDeployHint" },
 ];
 
 /**
@@ -40,6 +24,21 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
 
   #onStageChange(event: CustomEvent<SyncStageDetail>): void {
     this._stage = event.detail.stage;
+  }
+
+  /**
+   * Go back to a stage already reached.
+   *
+   * The rail looked like four buttons and did nothing, while the workflow showed every stage at
+   * once — so there was no way to re-read the differences behind a plan, and nothing to read the
+   * rail as except decoration.
+   */
+  #goTo(stage: SyncStage): void {
+    this.renderRoot
+      .querySelector<HTMLElement & { showStage?: (s: SyncStage) => void }>(
+        "umbfy-environment-manager-compare",
+      )
+      ?.showStage?.(stage);
   }
 
   #stageIndex(): number {
@@ -57,27 +56,25 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
           subtitle=${this.localize.term("environmentManager_syncDeploySubtitle")}
         ></umbfy-em-page-header>
 
-        <p class="scope" role="note">
-          ${this.localize.term("environmentManager_syncDeployScopeNote")}
-          <span class="scope-aside">
-            Free edition may restrict deployment, bootstrap, verification, recovery and advanced approvals —
-            Licensing lists what is enabled.
-          </span>
-        </p>
+        <p class="scope" role="note">${this.localize.term("environmentManager_syncDeployScopeNote")}</p>
 
-        <ol class="steps" aria-label="Sync and deploy progress">
+        <ol class="steps" aria-label=${this.localize.term("environmentManager_syncStepsLabel")}>
           ${STAGES.map((stage, index) => {
             const current = index === this.#stageIndex();
             const passed = index < this.#stageIndex();
             return html`
               <li class=${current ? "active" : passed ? "passed" : ""} aria-current=${current ? "step" : "false"}>
-                <span>${stage.label}</span>
+                ${passed
+                  ? html`<button type="button" @click=${() => this.#goTo(stage.stage)}>
+                      ${this.localize.term(stage.label)}
+                    </button>`
+                  : html`<span>${this.localize.term(stage.label)}</span>`}
               </li>
             `;
           })}
         </ol>
 
-        <p class="em-meta step-hint">${STAGES[this.#stageIndex()].hint}</p>
+        <p class="em-meta step-hint">${this.localize.term(STAGES[this.#stageIndex()].hint)}</p>
 
         <div class="workflow" data-stage=${this._stage}>
           <umbfy-environment-manager-compare
@@ -118,27 +115,52 @@ export class UmbfyEnvironmentManagerSyncDeployElement extends UmbLitElement {
         gap: var(--uui-size-space-2);
       }
 
+      /* Four tall, flat, light-bordered boxes read as empty input fields rather than progress.
+         A step is a marker: short, with its state carried by a rule under it. */
       .steps li {
         display: grid;
         align-items: center;
-        min-height: 2.5rem;
-        padding: 0 var(--uui-size-space-3);
-        border: 1px solid var(--uui-color-border);
-        border-radius: var(--uui-border-radius);
-        background: var(--uui-color-surface, transparent);
+        min-height: 2rem;
+        padding: var(--uui-size-space-1) var(--uui-size-space-3);
+        border: 0;
+        border-bottom: 2px solid var(--uui-color-border);
+        border-radius: 0;
+        background: transparent;
         color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
       }
 
+      /* A finished step is a way back, not the headline. In the positive colour it outshouted the
+         step the operator is actually on. */
       .steps li.passed {
         color: var(--uui-color-text);
-        border-color: var(--uui-color-positive, var(--uui-color-border-emphasis));
+        border-bottom-color: var(--uui-color-border-emphasis, var(--uui-color-border));
+      }
+
+      .steps li button {
+        all: unset;
+        cursor: pointer;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+      }
+
+      .steps li button:hover,
+      .steps li button:focus-visible {
+        text-decoration: underline;
+      }
+
+      .steps li button:focus-visible {
+        outline: 2px solid var(--uui-color-focus, currentColor);
+        outline-offset: 2px;
       }
 
       .steps li.active {
         color: var(--uui-color-text);
-        border-color: var(--uui-color-current, #3544b1);
-        box-shadow: inset 0 -2px 0 var(--uui-color-current, #3544b1);
-        font-weight: 650;
+        border-bottom-color: var(--uui-color-current, #3544b1);
+        border-bottom-width: 3px;
+        font-weight: 700;
       }
 
       .step-hint {

@@ -81,6 +81,26 @@ describe("attentionItems", () => {
     expect(items.at(-1)?.action).toBe("connect");
   });
 
+  it("does not ask to connect on a development host", () => {
+    // Everything is already enabled on localhost and no licence applies, so connecting there would
+    // spend a site of the allowance on a machine that never needed one.
+    const items = attentionItems(
+      [pkg()],
+      summary({ isConnected: false, portalBaseUrl: "https://portal", isDevelopmentHost: true }),
+    );
+
+    expect(items.some((i) => i.action === "connect")).toBe(false);
+  });
+
+  it("still asks to connect on a live host", () => {
+    const items = attentionItems(
+      [pkg()],
+      summary({ isConnected: false, portalBaseUrl: "https://portal", isDevelopmentHost: false }),
+    );
+
+    expect(items.some((i) => i.action === "connect")).toBe(true);
+  });
+
   it("does not ask to connect when no portal is configured", () => {
     expect(attentionItems([pkg()], summary({ isConnected: false, portalBaseUrl: null }))).toEqual([]);
   });
