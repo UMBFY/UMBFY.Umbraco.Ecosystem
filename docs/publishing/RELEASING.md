@@ -108,6 +108,12 @@ The workflow:
 7. Pushes that exact nupkg to nuget.org (`--skip-duplicate`; matching `.snupkg` is included when present).
 8. Creates a GitHub Release named `UMBFY.Umbraco.<Name> <Version>` (marked prerelease when the version has a SemVer pre-release suffix).
 
+### Azure Pipelines (alternative)
+
+[`azure-pipelines.yml`](../../azure-pipelines.yml) runs the same checks, adds an owner approval before the push, and
+releases only tags on `main`. It authenticates with an API key from a variable group, not with Trusted Publishing.
+For setup and use, see [AZURE-PIPELINES.md](AZURE-PIPELINES.md).
+
 ## Local pack / publish (optional)
 
 ```powershell

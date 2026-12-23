@@ -1,34 +1,286 @@
-# ASP.NET Core (.NET Framework)
-# Build and test ASP.NET Core projects targeting the full .NET Framework.
-# Add steps that publish symbols, save build artifacts, and more:
-# https://docs.microsoft.com/azure/devops/pipelines/languages/dotnet-core
+# Release Package (Azure Pipelines)
+#
+# Publishes one UMBFY package to nuget.org from a package-scoped release tag. It does the same
+# checks as .github/workflows/release-package.yml and adds an owner approval before the push.
+#
+#   Tag format: <Package>/v<MAJOR>.<MINOR>.<PATCH>[-<pre-release>]
+#   Examples:   Shared/v1.1.0 | Hub/v1.0.0 | StarterKit/v0.105.0 | EnvironmentManager/v1.0.0-rc.1
+#   Order:      Shared first, then Hub, then the extensions that depend on them.
+#
+# Two ways to run it:
+#   1. Push a tag whose commit contains this file: the tag triggers the run.
+#   2. Run the pipeline manually from main and set "Release tag" to an existing tag. The pipeline
+#      definition comes from main; the package is built from the tagged commit. Use this for tags
+#      created before this file existed (for example Shared/v1.1.0).
+#
+# Either way the tagged commit must be on main, and nothing is pushed until the owner approves the
+# nuget-org environment.
+#
+# One-time setup in Azure DevOps (see docs/publishing/AZURE-PIPELINES.md):
+#   - Variable group "umbfy-nuget-publish" with the secret NUGET_API_KEY (or linked to Key Vault).
+#   - Environment "nuget-org" with an Approvals check by the owner.
+#   - Pipeline permission to use both.
 
 trigger:
-- main
+  batch: false
+  branches:
+    exclude:
+      - '*'
+  tags:
+    include:
+      - '*/v*'
 
-pool:
-  vmImage: 'windows-latest'
+pr: none
 
-variables:
-  solution: '**/*.sln'
-  buildPlatform: 'Any CPU'
-  buildConfiguration: 'Release'
+parameters:
+  - name: releaseTag
+    displayName: 'Release tag (for example Shared/v1.1.0). Leave "auto" for a tag-triggered run.'
+    type: string
+    default: auto
 
-steps:
-- task: NuGetToolInstaller@1
+resources:
+  containers:
+    # Collaboration's tests need Redis; Pack-Extension runs the package's tests before packing.
+    - container: redis
+      image: redis:7-alpine
+      ports:
+        - 6379:6379
 
-- task: NuGetCommand@2
-  inputs:
-    restoreSolution: '$(solution)'
+stages:
+  - stage: Build
+    displayName: Pack and validate
+    jobs:
+      - job: Pack
+        displayName: Pack, test and validate
+        pool:
+          vmImage: ubuntu-latest
+        services:
+          redis: redis
+        steps:
+          - checkout: self
+            fetchDepth: 0
+            fetchTags: true
+            clean: true
 
-- task: VSBuild@1
-  inputs:
-    solution: '$(solution)'
-    msbuildArgs: '/p:DeployOnBuild=true /p:WebPublishMethod=Package /p:PackageAsSingleFile=true /p:SkipInvalidConfigurations=true /p:DesktopBuildPackageLocation="$(build.artifactStagingDirectory)\WebApp.zip" /p:DeployIisAppPath="Default Web Site"'
-    platform: '$(buildPlatform)'
-    configuration: '$(buildConfiguration)'
+          - bash: |
+              set -euo pipefail
+              if [[ "$REQUESTED_TAG" == "auto" ]]; then
+                if [[ "$SOURCE_BRANCH" != refs/tags/* ]]; then
+                  echo "##vso[task.logissue type=error]This run was not started by a tag. Run it manually with 'Release tag' set, for example Shared/v1.1.0."
+                  exit 1
+                fi
+                TAG="${SOURCE_BRANCH#refs/tags/}"
+              else
+                TAG="$REQUESTED_TAG"
+              fi
 
-- task: VSTest@2
-  inputs:
-    platform: '$(buildPlatform)'
-    configuration: '$(buildConfiguration)'
+              # Reject malformed tags (including legacy collaboration-v1.0.0) before using the value.
+              if [[ ! "$TAG" =~ ^([A-Za-z][A-Za-z0-9._-]*)/v([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?)$ ]]; then
+                echo "##vso[task.logissue type=error]Tag '$TAG' must match <Package>/vX.Y.Z (optional SemVer pre-release suffix)."
+                exit 1
+              fi
+              NAME="${BASH_REMATCH[1]}"
+              VERSION="${BASH_REMATCH[2]}"
+              PACKAGE_ID="UMBFY.Umbraco.${NAME}"
+
+              # Build exactly the tagged commit.
+              git fetch --quiet origin "+refs/tags/${TAG}:refs/tags/${TAG}" "+refs/heads/main:refs/remotes/origin/main"
+              git -c advice.detachedHead=false checkout --quiet --detach "refs/tags/${TAG}^{commit}"
+              COMMIT="$(git rev-parse HEAD)"
+
+              # Release only what is on main.
+              if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
+                echo "##vso[task.logissue type=error]Tag ${TAG} (${COMMIT}) is not on main. Release tags must point at a commit on main."
+                exit 1
+              fi
+              if [[ -n "$(git status --porcelain)" ]]; then
+                echo "##vso[task.logissue type=error]Working tree is not clean after checking out ${TAG}."
+                git status --short
+                exit 1
+              fi
+
+              if [[ "$NAME" == "Shared" ]]; then
+                SEARCH_DIR="src/Shared"
+              else
+                SEARCH_DIR="src/Extensions/${NAME}"
+              fi
+              if [[ ! -d "$SEARCH_DIR" ]]; then
+                echo "##vso[task.logissue type=error]Package folder ${SEARCH_DIR} was not found."
+                exit 1
+              fi
+              mapfile -t PROJECTS < <(find "$SEARCH_DIR" -type f -name "UMBFY.Umbraco.${NAME}.csproj" ! -path '*/tests/*' ! -path '*/Tests/*' | sort)
+              if [[ ${#PROJECTS[@]} -ne 1 ]]; then
+                echo "##vso[task.logissue type=error]Expected exactly one UMBFY.Umbraco.${NAME}.csproj under ${SEARCH_DIR}, found ${#PROJECTS[@]}."
+                exit 1
+              fi
+
+              IS_PRERELEASE=false
+              [[ "$VERSION" == *-* ]] && IS_PRERELEASE=true
+
+              for kv in "tag=${TAG}" "name=${NAME}" "version=${VERSION}" "packageId=${PACKAGE_ID}" \
+                        "projectPath=${PROJECTS[0]}" "isPrerelease=${IS_PRERELEASE}" "commit=${COMMIT}" \
+                        "nupkgName=${PACKAGE_ID}.${VERSION}.nupkg"; do
+                echo "##vso[task.setvariable variable=${kv%%=*};isOutput=true]${kv#*=}"
+              done
+              echo "##vso[build.updatebuildnumber]${PACKAGE_ID} ${VERSION} (${COMMIT:0:8})"
+              echo "Release ${TAG} -> ${PACKAGE_ID} ${VERSION} from ${COMMIT} (${PROJECTS[0]}, prerelease: ${IS_PRERELEASE})"
+            name: tag
+            displayName: Resolve release tag and check out the tagged commit
+            env:
+              REQUESTED_TAG: ${{ parameters.releaseTag }}
+              SOURCE_BRANCH: $(Build.SourceBranch)
+
+          - task: UseDotNet@2
+            displayName: Install .NET SDK from global.json
+            inputs:
+              packageType: sdk
+              useGlobalJson: true
+
+          - task: UseNode@1
+            displayName: Install Node 24
+            inputs:
+              version: '24.x'
+
+          - bash: |
+              set -euo pipefail
+              MAJOR="$(npm -v | cut -d. -f1)"
+              if [[ "$MAJOR" -lt 11 ]]; then npm install -g npm@11; fi
+              echo "node $(node -v), npm $(npm -v), dotnet $(dotnet --version)"
+            displayName: Ensure npm >= 11
+
+          - bash: |
+              set -euo pipefail
+              PACKAGE_ID="$(dotnet msbuild "$PROJECT_PATH" -getProperty:PackageId -nologo -v:q | tr -d '\r' | tail -n 1)"
+              IS_PACKABLE="$(dotnet msbuild "$PROJECT_PATH" -getProperty:IsPackable -nologo -v:q | tr -d '\r' | tail -n 1)"
+              DECLARED_VERSION="$(dotnet msbuild "$PROJECT_PATH" -getProperty:Version -nologo -v:q | tr -d '\r' | tail -n 1)"
+              if [[ "$PACKAGE_ID" != "$EXPECTED_PACKAGE_ID" ]]; then
+                echo "##vso[task.logissue type=error]PackageId mismatch: expected '${EXPECTED_PACKAGE_ID}', got '${PACKAGE_ID}'."
+                exit 1
+              fi
+              if [[ "$(printf '%s' "$IS_PACKABLE" | tr '[:upper:]' '[:lower:]')" != "true" ]]; then
+                echo "##vso[task.logissue type=error]${PROJECT_PATH} must have IsPackable=true (got '${IS_PACKABLE}')."
+                exit 1
+              fi
+              if [[ -n "$DECLARED_VERSION" && "$DECLARED_VERSION" != "$VERSION" ]]; then
+                echo "##vso[task.logissue type=warning]csproj Version '${DECLARED_VERSION}' differs from tag version '${VERSION}'. The tag version is used."
+              fi
+              echo "Verified PackageId=${PACKAGE_ID}, IsPackable=${IS_PACKABLE}, declared ${DECLARED_VERSION}, release ${VERSION}"
+            displayName: Verify package metadata
+            env:
+              PROJECT_PATH: $(tag.projectPath)
+              EXPECTED_PACKAGE_ID: $(tag.packageId)
+              VERSION: $(tag.version)
+
+          - script: npm ci
+            displayName: Install npm dependencies
+
+          - pwsh: ./scripts/Pack-Extension.ps1 -Name "$env:PKG_NAME" -Version "$env:PKG_VERSION"
+            displayName: Pack (builds, runs the package's tests, packs)
+            env:
+              PKG_NAME: $(tag.name)
+              PKG_VERSION: $(tag.version)
+
+          - pwsh: ./scripts/Validate-Package.ps1 -Name "$env:PKG_NAME" -Version "$env:PKG_VERSION"
+            displayName: Validate package
+            env:
+              PKG_NAME: $(tag.name)
+              PKG_VERSION: $(tag.version)
+
+          - pwsh: ./scripts/Validate-ReleaseDependencies.ps1 -NupkgPath "artifacts/packages/$env:PKG_NAME/$env:NUPKG_NAME"
+            displayName: Validate that required dependencies are public
+            condition: and(succeeded(), ne(variables['tag.name'], 'Shared'))
+            env:
+              PKG_NAME: $(tag.name)
+              NUPKG_NAME: $(tag.nupkgName)
+
+          - bash: |
+              set -euo pipefail
+              OUT="artifacts/packages/${PKG_NAME}"
+              mapfile -t PRIMARY < <(find "$OUT" -maxdepth 1 -type f -name '*.nupkg' ! -name '*.symbols.nupkg' | sort)
+              if [[ ${#PRIMARY[@]} -ne 1 || "$(basename "${PRIMARY[0]}")" != "$NUPKG_NAME" ]]; then
+                echo "##vso[task.logissue type=error]Expected exactly ${OUT}/${NUPKG_NAME}, found: ${PRIMARY[*]:-nothing}"
+                exit 1
+              fi
+              STAGE="$(Build.ArtifactStagingDirectory)/package"
+              mkdir -p "$STAGE"
+              cp -f "$OUT/$NUPKG_NAME" "$STAGE/"
+              SNUPKG="${NUPKG_NAME%.nupkg}.snupkg"
+              [[ -f "$OUT/$SNUPKG" ]] && cp -f "$OUT/$SNUPKG" "$STAGE/"
+              cp -f "$OUT"/*.build.json "$STAGE/" 2>/dev/null || true
+              SHA="$(sha256sum "$STAGE/$NUPKG_NAME" | cut -d' ' -f1)"
+              echo "##vso[task.setvariable variable=sha256;isOutput=true]${SHA}"
+              echo "Staged ${NUPKG_NAME} sha256=${SHA}"
+              ls -la "$STAGE"
+            name: package
+            displayName: Select the exact package
+            env:
+              PKG_NAME: $(tag.name)
+              NUPKG_NAME: $(tag.nupkgName)
+
+          - publish: $(Build.ArtifactStagingDirectory)/package
+            artifact: package
+            displayName: Publish package artifact
+
+  - stage: Publish
+    displayName: Publish to nuget.org
+    dependsOn: Build
+    condition: succeeded()
+    variables:
+      # The secret is only available to this stage, never to the build and test steps.
+      - group: umbfy-nuget-publish
+      - name: nupkgName
+        value: $[ stageDependencies.Build.Pack.outputs['tag.nupkgName'] ]
+      - name: expectedSha256
+        value: $[ stageDependencies.Build.Pack.outputs['package.sha256'] ]
+      - name: releaseTag
+        value: $[ stageDependencies.Build.Pack.outputs['tag.tag'] ]
+    jobs:
+      - deployment: Push
+        displayName: Push (waits for owner approval)
+        pool:
+          vmImage: ubuntu-latest
+        # Add an Approvals check on this environment: no package is pushed without it.
+        environment: nuget-org
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: none
+                - download: current
+                  artifact: package
+
+                - task: UseDotNet@2
+                  displayName: Install .NET SDK
+                  inputs:
+                    packageType: sdk
+                    version: 10.0.x
+
+                - bash: |
+                    set -euo pipefail
+                    if [[ -z "${NUGET_API_KEY:-}" ]]; then
+                      echo "##vso[task.logissue type=error]NUGET_API_KEY is empty. Add it as a secret to the variable group umbfy-nuget-publish."
+                      exit 1
+                    fi
+                    NUPKG="$(Pipeline.Workspace)/package/${NUPKG_NAME}"
+                    if [[ ! -f "$NUPKG" ]]; then
+                      echo "##vso[task.logissue type=error]Refusing to publish: ${NUPKG} is missing."
+                      exit 1
+                    fi
+                    ACTUAL="$(sha256sum "$NUPKG" | cut -d' ' -f1)"
+                    if [[ "$ACTUAL" != "$EXPECTED_SHA256" ]]; then
+                      echo "##vso[task.logissue type=error]Refusing to publish: sha256 ${ACTUAL} differs from the validated package (${EXPECTED_SHA256})."
+                      exit 1
+                    fi
+                    echo "Publishing ${RELEASE_TAG}: ${NUPKG_NAME} sha256=${ACTUAL}"
+                    # A matching .snupkg next to the nupkg is pushed too. --skip-duplicate makes a
+                    # re-run (or the GitHub workflow publishing the same tag) harmless.
+                    dotnet nuget push "$NUPKG" \
+                      --api-key "$NUGET_API_KEY" \
+                      --source https://api.nuget.org/v3/index.json \
+                      --skip-duplicate
+                  displayName: Push to nuget.org
+                  env:
+                    NUGET_API_KEY: $(NUGET_API_KEY)
+                    NUPKG_NAME: $(nupkgName)
+                    EXPECTED_SHA256: $(expectedSha256)
+                    RELEASE_TAG: $(releaseTag)
