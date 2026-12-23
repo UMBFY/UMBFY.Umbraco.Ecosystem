@@ -358,7 +358,15 @@ public sealed class OpenAiContentStudioAiProvider :
         using JsonDocument doc = ParseDocument(body, secret);
         JsonElement root = doc.RootElement;
         string status = root.TryGetProperty("status", out JsonElement statusEl) ? statusEl.GetString() ?? "completed" : "completed";
-        if (IsIncomplete(status) || string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase))
+        if (IsIncomplete(status))
+        {
+            throw new OpenAiProviderException(new AiProviderError(
+                AiProviderErrorKind.Protocol,
+                "OpenAI stopped before the structured response was complete (output limit reached).",
+                Retryable: true));
+        }
+
+        if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase))
         {
             throw new OpenAiProviderException(new AiProviderError(
                 AiProviderErrorKind.InvalidRequest,

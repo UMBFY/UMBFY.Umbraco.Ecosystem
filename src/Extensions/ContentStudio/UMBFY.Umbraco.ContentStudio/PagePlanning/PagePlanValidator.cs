@@ -268,7 +268,9 @@ public static class PagePlanValidator
                     $"Section '{component.Name}' requires mandatory property '{property.Alias}' ({property.GenerationClass}).");
             }
 
-            if (requiredSettings is Guid settingsKey && settingsKey != Guid.Empty)
+            if (requiredSettings is Guid settingsKey
+                && settingsKey != Guid.Empty
+                && registration.Readiness?.Settings is not (GenerationReadiness.Ready or GenerationReadiness.NotApplicable))
             {
                 unresolved.Add(
                     $"Section '{component.Name}' requires settings element {settingsKey:D} content before composition.");

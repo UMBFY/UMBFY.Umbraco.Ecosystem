@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Next
+- **Fixed:** AI jobs running longer than one lease heartbeat (about 40 seconds by default) lost their finished result.
+- **Fixed:** a node shutting down re-queued or failed running jobs that belonged to other nodes.
+- **Fixed:** blocks whose settings are all optional were reported as needing input.
+- **Changed:** validation retries now tell the model why its answer was rejected.
+- **Changed:** `Ai:Jobs:RequestTimeoutSeconds` (now 110) limits one provider call and is enforced for every provider. New
+  `JobTimeoutSeconds` (600) limits the whole job. `Ai:RequestTimeoutSeconds` is now 120.
+- **Added:** `Ai:Jobs:MaxOutputTokens` (8192). The limit was previously derived from the timeout: 2,400 by default.
+- **Added:** marketing, search and AI-answer writing rules per field; the page planner now sees block purpose and optional
+  fields. Template versions move to `content-studio-generation-v3`/`-v4` and `page-plan-v3`; stored older versions keep
+  their safeguards. Business-aware jobs queued before the upgrade must be regenerated.
+- **Added:** connection settings with fixed choices show a dropdown.
+- See ADR-0025 and `CONTENT-ENGINE-DESIGN.md` for the new direction. Schema remains **13**.
+
 ### 0.4.1
 - **Final M4.2 review corrections:** authenticated named-page confirmations bind the actual business
   context and connection; queued plans reject changed outbound configuration. Shared job limits,

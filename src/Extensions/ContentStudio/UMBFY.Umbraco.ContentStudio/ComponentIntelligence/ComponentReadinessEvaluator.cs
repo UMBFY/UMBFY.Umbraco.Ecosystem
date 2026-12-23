@@ -146,11 +146,15 @@ internal static class ComponentReadinessEvaluator
                 reasons.Add("Settings element has unresolved mandatory requirements.");
                 actions.Add("Complete required settings properties.");
             }
-            else if (settingsProps.Length > 0)
+            else if (settingsProps.All(p => !p.Mandatory))
             {
-                // Catalogue settings but do not resolve values — Partial when present.
+                // Optional settings can stay empty: the block renders with its own defaults.
+                settingsStatus = GenerationReadiness.Ready;
+            }
+            else
+            {
                 settingsStatus = GenerationReadiness.Partial;
-                reasons.Add("Settings element is catalogued; values are not auto-resolved in M4.1.");
+                reasons.Add("Settings element has mandatory text that must be written.");
             }
         }
 

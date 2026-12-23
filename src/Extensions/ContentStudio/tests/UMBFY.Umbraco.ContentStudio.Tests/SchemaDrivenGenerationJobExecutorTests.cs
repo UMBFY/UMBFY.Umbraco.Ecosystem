@@ -148,6 +148,28 @@ public sealed class SchemaDrivenGenerationJobExecutorTests
     }
 
     [Fact]
+    public async Task Execute_TellsTheRetryWhyTheFirstAnswerWasRejected()
+    {
+        var harness = new Harness(outputJson: """{"pageHeading":"ok","extra":"nope"}""");
+        await harness.Executor.ExecuteAsync(harness.Job);
+
+        Assert.Equal(SchemaDrivenGenerationJobExecutor.MaxValidationAttempts, harness.Provider.CallCount);
+        Assert.Contains(harness.Provider.LastStructuredRequest!.UntrustedSegments, s => s.Label == "validation-feedback");
+    }
+
+    [Fact]
+    public async Task Execute_SendsEditorialRules_OnlyForRequestedRoles()
+    {
+        var harness = new Harness(outputJson: ValidOutput());
+        await harness.Executor.ExecuteAsync(harness.Job);
+
+        string instructions = harness.Provider.LastStructuredRequest!.Instructions;
+        Assert.Contains("50 to 60 characters", instructions, StringComparison.Ordinal);
+        Assert.Contains("culture 'en'", instructions, StringComparison.Ordinal);
+        Assert.DoesNotContain("120 to 155 characters", instructions, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ContextAssembler_OnlyIncludesPlanFields()
     {
         var content = new GenerationContentSnapshot

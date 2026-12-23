@@ -28,7 +28,7 @@ src/Extensions/ContentStudio/
   UMBFY.Umbraco.ContentStudio.AI.OpenAI/       # M3.2.3 (OD-03 Accepted; first wave)
   UMBFY.Umbraco.ContentStudio.AI.Gemini/       # when M3.2.4 authorised (follow-on PR)
   UMBFY.Umbraco.ContentStudio.AI.Ollama/       # when M3.2.5 authorised (follow-on PR)
-  # Later (do not scaffold empty): Anthropic, AzureOpenAI, DeepSeek, OpenAICompatible
+  # Later (do not scaffold empty): Anthropic, AzureOpenAI, DeepSeek
 ```
 
 | Package id | Ships with core? | Notes |
@@ -38,7 +38,8 @@ src/Extensions/ContentStudio/
 | `UMBFY.Umbraco.ContentStudio.AI.OpenAI` | Separate | First-wave target |
 | `UMBFY.Umbraco.ContentStudio.AI.Gemini` | Separate | First-wave target |
 | `UMBFY.Umbraco.ContentStudio.AI.Ollama` | Separate | First-wave / self-hosted target |
-| `…AI.Anthropic`, `…AI.AzureOpenAI`, `…AI.DeepSeek`, `…AI.OpenAICompatible` | Separate later | Names reserved; empty projects forbidden until backlog Accepted |
+| `UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible` | Separate | Any Chat Completions compatible or self-hosted service (ADR-0025) |
+| `…AI.Anthropic`, `…AI.AzureOpenAI`, `…AI.DeepSeek` | Separate later | Names reserved; empty projects forbidden until backlog Accepted |
 
 ## 3. Dependency diagram
 

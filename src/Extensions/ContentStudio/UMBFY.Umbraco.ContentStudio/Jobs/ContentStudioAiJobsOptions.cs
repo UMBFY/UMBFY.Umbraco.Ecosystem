@@ -37,8 +37,17 @@ public sealed class ContentStudioAiJobsOptions
     /// <summary>Retention for terminal jobs (Completed/Failed/Cancelled). Active jobs are never swept.</summary>
     public int RetentionDaysTerminalJobs { get; set; } = 30;
 
-    /// <summary>Per-attempt executor timeout in seconds. Must be shorter than the lease.</summary>
-    public int RequestTimeoutSeconds { get; set; } = 60;
+    /// <summary>Timeout for one provider call in seconds. Must be shorter than the lease.</summary>
+    public int RequestTimeoutSeconds { get; set; } = 110;
+
+    /// <summary>
+    /// Timeout for the whole job in seconds, across every provider call and validation retry. May exceed the lease
+    /// because the worker renews it while the job runs.
+    /// </summary>
+    public int JobTimeoutSeconds { get; set; } = 600;
+
+    /// <summary>Output-token ceiling for one provider call. Lower it for models with a smaller output limit.</summary>
+    public int MaxOutputTokens { get; set; } = 8192;
 
     /// <summary>Maximum rows deleted per retention sweep batch.</summary>
     public int RetentionSweepBatchSize { get; set; } = 100;
@@ -68,6 +77,10 @@ public sealed class ContentStudioAiJobsOptions
     public TimeSpan HeartbeatInterval => TimeSpan.FromSeconds(Math.Max(5, LeaseDuration.TotalSeconds / 3));
 
     public TimeSpan RequestTimeout => TimeSpan.FromSeconds(Math.Clamp(RequestTimeoutSeconds, 5, Math.Max(5, LeaseDurationSeconds - 5)));
+
+    public TimeSpan JobTimeout => TimeSpan.FromSeconds(Math.Clamp(JobTimeoutSeconds, (int)RequestTimeout.TotalSeconds, 3600));
+
+    public int EffectiveMaxOutputTokens => Math.Clamp(MaxOutputTokens, 256, 65_536);
 
     public int EffectiveMaxAttempts => Math.Clamp(MaxAttempts, 1, 10);
 

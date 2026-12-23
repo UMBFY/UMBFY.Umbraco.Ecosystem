@@ -21,28 +21,19 @@ public static class BusinessAwareJobContextResolver
     public static bool ExpectsBusinessContext(ProposalDto? proposal, GenerationJobDto? job)
     {
         if (proposal is not null
-            && string.Equals(
-                proposal.PromptTemplateVersion,
-                GenerationPromptTemplates.BusinessAwareVersion,
-                StringComparison.Ordinal))
+            && GenerationPromptTemplates.IsBusinessAwareVersion(proposal.PromptTemplateVersion))
         {
             return true;
         }
 
         bool proposalIsPagePlan = proposal is not null
-            && string.Equals(
-                proposal.PromptTemplateVersion,
-                PagePlanPromptTemplates.Version,
-                StringComparison.Ordinal);
+            && PagePlanPromptTemplates.IsPagePlanVersion(proposal.PromptTemplateVersion);
 
         // Orphaned page-plan proposals cannot prove BI was disabled — fail closed.
         if (job is null)
             return proposalIsPagePlan;
 
-        if (string.Equals(
-                job.PromptTemplateVersion,
-                GenerationPromptTemplates.BusinessAwareVersion,
-                StringComparison.Ordinal))
+        if (GenerationPromptTemplates.IsBusinessAwareVersion(job.PromptTemplateVersion))
         {
             return true;
         }
@@ -117,7 +108,7 @@ public static class BusinessAwareJobContextResolver
 
     public static bool IsPagePlanJob(GenerationJobDto job) =>
         string.Equals(job.JobType, PagePlanJobTypes.PagePlan, StringComparison.Ordinal)
-        || string.Equals(job.PromptTemplateVersion, PagePlanPromptTemplates.Version, StringComparison.Ordinal);
+        || PagePlanPromptTemplates.IsPagePlanVersion(job.PromptTemplateVersion);
 
     /// <summary>
     /// Prefer this over direct <see cref="ContextIntelligenceJobContextJson.Deserialize"/> when the

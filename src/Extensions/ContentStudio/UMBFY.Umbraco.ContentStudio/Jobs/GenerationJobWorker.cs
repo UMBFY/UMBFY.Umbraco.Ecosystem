@@ -137,7 +137,7 @@ public sealed class GenerationJobWorker : BackgroundService
 
         var revision = new RevisionBox(job.Revision);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        linked.CancelAfter(options.RequestTimeout);
+        linked.CancelAfter(options.JobTimeout);
 
         Task heartbeat = HeartbeatLoopAsync(store, jobId, revision, linked.Token, options);
 
@@ -250,7 +250,7 @@ public sealed class GenerationJobWorker : BackgroundService
             if (current is not null && current.LeaseOwner == _leaseOwner)
             {
                 current.FailureKind = GenerationJobFailureKinds.Expired;
-                current.FailureMessageScrubbed = "Request timeout.";
+                current.FailureMessageScrubbed = "Job timeout.";
                 current.CompletedUtc = DateTime.UtcNow;
                 await store.TryFailAsync(
                         current,
@@ -306,11 +306,10 @@ public sealed class GenerationJobWorker : BackgroundService
         {
             await Task.Delay(options.HeartbeatInterval, cancellationToken).ConfigureAwait(false);
             DateTime now = DateTime.UtcNow;
-            int expected = revision.Value;
             bool renewed = await store.TryHeartbeatAsync(
                     jobId,
                     _leaseOwner,
-                    expected,
+                    revision.Value,
                     now.Add(options.LeaseDuration),
                     now,
                     cancellationToken)
@@ -320,8 +319,6 @@ public sealed class GenerationJobWorker : BackgroundService
                 _logger.LogInformation("Heartbeat lost for generation job {JobId}; abandoning.", jobId);
                 return;
             }
-
-            revision.Value = expected + 1;
         }
     }
 
@@ -369,8 +366,11 @@ public sealed class GenerationJobWorker : BackgroundService
         if (job is null || job.LeaseOwner != _leaseOwner || job.State != GenerationJobStates.Running)
             return;
 
-        // Treat shutdown as lease expiry recovery on this node: requeue when budget remains.
-        await store.RecoverExpiredLeasesAsync(DateTime.UtcNow.AddYears(1), job.MaxAttempts, CancellationToken.None)
+        // Expire only this job's lease, then recover: other nodes' live leases must never be touched.
+        DateTime now = DateTime.UtcNow;
+        await store.TryHeartbeatAsync(jobId, _leaseOwner, job.Revision, now.AddSeconds(-1), now, CancellationToken.None)
+            .ConfigureAwait(false);
+        await store.RecoverExpiredLeasesAsync(now, _options.CurrentValue.EffectiveMaxAttempts, CancellationToken.None)
             .ConfigureAwait(false);
         await store.InsertAuditAsync(
                 Audit(job, GenerationJobAuditActions.JobLeaseLost, "shutdown"),

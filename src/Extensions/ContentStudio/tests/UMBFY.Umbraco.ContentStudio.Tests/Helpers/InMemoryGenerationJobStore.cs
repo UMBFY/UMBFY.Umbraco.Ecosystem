@@ -217,7 +217,6 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
 
             row.LeaseExpiresUtc = leaseExpiresUtc;
             row.HeartbeatUtc = heartbeatUtc;
-            row.Revision++;
             row.UpdatedUtc = heartbeatUtc;
             return Task.FromResult(true);
         }

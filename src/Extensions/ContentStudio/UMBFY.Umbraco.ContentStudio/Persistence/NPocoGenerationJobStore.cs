@@ -235,7 +235,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
-             SET leaseExpiresUtc = @0, heartbeatUtc = @1, revision = revision + 1, updatedUtc = @1
+             SET leaseExpiresUtc = @0, heartbeatUtc = @1, updatedUtc = @1
              WHERE id = @2 AND state = @3 AND leaseOwner = @4 AND revision = @5
              """,
             leaseExpiresUtc,

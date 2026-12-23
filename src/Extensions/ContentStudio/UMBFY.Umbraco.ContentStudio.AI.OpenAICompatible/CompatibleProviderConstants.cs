@@ -1,0 +1,33 @@
+namespace UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible;
+
+/// <summary>Stable identity and settings for the Chat Completions compatible provider.</summary>
+public static class CompatibleProviderConstants
+{
+    public const string ProviderId = "umbfy.contentstudio.ai.openai-compatible";
+
+    public const string DisplayName = "Any compatible AI service";
+
+    /// <summary>Must match Content Studio core <c>ContentStudioAiConstants.EgressHttpClientName</c>.</summary>
+    public const string EgressHttpClientName = "UMBFY.ContentStudio.AiEgress";
+
+    public const string ApiKeyFieldId = "apiKey";
+
+    public const string StructuredModeFieldId = "structuredOutput";
+
+    public const string TokenParameterFieldId = "tokenParameter";
+
+    public const string KeyHeaderFieldId = "apiKeyHeader";
+
+    /// <summary>Server-enforced JSON schema. The most reliable mode when the service supports it.</summary>
+    public const string StructuredModeSchema = "json_schema";
+
+    /// <summary>Server-enforced JSON syntax; the schema is described in the prompt.</summary>
+    public const string StructuredModeObject = "json_object";
+
+    /// <summary>No server support needed; the schema is described in the prompt and core validates the answer.</summary>
+    public const string StructuredModePrompt = "prompt";
+
+    public const int MaxModelsReturned = 500;
+
+    public const int MaxResponseBytes = 2_000_000;
+}

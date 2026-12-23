@@ -2181,7 +2181,7 @@
           "Microsoft.IdentityModel.Protocols.OpenIdConnect": "[8.19.2, )",
           "Microsoft.IdentityModel.Tokens": "[8.19.2, )",
           "System.IdentityModel.Tokens.Jwt": "[8.19.2, )",
-          "UMBFY.Umbraco.ContentStudio.AI.Abstractions": "[0.3.0, )",
+          "UMBFY.Umbraco.ContentStudio.AI.Abstractions": "[0.3.1, )",
           "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "Umbraco.Cms.Api.Management": "[17.0.0, 19.0.0)",
@@ -2200,7 +2200,15 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Http": "[10.0.15, )",
-          "UMBFY.Umbraco.ContentStudio.AI.Abstractions": "[0.3.0, )",
+          "UMBFY.Umbraco.ContentStudio.AI.Abstractions": "[0.3.1, )",
+          "Umbraco.Cms.Core": "[17.0.0, 19.0.0)"
+        }
+      },
+      "umbfy.umbraco.contentstudio.ai.openaicompatible": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Extensions.Http": "[10.0.15, )",
+          "UMBFY.Umbraco.ContentStudio.AI.Abstractions": "[0.3.1, )",
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)"
         }
       },
@@ -2273,12 +2281,13 @@
           "Microsoft.ICU.ICU4C.Runtime": "[72.1.0.3, )",
           "UMBFY.Umbraco.Collaboration": "[1.1.0, )",
           "UMBFY.Umbraco.ContentGuard": "[1.1.0, )",
-          "UMBFY.Umbraco.ContentStudio": "[0.3.20, )",
-          "UMBFY.Umbraco.ContentStudio.AI.OpenAI": "[0.1.0, )",
+          "UMBFY.Umbraco.ContentStudio": "[0.4.1, )",
+          "UMBFY.Umbraco.ContentStudio.AI.OpenAI": "[0.1.1, )",
           "UMBFY.Umbraco.Core": "[1.0.0, )",
           "UMBFY.Umbraco.EnvironmentManager": "[1.0.0-rc.1, )",
           "UMBFY.Umbraco.Hub": "[1.0.0, )",
           "UMBFY.Umbraco.MediaOrder": "[2.0.0, )",
+          "UMBFY.Umbraco.PropertyRules": "[0.1.0, )",
           "UMBFY.Umbraco.Shared": "[1.1.0, )",
           "UMBFY.Umbraco.StarterKit": "[0.103.0, )",
           "Umbraco.Cms": "[18.1.1, )",

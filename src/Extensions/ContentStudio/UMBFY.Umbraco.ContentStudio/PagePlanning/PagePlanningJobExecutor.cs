@@ -443,7 +443,8 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
             AiStructuredGenerationResult providerResult;
             try
             {
-                providerResult = await structured.GenerateStructuredAsync(
+                providerResult = await StructuredGenerationCall.InvokeAsync(
+                        structured,
                         connection,
                         new AiStructuredGenerationRequest(
                             job.CorrelationId.ToString("D"),
@@ -451,8 +452,9 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
                             instructions,
                             segments,
                             schema,
-                            MaxOutputTokens: Math.Clamp(_options.CurrentValue.RequestTimeoutSeconds * 40, 256, 8192),
+                            MaxOutputTokens: _options.CurrentValue.EffectiveMaxOutputTokens,
                             Timeout: _options.CurrentValue.RequestTimeout),
+                        lastFailure,
                         cancellationToken)
                     .ConfigureAwait(false);
             }

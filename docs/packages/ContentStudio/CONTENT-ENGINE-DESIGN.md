@@ -1,0 +1,91 @@
+# Content engine design
+
+Status: **Proposed**, 2026-12-23. Decision record: [ADR-0025](../../architecture/adr/0025-content-studio-any-model-content-engine.md).
+Replaces milestones M4.3 to M4.8 in [M4-ARCHITECTURE.md](M4-ARCHITECTURE.md).
+
+## Goal
+
+An editor on any Umbraco site describes what they need, and gets content that is ready to review: right for the audience,
+findable in search, quotable by AI answer tools, placed in suitable blocks, with images and translations.
+
+**Not in scope:** creating document types, design or templates; publishing; ranking guarantees; rank tracking.
+
+## What the editor does
+
+1. Opens a page, or picks a parent for a new one, and writes a short brief: goal, audience, topic, call to action.
+2. Sees a **content plan**: the question the page answers, key messages, SEO title and description, and sections. Each
+   section shows the chosen block and the reason. Pages without a block editor get a plan for their text fields.
+3. Edits the plan and starts writing. Each section appears when it is done; one failed section never loses the others.
+4. Reviews content, image suggestions and quality checks. Regenerates any single section with a comment.
+5. Saves a **draft**. Reverts it if needed. Publishing stays a normal Umbraco action.
+
+## How it works
+
+```text
+brief + brand + knowledge + schema
+  → plan      one AI call; short block names, server owns every key
+  → write     one AI call per section, against that block's own fields
+  → check     schema validation, then deterministic quality rules
+  → images    match from the media library, or a described gap
+  → review    proposal → approve → draft → revert
+```
+
+| Part | Decision |
+| --- | --- |
+| Block choice | The model gets block purpose, writable fields and allowed placement. Aliases such as `b1` replace GUIDs, which cuts tokens and removes copied-key errors |
+| Block writing | A compiler turns validated section data into native Block Grid or Block List values. The server creates all keys |
+| Settings | Optional settings stay empty so the block uses its defaults. Mandatory ones without a safe value are flagged |
+| Custom editors | `IUmbfyContentValueAdapter` in Shared: describe the value to the model, validate it, convert it. Starter Kit registers adapters for heading, button and similar editors |
+| Existing pages | Only selected blocks change. Unknown and unselected blocks are preserved byte for byte |
+
+## Content quality
+
+Two layers, because a model cannot be trusted to grade itself:
+
+- **Playbook** (`ContentPlaybook`, shipped in this change): trusted writing rules per field for marketing, search and AI answers.
+- **Checks** (rules, no AI): one page heading, heading order, title and description length, direct answer near the top,
+  repeated phrases, unsupported numbers or claims, missing alt text, missing internal links, structured-data gaps.
+
+Clear answers, named subjects, verifiable facts and clean structure make content easier to quote. The product must not
+promise a ranking or a citation.
+
+## Translation
+
+- Source culture → target culture, on **variant** text only. Invariant fields are listed as not translated.
+- Section by section, keeping block structure, links, media and placeholders. HTML tags must match the source.
+- Glossary and "never translate" terms come from the brand profile.
+- SEO fields are rewritten for how people search in that language, not translated word for word.
+- The proposal stores the source version. When the source changes later, the translation is marked **outdated**.
+- Needs permission for both languages. Block editors that do not vary by culture are reported before the job starts.
+
+## Images
+
+| Step | Behaviour |
+| --- | --- |
+| 1. Suggest | Find matching items in the media the user may see, using name, tags and alt text |
+| 2. Describe | No good match: give a description, format and focal point for a photographer, stock search or generator |
+| 3. Alt text | Written for the page's context. Uses vision when the model has it, otherwise the editor confirms |
+| 4. Generate | Optional `IAiImageGenerator` capability. Results stay in private storage and enter the media library only after approval, labelled as AI-generated |
+
+Generation never depicts a real, named person, and never stands in for customer work, staff or products.
+
+## Delivery plan
+
+| # | Milestone | Done when |
+| --- | --- | --- |
+| 1 | Reliable engine, any model, playbook (**code in this change**) | Long jobs keep results; a compatible service and a local model both work in a live site |
+| 2 | Real-model check | Three models each write 10 pages; results scored with the pilot rubric. **Decides whether 3 goes ahead as designed** |
+| 3 | Section writing and block compiler | A landing page on a plain Umbraco site and on Starter Kit is saved as a draft and renders |
+| 4 | Quality checks and section regeneration | Every check has a test page that fails it and one that passes |
+| 5 | Translation | A Block Grid page goes from English to two languages with structure unchanged |
+| 6 | Image suggestions and alt text | No suggestion points to media the user cannot open |
+| 7 | Image generation | Unapproved images are unreachable from the public site |
+| 8 | Marketplace hardening | Umbraco 17 and 18, SQL Server, two nodes, accessibility pass |
+
+New onboarding, business discovery and account sign-in work is paused until milestone 4 ships.
+
+## Risks
+
+- **Quality is unproven with a real model.** Milestone 2 comes first for this reason.
+- **Custom editors vary.** Marketplace sites get text and native editors from day one; others depend on adapters.
+- **Cost.** One call per section costs more input tokens than one large call, but a failure only repeats one section.

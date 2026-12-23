@@ -7,7 +7,7 @@
 
 | Asset | Trust | Handling |
 | --- | --- | --- |
-| Packaged instruction template (`content-studio-generation-v1`) | Trusted (shipped) | Never logged, audited or exported |
+| Packaged instruction template (`content-studio-generation-v3`) | Trusted (shipped) | Never logged, audited or exported |
 | Editorial brief | Untrusted customer text | `AiUntrustedSegment` labelled `editorial-brief` |
 | Brand voice / guidance | Untrusted customer text | `AiUntrustedSegment` labelled `brand-voice` |
 | Page property values | Untrusted customer text | `AiUntrustedSegment` labelled `property:{role}:{alias}:{kind}` |

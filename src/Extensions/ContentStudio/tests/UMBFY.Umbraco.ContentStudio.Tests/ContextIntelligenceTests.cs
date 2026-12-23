@@ -129,10 +129,21 @@ public sealed class ContextIntelligenceTests
     }
 
     [Fact]
-    public void LegacyGeneration_UsesV1TemplateWhenNoBusinessSegments()
+    public void TemplateVersion_DependsOnBusinessContext()
     {
-        Assert.Equal("content-studio-generation-v1", GenerationPromptTemplates.ResolveTemplateVersion(businessAware: false));
-        Assert.Equal("content-studio-generation-v2", GenerationPromptTemplates.ResolveTemplateVersion(businessAware: true));
+        Assert.Equal("content-studio-generation-v3", GenerationPromptTemplates.ResolveTemplateVersion(businessAware: false));
+        Assert.Equal("content-studio-generation-v4", GenerationPromptTemplates.ResolveTemplateVersion(businessAware: true));
+    }
+
+    [Theory]
+    [InlineData("content-studio-generation-v2")]
+    [InlineData("content-studio-generation-v4")]
+    [InlineData("page-plan-v2")]
+    [InlineData("page-plan-v3")]
+    public void StoredProposals_KeepFailingClosed_AfterATemplateUpgrade(string version)
+    {
+        var proposal = new Persistence.Dtos.ProposalDto { PromptTemplateVersion = version };
+        Assert.True(BusinessAwareJobContextResolver.ExpectsBusinessContext(proposal, job: null));
     }
 
     private static GenerationPlan MinimalPlan() =>

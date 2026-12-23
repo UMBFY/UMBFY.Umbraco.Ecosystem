@@ -61,6 +61,10 @@ UMBFY.Umbraco.ContentStudio (0.3.27)
   ├─ UMBFY.Umbraco.ContentStudio.AI.Abstractions 0.3.1
   └─ Umbraco.Cms.* [17.0.0,19.0.0)
 
+UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible (0.1.0)
+  ├─ UMBFY.Umbraco.ContentStudio.AI.Abstractions 0.3.1
+  └─ Umbraco.Cms.Core [17.0.0,19.0.0)
+
 UMBFY.Umbraco.ContentStudio.AI.OpenAI (0.1.1)
   ├─ UMBFY.Umbraco.ContentStudio.AI.Abstractions 0.3.1
   └─ Umbraco.Cms.Core [17.0.0,19.0.0)

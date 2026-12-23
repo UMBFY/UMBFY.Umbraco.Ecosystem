@@ -1177,6 +1177,11 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
     `;
   }
 
+  #setFieldValue(fieldId: string, value: string): void {
+    this._fieldValues = { ...this._fieldValues, [fieldId]: value };
+    this.#markSecurityDirty();
+  }
+
   #renderCredentialsStep() {
     const provider = this.#provider();
     const simplified = this.#simplified();
@@ -1277,16 +1282,24 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                 ? advancedFields.map(
                     (field) => html`<label>
                       <span>${field.label}${field.required ? " *" : ""}</span>
-                      <uui-input
-                        .value=${this._fieldValues[field.fieldId] ?? ""}
-                        .placeholder=${field.placeholder ?? ""}
-                        @input=${(e: Event) => {
-                          this._fieldValues = {
-                            ...this._fieldValues,
-                            [field.fieldId]: (e.target as HTMLInputElement).value,
-                          };
-                          this.#markSecurityDirty();
-                        }}></uui-input>
+                      ${field.kind === "SingleSelect" && field.options?.length
+                        ? html`<select
+                            data-testid="cs-ai-wizard-field-${field.fieldId}"
+                            @change=${(e: Event) =>
+                              this.#setFieldValue(field.fieldId, (e.target as HTMLSelectElement).value)}>
+                            ${field.options.map(
+                              (option) => html`<option
+                                value=${option.value}
+                                ?selected=${option.value === (this._fieldValues[field.fieldId] || field.options![0].value)}>
+                                ${option.label}
+                              </option>`,
+                            )}
+                          </select>`
+                        : html`<uui-input
+                            .value=${this._fieldValues[field.fieldId] ?? ""}
+                            .placeholder=${field.placeholder ?? ""}
+                            @input=${(e: Event) =>
+                              this.#setFieldValue(field.fieldId, (e.target as HTMLInputElement).value)}></uui-input>`}
                       ${field.helpText ? html`<span class="meta">${field.helpText}</span>` : nothing}
                     </label>`,
                   )
