@@ -42,10 +42,11 @@ development or production database is opened.
 
 ## Last run: 0.104.0 → 0.105.0
 
-Umbraco **18.4.0** and **17.9.0**, 23 December 2026, branch `feature/starterkit-0.105.0` (`f2f51f69` plus the
-harness fixes below). **From** `0.104.0` packed with `scripts/Pack-Extension.ps1` at the commit that cut it
-(`0a8fac85`, `site-builder-v59`, component `v19`); **to** `0.105.0` packed from this branch (source
-`75a268f6…:clean`). Local runs, not GitHub CI.
+Umbraco **18.4.0** and **17.9.0**, 23 December 2026, branch `feature/starterkit-0.105.0` (package source
+`f2f51f69`, harness as committed with this record). **From** `0.104.0` packed with `scripts/Pack-Extension.ps1` at
+the commit that cut it (`0a8fac85`, `site-builder-v59`, component `v19`); **to** `0.105.0` packed from this branch
+(source `75a268f6…:clean`). Local runs, not GitHub CI. **9 of 9 steps pass on each channel; the content pass is
+7 of 7.**
 
 | What | Umbraco 18.4.0 | Umbraco 17.9.0 |
 | --- | --- | --- |
@@ -55,22 +56,22 @@ harness fixes below). **From** `0.104.0` packed with `scripts/Pack-Extension.ps1
 | Properties | **25 added, none removed** | same |
 | Websites | 2 Starter Kit websites (plus Global Configuration), all there after | same |
 | Every document | 121 of 121 survived | same |
+| **The untouched website (Northwind Bakery)** | **52 documents, 196 values, every name, state and publish date the same**; home at the same address, 200 | same |
+| Its package markup | changed, 13045 → 12588 bytes (evidence, not a failure) | 13065 → 12608 bytes |
 | Unpublished edit, published front end, version history, rollback | PASS | PASS |
-| **The untouched website's home page** | **FAIL: 13045 → 12588 bytes** | **FAIL: 13065 → 12608 bytes** |
 
-**8 of 9 steps pass on each channel; the content pass is 6 of 7.** The one failure is the multisite isolation
-step, and the saved before/after pages (`content/home-<key>-before.html` / `-after.html`) show what changed on
-the website nobody touched. On both channels the diff is exactly two package changes and nothing else:
+### The rule for a website nobody edited (owner decision, 23 December 2026)
 
-- the footer credit (`<p class="umbfy-footer__credit">…`), on by default for existing sites at the owner's
-  decision (PR #493);
-- the script tags: nine per-feature scripts replaced by `umbfy-back-to-top.js` and the `umbfy-enhance.js` loader
-  (PR #490).
+An upgrade must not change a website's **content**: the same documents, and for each one the same variant names,
+states and publish dates and the same stored values; its home must answer at the same address with the same status.
+It **may** change the markup the package renders, because a release changes how pages are built. A markup change is
+not a failure: the run saves the home page before and after (`content/home-<key>-before.html` / `-after.html`) and
+reports the size change, so a reviewer reads what changed. A content change fails the step and saves that document's
+content before and after (`content/content-<key>-before.json` / `-after.json`).
 
-No document, value or published version of that website changed. **Open owner decision:** the step requires
-the same bytes from an untouched website, which any release that changes package markup will fail. Either keep
-it (and treat every rendering change as needing sign-off) or compare the website's content (documents, published
-values, status and address) and report the markup diff as evidence. The step was **not** relaxed here.
+Before this decision the step required the same bytes from that home page. On this upgrade the markup diff is
+exactly two package changes: the footer credit (on by default for existing sites, PR #493) and the script tags (nine
+per-feature scripts replaced by `umbfy-back-to-top.js` and the `umbfy-enhance.js` loader, PR #490).
 
 ### Harness fixes in this run
 
