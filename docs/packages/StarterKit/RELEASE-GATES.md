@@ -24,7 +24,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 7 | Accessibility, SEO, performance, showcase indexing | section 2 | VERIFIED — 2026-12-21: 7 pages, 0 failures; re-measured 2026-12-22 on `8e0535ce`, 49/49 (section 16) |
 | 8 | Clean-host install, both channels | `scripts/Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both` | VERIFIED — 4/4 scenarios, re-measured on `b66ec8a5` |
 | 9 | Artifact integrity (16 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 16/16, re-measured on `b66ec8a5` |
-| 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.103.0.nupkg` | VERIFIED — 11/11 each channel on `b66ec8a5`: `0.103.0` → `0.104.0`, 14 properties added, none removed (section 18) |
+| 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.104.0.nupkg` | VERIFIED — 9/9 each channel, `0.104.0` → `0.105.0` on 2026-12-23: 25 properties added, none removed; a second, untouched website keeps all its content (52 documents, 196 values); its markup change is saved as evidence by the owner's rule ([UPGRADE-VALIDATION](UPGRADE-VALIDATION.md#last-run-01040--01050)). Earlier runs never compared two real websites |
 | 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID on `b66ec8a5` |
 | 11a | Listing and README a customer sees (#269) | `dotnet test … --filter ReleasePrepTests` | VERIFIED — 5/5 (section 11) |
 | 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.104.0.nupkg` | **BLOCKED — owner action** (section 4) |
@@ -786,6 +786,9 @@ upgrade. It differed by exactly the script tags 0.105 writes on every page (Back
 content changed. The check is doing what it says, so it was left as it is. Whether a release may change the
 markup every page carries (and so whether this check should compare content rather than bytes) is the owner's
 decision, not something to settle by editing the gate.
+
+**Decided 2026-12-23:** the owner chose to compare content, not bytes. See
+[UPGRADE-VALIDATION](UPGRADE-VALIDATION.md#the-rule-for-a-website-nobody-edited-owner-decision-23-december-2026).
 
 Re-measured on this commit (packed from it, `sourceId c0081b44…:clean`): clean-host install 4/4, integrity
 16/16, upgrade 18 of 19 on each channel. The untouched home page is now 586 bytes *smaller* than before the upgrade

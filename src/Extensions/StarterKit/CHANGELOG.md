@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.105.0
+
 ### Added
 
 - **The SaaS starter site has search.** New SaaS sites get a hidden **Search** page with the Search Results

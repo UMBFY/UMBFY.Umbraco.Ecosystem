@@ -114,7 +114,12 @@ const tree = async () => {
  * others: an agency's second client must not see their site move because the first one was upgraded.
  */
 const websites = async () => {
-  const roots = (await api("tree/document/root?skip=0&take=100")).body?.items ?? [];
+  // Only roots the Starter Kit itself reports as websites. A content root is not necessarily a website: the
+  // package's own Global Configuration root has no page, so comparing what it "serves" compared a 404 page.
+  const homes = new Set(((await api("umbfy/starter-kit/getting-started")).body?.websites ?? [])
+    .map((w) => String(w.homeKey).toLowerCase()));
+  const roots = ((await api("tree/document/root?skip=0&take=100")).body?.items ?? [])
+    .filter((root) => homes.has(String(root.id).toLowerCase()));
   const out = [];
   for (const root of roots) {
     const under = [];
@@ -126,10 +131,14 @@ const websites = async () => {
       }
     };
     await walk(root.id);
+    const documents = [{ key: root.id, name: root.variants?.[0]?.name ?? "" }, ...under]
+      .sort((a, b) => a.key.localeCompare(b.key));
     out.push({
       key: root.id,
       name: root.variants?.[0]?.name ?? "",
       documents: under.sort((a, b) => a.key.localeCompare(b.key)),
+      // What the editors own, document by document: the content the upgrade must not change.
+      content: Object.fromEntries(await Promise.all(documents.map(async (d) => [d.key, contentOf(await document(d.key))]))),
       home: await publishedHtml(root.id),
     });
   }
@@ -138,6 +147,19 @@ const websites = async () => {
 };
 
 const document = async (key) => (await api(`document/${key}`)).body;
+
+/**
+ * A document's editor-owned content, in a stable order: each variant's name, state and publish date, and every
+ * stored value. Package markup is not content, so a release may change how a page renders; it may not change this.
+ */
+const contentOf = (doc) => JSON.stringify({
+  variants: (doc?.variants ?? [])
+    .map((v) => ({ culture: v.culture ?? null, segment: v.segment ?? null, name: v.name, state: v.state, publishDate: v.publishDate ?? null }))
+    .sort((a, b) => `${a.culture}|${a.segment}`.localeCompare(`${b.culture}|${b.segment}`)),
+  values: (doc?.values ?? [])
+    .map((v) => ({ alias: v.alias, culture: v.culture ?? null, segment: v.segment ?? null, value: v.value ?? null }))
+    .sort((a, b) => `${a.alias}|${a.culture}|${a.segment}`.localeCompare(`${b.alias}|${b.culture}|${b.segment}`)),
+});
 
 const valueOf = (doc, alias) => {
   const entry = (doc?.values ?? []).find((v) => v.alias === alias);
@@ -154,7 +176,8 @@ const publishedHtml = async (key) => {
   const absolute = url.startsWith("http") ? url : `${base}${url}`;
   const response = await page.request.get(absolute, { timeout: 120_000 });
   const html = await response.text();
-  return { url: absolute, status: response.status(), length: html.length, hasDraftMarker: html.includes(DRAFT_MARKER) };
+  // The page itself is kept too, so a website whose home changed can be diffed rather than only measured.
+  return { url: absolute, status: response.status(), length: html.length, hasDraftMarker: html.includes(DRAFT_MARKER), html };
 };
 
 try {
@@ -197,6 +220,29 @@ try {
         }
 
         pass("website created", `${kit.id ?? kit.kitId} (${(created.body?.pages ?? []).length || "?"} pages)`);
+
+        // Creating a website can outlast the backoffice token, and an idle page never asks for a new one, so
+        // reload it and wait for a fresh token before the next call.
+        authorization = "";
+        await page.goto(`${base}/umbraco/section/content`, { waitUntil: "domcontentloaded", timeout: 180_000 });
+        for (let i = 0; i < 120 && !authorization; i++) {
+          await page.waitForTimeout(500);
+        }
+        if (!authorization) {
+          throw new Error("the backoffice issued no fresh Management API token after creating the first website");
+        }
+
+        // A second client's website beside the first, so the isolation check compares two real websites. It
+        // is created after the first, so the page the run edits (the first published page) stays on the first.
+        const second = await api("umbfy/starter-kit/starter-sites", {
+          method: "POST",
+          data: { kitId: kit.id ?? kit.kitId, themeId: theme?.id ?? theme ?? "", siteName: "Northwind Bakery" },
+        });
+        if (!second.ok || second.body?.success === false) {
+          throw new Error(`creating the second website failed: ${second.status} ${JSON.stringify(second.body)}`);
+        }
+
+        pass("second website created", "Northwind Bakery");
       }
 
       await page.goto(`${base}/umbraco/section/content`, { waitUntil: "domcontentloaded", timeout: 180_000 });
@@ -290,6 +336,8 @@ try {
     }
     else {
       const drifted = [];
+      const markup = [];
+      const compared = [];
       for (const was of sitesBefore) {
         const now = sitesNow.find((s) => s.key === was.key);
         if (!now) {
@@ -303,17 +351,39 @@ try {
           drifted.push(`${was.name}: ${was.documents.length} documents before, ${now.documents.length} after`);
         }
 
-        // The edited page is on one website on purpose; its home may legitimately differ there. Every other
-        // website must serve the same bytes from the same address as before.
+        // The edited page is on one website on purpose; that website may legitimately differ. Every other
+        // website must keep its content exactly and serve its home from the same address with the same status.
+        // Its markup may change with the package (a release changes how pages render), so a markup change is
+        // recorded as evidence, with the page saved before and after, rather than failing the step.
         const holdsTheEditedPage = was.key === snapshot.target.key ||
           was.documents.some((d) => d.key === snapshot.target.key);
         if (!holdsTheEditedPage) {
+          if (!was.content || Object.keys(was.content).length === 0) {
+            // An untouched website with nothing recorded would pass without comparing anything.
+            drifted.push(`${was.name}: the snapshot recorded no content to compare; seed again with this script`);
+          }
+
+          for (const [key, before] of Object.entries(was.content ?? {})) {
+            const after = now.content?.[key];
+            if (after !== before) {
+              const name = was.documents.find((d) => d.key === key)?.name ?? (key === was.key ? was.name : key);
+              drifted.push(`${was.name}: the content of "${name}" changed`);
+              writeFileSync(join(out, `content-${key}-before.json`), before ?? "");
+              writeFileSync(join(out, `content-${key}-after.json`), after ?? "");
+            }
+          }
+
           if (now.home.status !== was.home.status || now.home.url !== was.home.url) {
             drifted.push(`${was.name}: home was ${was.home.url} ${was.home.status}, now ${now.home.url} ${now.home.status}`);
           }
-          else if (typeof was.home.length === "number" && now.home.length !== was.home.length) {
-            drifted.push(`${was.name}: home was ${was.home.length} bytes, now ${now.home.length}`);
+          else if (now.home.length !== was.home.length || now.home.html !== was.home.html) {
+            const stem = join(out, `home-${was.key}`);
+            writeFileSync(`${stem}-before.html`, was.home.html ?? "");
+            writeFileSync(`${stem}-after.html`, now.home.html ?? "");
+            markup.push(`${was.name}: home markup ${was.home.length} -> ${now.home.length} bytes (saved as home-${was.key}-before/after.html)`);
           }
+
+          compared.push(`${was.name}: ${Object.keys(was.content ?? {}).length} documents`);
         }
       }
 
@@ -321,7 +391,9 @@ try {
         fail("every other website came through untouched", drifted.join("; "));
       }
       else {
-        pass("every other website came through untouched", `${sitesBefore.length} websites, same documents and the same page served`);
+        pass("every other website came through untouched",
+          `${compared.join("; ")} with the same content, home at the same address and status` +
+          (markup.length ? `; package markup changed: ${markup.join("; ")}` : "; markup identical"));
       }
     }
 
