@@ -429,25 +429,32 @@ the preview API returns the resolved schemes.
 
 ## The Fonts tab (0.105)
 
-The Fonts tab reads top to bottom in the order an editor works:
+The Fonts tab shows only what an editor needs, in the order they decide it; it works like the Colours tab:
 
 | Group | Fields |
 | --- | --- |
-| Font families | Font library (the faces the theme may use), Font hosting |
-| Body text | Body font, its own-font name, category and files, base size, weight, line height, letter spacing, paragraph spacing |
-| Headings | Heading font, its own-font name, category and files, heading scale, weight, uppercase, line height, letter spacing |
-| Heading styles | Typography: per-role styles (font from the library, size per screen width, case, spacing) |
-| Text details | Bold weight, list indent and spacing, table header weight, link underline |
+| Fonts | **Font set**, Heading font, Body font, Font hosting |
+| Body text | Base text size, body line height |
+| Your fonts | The one place to add a font of your own (upload .woff2 files to Media, one entry per cut) |
 
-- **Upgrades:** the fields shipped loose on the tab. The schema step (component schema v30) creates the five
-  groups inside the tab and moves the fields into them with their values. Nothing is removed, and a second run
-  changes nothing.
-- **Font picker:** choosing a font starts with where it comes from: **Google Fonts** (with Sans, Serif, Display
-  and Mono filters), **System fonts** (download nothing), **Font library** (this theme's own list) or **Your own
-  font** (files from Media). The picker opens on the provider of the stored font. Choosing "Your own font"
-  stores `custom`, as before. The body font previews running text; the heading font previews a headline.
-- **Own-font fields:** the name, category and files fields beside each font apply only to "Your own font". With
-  [Property Rules](PROPERTY-RULES.md) imported, they show only while it is the choice.
+- **Font set:** ready heading + body pairings (Clean, Modern, Editorial, Classic, Friendly, Corporate, Elegant, Bold,
+  Geometric, Bookish, and two system sets that download nothing), each card drawn in its own fonts. Picking one
+  fills Heading font and Body font on the draft, the same way a palette fills the colours. Save keeps the change
+  and Discard undoes it. The set only records which pairing was applied; the two font fields hold the fonts. If a
+  font is changed afterwards, the card says so.
+- **One font for everything, or per element:** a set with one family (Clean, Corporate, Bookish, the system set)
+  uses it everywhere. To differ, change **Heading font** (all headings, H1 to H6) or **Body font** (paragraphs,
+  lists, buttons, forms) on its own. Per-level heading styles are on the **Headings** tab.
+- **Font picker sources:** Google Fonts (Sans, Serif, Display and Mono filters), System fonts, and **Your fonts**
+  (what is added under Fonts › Your fonts). The earlier "Your own font" source, with its own name, category and
+  files fields, is shown only for a theme that still uses it. Those fields are kept under **Advanced › Own font
+  (earlier versions)**.
+- **Fine-tuning** (body weight, letter spacing, paragraph spacing, bold weight, list indent and spacing, table
+  header weight, link underline) is under **Advanced › Text details**.
+- **Upgrades (component schema v39):** the fields move to their new groups with their values, the emptied
+  groups are removed, and the Font library is renamed "Your fonts" unless the site had renamed it itself. Nothing
+  is removed. Verified on a copy of a populated v37 database: the theme went from 120 to 121 properties (the new
+  Font set); picking Modern and saving stored `fontSet=modern`, `google:space-grotesk` and `google:inter`.
 
 Evidence: [groups](evidence/2026-12-22-fonts-tab-groups.png), [providers](evidence/2026-12-22-font-providers.png).
 

@@ -26,9 +26,18 @@ export type FontProvider = "google" | "system" | typeof LIBRARY | typeof CUSTOM;
 const PROVIDERS: { value: FontProvider; label: string; note: string; icon: string }[] = [
   { value: "google", label: "Google Fonts", note: "Hundreds of web fonts", icon: "icon-globe" },
   { value: "system", label: "System fonts", note: "Download nothing", icon: "icon-desktop" },
-  { value: LIBRARY, label: "Font library", note: "Fonts this theme lists", icon: "icon-book-alt" },
-  { value: CUSTOM, label: "Your own font", note: "Files from Media", icon: "icon-cloud-upload" },
+  { value: LIBRARY, label: "Your fonts", note: "Uploaded under Your fonts", icon: "icon-cloud-upload" },
+  { value: CUSTOM, label: "Own font (earlier)", note: "Advanced › Own font", icon: "icon-book-alt" },
 ];
+
+/**
+ * The sources offered (0.105). A font of the site's own is uploaded once, under Fonts › Your fonts, and picked
+ * here from "Your fonts"; the earlier per-field "Your own font" stays only for a theme that still uses it, so
+ * there is one way to add a font.
+ */
+export function providersFor(selected: string): typeof PROVIDERS {
+  return PROVIDERS.filter((p) => p.value !== CUSTOM || selected === CUSTOM);
+}
 
 /** Google's categories, the only provider long enough to need them. */
 const GOOGLE_FILTERS = [
@@ -171,7 +180,7 @@ export class UmbfySkFontPickerElement extends UmbLitElement {
 
     return html`<div class="sk-font-picker">
       <div class="sk-providers" role="radiogroup" aria-label="Where the font comes from">
-        ${PROVIDERS.map((p) => {
+        ${providersFor(this._selected).map((p) => {
           const on = p.value === provider;
           const count = p.value === CUSTOM ? undefined : counts[p.value] ?? 0;
           return html`<button
@@ -206,14 +215,15 @@ export class UmbfySkFontPickerElement extends UmbLitElement {
             })}
       ${provider === LIBRARY && this._library.length === 0
         ? html`<p class="sk-font-note" role="status">
-            Adding a face to this theme's <strong>Font Library</strong> makes it pickable here by name, for
-            headings, body text and any typography role, with its weights and files described once.
+            No fonts of your own yet. Upload the .woff2 files to Media, add them under
+            <strong>Fonts › Your fonts</strong>, and they appear here by name.
           </p>`
         : nothing}
       ${this._selected === CUSTOM
         ? html`<p class="sk-font-note" role="status">
-            Your own font is in use. Fill in its name, the category it falls back to and the .woff2 files
-            below. Until a file is added, the fallback stack is used.
+            This theme uses an own font set up in an earlier version; its name and files are under
+            <strong>Advanced › Own font (earlier versions)</strong>. Adding it under Fonts › Your fonts and
+            picking it there is simpler.
           </p>`
         : nothing}
       ${this.#unknown()

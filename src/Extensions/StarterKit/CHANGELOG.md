@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Fonts tab simplified, like Colours.** A new **Font set** picker at the top offers twelve ready heading + body
+  pairings, each drawn in its own fonts. Picking one fills Heading font and Body font, which can still be changed
+  one by one. The Fonts tab now shows only Font set, Heading font, Body font, Font hosting, base text size, line
+  height and **Your fonts**, which is the one place to add a font of your own. The pickers' duplicate "Your own
+  font" source is gone, except for a theme that still uses it. The earlier own-font fields and the text
+  fine-tuning moved to Advanced (Own font (earlier versions), Text details), with their values kept. Schema stamp
+  `starter-kit-component-schema-v39`. 42 visual property editors.
+
 - **Intro, Content and Outro groups on every section's Content tab.** A headed section's Content tab is now three
   groups: **Intro** (Show intro, Heading, the text under it), **Content** (what the block is about) and **Outro**
   (Show outro and the closing block). The intro's text (`description`) moved into a new shared composition,

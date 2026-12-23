@@ -34,7 +34,9 @@ public sealed class NativeFontPickerTests
 
         Assert.Equal(NativeThemeValueKind.MediaFiles, property.Kind);
         Assert.Equal(path, property.RecipePath);
-        Assert.Equal(NativeThemeProperties.FontsTab, property.Tab);
+
+        // 0.105: kept and still read, under Advanced; a font of the site's own is added under Fonts › Your fonts.
+        Assert.Equal(NativeThemeProperties.AdvancedTab, property.Tab);
     }
 
     [Fact]

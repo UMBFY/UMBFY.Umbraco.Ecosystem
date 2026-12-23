@@ -76,6 +76,9 @@ public static class PropertyEditorCatalog
     public const string ColumnsPicker = "Umbfy.StarterKit.PropertyEditorUi.ColumnsPicker";
     public const string AngleDial = "Umbfy.StarterKit.PropertyEditorUi.AngleDial";
     public const string ColourPalette = "Umbfy.StarterKit.PropertyEditorUi.ColourPalette";
+
+    /// <summary>0.105: ready heading + body font pairings that fill the Fonts tab, as palettes fill Colours.</summary>
+    public const string FontSet = "Umbfy.StarterKit.PropertyEditorUi.FontSet";
     public const string StyleLibrary = "Umbfy.StarterKit.PropertyEditorUi.StyleLibrary";
 
     /// <summary>
@@ -146,6 +149,7 @@ public static class PropertyEditorCatalog
         new(AngleDial, "Angle Dial", GroupTheme, "icon-navigation", "integer", "A gradient's direction, turned on a dial that draws it."),
         new(StyleLibrary, "Style Library", GroupTheme, "icon-layers", "string", "A theme's base and named styles as cards, each edited in a sidebar with a live preview."),
         new(ColourPalette, "Colour Palette", GroupTheme, "icon-colorpicker", "string", "Ready colour combinations that fill a theme's Colours tab in one pick."),
+        new(FontSet, "Font Set", GroupTheme, "icon-font", "string", "Ready heading and body font pairings that fill a theme's Fonts tab in one pick."),
         new(StyleIdPicker, "Design Picker", GroupTheme, "icon-palette", "styleId", "One of this theme's own styles — a button, a band or a font — with a preview of each."),
         new(FontPicker, "Font Picker", GroupTheme, "icon-font", "fontId", "Choose a font: system, Google Fonts or a font of your own, each drawn in itself."),
         new(ThemeColor, "Theme Colour", GroupTheme, "icon-colorpicker", "color", "A theme colour: a swatch, its hex value and the palette's own colours to pick from."),

@@ -105,11 +105,12 @@ public sealed class NativeThemePersistenceTests
         // native collection cannot be written from a scalar, and there is nothing to backfill one from, so a
         // collection is deliberately outside it; so are the font files of a custom font, whose value names
         // Media items and cannot be written back from the URLs the recipe holds; and the ready palette, which
-        // only records which palette last filled the Colours tab and is no design value at all. Every other
+        // only records which palette last filled the Colours tab and is no design value at all (0.105: likewise the
+        // font set, which records the pairing last applied to the two font fields). Every other
         // property must be inside.
         Assert.Equal(
             NativeThemeProperties.All
-                .Where(p => p.Kind is not (NativeThemeValueKind.Collection or NativeThemeValueKind.MediaFiles or NativeThemeValueKind.Palette or NativeThemeValueKind.Library))
+                .Where(p => p.Kind is not (NativeThemeValueKind.Collection or NativeThemeValueKind.MediaFiles or NativeThemeValueKind.Palette or NativeThemeValueKind.FontSet or NativeThemeValueKind.Library))
                 .Select(p => p.Alias)
                 .OrderBy(a => a, StringComparer.Ordinal),
             flattened.Keys.OrderBy(a => a, StringComparer.Ordinal));

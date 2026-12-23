@@ -77,6 +77,20 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 cancellationToken)
             .ConfigureAwait(false);
 
+        // 0.105: the Fonts tab's ready pairings. The value is a set id; the two font fields own the fonts.
+        IDataType fontSet = await _siteDataTypes.EnsureConfiguredEditorAsync(
+                SiteBuilderAliases.FontSetDataTypeKey,
+                "UMBFY - Font Set",
+                Constants.PropertyEditors.Aliases.PlainString,
+                PropertyEditorCatalog.FontSet,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                ValueStorageType.Nvarchar,
+                new Dictionary<string, object>(),
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         // 0.105: the style libraries (cards and a sidebar over the fields they edit). They store nothing of their
         // own; the configuration tells the client which fields are the base style and which the named ones.
         Dictionary<string, IDataType> libraries = new(StringComparer.Ordinal);
@@ -262,7 +276,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 p.Label,
                 DataTypeFor(
                     p, dts, color, pageBackground, choices, preset, sectionStyles, buttonStyles,
-                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography, angle, palette, libraries),
+                    buttonStylePicker, fontPicker, fontFiles, fontLibrary, typography, angle, palette, fontSet, libraries),
                 p.Tab,
                 tabNames[p.Tab],
                 p.SortOrder,
@@ -576,11 +590,32 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private async Task ArrangeThemeGroupsAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // 0.105: a group an earlier layout used and the arrangement emptied (Fonts › Headings, Fonts › Text details)
+        // goes too; RemoveEmptyTabs removes only containers with no field, so no value is touched.
         if (_contentTypes.Get(SiteBuilderAliases.ThemeDocumentTypeKey) is { } theme
-            && (ArrangeFontsTab(theme) | ArrangeTabGroups(theme, NativeThemeProperties.AdvancedTab, NativeThemeProperties.AdvancedGroups)))
+            && (ArrangeFontsTab(theme)
+                | ArrangeTabGroups(theme, NativeThemeProperties.AdvancedTab, NativeThemeProperties.AdvancedGroups)
+                | RemoveEmptyTabs(theme)
+                | RenameFontLibrary(theme)))
         {
             await _contentTypes.UpdateAsync(theme, Constants.Security.SuperUserKey).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// 0.105: the Font library is now "Your fonts", the one place to add a font of the site's own, and the font
+    /// pickers name it so. Renamed only while it still carries the package's earlier name; a site's own wins.
+    /// </summary>
+    internal static bool RenameFontLibrary(IContentType theme)
+    {
+        if (theme.PropertyTypes.FirstOrDefault(p => p.Alias == SiteBuilderAliases.ThemeFonts) is not { } library
+            || !string.Equals(library.Name, "Font library", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        library.Name = "Your fonts";
+        return true;
     }
 
     /// <summary>Puts each Fonts field in its group, in order. True when anything changed.</summary>
@@ -893,6 +928,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
         IDataType typography,
         IDataType angle,
         IDataType palette,
+        IDataType fontSet,
         IReadOnlyDictionary<string, IDataType> libraries) =>
         property.Kind switch
         {
@@ -914,6 +950,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             NativeThemeValueKind.Integer => dts.Integer,
             NativeThemeValueKind.Angle => angle,
             NativeThemeValueKind.Palette => palette,
+            NativeThemeValueKind.FontSet => fontSet,
             NativeThemeValueKind.Library => libraries[property.Alias],
             NativeThemeValueKind.Boolean => dts.TrueFalse,
             NativeThemeValueKind.Choice => choices[

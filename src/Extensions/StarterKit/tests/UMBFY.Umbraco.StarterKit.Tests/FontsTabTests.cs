@@ -19,14 +19,13 @@ public sealed class FontsTabTests
         NativeThemeProperty[] fonts = NativeThemeProperties.All.Where(p => p.Tab == NativeThemeProperties.FontsTab).ToArray();
         Assert.All(fonts, p => Assert.Contains(p.Group, groups));
 
-        // Ordered by group, so the fields read top to bottom in the order of the groups.
-        int[] groupOrder = fonts.OrderBy(p => p.SortOrder).Select(p => Array.IndexOf(groups, p.Group)).ToArray();
-        Assert.Equal(groupOrder.OrderBy(i => i), groupOrder);
-
-        Assert.Equal("families", fonts.MinBy(p => p.SortOrder)!.Group);
-        Assert.Equal("body", fonts.Single(p => p.Alias == "fontBodyId").Group);
-        Assert.Equal("headings", fonts.Single(p => p.Alias == "fontHeadingId").Group);
-        // 0.105: the heading type settings and the typography rows moved to the Headings library.
+        // 0.105: the set first, then the two fonts it fills; body text; and the one place to add your own font.
+        Assert.Equal(["families", "body", "library"], groups);
+        Assert.Equal("fontSet", fonts.Where(p => p.Group == "families").MinBy(p => p.SortOrder)!.Alias);
+        Assert.Equal("families", fonts.Single(p => p.Alias == "fontHeadingId").Group);
+        Assert.Equal("families", fonts.Single(p => p.Alias == "fontBodyId").Group);
+        Assert.Equal("library", fonts.Single(p => p.Alias == SiteBuilder.SiteBuilderAliases.ThemeFonts).Group);
+        // The heading type settings and the typography rows are in the Headings library.
         Assert.DoesNotContain(fonts, p => p.Alias is "typeScale" or "typeHeadingWeight" || p.Alias == SiteBuilder.SiteBuilderAliases.ThemeTypography);
     }
 
@@ -35,25 +34,33 @@ public sealed class FontsTabTests
     {
         var theme = new ContentType(Strings, -1) { Alias = "umbfyTheme" };
         string tab = NativeThemeProperties.FontsTab;
-        foreach (string alias in new[] { "fontHeadingId", "fontBodyId", "typeBaseSize", "fontHosting" })
+        string advanced = NativeThemeProperties.AdvancedTab;
+        foreach (string alias in new[] { "fontHeadingId", "fontBodyId", "typeBaseSize", "fontHosting", "typeBodyWeight", "fontBodyFiles" })
         {
             theme.AddPropertyType(new PropertyType(Strings, "Umbraco.TextBox", ValueStorageType.Nvarchar, alias) { Name = alias }, tab, "Fonts");
         }
 
-        theme.PropertyGroups.First(g => g.Alias == tab).Type = PropertyGroupType.Tab;
+        theme.AddPropertyGroup(advanced, "Advanced");
+        foreach (PropertyGroup g in theme.PropertyGroups)
+        {
+            g.Type = PropertyGroupType.Tab;
+        }
 
-        Assert.True(StarterKitComponentSchemaInstaller.ArrangeFontsTab(theme));
+        Assert.True(StarterKitComponentSchemaInstaller.ArrangeFontsTab(theme)
+            | StarterKitComponentSchemaInstaller.ArrangeTabGroups(theme, advanced, NativeThemeProperties.AdvancedGroups));
 
-        Assert.Equal(4, theme.PropertyTypes.Count());
-        Assert.Contains("fontHosting", Group(theme, tab + "/families"));
-        Assert.Equal(["fontBodyId", "typeBaseSize"], Group(theme, tab + "/body"));
-        Assert.Contains("fontHeadingId", Group(theme, tab + "/headings"));
+        Assert.Equal(6, theme.PropertyTypes.Count());
+        Assert.Equal(["fontHeadingId", "fontBodyId", "fontHosting"], Group(theme, tab + "/families"));
+        Assert.Equal(["typeBaseSize"], Group(theme, tab + "/body"));
+        Assert.Equal(["typeBodyWeight"], Group(theme, advanced + "/textDetails"));
+        Assert.Equal(["fontBodyFiles"], Group(theme, advanced + "/ownFontFiles"));
         Assert.Empty(theme.PropertyGroups.First(g => g.Alias == tab).PropertyTypes!);
-        Assert.Equal("Body text", theme.PropertyGroups.First(g => g.Alias == tab + "/body").Name);
+        Assert.Equal("Fonts", theme.PropertyGroups.First(g => g.Alias == tab + "/families").Name);
 
         // A group with none of the theme's fields is not created, and a second run changes nothing.
-        Assert.DoesNotContain(theme.PropertyGroups, g => g.Alias == tab + "/details");
-        Assert.False(StarterKitComponentSchemaInstaller.ArrangeFontsTab(theme));
+        Assert.DoesNotContain(theme.PropertyGroups, g => g.Alias == tab + "/library");
+        Assert.False(StarterKitComponentSchemaInstaller.ArrangeFontsTab(theme)
+            | StarterKitComponentSchemaInstaller.ArrangeTabGroups(theme, advanced, NativeThemeProperties.AdvancedGroups));
         Assert.False(StarterKitComponentSchemaInstaller.RemoveEmptyTabs(theme));
     }
 
@@ -101,6 +108,21 @@ public sealed class FontsTabTests
         Assert.Equal(["custom"], heading.Specification.Condition.Conditions[0].Values);
         Assert.Equal(["fontHeadingName", "fontHeadingCategory", "fontHeadingFiles"], heading.Specification.Targets.Select(t => t.PropertyAlias));
         Assert.All(heading.Specification.Targets, t => Assert.Equal("hide", t.OnMismatch.Visibility));
+    }
+
+    [Fact]
+    public void The_font_library_is_renamed_your_fonts_unless_the_site_named_it_itself()
+    {
+        var theme = new ContentType(Strings, -1) { Alias = "umbfyTheme" };
+        theme.AddPropertyType(new PropertyType(Strings, "Umbraco.BlockList", ValueStorageType.Ntext, SiteBuilder.SiteBuilderAliases.ThemeFonts) { Name = "Font library" }, NativeThemeProperties.FontsTab, "Fonts");
+
+        Assert.True(StarterKitComponentSchemaInstaller.RenameFontLibrary(theme));
+        Assert.Equal("Your fonts", theme.PropertyTypes.Single().Name);
+        Assert.False(StarterKitComponentSchemaInstaller.RenameFontLibrary(theme));
+
+        theme.PropertyTypes.Single().Name = "Brand fonts";
+        Assert.False(StarterKitComponentSchemaInstaller.RenameFontLibrary(theme));
+        Assert.Equal("Brand fonts", theme.PropertyTypes.Single().Name);
     }
 
     private static string[] Group(IContentType theme, string alias) =>
