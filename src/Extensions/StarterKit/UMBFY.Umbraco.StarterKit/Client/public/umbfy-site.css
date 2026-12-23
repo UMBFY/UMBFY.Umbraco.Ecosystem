@@ -2403,6 +2403,31 @@ html.umbfy-nav-open { overflow: hidden; }
 :is(.umbfy-on-dark, .umbfy-has-bg-image) .umbfy-text-section__box { background: rgb(255 255 255 / .08); }
 .umbfy-article__footer { padding-block: var(--umbfy-space-8, 2rem) var(--umbfy-space-16, 4rem); }
 
+/* Article width (0.105). The text column follows the theme and the page's own Page Layout instead of the bare
+   narrow container, which a "narrow" theme sets to 36rem: too tight for long-form text. Default: the theme's
+   narrow width plus 8rem, kept between 44rem and 52rem (≈ 65–80 characters at body-large). The image breaks out
+   wider than the text, as editorial layouts do, and never past the page's content width.
+   --umbfy-article-width / --umbfy-article-media-width override both. */
+.umbfy-article {
+  --umbfy-article-text: var(--umbfy-article-width, clamp(44rem, calc(var(--umbfy-container-narrow, 40rem) + 8rem), 52rem));
+  --umbfy-article-media: var(--umbfy-article-media-width, min(calc(var(--umbfy-article-text) + 16rem), var(--umbfy-container-default, 64rem)));
+}
+.umbfy-layout--narrow .umbfy-article {
+  --umbfy-article-text: var(--umbfy-article-width, var(--umbfy-container-narrow, 40rem));
+  --umbfy-article-media: var(--umbfy-article-media-width, calc(var(--umbfy-article-text) + 8rem));
+}
+.umbfy-layout--wide .umbfy-article {
+  --umbfy-article-text: var(--umbfy-article-width, min(calc(var(--umbfy-container-narrow, 40rem) + 16rem), 60rem));
+  --umbfy-article-media: var(--umbfy-article-media-width, var(--umbfy-container-wide, 80rem));
+}
+:is(.umbfy-layout--full, .umbfy-layout--landing) .umbfy-article {
+  --umbfy-article-text: var(--umbfy-article-width, var(--umbfy-container-default, 64rem));
+  --umbfy-article-media: var(--umbfy-article-media-width, 100%);
+}
+.umbfy-article .umbfy-container--narrow { max-width: var(--umbfy-article-text); }
+.umbfy-article .umbfy-article__image.umbfy-container { max-width: var(--umbfy-article-media); }
+:is(.umbfy-layout--full, .umbfy-layout--landing) .umbfy-article__image img { border-radius: 0; }
+
 /* ---------------------------------------------------------------- contact form */
 .umbfy-contact-form__layout { display: grid; gap: var(--umbfy-space-8, 2rem); }
 .umbfy-contact-form__heading { margin: 0 0 var(--umbfy-space-3, .75rem); font-size: var(--umbfy-type-h2-size, 1.875rem); }

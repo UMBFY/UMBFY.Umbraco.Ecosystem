@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Articles follow the theme and the page's Page Layout.** The article text used the theme's bare narrow
+  container, which a "narrow" theme sets to 36rem (576px), too tight for long-form reading. The text column is now
+  the theme's narrow width plus 8rem, kept between 44rem and 52rem (narrow theme 44rem, standard 48rem, wide
+  52rem). The cover image breaks out wider than the text, up to the page's content width. The article's own
+  **Page Layout** now applies: Narrow (reading width), Wide, Full width / Landing (image edge to edge, square
+  corners). `--umbfy-article-width` and `--umbfy-article-media-width` override both. Measured at 1920px on a
+  narrow theme: text 576 → 704px, image 896px; Narrow 576/704, Wide 832/1088, Full 896/full width; phones unchanged.
+
 - **Header and card polish.** A sticky header with no shadow setting gets a soft shadow once the page scrolls (an
   explicit Header › Shadow setting still wins; floating and transparent headers are unchanged). Linked cards underline
   their title on hover and keyboard focus, so it is clear the whole card opens.
