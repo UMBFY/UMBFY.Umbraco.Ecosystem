@@ -147,7 +147,7 @@ public sealed class HeadingEditorTests
     public void HeadingValue_LabelExpression_UsesUfmTextAccess()
     {
         // Heximal (UFM) rejects optional chaining / typeof — keep a parseable expression only.
-        Assert.Equal("${heading.text || 'Untitled'}", HeadingValue.LabelExpression);
+        Assert.Equal("${heading.text ? heading.text : heading.length ? heading : 'Untitled'}", HeadingValue.LabelExpression);
         Assert.DoesNotContain("?.", HeadingValue.LabelExpression, StringComparison.Ordinal);
         Assert.DoesNotContain("typeof", HeadingValue.LabelExpression, StringComparison.Ordinal);
     }
@@ -196,7 +196,7 @@ public sealed class HeadingEditorTests
     [Fact]
     public void Schema_AdoptsHeadingEditorAndContentButtons_OnConstantTab()
     {
-        Assert.Equal("starter-kit-component-schema-v18", ComponentSchemaAliases.SchemaInstallerVersion);
+        Assert.Equal("starter-kit-component-schema-v40", ComponentSchemaAliases.SchemaInstallerVersion);
 
         Type installer = typeof(StarterKitComponentSchemaInstaller);
         FieldInfo headings = installer.GetField("HeadingEditorElements", BindingFlags.NonPublic | BindingFlags.Static)!;

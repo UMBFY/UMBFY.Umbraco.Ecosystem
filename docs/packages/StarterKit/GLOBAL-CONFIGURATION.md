@@ -87,6 +87,24 @@ the header and footer keep the site's width.
 - A site that copied `Views/Umbfy/Layout.cshtml` before 0.23 keeps working. To get the class, use
   `class="@site.MainClass"` on `<main>`. The Landing breadcrumb rule works either way.
 
+### Page chrome (`showPageBanner`, `showPageBreadcrumbs`)
+
+Two switches on the same tab, both on unless turned off, each applying to that page only:
+
+| Switch | What it governs |
+| --- | --- |
+| Show Page Title Banner | The band carrying the page's title, under the breadcrumbs. It only appears when the page does not open with a Hero, which brings its own title. |
+| Show Breadcrumbs | The trail back to the home page. |
+
+- Both are drawn by the Default-On Toggle, so a page saved before they existed stores nothing and renders as it
+  always did.
+- The website's **Show Breadcrumbs** (Site Settings › Website) still wins: off for the site is off everywhere.
+  So is the **Landing page** layout, which has never shown breadcrumbs.
+- Turning the banner off on a page with no Hero keeps the page's `h1` for search engines and screen readers,
+  out of sight. A page without one is a defect, not a layout choice.
+- A site that copied `Views/Umbfy/Page.cshtml` keeps its own banner rule. To follow the switch, use
+  `@if (Model.UmbfyShowsPageBanner())` in place of `@if (!Model.UmbfyStartsWithHero())`.
+
 ## 4. Upgrade (automatic)
 
 On the first start of 0.23.0 (schema site-builder v12), the scheduling server:

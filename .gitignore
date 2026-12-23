@@ -513,7 +513,12 @@ appsettings.*.local.json
 **/umbraco/Logs/
 **/umbraco/mediacache/
 **/umbraco/models/
-src/Platform/UMBFY.Umbraco.Web/wwwroot/
+src/Platform/UMBFY.Umbraco.Web/wwwroot/*
+# ...except the sample developer host's own stylesheet (#438), which is source, not build output. A negation only
+# works if every folder above it is walked, hence the three lines.
+!src/Platform/UMBFY.Umbraco.Web/wwwroot/App_Plugins/
+src/Platform/UMBFY.Umbraco.Web/wwwroot/App_Plugins/*
+!src/Platform/UMBFY.Umbraco.Web/wwwroot/App_Plugins/Sample/
 # Test projects that reference the web host can materialize static assets locally.
 tests/**/wwwroot/
 appsettings-schema.json
@@ -554,3 +559,4 @@ deploy/docker/.env
 App_Data/
 *.db
 *.dll
+*lock.json

@@ -1,3 +1,19 @@
+SCOPE OF THIS LICENCE
+
+The MIT Licence below covers this repository and these published packages:
+
+  - UMBFY.Umbraco.Shared
+  - UMBFY.Umbraco.Hub
+  - UMBFY.Umbraco.Collaboration
+  - UMBFY.Umbraco.MediaOrder
+  - UMBFY.Umbraco.PropertyRules
+
+It does NOT cover UMBFY.Umbraco.StarterKit, UMBFY.Umbraco.ContentGuard or UMBFY.Umbraco.EnvironmentManager,
+whose own code decides whether a paid feature runs. Those three are published under LICENSE-COMMERCIAL.txt.
+Why the split: docs/publishing/LICENCE-DECISION.md.
+
+----------------------------------------------------------------------------------------------------
+
 MIT License
 
 Copyright (c) UMBFY

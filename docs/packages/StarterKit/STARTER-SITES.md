@@ -48,6 +48,22 @@ Images are **SVG illustrations generated from templates in the chosen theme's co
 site's initials, hero art, avatars, client wordmarks, article covers), so a new site looks finished
 immediately and nothing needs licensing. Replace them with real photography in the Media section.
 
+### Page composition rules (0.105)
+
+Every themed kit (all but Blank) keeps four rules, held by `StarterSiteLayoutRulesTests`:
+
+- **Rhythm:** never more than three sections in a row on the plain page background; a tinted, dark or brand band
+  breaks a longer run. A hero starts a new run.
+- **No twin bands:** two neighbouring sections never share the same tinted background.
+- **A next step:** every page ends with a call to action, a contact form or a newsletter signup. Contact, legal and
+  404 pages are exempt.
+- **One ask per page:** a newsletter signup is never followed by a banner asking for the same email.
+
+0.105 fixed what the rules found: SaaS Home ran six plain sections (its launch agenda now sits with its countdown
+and How it works is tinted), Agency Home ran four, SaaS Blog asked for the email twice (it now ends with the trial),
+and Local Business Prices and Consultant Services and Case studies ended without a next step. These change new
+sites only; an installed site's pages are never rewritten.
+
 ## 2. Creating a site
 
 **Backoffice:** Content › *Starter Sites* dashboard › choose kit › choose theme › site name (and optional
@@ -91,10 +107,40 @@ animated sections (for example the SaaS home's pricing plans) as empty.
 The result lists `warnings` for anything that was skipped (e.g. a block type a site has removed). An
 import of the shipped kits on a clean install produces no warnings.
 
+**First boot (0.104), for automated provisioning:** a new installation can create its website on its first start,
+with no backoffice click. Set it in `appsettings.json` (or environment variables, `UMBFY__StarterKit__FirstBoot__Kit`):
+
+```json
+{
+  "UMBFY": {
+    "StarterKit": {
+      "FirstBoot": { "Kit": "agency", "Theme": "umbfy.theme.studio", "SiteName": "Acme", "Hostname": "www.acme.com" }
+    }
+  }
+}
+```
+
+- Runs after the schema upgrade, behind the same start-up gate (requests get 503 until it is done), on the scheduling or
+  single server only, as the Umbraco super user.
+- **Once per database:** the result is stored (`UMBFY.StarterKit.FirstBootSite`). It never runs again, also not after
+  the website is deleted, and never when a Home (Website) already exists, so leaving the setting in place is safe and
+  adding it to an existing installation creates nothing.
+- Same licence rules as the dashboard: a kit or look the plan does not include is not created. `Blank` is always
+  included; development hosts include everything.
+- `Theme`, `SiteName` and `Hostname` are optional (the kit's look and name; no domain).
+- An unknown kit, a missing licence or a failed import is logged as an error and retried on the next start.
+
 ## 3. Blueprint format
 
 Kits are JSON files embedded in the package (`StarterSites/Kits/*.json`), with SVG templates in
-`StarterSites/Media/*.svg`. Values are written in a compact, editor-neutral form and converted by
+`StarterSites/Media/*.svg` and real photos in `StarterSites/Media/*.webp` (0.105).
+
+**Photos (0.105).** A media entry whose template ends in `.webp` (or `.jpg`) is a bundled photo: it is installed as
+an Umbraco **Image** as it is, while an `.svg` template is recoloured to the theme and installed as a vector graphic.
+Heroes, article covers, case studies and the workspace image use photos; logos, avatars, the team illustration and
+the product screen stay SVG. Every photo is CC0, shows no identifiable person, and is recorded with its source in
+`StarterSites/Media/PHOTOS.md`; tests fail if one is missing from that record, is not a WebP, is over 150KB, or
+appears twice in one kit. Values are written in a compact, editor-neutral form and converted by
 `BlueprintValueConverter` according to the target property editor:
 
 ```json

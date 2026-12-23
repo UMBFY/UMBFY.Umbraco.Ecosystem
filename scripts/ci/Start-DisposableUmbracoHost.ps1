@@ -24,7 +24,7 @@ $seed = Join-Path $evidence 'seed.json'
 $logs = Join-Path $evidence 'logs'
 New-Item -ItemType Directory -Path $publishDir, (Split-Path $sqlite), $logs, (Join-Path $evidence 'summary') -Force | Out-Null
 
-$hostVersion = if ($Channel -eq '17') { '17.6.2' } else { '18.1.1' }
+$hostVersion = if ($Channel -eq '17') { '17.9.0' } else { '18.4.0' }
 $project = Join-Path $repo 'src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj'
 $publishLog = Join-Path $logs "publish-$Role.log"
 Write-Host "Publishing validation host channel $Channel role $Role."

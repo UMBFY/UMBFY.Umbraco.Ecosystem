@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.StarterKit.Components.Buttons;
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 
 namespace UMBFY.Umbraco.StarterKit.Components.Marketing;
@@ -381,4 +382,9 @@ public sealed record MarketingRenderModel<TContent>(
     UmbfyTextStyle? HeadingStyle = null,
     UmbfyTextStyle? LeadStyle = null,
     // Full Heading composition (eyebrow, weight, line). Preferred over string fields on content.
-    HeadingValue? Heading = null);
+    HeadingValue? Heading = null,
+    // 0.104 (#435): the intro's own switch. Default true — before the flag existed the intro always showed, and a
+    // block whose element has no showIntro property reads the same default.
+    bool ShowIntro = true,
+    // 0.104 (#435): the optional closing block. Null on a block without the Outro composition.
+    OutroValue? Outro = null);

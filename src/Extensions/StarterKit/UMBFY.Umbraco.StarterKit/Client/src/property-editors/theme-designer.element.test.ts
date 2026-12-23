@@ -229,11 +229,30 @@ describe("Theme Designer visual controls (0.71)", () => {
     await editor.updateComplete;
     const style = editor.value.text!.styles[0];
     expect(style).toMatchObject({ scheme: null, gradientFrom: "brand", gradientTo: "dark", gradientAngle: 135 });
-    const angle = root().querySelector<HTMLInputElement>('input[type="range"][aria-label="Angle"]')!;
-    angle.value = "90";
-    angle.dispatchEvent(new Event("input"));
+    // The angle is a dial, not a slider: a detent sets it, and the arrow keys move it by a step.
+    const dial = root().querySelector<HTMLElement>('[role="slider"][aria-label="Angle"]')!;
+    expect(dial.getAttribute("aria-valuenow")).toBe("135");
+    const detent = [...root().querySelectorAll<HTMLButtonElement>(".vc-dial-detent")]
+      .find((b) => b.textContent?.trim() === "90°")!;
+    detent.click();
     await editor.updateComplete;
     expect(editor.value.text!.styles[0].gradientAngle).toBe(90);
+
+    dial.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await editor.updateComplete;
+    expect(editor.value.text!.styles[0].gradientAngle).toBe(95);
+  });
+
+  it("gives a button style its own hover colours and movement", async () => {
+    withPreview();
+    await allSettings();
+    await open("Button styles");
+    const hover = root().querySelector<HTMLDetailsElement>("details.td-sub")!;
+    hover.open = true;
+    await editor.updateComplete;
+    radioIn("Movement", "Lift")!.click();
+    await editor.updateComplete;
+    expect(editor.value.buttons!.styles[0]).toMatchObject({ hoverEffect: "lift" });
   });
 
   it("sets a button style's kind and shape from tiles", async () => {

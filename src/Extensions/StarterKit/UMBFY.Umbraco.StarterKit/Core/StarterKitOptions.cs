@@ -75,6 +75,32 @@ public sealed class StarterKitOptions
 
     /// <summary>Instagram Feed integration (<c>UMBFY:StarterKit:Instagram</c>, 0.100).</summary>
     public Instagram.StarterKitInstagramOptions Instagram { get; set; } = new();
+
+    /// <summary>A starter site created once, on the first start of a new installation (<c>UMBFY:StarterKit:FirstBoot</c>, 0.104).</summary>
+    public StarterKitFirstBootOptions FirstBoot { get; set; } = new();
+}
+
+/// <summary>
+/// 0.104: creates a complete website from a starter site on the first start of a new installation, so a site
+/// provisioned by automation (a new client repository, a staging slot) comes up with content and no backoffice
+/// click. It runs once per database: never when a website already exists, never again after it ran.
+/// </summary>
+public sealed class StarterKitFirstBootOptions
+{
+    /// <summary>Starter site id (<c>agency</c>, <c>saas</c>, <c>local-business</c>, <c>consultant</c>, <c>blank</c>). Empty: off.</summary>
+    public string? Kit { get; set; }
+
+    /// <summary>Theme id; empty uses the kit's default look.</summary>
+    public string? Theme { get; set; }
+
+    /// <summary>Website name; empty uses the kit's name.</summary>
+    public string? SiteName { get; set; }
+
+    /// <summary>Optional host name assigned to the new website, for example <c>www.example.com</c>.</summary>
+    public string? Hostname { get; set; }
+
+    /// <summary>True when a kit is configured.</summary>
+    public bool Enabled => !string.IsNullOrWhiteSpace(Kit);
 }
 
 /// <summary>0.99: Starter Kit licensing (<c>UMBFY:StarterKit:Licensing</c>).</summary>

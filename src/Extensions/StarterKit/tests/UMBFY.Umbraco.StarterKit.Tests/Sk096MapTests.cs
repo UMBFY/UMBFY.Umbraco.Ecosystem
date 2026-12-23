@@ -229,7 +229,7 @@ public sealed class Sk096MapTests
         string js = Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-embed.js");
         Assert.Contains("template[data-umbfy-embed-template]", js, StringComparison.Ordinal);
         Assert.Contains("placeholder.replaceWith(content)", js, StringComparison.Ordinal);
-        Assert.Contains("umbfy-embed.js", Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/UmbfyHtmlHelperExtensions.cs"), StringComparison.Ordinal);
+        Assert.Contains("umbfy-embed.js", (Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/UmbfyHtmlHelperExtensions.cs") + Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-enhance.js")), StringComparison.Ordinal);
         Assert.Contains("App_Plugins/UMBFY.StarterKit/umbfy-embed.js", Read("tests/StarterKit/CleanHost/Fixtures/expected-installed.json"), StringComparison.Ordinal);
 
         string variants = Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/src/shared/variants.ts");

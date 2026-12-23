@@ -5,14 +5,19 @@
     <RootNamespace>UMBFY.Umbraco.StarterKit</RootNamespace>
     <AssemblyName>UMBFY.Umbraco.StarterKit</AssemblyName>
     <IsPackable>true</IsPackable>
-    <Version>0.103.0</Version>
+    <Version>0.105.0</Version>
     <PackageId>UMBFY.Umbraco.StarterKit</PackageId>
+    <!-- Commercial: this package's own code decides whether a paid feature runs, so it is not MIT. -->
+    <PackageLicenseFile>LICENSE-COMMERCIAL.txt</PackageLicenseFile>
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <Title>UMBFY Starter Kit for Umbraco</Title>
     <Description>Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, component registry, and package installation boundaries. Compatible with Umbraco 17 and 18.</Description>
     <PackageTags>umbraco;umbraco-marketplace;starter-kit;design-system;themes;property-editors;components;umbraco-v17;umbraco-v18</PackageTags>
+    <!-- Marketplace loads umbraco-marketplace.json from PackageProjectUrl (extension folder, not repo root), so
+         this must keep pointing at the folder that holds it. The file is deliberately not packed. -->
     <PackageProjectUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/tree/main/src/Extensions/StarterKit</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
+    <PackageReleaseNotes>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/StarterKit/CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/StarterKit/</PackageOutputPath>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -39,10 +44,11 @@
 
   <!-- Starter sites: JSON blueprints + SVG templates are embedded (no files to deploy). -->
   <ItemGroup>
-    <Content Remove="StarterSites\Kits\**;StarterSites\Media\**" />
-    <None Remove="StarterSites\Kits\**;StarterSites\Media\**" />
+    <Content Remove="StarterSites\Kits\**;StarterSites\Media\**;StarterSites\Showcase\*.json" />
+    <None Remove="StarterSites\Kits\**;StarterSites\Media\**;StarterSites\Showcase\*.json" />
     <EmbeddedResource Include="StarterSites\Kits\*.json" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Kits.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="StarterSites\Media\*.svg" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Media.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="StarterSites\Media\*.svg;StarterSites\Media\*.webp" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Media.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="StarterSites\Showcase\fixtures.json" LogicalName="UMBFY.Umbraco.StarterKit.StarterSites.Showcase.fixtures.json" />
   </ItemGroup>
 
   <!-- 0.99 licensing: the public keys that verify UMBFY licences. Private keys are never in the package. -->
@@ -67,6 +73,7 @@
     <None Remove="packages.*.lock.json" />
     <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" />
     <None Include="icon.png" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE-COMMERCIAL.txt" Pack="true" PackagePath="\" />
     <None Include="..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
     <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />

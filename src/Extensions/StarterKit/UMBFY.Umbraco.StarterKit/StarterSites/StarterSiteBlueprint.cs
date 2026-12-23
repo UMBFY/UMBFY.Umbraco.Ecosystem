@@ -90,6 +90,32 @@ public interface IStarterSiteCatalog
 
     /// <summary>Raw SVG template text, or null when unknown.</summary>
     string? Template(string name);
+
+    /// <summary>
+    /// 0.105: the bytes of a bundled photo (a CC0 .webp or .jpg, see StarterSites/Media/PHOTOS.md), or null when
+    /// unknown. Photos are used as they are; only SVG templates are recoloured to the theme.
+    /// </summary>
+    byte[]? Photo(string name) => null;
+
+    /// <summary>True when the media template exists, as an SVG template or as a photo.</summary>
+    bool HasMedia(string name) => StarterMediaFiles.IsPhoto(name) ? Photo(name) is not null : Template(name) is not null;
+}
+
+/// <summary>How a blueprint media template becomes an Umbraco media item: photos are Images, SVGs vector graphics.</summary>
+public static class StarterMediaFiles
+{
+    public const string VectorMediaType = "umbracoMediaVectorGraphics";
+    public const string ImageMediaType = "Image";
+
+    public static bool IsPhoto(string template) =>
+        template.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)
+        || template.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase);
+
+    public static string MediaType(string template) => IsPhoto(template) ? ImageMediaType : VectorMediaType;
+
+    /// <summary>The stored file name: the blueprint ref with the template's own extension.</summary>
+    public static string FileName(string reference, string template) =>
+        reference + (IsPhoto(template) ? Path.GetExtension(template).ToLowerInvariant() : ".svg");
 }
 
 public sealed class EmbeddedStarterSiteCatalog : IStarterSiteCatalog
@@ -115,6 +141,24 @@ public sealed class EmbeddedStarterSiteCatalog : IStarterSiteCatalog
 
     public string? Template(string name) => _templates.Value.TryGetValue(name, out string? svg) ? svg : null;
 
+    public byte[]? Photo(string name)
+    {
+        if (!StarterMediaFiles.IsPhoto(name))
+        {
+            return null;
+        }
+
+        using Stream? stream = typeof(EmbeddedStarterSiteCatalog).Assembly.GetManifestResourceStream(MediaPrefix + name);
+        if (stream is null)
+        {
+            return null;
+        }
+
+        using MemoryStream copy = new();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    }
+
     private static IReadOnlyList<StarterSiteBlueprint> LoadKits(Assembly assembly)
     {
         JsonObject shared = ReadJson(assembly, SharedResource) as JsonObject ?? [];
@@ -136,7 +180,8 @@ public sealed class EmbeddedStarterSiteCatalog : IStarterSiteCatalog
     private static IReadOnlyDictionary<string, string> LoadTemplates(Assembly assembly)
     {
         Dictionary<string, string> templates = new(StringComparer.OrdinalIgnoreCase);
-        foreach (string name in assembly.GetManifestResourceNames().Where(n => n.StartsWith(MediaPrefix, StringComparison.Ordinal)))
+        foreach (string name in assembly.GetManifestResourceNames().Where(n =>
+                     n.StartsWith(MediaPrefix, StringComparison.Ordinal) && n.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)))
         {
             using Stream? stream = assembly.GetManifestResourceStream(name);
             if (stream is null)

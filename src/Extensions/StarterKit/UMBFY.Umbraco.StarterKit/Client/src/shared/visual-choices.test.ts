@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { render } from "@umbraco-cms/backoffice/external/lit";
 import {
   ASPECT_RATIOS,
   CARD_TYPES,
@@ -133,5 +134,153 @@ describe("logo cloud choices (0.89)", () => {
     expect(visualOptions(colour, ["greyscale", "colour", "mono"]).map((o) => o.label)).toEqual(["Full colour", "One colour"]);
     const size = visualChoiceSet("logo-size", ["small", "medium", "large"]);
     expect(visualOptions(size, ["small", "medium", "large"]).map((o) => o.value)).toEqual(["small", "large"]);
+  });
+});
+
+describe("theme design language (V1 issue #434)", () => {
+  const sets = [
+    "section-space",
+    "section-gap",
+    "section-corners",
+    "section-shadow",
+    "border-width",
+    "eyebrow-position",
+    "eyebrow-rule",
+    "button-kind",
+    "button-corners",
+    "button-padding",
+    "button-mobile-width",
+    "theme-corners",
+    "element-corners",
+    "input-corners",
+    "menu-corners",
+    "shadow-strength",
+    "shadow-preset",
+    "body-weight",
+    "text-weight",
+    "text-case",
+    "link-underline",
+    "spacing-scale",
+    "theme-section-space",
+    "mobile-space",
+    "card-space",
+    "rhythm",
+    "paragraph-space",
+    "gutters",
+    "grid-gap",
+    "list-indent",
+    "list-item-space",
+    "heading-align",
+    "font-hosting",
+    "gradient-type",
+    "type-scale",
+    "line-height",
+    "heading-tracking",
+    "body-tracking",
+    "button-tracking",
+    "content-width",
+    "section-measure",
+    "density",
+    "breakpoints",
+    "theme-logo-size",
+    "motion-speed",
+    "motion-easing",
+    "hover-lift",
+    "dark-mode",
+    "button-icon-size",
+    "button-icon-gap",
+    "button-hover-effect",
+    "button-font",
+  ];
+
+  it("has a picture set for every theme drop-down that is drawn", () => {
+    for (const id of sets) {
+      const set = visualChoiceSet(id, []);
+      expect(set, id).toBeDefined();
+      expect(set!.options.length, id).toBeGreaterThan(1);
+      for (const option of set!.options) {
+        expect(option.visual, `${id}/${option.value}`).toBeDefined();
+      }
+    }
+  });
+
+  /**
+   * A theme field empty means "follow the theme", never a value: none of these sets may fold a stored value into
+   * the Default tile, or an editor who picked None would see Default and the compiler would be told nothing.
+   */
+  it("keeps Default meaning empty, so no stored value is folded into it", () => {
+    for (const id of sets) {
+      const set = visualChoiceSet(id, [])!;
+      expect(set.defaultValues ?? [], id).toEqual([]);
+      expect(set.inherit.label, id).toBe("Default");
+    }
+  });
+
+  it("offers every value the data type allows, in the set's order", () => {
+    expect(visualOptions(visualChoiceSet("button-kind", []), ["solid", "outline", "ghost", "link"]).map((o) => o.value))
+      .toEqual(["solid", "outline", "ghost", "link"]);
+    expect(visualOptions(visualChoiceSet("section-space", []), ["none", "compact", "comfortable", "spacious", "extra"]).map((o) => o.value))
+      .toEqual(["none", "compact", "comfortable", "spacious", "extra"]);
+    expect(visualOptions(visualChoiceSet("eyebrow-rule", []), ["none", "above", "below"]).map((o) => o.label))
+      .toEqual(["None", "Above", "Below"]);
+  });
+
+  /**
+   * The corner, shadow and spacing families are built from shared step lists, so this is where their full value
+   * lists are held in step with the theme's drop-downs: the C# guard can only see the values a set writes out.
+   */
+  it("draws exactly the corners each drop-down allows", () => {
+    expect(visualChoiceSet("theme-corners", [])!.options.map((o) => o.value))
+      .toEqual(["sharp", "subtle", "soft", "rounded", "extra", "pill"]);
+    expect(visualChoiceSet("element-corners", [])!.options.map((o) => o.value))
+      .toEqual(["sharp", "subtle", "soft", "rounded", "extra", "pill", "leaf"]);
+    expect(visualChoiceSet("input-corners", [])!.options.map((o) => o.value))
+      .toEqual(["sharp", "subtle", "soft", "rounded", "pill"]);
+    expect(visualChoiceSet("menu-corners", [])!.options.map((o) => o.value))
+      .toEqual(["sharp", "subtle", "soft", "rounded", "extra"]);
+  });
+
+  /**
+   * The last four plain drop-downs in the package. Each set keeps the data type's own values, so an existing
+   * site's stored value still resolves, and names the value the renderer falls back to on the Default tile.
+   */
+  it("draws the four settings that used to be bare drop-downs", () => {
+    const cases: [string, string[], string, string][] = [
+      ["spacer-size", ["small", "medium", "large", "extra-large"], "medium", "Medium"],
+      ["newsletter-names", ["No name", "First name", "First and last name"], "No name", "E-mail only"],
+      ["mega-columns", ["Automatic", "2 columns", "3 columns", "4 columns"], "Automatic", "Automatic"],
+      ["mega-width", ["Aligned to the page", "Full width"], "Aligned to the page", "Aligned to the page"],
+    ];
+    for (const [id, values, fallback, detail] of cases) {
+      const set = visualChoiceSet(id, []);
+      expect(set, id).toBeTruthy();
+      // The value the renderer falls back to is the Default tile, so it is not repeated among the options.
+      expect(set!.defaultValues, id).toEqual([fallback]);
+      expect(set!.inherit.detail, id).toBe(detail);
+      expect(visualOptions(set, values).map((o) => o.value), id).toEqual(values.filter((v) => v !== fallback));
+    }
+  });
+
+  /**
+   * Every set is drawn, not described, so each drawing has to survive a real render: a thrown template would
+   * otherwise only show up in the backoffice.
+   */
+  it("draws every set without throwing, and every tile carries a picture", () => {
+    for (const set of Object.values(VISUAL_CHOICE_SETS)) {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const tiles = [set.inherit, ...set.options];
+      for (const tile of tiles) {
+        render(tile.visual, host);
+        expect(host.querySelector("svg"), `${set.id}: ${"label" in tile ? tile.label : "default"}`).toBeTruthy();
+      }
+      host.remove();
+    }
+  });
+
+  it("shows the stored value as selected rather than as Default", () => {
+    expect(selectedVisual(visualChoiceSet("section-space", []), "none")).toBe("none");
+    expect(selectedVisual(visualChoiceSet("button-mobile-width", []), "full")).toBe("full");
+    expect(selectedVisual(visualChoiceSet("button-kind", []), undefined)).toBeNull();
   });
 });

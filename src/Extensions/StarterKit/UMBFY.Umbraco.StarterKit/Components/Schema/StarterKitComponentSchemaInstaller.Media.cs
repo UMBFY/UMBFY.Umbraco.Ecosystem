@@ -66,7 +66,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
             await EnsureMissingPropertiesAsync(
                     video,
                     [
-                        FullWidthProp("description", "Description", dts.Description, "content", "Content", 1),
+                        FullWidthProp("description", "Description", dts.Description, "content", "Content", 1,
+                            "Short text under the heading, above the video."),
                         Prop("buttons", "Buttons", buttonGroup, "content", "Content", 6, VideoButtonsHelp),
                     ],
                     cancellationToken)

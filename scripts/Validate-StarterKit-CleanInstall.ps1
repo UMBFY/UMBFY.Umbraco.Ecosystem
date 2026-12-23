@@ -51,10 +51,10 @@ $nugetConfig = @"
 
 $scenarios = @()
 if ($UmbracoMajor -in @('17', 'Both')) {
-    $scenarios += @{ Name = 'U17'; UmbracoVersion = '17.6.2'; Label = 'Umbraco 17.x' }
+    $scenarios += @{ Name = 'U17'; UmbracoVersion = '17.9.0'; Label = 'Umbraco 17.x' }
 }
 if ($UmbracoMajor -in @('18', 'Both')) {
-    $scenarios += @{ Name = 'U18'; UmbracoVersion = '18.1.1'; Label = 'Umbraco 18.x' }
+    $scenarios += @{ Name = 'U18'; UmbracoVersion = '18.4.0'; Label = 'Umbraco 18.x' }
 }
 
 function Test-CleanHostScenario {

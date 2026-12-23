@@ -8,6 +8,8 @@
     <FileVersion>1.1.0.0</FileVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <PackageId>UMBFY.Umbraco.Shared</PackageId>
+    <!-- MIT on purpose: this package gates no paid feature and everything depends on it. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Title>UMBFY Shared for Umbraco</Title>
     <Description>Shared abstractions, licensing entitlements SDK, and package-registry contracts for independently installable UMBFY Umbraco packages. Package-specific logic does not belong here.</Description>
     <PackageTags>umbraco;umbraco-cms;umbfy;shared;licensing;entitlements;package-registry</PackageTags>
@@ -15,7 +17,6 @@
     <RepositoryUrl>https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/Shared/</PackageOutputPath>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>

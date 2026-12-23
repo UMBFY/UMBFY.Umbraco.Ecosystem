@@ -24,7 +24,7 @@ public sealed class FooterDesignTests
     private static UmbfyLink Link(string label, string url) => Links.Resolve(new UmbfyLinkInput(label, Url: url));
 
     /// <summary>One footer's content: columns, contact, social, legal links and a call to action.</summary>
-    private static FooterRenderModel Footer(string variant, FooterDesign? design = null, string? newsletter = null)
+    internal static FooterRenderModel Footer(string variant, FooterDesign? design = null, string? newsletter = null)
     {
         UmbfyButtonGroup buttons = new ButtonGroupResolver(Links, new PropertyEditorValueValidator()).Resolve(
             [new UmbfyButtonInput(new UmbfyLinkInput("Start a project", Url: "/contact/"), ButtonStyleValue.Primary())],

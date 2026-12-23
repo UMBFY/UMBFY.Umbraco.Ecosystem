@@ -69,6 +69,7 @@ public sealed class CardGridComponent : IComponentDescriptor
         new("horizontal", "Horizontal", "Image edge to edge beside the text on wide cards; on top when narrow."),
         new("featured", "Featured", "Emphasized first card."),
         new("minimal", "Minimal", "Text-forward cards."),
+        new("bento", "Bento", "A tiled layout: a large lead card, a wide card and smaller tiles, repeating every six cards. Even cards on phones."),
     ];
     public string DefaultVariantId => "standard";
     public RenderingStrategy RenderingStrategy => RenderingStrategy.RazorPartial;

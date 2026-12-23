@@ -7,6 +7,8 @@
     <IsPackable>true</IsPackable>
     <Version>2.0.0</Version>
     <PackageId>UMBFY.Umbraco.MediaOrder</PackageId>
+    <!-- MIT on purpose: this package gates no paid feature and everything depends on it. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Title>Media Order for Umbraco</Title>
     <Description>Media Library productivity suite for Umbraco: advanced sorting (name, date, size, dimensions, resolution, type), a metadata index with streaming content hashing, smart collections, duplicate detection, favorites, saved searches, folder preferences, bulk rename/move operations, media replacement, and library insights.</Description>
     <PackageTags>umbraco;umbraco-marketplace;media;sorting;backoffice;editor-tools;umbraco-v17;umbraco-v18</PackageTags>

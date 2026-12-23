@@ -1,8 +1,13 @@
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using UMBFY.Umbraco.StarterKit.Components;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder;
+using UMBFY.Umbraco.StarterKit.StarterSites;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
 
@@ -14,6 +19,7 @@ namespace UMBFY.Umbraco.StarterKit.Composers;
 /// <item>Runs after boot (no background polling, no race with the first-boot cache rebuild).</item>
 /// <item>Runs only on the scheduling publisher / single server — never on load-balanced subscribers.</item>
 /// <item>Skips entirely when the stored schema stamp matches this package version, so normal restarts do no schema work.</item>
+/// <item>0.104: then creates the <c>UMBFY:StarterKit:FirstBoot</c> website once, behind the same gate.</item>
 /// </list>
 /// </summary>
 public sealed class StarterKitSchemaStartupHandler :
@@ -33,17 +39,37 @@ public sealed class StarterKitSchemaStartupHandler :
     public const string CountdownDatesComplete = "v1-complete";
     public const string LegacyEyebrowsStampKey = "UMBFY.StarterKit.LegacyEyebrows";
     public const string LegacyEyebrowsComplete = "v1-complete";
+    public const string NativeThemeStampKey = "UMBFY.StarterKit.NativeTheme";
+
+    /// <summary>
+    /// The backfill's stamp carries the set of native theme properties it covered, because a later release that
+    /// adds one has to fill that one in too. With a fixed stamp the backfill ran once and never again: the new
+    /// property stayed empty on an upgraded theme, and because the theme already held native values the
+    /// projection read that emptiness as a deliberate clear and wrote the package default into the design
+    /// snapshot on the theme's next save, so the part of the design that property owns was lost. Filling is
+    /// additive and only ever writes an empty property (ADR-0011), so re-running it is safe.
+    /// </summary>
+    public static string NativeThemeComplete { get; } = "v1-complete-" + AliasDigest(NativeThemeProperties.Aliases);
+
+    internal static string AliasDigest(IEnumerable<string> aliases)
+    {
+        string joined = string.Join(",", aliases.OrderBy(a => a, StringComparer.Ordinal));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(joined)))[..8].ToLowerInvariant();
+    }
 
     private readonly IStarterKitSchemaUpgrader _upgrader;
+    private readonly IStarterSiteFirstBoot _firstBoot;
     private readonly StarterKitProvisioningGate _gate;
     private readonly ILogger<StarterKitSchemaStartupHandler> _logger;
 
     public StarterKitSchemaStartupHandler(
         IStarterKitSchemaUpgrader upgrader,
+        IStarterSiteFirstBoot firstBoot,
         StarterKitProvisioningGate gate,
         ILogger<StarterKitSchemaStartupHandler> logger)
     {
         _upgrader = upgrader;
+        _firstBoot = firstBoot;
         _gate = gate;
         _logger = logger;
     }
@@ -53,9 +79,36 @@ public sealed class StarterKitSchemaStartupHandler :
     /// steps run once on upgrade. 0.70: before, only the constants counted, and sites already on 0.67+ never ran the
     /// 0.68 / 0.69 schema changes. Every step is idempotent, so re-running on a release that changed nothing is safe.
     /// </summary>
-    public static string CurrentStamp(StarterKitOptions options) =>
+    public static string CurrentStamp(StarterKitOptions options, IEnumerable<CustomComponentVariant>? customLayouts = null) =>
         ComponentSchemaAliases.SchemaInstallerVersion + "|" + SiteBuilderAliases.SchemaVersion + "|" + PackageVersion +
+        CustomLayoutStamp(customLayouts) +
         (options.InstallDemoDocumentTypes ? "|demo" : string.Empty);
+
+    /// <summary>
+    /// 0.104 (#438): the layouts a developer registered are part of the stamp, so adding or removing one re-runs
+    /// the schema steps and the style pickers offer it. The registrations are read, not the registry, so this
+    /// does not depend on how far start-up has got.
+    /// </summary>
+    internal static string CustomLayoutStamp(IEnumerable<CustomComponentVariant>? customLayouts)
+    {
+        if (customLayouts is null)
+        {
+            return string.Empty;
+        }
+
+        string[] ids = [.. customLayouts
+            .Select(v => v.ComponentId + ":" + v.Id)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)];
+
+        if (ids.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', ids)));
+        return "|layouts-" + Convert.ToHexString(hash)[..8].ToLowerInvariant();
+    }
 
     private static readonly string PackageVersion =
         typeof(StarterKitSchemaStartupHandler).Assembly
@@ -70,7 +123,7 @@ public sealed class StarterKitSchemaStartupHandler :
     {
         try
         {
-            if (_upgrader.IsPending())
+            if (_upgrader.IsPending() || _firstBoot.IsPending())
             {
                 _gate.Close();
                 _logger.LogInformation("UMBFY Starter Kit: upgrading; requests get 503 (Retry-After) until it is done");
@@ -92,6 +145,14 @@ public sealed class StarterKitSchemaStartupHandler :
                 _gate.Close(); // usually closed already (Starting); covers hosts that skip that notification
                 closed = true;
                 await _upgrader.RunAsync(force: false, cancellationToken).ConfigureAwait(false);
+            }
+
+            // 0.104: after the schema exists, create the configured first-boot website once.
+            if (_firstBoot.IsPending())
+            {
+                _gate.Close();
+                closed = true;
+                await _firstBoot.RunAsync(cancellationToken).ConfigureAwait(false);
             }
         }
         finally

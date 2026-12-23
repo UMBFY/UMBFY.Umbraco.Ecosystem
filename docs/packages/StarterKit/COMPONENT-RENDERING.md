@@ -25,3 +25,8 @@ Packaged Razor partials:
 ## Host overrides
 
 Hosts may override partials via normal ASP.NET Core view location conventions after NuGet install.
+
+## Custom layouts
+
+A site or a package of its own can register a layout of its own for a packaged component and deploy a Razor
+partial for it: see [CUSTOM-LAYOUTS.md](CUSTOM-LAYOUTS.md).

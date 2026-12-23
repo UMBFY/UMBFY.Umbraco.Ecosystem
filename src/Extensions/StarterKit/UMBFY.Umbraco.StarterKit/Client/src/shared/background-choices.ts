@@ -5,14 +5,30 @@ import type { BackgroundKind, BackgroundStyleValue } from "./contracts.js";
  * background, gradient directions and overlay strengths. The stored value is unchanged (BackgroundStyleValue).
  */
 
-/** Kinds offered as tiles; "inherit" is the Default tile and "semantic" only shows for older values. */
-export const BACKGROUND_KINDS: ReadonlyArray<{ value: Exclude<BackgroundKind, "inherit" | "semantic">; label: string; help: string }> = [
-  { value: "scheme", label: "Colour", help: "Theme colours, text matches" },
-  { value: "gradient", label: "Gradient", help: "Blend of two colours" },
+type BackgroundKindChoice = { value: Exclude<BackgroundKind, "inherit" | "semantic">; label: string; help: string };
+
+/**
+ * Kinds offered as tiles (0.105): a block's colours come from its Section style, so its Background is only a
+ * picture or a video; "inherit" is the Theme tile.
+ */
+export const BACKGROUND_KINDS: ReadonlyArray<BackgroundKindChoice> = [
   { value: "media", label: "Image", help: "Photo behind the text" },
-  { value: "transparent", label: "None", help: "See-through" },
-  { value: "custom", label: "Custom", help: "Any colour (advanced)" },
+  { value: "video", label: "Video", help: "Muted, looping film" },
 ];
+
+/** Kinds from before 0.105: still rendered, and offered only on a block that already uses one. */
+export const LEGACY_BACKGROUND_KINDS: ReadonlyArray<BackgroundKindChoice> = [
+  { value: "scheme", label: "Colour", help: "Older setting" },
+  { value: "gradient", label: "Gradient", help: "Older setting" },
+  { value: "transparent", label: "None", help: "Older setting" },
+  { value: "custom", label: "Custom", help: "Older setting" },
+];
+
+/** The tiles a block's Background shows: Image and Video, plus the older kind it already uses, if any. */
+export function backgroundKindChoices(current: BackgroundKind | string | undefined): BackgroundKindChoice[] {
+  const legacy = LEGACY_BACKGROUND_KINDS.find((k) => k.value === current);
+  return legacy ? [...BACKGROUND_KINDS, legacy] : [...BACKGROUND_KINDS];
+}
 
 /** Linear gradient directions as CSS angles (0° points up), drawn as arrows. */
 export const GRADIENT_DIRECTIONS: ReadonlyArray<{ angle: number; arrow: string; label: string }> = [
@@ -50,3 +66,52 @@ export function showsContentOverlay(value: BackgroundStyleValue, contentTypeKey:
 
 /** Percentage text of an overlay strength. */
 export const overlayText = (opacity: number) => `${Math.round(opacity * 100)}%`;
+
+/** 0.105: how an image repeats, for a pattern or a small picture. Empty is no-repeat. */
+export const BACKGROUND_REPEATS: ReadonlyArray<{ value: "no-repeat" | "repeat" | "repeat-x" | "repeat-y"; label: string }> = [
+  { value: "no-repeat", label: "Once" },
+  { value: "repeat", label: "Tile" },
+  { value: "repeat-x", label: "Across" },
+  { value: "repeat-y", label: "Down" },
+];
+
+const channels = (hex: string): number[] => {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6);
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+};
+
+const blend = (top: string, bottom: string, alpha: number): string =>
+  `#${channels(top).map((c, i) => Math.round(c * alpha + channels(bottom)[i] * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
+
+export interface ImageReadability {
+  /** Contrast of the text on the worst part of any photo, through the overlay as set. */
+  ratio: number;
+  pass: boolean;
+  /** The weakest overlay that keeps the text readable on any photo, or undefined when no strength can. */
+  needed?: number;
+}
+
+/**
+ * Whether text stays readable on an image (0.105). The photo is unknown, so the check takes its worst case: white
+ * under light text, black under dark text. Seen through the overlay, that must still give WCAG AA 4.5:1.
+ */
+export function imageReadability(
+  text: string,
+  overlay: string,
+  opacity: number,
+  contrast: (a: string, b: string) => number,
+): ImageReadability {
+  const light = contrast(text, "#000000") > contrast(text, "#ffffff");
+  const worst = light ? "#ffffff" : "#000000";
+  const ratio = contrast(text, blend(overlay, worst, Math.min(Math.max(opacity, 0), 1)));
+  let needed: number | undefined;
+  for (let a = 0; a <= 0.95 + 1e-9; a += 0.05) {
+    if (contrast(text, blend(overlay, worst, a)) >= 4.5) {
+      needed = Math.round(a * 100) / 100;
+      break;
+    }
+  }
+
+  return { ratio: Math.round(ratio * 10) / 10, pass: ratio >= 4.5, needed };
+}

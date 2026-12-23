@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.DependencyInjection;
+using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Links;
 using UMBFY.Umbraco.StarterKit.Components.Rendering;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Privacy;
@@ -182,6 +183,19 @@ public static class UmbfyHtmlHelperExtensions
         sb.Append("<link rel=\"icon\" href=\"").Append(E(faviconHref)).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(ComponentsStylesheet).Append("\" />\n");
         sb.Append("<link rel=\"stylesheet\" href=\"").Append(IconsStylesheet).Append("\" />\n");
+
+        // #438: stylesheets of the registered layouts this page rendered — the view body runs before the layout, so
+        // the set is complete here. One link per file, ordered by layout id, and last of the stylesheets, so a
+        // layout can override the theme and the packaged component chrome alike.
+        ICustomLayoutStylesheets layoutSheets = html.ViewContext.HttpContext.RequestServices
+            .GetRequiredService<ICustomLayoutStylesheets>();
+        if (!layoutSheets.IsEmpty)
+        {
+            foreach (string sheet in layoutSheets.Hrefs(RenderedCustomLayouts.Used(html.ViewContext.HttpContext)))
+            {
+                sb.Append("<link rel=\"stylesheet\" href=\"").Append(E(sheet)).Append("\" />\n");
+            }
+        }
         // SK-08.4.6: only pages with an animated block load the motion runtime (the body renders first).
         if (Design.UmbfyMotion.IsRequired(html.ViewContext.HttpContext))
         {
@@ -401,19 +415,17 @@ public static class UmbfyHtmlHelperExtensions
         return new HtmlString(UmbfyConsentMarkup.Render(settings, site.IsNonPublic));
     }
 
-    /// <summary>Progressive-enhancement scripts (mobile navigation, tabs, countdown, forms, hero video, carousels, statistics count-up, gallery lightbox, click-to-load maps and embeds, code copy buttons). Place before &lt;/body&gt;.</summary>
+    /// <summary>
+    /// Progressive-enhancement scripts. Place before &lt;/body&gt;. The header menu and Back to top are on every page;
+    /// 0.105: the rest (tabs, countdown, forms, hero video, carousels, statistics count-up, gallery lightbox,
+    /// click-to-load maps and embeds, code copy buttons, block video backgrounds) are loaded by umbfy-enhance.js only
+    /// on a page that has their markup, so a page no longer downloads twelve scripts whatever it shows.
+    /// </summary>
     public static IHtmlContent UmbfyScripts(this IHtmlHelper html) =>
         new HtmlString(
             "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-mobile-nav.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-tabs.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-countdown.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-forms.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-hero-video.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-carousel.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-stats.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-lightbox.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-embed.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-code.js\"></script>\n");
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-back-to-top.js\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-enhance.js\"></script>\n");
 
     /// <summary>
     /// True when the page's first block already provides an h1 (a Hero), so the layout does not add
@@ -426,6 +438,15 @@ public static class UmbfyHtmlHelperExtensions
             BlockListModel list => list.FirstOrDefault()?.Content?.ContentType.Alias == Components.Schema.ComponentSchemaAliases.HeroContent,
             _ => false,
         };
+
+    /// <summary>
+    /// True when the layout should write the band carrying this page's title: the page does not open with a
+    /// Hero (which brings its own), and its "Show Page Title Banner" switch has not been turned off. The switch
+    /// is on unless stored off, so a page saved before it existed renders exactly as before.
+    /// </summary>
+    public static bool UmbfyShowsPageBanner(this IPublishedContent page, string propertyAlias = SiteBuilderAliases.BlocksProperty) =>
+        !page.UmbfyStartsWithHero(propertyAlias) &&
+        PublishedValues.Bool(page, SiteBuilderAliases.PageBanner, defaultValue: true);
 
     /// <summary>
     /// Default favicon: the site's initials on the theme's primary colour (an inline SVG, so there is

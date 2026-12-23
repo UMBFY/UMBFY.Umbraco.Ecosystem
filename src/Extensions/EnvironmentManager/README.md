@@ -2,7 +2,7 @@
 
 Compare, plan, approve, promote, verify, and recover Umbraco schema across environments — with deny-by-default mutation, logical-environment licensing, and multi-node awareness.
 
-Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.EnvironmentManager` · Version: **1.0.0-rc.1** · License: MIT
+Publisher: **UMBFY** · NuGet: `UMBFY.Umbraco.EnvironmentManager` · Version: **1.0.0-rc.1** · Licence: [commercial](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/LICENSE-COMMERCIAL.txt)
 
 **Documentation:** https://docs.umbfy.com/environment-manager/  
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
@@ -99,6 +99,8 @@ finding and a link to the screen that applies it.
 | **Professional** | Free + promotion plan/execute, bootstrap, verification, recovery, multi-environment, advanced cluster, advanced approvals |
 | **Agency** | Professional + advanced governance |
 | **Enterprise** | Agency + enterprise integration hooks |
+
+[UMBFY Commercial Software Licence](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/LICENSE-COMMERCIAL.txt). The Basics are free on any number of production sites, including client work; the other features need a licence key. You may always read, debug and extend the source, and anything you build with it is yours. The one thing the licence does not permit is removing the licence check and redistributing that build.
 
 Free capabilities work **without Hub**. Paid capabilities require a valid **RS256 signed license** (or a usable Hub-reported license mapped to an edition). Hub unavailability never grants paid access.
 

@@ -1,5 +1,8 @@
 # Component Catalogue
 
+For the per-component list of styles, shared compositions and capabilities, see
+[COMPONENT-MATRIX.md](COMPONENT-MATRIX.md) (generated from the registry).
+
 `IComponentCatalog` / `ComponentCatalog` wraps the registry with category metadata for Block Grid grouping and APIs.
 
 ## Registry categories

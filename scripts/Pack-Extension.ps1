@@ -90,7 +90,9 @@ elseif ($nupkg.Name -notlike "$expectedPackageId.*.nupkg") {
 }
 
 # ProjectReferences pack as minimum versions; rewrite Shared and Hub to the compatible public ranges.
-if (-not $isShared) {
+# ADR-0019 D1: a free standalone package has no UMBFY dependency to rewrite, so skip it rather than require
+# Python 3 on the publishing machine for a no-op.
+if (-not $isShared -and -not (Test-IsStandalonePackage $Name)) {
     # 'python3' is not a command on Windows; Resolve-Python3 finds whichever name this machine uses.
     $python = Resolve-Python3
     Invoke-Native -FilePath $python.File -ArgumentList ($python.Prefix + @(
@@ -101,4 +103,8 @@ if (-not $isShared) {
     )) -WorkingDirectory $repo
 }
 
+# V1 issue #266: record what this artifact was built from, so a later clean-host run can prove it is the
+# current head instead of silently installing a nupkg left over from an earlier day.
+$provenance = Write-UmbfyPackageProvenance -Name $Name -NupkgPath $nupkg.FullName
 Write-Host "PACKAGE: $($nupkg.FullName)"
+Write-Host "SOURCE-ID: $($provenance.sourceId)"

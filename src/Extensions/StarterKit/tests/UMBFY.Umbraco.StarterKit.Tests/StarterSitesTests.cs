@@ -35,7 +35,7 @@ public sealed class StarterSitesTests
     public void Kit_IsValid_AndEveryReferenceResolves(string id)
     {
         StarterSiteBlueprint kit = Catalog.Find(id)!;
-        BlueprintValidationResult result = BlueprintParser.Validate(kit, t => Catalog.Template(t) is not null);
+        BlueprintValidationResult result = BlueprintParser.Validate(kit, ((IStarterSiteCatalog)Catalog).HasMedia);
         Assert.True(result.IsValid, string.Join(Environment.NewLine, result.Errors));
         Assert.NotNull(kit.Preview);
         Assert.NotNull(Catalog.Template(kit.Preview!));
@@ -532,7 +532,7 @@ public sealed class StarterSitesTests
     public void EveryTemplate_RendersToWellFormedSvg()
     {
         IReadOnlyDictionary<string, string> vars = SvgTemplates.ThemeVariables(BrandThemeProvider.Launch(), "Acme");
-        foreach (string name in Catalog.All.SelectMany(k => k.Media.Select(m => m.Template).Append(k.Preview!)).Distinct())
+        foreach (string name in Catalog.All.SelectMany(k => k.Media.Select(m => m.Template).Append(k.Preview!)).Distinct().Where(t => !StarterMediaFiles.IsPhoto(t)))
         {
             string svg = SvgTemplates.Render(Catalog.Template(name)!, vars, new Dictionary<string, string> { ["label"] = "X", ["initials"] = "AB" });
             System.Xml.Linq.XDocument.Parse(svg);

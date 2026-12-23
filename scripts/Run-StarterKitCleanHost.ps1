@@ -15,7 +15,11 @@ param(
 
     [int]$StartupTimeoutSeconds = 240,
 
-    [switch]$SkipRestoreBuild
+    [switch]$SkipRestoreBuild,
+
+    # Allow a package that carries no provenance sidecar (a published nupkg, say). Without it the host
+    # refuses to start rather than produce installation evidence for an artifact it cannot identify (#266).
+    [switch]$AllowUnidentifiedPackage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,7 +29,7 @@ Set-StrictMode -Version Latest
 $repo = Get-RepoRoot
 $templatesRoot = Join-Path $repo 'tests/StarterKit/CleanHost'
 $channelKey = "u$Channel"
-$hostVersion = if ($Channel -eq '17') { '17.6.2' } else { '18.1.1' }
+$hostVersion = if ($Channel -eq '17') { '17.9.0' } else { '18.4.0' }
 $runRoot = Join-Path $repo "artifacts/starter-kit/runs/$RunId"
 $scenarioRoot = Join-Path $runRoot "$channelKey/$Scenario"
 $initPath = Join-Path $scenarioRoot 'db-init.json'
@@ -64,6 +68,10 @@ Assert-DisposablePath $hostScratch
 Assert-DisposablePath $scenarioRoot
 
 $builtProject = Join-Path $hostScratch 'CleanHost.csproj'
+# Provenance of the package this host installs, reported so a run's evidence names the exact artifact (#266).
+$packageSha256 = $null
+$packageSourceId = $null
+$packageBuiltUtc = $null
 $needsMaterialize = -not (Test-Path $builtProject)
 if ($needsMaterialize -or -not $SkipRestoreBuild) {
     if (Test-Path $hostScratch) {
@@ -77,21 +85,33 @@ if ($needsMaterialize -or -not $SkipRestoreBuild) {
     $packageVersion = '0.0.0'
     if ($Scenario -eq 'installed') {
         if (-not $NupkgPath) {
-            $output = Join-Path $repo 'artifacts/packages/StarterKit'
-            $nupkg = Get-ChildItem $output -Filter 'UMBFY.Umbraco.StarterKit*.nupkg' -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
-                Sort-Object LastWriteTime -Descending |
-                Select-Object -First 1
-            if (-not $nupkg) { throw "No StarterKit nupkg found. Pack first." }
-            $NupkgPath = $nupkg.FullName
+            # #266: the newest nupkg of the right version is not evidence; it has to be the one packed from
+            # this working tree. The resolver packs when it is not, and records what it packed from.
+            $artifact = Resolve-UmbfyPackedArtifact -Name 'StarterKit'
+            $NupkgPath = $artifact.Path
+            $packageSha256 = $artifact.Sha256
+            $packageSourceId = $artifact.SourceId
+            $packageBuiltUtc = $artifact.BuiltUtc
         }
         Copy-Item $NupkgPath $feedDir
         $snupkg = [System.IO.Path]::ChangeExtension($NupkgPath, '.snupkg')
         if (Test-Path $snupkg) { Copy-Item $snupkg $feedDir }
+
+        # The provenance travels into the feed with the package, so a later restart out of this same host
+        # can name the artifact it is running rather than report a bare hash (#266).
+        $identity = Assert-UmbfyArtifactIdentity -Nupkg $NupkgPath -AllowUnidentified:$AllowUnidentifiedPackage
+        $packageSha256 = $identity.Sha256
+        if (-not $packageSourceId) { $packageSourceId = $identity.SourceId }
+        if (-not $packageBuiltUtc) { $packageBuiltUtc = $identity.BuiltUtc }
+        if ($identity.Sidecar) { Copy-Item $identity.Sidecar $feedDir }
+
         $packageVersion = [regex]::Match((Split-Path $NupkgPath -Leaf), 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
 
         # Shared and Hub are required published dependencies of every extension. Pack them into the local feed.
         Add-UmbfyDependenciesToFeed -FeedDir $feedDir
+
+        # ... and make sure the feed is what restore actually reads.
+        Clear-UmbfyGlobalPackageCache -FeedDir $feedDir
     }
 
     $nugetConfig = @"
@@ -124,41 +144,83 @@ $(if ($Scenario -eq 'installed') { "    <add key=`"local-starter-kit`" value=`"$
     Invoke-Native -FilePath 'dotnet' -ArgumentList @('build', 'CleanHost.csproj', '-c', 'Release', '--no-restore') -WorkingDirectory $hostScratch
 }
 else {
+    # A restart reuses the host that is already on disk, so the artifact it runs is the one in its own feed:
+    # read that rather than report 0.0.0 and leave the restart's identity unproven (#266).
     $packageVersion = '0.0.0'
-    if ($Scenario -eq 'installed' -and $NupkgPath) {
-        $packageVersion = [regex]::Match((Split-Path $NupkgPath -Leaf), 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
+    if ($Scenario -eq 'installed') {
+        $feedNupkg = Get-ChildItem (Join-Path $hostScratch 'local-feed') -Filter 'UMBFY.Umbraco.StarterKit*.nupkg' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notlike '*.symbols.nupkg' -and $_.Name -notlike '*.snupkg' } |
+            Select-Object -First 1
+        if (-not $feedNupkg -and $NupkgPath) { $feedNupkg = Get-Item -LiteralPath $NupkgPath }
+        if ($feedNupkg) {
+            $packageVersion = [regex]::Match($feedNupkg.Name, 'UMBFY\.Umbraco\.StarterKit\.(.+)\.nupkg').Groups[1].Value
+            $identity = Assert-UmbfyArtifactIdentity -Nupkg $feedNupkg.FullName -AllowUnidentified:$AllowUnidentifiedPackage
+            $packageSha256 = $identity.Sha256
+            $packageSourceId = $identity.SourceId
+            $packageBuiltUtc = $identity.BuiltUtc
+        }
     }
 }
 
 # Isolate env mutations to this process launch via a wrapper script so the parent shell is untouched.
-$launcher = Join-Path $hostScratch 'run-host.sh'
-$launcherBody = @"
-#!/usr/bin/env bash
-set -euo pipefail
-export ASPNETCORE_ENVIRONMENT=Development
-export ASPNETCORE_URLS='$Urls'
-export DOTNET_LAUNCH_PROFILE=
-export ConnectionStrings__umbracoDbDSN='Data Source=$dbFile;Cache=Shared;Foreign Keys=True;Pooling=True'
-export ConnectionStrings__umbracoDbDSN_ProviderName='Microsoft.Data.Sqlite'
-export Umbraco__CMS__Unattended__InstallUnattended=true
-export Umbraco__CMS__Unattended__UpgradeUnattended=true
-export Umbraco__CMS__Global__InstallMissingDatabase=true
-export Umbraco__CMS__Unattended__UnattendedUserName='$adminName'
-export Umbraco__CMS__Unattended__UnattendedUserEmail='$adminUser'
-export Umbraco__CMS__Unattended__UnattendedUserPassword='$adminPassword'
-export Umbraco__CMS__Unattended__UnattendedTelemetryLevel=Minimal
-export Umbraco__CMS__WebRouting__UmbracoApplicationUrl='$($Urls.TrimEnd('/'))/'
-export UMBFY__StarterKit__ActiveThemeId='umbfy.theme.neutral'
-cd '$hostScratch'
-exec dotnet run --project CleanHost.csproj -c Release --no-build --no-launch-profile
-"@
-Set-Content -Path $launcher -Value $launcherBody -Encoding UTF8
-& chmod +x $launcher
+# The runner is Windows for the self-hosted CMS validation job and Linux/macOS locally, so the launcher is
+# written in the shell of whichever host we are on; the environment and the command are the same either way.
+$hostEnv = [ordered]@{
+    ASPNETCORE_ENVIRONMENT                           = 'Development'
+    ASPNETCORE_URLS                                  = $Urls
+    DOTNET_LAUNCH_PROFILE                            = ''
+    ConnectionStrings__umbracoDbDSN                  = "Data Source=$dbFile;Cache=Shared;Foreign Keys=True;Pooling=True"
+    ConnectionStrings__umbracoDbDSN_ProviderName     = 'Microsoft.Data.Sqlite'
+    Umbraco__CMS__Unattended__InstallUnattended      = 'true'
+    Umbraco__CMS__Unattended__UpgradeUnattended      = 'true'
+    Umbraco__CMS__Global__InstallMissingDatabase     = 'true'
+    Umbraco__CMS__Unattended__UnattendedUserName     = $adminName
+    Umbraco__CMS__Unattended__UnattendedUserEmail    = $adminUser
+    Umbraco__CMS__Unattended__UnattendedUserPassword = $adminPassword
+    Umbraco__CMS__Unattended__UnattendedTelemetryLevel = 'Minimal'
+    Umbraco__CMS__WebRouting__UmbracoApplicationUrl  = "$($Urls.TrimEnd('/'))/"
+    UMBFY__StarterKit__ActiveThemeId                 = 'umbfy.theme.neutral'
+}
+
+$dotnetArgs = 'run --project CleanHost.csproj -c Release --no-build --no-launch-profile'
+
+if ($IsWindows) {
+    $launcher = Join-Path $hostScratch 'run-host.cmd'
+    $lines = @('@echo off', 'setlocal')
+    foreach ($pair in $hostEnv.GetEnumerator()) {
+        # Inside a quoted set, a batch file reads %% as one literal % and leaves ! alone (no delayed expansion).
+        $lines += 'set "{0}={1}"' -f $pair.Key, ($pair.Value -replace '%', '%%')
+    }
+
+    $lines += 'cd /d "{0}"' -f $hostScratch
+    $lines += "dotnet $dotnetArgs"
+    Set-Content -Path $launcher -Value $lines -Encoding ASCII
+
+    $shell = $env:ComSpec
+    if ([string]::IsNullOrWhiteSpace($shell)) { $shell = 'cmd.exe' }
+
+    $shellArgs = @('/c', $launcher)
+}
+else {
+    $launcher = Join-Path $hostScratch 'run-host.sh'
+    $lines = @('#!/usr/bin/env bash', 'set -euo pipefail')
+    foreach ($pair in $hostEnv.GetEnumerator()) {
+        $lines += "export {0}='{1}'" -f $pair.Key, ($pair.Value -replace "'", "'\''")
+    }
+
+    $lines += "cd '{0}'" -f $hostScratch
+    $lines += "exec dotnet $dotnetArgs"
+    Set-Content -Path $launcher -Value $lines -Encoding UTF8
+    & chmod +x $launcher
+
+    $shell = '/bin/bash'
+    $shellArgs = @($launcher)
+}
 
 if (Test-Path $logFile) { Remove-Item -LiteralPath $logFile -Force }
 if (Test-Path $errLogFile) { Remove-Item -LiteralPath $errLogFile -Force }
 
-$proc = Start-Process -FilePath '/bin/bash' -ArgumentList @($launcher) `
+$proc = Start-Process -FilePath $shell -ArgumentList $shellArgs `
     -WorkingDirectory $hostScratch `
     -PassThru `
     -RedirectStandardOutput $logFile `
@@ -175,6 +237,9 @@ $meta = [ordered]@{
     errLogFile          = $errLogFile
     processId           = $proc.Id
     packageVersion      = $packageVersion
+    packageSha256       = $packageSha256
+    packageSourceId     = $packageSourceId
+    packageBuiltUtc     = $packageBuiltUtc
     adminEmail          = $adminUser
     startupTimeoutSec   = $StartupTimeoutSeconds
 }

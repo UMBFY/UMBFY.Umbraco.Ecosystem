@@ -78,7 +78,8 @@ public sealed class ComponentLibraryDocumentTests
         Assert.Contains("/__umbfy/validation/component-library/umbfy.component.feature-grid", html, StringComparison.Ordinal);
     }
 
-    private static ComponentLibraryDocument CreateLibrary()
+    /// <summary>Shared with ComponentAcceptanceTests, which renders every variant through the same document.</summary>
+    internal static ComponentLibraryDocument CreateLibrary()
     {
         DesignTokenValidator tokenValidator = new();
         ThemeConfigurationValidator validator = new(tokenValidator);

@@ -99,12 +99,45 @@ public static class ComponentSchemaAliases
     public const string InstagramManualPost = "umbfyInstagramManualPost";
     public const string DemoSk07DocumentType = "umbfySk07DemoPage";
 
-    public const string SchemaInstallerVersion = "starter-kit-component-schema-v18";
+    public const string SchemaInstallerVersion = "starter-kit-component-schema-v40";
 
     // Element compositions (shared Block Grid fields — aliases stay stable for content JSON)
     public const string BlockHeadingComposition = "umbfyBlockHeading";
     public const string BlockActionsComposition = "umbfyBlockActions";
     public const string BlockChromeComposition = "umbfyBlockChrome";
+
+    /// <summary>0.104 (#435): the optional closing block (heading, description, buttons) under a section.</summary>
+    public const string BlockOutroComposition = "umbfyBlockOutro";
+
+    /// <summary>0.104 (#435): the intro's own switch, separate from the heading it hides.</summary>
+    public const string BlockIntroComposition = "umbfyBlockIntro";
+
+    /// <summary>
+    /// 0.105: the intro's text under the heading (<c>description</c>), shared by every section that has one, so the
+    /// intro's switch, heading and text all come from compositions and sit together in the Intro group.
+    /// </summary>
+    public const string BlockIntroTextComposition = "umbfyBlockIntroText";
+
+    /// <summary>0.104 (#435): the shared accessible-label field for items that carry a link.</summary>
+    public const string ItemAccessibilityComposition = "umbfyItemAccessibility";
+
+    /// <summary>The accessible label alias, the same one the Button element has used since the link editor shipped.</summary>
+    public const string AccessibleLabelAlias = "accessibleLabel";
+
+    /// <summary>
+    /// 0.104 (#435): the intro and outro property aliases. The intro reuses each block's own
+    /// <c>heading</c>, <c>description</c> and <c>buttons</c> so no second owner of the heading appears in Content;
+    /// only its independent show flag is new. The outro owns its own four aliases.
+    /// </summary>
+    public const string ShowIntroAlias = "showIntro";
+
+    public const string ShowOutroAlias = "showOutro";
+
+    public const string OutroHeadingAlias = "outroHeading";
+
+    public const string OutroDescriptionAlias = "outroDescription";
+
+    public const string OutroButtonsAlias = "outroButtons";
 
     public static readonly Guid TextSectionContentKey = Guid.Parse("a1000001-0005-4000-8000-000000000001");
     public static readonly Guid TextSectionSettingsKey = Guid.Parse("a1000001-0005-4000-8000-000000000002");
@@ -196,4 +229,8 @@ public static class ComponentSchemaAliases
     public static readonly Guid BlockHeadingCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000040");
     public static readonly Guid BlockActionsCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000041");
     public static readonly Guid BlockChromeCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000042");
+    public static readonly Guid BlockOutroCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000050");
+    public static readonly Guid BlockIntroCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000051");
+    public static readonly Guid BlockIntroTextCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000053");
+    public static readonly Guid ItemAccessibilityCompositionKey = Guid.Parse("a1000001-0007-4000-8000-000000000052");
 }
