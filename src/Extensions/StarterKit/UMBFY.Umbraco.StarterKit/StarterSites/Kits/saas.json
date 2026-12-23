@@ -132,6 +132,7 @@
       "showBreadcrumbs": false,
       "stickyHeader": true,
       "notFoundPage": "$page:not-found",
+      "searchResultsPage": "$page:search",
       "contactEmail": "sales@example.com",
       "metaDescription": "{{siteName}} helps teams automate busywork, collaborate in one place and ship faster.",
       "socialImage": "$media:hero",
@@ -186,6 +187,12 @@
                     "page": "contact"
                   }
                 ]
+              },
+              {
+                "type": "headerSearch",
+                "resultsPage": "$page:search",
+                "placeholder": "Search {{siteName}}",
+                "style": "button"
               }
             ]
           }
@@ -1437,6 +1444,23 @@
                 }
               ]
             }
+          }
+        ]
+      },
+      {
+        "ref": "search",
+        "name": "Search",
+        "values": {
+          "umbracoNaviHide": true,
+          "noIndex": true,
+          "metaDescription": "Search the {{siteName}} website."
+        },
+        "blocks": [
+          {
+            "type": "searchResults",
+            "placeholder": "Search features, pricing and the blog",
+            "pageSize": 10,
+            "noResultsText": "Nothing matches that search. Try a shorter word, or browse the blog."
           }
         ]
       },
