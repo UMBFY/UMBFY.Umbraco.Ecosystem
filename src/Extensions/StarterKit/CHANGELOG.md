@@ -10,6 +10,14 @@
   count. Raw HTML from Source view is still sanitised when the page renders (no scripts, iframes or event
   handlers). Font family, size and colours are left out so text follows the theme. Existing sites get it on
   upgrade (component schema `v40`) only while their toolbar is still empty; a toolbar a site configured is kept.
+- **Pages load only the scripts they use.** A page now writes three scripts (header menu, Back to top and
+  `umbfy-enhance.js`); the loader imports tabs, countdown, forms, hero video, carousels, statistics, lightbox, maps
+  and embeds, code copy and block video backgrounds only on a page that has them. Before, every page loaded all
+  twelve, which broke the release performance budget of ten. A site's own `<script>` tag for one of them keeps
+  working. `UmbfyScripts()` is unchanged for layouts that call it.
+- **Page Listing is demonstrated.** The blank starter site's Page Listing lists Home's pages, and the Component
+  Showcase's lists the showcase's own sections, so both show every listing style. A reference to a starter-site
+  page the showcase does not create now points at the showcase index.
 
 - **Fonts tab simplified, like Colours.** A new **Font set** picker at the top offers twelve ready heading + body
   pairings, each drawn in its own fonts. Picking one fills Heading font and Body font, which can still be changed

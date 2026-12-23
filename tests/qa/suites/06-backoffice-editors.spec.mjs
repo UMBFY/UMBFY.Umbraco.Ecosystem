@@ -51,12 +51,12 @@ test.describe("Backoffice", () => {
       ["UMBFY - Newsletter Name Fields", "newsletter-names"],
     ]);
 
-    const found = await api(`item/data-type/search?query=${encodeURIComponent("UMBFY -")}&take=200`);
-    expect(found.ok, `data type search failed: ${found.status}`).toBe(true);
-    const all = found.body?.items ?? [];
-
+    // Each name is searched on its own: the package ships well over 200 "UMBFY -" data types, so one search
+    // for the prefix returned the first page and a picker past it read as "not installed".
     for (const [name, visual] of wanted) {
-      const hit = all.find((i) => (i.name ?? "") === name);
+      const found = await api(`item/data-type/search?query=${encodeURIComponent(name)}&take=50`);
+      expect(found.ok, `data type search failed: ${found.status}`).toBe(true);
+      const hit = (found.body?.items ?? []).find((i) => (i.name ?? "") === name);
       expect(hit, `${name} is not installed`).toBeTruthy();
       const detail = await api(`data-type/${hit.id}`);
       expect(detail.ok, `${name} did not load`).toBe(true);
