@@ -787,6 +787,10 @@ content changed. The check is doing what it says, so it was left as it is. Wheth
 markup every page carries (and so whether this check should compare content rather than bytes) is the owner's
 decision, not something to settle by editing the gate.
 
+Re-measured on this commit (packed from it, `sourceId c0081b44…:clean`): clean-host install 4/4, integrity
+16/16, upgrade 18 of 19 on each channel. The untouched home page is now 586 bytes *smaller* than before the upgrade
+(57 547 → 56 961 on 18): the same script tags, fewer of them. Same decision as above.
+
 ### Showcase install on SQLite
 
 The setup step hit `SQLite Error 5: database is locked` on its first two attempts this session, then installed in
