@@ -66,6 +66,22 @@ Re-checked after the `0.104.0` bump, same branch:
 | --- | --- | --- | --- | --- |
 | Starter Kit | 0.104.0 | yes, source id `c721dab9…:clean` | VALID | fails with the same 2 issues until Shared 1.1.0 and Hub 1.0.0 are public |
 
+### Pre-flight for Shared and Hub, 2026-12-23 (`develop` `64052cdd` + the test fix in the same PR)
+
+Local runs on Linux, not GitHub CI. Nothing was tagged or published.
+
+| Check | Result |
+| --- | --- |
+| `scripts/verify.sh --all`, Umbraco 18 and 17 | Every project passes on both channels once Redis and SQL Server are running (Collaboration 132 + 18, Ecosystem Infrastructure 96: those 30 tests need them and fail without). One real failure fixed in this PR: the Starter Kit Umbraco 17 compatibility test still expected 37 property editors; the catalogue has 42 |
+| Shared `1.1.0` | Packs (source `73d2105d…:clean`, SHA-256 `3D68FB8C…`); `Validate-Package.ps1` VALID; `Validate-ReleaseDependencies.ps1` OK (depends on nothing from UMBFY) |
+| Hub `1.0.0` | Packs (source `271b8832…:clean`, SHA-256 `AD0EA6B4…`); `Validate-Package.ps1` VALID; `Validate-ReleaseDependencies.ps1` fails only on `UMBFY.Umbraco.Shared [1.1.0,2.0.0)`, as the order predicts |
+| Clean install from the two nupkgs | A plain Umbraco **18.4.0** and **17.9.0** site with only `UMBFY.Umbraco.Hub 1.0.0` added (UMBFY packages from a local feed holding just these two, everything else from nuget.org) restores Hub 1.0.0 and Shared 1.1.0, builds, installs unattended and starts with no errors |
+| Hub in the backoffice, both channels | The **UMBFY** section is granted to Administrators on its own and shows in the header; Dashboard, Packages, Settings and Support render (Hub lists itself, "Everything looks good", the opt-in statistics prompt, "Not connected"). No UMBFY endpoint returned an error. The only console errors (`[UmbAuthClient] Token request failed: 400`) appear on Umbraco's own Content section too: Umbraco's token refresh on a hard reload over plain HTTP, not Hub |
+| Hub's endpoints | `POST https://api.umbfy.com/api/v1/public/usage` and `/support-reports` answer (400 to an empty body, so the routes exist); `https://docs.umbfy.com/` 200 |
+
+Not covered here: GitHub CI and the release workflow itself (it runs on the tag), and Hub connected to a real UMBFY
+account. `main` is 226 commits behind `develop`; the tags must be cut on `main` after the owner merges.
+
 Until 2026-12-21 the dependency gate would **not** have caught the Shared case: its nuget.org check only
 asserted that the package id existed, so `Shared 1.0.0` against the declared range `[1.1.0,2.0.0)` was reported
 as `FOUND` and the gate passed. It now compares the published versions against the declared range, which is what
