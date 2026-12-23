@@ -1167,6 +1167,8 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-footer__contact p { margin: 0; }
 .umbfy-footer__hours { margin-top: var(--umbfy-space-3, .75rem) !important; font-size: .9rem; opacity: .85; color: var(--umbfy-footer-muted, inherit); }
 .umbfy-footer__copyright { font-size: .875rem; opacity: .7; margin: 0 !important; color: var(--umbfy-footer-muted, inherit); }
+.umbfy-footer__credit { font-size: .875rem; opacity: .7; margin: 0 !important; color: var(--umbfy-footer-muted, inherit); }
+.umbfy-site .umbfy-footer__credit a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
 .umbfy-footer__bottom {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--umbfy-space-3, .75rem) var(--umbfy-space-6, 1.5rem);
   border-top: var(--umbfy-footer-divider, 1px solid rgba(255,255,255,.15)); padding-top: var(--umbfy-space-6, 1.5rem);

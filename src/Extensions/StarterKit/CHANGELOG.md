@@ -8,6 +8,11 @@
   block (kept out of search engines), a search button in the top bar and the website's Search Results Page
   setting, so visitors can search from the first day. Before, no starter site used the search that shipped in
   0.31. Existing sites are not changed: add a Header Search item and a page with Search Results to get it.
+- **Footer credit.** Every footer (all five styles and the Footer Builder's copyright row) shows "Designed &
+  developed by UMBFY" after the copyright, linking to https://www.umbfy.com. The link is `nofollow`, as search
+  engines ask for a credit repeated on every page of many websites. **Settings › Website › Show UMBFY Credit**
+  turns it off. It is on by default, including on existing websites after the upgrade (site builder schema
+  `v61`). The Umbraco version is deliberately not shown.
 
 - **Rich Text has a toolbar.** `UMBFY - Rich Text` shipped with no toolbar, so editors got no buttons. It now has
   Source code, undo/redo, Heading 2–4, bold/italic/underline/strike, sub/superscript, alignment, lists, quote,
@@ -371,7 +376,7 @@
   on unless turned off, so a page saved before they existed renders exactly as it did. The website's own
   breadcrumb switch still wins: off for the site is off everywhere. Turning the banner off on a page with no
   Hero keeps the page's `h1`, out of sight, rather than leaving the page without one.
-  Schema stamp `starter-kit-site-builder-v60`.
+  Schema stamp `starter-kit-site-builder-v61`.
 
 - **Every card, feature, statistic, quote and plan can now be hidden per device.** A grid could already be
   hidden on phones or tablets, but not one item inside it: Card, Feature, Statistic, Testimonial and Plan

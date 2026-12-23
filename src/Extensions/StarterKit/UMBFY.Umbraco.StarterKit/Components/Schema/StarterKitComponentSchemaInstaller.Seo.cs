@@ -25,6 +25,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
         "Optional JSON-LD for what this page is about, e.g. an Event, Product or Course (see schema.org). Paste the " +
         "JSON (or the whole script element); it is checked when you save and added to the page's structured data.";
 
+    internal const string SiteCreditHelp =
+        "Shows \"Designed & developed by UMBFY\" under the copyright, linking to umbfy.com. Turn off to leave it out.";
+
     internal const string SearchResultsPageHelp =
         "The page with the Search Results block. Lets search engines offer a search box for your site in their results.";
 
