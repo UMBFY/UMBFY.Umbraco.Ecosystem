@@ -733,6 +733,9 @@ public static class SiteBuilderAliases
     /// </summary>
     public static readonly Guid ColourPaletteLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009a");
 
+    /// <summary>0.105: the Fonts tab's ready heading + body pairings (stores the id of the set last applied).</summary>
+    public static readonly Guid FontSetDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009e");
+
     /// <summary>0.105: the Sections tab's style library (cards and a sidebar over the section fields).</summary>
     public static readonly Guid SectionStyleLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009b");
 

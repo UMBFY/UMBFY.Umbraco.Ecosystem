@@ -35,6 +35,7 @@ describe("site builder editors", () => {
       "Umbraco.Integer",
       "Umbraco.Plain.String",
       "Umbraco.Plain.String",
+      "Umbraco.Plain.String", // 0.105: Font Set
       "Umbraco.Integer",
       "Umbraco.TrueFalse",
       "Umbraco.ColorPicker.EyeDropper",
