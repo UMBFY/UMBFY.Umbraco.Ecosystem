@@ -114,7 +114,12 @@ const tree = async () => {
  * others: an agency's second client must not see their site move because the first one was upgraded.
  */
 const websites = async () => {
-  const roots = (await api("tree/document/root?skip=0&take=100")).body?.items ?? [];
+  // Only roots the Starter Kit itself reports as websites. A content root is not necessarily a website: the
+  // package's own Global Configuration root has no page, so comparing what it "serves" compared a 404 page.
+  const homes = new Set(((await api("umbfy/starter-kit/getting-started")).body?.websites ?? [])
+    .map((w) => String(w.homeKey).toLowerCase()));
+  const roots = ((await api("tree/document/root?skip=0&take=100")).body?.items ?? [])
+    .filter((root) => homes.has(String(root.id).toLowerCase()));
   const out = [];
   for (const root of roots) {
     const under = [];
@@ -154,7 +159,8 @@ const publishedHtml = async (key) => {
   const absolute = url.startsWith("http") ? url : `${base}${url}`;
   const response = await page.request.get(absolute, { timeout: 120_000 });
   const html = await response.text();
-  return { url: absolute, status: response.status(), length: html.length, hasDraftMarker: html.includes(DRAFT_MARKER) };
+  // The page itself is kept too, so a website whose home changed can be diffed rather than only measured.
+  return { url: absolute, status: response.status(), length: html.length, hasDraftMarker: html.includes(DRAFT_MARKER), html };
 };
 
 try {
@@ -197,6 +203,29 @@ try {
         }
 
         pass("website created", `${kit.id ?? kit.kitId} (${(created.body?.pages ?? []).length || "?"} pages)`);
+
+        // Creating a website can outlast the backoffice token, and an idle page never asks for a new one, so
+        // reload it and wait for a fresh token before the next call.
+        authorization = "";
+        await page.goto(`${base}/umbraco/section/content`, { waitUntil: "domcontentloaded", timeout: 180_000 });
+        for (let i = 0; i < 120 && !authorization; i++) {
+          await page.waitForTimeout(500);
+        }
+        if (!authorization) {
+          throw new Error("the backoffice issued no fresh Management API token after creating the first website");
+        }
+
+        // A second client's website beside the first, so the isolation check compares two real websites. It
+        // is created after the first, so the page the run edits (the first published page) stays on the first.
+        const second = await api("umbfy/starter-kit/starter-sites", {
+          method: "POST",
+          data: { kitId: kit.id ?? kit.kitId, themeId: theme?.id ?? theme ?? "", siteName: "Northwind Bakery" },
+        });
+        if (!second.ok || second.body?.success === false) {
+          throw new Error(`creating the second website failed: ${second.status} ${JSON.stringify(second.body)}`);
+        }
+
+        pass("second website created", "Northwind Bakery");
       }
 
       await page.goto(`${base}/umbraco/section/content`, { waitUntil: "domcontentloaded", timeout: 180_000 });
@@ -313,6 +342,11 @@ try {
           }
           else if (typeof was.home.length === "number" && now.home.length !== was.home.length) {
             drifted.push(`${was.name}: home was ${was.home.length} bytes, now ${now.home.length}`);
+            if (typeof was.home.html === "string") {
+              const stem = join(out, `home-${was.key}`);
+              writeFileSync(`${stem}-before.html`, was.home.html);
+              writeFileSync(`${stem}-after.html`, now.home.html ?? "");
+            }
           }
         }
       }

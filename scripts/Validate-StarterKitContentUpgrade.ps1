@@ -134,7 +134,9 @@ function Invoke-ContentScript([string]$BaseUrl, [string[]]$ScriptArgs) {
     $env:UMBFY_BO_USER = $adminUser
     $env:UMBFY_BO_PASSWORD = $adminPassword
     try {
-        Invoke-Native -FilePath 'node' -ArgumentList (@((Join-Path $repo 'scripts/sk-upgrade-content.mjs'), '--base', $BaseUrl) + $ScriptArgs) -WorkingDirectory $repo
+        # Creating a starter site publishes every page, and Umbraco reports each one in a response header; with
+        # two websites that header outgrows Node's 16 KB default and the request fails before it is read.
+        Invoke-Native -FilePath 'node' -ArgumentList (@('--max-http-header-size=1048576', (Join-Path $repo 'scripts/sk-upgrade-content.mjs'), '--base', $BaseUrl) + $ScriptArgs) -WorkingDirectory $repo
     }
     finally {
         Remove-Item Env:UMBFY_BO_PASSWORD -ErrorAction SilentlyContinue

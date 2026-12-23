@@ -40,7 +40,52 @@ Credentials come from `UMBFY_SK001_ADMIN_EMAIL` / `UMBFY_SK001_ADMIN_PASSWORD` a
 report. Nothing outside `artifacts/starter-kit` and the host's own disposable scratch is touched, and no
 development or production database is opened.
 
-## Last run
+## Last run: 0.104.0 → 0.105.0
+
+Umbraco **18.4.0** and **17.9.0**, 23 December 2026, branch `feature/starterkit-0.105.0` (`f2f51f69` plus the
+harness fixes below). **From** `0.104.0` packed with `scripts/Pack-Extension.ps1` at the commit that cut it
+(`0a8fac85`, `site-builder-v59`, component `v19`); **to** `0.105.0` packed from this branch (source
+`75a268f6…:clean`). Local runs, not GitHub CI.
+
+| What | Umbraco 18.4.0 | Umbraco 17.9.0 |
+| --- | --- | --- |
+| Schema stamp | `component-v19\|site-builder-v59\|0.104.0` → `component-v40\|site-builder-v61\|0.105.0` | same |
+| The package's own record | `"Success":true` | `"Success":true` |
+| Document types | 143 before, 144 after, **none removed** | same |
+| Properties | **25 added, none removed** | same |
+| Websites | 2 Starter Kit websites (plus Global Configuration), all there after | same |
+| Every document | 121 of 121 survived | same |
+| Unpublished edit, published front end, version history, rollback | PASS | PASS |
+| **The untouched website's home page** | **FAIL: 13045 → 12588 bytes** | **FAIL: 13065 → 12608 bytes** |
+
+**8 of 9 steps pass on each channel; the content pass is 6 of 7.** The one failure is the multisite isolation
+step, and the saved before/after pages (`content/home-<key>-before.html` / `-after.html`) show what changed on
+the website nobody touched. On both channels the diff is exactly two package changes and nothing else:
+
+- the footer credit (`<p class="umbfy-footer__credit">…`), on by default for existing sites at the owner's
+  decision (PR #493);
+- the script tags: nine per-feature scripts replaced by `umbfy-back-to-top.js` and the `umbfy-enhance.js` loader
+  (PR #490).
+
+No document, value or published version of that website changed. **Open owner decision:** the step requires
+the same bytes from an untouched website, which any release that changes package markup will fail. Either keep
+it (and treat every rendering change as needing sign-off) or compare the website's content (documents, published
+values, status and address) and report the markup diff as evidence. The step was **not** relaxed here.
+
+### Harness fixes in this run
+
+Isolation had never been measured between two real websites. The "other website" in every earlier run was
+the package's **Global Configuration** root, which has no page: the step compared a 404 page, whose markup
+happened not to change between 0.103.0 and 0.104.0. Now:
+
+- only roots the Starter Kit reports as websites (`getting-started`) are compared;
+- the seed creates a second website (Northwind Bakery) beside the edited one;
+- a home page that differs is saved before and after, so the evidence shows the diff, not only two lengths;
+- the backoffice is reloaded for a fresh token after the first website is created (a SQLite import can outlast
+  the token), and the content script runs with a 1 MB HTTP header limit, because creating a website returns
+  every published page in Umbraco's notification header and two websites exceed Node's 16 KB default.
+
+## Previous run: 0.103.0 → 0.104.0
 
 Umbraco **18.4.0** and **17.9.0**, 21 December 2026, branch `feature/starterkit-v1-final-qa`
 (`28cae3fb`, package source tree `b367deae…:clean`), upgrading `0.103.0` (Starter Kit schema
@@ -62,6 +107,9 @@ content pass inside them is 7 of 7 on each.
 | Rollback to a pre-upgrade version | restored the page |
 
 ### Multisite isolation (#266)
+
+> **Correction (23 December 2026):** this run's second "website" was the Global Configuration root, a 404
+> page, so isolation between two real websites was not shown here. See the 0.104.0 → 0.105.0 run above.
 
 New in this run. One database holds several websites, so the run now snapshots **every** website — the
 documents under it and what its home page serves — before the upgrade and compares afterwards. A website that
