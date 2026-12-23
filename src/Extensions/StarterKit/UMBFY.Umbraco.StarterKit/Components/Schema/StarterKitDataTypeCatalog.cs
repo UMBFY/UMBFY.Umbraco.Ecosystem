@@ -24,6 +24,41 @@ public static class StarterKitDataTypeCatalog
     public const string DocumentPickerUiAlias = "Umb.PropertyEditorUi.DocumentPicker";
     public const string RichTextUiAlias = "Umb.PropertyEditorUi.Tiptap";
 
+    /// <summary>
+    /// 0.105: the editor's toolbar for <see cref="RichTextKey"/> (it shipped with none). Source view is included:
+    /// whatever HTML is typed there is still sanitised on render (<c>RichText.Sanitize</c>: no scripts, iframes,
+    /// event handlers or script URLs). Font family, size and colours are left out so text follows the theme, and
+    /// Embed is left out because the sanitiser removes its iframe. Aliases are the same on Umbraco 17 and 18.
+    /// </summary>
+    public static readonly string[] RichTextExtensions =
+    [
+        "Umb.Tiptap.RichTextEssentials", "Umb.Tiptap.Anchor", "Umb.Tiptap.Blockquote", "Umb.Tiptap.Bold",
+        "Umb.Tiptap.BulletList", "Umb.Tiptap.Figure", "Umb.Tiptap.Heading", "Umb.Tiptap.HorizontalRule",
+        "Umb.Tiptap.Image", "Umb.Tiptap.Italic", "Umb.Tiptap.Link", "Umb.Tiptap.MediaUpload", "Umb.Tiptap.OrderedList",
+        "Umb.Tiptap.Strike", "Umb.Tiptap.Subscript", "Umb.Tiptap.Superscript", "Umb.Tiptap.Table",
+        "Umb.Tiptap.TextAlign", "Umb.Tiptap.TrailingNode", "Umb.Tiptap.Underline", "Umb.Tiptap.WordCount",
+    ];
+
+    /// <summary>One row of groups; each group is a cluster of buttons.</summary>
+    public static readonly string[][][] RichTextToolbar =
+    [
+        [
+            ["Umb.Tiptap.Toolbar.SourceEditor", "Umb.Tiptap.Toolbar.Undo", "Umb.Tiptap.Toolbar.Redo"],
+            ["Umb.Tiptap.Toolbar.Heading2", "Umb.Tiptap.Toolbar.Heading3", "Umb.Tiptap.Toolbar.Heading4"],
+            [
+                "Umb.Tiptap.Toolbar.Bold", "Umb.Tiptap.Toolbar.Italic", "Umb.Tiptap.Toolbar.Underline",
+                "Umb.Tiptap.Toolbar.Strike", "Umb.Tiptap.Toolbar.Subscript", "Umb.Tiptap.Toolbar.Superscript",
+            ],
+            ["Umb.Tiptap.Toolbar.TextAlignLeft", "Umb.Tiptap.Toolbar.TextAlignCenter", "Umb.Tiptap.Toolbar.TextAlignRight"],
+            ["Umb.Tiptap.Toolbar.BulletList", "Umb.Tiptap.Toolbar.OrderedList", "Umb.Tiptap.Toolbar.Blockquote", "Umb.Tiptap.Toolbar.HorizontalRule"],
+            ["Umb.Tiptap.Toolbar.Link", "Umb.Tiptap.Toolbar.Unlink", "Umb.Tiptap.Toolbar.Anchor"],
+            ["Umb.Tiptap.Toolbar.MediaPicker", "Umb.Tiptap.Toolbar.Table", "Umb.Tiptap.Toolbar.CharacterMap"],
+            ["Umb.Tiptap.Toolbar.ClearFormatting"],
+        ],
+    ];
+
+    public static readonly string[][] RichTextStatusbar = [["Umb.Tiptap.Statusbar.ElementPath"], ["Umb.Tiptap.Statusbar.WordCount"]];
+
     public const string HeadingLevelName = "UMBFY - Heading Level";
     public const string RichTextName = "UMBFY - Rich Text";
     public const string DescriptionName = "UMBFY - Description";
