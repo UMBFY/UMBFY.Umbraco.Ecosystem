@@ -524,6 +524,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop(SiteBuilderAliases.ContactEmail, "Form Notification Email", dts.TextBox, "site", "Website", 6, ContactEmailDescription),
                     Prop(SiteBuilderAliases.SearchResultsPage, "Search Results Page", dts.RelatedContent, "site", "Website", 7, SearchResultsPageHelp),
                     Prop(SiteBuilderAliases.StructuredDataEnabled, "Structured Data", toggleOn, "site", "Website", 8, StructuredDataEnabledHelp),
+                    Prop(SiteBuilderAliases.ShowSiteCredit, "Show UMBFY Credit", toggleOn, "site", "Website", 9, SiteCreditHelp),
                     SiteThemeDefinition(themePicker),
                     Prop(SiteBuilderAliases.Theme, BuiltInThemeName, dts.ThemeSelector, "design", "Design", 1, BuiltInThemeDescription),
                     // SK-08.10: headers and footers are designed on Header and Footer nodes (Navigation) only.
