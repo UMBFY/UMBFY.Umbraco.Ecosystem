@@ -36,6 +36,13 @@ body.umbfy-site {
 .umbfy-site img, .umbfy-site video { max-width: 100%; height: auto; }
 .umbfy-site a:not(.umbfy-btn) { color: var(--umbfy-color-text-link, #2563eb); text-underline-offset: 0.15em; }
 .umbfy-site a:not(.umbfy-btn):hover { color: var(--umbfy-color-text-link-hover, #1d4ed8); }
+/* Pop-overs and fields that paint the page's own surface (the header search box and its pop-over, the language
+   menu) take the page's colours, captured here before any dark band flips the text tokens: a custom property
+   inherits its resolved value, so these stay dark-on-light inside a dark header row. */
+.umbfy-site {
+  --umbfy-popover-fg: var(--umbfy-color-text-primary, #0f172a);
+  --umbfy-popover-bg: var(--umbfy-color-surface-primary, #fff);
+}
 /* Blocks with a dark / brand / image / video background switch to the contrasting text colour (set by the renderer).
    Headings use --umbfy-color-text-heading, so the vars must flip — colour: inherit alone is not enough. */
 .umbfy-on-dark,
@@ -1372,8 +1379,8 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header-search { position: relative; }
 .umbfy-header-search__form { display: flex; align-items: center; gap: .25rem; margin: 0; }
 .umbfy-header-search__input {
-  inline-size: 12rem; max-inline-size: 100%; min-block-size: 2.5rem; padding: .4em .9em; font: inherit; font-size: .95rem; color: var(--umbfy-color-text-primary, #0f172a);
-  background: var(--umbfy-color-surface-primary, #fff); border: 1px solid var(--umbfy-color-border-strong, #94a3b8); border-radius: var(--umbfy-radius-pill, 999px);
+  inline-size: 12rem; max-inline-size: 100%; min-block-size: 2.5rem; padding: .4em .9em; font: inherit; font-size: .95rem; color: var(--umbfy-popover-fg, #0f172a);
+  background: var(--umbfy-popover-bg, #fff); border: 1px solid var(--umbfy-color-border-strong, #94a3b8); border-radius: var(--umbfy-radius-pill, 999px);
 }
 .umbfy-header-search__submit, .umbfy-header-search__toggle {
   display: inline-flex; align-items: center; justify-content: center; min-inline-size: 2.5rem; min-block-size: 2.5rem; padding: 0;
@@ -1384,7 +1391,7 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header-search__submit [data-icon], .umbfy-header-search__toggle [data-icon], .umbfy-header-languages [data-icon] { --umbfy-icon-size: 1.15em; }
 .umbfy-header-search--button > .umbfy-header-search__form {
   position: absolute; inset-block-start: calc(100% + .5rem); inset-inline-end: 0; z-index: 30; padding: .5rem;
-  background: var(--umbfy-color-surface-primary, #fff); color: var(--umbfy-color-text-primary, #0f172a);
+  background: var(--umbfy-popover-bg, #fff); color: var(--umbfy-popover-fg, #0f172a);
   border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); border-radius: var(--umbfy-radius-md, .75rem); box-shadow: 0 8px 24px rgba(15,23,42,.12);
 }
 .umbfy-header-search--button > .umbfy-header-search__form .umbfy-header-search__input { inline-size: 16rem; }
@@ -1399,7 +1406,7 @@ html.umbfy-nav-open { overflow: hidden; }
 .umbfy-header-languages--menu > summary { display: inline-flex; align-items: center; gap: .4em; min-block-size: 2.5rem; cursor: pointer; list-style: none; }
 .umbfy-header-languages--menu > .umbfy-header-languages__list {
   position: absolute; inset-block-start: calc(100% + .25rem); inset-inline-end: 0; z-index: 30; display: grid; gap: .25rem; min-inline-size: 10rem; padding: .5rem .75rem;
-  background: var(--umbfy-color-surface-primary, #fff); color: var(--umbfy-color-text-primary, #0f172a);
+  background: var(--umbfy-popover-bg, #fff); color: var(--umbfy-popover-fg, #0f172a);
   border: 1px solid var(--umbfy-color-border-subtle, #e2e8f0); border-radius: var(--umbfy-radius-md, .75rem); box-shadow: 0 8px 24px rgba(15,23,42,.12);
 }
 .umbfy-mobile-nav__section.umbfy-header-search .umbfy-header-search__form { display: flex; inline-size: 100%; }

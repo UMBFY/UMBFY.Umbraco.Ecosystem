@@ -4,6 +4,11 @@
 
 ### Added
 
+- **The SaaS starter site has search.** New SaaS sites get a hidden **Search** page with the Search Results
+  block (kept out of search engines), a search button in the top bar and the website's Search Results Page
+  setting, so visitors can search from the first day. Before, no starter site used the search that shipped in
+  0.31. Existing sites are not changed: add a Header Search item and a page with Search Results to get it.
+
 - **Rich Text has a toolbar.** `UMBFY - Rich Text` shipped with no toolbar, so editors got no buttons. It now has
   Source code, undo/redo, Heading 2–4, bold/italic/underline/strike, sub/superscript, alignment, lists, quote,
   divider, link/unlink/anchor, media, table, special characters and clear formatting, plus element path and word
@@ -187,6 +192,11 @@
   colour change alone.
 
 ### Fixed
+
+- **Header search and language menu are readable in a dark header row.** The pop-overs painted the page's light
+  surface but took the dark row's near-white text, so typed text and the search icon were white on white
+  (1.05:1). They now use the page's own colours (18.9:1 in the SaaS kit's top bar). The search box style had
+  the same fault in a dark row.
 
 - **Split heroes no longer end in a band of empty space, and their text centres against the image.** The hero media
   spanned six grid rows; with three text items the three empty rows still added their gaps, about 96px under the

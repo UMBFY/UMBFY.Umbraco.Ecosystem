@@ -242,7 +242,7 @@ closes only with the release-candidate evidence it asks for (both Umbraco channe
 
 | ID | Focus | Status |
 | --- | --- | --- |
-| SK-08.14 | Core polish: Privacy/Terms slug alignment, Header Search seed, Theme vs Fallback Style clarity (Related Content kit sample done: blank kit and showcase list pages) | Next |
+| SK-08.14 | Core polish: Privacy/Terms short URLs, Theme vs Fallback Style clarity (done: Related Content kit sample; Header Search seeded in the SaaS kit; legal links verified, pages live at `/privacy-policy/` and `/terms-of-use/`) | Next |
 | SK-08-CORP | Corporate Starter Kit package (`UMBFY.Umbraco.StarterKit.Corporate`; contract exists) | Planned |
 | SK-11 | Pro package boundaries | Planned |
 | SK-12 | Enterprise package boundaries | Planned |

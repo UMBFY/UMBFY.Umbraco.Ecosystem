@@ -317,6 +317,51 @@ public sealed class HeaderBuilderTests
     private static Guid[] GuidFields(Type type) => type.GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.FieldType == typeof(Guid)).Select(f => (Guid)f.GetValue(null)!).ToArray();
 
+    [Fact]
+    public void SaasKit_SeedsSearch_AHeaderSearchButton_AHiddenResultsPage_AndTheSiteSetting()
+    {
+        string path = Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/StarterSites/Kits/saas.json");
+        JsonNode kit = JsonNode.Parse(File.ReadAllText(path))!;
+        JsonObject home = (JsonObject)kit["home"]!;
+        Assert.Equal("$page:search", (string?)home["values"]!["searchResultsPage"]);
+
+        // The header search box is only drawn when its results page resolves, so it must name the seeded page.
+        JsonNode search = home["values"]![HeaderBuilderAliases.HeaderLayout]!.AsArray()
+            .SelectMany(row => row!["areas"]!.AsObject().SelectMany(area => area.Value!.AsArray()))
+            .Single(item => (string?)item!["type"] == "headerSearch")!;
+        Assert.Equal("$page:search", (string?)search["resultsPage"]);
+        Assert.Contains((string?)search["style"], HeaderBuilderChoices.SearchStyles);
+
+        JsonObject page = home["children"]!.AsArray().Select(c => c!.AsObject())
+            .Single(c => (string?)c["ref"] == "search");
+        Assert.True((bool?)page["values"]!["umbracoNaviHide"]);
+        Assert.True((bool?)page["values"]![SiteBuilderAliases.NoIndex]);
+        Assert.Equal("searchResults", (string?)page["blocks"]![0]!["type"]);
+    }
+
+    [Fact]
+    public void HeaderPopovers_UseThePagesColours_NotTheDarkRowsFlippedText()
+    {
+        // In a dark header row the text tokens flip to near-white; a pop-over that paints the light page surface
+        // and reads those tokens showed white text on white (measured 1.05:1 in the SaaS kit's top bar).
+        string css = File.ReadAllText(Path.Combine(Root(), "src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-site.css"));
+        Assert.Matches(@"\.umbfy-site \{\s*--umbfy-popover-fg: var\(--umbfy-color-text-primary", css);
+
+        foreach (string selector in new[]
+                 {
+                     ".umbfy-header-search__input {",
+                     ".umbfy-header-search--button > .umbfy-header-search__form {",
+                     ".umbfy-header-languages--menu > .umbfy-header-languages__list {",
+                 })
+        {
+            int start = css.IndexOf(selector, StringComparison.Ordinal);
+            Assert.True(start >= 0, selector);
+            string rule = css[start..css.IndexOf('}', start)];
+            Assert.Contains("color: var(--umbfy-popover-fg", rule, StringComparison.Ordinal);
+            Assert.Contains("background: var(--umbfy-popover-bg", rule, StringComparison.Ordinal);
+        }
+    }
+
     private static string Root()
     {
         string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!;

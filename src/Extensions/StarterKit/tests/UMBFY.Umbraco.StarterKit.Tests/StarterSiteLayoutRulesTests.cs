@@ -17,7 +17,8 @@ public sealed class StarterSiteLayoutRulesTests
     private static readonly HashSet<string> NextStepBlocks = ["cta", "contactForm", "newsletter"];
 
     /// <summary>Pages that are a next step themselves, or legal and error pages that should not sell.</summary>
-    private static readonly HashSet<string> NoCallToAction = ["contact", "privacy", "terms", "not-found"];
+    // Utility pages: the form, the policy, the results or the 404 is the point of the page.
+    private static readonly HashSet<string> NoCallToAction = ["contact", "privacy", "terms", "not-found", "search"];
 
     public static TheoryData<string> ThemedKits()
     {
