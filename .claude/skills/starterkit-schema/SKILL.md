@@ -33,6 +33,9 @@ schema constants is only needed when you want a re-run without a version bump; t
    comes from `ContentTabLayouts`.
 8. Shared compositions: Block Heading (`heading`), Block Actions (`buttons`), Block Chrome (`background`, `spacing`,
    `responsive`). Attach via the target lists in `…ElementCompositions.cs`, never duplicate those properties.
+   Intro (`showIntro`), Intro Text (`description`, 0.105) and Outro (`showOutro`, `outroHeading`, `outroDescription`,
+   `outroButtons`) complete a section's Content tab, which is grouped Intro / Content / Outro
+   (`ArrangeContentGroupsAsync`, runs last); `ReconcileTabsAsync` leaves fields already in a `content/*` group.
 
 ## Verify on a real database
 
