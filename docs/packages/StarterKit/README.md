@@ -229,9 +229,9 @@ closes only with the release-candidate evidence it asks for (both Umbraco channe
 | Issue | Item | State |
 | --- | --- | --- |
 | #267 | First-run setup and Help guide | Built in 0.103 (Getting Started dashboard) |
-| #270 | Header burger menu and mobile Bottom Dock | Built (mobile navigation, 0.95 Bottom Dock); RC evidence open |
-| #271 | Maps and locations | Built (0.96 Map & Location); RC evidence open |
-| #272 | Safe Embed and approved widgets | Built (0.97 Safe Embed, 0.101 HTML Embed, ADR-0017); RC evidence open |
+| #270 | Header burger menu and mobile Bottom Dock | Built (mobile navigation, 0.95 Bottom Dock); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
+| #271 | Maps and locations | Built (0.96 Map & Location); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
+| #272 | Safe Embed and approved widgets | Built (0.97 Safe Embed, 0.101 HTML Embed, ADR-0017); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
 | #265 | Release-candidate audit and component acceptance matrix | Open |
 | #266 | Fresh NuGet install and upgrade regression, Umbraco 17/18 | Open (CI runs `starter-kit-cms-validation` on every PR) |
 | #268 | Security, accessibility, SEO and performance gates | Open |

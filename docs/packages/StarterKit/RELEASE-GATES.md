@@ -796,3 +796,39 @@ Re-measured on this commit (packed from it, `sourceId c0081b44…:clean`): clean
 The setup step hit `SQLite Error 5: database is locked` on its first two attempts this session, then installed in
 20 seconds on a restarted host. This is the documented single-writer limit (section 18), not a new defect; the
 release run belongs on SQL Server.
+
+## 21. Browser QA on Umbraco 17 (2026-12-23, `develop` `eba58d2e`)
+
+The first full browser run on Umbraco **17.9.0**: until now every browser measurement was on 18 and 17 was
+covered only by package tests and the clean-host install (gate 8). A local Umbraco 17 host
+(`-p:UmbracoChannel=17`; the running binary's deps file names `Umbraco.Cms.Core 17.9.0`), a new SQLite database,
+the blank kit installed by first boot, then the whole suite with its setup (the Component Showcase generated on
+that website). Chromium at 1440, 768 and 390. Local run; not a GitHub CI result.
+
+| Suite | Umbraco 17.9.0 | Umbraco 18.4.0 (section 20, same suites) |
+| --- | --- | --- |
+| 00 setup (showcase generated) | 1/1 | 1/1 |
+| 01 smoke, 02 schema, 03 showcase lifecycle | 18/18 | 18/18 |
+| 04 component render, 05 design system | 33/33 | 33/33 |
+| 06 backoffice editors, 07 Block Grid, 08 editing round trip | 12/12 | 12/12 |
+| 09 navigation, 10 forms, 11 SEO | 27/27 | 27/27 |
+| 12 accessibility, 20 interactive accessibility | 39/39 | 39/39 |
+| 13 responsive, 14 performance | 18/18 | 18/18 |
+| 16 first run | 15/15 | 15/15 |
+| 17 maps and embeds | 15/15 | 15/15 |
+| 18 phone menu | 15/15 | 15/15 |
+| 19 endpoint security | 15/15 | 15/15 |
+| 15 visual regression | 0/24 | 0/24 |
+| **Total** | **208/232** | **208/232** |
+
+Visual regression fails the same 24 on both channels for the reason in section 20: the baselines were taken on
+another website and theme. It is not a measurement of either channel, and nothing was re-approved.
+
+**What this settles for the V1 issues.** #270 (phone menu, suite 18), #271 (maps, suite 17) and #272 (safe and
+HTML embeds, suites 17 and 19) now have the same browser evidence on both supported channels. Their checklists also
+ask for a reviewed PR and documentation; those are the owner's to tick.
+
+**SQLite, again.** The first attempt timed out in setup on `database is locked`: the host's first-boot import of the
+blank kit and the run's own website creation wrote at the same time. A clean database, waiting for first boot to
+finish, then running passed. The first attempt left a 51-node "QA Pipeline" website behind, the same partial write
+section 20 describes. SQLite is a development database; the release run belongs on SQL Server.
