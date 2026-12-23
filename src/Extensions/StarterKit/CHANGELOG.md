@@ -4,13 +4,20 @@
 
 ### Added
 
+- **Rich Text has a toolbar.** `UMBFY - Rich Text` shipped with no toolbar, so editors got no buttons. It now has
+  Source code, undo/redo, Heading 2–4, bold/italic/underline/strike, sub/superscript, alignment, lists, quote,
+  divider, link/unlink/anchor, media, table, special characters and clear formatting, plus element path and word
+  count. Raw HTML from Source view is still sanitised when the page renders (no scripts, iframes or event
+  handlers). Font family, size and colours are left out so text follows the theme. Existing sites get it on
+  upgrade (component schema `v40`) only while their toolbar is still empty; a toolbar a site configured is kept.
+
 - **Fonts tab simplified, like Colours.** A new **Font set** picker at the top offers twelve ready heading + body
   pairings, each drawn in its own fonts. Picking one fills Heading font and Body font, which can still be changed
   one by one. The Fonts tab now shows only Font set, Heading font, Body font, Font hosting, base text size, line
   height and **Your fonts**, which is the one place to add a font of your own. The pickers' duplicate "Your own
   font" source is gone, except for a theme that still uses it. The earlier own-font fields and the text
   fine-tuning moved to Advanced (Own font (earlier versions), Text details), with their values kept. Schema stamp
-  `starter-kit-component-schema-v39`. 42 visual property editors.
+  `starter-kit-component-schema-v40`. 42 visual property editors.
 
 - **Intro, Content and Outro groups on every section's Content tab.** A headed section's Content tab is now three
   groups: **Intro** (Show intro, Heading, the text under it), **Content** (what the block is about) and **Outro**
