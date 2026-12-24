@@ -315,6 +315,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
           </label>
           <uui-input
             label=${this.localize.term("contentStudio_inventorySearch")}
+            placeholder=${this.localize.term("contentStudio_inventorySearch")}
             .value=${this._search}
             @input=${(e: Event) => {
               this._search = (e.target as HTMLInputElement).value;
@@ -331,7 +332,7 @@ export class ContentStudioHealthWorkspaceElement extends UmbLitElement {
             >
           </div>
           <uui-button look="secondary" @click=${() => this.#applyFilters()}>
-            ${this.localize.term("contentStudio_statusRetry")}
+            ${this.localize.term("contentStudio_refresh")}
           </uui-button>
         </div>
 

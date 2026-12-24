@@ -359,7 +359,7 @@ public sealed class PageContentHostTests(ContentStudioHost host)
             },
             host.Admin);
 
-        Assert.Equal(host.Hero.Alias, Assert.Single(Render(created.CreatedDocumentKey!.Value, null)).Content.ContentType.Alias);
+        Assert.Equal(host.PlainHero.Alias, Assert.Single(Render(created.CreatedDocumentKey!.Value, null)).Content.ContentType.Alias);
     }
 
     [Fact]
@@ -508,7 +508,7 @@ public sealed class PageContentHostTests(ContentStudioHost host)
     private async Task<PagePlanView> PlanAsync(IContentType type)
     {
         Guid property = type.PropertyTypes.Single(p => p.Alias == "sections").Key;
-        host.Ai.PlanJson = PlanJson(property);
+        host.Ai.PlanJson = PlanJson(type, property);
         IPagePlanningService service = host.Get<IPagePlanningService>();
         var request = new PagePlanSubmitRequest
         {
@@ -558,29 +558,34 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         return job;
     }
 
-    private string PlanJson(Guid property) => JsonSerializer.Serialize(new
+    private string PlanJson(IContentType type, Guid property)
     {
-        pageObjective = "Explain the service",
-        seoIntent = "bicycle repair",
-        sections = new[]
+        bool varies = type.VariesByCulture();
+        Guid hero = (varies ? host.Hero : host.PlainHero).Key;
+        return JsonSerializer.Serialize(new
         {
-            Section("s1", 0, "Introduce the service", host.Hero.Key, columnSpan: 6, settings: host.Settings.Key),
-            Section("s2", 1, "Hold the details", host.Columns.Key, columnSpan: 12),
-            Section("s3", 2, "Describe the details", host.Hero.Key, columnSpan: 12, settings: host.Settings.Key, parent: "s2"),
-            Section("s4", 3, "Answer common questions", host.Faq.Key, columnSpan: 12),
-        }.Select(s => s(property)),
-        unresolvedRequirements = Array.Empty<string>(),
-    });
+            pageObjective = "Explain the service",
+            seoIntent = "bicycle repair",
+            sections = new[]
+            {
+                Section("s1", 0, "Introduce the service", hero, columnSpan: 6, settings: host.Settings.Key),
+                Section("s2", 1, "Hold the details", host.Columns.Key, columnSpan: 12),
+                Section("s3", 2, "Describe the details", hero, columnSpan: 12, settings: host.Settings.Key, parent: "s2"),
+                Section("s4", 3, "Answer common questions", host.Faq.Key, columnSpan: 12),
+            }.Select(s => s(property, (varies ? host.Grid : host.PlainGrid).Key)),
+            unresolvedRequirements = Array.Empty<string>(),
+        });
+    }
 
-    private Func<Guid, object> Section(
-        string id, int order, string purpose, Guid element, int columnSpan, Guid? settings = null, string parent = "") => property => new
+    private Func<Guid, Guid, object> Section(
+        string id, int order, string purpose, Guid element, int columnSpan, Guid? settings = null, string parent = "") => (property, grid) => new
         {
             clientTempId = id,
             sortOrder = order,
             purpose,
             contentElementTypeKey = element.ToString("D"),
             targetPropertyTypeKey = property.ToString("D"),
-            targetDataTypeKey = host.Grid.Key.ToString("D"),
+            targetDataTypeKey = grid.ToString("D"),
             placementKind = parent.Length > 0 ? "area" : "root",
             areaKey = parent.Length > 0 ? host.AreaKey.ToString("D") : string.Empty,
             parentClientTempId = parent,

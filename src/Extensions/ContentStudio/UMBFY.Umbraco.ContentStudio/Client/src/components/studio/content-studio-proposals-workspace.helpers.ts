@@ -1,3 +1,4 @@
+import type { ProposalReviewKind } from "../../api/content-studio-proposals.api.js";
 import type { StudioCultureFilter } from "./studio-destination.shared.js";
 
 function cultureMatchesStudioFilter(
@@ -75,4 +76,15 @@ export function contentProposalStateTermKey(state: string): string | undefined {
     default:
       return undefined;
   }
+}
+
+const REVIEW_KIND_TERMS: Record<ProposalReviewKind, string> = {
+  "page-plan": "contentStudio_proposalKindPagePlan",
+  "page-content": "contentStudio_proposalKindPageContent",
+  translation: "contentStudio_proposalKindTranslation",
+  picture: "contentStudio_proposalKindPicture",
+};
+
+export function reviewKindTerm(kind?: ProposalReviewKind | null): string {
+  return (kind && REVIEW_KIND_TERMS[kind]) || "contentStudio_proposalKindText";
 }

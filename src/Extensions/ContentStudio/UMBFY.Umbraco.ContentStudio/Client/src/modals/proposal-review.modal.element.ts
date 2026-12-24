@@ -32,6 +32,9 @@ import {
 import type { ProposalReviewModalData, ProposalReviewModalValue } from "./proposal-review.modal.token.js";
 import { CONTENT_STUDIO_APPLY_CONFIRM_MODAL } from "./apply-confirm.modal.token.js";
 import { documentWorkspaceIsDirty, reloadDocumentWorkspace } from "../workspace/document-workspace-guard.js";
+import "../components/studio/content-studio-page-composer.element.js";
+import "../components/studio/content-studio-page-content.element.js";
+import "../components/studio/content-studio-translation.element.js";
 
 @customElement("umbfy-content-studio-proposal-review-modal")
 export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement<
@@ -78,6 +81,7 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
     this._error = undefined;
     try {
       this._proposal = await fetchProposal(() => this.#authConfig(), id, abort.signal);
+      if (this._proposal.reviewKind) return;
       const history = await fetchApplyHistory(
         () => this.#authConfig(),
         { proposalId: id, take: 10 },
@@ -324,6 +328,7 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
     }
 
     const proposal = this._proposal;
+    if (proposal.reviewKind) return this.#renderOwnReview(proposal);
     const stale = proposal.state === "Stale";
     const acceptedCount = proposal.items.filter((i) => i.itemState === "Accepted").length;
     const canApply =
@@ -411,6 +416,20 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
         </div>
       </div>
     `;
+  }
+
+  /** Pages, translations and pictures have their own review, so work can be continued from the proposal list. */
+  #renderOwnReview(proposal: ProposalView) {
+    switch (proposal.reviewKind) {
+      case "page-plan":
+        return html`<umbfy-content-studio-page-composer .proposalId=${proposal.id}></umbfy-content-studio-page-composer>`;
+      case "page-content":
+        return html`<umbfy-content-studio-page-content .proposalId=${proposal.id}></umbfy-content-studio-page-content>`;
+      case "translation":
+        return html`<umbfy-content-studio-translation .proposalId=${proposal.id}></umbfy-content-studio-translation>`;
+      default:
+        return html`<p>${this.localize.term("contentStudio_proposalPictureHint")}</p>`;
+    }
   }
 
   #renderApplyHistory() {

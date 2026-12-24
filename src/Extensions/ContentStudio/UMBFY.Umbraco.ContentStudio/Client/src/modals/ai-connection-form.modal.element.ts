@@ -64,6 +64,12 @@ import type {
   AiConnectionFormModalValue,
 } from "./ai-connection-form.modal.token.js";
 
+const AUTH_MODE_TERMS: Record<string, string> = {
+  ApiKeyHeader: "contentStudio_aiAuthModeApiKeyHeader",
+  BearerToken: "contentStudio_aiAuthModeBearerToken",
+  TrustedLocalEndpoint: "contentStudio_aiAuthModeTrustedLocal",
+};
+
 @customElement("umbfy-content-studio-ai-connection-form-modal")
 export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseElement<
   AiConnectionFormModalData,
@@ -1230,7 +1236,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                         this.#markSecurityDirty();
                       }}>
                       ${(provider?.authenticationModes ?? ["ApiKeyHeader"]).map(
-                        (mode) => html`<option value=${mode}>${mode}</option>`,
+                        (mode) => html`<option value=${mode} ?selected=${mode === this._authenticationMode}>${this.localize.term(AUTH_MODE_TERMS[mode] ?? mode)}</option>`,
                       )}
                     </select>
                   </label>`
@@ -1331,7 +1337,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                 ? this.localize.term("contentStudio_aiConnectionTestOk")
                 : this.localize.term("contentStudio_aiConnectionTestFailed"))}
               ${this._testResult.testedUtc
-                ? html`<span class="meta"> · ${this._testResult.testedUtc}</span>`
+                ? html`<span class="meta"> · ${new Date(this._testResult.testedUtc).toLocaleString()}</span>`
                 : nothing}
             </p>`
           : nothing}
@@ -1345,7 +1351,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                   .value=${this._modelId}
                   @change=${(e: Event) => (this._modelId = (e.target as HTMLSelectElement).value)}>
                   ${models.map(
-                    (m) => html`<option value=${m.modelId}>
+                    (m) => html`<option value=${m.modelId} ?selected=${m.modelId === this._modelId}>
                       ${m.displayName}${modelLooksStructuredCapable(m.capabilityTags)
                         ? ""
                         : ` (${this.localize.term("contentStudio_aiWizardModelLimited")})`}

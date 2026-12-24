@@ -5,6 +5,10 @@
 ### Next
 - **Fixed:** AI jobs running longer than one lease heartbeat (about 40 seconds by default) lost their finished result.
 - **Fixed:** a node shutting down re-queued or failed running jobs that belonged to other nodes.
+- **Fixed:** opening a page plan, written page, translation or picture from Proposals or Activity marked it out of date, and
+  it could not be used any more. Each now opens in its own review, so you can continue unfinished work after a reload.
+- **Fixed:** a page type without language or segment variants was offered with a block editor that holds a varying block.
+  Umbraco cannot edit that combination. Planning now stops and names the block, before anything is sent to the AI.
 - **Fixed:** blocks whose settings are all optional were reported as needing input.
 - **Changed:** validation retries now tell the model why its answer was rejected.
 - **Changed:** `Ai:Jobs:RequestTimeoutSeconds` (now 110) limits one provider call and is enforced for every provider. New

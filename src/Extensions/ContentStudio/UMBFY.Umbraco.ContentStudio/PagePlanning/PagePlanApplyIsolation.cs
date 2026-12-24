@@ -52,6 +52,26 @@ public static class PagePlanApplyIsolation
     }
 
     /// <summary>
+    /// The review screen a proposal belongs to: a <see cref="PagePlanJobTypes"/> value, or null for a text proposal.
+    /// The prompt version answers when retention has already removed the job row.
+    /// </summary>
+    public static string? ReviewKind(ProposalDto proposal, GenerationJobDto? job, IEnumerable<ProposalItemDto>? items = null)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+
+        if (!IsPagePlanProposal(proposal, job, items))
+            return null;
+        if (job?.JobType is PagePlanJobTypes.PageContent or PagePlanJobTypes.Translation or PagePlanJobTypes.Picture)
+            return job.JobType;
+
+        string version = proposal.PromptTemplateVersion ?? string.Empty;
+        return version.StartsWith("page-content-v", StringComparison.Ordinal) ? PagePlanJobTypes.PageContent
+            : version == PagePlanPromptTemplates.TranslationVersion ? PagePlanJobTypes.Translation
+            : version == PicturePrompt.Version ? PagePlanJobTypes.Picture
+            : PagePlanJobTypes.PagePlan;
+    }
+
+    /// <summary>
     /// Editorial transmission that maps to the brief-text consent category for page plans.
     /// Objective / audience / page name are transmitted even when Brief is empty.
     /// </summary>

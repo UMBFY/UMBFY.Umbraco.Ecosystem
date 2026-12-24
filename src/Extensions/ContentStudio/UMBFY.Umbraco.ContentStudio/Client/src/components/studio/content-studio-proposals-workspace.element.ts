@@ -50,6 +50,7 @@ import {
   filterContentProposalsBySearch,
   proposalContentDisplayName,
   resolveProposalContentNames,
+  reviewKindTerm,
 } from "./content-studio-proposals-workspace.helpers.js";
 import {
   DestinationRequestGate,
@@ -808,6 +809,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
         </label>
         <uui-input
           label=${this.localize.term("contentStudio_inventorySearch")}
+          placeholder=${this.localize.term("contentStudio_inventorySearch")}
           .value=${this._contentSearch}
           @input=${(e: Event) => {
             this._contentSearch = (e.target as HTMLInputElement).value;
@@ -815,7 +817,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
         ></uui-input>
         ${this.#renderCultureLabel()}
         <uui-button look="secondary" @click=${() => void this.#loadContent()}
-          >${this.localize.term("contentStudio_statusRetry")}</uui-button
+          >${this.localize.term("contentStudio_refresh")}</uui-button
         >
       </div>
 
@@ -840,7 +842,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
                 <tbody>
                   ${rows.map(
                     (item) => html`<tr>
-                      <td>${this.localize.term("contentStudio_proposalsKindContent")}</td>
+                      <td>${this.localize.term(reviewKindTerm(item.reviewKind))}</td>
                       <td>${this.#stateLabel(item.state)}</td>
                       <td>${item.culture || "—"}</td>
                       <td>${proposalContentDisplayName(item.contentKey, this._contentNames)}</td>
@@ -906,7 +908,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
           </label>
           ${this.#renderCultureLabel()}
           <uui-button look="secondary" @click=${() => void this.#loadDiscovery()}
-            >${this.localize.term("contentStudio_statusRetry")}</uui-button
+            >${this.localize.term("contentStudio_refresh")}</uui-button
           >
         </div>
 

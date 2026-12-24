@@ -5,7 +5,6 @@ import {
   businessBrandStudioHref,
   filterConnectionsForSite,
   formatRecordedUsage,
-  isRoadmapOperation,
   isValidProposalId,
   operationIsActionable,
   proposalMatchesStudioCulture,
@@ -77,18 +76,6 @@ describe("filterConnectionsForSite", () => {
       site,
     );
     expect(filtered.map((c) => c.id)).toEqual(["a", "b"]);
-  });
-});
-
-describe("roadmap operations", () => {
-  it("identifies roadmap-only values", () => {
-    expect(isRoadmapOperation("block-grid")).toBe(true);
-    expect(isRoadmapOperation("improve-existing")).toBe(false);
-  });
-
-  it("never treats roadmap ops as actionable", () => {
-    expect(operationIsActionable("block-grid", ["improve", "generate"])).toBe(false);
-    expect(operationIsActionable("image-generation", undefined)).toBe(false);
   });
 });
 

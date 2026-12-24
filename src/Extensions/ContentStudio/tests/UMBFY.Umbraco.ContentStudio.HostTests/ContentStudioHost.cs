@@ -45,6 +45,9 @@ public sealed class ContentStudioHost : IAsyncLifetime
     /// <summary>Has one block grid for all languages; the blocks in it have their own languages.</summary>
     public IContentType SharedGridPageType { get; private set; } = null!;
     public IContentType Hero { get; private set; } = null!;
+    /// <summary>The banner for pages without language variants: Umbraco cannot edit a varying block there.</summary>
+    public IContentType PlainHero { get; private set; } = null!;
+    public IDataType PlainGrid { get; private set; } = null!;
     public IContentType Columns { get; private set; } = null!;
     public IContentType Faq { get; private set; } = null!;
     public IContentType Settings { get; private set; } = null!;
@@ -156,9 +159,13 @@ public sealed class ContentStudioHost : IAsyncLifetime
         IDataType image = await DataTypeAsync(Constants.DataTypes.Guids.MediaPicker3SingleImageGuid);
 
         Settings = await TypeAsync("blockLook", element: true, varies: false, ("cssClass", text, false));
-        Hero = await TypeAsync("promoBanner", element: true, varies: true,
+        (string, IDataType, bool)[] banner =
+        [
             ("headline", text, true), ("lead", area, false), ("body", rich, false), ("photo", image, true),
-            ("photoAlt", text, false), ("linkUrl", text, false));
+            ("photoAlt", text, false), ("linkUrl", text, false),
+        ];
+        Hero = await TypeAsync("promoBanner", element: true, varies: true, banner);
+        PlainHero = await TypeAsync("plainBanner", element: true, varies: false, banner);
         Columns = await TypeAsync("columnRow", element: true, varies: false);
         IContentType question = await TypeAsync("questionItem", element: true, varies: false,
             ("question", text, true), ("answer", rich, true), ("icon", image, false));
@@ -168,14 +175,16 @@ public sealed class ContentStudioHost : IAsyncLifetime
             validationLimit = new { min = 1, max = 5 },
         });
         Faq = await TypeAsync("questionList", element: true, varies: false, ("title", text, false), ("entries", questions, true));
-        Grid = await CreateDataTypeAsync("Page grid", Constants.PropertyEditors.Aliases.BlockGrid, "Umb.PropertyEditorUi.BlockGrid", new
+        Grid = await GridAsync("Page grid", Hero);
+        PlainGrid = await GridAsync("Plain page grid", PlainHero);
+        Task<IDataType> GridAsync(string name, IContentType hero) => CreateDataTypeAsync(name, Constants.PropertyEditors.Aliases.BlockGrid, "Umb.PropertyEditorUi.BlockGrid", new
         {
             gridColumns = 12,
             blocks = new object[]
             {
                 new
                 {
-                    contentElementTypeKey = Hero.Key, settingsElementTypeKey = Settings.Key, allowAtRoot = true, allowInAreas = true,
+                    contentElementTypeKey = hero.Key, settingsElementTypeKey = Settings.Key, allowAtRoot = true, allowInAreas = true,
                     columnSpanOptions = new[] { new { columnSpan = 6 }, new { columnSpan = 12 } }, rowMinSpan = 1, rowMaxSpan = 1,
                 },
                 new
@@ -192,7 +201,7 @@ public sealed class ContentStudioHost : IAsyncLifetime
             },
         });
 
-        PageType = await TypeAsync("infoPage", element: false, varies: false, ("sections", Grid, false));
+        PageType = await TypeAsync("infoPage", element: false, varies: false, ("sections", PlainGrid, false));
         VariantPageType = await TypeAsync("infoPageMultilingual", element: false, varies: true, ("title", text, true), ("sections", Grid, false));
         SharedGridPageType = await TypeAsync("infoPageShared", element: false, varies: true, ("title", text, true), ("sections", Grid, false));
         SharedGridPageType.PropertyTypes.Single(p => p.Alias == "sections").Variations = ContentVariation.Nothing;

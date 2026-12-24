@@ -801,7 +801,7 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
                 <select data-testid="cs-onboarding-website" .value=${snap.selectedSiteRootKey ?? ""} @change=${(e: Event) => void this.#selectWebsite(e)}>
                     <option value="">${this.localize.term("contentStudio_onboardingSelectWebsite")}</option>
                   ${snap.websites.map(
-                    (w) => html`<option value=${w.key}>${w.name}${w.profileId ? "" : ` (${this.localize.term("contentStudio_onboardingNoProfile")})`}</option>`,
+                    (w) => html`<option value=${w.key} ?selected=${w.key === snap.selectedSiteRootKey}>${w.name}${w.profileId ? "" : ` (${this.localize.term("contentStudio_onboardingNoProfile")})`}</option>`,
                   )}
                 </select>
               </label>
@@ -817,7 +817,7 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
                   <span>${this.localize.term("contentStudio_studioCulture")}</span>
                   <select data-testid="cs-onboarding-culture" .value=${snap.selectedCulture ?? ""} @change=${(e: Event) => void this.#selectCulture(e)}>
                     <option value="">${this.localize.term("contentStudio_onboardingSelectCulture")}</option>
-                    ${snap.cultures.map((c) => html`<option value=${c.isoCode}>${c.name ?? c.isoCode}</option>`)}
+                    ${snap.cultures.map((c) => html`<option value=${c.isoCode} ?selected=${c.isoCode === snap.selectedCulture}>${c.name ?? c.isoCode}</option>`)}
                   </select>
                 </label>
                 <p class="muted">${this.localize.term("contentStudio_onboardingCultureHint")}</p>

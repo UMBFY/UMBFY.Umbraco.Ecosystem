@@ -43,6 +43,7 @@ import {
   type StudioCultureFilter,
 } from "./studio-destination.shared.js";
 import {
+  jobTypeTerm,
   InventoryItemNameCache,
   activityIsPartiallyAvailable,
   activitySectionFromError,
@@ -501,7 +502,10 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
   #renderJobRow(job: GenerationJobView) {
     const cancellable = isCancellableJobState(job.state, job.cancelRequested);
     return html`<tr data-testid=${`cs-activity-job-${job.id}`}>
-      <td>${resolveContentDisplayName(job.contentKey, this._contentNames)}</td>
+      <td>
+        ${resolveContentDisplayName(job.contentKey, this._contentNames)}
+        <div class="meta">${this.localize.term(jobTypeTerm(job.jobType))}</div>
+      </td>
       <td>
         ${this.#jobStateLabel(job.state)}
         ${job.failureMessage ? html`<div class="failure">${job.failureMessage}</div>` : nothing}
@@ -510,8 +514,8 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
           : html`<div class="meta">${this.localize.term("contentStudio_knowledgeScopeWebsiteShared")}</div>`}
       </td>
       <td>
-        <div>${job.providerId || "—"}</div>
-        <div class="meta">${job.modelId || "—"}</div>
+        <div>${job.modelId || "—"}</div>
+        <div class="meta">${job.providerId || "—"}</div>
       </td>
       <td>${this.#usageLabel(job)}</td>
       <td class="actions">

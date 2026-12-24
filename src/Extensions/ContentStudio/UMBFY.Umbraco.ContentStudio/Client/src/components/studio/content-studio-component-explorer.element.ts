@@ -304,7 +304,6 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
             <h2>Component Explorer</h2>
             <p class="tagline">
               Read-only catalogue of document and element types, purposes, fields and generation readiness.
-              No AI calls and no content writes in M4.1.
             </p>
           </div>
           <div class="meta" data-testid="cs-component-explorer-fingerprint">

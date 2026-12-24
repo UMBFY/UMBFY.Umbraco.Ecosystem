@@ -26,24 +26,6 @@ export const OPERATION_OPTIONS: OperationOption[] = [
   { value: "health-remediate", term: "contentStudio_aiStudioOpHealth" },
 ];
 
-export type RoadmapOperationOption = {
-  value: string;
-  term: string;
-};
-
-/** Roadmap-only operations — shown disabled; never submitted to APIs. */
-export const ROADMAP_OPERATION_OPTIONS: RoadmapOperationOption[] = [
-  { value: "block-grid", term: "contentStudio_aiWorkspaceOpBlockGrid" },
-  { value: "image-generation", term: "contentStudio_aiWorkspaceOpImage" },
-  { value: "translation", term: "contentStudio_aiWorkspaceOpTranslation" },
-];
-
-const ROADMAP_VALUES = new Set(ROADMAP_OPERATION_OPTIONS.map((o) => o.value));
-
-export function isRoadmapOperation(value: string): boolean {
-  return ROADMAP_VALUES.has(value);
-}
-
 export function filterConnectionsForSite(
   connections: readonly AiConnectionView[],
   siteRootKey: string,
@@ -79,7 +61,6 @@ export function operationIsActionable(
   operation: string,
   supportedOperations: readonly string[] | undefined,
 ): boolean {
-  if (isRoadmapOperation(operation)) return false;
   if (!supportedOperations?.length) return true;
 
   const normalized = new Set(supportedOperations.map((s) => s.trim().toLowerCase()));

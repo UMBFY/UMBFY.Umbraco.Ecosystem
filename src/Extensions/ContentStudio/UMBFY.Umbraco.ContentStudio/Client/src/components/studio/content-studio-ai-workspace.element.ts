@@ -49,7 +49,6 @@ import {
   BRIEF_MAX,
   EMPTY_GUID,
   OPERATION_OPTIONS,
-  ROADMAP_OPERATION_OPTIONS,
   type AiWorkspaceStep,
   businessBrandStudioHref,
   filterConnectionsForSite,
@@ -894,19 +893,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
             @change=${(e: Event) => void this.#onOperationChange(e)}
           ></uui-select>
         </uui-form-layout-item>
-        <div class="roadmap" role="group" aria-label=${this.localize.term("contentStudio_aiWorkspaceRoadmapHint")}>
-          <p class="muted">${this.localize.term("contentStudio_aiWorkspaceRoadmapHint")}</p>
-          ${ROADMAP_OPERATION_OPTIONS.map(
-            (op) => html`<div class="roadmap-item">
-              <uui-button look="secondary" disabled label=${this.localize.term(op.term)}
-                >${this.localize.term(op.term)}</uui-button
-              >
-              <uui-tag look="secondary" color="default"
-                >${this.localize.term("contentStudio_aiWorkspaceRoadmapUnavailable")}</uui-tag
-              >
-            </div>`,
-          )}
-        </div>
       </uui-box>
 
       <uui-box headline=${this.localize.term("contentStudio_biSectionDiscovery")}>
@@ -1434,20 +1420,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         flex-wrap: wrap;
         gap: var(--uui-size-space-3);
         margin-top: var(--uui-size-space-4);
-      }
-
-      .roadmap {
-        margin-top: var(--uui-size-space-4);
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-2);
-      }
-
-      .roadmap-item {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--uui-size-space-2);
       }
 
       .discovery-link {

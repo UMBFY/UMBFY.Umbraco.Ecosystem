@@ -1,3 +1,5 @@
+import type { ProposalReviewKind } from "../../api/content-studio-proposals.api.js";
+import { reviewKindTerm } from "./content-studio-proposals-workspace.helpers.js";
 import type { ContentStudioAuthConfig, ContentStudioRequestErrorKind } from "../../api/content-studio-http.js";
 import { fetchContentStudioInventoryItem } from "../../api/content-studio-intelligence.api.js";
 import type { KnowledgeSourceView } from "../../api/content-studio-business-profiles.api.js";
@@ -113,4 +115,10 @@ export function readOptionalKnowledgeExtractionJobId(source: KnowledgeSourceView
 export function formatUsageAmount(value: number | undefined): string {
   if (value == null || !Number.isFinite(value) || value <= 0) return "";
   return String(value);
+}
+
+export function jobTypeTerm(jobType: string): string {
+  if (jobType === "business-discovery") return "contentStudio_proposalsKindDiscovery";
+  // Pages, translations and pictures use one word for the job and for what it makes.
+  return reviewKindTerm(jobType as ProposalReviewKind);
 }

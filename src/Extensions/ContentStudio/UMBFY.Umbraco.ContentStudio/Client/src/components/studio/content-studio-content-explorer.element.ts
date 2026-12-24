@@ -213,7 +213,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
   }
 
   #pathLabel(item: ContentInventoryItem): string {
-    return item.path || item.publishedUrl || "—";
+    return item.publishedUrl || "—";
   }
 
   #healthUnavailableLabel(): string {
@@ -299,6 +299,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
         <div class="filters">
           <uui-input
             label=${this.localize.term("contentStudio_inventorySearch")}
+            placeholder=${this.localize.term("contentStudio_inventorySearch")}
             .value=${this._search}
             @input=${(e: Event) => {
               this._search = (e.target as HTMLInputElement).value;
@@ -345,7 +346,7 @@ export class ContentStudioContentExplorerElement extends UmbLitElement {
             <strong>${culture || this.localize.term("contentStudio_studioCultureEmpty")}</strong>
           </div>
           <uui-button look="secondary" @click=${() => this.#applyFilters()}>
-            ${this.localize.term("contentStudio_statusRetry")}
+            ${this.localize.term("contentStudio_refresh")}
           </uui-button>
         </div>
 

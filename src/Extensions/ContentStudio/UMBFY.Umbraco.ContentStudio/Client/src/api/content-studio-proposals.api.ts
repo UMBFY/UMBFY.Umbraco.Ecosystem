@@ -30,6 +30,9 @@ export interface ProposalItemView {
   canClear: boolean;
 }
 
+/** Set when a proposal has its own review screen. Text proposals have none. */
+export type ProposalReviewKind = "page-plan" | "page-content" | "translation" | "picture";
+
 export interface ProposalView {
   id: string;
   jobId: string;
@@ -42,6 +45,7 @@ export interface ProposalView {
   schemaFingerprint: string;
   mappingRevision: number;
   promptTemplateVersion: string;
+  reviewKind?: ProposalReviewKind | null;
   providerId: string;
   modelId: string;
   correlationId: string;
@@ -62,6 +66,7 @@ export interface ProposalSummaryView {
   culture: string;
   createdUtc: string;
   expiresUtc: string;
+  reviewKind?: ProposalReviewKind | null;
   itemCount: number;
   pendingCount: number;
   acceptedCount: number;

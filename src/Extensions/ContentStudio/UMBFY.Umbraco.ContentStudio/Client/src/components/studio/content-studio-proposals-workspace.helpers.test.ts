@@ -4,6 +4,7 @@ import {
   filterProposalsByStudioCulture,
   proposalContentDisplayName,
   resolveProposalContentNames,
+  reviewKindTerm,
 } from "./content-studio-proposals-workspace.helpers.js";
 
 describe("content-studio-proposals-workspace.helpers", () => {
@@ -47,5 +48,13 @@ describe("content-studio-proposals-workspace.helpers", () => {
     });
     expect(map.get("a")).toBe("Alpha");
     expect(map.has("b")).toBe(false);
+  });
+});
+
+describe("reviewKindTerm", () => {
+  it("names each kind of work, and treats an unknown kind as text", () => {
+    expect(reviewKindTerm("page-content")).toBe("contentStudio_proposalKindPageContent");
+    expect(reviewKindTerm(null)).toBe("contentStudio_proposalKindText");
+    expect(reviewKindTerm("later" as never)).toBe("contentStudio_proposalKindText");
   });
 });
