@@ -15,7 +15,7 @@ namespace UMBFY.Umbraco.StarterKit;
 /// </remarks>
 public static class StarterKitAssets
 {
-    /// <summary>The package version, without build metadata: <c>0.105.0</c>.</summary>
+    /// <summary>The package version, without build metadata: <c>0.106.0</c>.</summary>
     public static string Version { get; } =
         typeof(StarterKitAssets).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? typeof(StarterKitAssets).Assembly.GetName().Version?.ToString(3)

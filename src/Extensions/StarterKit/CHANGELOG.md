@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.106.0
+
 ### Added
 
 - **Languages in one website (opt-in, ADR-0023).**
