@@ -84,6 +84,7 @@ const REVIEW_KIND_TERMS: Record<ProposalReviewKind, string> = {
   "page-text": "contentStudio_proposalKindPageText",
   translation: "contentStudio_proposalKindTranslation",
   picture: "contentStudio_proposalKindPicture",
+  "field-mapping": "contentStudio_proposalKindFieldMapping",
 };
 
 export function reviewKindTerm(kind?: ProposalReviewKind | null): string {

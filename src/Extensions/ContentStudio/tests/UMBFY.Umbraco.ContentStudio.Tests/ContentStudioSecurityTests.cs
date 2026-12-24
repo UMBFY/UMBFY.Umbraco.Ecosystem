@@ -22,6 +22,7 @@ public sealed class ContentStudioSecurityTests
     [
         typeof(ContentStudioSemanticMappingsController),
         typeof(ContentStudioSemanticGuidanceController),
+        typeof(ContentStudioAiMappingController),
     ];
 
     private static readonly HashSet<Type> ConnectionControllers =
@@ -223,6 +224,10 @@ public sealed class ContentStudioSecurityTests
             Assert.Contains(ContentStudioAuthorizationPolicies.ManageMappings, policies);
         }
     }
+
+    [Fact]
+    public void AiMappingController_StartsAJob_OnlyForSomebodyWhoMayDoThatToo() =>
+        Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(typeof(ContentStudioAiMappingController), "Start")));
 
     [Fact]
     public void NoControllerOrAction_AllowsAnonymousAccess()

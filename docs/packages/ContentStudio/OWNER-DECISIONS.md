@@ -323,7 +323,9 @@ decision.
 - **Clear matches are used at once.** When nobody has decided about a role and exactly one property is a strong match, in
   an editor Content Studio can write, that property is used. It is worked out from the live schema on every read and never
   stored, so new and changed fields are picked up without any action.
-- **Unclear matches still wait for a person:** two strong matches, or a name that only looks right.
+- **Unclear matches wait:** two strong matches, or a name that only looks right. A person can choose, or press "Let AI
+  choose". AI then decides only what nobody decided, from field names and never from content, and each choice is stored as a
+  mapping marked `Ai` that a person can change. AI never starts this by itself.
 - **A person's decision always wins**, also "Not used". A decision made on a composition counts for every type that uses it
   and need not be repeated on each type.
 - A decision whose field changed since (`NeedsReview`, `Broken`) is still refused, and is not replaced by an automatic one.

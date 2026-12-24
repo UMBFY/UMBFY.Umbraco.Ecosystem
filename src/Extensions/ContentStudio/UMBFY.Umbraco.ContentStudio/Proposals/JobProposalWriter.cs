@@ -53,7 +53,10 @@ internal sealed class AiJobUsage
 /// <summary>Stores a job's result as a proposal to review, and completes the job in the same transaction.</summary>
 internal static class JobProposalWriter
 {
-    /// <remarks>The caller fills in what the items contain. Ids, order and shared columns are set here.</remarks>
+    /// <remarks>
+    /// The caller fills in what the items contain. Ids, order and shared columns are set here. Pass <c>applied</c> when
+    /// the result is in use already and needs no review.
+    /// </remarks>
     public static Task<bool> TrySaveAsync(
         IProposalStore proposals,
         GenerationJobDto job,
@@ -64,7 +67,8 @@ internal static class JobProposalWriter
         AiJobUsage usage,
         int retentionDays,
         CancellationToken cancellationToken,
-        Guid supersedes = default)
+        Guid supersedes = default,
+        bool applied = false)
     {
         DateTime now = DateTime.UtcNow;
         Guid proposalId = Guid.NewGuid();
@@ -93,7 +97,7 @@ internal static class JobProposalWriter
             {
                 Id = proposalId,
                 JobId = job.Id,
-                State = ProposalStates.ReadyForReview,
+                State = applied ? ProposalStates.Applied : ProposalStates.ReadyForReview,
                 Revision = 1,
                 SiteRootKey = job.SiteRootKey,
                 ContentKey = job.ContentKey,

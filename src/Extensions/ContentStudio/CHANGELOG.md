@@ -6,6 +6,8 @@
 - **Changed:** Content Studio works out by itself which field is the heading, main text, search title and so on. Nobody has to
   link fields first, and new fields are picked up. Only unclear cases are listed under "Needs your choice". Your own choices
   always win, also "Not used". Suggestions made before the upgrade may ask to be created again, because the fields changed.
+- **Added:** "Let AI choose" settles the unclear fields, for one page type or for all at once. AI sees names of types and
+  fields, never content, and never changes a choice a person made. The connection must allow guidance about content types.
 - **Added:** a "Content Studio" tab on every document type shows what each field is used for and who decided it.
 - **Changed:** a choice made on a composition counts for every document type that uses it. It had to be repeated on each one.
 - **Fixed:** changing such a field on one document type took the choice away from the composition and all its other types.

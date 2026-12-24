@@ -15,6 +15,9 @@ public static class PagePlanJobTypes
 
     /// <summary>Makes one picture for a written page.</summary>
     public const string Picture = "picture";
+
+    /// <summary>Finds out what the fields of page types are for. Changes no content.</summary>
+    public const string FieldMapping = "field-mapping";
 }
 
 /// <summary>Lifecycle of a page plan proposal (M4.2). Approval does not write content.</summary>

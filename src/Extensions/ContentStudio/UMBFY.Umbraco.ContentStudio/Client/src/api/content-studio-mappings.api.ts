@@ -1,4 +1,5 @@
 import {
+  CONTENT_STUDIO_MAPPINGS_AI_PATH,
   CONTENT_STUDIO_MAPPINGS_EFFECTIVE_PATH,
   CONTENT_STUDIO_MAPPINGS_EXPORT_PATH,
   CONTENT_STUDIO_MAPPINGS_IMPORT_APPLY_PATH,
@@ -346,12 +347,12 @@ export function isBulkPromotableSuggestion(suggestion: SemanticSuggestionView): 
 }
 
 /** Who decided what a field is used for: `none` is a person's choice not to use any field. */
-export type MappingSetBy = "you" | "none" | "automatic" | "shared" | "open";
+export type MappingSetBy = "you" | "ai" | "none" | "automatic" | "shared" | "open";
 
 export function mappingSetBy(mapping: SemanticMappingView): MappingSetBy {
   switch ((mapping.confidence ?? "").toLowerCase()) {
     case "explicit":
-      return "you";
+      return mapping.source === "Ai" ? "ai" : "you";
     case "explicitnone":
       return "none";
     case "automatic":
@@ -381,4 +382,69 @@ export function needsChoice(suggestion: SemanticSuggestionView, mappings: readon
 /** The field changed after somebody chose it, or two compositions disagree: AI does not write to it until it is checked. */
 export function needsCheck(mapping: SemanticMappingView): boolean {
   return ["NeedsReview", "Broken", "Ambiguous"].includes(mapping.status);
+}
+
+export interface AiMappingStatus {
+  /** Page types with a role that nobody decided and a field that could fit it. */
+  openTypes: number;
+  connectionName?: string | null;
+  connectionHost?: string | null;
+  /** Why AI cannot be used now. */
+  reason?: string | null;
+  runningJobId?: string | null;
+  /** AI looked at these types before, and nothing has changed since. */
+  alreadyAsked: boolean;
+}
+
+export interface AiMappingRun {
+  jobId: string;
+  state: string;
+  message?: string | null;
+  types: { contentTypeKey: string; contentTypeName: string; chosen: { role: string; propertyAlias: string; propertyName: string }[] }[];
+  /** Some page types were not reached; asking again continues with them. */
+  incomplete: boolean;
+}
+
+/** Leave out the type to ask about every page type. */
+export function fetchAiMappingStatus(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  contentTypeKey?: string,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AiMappingStatus> {
+  const query = contentTypeKey ? `?contentTypeKey=${encodeURIComponent(contentTypeKey)}` : "";
+  return contentStudioGet<AiMappingStatus>(`${CONTENT_STUDIO_MAPPINGS_AI_PATH}${query}`, getConfig, signal, fetchImpl);
+}
+
+export async function startAiMapping(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  contentTypeKey: string | undefined,
+  requestId: string,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AiMappingRun> {
+  const run = await contentStudioSendJson<AiMappingRun>(
+    CONTENT_STUDIO_MAPPINGS_AI_PATH,
+    "POST",
+    getConfig,
+    { contentTypeKey: contentTypeKey ?? null, requestId },
+    signal,
+    fetchImpl,
+  );
+  if (!run) throw new Error("Start AI mapping returned an empty body.");
+  return run;
+}
+
+export function fetchAiMappingRun(
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  jobId: string,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AiMappingRun> {
+  return contentStudioGet<AiMappingRun>(
+    `${CONTENT_STUDIO_MAPPINGS_AI_PATH}/${encodeURIComponent(jobId)}`,
+    getConfig,
+    signal,
+    fetchImpl,
+  );
 }

@@ -311,7 +311,11 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
 
   override render() {
     return html`
-      <umb-body-layout headline=${this.localize.term("contentStudio_proposalReviewTitle")}>
+      <umb-body-layout headline=${this.localize.term(
+        this._proposal?.reviewKind === "field-mapping"
+          ? "contentStudio_proposalKindFieldMapping"
+          : "contentStudio_proposalReviewTitle",
+      )}>
         ${this.#renderBody()}
         <div slot="actions">
           <uui-button
@@ -438,9 +442,21 @@ export class ContentStudioProposalReviewModalElement extends UmbModalBaseElement
       case "page-text":
       case "translation":
         return html`<umbfy-content-studio-translation .proposalId=${proposal.id}></umbfy-content-studio-translation>`;
+      case "field-mapping":
+        return this.#renderFieldSetup(proposal);
       default:
         return html`<p>${this.localize.term("contentStudio_proposalPictureHint")}</p>`;
     }
+  }
+
+  /** The choices are in use already, and are changed on the page type. */
+  #renderFieldSetup(proposal: ProposalView) {
+    const chosen = proposal.items.filter((item) => item.proposedValue);
+    if (chosen.length === 0) return html`<p>${this.localize.term("contentStudio_mappingsAiNothing")}</p>`;
+    return html`<p>${this.localize.term("contentStudio_mappingsAiChosen")}</p>
+      <ul>
+        ${chosen.map((item) => html`<li>${item.proposedValue}</li>`)}
+      </ul>`;
   }
 
   #renderApplyHistory() {

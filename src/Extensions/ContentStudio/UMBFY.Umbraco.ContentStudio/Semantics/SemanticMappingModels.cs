@@ -23,6 +23,9 @@ public sealed class SemanticMappingWriteRequest
 
     /// <summary>Required on update/delete/reconfirm.</summary>
     public int? ExpectedRevision { get; set; }
+
+    /// <summary>Set by the AI job only; a request from outside cannot set it.</summary>
+    internal bool ChosenByAi { get; set; }
 }
 
 public sealed class SemanticMappingView

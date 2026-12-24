@@ -82,6 +82,7 @@ import {
   type StudioReadinessReport,
 } from "./studio-readiness.js";
 import "../content-studio-bi-knowledge.element.js";
+import "../content-studio-ai-mapping.element.js";
 import "../content-studio-ai-providers.element.js";
 import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles } from "../../ui/select.js";
@@ -1014,7 +1015,7 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
         <h2>${this.localize.term(this.#stepTitleKey("semantic-mappings"))}</h2>
         <p>${this.localize.term("contentStudio_onboardingMappingsBody")}</p>
         ${check ? this.#statusBadge(check.status) : nothing}
-        <p class="muted">${this.localize.term("contentStudio_onboardingMappingsNoSilent")}</p>
+        <umbfy-content-studio-ai-mapping></umbfy-content-studio-ai-mapping>
         <a data-testid="cs-onboarding-open-mappings" href=${this.#href("settings", "tab=mappings")}
           >${this.localize.term("contentStudio_onboardingOpenMappings")}</a
         >
@@ -1086,6 +1087,10 @@ export class ContentStudioOnboardingElement extends UmbLitElement {
     contentStudioPageStyles,
     contentStudioSelectStyles,
     css`
+      umbfy-content-studio-ai-mapping {
+        margin: var(--uui-size-space-4) 0;
+      }
+
       .progress {
         display: flex;
         align-items: center;

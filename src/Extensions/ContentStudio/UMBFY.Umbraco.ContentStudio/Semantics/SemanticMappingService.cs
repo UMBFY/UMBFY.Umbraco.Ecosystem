@@ -142,7 +142,8 @@ public sealed class SemanticMappingService : ISemanticMappingService
         SemanticMappingWriteRequest request,
         Guid actorKey,
         CancellationToken cancellationToken = default) =>
-        UpsertNewAsync(request, actorKey, SemanticMappingSource.Explicit, cancellationToken);
+        UpsertNewAsync(
+            request, actorKey, request.ChosenByAi ? SemanticMappingSource.Ai : SemanticMappingSource.Explicit, cancellationToken);
 
     public Task<SemanticMappingView> PromoteSuggestionAsync(
         SemanticMappingWriteRequest request,
@@ -263,6 +264,7 @@ public sealed class SemanticMappingService : ISemanticMappingService
         existing.PropertyAlias = propertyAlias;
         existing.BindingFingerprint = fingerprint;
         existing.Status = status;
+        existing.Source = SemanticMappingSource.Explicit;
         existing.Revision = expected + 1;
         existing.UpdatedUtc = DateTime.UtcNow;
         existing.UpdatedBy = actorKey;
@@ -314,6 +316,7 @@ public sealed class SemanticMappingService : ISemanticMappingService
             existing.Status = SemanticMappingStatus.Valid;
         }
 
+        existing.Source = SemanticMappingSource.Explicit;
         existing.Revision = expectedRevision + 1;
         existing.UpdatedUtc = DateTime.UtcNow;
         existing.UpdatedBy = actorKey;

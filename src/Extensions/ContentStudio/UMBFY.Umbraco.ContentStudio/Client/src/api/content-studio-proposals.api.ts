@@ -31,7 +31,7 @@ export interface ProposalItemView {
 }
 
 /** Set when a proposal has its own review screen. Text proposals have none. */
-export type ProposalReviewKind = "page-plan" | "page-content" | "page-text" | "translation" | "picture";
+export type ProposalReviewKind = "page-plan" | "page-content" | "page-text" | "translation" | "picture" | "field-mapping";
 
 export interface ProposalView {
   id: string;
