@@ -107,7 +107,7 @@ public class IndexModel : PortalPageModel
 
         bool hasCapacity = entitlements.Any(e =>
             e.Status is "Active" or "Grace" or "Trial"
-            && (e.Quantity ?? 0) > e.AssignedQuantity);
+            && e.HasFreeCapacity);
 
         bool needsActivation = hasCapacity
             || (dashboard.Onboarding is { HasActiveEntitlement: true, HasActiveLicense: false })

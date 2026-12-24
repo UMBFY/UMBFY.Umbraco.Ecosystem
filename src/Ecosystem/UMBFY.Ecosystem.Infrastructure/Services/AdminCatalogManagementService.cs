@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Abstractions;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Services;
 using UMBFY.Ecosystem.Domain.Commerce;
 using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
@@ -594,6 +595,38 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         return (await GetPlanAsync(plan.Id, cancellationToken).ConfigureAwait(false))!;
     }
 
+    public async Task<AdminPlanDetailDto> UpdatePlanAllowancesAsync(
+        Guid operatorId,
+        string operatorEmail,
+        Guid planId,
+        UpdateAdminPlanAllowancesRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ProductPlan plan = await _db.ProductPlans.FirstOrDefaultAsync(x => x.Id == planId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException("Plan not found.");
+        if (plan.Status == ProductPlanStatus.Retired)
+        {
+            throw new InvalidOperationException("Retired plans cannot be edited.");
+        }
+
+        plan.AllowancesJson = AllowanceRules.Serialize(request.Allowances);
+        plan.UpdatedUtc = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await AuditAsync(
+                operatorId,
+                operatorEmail,
+                "PlanAllowancesUpdated",
+                "ProductPlan",
+                plan.Id,
+                AdminAuditOutcome.Succeeded,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return (await GetPlanAsync(plan.Id, cancellationToken).ConfigureAwait(false))!;
+    }
+
     public async Task ActivatePlanAsync(
         Guid operatorId,
         string operatorEmail,
@@ -701,6 +734,11 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         if (plan.Status == ProductPlanStatus.Retired)
         {
             throw new InvalidOperationException("Cannot add prices to a retired plan.");
+        }
+
+        if (plan.BillingType == BillingType.Free)
+        {
+            throw new InvalidOperationException("A free plan has no price. Add a separate plan to sell.");
         }
 
         string currency = request.Currency.Trim().ToUpperInvariant();
@@ -1306,6 +1344,9 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         Features = DeserializeFeatures(plan.FeaturesJson),
         Capabilities = DeserializeCapabilities(plan.CapabilitiesJson),
         CapabilityCatalog = PackageCapabilityCatalog.For(product?.PackageId),
+        Allowances = AllowanceRules.Parse(plan.AllowancesJson)
+            .Select(x => new AdminPlanAllowanceDto { Key = x.Key, Limit = x.Value })
+            .ToList(),
         Prices = prices.Select(p => MapPrice(p, plan.ProductId, mappings.GetValueOrDefault(p.Id))).ToList(),
         CreatedUtc = plan.CreatedUtc,
         UpdatedUtc = plan.UpdatedUtc,

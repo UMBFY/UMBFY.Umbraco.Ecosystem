@@ -138,6 +138,20 @@ The customer can still assign and unassign by hand on **Licenses** in the portal
 (`POST /api/portal/v1/orgs/{orgId}/entitlements/{entitlementId}/assignments`). Where only one site
 could take the plan, that page offers it as a single button naming the site rather than a dropdown.
 
+### Free plans
+
+A plan with billing type **Free** needs no price, checkout or assignment. Every website that is linked to an account and
+reports the product's package gets it by itself, when it is linked and otherwise with its next heartbeat
+(`FreePlanService`). One free entitlement per account covers any number of websites.
+
+- **Set it up:** Commerce › Plans › add a plan with **Free**, tick its features, fill in **Limits per website** (for
+  example `content-studio.pages = 5`), activate.
+- **Buying later:** the website keeps its free licence and the bought one counts while it can be used
+  (`InstallationPlanResolver`). When the bought plan ends, the website is back on Free, with the pages it had used.
+- **Suspending** the free entitlement of an account sticks: heartbeats do not add it again.
+- **Who uses it:** Admin › **Usage** shows the websites per package (paid, free, no licence, not linked) and those that
+  used at least 80% of a limit.
+
 Subscriptions themselves are **not** created by an operator: the customer checks out
 (`POST /api/portal/v1/orgs/{orgId}/checkout`). Operators can revoke, suspend, resume and reconcile
 an existing licence, grant a plan outright, and issue an offline key. They cannot originate a

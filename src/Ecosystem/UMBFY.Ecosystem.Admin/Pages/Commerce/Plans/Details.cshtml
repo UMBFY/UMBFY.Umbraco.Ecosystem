@@ -15,6 +15,7 @@
 {
     var plan = Model.Item;
     bool canEdit = AdminSession.CanMutateFinance && !string.Equals(plan.Status, "Retired", StringComparison.OrdinalIgnoreCase);
+    bool isFree = string.Equals(plan.BillingType, "Free", StringComparison.OrdinalIgnoreCase);
 
     <div class="page-header">
         <div>
@@ -119,6 +120,41 @@
                 }
             </section>
 
+            <section class="panel" aria-labelledby="limits-heading">
+                <div class="panel-head"><h2 id="limits-heading">Limits per website</h2></div>
+                <p class="muted">
+                    How many of something one website gets on this plan, in total and not per month. Leave a feature out to
+                    not limit it. A new number applies at once, also to websites already on this plan.
+                </p>
+                @if (canEdit)
+                {
+                    <form method="post" asp-page-handler="Allowances" class="form-stack">
+                        @Html.AntiForgeryToken()
+                        <div class="form-field">
+                            <label for="AllowancesText">Limits (one per line)</label>
+                            <textarea id="AllowancesText" name="AllowancesText" class="form-control mono" rows="3" placeholder="content-studio.pages = 5" aria-describedby="allowances-hint">@(Model.AllowancesText ?? string.Join("\n", plan.Allowances.Select(a => $"{a.Key} = {a.Limit}")))</textarea>
+                            <p id="allowances-hint" class="form-hint">Example: <span class="mono">content-studio.pages = 5</span></p>
+                        </div>
+                        <div class="form-actions"><button type="submit" class="btn btn-primary">Save limits</button></div>
+                    </form>
+                }
+                else if (plan.Allowances.Count == 0)
+                {
+                    <p>No limits.</p>
+                }
+                else
+                {
+                    <ul class="chip-list">
+                        @foreach (var allowance in plan.Allowances)
+                        {
+                            <li class="chip"><span class="mono">@allowance.Key</span> @allowance.Limit</li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            @if (!isFree)
+            {
             <section class="panel panel-flush" aria-labelledby="prices-heading">
                 <div class="panel-head"><h2 id="prices-heading">Prices <span class="subtle">@plan.Prices.Count</span></h2></div>
                 @if (plan.Prices.Count == 0)
@@ -185,8 +221,9 @@
                     </ul>
                 }
             </section>
+            }
 
-            @if (canEdit)
+            @if (canEdit && !isFree)
             {
                 <section class="panel" aria-labelledby="add-price-heading">
                     <div class="panel-head"><h2 id="add-price-heading">Add price</h2></div>
@@ -231,12 +268,12 @@
                 <dl class="kv-list">
                     <dt>Billing</dt><dd>@UiFormat.Humanize(plan.BillingType) · @UiFormat.Humanize(plan.BillingInterval)</dd>
                     <dt>Trial</dt><dd>@(plan.TrialDays == 0 ? "None" : $"{plan.TrialDays} day{(plan.TrialDays == 1 ? "" : "s")}")</dd>
-                    <dt>Installations</dt><dd>@plan.InstallationLimit</dd>
+                    <dt>Installations</dt><dd>@(isFree ? "Any number" : plan.InstallationLimit.ToString())</dd>
                     <dt>Entitlement</dt><dd>@UiFormat.Humanize(plan.EntitlementType)</dd>
-                    <dt>Provisioning</dt><dd>@(plan.RequiresManualProvisioning ? "Manual" : "Automatic")</dd>
+                    <dt>Provisioning</dt><dd>@(isFree ? "Given to every connected website that has the package" : plan.RequiresManualProvisioning ? "Manual" : "Automatic")</dd>
                 </dl>
             </section>
-            @if (Model.Bundle is { } bundle)
+            @if (!isFree && Model.Bundle is { } bundle)
             {
                 var addable = bundle.Candidates.Where(c => c.UnavailableReason is null).ToList();
                 <section class="panel" aria-labelledby="bundle-heading">

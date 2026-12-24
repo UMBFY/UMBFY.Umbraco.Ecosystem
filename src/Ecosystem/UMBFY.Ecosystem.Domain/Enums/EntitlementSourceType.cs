@@ -6,4 +6,7 @@ public enum EntitlementSourceType
     Purchase = 1,
     Trial = 2,
     ManualGrant = 3,
+
+    /// <summary>The product's free plan, issued automatically. The source id is the plan.</summary>
+    FreePlan = 4,
 }

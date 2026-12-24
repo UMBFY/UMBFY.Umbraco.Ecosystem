@@ -710,8 +710,8 @@ public sealed class SqlServerPersistenceTests
 
         await using EcosystemDbContext dbA = _fixture.CreateContext(databaseName);
         await using EcosystemDbContext dbB = _fixture.CreateContext(databaseName);
-        var serviceA = new InstallationActivationService(dbA, authz, portalOptions, commerceOptions);
-        var serviceB = new InstallationActivationService(dbB, authz, portalOptions, commerceOptions);
+        var serviceA = new InstallationActivationService(dbA, authz, portalOptions, commerceOptions, FreePlans(dbA));
+        var serviceB = new InstallationActivationService(dbB, authz, portalOptions, commerceOptions, FreePlans(dbB));
 
         Task<Exception?> raceA = RunConfirmAsync(serviceA, userA, orgA, rawCode);
         Task<Exception?> raceB = RunConfirmAsync(serviceB, userB, orgB, rawCode);
@@ -743,6 +743,36 @@ public sealed class SqlServerPersistenceTests
         Assert.Equal(1, await verify.Installations.CountAsync(x => x.Id == installationId && x.OrganizationId == winner));
         Assert.Equal(0, await verify.Installations.CountAsync(x => x.Id == installationId && x.OrganizationId == loser));
     }
+
+    [Fact]
+    public async Task Websites_On_One_Domain_Cannot_Take_More_Than_The_Limit_Together_On_SqlServer()
+    {
+        string databaseName = $"umbfy_allowance_{Guid.NewGuid():N}";
+        await using EcosystemDbContext seed = await _fixture.CreateMigratedContextAsync(databaseName);
+        FreePlanSeed site = await FreePlanSeed.CreateAsync(seed, limit: 5);
+        Guid secondInstallation = await site.AddInstallationAsync(seed, "www.example.com");
+        Assert.Equal(1, await FreePlans(seed).EnsureAsync(site.InstallationId));
+        Assert.Equal(1, await FreePlans(seed).EnsureAsync(secondInstallation));
+        await FreePlanSeed.IssueLicencesAsync(seed);
+
+        Task<AllowanceReservationDto>[] requests = Enumerable.Range(0, 12).Select(async i =>
+        {
+            await using EcosystemDbContext db = _fixture.CreateContext(databaseName);
+            return await new AllowanceService(db, TimeProvider.System).ReserveAsync(
+                i % 2 == 0 ? site.InstallationId : secondInstallation,
+                FreePlanSeed.PackageId,
+                FreePlanSeed.Key,
+                [$"page-{i}"]);
+        }).ToArray();
+        AllowanceReservationDto[] answers = await Task.WhenAll(requests);
+
+        Assert.Equal(5, answers.Count(x => x.Allowed));
+        Assert.All(answers.Where(x => !x.Allowed), x => Assert.Equal(AllowanceReasons.LimitReached, x.Reason));
+        Assert.Equal(5, await seed.AllowanceUses.CountAsync());
+    }
+
+    private static FreePlanService FreePlans(EcosystemDbContext db) =>
+        new(db, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<FreePlanService>.Instance);
 
     [Fact]
     public async Task PostCommit_License_Issuance_Failure_Does_Not_Duplicate_Assignment_On_SqlServer()

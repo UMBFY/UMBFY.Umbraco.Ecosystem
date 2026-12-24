@@ -206,6 +206,41 @@ public sealed class AdminEntitlementGrantApiTests
         Assert.All(held, x => Assert.Equal(x.Id, x.SourceId));
     }
 
+    [Fact]
+    public async Task A_free_plan_needs_no_price_takes_limits_and_is_not_granted_by_hand()
+    {
+        using HttpClient authed = await AuthedAsync();
+        (_, Guid planId) = await CreateActivePlanAsync(authed, installationLimit: 1, billingType: "Free");
+        Guid organizationId = await SeedOrganizationAsync();
+        string url = $"/api/admin/v1/plans/{planId:D}/allowances";
+
+        using HttpResponseMessage saved = await authed.PutAsJsonAsync(
+            url,
+            new { allowances = new[] { new { key = "content-studio.pages", limit = 5 } } });
+        using HttpResponseMessage wrong = await authed.PutAsJsonAsync(
+            url,
+            new { allowances = new[] { new { key = "not a key", limit = 5 } } });
+        using HttpResponseMessage grant = await authed.PostAsJsonAsync(
+            "/api/admin/v1/entitlements/grant",
+            new { organizationId, planId });
+        using HttpResponseMessage price = await authed.PostAsJsonAsync(
+            $"/api/admin/v1/plans/{planId:D}/prices",
+            new { currency = "GBP", amountMinor = 0, billingInterval = "None" });
+        using HttpResponseMessage anonymous = await _factory.CreateClient().PutAsJsonAsync(url, new { allowances = Array.Empty<object>() });
+
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using JsonDocument doc = JsonDocument.Parse(await saved.Content.ReadAsStringAsync());
+        Assert.Equal(5, doc.RootElement.GetProperty("allowances")[0].GetProperty("limit").GetInt32());
+        Assert.False(wrong.IsSuccessStatusCode);
+        Assert.True((int)wrong.StatusCode < 500, $"{(int)wrong.StatusCode}");
+        Assert.Equal(HttpStatusCode.Conflict, grant.StatusCode);
+        Assert.False(price.IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+        using HttpResponseMessage usage = await authed.GetAsync("/api/admin/v1/usage/connected?days=30");
+        Assert.Equal(HttpStatusCode.OK, usage.StatusCode);
+    }
+
     private async Task<HttpClient> AuthedAsync()
     {
         HttpClient client = _factory.CreateClient();
@@ -224,7 +259,8 @@ public sealed class AdminEntitlementGrantApiTests
     private static async Task<(Guid ProductId, Guid PlanId)> CreateActivePlanAsync(
         HttpClient authed,
         int installationLimit,
-        bool activatePlan = true)
+        bool activatePlan = true,
+        string billingType = "Subscription")
     {
         string suffix = Guid.NewGuid().ToString("N")[..10];
 
@@ -255,14 +291,14 @@ public sealed class AdminEntitlementGrantApiTests
                 name = "Granted",
                 code = $"granted-{suffix}",
                 description = "granted plan",
-                billingType = "Subscription",
-                billingInterval = "Monthly",
+                billingType,
+                billingInterval = billingType == "Free" ? "None" : "Monthly",
                 trialDays = 0,
                 installationLimit,
                 entitlementType = $"ent-{suffix}",
                 // A manually provisioned plan needs no published price, which is the point: a grant
                 // must not depend on a payment provider being reachable.
-                requiresManualProvisioning = true,
+                requiresManualProvisioning = billingType != "Free",
                 features = new[] { "Granted feature" },
             });
         Assert.Equal(HttpStatusCode.OK, createPlan.StatusCode);

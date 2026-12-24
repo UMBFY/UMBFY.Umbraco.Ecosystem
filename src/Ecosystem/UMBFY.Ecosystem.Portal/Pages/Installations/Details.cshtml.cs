@@ -256,7 +256,7 @@ public class DetailsModel : PortalPageModel
 
         return Entitlements.FirstOrDefault(e =>
             e.Status is "Active" or "Grace" or "Trial"
-            && (e.Quantity ?? 0) > e.AssignedQuantity
+            && e.HasFreeCapacity
             && e.Assignments.All(a => a.InstallationId != Id)
             && MatchesPackage(e, packageId));
     }

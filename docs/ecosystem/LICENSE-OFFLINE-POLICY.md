@@ -60,6 +60,22 @@ A plan can include only some of a package's features (Admin › Commerce › Pla
   `UmbfyEcosystemOptions.LicenseCacheMinutes`, default **15**, clamped 5–360). Packages can ask for an immediate
   refresh through the optional `IUmbfyLicenseRefresher`. Existing licences need no re-issue.
 
+## Allowances (limited totals)
+
+A plan can limit how many of something a website gets **in total**, not per month: Admin › Commerce › Plans ›
+**Limits per website**, stored in `ProductPlan.AllowancesJson`. A key that is not listed is not limited.
+
+- **Counted in the portal**, so clearing a website's database does not reset it. Installations of one account on the same
+  domain (with or without `www.`) share one count.
+- **Protocol** (installation credentials, under `/api/v1/installations/{id}/packages/{packageId}/allowances`):
+  `GET` for what is left, then `POST {key}/reserve`, `/confirm` and `/release` with `{ "references": ["…"] }`.
+  - Reserving is all or nothing, and repeating a reference costs nothing.
+  - A failed or discarded piece of work is released. Units held without an answer are given back after 7 days.
+  - On a plan without the limit, nothing is recorded.
+- **What is sent:** the installation, the package id, the key and the package's own ids. Never titles, content or prompts.
+- **No connection:** `IUmbfyAllowanceClient` answers `Unavailable`, which is not permission. The 72-hour window covers
+  the licence, not new units of a limited plan. Plans without the limit do not need the connection.
+
 ## Offline licence keys
 
 Sites that cannot reach the Ecosystem API (air-gapped, or no portal subscription) use a signed, domain-bound key

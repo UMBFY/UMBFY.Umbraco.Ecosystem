@@ -45,6 +45,8 @@ public interface IAdminApiClient
 
     Task<AdminUsageSummaryDto?> GetUsageAsync(int days, CancellationToken cancellationToken = default);
 
+    Task<AdminConnectedUsageDto?> GetConnectedUsageAsync(int days, CancellationToken cancellationToken = default);
+
     Task<AdminPagedResultDto<AdminSubscriptionSummaryDto>?> ListSubscriptionsAsync(
         string? status,
         int skip,
@@ -139,6 +141,8 @@ public interface IAdminApiClient
     Task<AdminPlanDetailDto?> UpdatePlanAsync(Guid id, UpdateAdminPlanRequest request, CancellationToken cancellationToken = default);
 
     Task<AdminPlanDetailDto?> UpdatePlanCapabilitiesAsync(Guid id, UpdateAdminPlanCapabilitiesRequest request, CancellationToken cancellationToken = default);
+
+    Task<AdminPlanDetailDto?> UpdatePlanAllowancesAsync(Guid id, UpdateAdminPlanAllowancesRequest request, CancellationToken cancellationToken = default);
 
     Task<AdminLicenceKeysDto?> GetLicenceKeysAsync(CancellationToken cancellationToken = default);
 
@@ -374,6 +378,9 @@ public sealed class AdminApiClient : IAdminApiClient
     public Task<AdminUsageSummaryDto?> GetUsageAsync(int days, CancellationToken cancellationToken = default) =>
         GetAsync<AdminUsageSummaryDto>($"api/admin/v1/usage?days={days}", cancellationToken);
 
+    public Task<AdminConnectedUsageDto?> GetConnectedUsageAsync(int days, CancellationToken cancellationToken = default) =>
+        GetAsync<AdminConnectedUsageDto>($"api/admin/v1/usage/connected?days={days}", cancellationToken);
+
     public Task<AdminInstallationDetailDto?> GetInstallationAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetAsync<AdminInstallationDetailDto>($"api/admin/v1/installations/{id:D}", cancellationToken);
 
@@ -561,6 +568,12 @@ public sealed class AdminApiClient : IAdminApiClient
         UpdateAdminPlanCapabilitiesRequest request,
         CancellationToken cancellationToken = default) =>
         PutAsync<AdminPlanDetailDto>($"api/admin/v1/plans/{id:D}/capabilities", request, cancellationToken);
+
+    public Task<AdminPlanDetailDto?> UpdatePlanAllowancesAsync(
+        Guid id,
+        UpdateAdminPlanAllowancesRequest request,
+        CancellationToken cancellationToken = default) =>
+        PutAsync<AdminPlanDetailDto>($"api/admin/v1/plans/{id:D}/allowances", request, cancellationToken);
 
     public Task<AdminLicenceKeysDto?> GetLicenceKeysAsync(CancellationToken cancellationToken = default) =>
         GetAsync<AdminLicenceKeysDto>("api/admin/v1/licence-keys", cancellationToken);

@@ -62,6 +62,10 @@ public class DetailsModel : PageModel
     [BindProperty]
     public string? CapabilityText { get; set; }
 
+    /// <summary>One "key = number" per line.</summary>
+    [BindProperty]
+    public string? AllowancesText { get; set; }
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -240,6 +244,48 @@ public class DetailsModel : PageModel
                     cancellationToken)
                 .ConfigureAwait(false);
             Message = restrict ? "Plan features saved." : "The plan now includes every feature of the product.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostAllowancesAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        List<AdminPlanAllowanceDto> allowances = [];
+        foreach (string line in (AllowancesText ?? string.Empty)
+                     .Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string[] parts = line.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (parts.Length != 2
+                || !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int limit))
+            {
+                ErrorMessage = $"'{line}' is not a limit. Write a key, an equals sign and a number, like content-studio.pages = 5.";
+                await LoadAsync(cancellationToken).ConfigureAwait(false);
+                return Page();
+            }
+
+            allowances.Add(new AdminPlanAllowanceDto { Key = parts[0], Limit = limit });
+        }
+
+        try
+        {
+            await _api.UpdatePlanAllowancesAsync(
+                    Id,
+                    new UpdateAdminPlanAllowancesRequest { Allowances = allowances },
+                    cancellationToken)
+                .ConfigureAwait(false);
+            Message = allowances.Count == 0 ? "This plan has no limits." : "Limits saved.";
+            AllowancesText = null;
         }
         catch (AdminApiException ex)
         {
