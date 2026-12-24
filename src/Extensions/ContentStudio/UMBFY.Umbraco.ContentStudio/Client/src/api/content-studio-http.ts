@@ -157,6 +157,20 @@ export async function contentStudioGet<T>(
   return (await response.json()) as T;
 }
 
+/** Reads a file that needs the user's sign-in, such as a picture that is not public. */
+export async function contentStudioGetBlob(
+  path: string,
+  getConfig: () => Promise<ContentStudioAuthConfig>,
+  signal?: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Blob> {
+  const response = await authorizedFetch(path, "GET", getConfig, signal, undefined, fetchImpl);
+  if (!response.ok) {
+    await throwRequestError(response, path);
+  }
+  return response.blob();
+}
+
 export async function contentStudioSendJson<T>(
   path: string,
   method: "POST" | "PUT" | "DELETE",

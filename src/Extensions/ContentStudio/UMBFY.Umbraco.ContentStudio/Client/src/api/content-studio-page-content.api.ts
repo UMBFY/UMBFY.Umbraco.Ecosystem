@@ -1,5 +1,5 @@
 import { CONTENT_STUDIO_PAGE_CONTENT_PATH } from "../constants.js";
-import { contentStudioGet, contentStudioSendJson, type ContentStudioAuthConfig } from "./content-studio-http.js";
+import { contentStudioGet, contentStudioGetBlob, contentStudioSendJson, type ContentStudioAuthConfig } from "./content-studio-http.js";
 import type { GenerationJobEstimate, GenerationJobView } from "./content-studio-jobs.api.js";
 
 export type PageSectionState = "written" | "no-text" | "failed";
@@ -90,6 +90,20 @@ export interface PagePictureSlot {
   suggestions: PagePictureSuggestion[];
 }
 
+/** A picture the AI service made, waiting for a person to approve it. */
+export interface GeneratedPicture {
+  id: string;
+  sectionId: string;
+  slot: string;
+  description: string;
+  canApprove: boolean;
+}
+
+export interface GeneratedPictures {
+  available: boolean;
+  pictures: GeneratedPicture[];
+}
+
 export interface PageContentPictureChoice {
   sectionId: string;
   slot: string;
@@ -122,6 +136,29 @@ export function fetchPageContent(proposalId: string, auth: Auth, signal?: AbortS
 
 export function fetchPagePictures(proposalId: string, auth: Auth, signal?: AbortSignal): Promise<PagePictureSlot[]> {
   return contentStudioGet<PagePictureSlot[]>(`${CONTENT_STUDIO_PAGE_CONTENT_PATH}/${proposalId}/pictures`, auth, signal);
+}
+
+const generatedPath = (proposalId: string) => `/${proposalId}/generated-pictures`;
+
+export function fetchGeneratedPictures(proposalId: string, auth: Auth, signal?: AbortSignal): Promise<GeneratedPictures> {
+  return contentStudioGet<GeneratedPictures>(`${CONTENT_STUDIO_PAGE_CONTENT_PATH}${generatedPath(proposalId)}`, auth, signal);
+}
+
+export function fetchGeneratedPictureFile(proposalId: string, id: string, auth: Auth, signal?: AbortSignal): Promise<Blob> {
+  return contentStudioGetBlob(`${CONTENT_STUDIO_PAGE_CONTENT_PATH}${generatedPath(proposalId)}/${id}`, auth, signal);
+}
+
+export function generatePicture(
+  proposalId: string,
+  body: { sectionId: string; slot: string; description: string; idempotencyKey: string },
+  auth: Auth,
+  signal?: AbortSignal,
+) {
+  return send<GenerationJobView>(generatedPath(proposalId), body, auth, signal);
+}
+
+export function approveGeneratedPicture(proposalId: string, id: string, auth: Auth, signal?: AbortSignal) {
+  return send<{ mediaKey: string; description: string }>(`${generatedPath(proposalId)}/${id}/approve`, {}, auth, signal);
 }
 
 export function rewritePageSection(

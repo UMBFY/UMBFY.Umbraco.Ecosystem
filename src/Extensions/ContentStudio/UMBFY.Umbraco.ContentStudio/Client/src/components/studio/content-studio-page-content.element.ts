@@ -11,12 +11,18 @@ import {
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
+  approveGeneratedPicture,
   createPageDraft,
   estimatePageContent,
+  fetchGeneratedPictureFile,
+  fetchGeneratedPictures,
   fetchPageContent,
   fetchPagePictures,
+  generatePicture,
   rewritePageSection,
   startPageContent,
+  type GeneratedPicture,
+  type GeneratedPictures,
   type PageContentSection,
   type PageContentValue,
   type PageContentView,
@@ -38,6 +44,7 @@ import {
   chosenPictures,
   findingsFor,
   gapsWithoutPictures,
+  generatedFor,
   includedSections,
   PAGE_CONTENT_GAP_TERMS,
   PAGE_QUALITY_TERMS,
@@ -48,6 +55,8 @@ import {
 
 /** Longer than the default job time limit, so the page appears by itself when it is ready. */
 const MAX_POLLS = 100;
+
+const NO_GENERATED: GeneratedPictures = { available: false, pictures: [] };
 
 /** Writes an approved page plan, shows the result for review and creates the draft page. */
 @customElement("umbfy-content-studio-page-content")
@@ -82,6 +91,13 @@ export class ContentStudioPageContentElement extends UmbLitElement {
   @state()
   private _choices: ReadonlyMap<string, PictureChoice> = new Map();
 
+  @state()
+  private _generated: GeneratedPictures = NO_GENERATED;
+
+  /** True while the running job makes a picture instead of text. */
+  @state()
+  private _drawing = false;
+
   /** The section whose rewrite form is open. */
   @state()
   private _rewriting?: string;
@@ -101,7 +117,9 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       this._jobId = undefined;
       this._view = undefined;
       this._pictures = [];
+      this._generated = NO_GENERATED;
       this._choices = new Map();
+      this._drawing = false;
       this._rewriting = undefined;
       this._message = undefined;
     }
@@ -157,6 +175,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       this._view = undefined;
       this._excluded = new Set();
       this._pictures = [];
+      this._generated = NO_GENERATED;
       this._choices = new Map();
       await this.#follow(job, signal, isCurrent);
     });
@@ -205,14 +224,65 @@ export class ContentStudioPageContentElement extends UmbLitElement {
   /** Pictures are optional: without them the reviewer can still create the page. */
   async #loadPictures(proposalId: string, signal: AbortSignal, isCurrent: () => boolean) {
     try {
-      const pictures = await fetchPagePictures(proposalId, this.#auth, signal);
-      if (isCurrent()) this._pictures = pictures;
+      const [pictures, generated] = await Promise.all([
+        fetchPagePictures(proposalId, this.#auth, signal),
+        fetchGeneratedPictures(proposalId, this.#auth, signal).catch(() => NO_GENERATED),
+      ]);
+      if (!isCurrent()) return;
+      this._pictures = pictures;
+      this._generated = generated;
     } catch {
       if (!isCurrent()) return;
       this._pictures = [];
       this._message = this.localize.term("contentStudio_pagePictureLoadFailed");
     }
   }
+
+  #generate = (slot: PagePictureSlot, description: string) =>
+    this.#run(async (signal, isCurrent) => {
+      const view = this._view;
+      if (!view) return;
+      const job = await generatePicture(
+        view.proposalId,
+        { sectionId: slot.sectionId, slot: slot.slot, description, idempotencyKey: createJobIdempotencyKey() },
+        this.#auth,
+        signal,
+      );
+      if (!isCurrent()) return;
+      this._jobId = job.id;
+      this._drawing = true;
+      try {
+        const finished = await pollGenerationJobUntilTerminal(this.#auth, job.id, { signal, maxAttempts: MAX_POLLS });
+        if (!isCurrent()) return;
+        if (finished.proposalId && finished.proposalId !== EMPTY_GUID) {
+          const generated = await fetchGeneratedPictures(view.proposalId, this.#auth, signal);
+          if (isCurrent()) this._generated = generated;
+        } else {
+          this._message = isTerminalJobState(finished.state)
+            ? finished.failureMessage || this.localize.term("contentStudio_statusFailed")
+            : this.localize.term("contentStudio_generatedPictureStillRunning");
+        }
+      } finally {
+        if (isCurrent()) {
+          this._jobId = undefined;
+          this._drawing = false;
+        }
+      }
+    });
+
+  #approve = (slot: PagePictureSlot, picture: GeneratedPicture) =>
+    this.#run(async (signal, isCurrent) => {
+      const view = this._view;
+      if (!view) return;
+      const approved = await approveGeneratedPicture(view.proposalId, picture.id, this.#auth, signal);
+      if (!isCurrent()) return;
+      this._generated = { ...this._generated, pictures: this._generated.pictures.filter((p) => p.id !== picture.id) };
+      // A first alternative text to correct: the reviewer has the picture in front of them.
+      this.#choose(slot, { mediaKey: approved.mediaKey, altText: approved.description.slice(0, slot.maxAltTextLength) });
+    });
+
+  #loadGenerated = (id: string, signal: AbortSignal) =>
+    fetchGeneratedPictureFile(this._view?.proposalId ?? "", id, this.#auth, signal);
 
   #choose(slot: PagePictureSlot, choice?: PictureChoice) {
     const next = new Map(this._choices);
@@ -344,6 +414,11 @@ export class ContentStudioPageContentElement extends UmbLitElement {
           .slotInfo=${p}
           .choice=${this._choices.get(pictureId(p))}
           ?disabled=${this._busy}
+          ?canGenerate=${this._generated.available}
+          .generated=${generatedFor(p, this._generated.pictures)}
+          .loadGenerated=${this.#loadGenerated}
+          @umbfy-picture-generate=${(e: CustomEvent<string>) => void this.#generate(p, e.detail)}
+          @umbfy-picture-approve=${(e: CustomEvent<GeneratedPicture>) => void this.#approve(p, e.detail)}
           @umbfy-picture-change=${(e: CustomEvent<PictureChoice | undefined>) => this.#choose(p, e.detail)}
         ></umbfy-content-studio-page-picture>`,
       );
@@ -439,7 +514,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
               @click=${this.#askEstimate}
             ></uui-button>`}
         ${this._jobId
-          ? html`<p role="status">${this.localize.term("contentStudio_pageContentWriting")}</p>
+          ? html`<p role="status">${this.localize.term(this._drawing ? "contentStudio_generatedPictureWorking" : "contentStudio_pageContentWriting")}</p>
               <uui-button
                 look="secondary"
                 label=${this.localize.term("contentStudio_pageContentCancel")}

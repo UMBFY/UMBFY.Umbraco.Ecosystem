@@ -1,4 +1,5 @@
 import type {
+  GeneratedPicture,
   PageContentGap,
   PageContentGapKind,
   PageContentPictureChoice,
@@ -58,6 +59,10 @@ export interface PictureChoice {
 }
 
 export const pictureId = (slot: { sectionId: string; slot: string }): string => `${slot.sectionId}/${slot.slot}`;
+
+/** The unapproved pictures made for one place. */
+export const generatedFor = (slot: { sectionId: string; slot: string }, pictures: GeneratedPicture[]): GeneratedPicture[] =>
+  pictures.filter((p) => pictureId(p) === pictureId(slot));
 
 /** The choices for places that still exist: a rewritten list can have fewer items than before. */
 export function chosenPictures(

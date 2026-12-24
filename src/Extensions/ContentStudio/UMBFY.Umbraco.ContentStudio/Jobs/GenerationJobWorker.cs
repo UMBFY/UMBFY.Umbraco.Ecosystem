@@ -102,6 +102,9 @@ public sealed class GenerationJobWorker : BackgroundService
                 Guid.Empty,
                 cancellationToken)
             .ConfigureAwait(false);
+        await scope.ServiceProvider.GetRequiredService<IGeneratedPictureStore>()
+            .DeleteExpiredAsync(DateTime.UtcNow, cancellationToken)
+            .ConfigureAwait(false);
 
         int inFlight;
         lock (_inFlightGate)

@@ -19,4 +19,17 @@ public interface IPictureLibrary
 
     /// <summary>The media type of an item this field accepts, or null when it is missing, in the bin, not visible to the user or not accepted.</summary>
     Task<string?> ResolveTypeAsync(IUser user, Guid pickerDataTypeKey, Guid mediaKey, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether the user may add an image where this field accepts it from.</summary>
+    Task<bool> CanAddAsync(IUser user, Guid pickerDataTypeKey, CancellationToken cancellationToken = default);
+
+    /// <summary>Adds an image with the given key. True when it exists afterwards, also when an earlier call added it.</summary>
+    Task<bool> AddAsync(
+        IUser user,
+        Guid pickerDataTypeKey,
+        Guid mediaKey,
+        string name,
+        byte[] content,
+        string mediaType,
+        CancellationToken cancellationToken = default);
 }

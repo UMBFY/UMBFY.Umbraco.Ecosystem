@@ -7,7 +7,7 @@ using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 namespace UMBFY.Umbraco.ContentStudio.HostTests;
 
 /// <summary>Stands in for an AI service. Returns the plan it is given, and fills any section schema. Opens no socket.</summary>
-public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructuredGenerator
+public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructuredGenerator, IAiImageGenerator
 {
     public const string Id = "umbfy.test.scripted";
 
@@ -20,6 +20,11 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
     public string TextPrefix { get; set; } = "Text for";
 
     public ConcurrentQueue<AiStructuredGenerationRequest> Requests { get; } = new();
+
+    /// <summary>What the service returns for a picture. Null: this connection cannot make pictures.</summary>
+    public byte[]? Picture { get; set; }
+
+    public ConcurrentQueue<AiImageGenerationRequest> PictureRequests { get; } = new();
 
     public string ProviderId => Id;
 
@@ -40,7 +45,7 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
                 ConnectionTesting: false,
                 UsageReporting: true,
                 CostEstimation: false,
-                ImageGeneration: false,
+                ImageGeneration: true,
                 VisionAnalysis: false,
                 Cancellation: true),
             []);
@@ -60,6 +65,18 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
                 ? "not json"
                 : Fill(JsonNode.Parse(request.JsonSchema)!, "answer")!.ToJsonString();
         return Task.FromResult(Answer(request, output));
+    }
+
+    public bool CanGenerateImages(IReadOnlyDictionary<string, string> settings) => Picture is not null;
+
+    public Task<AiImageGenerationResult> GenerateImageAsync(
+        AiResolvedConnection connection,
+        AiImageGenerationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        PictureRequests.Enqueue(request);
+        return Task.FromResult(new AiImageGenerationResult(
+            Picture!, "image-model", "req", new AiUsageReport(5, 50, Estimated: false), TimeSpan.FromMilliseconds(1)));
     }
 
     private static AiStructuredGenerationResult Answer(AiStructuredGenerationRequest request, string output) =>

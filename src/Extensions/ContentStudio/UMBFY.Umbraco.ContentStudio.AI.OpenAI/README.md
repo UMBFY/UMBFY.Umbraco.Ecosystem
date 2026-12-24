@@ -41,6 +41,7 @@ Connection endpoint: `https://api.openai.com/` (this package rejects other hosts
 | Model listing | `GET /v1/models` |
 | Text generation | Official **Responses** API (`POST /v1/responses`) |
 | Structured output | Responses `text.format` `json_schema` (strict) |
+| Pictures | `POST /v1/images/generations`, when an image model is entered on the connection |
 | Cost estimation | Unavailable (no maintained pricing source in-package) |
 | OAuth / ChatGPT login | Not implemented |
 

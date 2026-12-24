@@ -269,6 +269,7 @@ public sealed class PageContentService : IPageContentService
                     Slot = slot,
                     Name = picture.Name,
                     Mandatory = picture.Mandatory,
+                    PickerDataTypeKey = picture.DataTypeKey,
                     Idea = idea.Length > 0 ? idea : section.Purpose,
                     Size = await _pictures.GetSizeAsync(picture.DataTypeKey).ConfigureAwait(false),
                     TakesAltText = picture.AltText is not null,

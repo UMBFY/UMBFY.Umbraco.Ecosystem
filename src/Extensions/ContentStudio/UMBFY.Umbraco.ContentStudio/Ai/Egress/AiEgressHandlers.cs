@@ -1,4 +1,5 @@
 using System.Net;
+using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 
 namespace UMBFY.Umbraco.ContentStudio.Ai.Egress;
 
@@ -119,19 +120,22 @@ public sealed class AiResponseSizeLimitHandler : DelegatingHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        long maxBytes = request.Options.TryGetValue(AiImageResponse.IsImageCall, out bool image) && image
+            ? Math.Max(_maxBytes, AiImageResponse.MaxResponseBytes)
+            : _maxBytes;
         HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
         HttpContent? content = response.Content;
         if (content is null)
             return response;
 
-        if (content.Headers.ContentLength is long declared && declared > _maxBytes)
+        if (content.Headers.ContentLength is long declared && declared > maxBytes)
         {
             response.Dispose();
             throw new AiEgressBlockedException("The provider response exceeded the configured maximum size.");
         }
 
         Stream inner = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        var limited = new StreamContent(new LimitedReadStream(inner, _maxBytes));
+        var limited = new StreamContent(new LimitedReadStream(inner, maxBytes));
         foreach (KeyValuePair<string, IEnumerable<string>> header in content.Headers)
             limited.Headers.TryAddWithoutValidation(header.Key, header.Value);
         response.Content = limited;

@@ -20,7 +20,7 @@ Allow the service host in the deployment configuration, then restart:
 
 1. In Settings → AI providers, choose **Any compatible AI service**.
 2. Enter the service's base URL **including its version path**, for example `https://ai.example.com/v1`. The package adds
-   `chat/completions` and `models`.
+   `chat/completions`, `models` and, for pictures, `images/generations`.
 3. Add your key, pick or type a model id, and test the connection. The test calls `GET models`; a service without that
    route fails the test.
 
@@ -32,7 +32,11 @@ A local server needs `AllowLocalOllamaEndpoints: true` and its host and port in 
 | --- | --- |
 | Structured output | The service rejects JSON schema: use **JSON object**, then **Prompt only** |
 | Output limit parameter | The service rejects `max_tokens` |
+| Image answer format | The service rejects `response_format` for pictures |
 | API key header | The gateway expects `api-key` instead of `Authorization` |
+
+Pictures need an **image model** on the connection and a service that returns image data. Links in an answer are not
+followed.
 
 Content Studio validates every answer in every mode, and retries with the reasons when an answer is rejected.
 

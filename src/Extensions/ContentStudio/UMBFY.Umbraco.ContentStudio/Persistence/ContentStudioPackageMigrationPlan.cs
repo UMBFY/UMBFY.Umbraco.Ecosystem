@@ -28,6 +28,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string BusinessDiscoveryStep = "content-studio-business-discovery-v1";
     public const string BusinessDiscoveryApplyStep = "content-studio-business-discovery-apply-v1";
     public const string BusinessDiscoveryApplyLifecycleStep = "content-studio-business-discovery-apply-lifecycle-v1";
+    public const string GeneratedPicturesStep = "content-studio-generated-pictures-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -49,7 +50,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<CreateContentStudioKnowledgeExtractionTables>(KnowledgeExtractionStep)
             .To<CreateContentStudioBusinessDiscoveryTables>(BusinessDiscoveryStep)
             .To<CreateContentStudioBusinessDiscoveryApplyTables>(BusinessDiscoveryApplyStep)
-            .To<ApplyContentStudioBusinessDiscoveryApplyLifecycle>(BusinessDiscoveryApplyLifecycleStep);
+            .To<ApplyContentStudioBusinessDiscoveryApplyLifecycle>(BusinessDiscoveryApplyLifecycleStep)
+            .To<CreateContentStudioGeneratedPictureTable>(GeneratedPicturesStep);
     }
 }
 
@@ -410,6 +412,22 @@ public sealed class ApplyContentStudioBusinessDiscoveryApplyLifecycle : AsyncMig
         string applyItems = ContentStudioPersistenceConstants.BizDiscoveryApplyItemTableName;
         if (TableExists(applyItems) && !ColumnExists(applyItems, "expectedValue"))
             AddColumn<BusinessDiscoveryApplyItemDto>(applyItems, "expectedValue");
+
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class CreateContentStudioGeneratedPictureTable : AsyncMigrationBase
+{
+    public CreateContentStudioGeneratedPictureTable(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        if (!TableExists(ContentStudioPersistenceConstants.GeneratedPictureTableName))
+            Create.Table<GeneratedPictureDto>().Do();
 
         return Task.CompletedTask;
     }

@@ -15,7 +15,8 @@ public sealed class CompatibleContentStudioAiProvider :
     IAiConnectionTester,
     IAiModelCatalog,
     IAiTextGenerator,
-    IAiStructuredGenerator
+    IAiStructuredGenerator,
+    IAiImageGenerator
 {
     private readonly CompatibleHttpTransport _transport;
 
@@ -49,7 +50,7 @@ public sealed class CompatibleContentStudioAiProvider :
                 ConnectionTesting: true,
                 UsageReporting: true,
                 CostEstimation: false,
-                ImageGeneration: false,
+                ImageGeneration: true,
                 VisionAnalysis: false,
                 Cancellation: true),
             [
@@ -96,6 +97,25 @@ public sealed class CompatibleContentStudioAiProvider :
                     [
                         new("authorization", "Authorization: Bearer"),
                         new("api-key", "api-key"),
+                    ]),
+                new AiConfigurationFieldDescriptor(
+                    CompatibleProviderConstants.ImageModelFieldId,
+                    "Image model",
+                    AiConfigurationFieldKind.Text,
+                    Required: false,
+                    HelpText: "Model id for making pictures. Leave empty if the service has none.",
+                    Placeholder: null),
+                new AiConfigurationFieldDescriptor(
+                    CompatibleProviderConstants.ImageFormatFieldId,
+                    "Image answer format",
+                    AiConfigurationFieldKind.SingleSelect,
+                    Required: false,
+                    HelpText: "Change this only if the service rejects response_format for pictures.",
+                    Placeholder: null,
+                    Options:
+                    [
+                        new(CompatibleProviderConstants.ImageFormatAsk, "Ask for image data (b64_json)"),
+                        new(CompatibleProviderConstants.ImageFormatDefault, "Service default"),
                     ]),
             ]);
 
@@ -187,6 +207,68 @@ public sealed class CompatibleContentStudioAiProvider :
         return new AiStructuredGenerationResult(
             json, completion.Model, completion.RequestId, completion.Usage, completion.FinishReason, completion.Latency);
     }
+
+    public bool CanGenerateImages(IReadOnlyDictionary<string, string> settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.TryGetValue(CompatibleProviderConstants.ImageModelFieldId, out string? model) && !string.IsNullOrWhiteSpace(model);
+    }
+
+    /// <remarks>
+    /// The shape is not sent as a parameter: services accept different sizes, and core already describes it in the prompt.
+    /// </remarks>
+    public async Task<AiImageGenerationResult> GenerateImageAsync(
+        AiResolvedConnection connection,
+        AiImageGenerationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(request);
+        string model = Setting(connection, CompatibleProviderConstants.ImageModelFieldId, string.Empty);
+        if (model.Length == 0)
+            throw CompatibleHttpTransport.Error(AiProviderErrorKind.Configuration, "Enter an image model on this connection.");
+
+        var payload = new JsonObject { ["model"] = model, ["prompt"] = request.Prompt, ["n"] = 1 };
+        if (Setting(connection, CompatibleProviderConstants.ImageFormatFieldId, CompatibleProviderConstants.ImageFormatAsk)
+            == CompatibleProviderConstants.ImageFormatAsk)
+        {
+            payload["response_format"] = "b64_json";
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        using JsonDocument document = await _transport
+            .SendAsync(connection, HttpMethod.Post, "images/generations", payload.ToJsonString(), cancellationToken, image: true)
+            .ConfigureAwait(false);
+        JsonElement root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("data", out JsonElement data)
+            || data.ValueKind != JsonValueKind.Array
+            || data.GetArrayLength() == 0)
+        {
+            throw CompatibleHttpTransport.Error(AiProviderErrorKind.Protocol, "The AI service returned no picture.");
+        }
+
+        // A link could point anywhere, so it is never followed.
+        if (data[0].ValueKind != JsonValueKind.Object
+            || !data[0].TryGetProperty("b64_json", out JsonElement encoded)
+            || encoded.ValueKind != JsonValueKind.String
+            || !encoded.TryGetBytesFromBase64(out byte[]? content))
+        {
+            throw CompatibleHttpTransport.Error(
+                AiProviderErrorKind.Configuration,
+                "The AI service did not return image data. Set the image answer format to b64_json, or use a model that returns it.");
+        }
+
+        return new AiImageGenerationResult(content, String(root, "model") ?? model, String(root, "id"), ReadImageUsage(root), stopwatch.Elapsed);
+    }
+
+    private static AiUsageReport ReadImageUsage(JsonElement root) =>
+        root.TryGetProperty("usage", out JsonElement usage) && usage.ValueKind == JsonValueKind.Object
+            ? new AiUsageReport(
+                Int(usage, "input_tokens") ?? Int(usage, "prompt_tokens"),
+                Int(usage, "output_tokens") ?? Int(usage, "completion_tokens"),
+                Estimated: false)
+            : new AiUsageReport(null, null, Estimated: true);
 
     private async Task<Completion> CompleteAsync(
         AiResolvedConnection connection,

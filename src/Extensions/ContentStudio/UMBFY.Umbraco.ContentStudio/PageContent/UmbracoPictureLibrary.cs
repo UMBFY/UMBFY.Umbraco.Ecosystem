@@ -3,12 +3,17 @@ using Examine;
 using Examine.Search;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.ContentStudio.Authorization;
+using UMBFY.Umbraco.ContentStudio.Pictures;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Cache;
+using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Strings;
 using Umbraco.Cms.Infrastructure.Examine;
+using Umbraco.Extensions;
 
 namespace UMBFY.Umbraco.ContentStudio.PageContent;
 
@@ -27,6 +32,12 @@ public sealed class UmbracoPictureLibrary : IPictureLibrary
     private readonly IIdKeyMap _idKeys;
     private readonly IDataTypeService _dataTypes;
     private readonly IContentStudioAccessService _access;
+    private readonly IEntityService _entities;
+    private readonly AppCaches _caches;
+    private readonly MediaFileManager _files;
+    private readonly MediaUrlGeneratorCollection _urls;
+    private readonly IShortStringHelper _strings;
+    private readonly IContentTypeBaseServiceProvider _contentTypes;
     private readonly ILogger<UmbracoPictureLibrary> _logger;
 
     public UmbracoPictureLibrary(
@@ -36,6 +47,12 @@ public sealed class UmbracoPictureLibrary : IPictureLibrary
         IIdKeyMap idKeys,
         IDataTypeService dataTypes,
         IContentStudioAccessService access,
+        IEntityService entities,
+        AppCaches caches,
+        MediaFileManager files,
+        MediaUrlGeneratorCollection urls,
+        IShortStringHelper strings,
+        IContentTypeBaseServiceProvider contentTypes,
         ILogger<UmbracoPictureLibrary> logger)
     {
         _examine = examine ?? throw new ArgumentNullException(nameof(examine));
@@ -44,6 +61,12 @@ public sealed class UmbracoPictureLibrary : IPictureLibrary
         _idKeys = idKeys ?? throw new ArgumentNullException(nameof(idKeys));
         _dataTypes = dataTypes ?? throw new ArgumentNullException(nameof(dataTypes));
         _access = access ?? throw new ArgumentNullException(nameof(access));
+        _entities = entities ?? throw new ArgumentNullException(nameof(entities));
+        _caches = caches ?? throw new ArgumentNullException(nameof(caches));
+        _files = files ?? throw new ArgumentNullException(nameof(files));
+        _urls = urls ?? throw new ArgumentNullException(nameof(urls));
+        _strings = strings ?? throw new ArgumentNullException(nameof(strings));
+        _contentTypes = contentTypes ?? throw new ArgumentNullException(nameof(contentTypes));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -109,6 +132,80 @@ public sealed class UmbracoPictureLibrary : IPictureLibrary
                 : null;
     }
 
+    public async Task<bool> CanAddAsync(IUser user, Guid pickerDataTypeKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return await FolderAsync(user, pickerDataTypeKey, cancellationToken).ConfigureAwait(false) is not null;
+    }
+
+    public async Task<bool> AddAsync(
+        IUser user,
+        Guid pickerDataTypeKey,
+        Guid mediaKey,
+        string name,
+        byte[] content,
+        string mediaType,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(content);
+        if (_idKeys.GetIdForKey(mediaKey, UmbracoObjectTypes.Media).Success)
+            return true;
+        if (await FolderAsync(user, pickerDataTypeKey, cancellationToken).ConfigureAwait(false) is not { } folder)
+            return false;
+
+        IMedia media = _media.CreateMedia(name, folder, Constants.Conventions.MediaTypes.Image, user.Id);
+        media.Key = mediaKey;
+        using var stream = new MemoryStream(content, writable: false);
+        media.SetValue(
+            _files, _urls, _strings, _contentTypes, Constants.Conventions.Media.File,
+            $"ai-generated-{mediaKey:N}{PictureFormat.Extension(mediaType)}", stream);
+        return _media.Save(media, user.Id).Success;
+    }
+
+    /// <summary>
+    /// Where a new image for this field goes: the field's start folder, or the user's own. Null when the user may not add
+    /// media there or the field does not accept images.
+    /// </summary>
+    private async Task<int?> FolderAsync(IUser user, Guid pickerDataTypeKey, CancellationToken cancellationToken)
+    {
+        if (!user.AllowedSections.Contains(Constants.Applications.Media, StringComparer.OrdinalIgnoreCase)
+            || await PickerAsync(pickerDataTypeKey).ConfigureAwait(false) is not { } picker
+            || _mediaTypes.Get(Constants.Conventions.MediaTypes.Image) is not { } image
+            || !image.CompositionPropertyTypes.Any(p => p.Alias == Constants.Conventions.Media.File)
+            || !AcceptsType(picker, image.Key, image.Alias))
+        {
+            return null;
+        }
+
+        int[] own = user.CalculateMediaStartNodeIds(_entities, _caches) ?? [];
+        int folder;
+        if (picker.StartNodeId is { } key)
+        {
+            Attempt<int> id = _idKeys.GetIdForKey(key, UmbracoObjectTypes.Media);
+            if (!id.Success)
+                return null;
+            folder = id.Result;
+        }
+        else if (own.Contains(Constants.System.Root))
+        {
+            return Constants.System.Root;
+        }
+        else if (own.Length > 0)
+        {
+            folder = own[0];
+        }
+        else
+        {
+            return null;
+        }
+
+        return _media.GetById(folder) is { Trashed: false } parent
+            && await _access.CanBrowseMediaAsync(user, parent.Key, cancellationToken).ConfigureAwait(false)
+                ? folder
+                : null;
+    }
+
     private int[] Candidates(IReadOnlyList<string> words)
     {
         if (words.Count == 0 || !_examine.TryGetIndex(Constants.UmbracoIndexes.ExternalIndexName, out IIndex? index))
@@ -151,21 +248,20 @@ public sealed class UmbracoPictureLibrary : IPictureLibrary
     /// <summary>The field's own limits: allowed media types and start folder.</summary>
     private bool Accepts(MediaPicker3Configuration picker, IMedia media)
     {
-        if (media.Trashed)
+        if (media.Trashed || !AcceptsType(picker, media.ContentType.Key, media.ContentType.Alias))
             return false;
-        string[] types = picker.Filter?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
-        if (types.Length > 0
-            && !types.Any(t => Guid.TryParse(t, out Guid key)
-                ? key == media.ContentType.Key
-                : t.Equals(media.ContentType.Alias, StringComparison.OrdinalIgnoreCase)))
-        {
-            return false;
-        }
 
         if (picker.StartNodeId is not { } folder)
             return true;
         Attempt<int> id = _idKeys.GetIdForKey(folder, UmbracoObjectTypes.Media);
         return id.Success && media.Path.Split(',').Contains(id.Result.ToString(CultureInfo.InvariantCulture), StringComparer.Ordinal);
+    }
+
+    private static bool AcceptsType(MediaPicker3Configuration picker, Guid typeKey, string typeAlias)
+    {
+        string[] types = picker.Filter?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+        return types.Length == 0
+            || types.Any(t => Guid.TryParse(t, out Guid key) ? key == typeKey : t.Equals(typeAlias, StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool IsPicture(IMedia media) =>

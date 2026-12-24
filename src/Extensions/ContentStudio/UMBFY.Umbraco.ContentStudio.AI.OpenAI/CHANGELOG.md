@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A structured answer cut off at the output limit is now retryable instead of failing the job.
+- Makes pictures when an image model is entered on the connection. Empty by default.
 
 ## 0.1.1
 

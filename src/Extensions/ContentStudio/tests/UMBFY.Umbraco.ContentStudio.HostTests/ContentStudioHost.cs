@@ -55,6 +55,9 @@ public sealed class ContentStudioHost : IAsyncLifetime
 
     public T Get<T>() where T : notnull => Services.GetRequiredService<T>();
 
+    /// <summary>A visitor who is not signed in.</summary>
+    public HttpClient CreateClient() => _app!.GetTestClient();
+
     public async Task InitializeAsync()
     {
         Directory.CreateDirectory(Path.Combine(_root, "wwwroot"));

@@ -125,7 +125,7 @@ Secure boundaries: protected credentials through Data Protection with durable sh
 
 - **Starter Kit:** optional `IUmbfyContentProfileProvider` guidance via Shared only when a real consumer exists, per ADR-0018. No Starter Kit reference. Adapter discovery from DI; alias-based immutable profiles.
 - **Hub:** package registration, section availability, settings and diagnostics through Shared contracts; no Hub type usage.
-- **Media:** query existing authorised media; use proposals for upload/crop/alt text, provenance, rights, moderation and human confirmation. AI image generation is deferred behind policy/budget gates.
+- **Media:** query existing authorised media; use proposals for upload/crop/alt text, provenance, rights, moderation and human confirmation. AI-generated images stay private until a person approves them (ADR-0025).
 - **Analytics:** optional later opt-in Search Console and site analytics connectors with OAuth/service credentials stored locally, least-privilege scopes, aggregated landing-page performance, queries where data is legitimately available and consent/privacy controls. Never promise individual visitor or exact query identity; providers may aggregate/suppress data. Treat these metrics separately from page content scores.
 - **UMBFY CLI:** future optional automation interface must use stable application commands/APIs with the *same* permissions, validation, proposal and audit checks; do not assume the CLI already exposes commands. No bypassing the review gate from CLI, background worker or agent.
 

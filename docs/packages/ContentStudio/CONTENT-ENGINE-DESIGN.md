@@ -100,9 +100,10 @@ promise a ranking or a citation.
 | 1. Suggest | Find matching items in the media the user may see, using name, tags and alt text |
 | 2. Describe | No good match: give a description, format and focal point for a photographer, stock search or generator |
 | 3. Alt text | Entered by the editor when choosing the picture; the media item's own text is offered first. The AI does not write it, because it has not seen the picture. Not built: vision, which would send pictures to the provider and so needs its own consent category |
-| 4. Generate | Optional `IAiImageGenerator` capability. Results stay in private storage and enter the media library only after approval, labelled as AI-generated |
+| 4. Generate | Optional `IAiImageGenerator` capability, off until the connection has an image model. Sends only the reviewer's description and fixed rules (`brief-text` consent). Results stay in a database table for up to 7 days and enter the media library only after approval, named as AI-generated |
 
-Generation never depicts a real, named person, and never stands in for customer work, staff or products.
+Pictures must not depict a real, named person or stand in for customer work, staff or products. The prompt says so, but a
+model can ignore it, so the person who approves the picture checks it.
 
 ## Delivery plan
 
@@ -114,7 +115,7 @@ Generation never depicts a real, named person, and never stands in for customer 
 | 4 | Quality checks and section regeneration (**done**) | Every check has a test page that fails it and one that passes |
 | 5 | Translation (**done; consent policy v2 needs the owner**) | A Block Grid page goes from English to two languages with structure unchanged |
 | 6 | Image suggestions and alt text — **done; alt text is confirmed by the editor, vision is not built** | No suggestion points to media the user cannot open |
-| 7 | Image generation | Unapproved images are unreachable from the public site |
+| 7 | Image generation — **done; one picture per request, for picture places in the written page** | Unapproved images are unreachable from the public site |
 | 8 | Marketplace hardening | Umbraco 17 and 18, SQL Server, two nodes, accessibility pass |
 
 New onboarding, business discovery and account sign-in work is paused until milestone 4 ships.

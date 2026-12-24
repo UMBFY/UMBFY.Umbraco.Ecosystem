@@ -28,6 +28,9 @@ public static class OpenAiProviderConstants
 
     public const string ProjectFieldId = "project";
 
+    /// <summary>Empty = this connection does not make pictures.</summary>
+    public const string ImageModelFieldId = "imageModel";
+
     public const int MaxModelsReturned = 200;
 
     /// <summary>Hard ceiling when reading responses outside the AiEgress pipeline (unit tests / defence in depth).</summary>
