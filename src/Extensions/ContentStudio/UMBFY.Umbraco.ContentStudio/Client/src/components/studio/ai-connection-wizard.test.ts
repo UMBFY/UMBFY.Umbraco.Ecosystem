@@ -13,9 +13,10 @@ import {
   isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
   modelLooksStructuredCapable,
-  nextWizardStep,
   OPENAI_OFFICIAL_BASE_URL,
   OPENAI_PROVIDER_ID,
+  isEverydayField,
+  outboundHostSettingFor,
   previousWizardStep,
   resolveFinishEnablementIntent,
   sanitizeProviderMessage,
@@ -44,12 +45,27 @@ describe("ai-connection-wizard helpers", () => {
     expect(defaultAuthenticationMode(OPENAI_PROVIDER_ID, ["BearerToken", "ApiKeyHeader"])).toBe("ApiKeyHeader");
   });
 
-  it("walks wizard steps forward and back", () => {
-    expect(AI_CONNECTION_WIZARD_STEPS[0]).toBe("provider");
-    expect(nextWizardStep("provider")).toBe("credentials");
-    expect(nextWizardStep("review")).toBeUndefined();
-    expect(previousWizardStep("credentials")).toBe("provider");
-    expect(previousWizardStep("provider")).toBeUndefined();
+  it("asks for the connection, then the model, then consent", () => {
+    expect(AI_CONNECTION_WIZARD_STEPS).toEqual(["connect", "model", "consent"]);
+    expect(previousWizardStep("consent")).toBe("model");
+    expect(previousWizardStep("model")).toBe("connect");
+    expect(previousWizardStep("connect")).toBeUndefined();
+  });
+
+  it("shows the picture model and required fields without opening more settings", () => {
+    expect(isEverydayField({ fieldId: "image-model", kind: "Text", required: false })).toBe(true);
+    expect(isEverydayField({ fieldId: "tenant", kind: "Text", required: true })).toBe(true);
+    expect(isEverydayField({ fieldId: "image-format", kind: "SingleSelect", required: false })).toBe(false);
+    expect(isEverydayField({ fieldId: "organization", kind: "Text", required: false })).toBe(false);
+  });
+
+  it("offers the exact setting only when the address is not allowed", () => {
+    const blocked = "The endpoint host 'ai.example.com' (port 8443) is not in the deployment allowlist.";
+    expect(JSON.parse(outboundHostSettingFor(blocked, "https://ai.example.com:8443/v1")!)).toEqual({
+      UMBFY: { ContentStudio: { Ai: { AllowedOutboundHosts: ["ai.example.com:8443"] } } },
+    });
+    expect(outboundHostSettingFor("The key was refused.", "https://ai.example.com/v1")).toBeUndefined();
+    expect(outboundHostSettingFor(blocked, "not an address")).toBeUndefined();
   });
 
   it("rejects stale Studio selection independently of editable connection scope", () => {

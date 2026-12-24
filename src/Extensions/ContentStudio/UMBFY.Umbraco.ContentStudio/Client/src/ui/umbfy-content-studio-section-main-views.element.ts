@@ -241,12 +241,12 @@ export class UmbfyContentStudioSectionMainViewsElement extends UmbLitElement {
         align-items: center;
         gap: var(--uui-size-space-2);
         font-weight: 700;
-        font-size: var(--uui-font-size-5);
+        font-size: var(--uui-type-h4-size);
         padding: 0 var(--uui-size-space-2) var(--uui-size-space-2);
       }
 
       .nav-group-label {
-        font-size: var(--uui-font-size-1);
+        font-size: var(--uui-type-small-size);
         font-weight: 700;
         letter-spacing: 0.04em;
         text-transform: uppercase;

@@ -190,7 +190,7 @@ export class ContentStudioKnowledgeWorkspaceElement extends UmbLitElement {
 
       .header h1 {
         margin: 0;
-        font-size: var(--uui-font-size-7);
+        font-size: var(--uui-type-h3-size);
       }
 
       .header p {

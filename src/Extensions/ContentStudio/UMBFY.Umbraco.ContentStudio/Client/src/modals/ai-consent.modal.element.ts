@@ -218,7 +218,7 @@ export class ContentStudioAiConsentModalElement extends UmbModalBaseElement<
     }
     .meta {
       color: var(--uui-color-text-alt);
-      font-size: var(--uui-font-size-small);
+      font-size: var(--uui-type-small-size);
     }
     .error {
       color: var(--uui-color-danger);

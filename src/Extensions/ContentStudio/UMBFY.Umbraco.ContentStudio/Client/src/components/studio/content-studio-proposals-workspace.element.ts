@@ -60,6 +60,7 @@ import {
   studioCultureListQuery,
   studioScopeKey,
 } from "./studio-destination.shared.js";
+import { contentStudioSelectStyles } from "../../ui/select.js";
 
 type ProposalKind = "content" | "discovery";
 
@@ -793,7 +794,6 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
         <label>
           <span>${this.localize.term("contentStudio_proposalState")}</span>
           <select
-            .value=${this._contentState}
             @change=${(e: Event) => {
               this._contentState = (e.target as HTMLSelectElement).value;
               this._contentSkip = 0;
@@ -801,7 +801,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
             }}
           >
             ${CONTENT_STATES.map(
-              (state) => html`<option value=${state} ?selected=${state === this._contentState}>
+              (state) => html`<option value=${state} .selected=${state === this._contentState}>
                 ${this.#stateLabel(state)}
               </option>`,
             )}
@@ -891,7 +891,6 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
           <label>
             <span>${this.localize.term("contentStudio_proposalState")}</span>
             <select
-              .value=${this._discoveryState}
               @change=${(e: Event) => {
                 this._discoveryState = (e.target as HTMLSelectElement).value;
                 this._discoverySkip = 0;
@@ -900,7 +899,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
               }}
             >
               ${DISCOVERY_STATES.map(
-                (state) => html`<option value=${state} ?selected=${state === this._discoveryState}>
+                (state) => html`<option value=${state} .selected=${state === this._discoveryState}>
                   ${discoveryProposalStateLabel((t) => this.localize.term(t), state)}
                 </option>`,
               )}
@@ -1013,6 +1012,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     UmbTextStyles,
     css`
       :host {
@@ -1028,7 +1028,7 @@ export class ContentStudioProposalsWorkspaceElement extends UmbLitElement {
 
       .header h1 {
         margin: 0;
-        font-size: var(--uui-font-size-7);
+        font-size: var(--uui-type-h3-size);
       }
 
       .header p {

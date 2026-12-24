@@ -65,10 +65,6 @@ export type StudioReadinessReport = {
    * Unavailable / unauthorized / loading mandatory checks never yield true.
    */
   coreComplete: boolean;
-  /** Fresh-install welcome candidate (presentation only). */
-  welcomeCandidate: boolean;
-  /** Existing configured install — prefer Review Setup over Get Started. */
-  reviewCandidate: boolean;
 };
 
 export type StudioReadinessInput = {
@@ -140,6 +136,16 @@ export type StudioReadinessInput = {
   knowledgeExtractionHasFailures?: boolean;
 };
 
+/** Richer business context improves the text, but AI works without it. */
+const OPTIONAL_CHECKS: ReadonlySet<StudioReadinessCheckId> = new Set<StudioReadinessCheckId>([
+  "business-profile",
+  "business-information",
+  "brand-guidelines",
+  "knowledge-sources",
+  "knowledge-extraction",
+  "semantic-mappings",
+]);
+
 const TITLE: Record<StudioReadinessCheckId, string> = {
   website: "contentStudio_readyWebsiteTitle",
   culture: "contentStudio_readyCultureTitle",
@@ -203,9 +209,7 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
       ] as const
     ).map((id) => ({
       id,
-      requirement: id === "business-information" || id === "brand-guidelines" || id === "knowledge-extraction" || id === "semantic-mappings"
-        ? "optional"
-        : "required",
+      requirement: OPTIONAL_CHECKS.has(id) ? "optional" : "required",
       status: "loading",
       titleKey: TITLE[id],
       bodyKey: bodyFor(id, "loading"),
@@ -215,8 +219,6 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
       progress: { completed: 0, applicable: 0, unresolved: loadingChecks.filter((c) => c.requirement === "required").length, ratio: 0 },
       cultureSelection: "unresolved",
       coreComplete: false,
-      welcomeCandidate: false,
-      reviewCandidate: false,
     };
   }
 
@@ -298,7 +300,7 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     }
     checks.push({
       id: "business-profile",
-      requirement: "required",
+      requirement: "optional",
       status,
       titleKey: TITLE["business-profile"],
       bodyKey,
@@ -353,7 +355,7 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
     else status = "ready";
     checks.push({
       id: "knowledge-sources",
-      requirement: "required",
+      requirement: "optional",
       status,
       titleKey: TITLE["knowledge-sources"],
       bodyKey: bodyFor("knowledge-sources", status),
@@ -518,38 +520,28 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
   // Every mandatory check must be Ready — unresolved/incomplete/blocked never complete setup.
   const coreComplete = required.length > 0 && required.every((c) => c.status === "ready");
 
-  const profileIsActive =
-    (input.assignedProfileStatus ?? input.assignedProfile?.status ?? "").toString().trim().toLowerCase() ===
-    "active";
-
-  const welcomeCandidate =
-    !input.selectedSiteRootKey &&
-    !input.assignedProfile &&
-    !input.aiConnectionReady &&
-    (input.knowledgeSourceCount == null || input.knowledgeSourceCount === 0);
-
-  const reviewCandidate =
-    !!input.selectedSiteRootKey &&
-    !!input.assignedProfile &&
-    profileIsActive &&
-    (input.aiConnectionReady === true || (input.knowledgeSourceCount ?? 0) > 0);
-
   return {
     checks,
     progress,
     cultureSelection,
     coreComplete,
-    welcomeCandidate,
-    reviewCandidate,
   };
 }
 
-export function formatReadinessProgress(progress: StudioReadinessProgress): string {
-  if (progress.unresolved > 0) {
-    return `${progress.completed} / ${progress.applicable + progress.unresolved} (${progress.unresolved} unavailable)`;
-  }
-  if (progress.applicable === 0) return "0 / 0";
-  return `${progress.completed} / ${progress.applicable}`;
+/** The two setup steps AI needs, with the checks that decide whether each one is done. */
+export const NEEDED_SETUP_STEPS = {
+  "website-languages": ["website", "culture"],
+  "ai-connection": ["ai-providers", "ai-connection", "credentials-data-protection", "consent"],
+} as const satisfies Partial<Record<OnboardingStepId, readonly StudioReadinessCheckId[]>>;
+
+/** A step is done only when every one of its checks is ready; a check that could not load never counts. */
+export function isSetupStepDone(
+  report: StudioReadinessReport | undefined,
+  step: keyof typeof NEEDED_SETUP_STEPS,
+): boolean {
+  return NEEDED_SETUP_STEPS[step].every(
+    (id) => report?.checks.find((check) => check.id === id)?.status === "ready",
+  );
 }
 
 /** Session presentation only — never a substitute for persisted configuration. */
@@ -558,14 +550,10 @@ export const CONTENT_STUDIO_ONBOARDING_SESSION_KEY = "umbfy.contentStudio.onboar
 export type OnboardingSessionState = {
   /** Website the presentation state applies to (never configuration completion). */
   siteRootKey?: string;
-  /** User dismissed the welcome card without starting. */
-  dismissedWelcome?: boolean;
   /** Last wizard step id the user was on (resume hint). */
   lastStepId?: string;
   /** Steps the user explicitly skipped this session. */
   skippedStepIds?: string[];
-  /** User opened Review Setup intentionally. */
-  reviewMode?: boolean;
 };
 
 function sessionStorageKey(siteRootKey?: string): string {
@@ -600,9 +588,9 @@ export function writeOnboardingSession(
 
 export const ONBOARDING_STEP_IDS = [
   "website-languages",
+  "ai-connection",
   "business-profile",
   "brand-identity",
-  "ai-connection",
   "website-knowledge",
   "semantic-mappings",
   "summary",
@@ -620,19 +608,15 @@ export function isOnboardingStepId(value: string | undefined): value is Onboardi
  */
 export function resolveOnboardingPresentationForSite(
   siteRootKey: string | undefined,
-  _previous?: { step?: OnboardingStepId; skippedStepIds?: string[]; reviewMode?: boolean },
-): { step: OnboardingStepId; skippedStepIds: string[]; reviewMode: boolean; hasSavedSession: boolean } {
+): { step: OnboardingStepId; skippedStepIds: string[]; hasSavedSession: boolean } {
   const session = readOnboardingSession(siteRootKey);
   const hasSavedSession =
     isOnboardingStepId(session.lastStepId) ||
-    (session.skippedStepIds?.length ?? 0) > 0 ||
-    session.reviewMode === true ||
-    session.dismissedWelcome === true;
+    (session.skippedStepIds?.length ?? 0) > 0;
   if (!hasSavedSession) {
     return {
       step: "website-languages",
       skippedStepIds: [],
-      reviewMode: false,
       hasSavedSession: false,
     };
   }
@@ -640,7 +624,6 @@ export function resolveOnboardingPresentationForSite(
     // Invalid/missing lastStepId must not inherit another website's presentation step.
     step: isOnboardingStepId(session.lastStepId) ? session.lastStepId : "website-languages",
     skippedStepIds: session.skippedStepIds ?? [],
-    reviewMode: !!session.reviewMode,
     hasSavedSession: true,
   };
 }

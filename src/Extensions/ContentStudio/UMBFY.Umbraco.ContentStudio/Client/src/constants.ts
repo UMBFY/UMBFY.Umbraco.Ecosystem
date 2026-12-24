@@ -3,7 +3,7 @@ export const CONTENT_STUDIO_ALIAS_PREFIX = "Umbfy.ContentStudio";
 /** Dedicated backoffice section (M3.10.1). Must match ContentStudioConstants.SectionAlias. */
 export const CONTENT_STUDIO_SECTION_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Section`;
 
-export const CONTENT_STUDIO_SECTION_PATH = "/section/content-studio";
+export const CONTENT_STUDIO_SECTION_PATH = "/umbraco/section/content-studio";
 
 export const CONTENT_STUDIO_DASHBOARD_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.Dashboard`;
 
@@ -28,6 +28,7 @@ export const CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS = `${CONTENT_S
 /** Studio section views (grouped navigation). */
 export const CONTENT_STUDIO_VIEW_OVERVIEW_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Overview`;
 export const CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.Onboarding`;
+export const CONTENT_STUDIO_VIEW_CREATE_PAGE_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.CreatePage`;
 export const CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.AiWorkspace`;
 export const CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.ContentExplorer`;
 export const CONTENT_STUDIO_VIEW_COMPONENT_EXPLORER_ALIAS = `${CONTENT_STUDIO_ALIAS_PREFIX}.SectionView.ComponentExplorer`;
@@ -58,10 +59,10 @@ export const CONTENT_STUDIO_NAV_ITEMS: readonly ContentStudioNavItem[] = [
     group: "workspace",
   },
   {
-    alias: CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS,
-    pathname: "onboarding",
-    labelKey: "contentStudio_navOnboarding",
-    icon: "icon-list",
+    alias: CONTENT_STUDIO_VIEW_CREATE_PAGE_ALIAS,
+    pathname: "create-page",
+    labelKey: "contentStudio_navCreatePage",
+    icon: "icon-add",
     group: "workspace",
   },
   {
@@ -118,6 +119,13 @@ export const CONTENT_STUDIO_NAV_ITEMS: readonly ContentStudioNavItem[] = [
     pathname: "activity",
     labelKey: "contentStudio_navActivity",
     icon: "icon-activity",
+    group: "management",
+  },
+  {
+    alias: CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS,
+    pathname: "onboarding",
+    labelKey: "contentStudio_navOnboarding",
+    icon: "icon-list",
     group: "management",
   },
   {

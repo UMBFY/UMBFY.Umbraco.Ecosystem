@@ -64,7 +64,7 @@ export class ContentStudioLegacyRedirectElement extends UmbLitElement implements
   }
 
   #href(): string {
-    return `/umbraco${CONTENT_STUDIO_SECTION_PATH}/view/${this.#resolvedDestination()}`;
+    return `${CONTENT_STUDIO_SECTION_PATH}/view/${this.#resolvedDestination()}`;
   }
 
   #armRedirect(): void {

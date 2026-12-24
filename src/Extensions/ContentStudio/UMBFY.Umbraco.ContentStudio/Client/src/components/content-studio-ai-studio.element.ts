@@ -32,6 +32,7 @@ import {
 } from "../api/content-studio-http.js";
 import { CONTENT_STUDIO_AI_PREFLIGHT_MODAL } from "../modals/ai-preflight.modal.token.js";
 import { CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL } from "../modals/proposal-review.modal.token.js";
+import { contentStudioSelectStyles, selectOptions } from "../ui/select.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -620,12 +621,11 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
             <uui-label slot="label" for="cs-ai-operation"
               >${this.localize.term("contentStudio_aiStudioOperation")}</uui-label
             >
-            <uui-select
+            <select
               id="cs-ai-operation"
-              label=${this.localize.term("contentStudio_aiStudioOperation")}
-              .options=${operationOptions}
+              aria-label=${this.localize.term("contentStudio_aiStudioOperation")}
               @change=${(e: Event) => void this.#onOperationChange(e)}
-            ></uui-select>
+            >${selectOptions(operationOptions)}</select>
           </uui-form-layout-item>
         </uui-box>
 
@@ -701,16 +701,15 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
             <uui-label slot="label" for="cs-ai-connection"
               >${this.localize.term("contentStudio_aiStudioConnection")}</uui-label
             >
-            <uui-select
+            <select
               id="cs-ai-connection"
-              label=${this.localize.term("contentStudio_aiStudioConnection")}
-              .options=${connectionOptions}
+              aria-label=${this.localize.term("contentStudio_aiStudioConnection")}
               @change=${(e: Event) => {
                 this._connectionId = (e.target as HTMLSelectElement).value;
                 this._modelId = this.#connection()?.modelId ?? "";
                 void this.#refreshBusinessContextAvailability();
               }}
-            ></uui-select>
+            >${selectOptions(connectionOptions)}</select>
           </uui-form-layout-item>
           <uui-form-layout-item>
             <uui-label slot="label" for="cs-ai-model"
@@ -801,6 +800,7 @@ export class ContentStudioAiStudioElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     css`
       :host {
         display: block;

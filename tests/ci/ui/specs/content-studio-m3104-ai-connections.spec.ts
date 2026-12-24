@@ -32,7 +32,11 @@ async function openWizard(page: Page): Promise<void> {
 
 async function selectProvider(page: Page, providerId: string): Promise<boolean> {
   const choice = page.locator(`[data-testid="cs-ai-wizard-provider-${providerId}"]`);
-  if ((await choice.count()) === 0) return false;
+  if ((await choice.count()) === 0) {
+    // With one installed provider there is nothing to choose: the wizard starts with it.
+    const only = await page.locator('[data-testid="cs-ai-connection-wizard"]').getAttribute("data-provider-id");
+    return only === providerId;
+  }
   await choice.click();
   return true;
 }
@@ -76,35 +80,22 @@ async function assertNoWizardError(page: Page): Promise<void> {
   }
 }
 
-async function completeVerifyThroughReview(page: Page): Promise<void> {
-  await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 30_000 });
-  await page.locator('[data-testid="cs-ai-wizard-run-verify"]').click();
-  await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/succeeded|ready|ok/i);
+/** The connection is checked when Connect is continued, so the model step proves that the check passed. */
+async function expectCheckedConnection(page: Page): Promise<void> {
+  await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/succeeded|ready|ok|works|accepted/i);
   await expect(page.locator('[data-testid="cs-ai-wizard-model"]')).toBeVisible({ timeout: 30_000 });
-  await continueWizard(page);
+}
 
-  await expect(page.locator('[data-testid="cs-ai-wizard-scope"]')).toBeVisible({ timeout: 30_000 });
+async function completeFromModelStep(page: Page): Promise<void> {
+  await expectCheckedConnection(page);
   const scope = page.locator('[data-testid="cs-ai-wizard-scope-select"]');
-  const optionCount = await scope.locator("option").count();
-  if (optionCount > 1) {
-    // Prefer an authorised website when available (skip installation-wide index 0).
-    await scope.selectOption({ index: 1 });
-  }
+  // Prefer an authorised website when available (skip installation-wide index 0).
+  if ((await scope.locator("option").count()) > 1) await scope.selectOption({ index: 1 });
   await continueWizard(page);
 
   await expect(page.locator('[data-testid="cs-ai-wizard-consent"]')).toBeVisible({ timeout: 30_000 });
   await ackConsent(page);
-  await continueWizard(page);
-  await assertNoWizardError(page);
-
-  await expect(page.locator('[data-testid="cs-ai-wizard-review"]')).toBeVisible({ timeout: 60_000 });
-  await expect(
-    page
-      .locator('[data-testid="cs-ai-wizard-will-enable"]')
-      .or(page.locator('[data-testid="cs-ai-wizard-stay-disabled"]'))
-      .or(page.getByText(/Finish will enable|ready for authorised|keep this connection disabled/i)),
-  ).toBeVisible();
   await continueWizard(page);
   await assertNoWizardError(page);
 }
@@ -138,8 +129,8 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
       await shot(page, "02-no-provider-guidance");
     } else {
       await openWizard(page);
-      await expect(page.locator('[data-testid="cs-ai-wizard-provider"]')).toBeVisible();
-      await shot(page, "02-wizard-provider");
+      await expect(page.locator('[data-testid="cs-ai-wizard-credentials"]')).toBeVisible();
+      await shot(page, "02-wizard-connect");
 
       // OAuth flags / adapter gate: Sign in with ChatGPT stays disabled informational when OpenAI is present.
       if (await selectProvider(page, OPENAI)) {
@@ -149,7 +140,6 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
           await expect(oauth).toContainText(/Requires official authorization|Sign in with ChatGPT/i);
           await shot(page, "02b-oauth-informational-disabled");
         }
-        await continueWizard(page);
         await expect(page.locator('[data-testid="cs-ai-wizard-credentials"]')).toBeVisible({ timeout: 15_000 });
         await expect(page.locator('[data-testid="cs-ai-wizard-secret"]')).toBeVisible();
         await expect(page.getByText(/Uses the official OpenAI API endpoint/i)).toBeVisible();
@@ -194,7 +184,6 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     if (!(await selectProvider(page, PILOT_FAKE))) {
       test.skip(true, "Pilot Fake AI provider not registered (CONTENT_STUDIO_PILOT_FAKE_AI)");
     }
-    await continueWizard(page);
     await expect(page.locator('[data-testid="cs-ai-wizard-credentials"]')).toBeVisible();
     await fillPilotCredentials(page, `M3104 lifecycle ${Date.now()}`);
     await continueWizard(page);
@@ -202,7 +191,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 60_000 });
     await shot(page, "10-verify-after-disabled-create");
 
-    await completeVerifyThroughReview(page);
+    await completeFromModelStep(page);
     await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, { timeout: 60_000 });
     await expect(page.locator('[data-testid="cs-ai-connection-row"]').first()).toBeVisible({ timeout: 60_000 });
     await shot(page, "11-connection-enabled-after-finish");
@@ -219,21 +208,22 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     if (!(await selectProvider(page, PILOT_FAKE))) {
       test.skip(true, "Pilot Fake AI provider not registered");
     }
-    await continueWizard(page);
     await fillPilotCredentials(page, `M3104 fail-verify ${Date.now()}`, FAIL_ENDPOINT);
     await continueWizard(page);
-    await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 60_000 });
-    await page.locator('[data-testid="cs-ai-wizard-run-verify"]').click();
-    await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/fail|failed/i);
+    await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/fail|failed/i, {
+      timeout: 60_000,
+    });
+    await expect(page.locator('[data-testid="cs-ai-wizard-credentials"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="cs-ai-wizard-model-manual"]')).toHaveCount(0);
-    await expect(page.getByText(/only after successful authentication/i)).toBeVisible();
     await shot(page, "12-failed-verify-no-manual-model");
 
-    // Continue without healthy verify must stay on verify.
+    // Continue checks again and must stay on Connect while the check fails.
     await continueWizard(page);
-    await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible();
-    await expect(page.locator(".error, [role='alert']").first()).toBeVisible();
+    await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/fail|failed/i, {
+      timeout: 60_000,
+    });
+    await expect(page.locator('[data-testid="cs-ai-wizard-credentials"]')).toBeVisible();
 
     // Cancel incomplete creation — no enabled orphan.
     await page.locator('[data-testid="cs-ai-wizard-cancel"]').click();
@@ -252,7 +242,6 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     if (!(await selectProvider(page, PILOT_FAKE))) {
       test.skip(true, "Pilot Fake AI provider not registered");
     }
-    await continueWizard(page);
     await fillPilotCredentials(page, `M3104 back-nav ${Date.now()}`);
     await continueWizard(page);
     await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 60_000 });
@@ -264,11 +253,8 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     await expect(page.locator('[data-testid="cs-ai-wizard-back"]')).toHaveCount(0);
     await shot(page, "14-back-after-create-provider-locked");
 
-    await continueWizard(page);
-    await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible();
-
-    // Start verify then switch Studio website underneath the modal (stale guard).
-    const verifyClick = page.locator('[data-testid="cs-ai-wizard-run-verify"]').click();
+    // Continue, then switch Studio website underneath the modal (stale guard).
+    const nextClick = continueWizard(page);
     try {
       await selectStudioWebsite(page, "Harbour");
     } catch {
@@ -278,7 +264,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
         // Single-site hosts cannot exercise the stale switch path.
       }
     }
-    await verifyClick;
+    await nextClick;
     await shot(page, "15-website-switch-during-verify");
 
     await page.locator('[data-testid="cs-ai-wizard-cancel"]').click();
@@ -298,7 +284,8 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     }
     await edit.click();
     await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('[data-testid="cs-ai-wizard-credential-preserved"], [data-testid="cs-ai-wizard-credentials"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cs-ai-wizard-credentials"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cs-ai-wizard-credential-preserved"]')).toBeVisible();
     await shot(page, "16-edit-credential-preserved");
 
     const replace = page.locator('[data-testid="cs-ai-wizard-replace-secret"]');
@@ -342,7 +329,6 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
       await page.unroute("**/umbfy/content-studio/ai/connections**");
       test.skip(true, "Pilot Fake AI provider not registered");
     }
-    await continueWizard(page);
     await fillPilotCredentials(page, `M3104 delayed-create ${Date.now()}`);
     const nextPromise = continueWizard(page);
     // Cancel while create is in-flight / completing — ownership cleanup must run.
@@ -367,18 +353,10 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     if (!(await selectProvider(page, PILOT_FAKE))) {
       test.skip(true, "Pilot Fake AI provider not registered");
     }
-    await continueWizard(page);
     await fillPilotCredentials(page, `M3104 consent-scope ${Date.now()}`);
     await continueWizard(page);
     await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 60_000 });
-    await page.locator('[data-testid="cs-ai-wizard-run-verify"]').click();
-    await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/succeeded|ready|ok/i, {
-      timeout: 60_000,
-    });
-    await expect(page.locator('[data-testid="cs-ai-wizard-model"]')).toBeVisible({ timeout: 30_000 });
-    await continueWizard(page);
-
-    await expect(page.locator('[data-testid="cs-ai-wizard-scope"]')).toBeVisible({ timeout: 30_000 });
+    await expectCheckedConnection(page);
     const scope = page.locator('[data-testid="cs-ai-wizard-scope-select"]');
     const optionCount = await scope.locator("option").count();
     if (optionCount < 2) {
@@ -389,13 +367,9 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     await continueWizard(page);
 
     await expect(page.locator('[data-testid="cs-ai-wizard-consent"]')).toBeVisible({ timeout: 30_000 });
-    await page.locator('[data-testid="cs-ai-wizard-consent-ack"]').click();
-    await continueWizard(page);
-    await expect(page.locator('[data-testid="cs-ai-wizard-review"]')).toBeVisible({ timeout: 30_000 });
+    await ackConsent(page);
 
-    // Back through consent to scope, change scope, then forward — prior consent must clear.
-    await page.locator('[data-testid="cs-ai-wizard-back"]').click();
-    await expect(page.locator('[data-testid="cs-ai-wizard-consent"]')).toBeVisible();
+    // Back to the model step, change the website, then forward — prior consent must clear.
     await page.locator('[data-testid="cs-ai-wizard-back"]').click();
     await expect(page.locator('[data-testid="cs-ai-wizard-scope"]')).toBeVisible();
     await scope.selectOption({ index: 0 });
@@ -444,8 +418,6 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     await expect(page.getByTestId("cs-ai-wizard-lifecycle-note").or(page.getByTestId("cs-ai-wizard-pending")).first()).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 30_000 });
-    await page.locator('[data-testid="cs-ai-wizard-run-verify"]').click();
     await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/fail|failed/i, {
       timeout: 60_000,
     });
@@ -484,7 +456,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     await editConnectionById(page, enabledId);
     await fillUuiInput(page, "cs-ai-wizard-name", renamed);
     await continueWizard(page);
-    await completeVerifyThroughReview(page);
+    await completeFromModelStep(page);
     await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, { timeout: 90_000 });
     await expectConnectionState(page, enabledId, { enabled: true, displayName: renamed });
     await shot(page, "24-rename-finish-still-enabled");
@@ -528,22 +500,15 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
       await page.unroute(matchCollection, createRoute);
       test.skip(true, "Pilot Fake AI provider not registered");
     }
-    await continueWizard(page);
     await fillPilotCredentials(page, delayedName);
     await continueWizard(page);
     await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 60_000 });
     expect(delayedId).toBeTruthy();
     await page.unroute(matchCollection, createRoute);
 
-    await page.locator('[data-testid="cs-ai-wizard-run-verify"]').click();
-    await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/succeeded|ready|ok/i, {
-      timeout: 60_000,
-    });
-    await continueWizard(page);
+    await expectCheckedConnection(page);
     await continueWizard(page);
     await ackConsent(page);
-    await continueWizard(page);
-    await expect(page.locator('[data-testid="cs-ai-wizard-will-enable"]')).toBeVisible({ timeout: 30_000 });
 
     await page.route("**/umbfy/content-studio/ai/connections/**/enable**", async (route) => {
       await new Promise((r) => setTimeout(r, 2500));
@@ -597,7 +562,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     await expect(page.getByTestId("cs-ai-wizard-lifecycle-note").or(page.getByTestId("cs-ai-wizard-pending")).first()).toBeVisible({
       timeout: 30_000,
     });
-    await completeVerifyThroughReview(page);
+    await completeFromModelStep(page);
     await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, { timeout: 90_000 });
     await expectConnectionState(page, id, { enabled: true });
     await shot(page, "26-security-restore-still-enabled");
@@ -619,7 +584,7 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
 
     await page.locator(`[data-testid="cs-ai-connection-toggle-enabled"][data-connection-id="${disabledId}"]`).click();
     // Dashboard toggle opens Umbraco confirm modal before calling disable.
-    const confirmDisable = page.getByRole("button", { name: /^Disable$/i }).last();
+    const confirmDisable = page.getByRole("button", { name: /^Turn off$/i }).last();
     await expect(confirmDisable).toBeVisible({ timeout: 15_000 });
     await confirmDisable.click();
     await expect
@@ -632,21 +597,16 @@ test.describe("Content Studio M3.10.4 AI connections", () => {
     await editConnectionById(page, disabledId);
     await fillUuiInput(page, "cs-ai-wizard-name", `${disabledName} kept`);
     await continueWizard(page);
-    await completeVerifyThroughReviewExpectStayDisabled(page);
+    await completeExpectStayDisabled(page);
     await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, { timeout: 90_000 });
     await expectConnectionState(page, disabledId, { enabled: false, displayName: `${disabledName} kept` });
     await shot(page, "27-disabled-edit-stays-disabled");
 
     await editConnectionById(page, disabledId);
     await continueWizard(page);
-    await page.locator('[data-testid="cs-ai-wizard-run-verify"]').click();
-    await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/succeeded|ready|ok/i, {
-      timeout: 60_000,
-    });
-    await continueWizard(page);
+    await expectCheckedConnection(page);
     await continueWizard(page);
     await ackConsent(page);
-    await continueWizard(page);
     await expect(page.locator('[data-testid="cs-ai-wizard-request-enable"]')).toBeVisible({ timeout: 30_000 });
     const enableOpt = page.locator('[data-testid="cs-ai-wizard-request-enable"] uui-checkbox').first();
     await enableOpt.click();
@@ -794,7 +754,6 @@ async function createPilotConnectionThroughWizard(
     await openWizard(page);
     const selected = await selectProvider(page, PILOT_FAKE);
     if (!selected) return "";
-    await continueWizard(page);
     await fillPilotCredentials(page, name);
     await continueWizard(page);
     await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 60_000 });
@@ -802,7 +761,7 @@ async function createPilotConnectionThroughWizard(
       throw new Error(`Expected Pilot Fake create to return a connection id for "${name}"`);
     }
     if (options.finish) {
-      await completeVerifyThroughReview(page);
+      await completeFromModelStep(page);
       await expect(page.locator('[data-testid="cs-ai-connection-wizard"]')).toHaveCount(0, {
         timeout: 90_000,
       });
@@ -813,20 +772,12 @@ async function createPilotConnectionThroughWizard(
   }
 }
 
-async function completeVerifyThroughReviewExpectStayDisabled(page: Page): Promise<void> {
-  await expect(page.locator('[data-testid="cs-ai-wizard-verify"]')).toBeVisible({ timeout: 30_000 });
-  await page.locator('[data-testid="cs-ai-wizard-run-verify"]').click();
-  await expect(page.locator('[data-testid="cs-ai-wizard-verify-result"]')).toContainText(/succeeded|ready|ok/i, {
-    timeout: 60_000,
-  });
-  await continueWizard(page);
-  await expect(page.locator('[data-testid="cs-ai-wizard-scope"]')).toBeVisible({ timeout: 30_000 });
+async function completeExpectStayDisabled(page: Page): Promise<void> {
+  await expectCheckedConnection(page);
   await continueWizard(page);
   await expect(page.locator('[data-testid="cs-ai-wizard-consent"]')).toBeVisible({ timeout: 30_000 });
   await ackConsent(page);
-  await continueWizard(page);
-  await expect(page.locator('[data-testid="cs-ai-wizard-review"]')).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('[data-testid="cs-ai-wizard-stay-disabled"]')).toBeVisible();
-  // Do not check request-enable — leave intentionally disabled.
+  // Leave the offer to turn it on unticked: the connection was switched off on purpose.
+  await expect(page.locator('[data-testid="cs-ai-wizard-request-enable"]')).toBeVisible();
   await continueWizard(page);
 }

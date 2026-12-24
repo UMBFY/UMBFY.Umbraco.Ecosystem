@@ -78,7 +78,7 @@ test.describe("Content Studio M3.10.6 final UX", () => {
       timeout: 60_000,
     });
     await expect(
-      page.getByText(/Setup|Onboarding|Content Mapping|AI Workspace|Get started|prerequisite/i).first(),
+      page.getByText(/Setup|Onboarding|Content Mapping|Improve text|Get started|prerequisite/i).first(),
     ).toBeVisible({ timeout: 60_000 });
     await shot(page, "onboarding-summary");
   });
@@ -530,7 +530,7 @@ test.describe("Content Studio M3.10.6 final UX", () => {
     await shot(page, "overview-light");
     await toggleTheme(page, "dark");
     await shot(page, "overview-dark");
-    await expect(page.getByRole("link", { name: /AI Workspace/i }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /Improve text/i }).first()).toBeVisible();
     await toggleTheme(page, "light");
   });
 });

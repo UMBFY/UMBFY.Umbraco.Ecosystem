@@ -21,6 +21,7 @@ import { EMPTY_GUID, filterConnectionsForSite } from "./content-studio-ai-worksp
 import { PAGE_QUALITY_TERMS, plainText } from "./page-content.helpers.js";
 import { DestinationRequestGate, documentEditorHref } from "./studio-destination.shared.js";
 import { acceptedTextIds, canAccept, groupTexts, skippedByReason, TRANSLATION_SKIP_TERMS } from "./translation.helpers.js";
+import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
 
 /** Longer than the default job time limit, so the translation appears by itself when it is ready. */
 const MAX_POLLS = 100;
@@ -242,13 +243,12 @@ export class ContentStudioTranslationElement extends UmbLitElement {
   #select(id: string, term: string, value: string, options: { name: string; value: string }[], pick: (value: string) => void) {
     return html`<div class="field">
       <uui-label for=${id}>${this.localize.term(term)}</uui-label>
-      <uui-select
+      <select
         id=${id}
-        label=${this.localize.term(term)}
+        aria-label=${this.localize.term(term)}
         ?disabled=${this._busy}
-        .options=${options.map((o) => ({ ...o, selected: o.value === value }))}
         @change=${(e: Event) => this.#choose(() => pick((e.target as HTMLSelectElement).value))}
-      ></uui-select>
+      >${selectOptions(options.map((o) => ({ ...o, selected: o.value === value })))}</select>
     </div>`;
   }
 
@@ -260,13 +260,15 @@ export class ContentStudioTranslationElement extends UmbLitElement {
           if (this._target === v) this._target = this._languages.find((l) => l.isoCode !== v)?.isoCode ?? "";
         })}
         ${this.#select("cs-tr-target", "contentStudio_translationTo", this._target, languages.filter((l) => l.value !== this._source), (v) => (this._target = v))}
-        ${this.#select(
-          "cs-tr-connection",
-          "contentStudio_aiStudioConnection",
-          this._connectionId,
-          this._connections.map((c) => ({ name: c.displayName, value: c.id })),
-          (v) => (this._connectionId = v),
-        )}
+        ${this._connections.length > 1
+          ? this.#select(
+              "cs-tr-connection",
+              "contentStudio_aiStudioConnection",
+              this._connectionId,
+              this._connections.map((c) => ({ name: c.displayName, value: c.id })),
+              (v) => (this._connectionId = v),
+            )
+          : nothing}
       </div>
       <uui-checkbox
         label=${this.localize.term("contentStudio_translationReplace")}
@@ -410,6 +412,7 @@ export class ContentStudioTranslationElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     UmbTextStyles,
     css`
       :host {

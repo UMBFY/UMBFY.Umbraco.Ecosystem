@@ -3,9 +3,9 @@ import {
   captureOnboardingActivationScope,
   captureOnboardingMutationScope,
   evaluateStudioReadiness,
-  formatReadinessProgress,
   isOnboardingActivationScopeCurrent,
   isOnboardingMutationScopeCurrent,
+  isSetupStepDone,
   ONBOARDING_STEP_IDS,
   resolveOnboardingPresentationForSite,
   writeOnboardingSession,
@@ -41,7 +41,8 @@ describe("evaluateStudioReadiness", () => {
     expect(report.progress.applicable).toBe(0);
     expect(report.progress.unresolved).toBeGreaterThan(0);
     expect(report.coreComplete).toBe(false);
-    expect(formatReadinessProgress(report.progress)).toContain("unavailable");
+    expect(isSetupStepDone(report, "website-languages")).toBe(false);
+    expect(isSetupStepDone(report, "ai-connection")).toBe(false);
   });
 
   it("does not set coreComplete when mandatory checks are unavailable even if others are ready", () => {
@@ -129,10 +130,9 @@ describe("evaluateStudioReadiness", () => {
     expect(report.progress.unresolved).toBe(0);
     expect(report.progress.completed).toBe(report.progress.applicable);
     expect(report.coreComplete).toBe(true);
-    expect(report.reviewCandidate).toBe(true);
   });
 
-  it("does not complete readiness for a Draft assigned profile", () => {
+  it("reports a Draft profile as unfinished without holding AI back", () => {
     const report = evaluateStudioReadiness({
       websitesCount: 1,
       selectedSiteRootKey: "site-a",
@@ -148,8 +148,9 @@ describe("evaluateStudioReadiness", () => {
     });
     expect(report.checks.find((c) => c.id === "business-profile")?.status).toBe("incomplete");
     expect(report.checks.find((c) => c.id === "business-profile")?.bodyKey).toContain("draft");
-    expect(report.coreComplete).toBe(false);
-    expect(report.reviewCandidate).toBe(false);
+    expect(report.checks.find((c) => c.id === "business-profile")?.requirement).toBe("optional");
+    expect(report.coreComplete).toBe(true);
+    expect(isSetupStepDone(report, "ai-connection")).toBe(true);
   });
 
   it("blocks Archived assigned profiles", () => {
@@ -176,7 +177,6 @@ describe("evaluateStudioReadiness", () => {
       "contentStudio_ready_business_profile_incomplete",
     );
     expect(missingStatus.coreComplete).toBe(false);
-    expect(missingStatus.reviewCandidate).toBe(false);
 
     const weird = evaluateStudioReadiness({
       websitesCount: 1,
@@ -276,15 +276,41 @@ describe("evaluateStudioReadiness", () => {
     expect(report.checks.find((c) => c.id === "credentials-data-protection")?.status).toBe("blocked");
   });
 
-  it("detects welcome candidate for fresh installs", () => {
-    const report = evaluateStudioReadiness({
+  it("needs only a website and a working AI connection", () => {
+    const ready = evaluateStudioReadiness({
       websitesCount: 1,
+      selectedSiteRootKey: "site-a",
       culturesCount: 0,
       knowledgeSourceCount: 0,
-      aiConnectionReady: false,
+      providersInstalledCount: 1,
+      aiConnectionConfigured: true,
+      aiConnectionReady: true,
+      credentialOperationsAllowed: true,
+      consentActive: true,
     });
-    expect(report.welcomeCandidate).toBe(true);
-    expect(report.reviewCandidate).toBe(false);
+    expect(ready.checks.filter((c) => c.requirement === "required").map((c) => c.id)).toEqual([
+      "website",
+      "culture",
+      "ai-providers",
+      "ai-connection",
+      "credentials-data-protection",
+      "consent",
+    ]);
+    expect(ready.coreComplete).toBe(true);
+
+    const noConsent = evaluateStudioReadiness({
+      websitesCount: 1,
+      selectedSiteRootKey: "site-a",
+      culturesCount: 0,
+      providersInstalledCount: 1,
+      aiConnectionConfigured: true,
+      aiConnectionReady: true,
+      credentialOperationsAllowed: true,
+      consentActive: false,
+    });
+    expect(isSetupStepDone(noConsent, "website-languages")).toBe(true);
+    expect(isSetupStepDone(noConsent, "ai-connection")).toBe(false);
+    expect(isSetupStepDone(undefined, "ai-connection")).toBe(false);
   });
 
   it("treats scoped knowledge failures as unavailable rather than complete", () => {
@@ -303,9 +329,9 @@ describe("ONBOARDING_STEP_IDS", () => {
   it("covers the seven guided setup steps", () => {
     expect(ONBOARDING_STEP_IDS).toEqual([
       "website-languages",
+      "ai-connection",
       "business-profile",
       "brand-identity",
-      "ai-connection",
       "website-knowledge",
       "semantic-mappings",
       "summary",
@@ -488,7 +514,7 @@ describe("shared profile readiness signals", () => {
       consentActive: true,
     });
     expect(report.checks.find((c) => c.id === "knowledge-sources")?.status).toBe("incomplete");
-    expect(report.coreComplete).toBe(false);
+    expect(report.coreComplete).toBe(true);
   });
 });
 
@@ -503,15 +529,10 @@ describe("website-specific onboarding resume", () => {
 
   it("resets to website-languages when the target website has no saved session", () => {
     writeOnboardingSession({ lastStepId: "summary", skippedStepIds: ["brand-identity"] }, "site-a");
-    const forSiteB = resolveOnboardingPresentationForSite("site-b", {
-      step: "summary",
-      skippedStepIds: ["brand-identity"],
-      reviewMode: true,
-    });
+    const forSiteB = resolveOnboardingPresentationForSite("site-b");
     expect(forSiteB.hasSavedSession).toBe(false);
     expect(forSiteB.step).toBe("website-languages");
     expect(forSiteB.skippedStepIds).toEqual([]);
-    expect(forSiteB.reviewMode).toBe(false);
 
     const forSiteA = resolveOnboardingPresentationForSite("site-a");
     expect(forSiteA.hasSavedSession).toBe(true);
@@ -520,12 +541,8 @@ describe("website-specific onboarding resume", () => {
   });
 
   it("defaults to website-languages when saved session has no valid step (never inherits another site)", () => {
-    writeOnboardingSession({ dismissedWelcome: true, lastStepId: "not-a-real-step" }, "site-c");
-    const resolved = resolveOnboardingPresentationForSite("site-c", {
-      step: "summary",
-      skippedStepIds: ["brand-identity"],
-      reviewMode: true,
-    });
+    writeOnboardingSession({ skippedStepIds: ["brand-identity"], lastStepId: "not-a-real-step" }, "site-c");
+    const resolved = resolveOnboardingPresentationForSite("site-c");
     expect(resolved.hasSavedSession).toBe(true);
     expect(resolved.step).toBe("website-languages");
   });

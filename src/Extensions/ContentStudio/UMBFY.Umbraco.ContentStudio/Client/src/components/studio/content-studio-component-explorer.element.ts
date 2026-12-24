@@ -23,6 +23,7 @@ import {
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import { DestinationRequestGate } from "./studio-destination.shared.js";
+import { contentStudioSelectStyles } from "../../ui/select.js";
 
 @customElement("umbfy-content-studio-component-explorer")
 export class ContentStudioComponentExplorerElement extends UmbLitElement {
@@ -344,11 +345,11 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
                     data-testid="cs-component-explorer-doctype"
                     @change=${this.#onDocumentTypeChange}
                   >
-                    <option value="" ?selected=${!this._documentTypeKey}>Select document type</option>
+                    <option value="" .selected=${!this._documentTypeKey}>Select document type</option>
                     ${(this._catalogue?.documentTypes ?? []).map(
                       (d) => html`<option
                         value=${d.key}
-                        ?selected=${d.key === this._documentTypeKey}
+                        .selected=${d.key === this._documentTypeKey}
                       >${d.name} (${d.alias})</option>`,
                     )}
                   </select>
@@ -360,11 +361,11 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
                     @change=${this.#onPropertyChange}
                     ?disabled=${compositionProperties.length === 0}
                   >
-                    <option value="" ?selected=${!this._propertyTypeKey}>All composition properties</option>
+                    <option value="" .selected=${!this._propertyTypeKey}>All composition properties</option>
                     ${compositionProperties.map(
                       (p) => html`<option
                         value=${p.key}
-                        ?selected=${p.key === this._propertyTypeKey}
+                        .selected=${p.key === this._propertyTypeKey}
                       >${p.name} (${p.alias})</option>`,
                     )}
                   </select>
@@ -590,6 +591,7 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
   }
 
   static override styles = [
+    contentStudioSelectStyles,
     UmbTextStyles,
     css`
       :host {
@@ -633,7 +635,6 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
       }
       .field select {
         min-width: 14rem;
-        padding: 0.35rem 0.5rem;
       }
       .layout {
         display: grid;

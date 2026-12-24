@@ -10,6 +10,20 @@
 - **Fixed:** a page type without language or segment variants was offered with a block editor that holds a varying block.
   Umbraco cannot edit that combination. Planning now stops and names the block, before anything is sent to the AI.
 - **Fixed:** blocks whose settings are all optional were reported as needing input.
+- **Changed:** setup needs two things only: a website and an AI connection. Business profile, brand, knowledge and content
+  mapping are optional and marked as such. Setup opens at the first unfinished step and ends at "Create your first page".
+- **Changed:** the AI connection wizard has three steps instead of six: connect, model and website, consent. The connection
+  is checked when you continue, and finishing turns it on. If the AI address is not allowed yet, the wizard shows the
+  exact `appsettings.json` lines to add. The consent text and rules are unchanged.
+- **Added:** "Create page" in the menu. The page name and brief come first, the website is chosen as the parent, and
+  choices with one option are hidden.
+- **Changed:** "AI Workspace" is now "Improve text". When no fields are linked for a page type it leads you to that
+  screen, with the page type selected, instead of to a button that cannot be used.
+- **Changed:** Overview starts with what you can do. All dropdowns share one style, and headings have one size.
+- **Fixed:** links between Content Studio screens used addresses without `/umbraco`, which failed after a reload.
+- **Fixed:** warnings in the connection wizard were hard to read, and a failed check showed only the words of the AI service.
+- **Fixed:** the chosen website was not always shown in the connection wizard, and an AI connection that was on was labelled
+  "Disable".
 - **Changed:** validation retries now tell the model why its answer was rejected.
 - **Changed:** `Ai:Jobs:RequestTimeoutSeconds` (now 110) limits one provider call and is enforced for every provider. New
   `JobTimeoutSeconds` (600) limits the whole job. `Ai:RequestTimeoutSeconds` is now 120.
@@ -44,7 +58,7 @@
 - **Fixed:** on Umbraco 18 the job workers started before the package tables existed and logged errors on first install.
 - **Fixed:** edits to a page plan, and its approval, were not stored in the database.
 - **Added:** connection settings with fixed choices show a dropdown.
-- See ADR-0025 and `CONTENT-ENGINE-DESIGN.md` for the new direction. Schema remains **13**.
+- See ADR-0025 and `CONTENT-ENGINE-DESIGN.md` for the new direction. Schema is now **14**.
 
 ### 0.4.1
 - **Final M4.2 review corrections:** authenticated named-page confirmations bind the actual business

@@ -403,7 +403,7 @@ export async function advanceToGenerateSurface(page: Page): Promise<void> {
   });
   await page.locator('[data-testid="cs-ai-continue-context"]').click();
   await expect(
-    page.getByText(/Semantic mappings|Transmission consent|Selected content|Not ready|Ready/i).first(),
+    page.getByText(/Fields linked|Link the fields first|Consent given|Consent needed/i).first(),
   ).toBeVisible({ timeout: 60_000 });
   await page.locator('[data-testid="cs-ai-continue-generate"]').click();
   await expect(page.locator('[data-testid="cs-ai-generate"]').first()).toBeVisible({

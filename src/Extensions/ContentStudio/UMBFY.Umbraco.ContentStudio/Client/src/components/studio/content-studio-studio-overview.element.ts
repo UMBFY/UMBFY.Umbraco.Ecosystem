@@ -4,9 +4,10 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
   CONTENT_STUDIO_SECTION_PATH,
-  CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS,
   CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS,
   CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
+  CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS,
+  CONTENT_STUDIO_VIEW_CREATE_PAGE_ALIAS,
   CONTENT_STUDIO_VIEW_HEALTH_ALIAS,
   CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
   CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS,
@@ -22,9 +23,8 @@ import {
   fetchContentStudioOverview,
   type ContentStudioOverview,
 } from "../../api/content-studio-intelligence.api.js";
-import { fetchContentHealthSummary, formatCoverage, formatScore } from "../../api/content-studio-health.api.js";
+import { fetchContentHealthSummary, formatScore } from "../../api/content-studio-health.api.js";
 import { fetchKnowledgeSources } from "../../api/content-studio-business-profiles.api.js";
-import { fetchGenerationJobs } from "../../api/content-studio-jobs.api.js";
 import {
   requestErrorKind,
   type ContentStudioAuthConfig,
@@ -32,16 +32,18 @@ import {
 } from "../../api/content-studio-http.js";
 import { buildStudioSetupActions } from "./studio-setup-actions.js";
 import {
-  evaluateStudioReadiness,
-  readOnboardingSession,
-  writeOnboardingSession,
-} from "./studio-readiness.js";
-import {
   filterKnowledgeSourcesForStudioScope,
   resolveCultureSelectionState,
   studioCultureFilterFromSelection,
-  studioCultureListQuery,
 } from "./studio-destination.shared.js";
+
+/** What people come here to do, in the order they usually do it. */
+const TASKS = [
+  { id: "create", alias: CONTENT_STUDIO_VIEW_CREATE_PAGE_ALIAS, icon: "icon-add", usesAi: true, titleKey: "contentStudio_studioTaskCreateTitle", bodyKey: "contentStudio_studioTaskCreateBody" },
+  { id: "improve", alias: CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS, icon: "icon-wand", usesAi: true, titleKey: "contentStudio_studioTaskImproveTitle", bodyKey: "contentStudio_studioTaskImproveBody" },
+  { id: "translate", alias: CONTENT_STUDIO_VIEW_CONTENT_EXPLORER_ALIAS, icon: "icon-globe", usesAi: true, titleKey: "contentStudio_studioTaskTranslateTitle", bodyKey: "contentStudio_studioTaskTranslateBody" },
+  { id: "health", alias: CONTENT_STUDIO_VIEW_HEALTH_ALIAS, icon: "icon-checkbox", usesAi: false, titleKey: "contentStudio_studioTaskHealthTitle", bodyKey: "contentStudio_studioTaskHealthBody" },
+] as const;
 
 @customElement("umbfy-content-studio-studio-overview")
 export class ContentStudioStudioOverviewElement extends UmbLitElement {
@@ -58,16 +60,10 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
   private _knowledgeFailed = false;
 
   @state()
-  private _recentJobs?: number;
-
-  @state()
   private _loading = true;
 
   @state()
   private _error?: ContentStudioRequestErrorKind;
-
-  @state()
-  private _dismissedWelcome = false;
 
   #loadKey = "";
   #studio?: ContentStudioStudioContext;
@@ -80,7 +76,6 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
       this.#studio = ctx;
       this.observe(ctx.snapshot, (snapshot) => {
         this._snapshot = snapshot;
-        this._dismissedWelcome = !!readOnboardingSession(snapshot.selectedSiteRootKey).dismissedWelcome;
         // Reload when site/culture/generation settle (not while the shell is still loading).
         if (snapshot.loading) return;
         const key = `${snapshot.generation}|${snapshot.selectedSiteRootKey ?? ""}|${snapshot.selectedCulture ?? ""}`;
@@ -112,7 +107,6 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
     this._overview = undefined;
     this._knowledgeCount = undefined;
     this._knowledgeFailed = false;
-    this._recentJobs = undefined;
 
     try {
       const getConfig = () => this.#authConfig();
@@ -153,7 +147,6 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
         }),
         snap?.selectedCulture,
       );
-      const cultureQuery = studioCultureListQuery(cultureFilter);
 
       if (snap?.assignedProfile?.id && snap.selectedSiteRootKey && cultureFilter.kind !== "unresolved") {
         try {
@@ -176,32 +169,6 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
       } else {
         this._knowledgeCount = undefined;
         this._knowledgeFailed = false;
-      }
-
-      try {
-        if (cultureFilter.kind === "unresolved") {
-          if (!signal?.aborted && studio?.getGeneration() === generation) {
-            this._recentJobs = undefined;
-          }
-        } else {
-          const jobs = await fetchGenerationJobs(
-            getConfig,
-            {
-              take: 5,
-              skip: 0,
-              siteRootKey: snap?.selectedSiteRootKey,
-              ...cultureQuery,
-            },
-            signal,
-          );
-          if (!signal?.aborted && studio?.getGeneration() === generation) {
-            this._recentJobs = jobs.items?.length ?? 0;
-          }
-        }
-      } catch {
-        if (!signal?.aborted && studio?.getGeneration() === generation) {
-          this._recentJobs = undefined;
-        }
       }
 
       if (signal?.aborted || studio?.getGeneration() !== generation) return;
@@ -238,50 +205,6 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
     });
   }
 
-  #onboardingHref(review = false): string {
-    const site = this._snapshot?.selectedSiteRootKey;
-    if (review) writeOnboardingSession({ reviewMode: true }, site);
-    else writeOnboardingSession({ reviewMode: false }, site);
-    return this.#hrefForAlias(CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS);
-  }
-
-  #dismissWelcome(): void {
-    this._dismissedWelcome = true;
-    writeOnboardingSession({ dismissedWelcome: true }, this._snapshot?.selectedSiteRootKey);
-  }
-
-  #readinessReport() {
-    const snap = this._snapshot;
-    if (!snap || snap.loading) return undefined;
-    return evaluateStudioReadiness({
-      websitesFailed: snap.websitesFailed,
-      culturesFailed: snap.culturesFailed,
-      profilesFailed: snap.profilesFailed,
-      aiConnectionsFailed: snap.aiConnectionsFailed,
-      websitesCount: snap.websites.length,
-      selectedSiteRootKey: snap.selectedSiteRootKey,
-      culturesCount: snap.cultures.length,
-      selectedCulture: snap.selectedCulture,
-      assignedProfile: snap.assignedProfile,
-      knowledgeSourceCount: this._knowledgeCount ?? 0,
-      knowledgeFailed: this._knowledgeFailed,
-      // Overview uses bootstrap aiReady only as a coarse signal; Setup evaluates operational eligibility.
-      aiConnectionReady: snap.aiReady,
-      providersInstalledCount: snap.aiReady ? 1 : 0,
-    });
-  }
-
-  #welcomeCandidate(): boolean {
-    const report = this.#readinessReport();
-    return !!report?.welcomeCandidate && !this._dismissedWelcome && !report.reviewCandidate;
-  }
-
-  #hasIncompleteSetup(): boolean {
-    const report = this.#readinessReport();
-    if (report?.reviewCandidate && report.coreComplete) return false;
-    return this.#setupActions().length > 0;
-  }
-
   override render() {
     if (this._loading && !this._overview) {
       return html`<div class="page"><uui-loader></uui-loader></div>`;
@@ -309,6 +232,13 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
     const overview = this._overview;
     const health = overview?.health;
     const actions = this.#setupActions();
+    const needsAi = actions.some((action) => action.id === "ai");
+    const suggestions = actions.filter((action) => action.id !== "ai");
+    const servicesFailed =
+      this._snapshot?.profilesFailed ||
+      this._snapshot?.aiConnectionsFailed ||
+      this._snapshot?.capabilitiesFailed ||
+      this._knowledgeFailed;
 
     return html`
       <div class="page" data-testid="cs-studio-overview">
@@ -317,28 +247,48 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
           <p>${this.localize.term("contentStudio_studioOverviewTagline")}</p>
         </header>
 
-        ${this.#welcomeCandidate()
+        ${needsAi
           ? html`
-              <uui-box data-testid="cs-studio-welcome">
-                <h2>${this.localize.term("contentStudio_studioWelcomeTitle")}</h2>
-                <p>${this.localize.term("contentStudio_studioWelcomeBody")}</p>
-                <div class="welcome-actions">
-                  <uui-button
-                    look="primary"
-                    color="positive"
-                    data-testid="cs-studio-get-started"
-                    href=${this.#onboardingHref(false)}
-                    >${this.localize.term("contentStudio_studioGetStarted")}</uui-button
-                  >
-                  <uui-button look="secondary" data-testid="cs-studio-welcome-dismiss" @click=${() => this.#dismissWelcome()}
-                    >${this.localize.term("contentStudio_studioWelcomeDismiss")}</uui-button
-                  >
-                </div>
+              <uui-box data-testid="cs-studio-welcome" headline=${this.localize.term("contentStudio_studioWelcomeTitle")}>
+                <ol class="start">
+                  <li>
+                    <div>
+                      <strong>${this.localize.term("contentStudio_studioConnectAi")}</strong>
+                      <span>${this.localize.term("contentStudio_studioConnectAiHint")}</span>
+                    </div>
+                    <uui-button
+                      look="primary"
+                      color="positive"
+                      data-testid="cs-studio-get-started"
+                      href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS)}
+                      >${this.localize.term("contentStudio_studioConnectAi")}</uui-button
+                    >
+                  </li>
+                  <li>
+                    <div>
+                      <strong>${this.localize.term("contentStudio_studioCreateFirstPage")}</strong>
+                      <span>${this.localize.term("contentStudio_studioTaskCreateBody")}</span>
+                    </div>
+                  </li>
+                </ol>
               </uui-box>
             `
           : nothing}
 
-        <section class="metrics" aria-label=${this.localize.term("contentStudio_studioOverviewTitle")}>
+        <nav class="tasks" aria-label=${this.localize.term("contentStudio_studioOverviewTagline")}>
+          ${TASKS.map(
+            (task) => html`<a class="task" data-testid=${`cs-studio-task-${task.id}`} href=${this.#hrefForAlias(task.alias)}>
+              <uui-icon name=${task.icon} aria-hidden="true"></uui-icon>
+              <strong>${this.localize.term(task.titleKey)}</strong>
+              <span>${this.localize.term(task.bodyKey)}</span>
+              ${needsAi && task.usesAi
+                ? html`<em>${this.localize.term("contentStudio_studioAiNotReady")}</em>`
+                : nothing}
+            </a>`,
+          )}
+        </nav>
+
+        <section class="metrics" aria-label=${this.localize.term("contentStudio_studioReadinessTitle")}>
           ${this.#metric(
             this.localize.term("contentStudio_overviewInventory"),
             overview ? String(overview.inventoryTotal) : "—",
@@ -350,132 +300,45 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
             this.localize.term("contentStudio_healthWebsiteScore"),
             health
               ? health.insufficientEvidence || health.averageOverallScore == null
-                ? this.localize.term("contentStudio_healthInsufficient")
-                : (formatScore(health.averageOverallScore) ??
-                  this.localize.term("contentStudio_studioUnavailable"))
-              : this.localize.term("contentStudio_studioUnavailable"),
-            health
-              ? this.localize.term("contentStudio_healthWebsiteScoreHint")
-              : this.localize.term("contentStudio_studioHealthUnavailable"),
+                ? "—"
+                : (formatScore(health.averageOverallScore) ?? "—")
+              : "—",
+            !health
+              ? this.localize.term("contentStudio_studioHealthUnavailable")
+              : health.insufficientEvidence || health.averageOverallScore == null
+                ? this.localize.term("contentStudio_studioHealthNotEnough")
+                : this.localize.term("contentStudio_healthWebsiteScoreHint"),
           )}
-          ${this.#metric(
-            this.localize.term("contentStudio_healthCoverage"),
-            health
-              ? formatCoverage(health.averageCoverageRatio)
-              : this.localize.term("contentStudio_studioUnavailable"),
-            this.localize.term("contentStudio_healthCoverageHint"),
-          )}
-          ${this.#metric(
-            this.localize.term("contentStudio_studioKnowledgeReady"),
-            this._knowledgeFailed || this._knowledgeCount === undefined
-              ? this.localize.term("contentStudio_studioUnavailable")
-              : String(this._knowledgeCount),
-            this._knowledgeFailed
-              ? this.localize.term("contentStudio_studioKnowledgeFailed")
-              : this.localize.term("contentStudio_studioKnowledgeReadyHint"),
-          )}
+          ${this._knowledgeCount === undefined
+            ? nothing
+            : this.#metric(
+                this.localize.term("contentStudio_studioKnowledgeReady"),
+                String(this._knowledgeCount),
+                this.localize.term("contentStudio_studioKnowledgeReadyHint"),
+              )}
         </section>
 
-        <section class="grid">
-          <uui-box headline=${this.localize.term("contentStudio_studioReadinessTitle")}>
-            <ul class="readiness">
-              <li>
-                <strong>${this.localize.term("contentStudio_studioWebsite")}</strong>
-                <span
-                  >${this._snapshot?.selectedWebsite?.name ??
-                  this.localize.term("contentStudio_studioWebsiteEmpty")}</span
-                >
-              </li>
-              <li>
-                <strong>${this.localize.term("contentStudio_studioAiReady")}</strong>
-                <span
-                  >${this._snapshot?.aiConnectionsFailed
-                    ? this.localize.term("contentStudio_studioUnavailable")
-                    : this._snapshot?.aiReady
-                      ? this.localize.term("contentStudio_studioYes")
-                      : this.localize.term("contentStudio_studioNo")}</span
-                >
-              </li>
-              <li>
-                <strong>${this.localize.term("contentStudio_studioBusinessProfile")}</strong>
-                <span
-                  >${this._snapshot?.profilesFailed
-                    ? this.localize.term("contentStudio_studioUnavailable")
-                    : (this._snapshot?.assignedProfile?.displayName ??
-                      this.localize.term("contentStudio_studioProfileMissing"))}</span
-                >
-              </li>
-              <li>
-                <strong>${this.localize.term("contentStudio_studioRecentActivity")}</strong>
-                <span
-                  >${this._recentJobs === undefined
-                    ? this.localize.term("contentStudio_studioUnavailable")
-                    : this.localize.term("contentStudio_studioRecentJobs", String(this._recentJobs))}</span
-                >
-              </li>
-            </ul>
-            <div class="links">
-              <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_HEALTH_ALIAS)}
-                >${this.localize.term("contentStudio_navHealth")}</a
-              >
-              <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_AI_WORKSPACE_ALIAS)}
-                >${this.localize.term("contentStudio_navAiWorkspace")}</a
-              >
-              <a href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS)}
-                >${this.localize.term("contentStudio_navActivity")}</a
-              >
-            </div>
-          </uui-box>
+        ${servicesFailed ? html`<p class="muted">${this.localize.term("contentStudio_studioSetupUnavailable")}</p>` : nothing}
 
-          <uui-box headline=${this.localize.term("contentStudio_studioSetupTitle")}>
-            <div class="setup-ctas">
-              ${this.#hasIncompleteSetup()
-                ? html`<uui-button
-                    look="primary"
-                    data-testid="cs-studio-resume-setup"
-                    href=${this.#onboardingHref(false)}
-                    >${this.localize.term("contentStudio_studioResumeSetup")}</uui-button
-                  >`
-                : nothing}
-              <uui-button
-                look="secondary"
-                data-testid="cs-studio-review-setup"
-                href=${this.#onboardingHref(true)}
-                >${this.localize.term("contentStudio_studioReviewSetup")}</uui-button
-              >
-            </div>
-            ${this._snapshot?.profilesFailed ||
-            this._snapshot?.aiConnectionsFailed ||
-            this._snapshot?.capabilitiesFailed ||
-            this._knowledgeFailed
-              ? html`<p class="muted">${this.localize.term("contentStudio_studioSetupUnavailable")}</p>`
-              : nothing}
-            ${actions.length === 0 &&
-            !(
-              this._snapshot?.profilesFailed ||
-              this._snapshot?.aiConnectionsFailed ||
-              this._snapshot?.capabilitiesFailed ||
-              this._knowledgeFailed
-            )
-              ? html`<p class="muted">${this.localize.term("contentStudio_studioSetupComplete")}</p>`
-              : actions.length > 0
-                ? html`
-                    <ul class="actions">
-                      ${actions.map(
-                        (action) => html`
-                          <li>
-                            <a href=${action.href}>
-                              <strong>${this.localize.term(action.titleKey)}</strong>
-                              <span>${this.localize.term(action.bodyKey)}</span>
-                            </a>
-                          </li>
-                        `,
-                      )}
-                    </ul>
-                  `
-                : nothing}
-          </uui-box>
-        </section>
+        <uui-box headline=${this.localize.term("contentStudio_studioSetupTitle")}>
+          ${suggestions.length
+            ? html`<ul class="actions">
+                ${suggestions.map(
+                  (action) => html`<li>
+                    <a href=${action.href}>
+                      <strong>${this.localize.term(action.titleKey)}</strong>
+                      <span>${this.localize.term(action.bodyKey)}</span>
+                    </a>
+                  </li>`,
+                )}
+              </ul>`
+            : servicesFailed
+              ? nothing
+              : html`<p class="muted">${this.localize.term("contentStudio_studioSetupComplete")}</p>`}
+          <a class="setup-link" data-testid="cs-studio-review-setup" href=${this.#hrefForAlias(CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS)}
+            >${this.localize.term("contentStudio_studioReviewSetup")}</a
+          >
+        </uui-box>
       </div>
     `;
   }
@@ -506,7 +369,7 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
 
       .header h1 {
         margin: 0;
-        font-size: var(--uui-font-size-7);
+        font-size: var(--uui-type-h3-size);
       }
 
       .header p {
@@ -528,29 +391,93 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
       }
 
       .metric-label {
-        font-size: var(--uui-font-size-1);
+        font-size: var(--uui-type-small-size);
         color: var(--uui-color-text-alt);
         font-weight: 600;
       }
 
       .metric-value {
-        font-size: var(--uui-font-size-6);
+        font-size: var(--uui-type-h4-size);
         font-weight: 700;
         margin: var(--uui-size-space-1) 0;
       }
 
       .metric-hint {
-        font-size: var(--uui-font-size-1);
+        font-size: var(--uui-type-small-size);
         color: var(--uui-color-text-alt);
       }
 
-      .grid {
+      .start {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: start;
+      }
+
+      .start li {
+        display: flex;
+        align-items: center;
+        gap: var(--uui-size-space-4);
+        padding: var(--uui-size-space-3) 0;
+        counter-increment: start;
+      }
+
+      .start li::before {
+        content: counter(start);
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        place-items: center;
+        flex: 0 0 2rem;
+        height: 2rem;
+        border-radius: 50%;
+        border: 1px solid var(--uui-color-border);
+        font-weight: 700;
+      }
+
+      .start li + li {
+        color: var(--uui-color-text-alt);
+      }
+
+      .start div {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .tasks {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
         gap: var(--uui-size-space-4);
       }
 
-      .readiness,
+      .task {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-2);
+        padding: var(--uui-size-space-5);
+        border: 1px solid var(--uui-color-divider-standalone);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-surface);
+        color: var(--uui-color-text);
+        text-decoration: none;
+      }
+
+      .task:hover,
+      .task:focus-visible {
+        border-color: var(--uui-color-interactive);
+      }
+
+      .task uui-icon {
+        font-size: var(--uui-type-h4-size);
+        color: var(--uui-color-interactive);
+      }
+
+      .task span,
+      .task em {
+        color: var(--uui-color-text-alt);
+        font-size: var(--uui-type-small-size);
+      }
+
       .actions {
         list-style: none;
         margin: 0;
@@ -558,14 +485,6 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
         display: flex;
         flex-direction: column;
         gap: var(--uui-size-space-3);
-      }
-
-      .readiness li {
-        display: flex;
-        justify-content: space-between;
-        gap: var(--uui-size-space-3);
-        border-bottom: 1px solid var(--uui-color-divider-standalone);
-        padding-bottom: var(--uui-size-space-2);
       }
 
       .actions a {
@@ -583,27 +502,14 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
         background: var(--uui-color-surface-emphasis, var(--uui-color-divider-standalone));
       }
 
-      .links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--uui-size-space-3);
+      .setup-link {
+        display: inline-block;
         margin-top: var(--uui-size-space-4);
-      }
-
-      .links a {
         color: var(--uui-color-interactive);
       }
 
       .muted {
         color: var(--uui-color-text-alt);
-      }
-
-      .welcome-actions,
-      .setup-ctas {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--uui-size-space-3);
-        margin: var(--uui-size-space-3) 0;
       }
     `,
   ];

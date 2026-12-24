@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
 import {
   EMPTY_GUID,
-  businessBrandStudioHref,
   filterConnectionsForSite,
   formatRecordedUsage,
   isValidProposalId,
@@ -110,11 +109,5 @@ describe("resolveContentDisplayName", () => {
   it("falls back to the content key", () => {
     expect(resolveContentDisplayName("key-1", { "key-1": "Home" })).toBe("Home");
     expect(resolveContentDisplayName("missing", {})).toBe("missing");
-  });
-});
-
-describe("businessBrandStudioHref", () => {
-  it("points at the Studio business-brand destination", () => {
-    expect(businessBrandStudioHref()).toBe("/section/content-studio/view/business-brand");
   });
 });

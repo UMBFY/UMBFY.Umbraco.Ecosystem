@@ -1,6 +1,5 @@
 import type { AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
 import type { GenerationWorkspaceOperation } from "../../api/content-studio-workspace.api.js";
-import { CONTENT_STUDIO_NAV_ITEMS, CONTENT_STUDIO_SECTION_PATH } from "../../constants.js";
 
 export const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
 
@@ -78,12 +77,6 @@ export function operationIsActionable(
     );
   }
   return OPERATION_OPTIONS.some((o) => o.value === op);
-}
-
-export function businessBrandStudioHref(): string {
-  const pathname =
-    CONTENT_STUDIO_NAV_ITEMS.find((n) => n.pathname === "business-brand")?.pathname ?? "business-brand";
-  return `${CONTENT_STUDIO_SECTION_PATH}/view/${pathname}`;
 }
 
 export function truncatePreview(value: string, max = 160): string {

@@ -5,6 +5,30 @@ and conflict-aware revert, and dashboard proposal/job history surfaces. Follow U
 points and Hub conventions; do not replace native Content or Media sections. Ship Lit/TypeScript/Vite, accessible
 keyboard-first UI, responsive layouts and no external calls on front-end render.
 
+## Rules for a first-time user
+
+These rules win where an older section below differs.
+
+1. **Two needed steps.** A website and an AI connection. Everything else is optional, says so, and never blocks a page.
+2. **Start where the work is.** Setup opens at the first unfinished needed step. Overview shows "Get started" until AI is
+   connected, then the four tasks: create a page, improve text, translate, check content.
+3. **No dead ends.** If something is missing, show one box that names it and one button that goes there. Never show a
+   button that cannot be used without saying why.
+4. **Do not ask what is known.** Hide a choice with one option, and fill in the usual answer (the website is the parent of a
+   new page).
+5. **Check for people, not by them.** The connection is checked when they continue. A failure stays on the same step with
+   the reason. An address that is not allowed shows the exact setting to add.
+6. **Plain words.** Name what a person does or sees, not how it works inside.
+7. **One dropdown.** Use `ui/select.ts` for every dropdown: a native `select` with shared styles.
+
+Consent, key storage checks, review before saving and "never publish" are not shortened by these rules.
+
+| Menu | Screens |
+| --- | --- |
+| Workspace | Overview, Create page, Improve text, Content Explorer, Health & SEO |
+| Intelligence | Business & Brand, Component Explorer, Knowledge |
+| Management | Proposals, Activity & Usage, Setup, Settings |
+
 ## Navigation
 
 ```mermaid
