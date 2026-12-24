@@ -108,6 +108,9 @@ function New-ValidationEnv([string]$Identity, [string]$HttpUrl, [string]$HttpsUr
         try {
             while ($null -ne ($line = $stream.ReadLine())) {
                 Add-Content -LiteralPath $log -Value ($prefix + $line)
+                if ($line -like '*Content Guard schema/index initialization completed*') {
+                    Set-Content -LiteralPath "$log.settled" -Value 'settled'
+                }
             }
         }
         catch { }
@@ -155,7 +158,9 @@ function Invoke-EmApi {
     return Invoke-RestMethod @params
 }
 
-function Wait-RuntimeRun([string]$BaseUrl, [string]$Label) {
+# Umbraco 18 reports Run while it still rebuilds its caches in the background, and a write in that moment can block
+# on SQLite for good. Content Guard's index is the last start-up step of this host, so wait for that as well.
+function Wait-RuntimeRun([string]$BaseUrl, [string]$Label, [string]$LogFile) {
     Write-Step "Waiting for $Label RuntimeLevel.Run (timeout ${StartupTimeoutSeconds}s)"
     $deadline = [DateTimeOffset]::UtcNow.AddSeconds($StartupTimeoutSeconds)
     $last = $null
@@ -164,8 +169,10 @@ function Wait-RuntimeRun([string]$BaseUrl, [string]$Label) {
             $status = Invoke-EmApi -BaseUrl $BaseUrl -Method 'GET' -Path "$prefix/live-validation/runtime"
             $last = $status
             if ($status.isRun -eq $true -or $status.IsRun -eq $true -or $status.runtimeLevel -eq 'Run' -or $status.RuntimeLevel -eq 'Run') {
-                Write-Host "$Label ready: RuntimeLevel=$($status.runtimeLevel)$($status.RuntimeLevel) identity=$($status.localIdentity)$($status.LocalIdentity)"
-                return $status
+                if (Test-Path -LiteralPath "$LogFile.settled") {
+                    Write-Host "$Label ready: RuntimeLevel=$($status.runtimeLevel)$($status.RuntimeLevel) identity=$($status.localIdentity)$($status.LocalIdentity)"
+                    return $status
+                }
             }
             Write-Host "  current=$($status.runtimeLevel)$($status.RuntimeLevel)"
         }
@@ -175,7 +182,7 @@ function Wait-RuntimeRun([string]$BaseUrl, [string]$Label) {
         Start-Sleep -Seconds 3
     }
 
-    throw "$Label did not reach RuntimeLevel.Run within ${StartupTimeoutSeconds}s. Last=$($last | ConvertTo-Json -Compress)"
+    throw "$Label did not reach RuntimeLevel.Run and finish its start-up work within ${StartupTimeoutSeconds}s. Last=$($last | ConvertTo-Json -Compress)"
 }
 
 function Stop-ValidationHost([System.Diagnostics.Process]$Proc) {
@@ -222,7 +229,7 @@ try {
 
     Write-Step "Starting Host A (validation-source) on $hostAHttp"
     $procA = New-ValidationEnv -Identity 'validation-source' -HttpUrl $hostAHttp -HttpsUrl $hostAHttps -DbFile $dbA -LogFile $logA
-    $runtimeA = Wait-RuntimeRun -BaseUrl $hostAHttp -Label 'Host A'
+    $runtimeA = Wait-RuntimeRun -BaseUrl $hostAHttp -Label 'Host A' -LogFile $logA
 
     Write-Step "Host A health/identity/capabilities"
     $healthA = Invoke-EmApi -BaseUrl $hostAHttp -Method 'GET' -Path "$prefix/health"
@@ -364,7 +371,7 @@ try {
     if (-not $SkipRemote) {
         Write-Step "Starting Host B (validation-target) on $hostBHttp"
         $procB = New-ValidationEnv -Identity 'validation-target' -HttpUrl $hostBHttp -HttpsUrl $hostBHttps -DbFile $dbB -LogFile $logB
-        $runtimeB = Wait-RuntimeRun -BaseUrl $hostBHttp -Label 'Host B'
+        $runtimeB = Wait-RuntimeRun -BaseUrl $hostBHttp -Label 'Host B' -LogFile $logB
 
         Write-Step "Remote snapshot proof A → B"
         $remoteProof = Invoke-EmApi -BaseUrl $hostAHttp -Method 'POST' -Path "$prefix/live-validation/proof/remote" -Body @{
