@@ -2,8 +2,10 @@ using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Marketing;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
+using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using UMBFY.Umbraco.StarterKit.Core;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using Umbraco.Cms.Core;
@@ -65,6 +67,8 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
     private readonly IGlobalDefaultsRetirement _globalDefaults;
     private readonly ICountdownDateUpgrade _countdownDates;
     private readonly ILegacyEyebrowUpgrade _legacyEyebrows;
+    private readonly INativeThemeBackfill _nativeTheme;
+    private readonly IEnumerable<ICustomComponentVariantProvider> _customLayouts;
     private readonly IUmbracoContextFactory _umbracoContexts;
     private readonly ILogger<StarterKitSchemaUpgrader> _logger;
 
@@ -79,6 +83,8 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         IGlobalDefaultsRetirement globalDefaults,
         ICountdownDateUpgrade countdownDates,
         ILegacyEyebrowUpgrade legacyEyebrows,
+        INativeThemeBackfill nativeTheme,
+        IEnumerable<ICustomComponentVariantProvider> customLayouts,
         IUmbracoContextFactory umbracoContexts,
         ILogger<StarterKitSchemaUpgrader> logger)
     {
@@ -92,9 +98,13 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         _globalDefaults = globalDefaults;
         _countdownDates = countdownDates;
         _legacyEyebrows = legacyEyebrows;
+        _nativeTheme = nativeTheme;
+        _customLayouts = customLayouts;
         _umbracoContexts = umbracoContexts;
         _logger = logger;
     }
+
+    private IEnumerable<CustomComponentVariant> Layouts() => _customLayouts.SelectMany(p => p.GetVariants());
 
     private bool CanRunHere => _runtime.Level == RuntimeLevel.Run && _serverRole.CurrentServerRole is not ServerRole.Subscriber;
 
@@ -106,19 +116,20 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
             return false;
         }
 
-        return !string.Equals(_keyValues.GetValue(SchemaStampKey), CurrentStamp(options), StringComparison.Ordinal) ||
+        return !string.Equals(_keyValues.GetValue(SchemaStampKey), CurrentStamp(options, Layouts()), StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(WebsiteSettingsStampKey), WebsiteSettingsComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(ConfigurationFoldersStampKey), ConfigurationFoldersComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(HeaderFooterNodesStampKey), HeaderFooterNodesComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(GlobalDefaultsRemovedStampKey), GlobalDefaultsRemovedComplete, StringComparison.Ordinal) ||
                !string.Equals(_keyValues.GetValue(CountdownDatesStampKey), CountdownDatesComplete, StringComparison.Ordinal) ||
-               !string.Equals(_keyValues.GetValue(LegacyEyebrowsStampKey), LegacyEyebrowsComplete, StringComparison.Ordinal);
+               !string.Equals(_keyValues.GetValue(LegacyEyebrowsStampKey), LegacyEyebrowsComplete, StringComparison.Ordinal) ||
+               !string.Equals(_keyValues.GetValue(NativeThemeStampKey), NativeThemeComplete, StringComparison.Ordinal);
     }
 
     public SchemaUpgradeStatus GetStatus()
     {
         StarterKitOptions options = _options.Value;
-        string expected = CurrentStamp(options);
+        string expected = CurrentStamp(options, Layouts());
         string? stored = _keyValues.GetValue(SchemaStampKey);
         return new SchemaUpgradeStatus(
             PackageVersion(),
@@ -137,7 +148,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
 
     public async Task<SchemaUpgradeRun> RunAsync(bool force, CancellationToken cancellationToken = default)
     {
-        string stamp = CurrentStamp(_options.Value);
+        string stamp = CurrentStamp(_options.Value, Layouts());
         if (!CanRunHere)
         {
             return new SchemaUpgradeRun(DateTimeOffset.UtcNow, false, stamp, 0,
@@ -191,6 +202,7 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
             changes += await RemoveGlobalDefaultsAsync(notes).ConfigureAwait(false);
             changes += UpgradeCountdownDates(notes);
             changes += UpgradeLegacyEyebrows(notes);
+            changes += FillNativeThemeTabs(notes);
             return new SchemaUpgradeRun(DateTimeOffset.UtcNow, true, stamp, changes, notes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -378,6 +390,37 @@ public sealed class StarterKitSchemaUpgrader : IStarterKitSchemaUpgrader
         }
 
         return result.PagesUpdated + result.Messages.Count(m => m.StartsWith("Removed ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// ADR-0020: fills the Theme nodes' native design tabs from the recipe stored in <c>design</c>, so an
+    /// upgraded site opens the new tabs on the design it already had. Runs once; the backfill itself only ever
+    /// fills an empty property, so a repeat would change nothing either way.
+    /// </summary>
+    private int FillNativeThemeTabs(List<string> notes)
+    {
+        if (string.Equals(_keyValues.GetValue(NativeThemeStampKey), NativeThemeComplete, StringComparison.Ordinal))
+        {
+            return 0;
+        }
+
+        NativeThemeBackfillResult result = _nativeTheme.Run();
+        foreach (string message in result.Messages)
+        {
+            _logger.LogInformation("UMBFY theme tabs: {Message}", message);
+        }
+
+        bool failed = result.Messages.Any(m => m.Contains("could not", StringComparison.Ordinal));
+        if (failed)
+        {
+            notes.AddRange(result.Messages.Where(m => m.Contains("could not", StringComparison.Ordinal)));
+        }
+        else
+        {
+            _keyValues.SetValue(NativeThemeStampKey, NativeThemeComplete);
+        }
+
+        return result.ThemesUpdated;
     }
 
     private SchemaUpgradeRun? ReadLastRun()

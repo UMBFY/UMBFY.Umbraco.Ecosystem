@@ -12,6 +12,7 @@
 import { createRequire } from "module";
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
+import { chromiumExecutablePath } from "./lib/chromium-path.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = (() => {
@@ -55,7 +56,7 @@ const expected = {
   "umbfy-sk-newsletter-target": "Newsletter block › List",
 };
 
-const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined });
+const browser = await chromium.launch({ executablePath: chromiumExecutablePath() });
 const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1500, height: 1100 } });
 const page = await ctx.newPage();
 const errors = [];

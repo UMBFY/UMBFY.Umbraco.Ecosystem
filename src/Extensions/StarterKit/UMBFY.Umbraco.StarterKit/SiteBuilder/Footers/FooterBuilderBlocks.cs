@@ -45,7 +45,11 @@ public sealed record FooterButtonsRenderModel(FooterItemFrame Frame, UmbfyButton
 
 public sealed record FooterImageRenderModel(FooterItemFrame Frame, UmbfyImage Image, UmbfyLink? Link, string Size);
 
-public sealed record FooterLegalRenderModel(FooterItemFrame Frame, string? Copyright, IReadOnlyList<UmbfyLink> Links);
+public sealed record FooterLegalRenderModel(FooterItemFrame Frame, string? Copyright, IReadOnlyList<UmbfyLink> Links)
+{
+    /// <summary>0.105: the "Designed &amp; developed by UMBFY" line (Settings › Website › Show UMBFY Credit).</summary>
+    public bool ShowCredit { get; init; }
+}
 
 /// <summary>
 /// Footer Builder rows and items (SK-08.6). Items read the site's footer content from
@@ -270,12 +274,12 @@ public sealed class FooterBuilderBlockMapper : IUmbfyBlockMapper
                 IReadOnlyList<UmbfyLink> links = PublishedValues.Links(c, "links") is { Count: > 0 } own
                     ? _services.Links.ResolveMany(own).Where(l => l.CanRender).ToArray()
                     : footer.LegalLinks ?? [];
-                if (copyright is null && links.Count == 0)
+                if (copyright is null && links.Count == 0 && !footer.ShowCredit)
                 {
                     return null;
                 }
 
-                FooterLegalRenderModel model = new(frame, copyright, links);
+                FooterLegalRenderModel model = new(frame, copyright, links) { ShowCredit = footer.ShowCredit };
                 return View("FooterLegal", model, () => FooterBuilderMarkup.RenderLegal(model));
             }
 
@@ -496,6 +500,11 @@ public static class FooterBuilderMarkup
         if (!string.IsNullOrWhiteSpace(model.Copyright))
         {
             sb.Append("<p class=\"umbfy-footer__copyright\">").Append(E(model.Copyright)).Append("</p>");
+        }
+
+        if (model.ShowCredit)
+        {
+            sb.Append(Components.Rendering.SiteCredit.Html);
         }
 
         if (model.Links.Count > 0)

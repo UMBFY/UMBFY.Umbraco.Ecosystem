@@ -12,7 +12,7 @@ For every coding agent working in this repository, start with [`CLAUDE.md`](CLAU
 
 ## ContentStudio planning and development
 
-The package is `UMBFY.Umbraco.ContentStudio` under `src/Extensions/ContentStudio`. Read [`docs/packages/ContentStudio/README.md`](docs/packages/ContentStudio/README.md) before making implementation assumptions. ADR-0018/0019 are **Accepted**; follow ADR-0020 for modular AI providers and **ADR-0023**: Content Studio must remain **independent of Umbraco.AI** (no direct or transitive `Umbraco.AI` dependencies; study Umbraco.AI only as a competitive/technical reference; keep UMBFY-owned AI abstractions, providers and orchestration).
+The package is `UMBFY.Umbraco.ContentStudio` under `src/Extensions/ContentStudio`. Read [`docs/packages/ContentStudio/README.md`](docs/packages/ContentStudio/README.md) before making implementation assumptions. ADR-0018/0019 are **Accepted**; follow ADR-0027 for modular AI providers and **ADR-0023**: Content Studio must remain **independent of Umbraco.AI** (no direct or transitive `Umbraco.AI` dependencies; study Umbraco.AI only as a competitive/technical reference; keep UMBFY-owned AI abstractions, providers and orchestration).
 
 | Task | Skill |
 | --- | --- |

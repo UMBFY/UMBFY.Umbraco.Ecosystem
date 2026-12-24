@@ -13,6 +13,9 @@
     <Authors>krishparmar;UMBFY</Authors>
     <Copyright>Copyright © UMBFY</Copyright>
     <PackageId>UMBFY.Umbraco.ContentGuard</PackageId>
+    <!-- Commercial: this package's own code decides whether a paid feature runs, so it is not MIT. -->
+    <PackageLicenseFile>LICENSE-COMMERCIAL.txt</PackageLicenseFile>
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <Title>UMBFY Content Guard</Title>
     <Description>UMBFY Content Guard protects Umbraco content integrity with Where Used, Safe Delete, Publish Guard, Content Health, multilingual dependency validation, and dependency impact analysis. Detects supported references across Content, Media, Rich Text Editor internal links, Multi URL Picker, and nested Block Grid content for Umbraco CMS 17 and 18.</Description>
     <PackageTags>umbraco;umbraco-cms;umbraco-marketplace;umbfy;content-guard;where-used;safe-delete;publish-guard;content-health;dependency;dependencies;content-integrity;media;multilingual;block-grid;rich-text;impact-analysis;content-management</PackageTags>
@@ -22,7 +25,6 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>See CHANGELOG.md</PackageReleaseNotes>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(RepoRoot)artifacts/packages/ContentGuard/</PackageOutputPath>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -60,6 +62,7 @@
     <None Remove="packages.*.lock.json" />
     <None Include="Client\**" Exclude="Client\node_modules\**;Client\dist\**" Pack="false" />
     <None Include="icon.png" Pack="true" PackagePath="\" />
+    <None Include="$(RepoRoot)LICENSE-COMMERCIAL.txt" Pack="true" PackagePath="\" />
     <None Include="..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
     <None Include="$(RepoRoot)LICENSE" Pack="true" PackagePath="\" />

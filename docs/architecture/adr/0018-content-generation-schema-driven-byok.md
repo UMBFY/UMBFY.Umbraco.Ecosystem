@@ -1,11 +1,11 @@
 # ADR-0018: Content generation is schema-driven, credential-free and proposal-based
 
-- **Status:** Accepted (with the [ADR-0019](0019-content-studio-m3-architecture-amendments.md) amendments) —
+- **Status:** Accepted (with the [ADR-0026](0026-content-studio-m3-architecture-amendments.md) amendments) —
   2026-12-04, owner M3.2.2B task brief (OD-01)
 - **Date:** 2026-11-20
 - **Scope:** Repo (new package), Shared, Starter Kit
-- **Amendments:** [ADR-0019](0019-content-studio-m3-architecture-amendments.md) clarifies this ADR for Content Studio
-  M3 and is accepted with it. Where the two differ, ADR-0019 governs. Acceptance does not accept OD-02, OD-03 or
+- **Amendments:** [ADR-0026](0026-content-studio-m3-architecture-amendments.md) clarifies this ADR for Content Studio
+  M3 and is accepted with it. Where the two differ, ADR-0026 governs. Acceptance does not accept OD-02, OD-03 or
   OD-10…OD-13 in [OWNER-DECISIONS.md](../../packages/ContentStudio/OWNER-DECISIONS.md).
 
 ## Context
@@ -46,7 +46,7 @@ without a human accepting it, and it must never run in the render path ([ADR-001
   and are never logged, rendered or returned by a backoffice API (as [ADR-0015](0015-render-path-no-external-calls.md)
   already requires for integration secrets). Architecturally, UMBFY does not operate an inference service that receives
   customer content under this design; legal roles under a given regulation are outside this ADR (see
-  [ADR-0019](0019-content-studio-m3-architecture-amendments.md) §2).
+  [ADR-0026](0026-content-studio-m3-architecture-amendments.md) §2).
 - **Providers sit behind an adapter.** Hosted and self-hosted providers are interchangeable; no provider's types leak
   into the engine, and swapping one does not change generation behaviour.
 - **Generation never runs in the render path.** It is a backoffice action or a background job, and a site with no
@@ -76,7 +76,7 @@ without a human accepting it, and it must never run in the render path ([ADR-001
   published and additive-only and requires **two or more consumers** before a type is added. The shape is recorded
   here. Content Studio alone is not a release of the contract; Content Studio (reader) plus Starter Kit (implementer)
   may satisfy the rule when both ship in the same Shared → Hub → packages train
-  ([ADR-0019](0019-content-studio-m3-architecture-amendments.md) §1). Until then, Content Studio uses package-owned
+  ([ADR-0026](0026-content-studio-m3-architecture-amendments.md) §1). Until then, Content Studio uses package-owned
   mappings rather than a Shared profile contract.
 
 ### Where the code lives
@@ -104,7 +104,7 @@ Nothing is added to the platform: with no metered inference there is no server-s
   or confirm large runs. Cost visibility becomes a feature rather than a support burden.
 - Support questions about provider keys, quotas and bills arrive anyway; the package must surface **sanitized**
   provider errors (secret scrubbing and length cap), not raw bodies or prompts
-  ([ADR-0019](0019-content-studio-m3-architecture-amendments.md) §3).
+  ([ADR-0026](0026-content-studio-m3-architecture-amendments.md) §3).
 - Existing site content fed back into a prompt is untrusted input and must be treated as such.
 
 ## Enforced by

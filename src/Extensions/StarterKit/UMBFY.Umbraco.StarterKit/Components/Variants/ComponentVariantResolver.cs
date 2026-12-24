@@ -47,6 +47,15 @@ public sealed class ComponentVariantResolver : IComponentVariantResolver
         ArgumentNullException.ThrowIfNull(variant);
 
         // Never trust raw editor input for filesystem paths — only validated variant ids.
+        // #438: a namespaced layout (vendor.name) resolves to its vendor's own folder.
+        int dot = variant.Id.IndexOf('.', StringComparison.Ordinal);
+        if (dot > 0)
+        {
+            string vendor = Sanitize(variant.Id[..dot]);
+            string layout = ToPascal(Sanitize(variant.Id[(dot + 1)..]));
+            return $"~/Views/Partials/Umbfy/Components/{component.ViewFolder}/{vendor}/{layout}.cshtml";
+        }
+
         string safe = Sanitize(variant.Id);
         return $"~/Views/Partials/Umbfy/Components/{component.ViewFolder}/{ToPascal(safe)}.cshtml";
     }

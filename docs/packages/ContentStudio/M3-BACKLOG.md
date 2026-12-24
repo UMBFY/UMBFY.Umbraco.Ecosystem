@@ -5,17 +5,17 @@
 > Architecture-dependent items remain `Needs decision` until the owner marks an issue `Ready` (see
 > [ISSUE-BACKLOG.md](ISSUE-BACKLOG.md), "Work picking and handoff"). Agents must not invent Ready status from this file.
 > [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) /
-> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) are **Accepted** (2026-12-04,
-> OD-01 / M3.2.2B brief). [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) is Accepted
+> [ADR-0026](../../architecture/adr/0026-content-studio-m3-architecture-amendments.md) are **Accepted** (2026-12-04,
+> OD-01 / M3.2.2B brief). [ADR-0027](../../architecture/adr/0027-content-studio-modular-ai-providers.md) is Accepted
 > for distribution + credential/egress design; OD-03 Accepted with **OpenAI-first prioritization** (Gemini/Ollama
 > deferred until the OpenAI E2E workflow is validated).
 > **2026-12-04 owner M3 generation architecture approval:** OD-06, OD-07, OD-08, OD-09, OD-10 and OD-13 are
 > **Accepted**. Remaining decision gates: OD-02, OD-11, OD-12. See
 > [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) and [OWNER-DECISIONS.md](OWNER-DECISIONS.md).
 > **2026-12-05 M3.8 SIWC:** Feasibility assessment in
-> [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md); ADR-0021 principles Accepted with OD-15/OD-16. Operational
+> [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md); ADR-0028 principles Accepted with OD-15/OD-16. Operational
 > ChatGPT login still **Needs decision** (OpenAI commercial eligibility).
-> **2026-12-05 M3.9 BI:** OD-17/OD-18 Accepted; ADR-0022 Accepted for foundations. See
+> **2026-12-05 M3.9 BI:** OD-17/OD-18 Accepted; ADR-0029 Accepted for foundations. See
 > [M3.9-BUSINESS-INTELLIGENCE.md](M3.9-BUSINESS-INTELLIGENCE.md).
 
 **Target branch for every item:** `feature/ai-content-automation` (owner decision 2026-11-30; see
@@ -27,14 +27,14 @@ compiles against Umbraco 17 with range `[17.0.0,19.0.0)`; tested on Umbraco 18 (
 (`-p:UmbracoChannel=17`); `scripts/verify.sh` run and summarised; docs and `CHANGELOG.md` updated; no secrets, customer
 data or AI model names in code, fixtures, logs, docs or commit/PR text; existing authored content untouched until
 explicit approval; core references Shared, Umbraco and (when authorised) `ContentStudio.AI.Abstractions` only — never
-concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md)).
+concrete provider packages ([ADR-0027](../../architecture/adr/0027-content-studio-modular-ai-providers.md)).
 
 ## Overview
 
 | ID | Title | Relates to existing rows | Status | Blocking decisions |
 | --- | --- | --- | --- | --- |
 | M3.1 | Semantic mapping configuration | New (extracted from CS-040 "semantic mapping" and the M2 in-memory limitation) | **Decisions Accepted** — await owner Ready issue | OD-01, OD-06, OD-08, OD-09 (Accepted 2026-12-04) |
-| M3.2.1 | AI Abstractions + dynamic provider registry | CS-031 / ADR-0020 | **Needs decision** | OD-01, OD-14; Abstractions contract review |
+| M3.2.1 | AI Abstractions + dynamic provider registry | CS-031 / ADR-0027 | **Needs decision** | OD-01, OD-14; Abstractions contract review |
 | M3.2.2 | Secure provider connection configuration (core) | CS-031 | **In review (backend)** — decisions Accepted 2026-12-04; Settings UI pending | — (OD-01, OD-04, OD-05, OD-08 M3.2.2 portion Accepted) |
 | M3.2.3 | OpenAI provider package | CS-031 | **Shipped** `0.1.0` (#394); PR A validates fixtures + lifecycle | OD-03 Accepted |
 | M3.2.4 | Gemini provider package | CS-031 | **Deferred** — after OpenAI E2E validated | OD-03 Accepted; owner prioritization deferral |
@@ -47,7 +47,7 @@ concrete provider packages ([ADR-0020](../../architecture/adr/0020-content-studi
 | M3.6 | Authorised draft application + revert | CS-032 (part), CS-030 (apply/revert/audit) | **Implemented** on `feature/content-studio-m3-6-apply-revert-3f00` (0.3.8) | OD-01, OD-07, OD-08, OD-10 Accepted; #399 |
 | M3.7 | AI Studio integrated validation | New (release evidence) | **Technical QA in progress / evidence on branch** (0.3.9 recovery fix); formal release **NOT READY** (OD-02/OD-11 + live gaps) | M3.1–M3.6; #400 |
 | M3.8 | Sign in with ChatGPT (official) | New (API key + ChatGPT plan usage) | OAuth foundation shipped; operational login **Needs decision** | OD-15, OD-16 Accepted; OpenAI commercial eligibility |
-| M3.9 | Business & brand intelligence | New | **M3.9.1 in progress** — deterministic foundations | OD-17, OD-18 Accepted; ADR-0022 |
+| M3.9 | Business & brand intelligence | New | **M3.9.1 in progress** — deterministic foundations | OD-17, OD-18 Accepted; ADR-0029 |
 | MA-001 | Marketing Automation foundation | New (separate product) | **Needs decision / not Ready** | OD-12 (and a separate Marketing ADR) |
 
 Suggested order (updated 2026-12-04): M3.2.3 OpenAI shipped → **PR A** validation/fixtures → **OD-06/07/08/09/10/13
@@ -110,13 +110,13 @@ per package** — not a single large provider integration. MA-001 independent (O
 - **Scope:** Capability-specific contracts; provider metadata/descriptors; contract versioning; composer registration
   API; unique-id and compatibility validation; defective-provider isolation; architecture tests for family boundaries.
   **Out of scope:** credentials, HTTP adapters, Settings UI, empty future provider projects.
-- **Dependencies:** OD-01, OD-14; ADR-0020 review. Parallel-safe with M3.1 (no shared tables).
-- **Architecture refs:** [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md), ADR-0020, ADR-0002.
+- **Dependencies:** OD-01, OD-14; ADR-0027 review. Parallel-safe with M3.1 (no shared tables).
+- **Architecture refs:** [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md), ADR-0027, ADR-0002.
 - **Acceptance:** Core builds against Abstractions only; fake provider registers and appears in registry; duplicate id and
   incompatible version fail closed; throwing provider does not break status/inventory/health; no Shared AI types.
 - **Security:** No secrets on Abstractions types; registration is compile-time DI only.
 - **QA:** Unit + architecture boundary tests; 17/18 compile.
-- **Release blockers:** ADR-0020 accepted for implementation; Abstractions public surface reviewed.
+- **Release blockers:** ADR-0027 accepted for implementation; Abstractions public surface reviewed.
 - **Target branch:** `feature/ai-content-automation`.
 
 ## M3.2.2 Secure provider connection configuration
@@ -133,7 +133,7 @@ per package** — not a single large provider integration. MA-001 independent (O
 - **Scope:** Core migrations for connections/credentials/consent; write-only APIs; key-ring canary; egress gate;
   manage-providers policy; audit. **Out of scope:** concrete vendor adapters, generation jobs, content writes.
 - **Dependencies:** OD-01, OD-04, OD-05, OD-08, OD-14; M3.2.1; coordinate migrations with M3.1 (separate tables).
-- **Architecture refs:** [M3-PROVIDERS-BYOK.md](M3-PROVIDERS-BYOK.md), M3-AI-PROVIDERS §6, ADR-0019 §7–8.
+- **Architecture refs:** [M3-PROVIDERS-BYOK.md](M3-PROVIDERS-BYOK.md), M3-AI-PROVIDERS §6, ADR-0026 §7–8.
 - **Acceptance:** Create/replace/delete credential; no secret in any response/log/export; allowlist/SSRF/fail-closed
   key ring/consent behaviours as previously specified for M3.2; uninstalled `ProviderId` connections show missing state.
 - **Security:** Primary security surface; update `ContentStudioSecurityTests` without weakening GET inventory/health.
@@ -399,7 +399,7 @@ per package** — not a single large provider integration. MA-001 independent (O
   UMBFY never funds or shares AI subscriptions; prefer direct install↔OpenAI auth; optional callback broker only if
   OpenAI requires it.
 - **PR split**
-  - **A (this):** [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md), OD-15/OD-16 stubs, draft ADR-0021.
+  - **A (this):** [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md), OD-15/OD-16 stubs, draft ADR-0028.
   - **B (in progress on `feature/content-studio-oauth-foundation-3f00`):** Provider-independent OAuth foundation
     (PKCE transactions, DP credential material, services/tests; Settings OAuth advertising still off).
   - **C:** Official ChatGPT auth integration once OpenAI commercial client exists.
@@ -408,10 +408,10 @@ per package** — not a single large provider integration. MA-001 independent (O
 - **Out of scope until gates clear:** Continue with ChatGPT UI; OSS dynamic SIWC registration; shared client secrets in
   NuGet; browser/Codex credential harvesting; silent API-key ↔ plan-usage fallback; mandatory UMBFY cloud for API-key
   customers.
-- **Dependencies:** OD-15, OD-16 Accepted; OpenAI commercial eligibility + registered `oaiapp_` client; ADR-0021
+- **Dependencies:** OD-15, OD-16 Accepted; OpenAI commercial eligibility + registered `oaiapp_` client; ADR-0028
   Accepted when a distribution path is chosen. Builds on OD-03/04/05/08/13/14 and existing OpenAI package.
 - **Architecture refs:** [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md),
-  [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md), [OPENAI-PROVIDER.md](OPENAI-PROVIDER.md),
+  [ADR-0028](../../architecture/adr/0028-content-studio-siwc-distribution.md), [OPENAI-PROVIDER.md](OPENAI-PROVIDER.md),
   [DATA-PROTECTION-RUNBOOK.md](DATA-PROTECTION-RUNBOOK.md), [CONSENT-POLICY-v1.md](CONSENT-POLICY-v1.md).
 - **Acceptance (later PRs):** Eligible account connects; plan usage authorized separately; supported capabilities
   discovered; proposals validate; credentials DP-protected; ownership enforced; API-key path regresses green;
@@ -435,9 +435,9 @@ per package** — not a single large provider integration. MA-001 independent (O
   - **F / M3.9.6:** Live OpenAI pilot evidence (fake-AI path executable; Real OpenAI NOT RUN until owner BYOK).
 - **Out of scope (all M3.9):** Operational ChatGPT login; new AI providers; vector DB; unapproved crawling; autonomous
   publish; full Block Grid generation; Shared promotion until a second consumer exists.
-- **Dependencies:** OD-17, OD-18; ADR-0022; existing OpenAI API-key path; schema 8 baseline.
+- **Dependencies:** OD-17, OD-18; ADR-0029; existing OpenAI API-key path; schema 8 baseline.
 - **Architecture refs:** [M3.9-BUSINESS-INTELLIGENCE.md](M3.9-BUSINESS-INTELLIGENCE.md),
-  [ADR-0022](../../architecture/adr/0022-content-studio-business-brand-intelligence.md).
+  [ADR-0029](../../architecture/adr/0029-content-studio-business-brand-intelligence.md).
 - **Target branch:** `feature/ai-content-automation`.
 
 ## MA-001 Marketing Automation foundation

@@ -2,7 +2,7 @@
 
 Reusable website-building foundation for Umbraco: design tokens, theme engine, property editors, CSS asset pipeline, component registry, and foundation / global components.
 
-**Status:** package `0.103.0` (see [CHANGELOG.md](./CHANGELOG.md) for what shipped when): site builder, starter sites, Theme Designer, header/footer builders, 40+ Block Grid components each production-ready (0.70–0.102), licensing plans, Instagram, HTML/Safe Embed, Map & Location, sitemaps and structured data, and a **Getting Started** checklist and Help guide (0.103). Not yet published to NuGet.org. Roadmap: [docs](../../../docs/packages/StarterKit/README.md#roadmap). MCP: [BACKOFFICE-MCP.md](../../../docs/packages/StarterKit/BACKOFFICE-MCP.md).
+**Status:** package `0.105.0` (see [CHANGELOG.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/src/Extensions/StarterKit/CHANGELOG.md) for what shipped when): site builder, starter sites, Theme Designer, header/footer builders, 40+ Block Grid components each production-ready (0.70–0.102), licensing plans, Instagram, HTML/Safe Embed, Map & Location, sitemaps and structured data, and a **Getting Started** checklist and Help guide (0.103). Not yet published to NuGet.org. Roadmap: [docs](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/docs/packages/StarterKit/README.md#roadmap). MCP: [BACKOFFICE-MCP.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/docs/packages/StarterKit/BACKOFFICE-MCP.md).
 
 **Issues / feedback:** https://github.com/UMBFY/UMBFY-Packages/issues
 
@@ -35,7 +35,7 @@ The package renders everything — header, menu, blocks, footer, SEO and theme. 
 Then open **Content › Starter Sites**, pick a kit and a theme and click **Create website** — a complete,
 published site in seconds.
 
-Editors: [EDITOR-GUIDE.md](../../docs/packages/StarterKit/EDITOR-GUIDE.md) · Developers: [SITE-BUILDER.md](../../docs/packages/StarterKit/SITE-BUILDER.md) · Starter sites: [STARTER-SITES.md](../../docs/packages/StarterKit/STARTER-SITES.md) · Multi-site & domains: [WEBSITE-SETTINGS.md](../../docs/packages/StarterKit/WEBSITE-SETTINGS.md).
+Editors: [EDITOR-GUIDE.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/docs/packages/StarterKit/EDITOR-GUIDE.md) · Developers: [SITE-BUILDER.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/docs/packages/StarterKit/SITE-BUILDER.md) · Starter sites: [STARTER-SITES.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/docs/packages/StarterKit/STARTER-SITES.md) · Multi-site & domains: [WEBSITE-SETTINGS.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/docs/packages/StarterKit/WEBSITE-SETTINGS.md).
 
 Already have templates? Use the components anywhere:
 
@@ -89,15 +89,15 @@ Already have templates? Use the components anywhere:
 .\scripts\Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both
 ```
 
-See [CLEAN-VALIDATION.md](../../docs/packages/StarterKit/CLEAN-VALIDATION.md).
+See [CLEAN-VALIDATION.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/docs/packages/StarterKit/CLEAN-VALIDATION.md).
 
 ## Documentation
 
-Contributor docs: [docs/packages/StarterKit](../../docs/packages/StarterKit/README.md)
+Contributor docs: [docs/packages/StarterKit](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/docs/packages/StarterKit/README.md)
 
-SK-06: [FOUNDATION-COMPONENTS.md](../../docs/packages/StarterKit/FOUNDATION-COMPONENTS.md)
+SK-06: [FOUNDATION-COMPONENTS.md](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/docs/packages/StarterKit/FOUNDATION-COMPONENTS.md)
 
 ## Support / Feedback
 
 - Issues: https://github.com/UMBFY/UMBFY-Packages/issues
-- License: MIT
+- Licence: [UMBFY Commercial Software Licence](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/blob/main/LICENSE-COMMERCIAL.txt). The Basics are free on any number of production sites, including client work; the other features need a licence key. You may always read, debug and extend the source, and anything you build with it is yours. The one thing the licence does not permit is removing the licence check and redistributing that build.

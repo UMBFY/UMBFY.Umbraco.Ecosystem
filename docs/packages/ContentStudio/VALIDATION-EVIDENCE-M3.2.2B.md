@@ -3,7 +3,7 @@
 > Captured on **2026-12-04** (Asia/Calcutta) against package **0.3.4** on task branch
 > `task/content-studio-m3-2-2-complete-connections-3f00`. Scope: secure AI connection management (backend + Settings UI).
 > `UMBFY.Umbraco.ContentStudio.AI.Abstractions` stays **0.2.0** (contract 1.1).
-> Accepted for this slice on 2026-12-04: ADR-0018 (with ADR-0019 amendments), ADR-0020, OD-01, OD-04, OD-05 and the
+> Accepted for this slice on 2026-12-04: ADR-0018 (with ADR-0026 amendments), ADR-0027, OD-01, OD-04, OD-05 and the
 > M3.2.2 portions of OD-06, OD-07 and OD-08. OD-02, OD-03 and OD-10…OD-13 remain **Proposed**.
 
 Statuses used below: **PASS**, **FAIL**, **BLOCKED**, **NOT RUN**.

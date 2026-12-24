@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
 using Microsoft.Extensions.Logging;
+using UMBFY.Umbraco.StarterKit.Components;
 using UMBFY.Umbraco.StarterKit.Components.Schema;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using Umbraco.Cms.Core.Models.Blocks;
@@ -195,6 +196,9 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
 
     private async Task<string> RenderViewAsync(IHtmlHelper html, UmbfyBlockView view, string alias, Guid key)
     {
+        // #438: note a registered layout as it renders, so the head links its stylesheet on this page only.
+        RenderedCustomLayouts.Record(html.ViewContext.HttpContext, view.VariantId);
+
         foreach (string path in CandidateViews(view))
         {
             if (!Exists(path))
@@ -234,7 +238,24 @@ public sealed class UmbfyBlockRenderer : IUmbfyBlockRenderer
             yield break;
         }
 
-        string variant = ToPascal(SafeSegment(view.VariantId));
+        // #438: a namespaced layout (vendor.name) lives in its vendor's own folder, so a developer's partial can
+        // never be the file the package deploys and overwrites. Both segments are sanitised the same way.
+        string id = view.VariantId ?? string.Empty;
+        int dot = id.IndexOf('.', StringComparison.Ordinal);
+        if (dot > 0)
+        {
+            string vendor = SafeSegment(id[..dot]);
+            string layout = ToPascal(SafeSegment(id[(dot + 1)..]));
+            if (vendor.Length > 0 && layout.Length > 0)
+            {
+                yield return ViewRoot + folder + "/" + vendor + "/" + layout + ".cshtml";
+            }
+
+            yield return ViewRoot + folder + "/Default.cshtml";
+            yield break;
+        }
+
+        string variant = ToPascal(SafeSegment(id));
         if (variant.Length > 0 && !string.Equals(variant, "Default", StringComparison.Ordinal))
         {
             yield return ViewRoot + folder + "/" + variant + ".cshtml";

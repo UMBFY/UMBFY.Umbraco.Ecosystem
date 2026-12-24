@@ -2,7 +2,7 @@
 
 > **Status: Architecture decisions partially Accepted.** This remains readiness / design documentation (it is not the
 > implementation). [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) and
-> [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) are **Accepted** (2026-12-04,
+> [ADR-0026](../../architecture/adr/0026-content-studio-m3-architecture-amendments.md) are **Accepted** (2026-12-04,
 > OD-01). **2026-12-04 owner M3 generation architecture approval** Accepted OD-06, OD-07, OD-08, OD-09, OD-10 and
 > OD-13 at the scopes in [OWNER-DECISIONS.md](OWNER-DECISIONS.md). OD-02, OD-11 and OD-12 remain Proposed. Merging
 > readiness docs (#387) alone did not accept any decision; owner sign-off is recorded in
@@ -19,7 +19,7 @@ This page is the end-to-end design. The detail lives in sibling documents:
 | --- | --- |
 | [M3-SEMANTIC-MAPPING.md](M3-SEMANTIC-MAPPING.md) | Which property plays which role, per site / type / culture; persistence and drift detection |
 | [M3-PROVIDERS-BYOK.md](M3-PROVIDERS-BYOK.md) | Provider contract, credential handling, SSRF/egress, transmission consent |
-| [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) | Independently installable AI NuGets, Abstractions family contract, discovery, routing (ADR-0020 / OD-14) |
+| [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md) | Independently installable AI NuGets, Abstractions family contract, discovery, routing (ADR-0027 / OD-14) |
 | [M3-JOBS-PROPOSALS.md](M3-JOBS-PROPOSALS.md) | Job and proposal state machines, persistence, leases, retention, the 14-step workflow |
 | [M3-UI.md](M3-UI.md) | Backoffice UX for Create & Improve, review, settings, history |
 | [MARKETING-INTEGRATION.md](MARKETING-INTEGRATION.md) | The optional UMBFY.Marketing boundary |

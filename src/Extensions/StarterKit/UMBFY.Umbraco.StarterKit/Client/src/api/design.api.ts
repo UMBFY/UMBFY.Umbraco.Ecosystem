@@ -29,6 +29,18 @@ export interface DesignButtonStyle {
   builtIn: boolean;
   base: "solid" | "outline" | "ghost" | "link" | string;
   scheme?: string | null;
+  /** V1 issue #434: the style's colours resolved to real CSS values, resting and on hover. */
+  preview?: DesignButtonPreview | null;
+}
+
+/** A button style's resolved colours. Null or absent means the derived colour is used. */
+export interface DesignButtonPreview {
+  background?: string | null;
+  text?: string | null;
+  border?: string | null;
+  hoverBackground?: string | null;
+  hoverText?: string | null;
+  hoverBorder?: string | null;
 }
 
 export interface DesignTextPreset {
@@ -49,6 +61,39 @@ export interface DesignTextPreset {
   gradientAngle?: number | null;
 }
 
+/** A section style's resolved colours. Null or absent means "whatever the page already uses". */
+export interface DesignStylePreview {
+  background?: string | null;
+  heading?: string | null;
+  text?: string | null;
+  muted?: string | null;
+  eyebrow?: string | null;
+  link?: string | null;
+  linkHover?: string | null;
+  border?: string | null;
+  highlight?: string | null;
+  highlightText?: string | null;
+}
+
+/** A band style of the theme (Theme, Sections tab): its colours and frame. */
+export interface DesignSectionStyle {
+  id: string;
+  name: string;
+  builtIn: boolean;
+  scheme?: string | null;
+  isDefault: boolean;
+  padding?: string | null;
+  radius?: string | null;
+  shadow?: string | null;
+  border?: string | null;
+  align?: string | null;
+  gradientFrom?: string | null;
+  gradientTo?: string | null;
+  gradientAngle?: number | null;
+  /** V1 issue #434: the style's colours resolved to real CSS values, for a live preview. */
+  preview?: DesignStylePreview | null;
+}
+
 /** What the design editors can offer for the theme of the document being edited (SK-08.12). */
 export interface DesignPalette {
   themeKey?: string | null;
@@ -58,6 +103,19 @@ export interface DesignPalette {
   textPresets: DesignTextPreset[];
   headingFont: string;
   bodyFont: string;
+  sectionStyles?: DesignSectionStyle[];
+  /** V1 issue #434: the theme's Font Library, for fields that name one of its faces. */
+  fonts?: DesignLibraryFont[];
+}
+
+/** One font in a theme's Font Library. */
+export interface DesignLibraryFont {
+  id: string;
+  name: string;
+  /** The CSS font-family value, so a picker can draw the face in itself. */
+  stack: string;
+  style: string;
+  weight: number;
 }
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -78,7 +136,24 @@ export function documentKeyFrom(
   return match && GUID.test(match[1]) ? match[1].toLowerCase() : undefined;
 }
 
+/**
+ * How long a fetched palette is shared. Long enough for every picker on one screen to share one request, short
+ * enough that a theme saved a moment ago shows in the next editor opened (0.105: entries used to live until the
+ * backoffice was reloaded, so saved button and section styles looked unchanged).
+ */
+export const PALETTE_TTL_MS = 5000;
+
 const cache = new Map<string, Promise<DesignPalette>>();
+const stamps = new Map<string, number>();
+
+function fresh(map: Map<string, Promise<DesignPalette>>, key: string): Promise<DesignPalette> | undefined {
+  const at = stamps.get(key);
+  if (at === undefined || Date.now() - at > PALETTE_TTL_MS) {
+    map.delete(key);
+    return undefined;
+  }
+  return map.get(key);
+}
 
 /** The design palette for a document (or the default theme), shared by every editor on the page. */
 export function loadDesignPalette(
@@ -86,7 +161,7 @@ export function loadDesignPalette(
   documentKey: string | undefined,
 ): Promise<DesignPalette> {
   const key = documentKey ?? "";
-  let pending = cache.get(key);
+  let pending = fresh(cache, key);
   if (!pending) {
     const query = documentKey ? `?documentKey=${encodeURIComponent(documentKey)}` : "";
     pending = starterKitFetch<DesignPalette>(getConfig, `design/palette${query}`).catch((error: unknown) => {
@@ -94,6 +169,36 @@ export function loadDesignPalette(
       throw error;
     });
     cache.set(key, pending);
+    stamps.set(key, Date.now());
+  }
+
+  return pending;
+}
+
+const draftCache = new Map<string, Promise<DesignPalette>>();
+
+/**
+ * 0.105: the palette as it would be with the theme's colour fields as they stand on the open draft. One request
+ * per distinct set of colours, shared by every picker on the page; nothing is stored on the server.
+ */
+export function loadDraftDesignPalette(
+  getConfig: StarterKitAuthConfigProvider,
+  documentKey: string,
+  colors: Record<string, string>,
+): Promise<DesignPalette> {
+  const body = JSON.stringify({ documentKey, colors });
+  let pending = fresh(draftCache, body);
+  if (!pending) {
+    pending = starterKitFetch<DesignPalette>(getConfig, "design/palette/draft", {
+      method: "POST",
+      body,
+      headers: { "Content-Type": "application/json" },
+    }).catch((error: unknown) => {
+      draftCache.delete(body);
+      throw error;
+    });
+    draftCache.set(body, pending);
+    stamps.set(body, Date.now());
   }
 
   return pending;
@@ -102,6 +207,8 @@ export function loadDesignPalette(
 /** Forget cached palettes (after a theme change, so the next editor sees it). */
 export function clearDesignPalettes(): void {
   cache.clear();
+  draftCache.clear();
+  stamps.clear();
 }
 
 /** WCAG 2.x relative luminance contrast of two hex colours (for previews of explicit text colours). */

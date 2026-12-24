@@ -67,7 +67,22 @@ public sealed record FooterRenderModel(
     FooterCta? Cta = null,
     IReadOnlyList<Links.UmbfyLink>? LegalLinks = null,
     SiteBuilder.Footers.FooterDesign? Design = null,
-    string? NewsletterHtml = null);
+    string? NewsletterHtml = null)
+{
+    /// <summary>0.105: the "Designed &amp; developed by UMBFY" line under the copyright.</summary>
+    public bool ShowCredit { get; init; }
+}
+
+/// <summary>0.105: the footer credit, the same in every footer style and in the Footer Builder's legal row.</summary>
+public static class SiteCredit
+{
+    public const string Url = "https://www.umbfy.com";
+
+    // nofollow: a credit repeated on every page of every client website is the kind of link search engines ask
+    // to be marked, so it cannot count against the website or against umbfy.com.
+    public const string Html =
+        "<p class=\"umbfy-footer__credit\">Designed &amp; developed by <a href=\"" + Url + "\" rel=\"noopener nofollow\">UMBFY</a></p>";
+}
 
 /// <summary>Public contact details shown as a footer column (Site Settings › Contact).</summary>
 public sealed record FooterContact(
@@ -379,12 +394,17 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
             legal = legal.Take(FooterLayouts.CampaignLegalLinks).ToArray();
         }
 
-        if (!string.IsNullOrWhiteSpace(model.Copyright) || legal.Count > 0)
+        if (!string.IsNullOrWhiteSpace(model.Copyright) || legal.Count > 0 || model.ShowCredit)
         {
             sb.Append("<div class=\"umbfy-footer__bottom\">");
             if (!string.IsNullOrWhiteSpace(model.Copyright))
             {
                 sb.Append("<p class=\"umbfy-footer__copyright\">").Append(E(model.Copyright)).Append("</p>");
+            }
+
+            if (model.ShowCredit)
+            {
+                sb.Append(SiteCredit.Html);
             }
 
             if (legal.Count > 0)

@@ -139,7 +139,7 @@ public sealed class Sk092MediaTests
         }
 
         Assert.DoesNotContain("innerHTML", script, StringComparison.Ordinal); // captions are text, never markup
-        Assert.Contains("umbfy-lightbox.js", Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/UmbfyHtmlHelperExtensions.cs"), StringComparison.Ordinal);
+        Assert.Contains("umbfy-lightbox.js", (Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/SiteBuilder/UmbfyHtmlHelperExtensions.cs") + Read("src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/Client/public/umbfy-enhance.js")), StringComparison.Ordinal);
         Assert.Contains("App_Plugins/UMBFY.StarterKit/umbfy-lightbox.js", Read("tests/StarterKit/CleanHost/Fixtures/expected-installed.json"), StringComparison.Ordinal);
     }
 

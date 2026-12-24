@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace UMBFY.Umbraco.ContentStudio.Ai.Egress;
 
 /// <summary>
-/// Scrubs provider-originated text before it reaches logs, audit or Management API responses (ADR-0019 amendment 3):
+/// Scrubs provider-originated text before it reaches logs, audit or Management API responses (ADR-0026 amendment 3):
 /// known secrets and secret-shaped tokens are replaced, control characters removed and the length capped.
 /// </summary>
 public static partial class AiErrorSanitizer

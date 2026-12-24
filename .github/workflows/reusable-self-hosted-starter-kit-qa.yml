@@ -1,0 +1,69 @@
+name: Reusable self-hosted Starter Kit QA
+
+on:
+  workflow_call:
+    inputs:
+      umbraco_channel:
+        description: Umbraco channel to publish
+        required: false
+        type: string
+        default: "18"
+      grep:
+        description: Only run tests whose title matches this (e.g. @critical)
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  starter-kit-qa:
+    # A fork's pull request never runs on a persistent runner: its branch could change what the runner executes.
+    if: >
+      github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, Windows, umbfy-ci]
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # Packing the artifact runs the client build, so the workspace has to be installed before the integrity
+      # step, not only inside the QA script that follows it: without this, tsc is not on PATH and the pack fails.
+      - name: Install workspace dependencies
+        run: npm ci
+      - name: Prepare evidence directory
+        run: |
+          $evidence = Join-Path $env:RUNNER_TEMP "umbfy-evidence-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)-sk-qa"
+          New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+          "UMBFY_EVIDENCE=$evidence" >> $env:GITHUB_ENV
+      # The browser evidence is only attributable if the package it was taken against can be named, so the
+      # identity rules are proven first and the report travels with the evidence.
+      - name: Artifact integrity
+        run: ./scripts/Validate-StarterKitArtifactIntegrity.ps1 -ReportPath (Join-Path $env:UMBFY_EVIDENCE 'artifact-integrity.json')
+      # A customer meets NuGet's audit on install, so the claim that no advisory is ours is measured here too.
+      - name: Advisory attribution
+        run: ./scripts/Validate-StarterKitAdvisories.ps1 -ReportPath (Join-Path $env:UMBFY_EVIDENCE 'advisories.json')
+      - name: Starter Kit browser QA
+        run: ./scripts/ci/Invoke-StarterKitQa.ps1 -Channel '${{ inputs.umbraco_channel }}' -EvidenceDirectory $env:UMBFY_EVIDENCE -Grep '${{ inputs.grep }}'
+      - name: Upload QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: starter-kit-qa-umbraco-${{ inputs.umbraco_channel }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.UMBFY_EVIDENCE }}
+          retention-days: 14
+          if-no-files-found: warn

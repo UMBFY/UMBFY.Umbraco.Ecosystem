@@ -2,7 +2,15 @@
 
 Reusable website-building platform for Umbraco. The official UMBFY company website will consume this package later from a separate repository via versioned NuGet packages.
 
-**Package:** `0.103.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
+**Package:** `0.105.0`. What shipped when: [CHANGELOG](../../../src/Extensions/StarterKit/CHANGELOG.md); phases: [roadmap](#roadmap). Latest end-to-end QA: [QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md](./QA-REPORT-0.99.0-E2E-FULL-VALIDATION.md). MCP setup: [BACKOFFICE-MCP.md](./BACKOFFICE-MCP.md).
+
+**V1 release programme (epic [#430](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/issues/430)):** scope freeze, component acceptance matrix and the binding migration contract live in [SK-R01-AUDIT-MATRIX.md](./SK-R01-AUDIT-MATRIX.md). Read it before changing theme persistence, headings, section styles or component schema.
+
+The editor-side contract these milestones build against is
+[VISUAL-EDITOR-CONTRACT.md](VISUAL-EDITOR-CONTRACT.md) (ADR-0021), alongside
+[NATIVE-THEME-PERSISTENCE.md](NATIVE-THEME-PERSISTENCE.md) (ADR-0020) for where theme values live.
+[DESIGN-RESOLUTION.md](DESIGN-RESOLUTION.md) (ADR-0022) states which level of the design system wins, per
+property; it is the single precedence model.
 
 **Start here:** [GETTING-STARTED.md](./GETTING-STARTED.md) (setup checklist and Help) · [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
@@ -71,6 +79,8 @@ dotnet build src/Extensions/StarterKit/UMBFY.Umbraco.StarterKit/UMBFY.Umbraco.St
 .\scripts\Validate-StarterKit-CleanInstall.ps1
 ```
 
+Every gate that has to pass before publishing, its command and its last recorded result: [RELEASE-GATES.md](./RELEASE-GATES.md).
+
 ## Clean CMS validation (SK-00.1)
 
 Isolated vanilla + NuGet CMS install against fresh SQLite databases (Umbraco 17 and 18). See [CLEAN-VALIDATION.md](./CLEAN-VALIDATION.md).
@@ -100,6 +110,7 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 - Newsletter/CRM integrations, consent-gated marketing pixels, UTM attribution (SK-09): [MARKETING.md](./MARKETING.md)
 - Header styles and Header Design (SK-08.4.3): [HEADER-STYLES.md](./HEADER-STYLES.md)
 - Menu Design and structured mega menus (SK-08.4.4): [MENU-STYLES.md](./MENU-STYLES.md)
+- Hiding the intro and outro fields when their switches are off (#435): [PROPERTY-RULES.md](./PROPERTY-RULES.md)
 - Footer layouts and Footer Design (SK-08.4.5): [FOOTER-STYLES.md](./FOOTER-STYLES.md)
 - Component Design & Motion (SK-08.4.6): [COMPONENT-MOTION.md](./COMPONENT-MOTION.md)
 - Global Configuration, Page Layout and production validation (SK-08.4.7): [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md), [PRODUCTION-VALIDATION.md](./PRODUCTION-VALIDATION.md)
@@ -126,10 +137,42 @@ $env:UMBFY_SK001_ADMIN_PASSWORD = '…'
 
 | Channel | Host pin | Package range |
 | --- | --- | --- |
-| 17 | 17.6.2 | `[17.0.0,19.0.0)` |
-| 18 | 18.1.1 (default) | `[17.0.0,19.0.0)` |
+| 17 | 17.9.0 | `[17.0.0,19.0.0)` |
+| 18 | 18.4.0 (default) | `[17.0.0,19.0.0)` |
 
-Use repository `-p:UmbracoChannel=17|18` for host validation.
+Use repository `-p:UmbracoChannel=17|18` for host validation. The host pins are
+`Umbraco17HostVersion` / `Umbraco18HostVersion` in `Directory.Build.props`.
+
+### Security prerequisite for a site (V1 issue #268)
+
+A site built on this package needs **one** line of its own, in the site project:
+
+```xml
+<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+```
+
+Umbraco 17.9.0 and 18.4.0 both resolve `Microsoft.Bcl.Cryptography` 10.0.2, which carries a high-severity
+advisory ([GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)). The pin above clears it; the
+validation host already carries it. It is **not** declared by the package, because a transitive pin in a library
+is forced on every consumer, including sites on an Umbraco version where it does not apply — a host chooses its
+own framework servicing level (ADR-0003 keeps the package's range wide on purpose).
+
+Although the package's range starts at 17.0.0, a secure install wants a **current patch**. Measured on a plain
+consumer project that references only the four `Umbraco.Cms.*` packages (see
+[RELEASE-GATES.md](./RELEASE-GATES.md) for the method and the full result):
+
+| Umbraco | Vulnerable transitive packages |
+| --- | --- |
+| 17.0.0 | 5 |
+| 17.5.0 | 3 |
+| 17.9.0 | 1 (`Microsoft.Bcl.Cryptography`) |
+| 18.4.0 | 1 (`Microsoft.Bcl.Cryptography`) |
+
+None of them is a dependency this package declares, and that is checked rather than asserted:
+`scripts/Validate-StarterKitAdvisories.ps1` restores a vanilla consumer and one with the packed Starter Kit at
+each pinned host version and fails if installing the package adds any advisory, or if the pin above stops
+clearing this one. It runs in the self-hosted QA workflow and writes
+`artifacts/starter-kit/advisories/<runId>.json`.
 
 ## Testing
 
@@ -186,9 +229,9 @@ closes only with the release-candidate evidence it asks for (both Umbraco channe
 | Issue | Item | State |
 | --- | --- | --- |
 | #267 | First-run setup and Help guide | Built in 0.103 (Getting Started dashboard) |
-| #270 | Header burger menu and mobile Bottom Dock | Built (mobile navigation, 0.95 Bottom Dock); RC evidence open |
-| #271 | Maps and locations | Built (0.96 Map & Location); RC evidence open |
-| #272 | Safe Embed and approved widgets | Built (0.97 Safe Embed, 0.101 HTML Embed, ADR-0017); RC evidence open |
+| #270 | Header burger menu and mobile Bottom Dock | Built (mobile navigation, 0.95 Bottom Dock); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
+| #271 | Maps and locations | Built (0.96 Map & Location); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
+| #272 | Safe Embed and approved widgets | Built (0.97 Safe Embed, 0.101 HTML Embed, ADR-0017); browser evidence on Umbraco 17.9 and 18.4 (RELEASE-GATES §21) |
 | #265 | Release-candidate audit and component acceptance matrix | Open |
 | #266 | Fresh NuGet install and upgrade regression, Umbraco 17/18 | Open (CI runs `starter-kit-cms-validation` on every PR) |
 | #268 | Security, accessibility, SEO and performance gates | Open |
@@ -199,7 +242,7 @@ closes only with the release-candidate evidence it asks for (both Umbraco channe
 
 | ID | Focus | Status |
 | --- | --- | --- |
-| SK-08.14 | Core polish: Privacy/Terms slug alignment, Related Content kit sample, Header Search seed, Theme vs Fallback Style clarity | Next |
+| SK-08.14 | Core polish: Privacy/Terms short URLs, Theme vs Fallback Style clarity (done: Related Content kit sample; Header Search seeded in the SaaS kit; legal links verified, pages live at `/privacy-policy/` and `/terms-of-use/`) | Next |
 | SK-08-CORP | Corporate Starter Kit package (`UMBFY.Umbraco.StarterKit.Corporate`; contract exists) | Planned |
 | SK-11 | Pro package boundaries | Planned |
 | SK-12 | Enterprise package boundaries | Planned |

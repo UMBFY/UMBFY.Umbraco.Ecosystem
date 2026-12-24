@@ -140,8 +140,13 @@ public sealed record BackgroundStyleValue(
     string? SchemeId = null,
     BackgroundGradient? Gradient = null,
     string? Position = null,
-    Guid? MobileMediaKey = null)
+    Guid? MobileMediaKey = null,
+    string? Repeat = null,
+    Guid? PosterMediaKey = null)
 {
+    /// <summary>0.105: how an image repeats. Empty is <c>no-repeat</c>, as every image background was before.</summary>
+    public static IReadOnlyList<string> Repeats { get; } = ["no-repeat", "repeat", "repeat-x", "repeat-y"];
+
     public const string KindScheme = "scheme";
     public const string KindGradient = "gradient";
     public const string KindInherit = "inherit";
@@ -150,12 +155,22 @@ public sealed record BackgroundStyleValue(
     public const string KindCustom = "custom";
     public const string KindMedia = "media";
 
+    /// <summary>
+    /// 0.105: a muted, looping video behind the block (<see cref="MediaKey"/> is the video file). The optional
+    /// <see cref="PosterMediaKey"/> image shows until it plays, without JavaScript and for visitors who ask for
+    /// reduced motion.
+    /// </summary>
+    public const string KindVideo = "video";
+
+    /// <summary>Video files a background plays; anything else is not rendered.</summary>
+    public static IReadOnlyList<string> VideoExtensions { get; } = [".mp4", ".webm", ".m4v", ".ogv"];
+
     public static BackgroundStyleValue Inherit() =>
         new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Inherit, Kind: KindInherit);
 }
 
 /// <summary>A two-colour gradient between colour schemes (SK-08.12).</summary>
-/// <param name="Type"><c>linear</c> or <c>radial</c>.</param>
+/// <param name="Type"><c>linear</c>, <c>radial</c> or (0.105) <c>conic</c>, shown as "Angular".</param>
 /// <param name="From">Scheme id of the first colour.</param>
 /// <param name="To">Scheme id of the second colour.</param>
 /// <param name="Angle">Linear direction in degrees (0–360).</param>
@@ -212,6 +227,23 @@ public sealed record ButtonStyleValue(
             StyleValueMode.Preset,
             Variant: "primary",
             Size: "medium");
+}
+
+/// <summary>
+/// Section style chosen for one block: the id of a style in the page theme's Sections registry (ADR-0022
+/// level 3). <see cref="StyleValueMode.Inherit"/> (or an empty value) leaves the block on the theme's
+/// Base Content Section.
+/// </summary>
+public sealed record SectionStyleValue(
+    string SchemaVersion,
+    StyleValueMode Mode,
+    string? StyleId = null)
+{
+    public static SectionStyleValue Inherit() =>
+        new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Inherit);
+
+    public static SectionStyleValue Named(string styleId) =>
+        new(StarterKitSchemaVersions.PropertyEditorValue, StyleValueMode.Preset, StyleId: styleId);
 }
 
 /// <summary>Page-level theme selection (not global activation).</summary>

@@ -57,11 +57,11 @@ public static class ThemeRecipeBuilder
         ColorPalette light = palette.ToColorPalette();
         ColorPalette dark = r.DarkMode == "auto" ? BuildDarkPalette(palette) : light;
 
-        ThemeFont heading = r.Fonts.Heading.Resolve();
-        ThemeFont body = r.Fonts.Body.Resolve();
+        ThemeFont heading = RoleFont(r.Fonts, r.Fonts.Heading);
+        ThemeFont body = RoleFont(r.Fonts, r.Fonts.Body);
 
         BorderRadiusScale radii = Radii(r.Shape.Corners);
-        SpacingScale spacing = Spacing(r.Layout.Density, r.Spacing?.Unit);
+        SpacingScale spacing = Spacing(r.Layout.Density, r.Spacing?.Unit, r.Spacing?.BaseStep);
         ShadowScale shadows = Shadows(r.Shape.Shadows, palette.Text);
         ContainerSettings containers = Containers(r.Layout.Width, r.Spacing?.Gutter);
         Dictionary<string, string> extensions = new(StringComparer.Ordinal)
@@ -134,7 +134,8 @@ public static class ThemeRecipeBuilder
             new Dictionary<string, TokenProvenance>(StringComparer.Ordinal),
             configuration.ResolvedComponentPresets);
 
-        List<ThemeFont> google = new[] { heading, body }.Where(f => f.Source == ThemeFont.SourceGoogle).DistinctBy(f => f.Id).ToList();
+        List<ThemeFont> google = new[] { heading, body }.Concat(LibraryFonts(r))
+            .Where(f => f.Source == ThemeFont.SourceGoogle).DistinctBy(f => f.Id).ToList();
         bool selfHost = r.Fonts.Hosting == "self";
         string? googleUrl = selfHost ? null : ThemeFontCatalog.GoogleStylesheetUrl(FontWeights(r, google));
 
@@ -155,15 +156,36 @@ public static class ThemeRecipeBuilder
     public static string? GoogleStylesheetUrl(ThemeRecipe recipe)
     {
         ThemeRecipe r = recipe.Normalize();
-        return ThemeFontCatalog.GoogleStylesheetUrl(FontWeights(r, new[] { r.Fonts.Heading.Resolve(), r.Fonts.Body.Resolve() }
-            .Where(f => f.Source == ThemeFont.SourceGoogle)
-            .DistinctBy(f => f.Id)));
+        return ThemeFontCatalog.GoogleStylesheetUrl(FontWeights(
+            r,
+            new[] { RoleFont(r.Fonts, r.Fonts.Heading), RoleFont(r.Fonts, r.Fonts.Body) }
+                .Concat(LibraryFonts(r))
+                .Where(f => f.Source == ThemeFont.SourceGoogle)
+                .DistinctBy(f => f.Id)));
     }
 
-    /// <summary>The weights to load per font: the heading weight, plus a light body weight when chosen.</summary>
+    /// <summary>
+    /// The face a role actually uses: a Font Library entry when the role names one, otherwise the catalogue
+    /// font it names. This is what makes a library entry pickable for headings and body text, so a face added
+    /// once is reused rather than described again field by field (V1 issue #434).
+    /// </summary>
+    internal static ThemeFont RoleFont(RecipeFonts fonts, RecipeFont role) =>
+        (fonts.Library ?? []).FirstOrDefault(f => string.Equals(f.Id, role.Id, StringComparison.Ordinal)) is { } entry
+            ? entry.Resolve()
+            : role.Resolve();
+
+    /// <summary>The families named by the theme's Font Library (V1 issue #434); empty when it has none.</summary>
+    private static IEnumerable<ThemeFont> LibraryFonts(ThemeRecipe r) =>
+        (r.Fonts.Library ?? []).Select(f => f.Resolve());
+
+    /// <summary>
+    /// The weights to load per font: the heading weight, plus a light body weight when chosen, plus every
+    /// weight the Font Library asks for — a library entry names its own cut, so that weight has to be fetched
+    /// or the browser synthesises it.
+    /// </summary>
     private static IEnumerable<(ThemeFont Font, int Weight)> FontWeights(ThemeRecipe r, IEnumerable<ThemeFont> fonts)
     {
-        ThemeFont body = r.Fonts.Body.Resolve();
+        ThemeFont body = RoleFont(r.Fonts, r.Fonts.Body);
         foreach (ThemeFont font in fonts)
         {
             yield return (font, r.Type.HeadingWeight);
@@ -171,10 +193,21 @@ public static class ThemeRecipeBuilder
             {
                 yield return (font, BodyWeightValue(bodyWeight));
             }
+
+            foreach (RecipeLibraryFont entry in r.Fonts.Library ?? [])
+            {
+                if (!entry.IsCustom && string.Equals(entry.Family, font.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    yield return (font, entry.Weight);
+                }
+            }
         }
     }
 
     private static int BodyWeightValue(string bodyWeight) => bodyWeight switch { "light" => 300, "medium" => 500, _ => 400 };
+
+    /// <summary>Weight of a text role an editor picks by name (bold text, table headers).</summary>
+    private static int TextWeightValue(string weight) => weight switch { "semibold" => 600, "bold" => 700, _ => 400 };
 
     // ------------------------------------------------------------------ colours
 
@@ -249,7 +282,16 @@ public static class ThemeRecipeBuilder
         // Text: near-black with a hint of the brand hue, always very readable on the page.
         string text = c.Text ?? ColorMath.EnsureContrast(darkPage ? "#F5F5F7" : ColorMath.Mix(NearBlack, primary, 0.08), page, 12);
         string textSecondary = ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.22), page, 7);
-        string textMuted = ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.42), page, 4.5);
+        // Muted text is used on the subtle section surfaces as well as on the page, so it is held to 4.5:1 against
+        // each of them (WCAG 1.4.3). Each step only moves the colour further from the surfaces, so the last one
+        // keeps the guarantees of the ones before it.
+        string textMuted = ColorMath.EnsureContrast(
+            ColorMath.EnsureContrast(
+                ColorMath.EnsureContrast(ColorMath.Mix(text, page, 0.42), page, 4.5),
+                surfaceSecondary,
+                4.5),
+            surfaceMuted,
+            4.5);
         string heading = c.Heading ?? text;
 
         string link = ColorMath.EnsureContrast(primary, page, 4.5);
@@ -396,15 +438,19 @@ public static class ThemeRecipeBuilder
     /// Density scales the large steps (8 and up: sections); the spacing unit scales the small ones
     /// (inside components). Both at their defaults give the canonical scale.
     /// </summary>
-    internal static SpacingScale Spacing(string density, string? unit = null)
+    internal static SpacingScale Spacing(string density, string? unit = null, int? baseStep = null)
     {
         double f = density switch { "compact" => 0.8, "airy" => 1.25, _ => 1 };
         double u = unit switch { "compact" => 0.875, "roomy" => 1.125, _ => 1 };
+        // The theme's own step, in rem: the one value the whole scale is built from (0.25rem = 4px by default).
+        int px = Math.Clamp(baseStep ?? RecipeSpacing.CanonicalBaseStep, RecipeSpacing.MinBaseStep, RecipeSpacing.MaxBaseStep);
+        double b = px / 16d;
+        bool canonical = px == RecipeSpacing.CanonicalBaseStep;
         string S(int step) => step switch
         {
             0 => "0",
-            < 8 => u == 1 ? SpacingScale.CanonicalRemMap[step] : Num(step * 0.25 * u) + "rem",
-            _ => Num(step * 0.25 * f) + "rem",
+            < 8 => canonical && u == 1 ? SpacingScale.CanonicalRemMap[step] : Num(step * b * u) + "rem",
+            _ => canonical && f == 1 ? SpacingScale.CanonicalRemMap[step] : Num(step * b * f) + "rem",
         };
         return new SpacingScale(S(1), S(2), S(3), S(4), S(6), S(8), S(0), S(10), S(12), S(16), S(20), S(24), S(32));
     }
@@ -412,6 +458,8 @@ public static class ThemeRecipeBuilder
     /// <summary>Page gutters by breakpoint: (phones, desktop, wide desktop).</summary>
     private static (string Base, string Desktop, string Wide) Gutters(string? gutter) => gutter switch
     {
+        // An explicit none is a value: the content runs to the edge of the screen.
+        "none" => ("0", "0", "0"),
         "tight" => ("0.75rem", "1rem", "1.25rem"),
         "roomy" => ("1.5rem", "2.5rem", "3.5rem"),
         _ => ("1rem", "1.5rem", "2rem"),
@@ -575,7 +623,7 @@ public static class ThemeRecipeBuilder
         {
             if (sp.Section is { } section)
             {
-                Add(SemanticTokens.SectionSpace, space.ResolveStep(section switch { "compact" => 12, "spacious" => 20, "extra" => 24, _ => 16 }));
+                Add(SemanticTokens.SectionSpace, space.ResolveStep(section switch { "none" => 0, "compact" => 12, "spacious" => 20, "extra" => 24, _ => 16 }));
             }
 
             if (sp.Mobile is { } mobile)
@@ -585,21 +633,21 @@ public static class ThemeRecipeBuilder
 
             if (sp.CardPadding is { } padding)
             {
-                (int normal, int large) = padding switch { "compact" => (4, 6), "spacious" => (8, 10), _ => (6, 8) };
+                (int normal, int large) = padding switch { "none" => (0, 0), "compact" => (4, 6), "spacious" => (8, 10), _ => (6, 8) };
                 Add(SemanticTokens.CardPadding, space.ResolveStep(normal));
                 Add(SemanticTokens.CardPaddingLarge, space.ResolveStep(large));
             }
 
             if (sp.Gap is { } gap)
             {
-                (int cardGap, int columns) = gap switch { "tight" => (4, 6), "loose" => (8, 12), _ => (6, 8) };
+                (int cardGap, int columns) = gap switch { "none" => (0, 0), "tight" => (4, 6), "loose" => (8, 12), _ => (6, 8) };
                 Add(SemanticTokens.CardGap, space.ResolveStep(cardGap));
                 Add(SemanticTokens.ColumnsGap, space.ResolveStep(columns));
             }
 
             if (sp.Rhythm is { } rhythm)
             {
-                Add(SemanticTokens.StackGap, space.ResolveStep(rhythm switch { "tight" => 6, "relaxed" => 12, _ => 8 }));
+                Add(SemanticTokens.StackGap, space.ResolveStep(rhythm switch { "none" => 0, "tight" => 6, "relaxed" => 12, _ => 8 }));
             }
         }
 
@@ -685,6 +733,31 @@ public static class ThemeRecipeBuilder
             Add(SemanticTokens.BodyWeight, BodyWeightValue(bodyWeight).ToString(CultureInfo.InvariantCulture));
         }
 
+        if (type.StrongWeight is { } strongWeight)
+        {
+            Add(SemanticTokens.StrongWeight, TextWeightValue(strongWeight).ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (type.TableHeadWeight is { } tableHeadWeight)
+        {
+            Add(SemanticTokens.TableHeadWeight, TextWeightValue(tableHeadWeight).ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (type.ListIndent is { } listIndent)
+        {
+            Add(SemanticTokens.ListIndent, listIndent switch { "compact" => "1em", "wide" => "1.75em", _ => "1.25em" });
+        }
+
+        if (type.ListItemSpace is { } listItemSpace)
+        {
+            Add(SemanticTokens.ListItemSpace, listItemSpace switch { "tight" => "0.2em", "relaxed" => "0.6em", _ => "0.35em" });
+        }
+
+        if (type.LinkUnderline is { } linkUnderline)
+        {
+            Add(SemanticTokens.LinkDecoration, linkUnderline);
+        }
+
         if (type.ParagraphSpacing is { } paragraphs)
         {
             int step = paragraphs switch { "compact" => 3, "relaxed" => 6, _ => 4 };
@@ -737,6 +810,35 @@ public static class ThemeRecipeBuilder
             }
         }
 
+        // V1 issue #434: the Font Library. Every custom entry brings its own @font-face rules, and every entry
+        // gets a variable so a typography role can name it without repeating the family and its fallback.
+        if (r.Fonts.Library is { Count: > 0 } library)
+        {
+            StringBuilder vars = new();
+            foreach (RecipeLibraryFont entry in library)
+            {
+                ThemeFont resolved = entry.Resolve();
+                // The id is already lowercase and hyphen-safe (umbfy-f-<key>), so it is the variable's own name.
+                vars.Append("--").Append(entry.Id).Append(':').Append(resolved.Stack).Append(';');
+
+                if (!entry.IsCustom || entry.Files is not { Count: > 0 } entryFiles)
+                {
+                    continue;
+                }
+
+                foreach (RecipeFontFile file in entryFiles)
+                {
+                    string entryFormat = file.Url.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase) ? "woff2" : "woff";
+                    css.Append("@font-face{font-family:\"").Append(resolved.Name).Append("\";src:url(\"").Append(file.Url)
+                        .Append("\") format(\"").Append(entryFormat).Append("\");font-weight:")
+                        .Append(file.Weight.ToString(CultureInfo.InvariantCulture))
+                        .Append(";font-style:").Append(file.Style).Append(";font-display:swap}\n");
+                }
+            }
+
+            css.Append("[data-umbfy-theme=\"").Append(themeId).Append("\"]{").Append(vars).Append("}\n");
+        }
+
         // SK-08.12: custom colour schemes (values + the class that applies them; built-ins come with every theme).
         if (schemes?.Where(s => !s.BuiltIn).ToList() is { Count: > 0 } custom)
         {
@@ -747,8 +849,12 @@ public static class ThemeRecipeBuilder
             }
         }
 
+        // V1 issue #434: typography set role by role, after the library's variables so a role can name one.
+        css.Append(TypographyRoleCss.Css(r.Type.Roles, themeId, Breakpoints(r.Breakpoints)));
+
         css.Append(ButtonStyleCatalog.Css(r.Buttons));
         css.Append(TextStyleCatalog.Css(r.Text));
+        css.Append(SectionStyleCatalog.Css(r.Sections, r.Buttons));
         css.Append(ChromeAppearanceCss.Css(r.Header, r.Footer, themeId, schemes, r.Buttons));
 
         if (r.Overrides is { Count: > 0 } overrides)

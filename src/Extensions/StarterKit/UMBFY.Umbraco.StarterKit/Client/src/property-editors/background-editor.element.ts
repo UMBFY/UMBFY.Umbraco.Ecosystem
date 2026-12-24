@@ -11,7 +11,7 @@ import { consumeDesignPalette, contrastLabel } from "../shared/design-palette.js
 import { contrastRatio, type DesignPalette, type DesignScheme } from "../api/design.api.js";
 import { backgroundSummary, previewBackground, schemeById } from "../shared/background.js";
 import { fitLabel, normalizePlacement, PLACEMENT_ANCHORS } from "../shared/background-placement.js";
-import { BACKGROUND_KINDS, GRADIENT_DIRECTIONS, OVERLAY_STOPS, overlayText, showsContentOverlay } from "../shared/background-choices.js";
+import { BACKGROUND_REPEATS, backgroundKindChoices, GRADIENT_DIRECTIONS, OVERLAY_STOPS, imageReadability, overlayText, showsContentOverlay } from "../shared/background-choices.js";
 import { controlStyles, optionGrid, segmented, stopSlider, swatchPicker } from "../shared/visual-controls.js";
 import { UMB_BLOCK_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/block";
 
@@ -76,9 +76,15 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
       base.overlayOpacity = v.overlayOpacity;
     }
     if (kind === "media") {
-      Object.assign(base, { mediaKey: v.mediaKey, mobileMediaKey: v.mobileMediaKey, fit: v.fit, position: v.position, focalPoint: v.focalPoint });
+      Object.assign(base, { mediaKey: v.kind === "video" ? v.posterMediaKey : v.mediaKey, mobileMediaKey: v.mobileMediaKey, fit: v.fit, position: v.position, focalPoint: v.focalPoint, repeat: v.repeat });
       base.schemeId = v.schemeId ?? "dark";
-      base.overlayOpacity = v.overlayOpacity ?? 0.6;
+      // 0.105: a new image starts with an overlay that keeps the text readable on any photo, not a fixed 60%.
+      base.overlayOpacity = v.overlayOpacity ?? this.#readableOverlay(base.schemeId);
+    }
+    if (kind === "video") {
+      Object.assign(base, { mediaKey: v.kind === "video" ? v.mediaKey : undefined, posterMediaKey: v.posterMediaKey ?? (v.kind === "media" ? v.mediaKey : undefined) });
+      base.schemeId = v.schemeId ?? "dark";
+      base.overlayOpacity = v.overlayOpacity ?? this.#readableOverlay(base.schemeId);
     }
     if (kind === "inherit") {
       base.overlayOpacity = v.overlayOpacity;
@@ -115,10 +121,46 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
         onInput: (value) => this.#commit({ ...v, overlayOpacity: value }),
         preview: html`<span class="bg-overlay-preview" style=${`--tint:${tint};--alpha:${opacity}`}><b>Aa</b></span>`,
       })}
-      ${opacity > 0 && opacity < 0.6
-        ? html`<p class="sk-warning" role="status">Below 60% the photo decides how readable the text is. Check the page on a phone and a desktop before publishing.</p>`
-        : nothing}
+      ${this.#readability(v, opacity)}
     `;
+  }
+
+  /** The weakest overlay (60% or more) that keeps the scheme's text readable on any photo. */
+  #readableOverlay(schemeId: string | undefined): number {
+    const scheme = schemeById(this.#schemes(), schemeId);
+    if (!scheme) return 0.6;
+    const needed = imageReadability(scheme.foreground, scheme.background, 0, contrastRatio).needed;
+    return Math.max(0.6, needed ?? 0.6);
+  }
+
+  /**
+   * 0.105: whether the text stays readable on any photo through this overlay, and the one click that makes it so.
+   * The text takes the overlay scheme's colour (light text when no scheme is set), so changing the overlay colour
+   * also changes the text: the check says which.
+   */
+  #readability(v: BackgroundStyleValue, opacity: number) {
+    const scheme = schemeById(this.#schemes(), v.schemeId);
+    const text = scheme?.foreground ?? "#f8fafc";
+    const check = imageReadability(text, scheme?.background ?? "#000000", opacity, contrastRatio);
+    if (check.pass) {
+      return html`<p class="sk-help" role="status">
+        Text reads well on any photo: ${check.ratio}:1 with ${scheme ? `the ${scheme.name} overlay's text colour` : "light text"}.
+      </p>`;
+    }
+
+    if (check.needed === undefined) {
+      return html`<p class="sk-warning" role="status">
+        The ${scheme ? `${scheme.name} overlay's` : ""} text colour is too close to the overlay colour to read on a bright
+        or busy photo. Pick a darker or lighter overlay colour.
+      </p>`;
+    }
+
+    return html`<p class="sk-warning" role="status">
+      On the brightest part of a photo the text drops to ${check.ratio}:1, below the 4.5:1 that reads comfortably.
+      <uui-button look="secondary" compact ?disabled=${this.readonly}
+        label=${`Raise the overlay to ${overlayText(check.needed)}`}
+        @click=${() => this.#commit({ ...v, overlayOpacity: check.needed })}></uui-button>
+    </p>`;
   }
 
   #schemes(): DesignScheme[] {
@@ -166,6 +208,7 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
       case "scheme": return html`<span class="bgk" style=${`background:${bg};color:${fg}`}><i></i><i></i></span>`;
       case "gradient": return html`<span class="bgk" style=${`background:linear-gradient(135deg,${bg},${dark?.background ?? "#0f172a"});color:${fg}`}><i></i><i></i></span>`;
       case "media": return html`<span class="bgk bgk--photo"><i></i><i></i></span>`;
+      case "video": return html`<span class="bgk bgk--photo bgk--video"><i></i><i></i></span>`;
       case "transparent": return html`<span class="bgk bgk--clear"><i></i><i></i></span>`;
       case "custom": return html`<span class="bgk bgk--custom" style=${`background:${this._value.customColor ?? "#e11d48"}`}><i></i><i></i></span>`;
       default: return html`<span class="bgk bgk--theme"><i></i><i></i></span>`;
@@ -176,7 +219,7 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
     const v = this._value;
     const kind = (v.kind ?? "inherit") as BackgroundKind;
     const scheme = schemeById(this.#schemes(), v.schemeId ?? (kind === "gradient" ? v.gradient?.from : undefined));
-    const options = BACKGROUND_KINDS.map((k) => ({ ...k, visual: this.#kindVisual(k.value) }));
+    const options = backgroundKindChoices(kind).map((k) => ({ ...k, visual: this.#kindVisual(k.value) }));
     if (kind === "semantic") options.push({ value: "semantic" as never, label: "Theme colour", help: "Older setting", visual: this.#kindVisual("scheme") });
 
     return html`
@@ -196,6 +239,11 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
             layout: "tiles",
             onChange: (value) => this.#setKind((value ?? "inherit") as BackgroundKind),
           })}
+          <span class="sk-help">
+            ${["scheme", "gradient", "transparent", "custom", "semantic"].includes(kind)
+              ? "This block uses an older colour background, which still works. Colours now come from Settings › Section style: pick one there and choose Theme, Image or Video here."
+              : "Colours come from Settings › Section style. Add a photo or a video behind the text here."}
+          </span>
 
           ${kind === "scheme"
             ? this.#schemeSwatches("Colour scheme", v.schemeId, (id) => this.#commit({ ...v, schemeId: id ?? "soft" }), undefined, "Text, links and borders follow the scheme, so they stay readable.")
@@ -211,7 +259,12 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
                 <div class="sk-row">
                   <div class="sk-field">
                     <span class="sk-label">Fit</span>
-                    ${segmented("Fit", v.fit ?? "cover", (["cover", "contain"] as const).map((fit) => ({ value: fit, label: fitLabel(fit) })), (fit) => this.#commit({ ...v, fit: fit as "cover" | "contain" }))}
+                    ${segmented("Fit", v.fit ?? "cover", (["cover", "contain", "auto"] as const).map((fit) => ({ value: fit, label: fitLabel(fit) })), (fit) => this.#commit({ ...v, fit, repeat: fit === "cover" ? undefined : v.repeat }))}
+                    ${(v.fit ?? "cover") === "cover"
+                      ? nothing
+                      : html`<span class="sk-label">Repeat</span>
+                          ${segmented("Repeat", v.repeat ?? "no-repeat", BACKGROUND_REPEATS.map((r) => ({ value: r.value, label: r.label })), (repeat) => this.#commit({ ...v, repeat: repeat === "no-repeat" ? undefined : (repeat as BackgroundStyleValue["repeat"]) }))}
+                          <span class="sk-help">Tile a pattern or a small picture. A photo that fills the area never repeats.</span>`}
                   </div>
                   <div class="sk-field">
                     <span class="sk-label" id="sk-bg-anchor">Image focus</span>
@@ -225,6 +278,14 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
                     </div>
                     <span class="sk-help">The part of the photo that stays in view when it is cropped.</span>
                   </div>
+                </div>
+                ${this.#overlayFields(v, true)}`
+            : nothing}
+
+          ${kind === "video"
+            ? html`<div class="sk-row">
+                  ${this.#media("Video", v.mediaKey, (key) => this.#commit({ ...v, mediaKey: key }), "An MP4 or WebM file, muted and looping. Short and small files load fastest.")}
+                  ${this.#media("Poster image (optional)", v.posterMediaKey, (key) => this.#commit({ ...v, posterMediaKey: key }), "Shows until the video plays, and for visitors who turn off motion.")}
                 </div>
                 ${this.#overlayFields(v, true)}`
             : nothing}
@@ -248,7 +309,7 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
                     ${LEGACY_TOKENS.map((t) => html`<option value=${t.id} ?selected=${t.id === v.colorTokenId}>${t.label}</option>`)}
                   </select>
                 </div>
-                <p class="sk-help">This older setting keeps working. Pick "Colour" to get matching text, link and border colours too.</p>`
+                <p class="sk-help">This older setting keeps working. For matching text, link and border colours, choose a Section style instead.</p>`
             : nothing}
 
           ${showsContentOverlay(v, this._contentTypeKey)
@@ -274,18 +335,19 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
 
   #gradient(v: BackgroundStyleValue) {
     const g = v.gradient ?? {};
-    const radial = g.type === "radial";
+    const shape = g.type ?? "linear";
+    const radial = shape === "radial";
     const angle = g.angle ?? 135;
     const setGradient = (patch: Partial<NonNullable<BackgroundStyleValue["gradient"]>>) => this.#commit({ ...v, gradient: { ...g, ...patch } });
     return html`
       <div class="sk-field">
         <span class="sk-label">Shape</span>
-        ${segmented("Gradient shape", radial ? "radial" : "linear", [{ value: "linear", label: "Straight" }, { value: "radial", label: "From the centre" }], (type) => setGradient({ type: type as "linear" | "radial" }))}
+        ${segmented("Gradient shape", shape, [{ value: "linear", label: "Linear" }, { value: "radial", label: "Radial" }, { value: "conic", label: "Angular" }], (type) => setGradient({ type: type as "linear" | "radial" | "conic" }))}
       </div>
       ${radial
         ? nothing
         : optionGrid({
-            label: "Direction",
+            label: shape === "conic" ? "Starts at" : "Direction",
             value: GRADIENT_DIRECTIONS.some((d) => d.angle === angle) ? String(angle) : null,
             options: GRADIENT_DIRECTIONS.map((d) => ({ value: String(d.angle), label: d.arrow, ariaLabel: d.label })),
             layout: "pills",
@@ -323,6 +385,17 @@ export class UmbfySkBackgroundEditorElement extends UmbLitElement {
       .bgk i + i { width: 70%; opacity: .45; }
       .bgk--theme { background: var(--uui-color-surface); border-style: dashed; }
       .bgk--photo { background: linear-gradient(180deg, #7dd3fc 0 45%, #4ade80 45% 100%); color: #fff; position: relative; }
+      .bgk--video::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-40%, -50%);
+        border-top: 7px solid transparent;
+        border-bottom: 7px solid transparent;
+        border-left: 11px solid #fff;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+      }
       .bgk--clear { background: repeating-conic-gradient(#e5e7eb 0 25%, #fff 0 50%) 0 0 / 10px 10px; }
       .bgk--custom { color: #fff; }
       .bg-overlay-preview {

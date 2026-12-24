@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Xunit;
 
@@ -36,6 +37,24 @@ public sealed class ThemeAccessibilityAuditTests
             ContrastCheck check = result.Contrast.Single(c => c.Id == required);
             Assert.True(check.Passes, $"{presetId} {required} ratio={check.Ratio:F2} (need AA)");
             Assert.True(check.Ratio >= 4.5, $"{presetId} {required} ratio={check.Ratio:F2}");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void MutedText_PassesAa_OnEverySurfaceItIsUsedOn(string presetId)
+    {
+        ThemeRecipePreset preset = ThemeRecipePresets.Find(presetId)!;
+        ThemeBuildResult result = ThemeRecipeBuilder.Build(preset.Recipe.Normalize(), "umbfy.a11y.muted", preset.Name);
+        IReadOnlyDictionary<string, string> map = result.Effective.Tokens.ToFlatTokenMap();
+        string muted = map[DesignTokenIds.ColorTextMuted];
+
+        // Captions, author lines and secondary labels are muted text, and sections put them on the subtle
+        // surfaces as readily as on the page. All three have to clear AA (WCAG 1.4.3).
+        foreach (string surface in new[] { DesignTokenIds.ColorBackground, DesignTokenIds.ColorSurfaceSecondary, DesignTokenIds.ColorSurfaceMuted })
+        {
+            double ratio = ColorMath.Contrast(muted, map[surface]);
+            Assert.True(ratio >= 4.5, $"{presetId}: muted text {muted} on {surface} ({map[surface]}) is {ratio:F2}:1");
         }
     }
 

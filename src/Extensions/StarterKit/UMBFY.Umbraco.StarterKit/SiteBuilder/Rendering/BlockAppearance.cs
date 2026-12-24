@@ -78,12 +78,18 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
     private readonly IUmbfyMediaResolver _media;
     private readonly IComponentVariantResolver _variants;
     private readonly IHttpContextAccessor? _http;
+    private readonly IActiveSectionStyles? _sections;
 
-    public BlockAppearanceMapper(IUmbfyMediaResolver media, IComponentVariantResolver variants, IHttpContextAccessor? http = null)
+    public BlockAppearanceMapper(
+        IUmbfyMediaResolver media,
+        IComponentVariantResolver variants,
+        IHttpContextAccessor? http = null,
+        IActiveSectionStyles? sections = null)
     {
         _media = media;
         _variants = variants;
         _http = http;
+        _sections = sections;
     }
 
     public string ResolveVariant(IComponentDescriptor? component, string? stored)
@@ -130,6 +136,16 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         StringBuilder style = new();
 
         bool darkSurface = ApplyBackground(settings, classes, style);
+
+        // ADR-0022: the block's section style (level 3) is the band it starts from, its own Background
+        // (level 5) wins. A block that paints its own surface keeps the style's padding, frame and alignment
+        // but not its colour scheme, so the two never put competing scheme classes on one element.
+        bool ownSurface = classes.Contains("umbfy-has-bg");
+        if (ApplySectionStyle(settings, classes, ownSurface) && !ownSurface)
+        {
+            darkSurface = true;
+        }
+
         if (darkSurface)
         {
             // Dark/brand/image background: accents follow the text colour and text switches to the theme's
@@ -172,6 +188,40 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
             hidden);
     }
 
+    /// <summary>
+    /// The band style the editor picked from the theme (Theme, Sections tab), and whether its colour scheme is a
+    /// dark one. An unknown or empty id adds nothing: the block renders as the Base Content Section.
+    /// </summary>
+    private bool ApplySectionStyle(IPublishedElement settings, List<string> classes, bool ownSurface)
+    {
+        if (_sections is null)
+        {
+            return false;
+        }
+
+        SectionStyleValue? value = PublishedValues.Json<SectionStyleValue>(settings, "sectionStyle");
+        if (value is null || value.Mode == StyleValueMode.Inherit || string.IsNullOrWhiteSpace(value.StyleId))
+        {
+            return false;
+        }
+
+        IReadOnlyList<string> styleClasses = _sections.ClassesFor(value.StyleId);
+        if (styleClasses.Count == 0)
+        {
+            return false;
+        }
+
+        if (ownSurface)
+        {
+            classes.Add(styleClasses[0]);
+            return false;
+        }
+
+        classes.AddRange(styleClasses);
+        return styleClasses.Any(c => c.StartsWith("umbfy-scheme--", StringComparison.Ordinal) &&
+                                     IsDarkScheme(c["umbfy-scheme--".Length..]));
+    }
+
     /// <summary>Background tokens that need light text in every UMBFY theme.</summary>
     private static readonly HashSet<string> DarkSurfaceTokens = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -209,10 +259,11 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
         if (background is not null && kind == BackgroundStyleValue.KindGradient &&
             background.Gradient is { } gradient && SchemeId(gradient.From) is { } from && SchemeId(gradient.To) is { } to)
         {
-            string stops = "var(" + ColorSchemes.Var(from, "bg") + "), var(" + ColorSchemes.Var(to, "bg") + ")";
-            AppendStyle(style, "background-image", gradient.Type == "radial"
-                ? "radial-gradient(circle at center, " + stops + ")"
-                : "linear-gradient(" + Math.Clamp(gradient.Angle ?? 135, 0, 360).ToString(System.Globalization.CultureInfo.InvariantCulture) + "deg, " + stops + ")");
+            AppendStyle(style, "background-image", ThemeEngine.Designer.GradientCss.Build(
+                gradient.Type,
+                gradient.Angle,
+                "var(" + ColorSchemes.Var(from, "bg") + ")",
+                "var(" + ColorSchemes.Var(to, "bg") + ")"));
             string schemeForText = SchemeId(background.SchemeId) ?? from;
             AddScheme(classes, schemeForText);
             classes.Add("umbfy-has-bg");
@@ -247,9 +298,15 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 AppendStyle(style, "background-image", "url('" + safe + "')");
                 classes.Add("umbfy-has-bg");
                 classes.Add("umbfy-has-bg-image");
-                if (background.Fit is "contain" or "cover")
+                if (background.Fit is "contain" or "cover" or "auto")
                 {
                     AppendStyle(style, "background-size", background.Fit);
+                }
+
+                // 0.105: a pattern or a small picture can tile; the stylesheet's default stays no-repeat.
+                if (background.Repeat is { } repeat && BackgroundStyleValue.Repeats.Contains(repeat) && repeat != "no-repeat")
+                {
+                    AppendStyle(style, "background-repeat", repeat);
                 }
 
                 if (BackgroundPosition(background.Position, background.FocalPoint) is { } position)
@@ -275,6 +332,28 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
                 // A light scheme on the image still paints readable scheme fg via .umbfy-scheme.
                 return true;
             }
+        }
+        else if (background is not null && kind == BackgroundStyleValue.KindVideo && background.MediaKey is Guid videoKey &&
+                 VideoUrl(_media.UrlForKey(videoKey)) is { } video)
+        {
+            // 0.105: the video itself is added by umbfy-bg-video.js, which reads it from --umbfy-bg-video; the
+            // poster is an ordinary background image, so it shows without JavaScript and for reduced motion.
+            AppendStyle(style, "--umbfy-bg-video", "url('" + video + "')");
+            classes.Add("umbfy-has-bg");
+            classes.Add("umbfy-has-bg-image");
+            classes.Add("umbfy-has-bg-video");
+            if (background.PosterMediaKey is Guid posterKey && SafeUrl(_media.UrlForKey(posterKey)) is { } poster)
+            {
+                AppendStyle(style, "background-image", "url('" + poster + "')");
+            }
+
+            if (SchemeId(background.SchemeId) is { } videoScheme)
+            {
+                AddScheme(classes, videoScheme);
+            }
+
+            ApplyOverlay(background, classes, style);
+            return true;
         }
         else if (background is not null && kind == BackgroundStyleValue.KindTransparent)
         {
@@ -611,6 +690,14 @@ public sealed partial class BlockAppearanceMapper : IBlockAppearanceMapper
 
     private static void AppendStyle(StringBuilder style, string property, string value) =>
         style.Append(property).Append(':').Append(value).Append(';');
+
+    /// <summary>A safe URL of a video file a background can play (<see cref="BackgroundStyleValue.VideoExtensions"/>).</summary>
+    internal static string? VideoUrl(string? url) =>
+        SafeUrl(url) is { } safe &&
+        BackgroundStyleValue.VideoExtensions.Any(ext =>
+            safe.Split('?', '#')[0].EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+            ? safe
+            : null;
 
     internal static string? SafeUrl(string? url)
     {

@@ -8,13 +8,22 @@
     "SyncContributorsFromRepository": false
   },
   "Category": "Developer Tools",
-  "LicenseTypes": ["Free"],
+  "LicenseTypes": [
+    "Free"
+  ],
   "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
   "DocumentationUrl": "https://docs.umbfy.com/",
   "PackageType": "Package",
   "Title": "UMBFY Hub for Umbraco",
   "Description": "Shared backoffice home for UMBFY Umbraco packages with automatic package discovery and ecosystem overview.",
-  "Tags": ["umbraco", "umbraco-marketplace", "umbfy", "hub", "backoffice", "packages"],
+  "Tags": [
+    "umbraco",
+    "umbraco-marketplace",
+    "umbfy",
+    "hub",
+    "backoffice",
+    "packages"
+  ],
   "VersionDependencyMode": "SemVer",
   "Screenshots": []
 }

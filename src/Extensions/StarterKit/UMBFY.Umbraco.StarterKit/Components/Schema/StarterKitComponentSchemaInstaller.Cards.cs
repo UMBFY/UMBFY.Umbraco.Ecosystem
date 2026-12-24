@@ -8,8 +8,8 @@ namespace UMBFY.Umbraco.StarterKit.Components.Schema;
 /// <summary>
 /// 0.76 card editing: every card and list item (Card, Feature, Statistic, Testimonial, Plan) gets its own Item Design
 /// (look, corners, shadow, border, padding, hover, all drawn) instead of the section designer, whose spacing,
-/// animation, parallax and overlap mean nothing on one card. Card Settings are arranged in Card / Style / Text / Size
-/// tabs with plain names. Nothing stored changes: Item Design stores the same Component Design JSON, and only
+/// animation, parallax and overlap mean nothing on one card. Card and item settings are arranged in the block's own Design / Layout
+/// tabs (0.104). Nothing stored changes: Item Design stores the same Component Design JSON, and only
 /// properties still on the package's data types and tabs move.
 /// </summary>
 public sealed partial class StarterKitComponentSchemaInstaller
@@ -34,28 +34,32 @@ public sealed partial class StarterKitComponentSchemaInstaller
         (StarterKitDataTypeCatalog.PricingPlansKey, "Plan: {=name}"),
     ];
 
-    private static readonly string[] StyleTab = [SiteBuilderAliases.ComponentDesign, "background"];
-    private static readonly string[] TextTab = [SiteBuilderAliases.TitleStyle, SiteBuilderAliases.TextStyle];
+    private static readonly string[] ItemDesignTab =
+        ["background", SiteBuilderAliases.ComponentDesign, SiteBuilderAliases.TitleStyle, SiteBuilderAliases.TextStyle];
 
-    /// <summary>Tabs of Card Settings: what the card is, how it looks, its text, its size in the grid.</summary>
+    /// <summary>
+    /// Tabs of Card Settings. 0.104: the same two names an editor already met on the block itself (Design, then
+    /// Layout), so one card does not speak a second vocabulary one click deeper. Design holds what the card is and
+    /// how it looks; Layout holds where its image sits and how much of the grid it takes.
+    /// </summary>
     internal static readonly (string Alias, string Name, string[] Properties)[] CardSettingsTabs =
     [
-        ("card", "Card", ["cardType", "imagePosition", "imageRatio"]),
-        ("style", "Style", StyleTab),
-        ("text", "Text", TextTab),
-        ("size", "Size", ["columnSpan", "rowSpan"]),
+        ("design", "Design", ["cardType", .. ItemDesignTab]),
+        ("layout", "Layout", ["imagePosition", "imageRatio", "columnSpan", "rowSpan"]),
+        // 0.105: Visibility, in the same third tab and under the same name as on every block.
+        ("responsive", "Responsive", ["responsive"]),
     ];
 
     /// <summary>Tabs of the other item settings (no card type or image).</summary>
     internal static readonly (string Alias, string Name, string[] Properties)[] ItemSettingsTabs =
     [
-        ("style", "Style", StyleTab),
-        ("text", "Text", TextTab),
-        ("size", "Size", ["columnSpan"]),
+        ("design", "Design", ItemDesignTab),
+        ("layout", "Layout", ["columnSpan"]),
+        ("responsive", "Responsive", ["responsive"]),
     ];
 
-    /// <summary>The SK-08.12 tabs these settings used; removed once empty.</summary>
-    private static readonly string[] RetiredItemTabs = ["design", "layout"];
+    /// <summary>The 0.76 Card / Style / Text / Size tabs; removed once empty.</summary>
+    private static readonly string[] RetiredItemTabs = ["card", "style", "text", "size"];
 
     internal static readonly IReadOnlyList<(Guid ElementKey, IReadOnlyDictionary<string, (string Name, string Description)> Labels)> ItemSettingsLabels =
     [
@@ -68,7 +72,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
             (SiteBuilderAliases.TitleStyle, "Title style", "Heading level (for search engines and screen readers) and look of the title. Default: Heading 3."),
             (SiteBuilderAliases.TextStyle, "Text style", "Look of the description."),
             ("columnSpan", "Width", "Columns this card spans on desktops (never more than the grid has). Tablets and phones show full-width cards."),
-            ("rowSpan", "Height", "Rows this card spans on desktops, for bento layouts."))),
+            ("rowSpan", "Height", "Rows this card spans on desktops, for bento layouts."),
+            ("responsive", "Visibility", "Hide this card on phones or tablets. It keeps its place in the grid and its content."))),
         (SiteBuilderAliases.FeatureItemSettingsKey, ItemLabels("feature")),
         (SiteBuilderAliases.StatisticItemSettingsKey, ItemLabels("statistic")),
         (SiteBuilderAliases.TestimonialItemSettingsKey, ItemLabels("quote")),
@@ -78,7 +83,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private static IReadOnlyDictionary<string, (string Name, string Description)> ItemLabels(string item) => Labels(
         (SiteBuilderAliases.ComponentDesign, char.ToUpperInvariant(item[0]) + item[1..] + " style", $"Look, corners (shape), shadow, border, padding and hover of this {item} only."),
         ("background", "Background", $"Colour scheme, gradient or photo of this {item} only. Empty: follows the section."),
-        ("columnSpan", "Width", $"Columns this {item} spans on desktops (never more than the grid has)."));
+        ("columnSpan", "Width", $"Columns this {item} spans on desktops (never more than the grid has)."),
+        ("responsive", "Visibility", $"Hide this {item} on phones or tablets. It keeps its place in the grid and its content."));
 
     private async Task RefineCardEditorsAsync(IDataType componentDesign, List<string> created, List<string> skipped, CancellationToken cancellationToken)
     {

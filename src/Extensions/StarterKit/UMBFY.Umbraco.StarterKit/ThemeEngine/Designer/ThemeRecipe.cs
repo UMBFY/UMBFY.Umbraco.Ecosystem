@@ -14,7 +14,7 @@ public sealed class ThemeRecipe
 {
     /// <summary>
     /// 2 (SK-08.4.1) adds spacing, motion and per-element shape/type choices.
-    /// 3 (THEME-R03+) adds Content/Button Style registries with sequential IDs, defaults, and <c>nextId</c>.
+    /// 3 (THEME-R03+) adds Content/Button/Section Style registries with sequential IDs, defaults, and <c>nextId</c>.
     /// Optional schema-2 fields still use <c>null</c> = inherit.
     /// </summary>
     public const int CurrentSchemaVersion = 3;
@@ -34,6 +34,9 @@ public sealed class ThemeRecipe
 
     /// <summary>THEME-R03: Content Style registry (always includes <c>umbfy-content-default</c> after normalize).</summary>
     public RecipeTextStyles? Text { get; init; }
+
+    /// <summary>THEME-R05: Section Style registry (always includes <c>umbfy-section-default</c> after normalize).</summary>
+    public RecipeSections? Sections { get; init; }
 
     /// <summary>THEME-R06: Header appearance palette (null inherits chrome defaults).</summary>
     public RecipeHeaderAppearance? Header { get; init; }
@@ -122,6 +125,7 @@ public sealed class ThemeRecipe
         Palette = Palette?.Normalize() is { IsEmpty: false } palette ? palette : null,
         Buttons = (Buttons ?? new RecipeButtons()).Normalize(),
         Text = (Text ?? new RecipeTextStyles()).Normalize(),
+        Sections = Sections?.Normalize() is { IsEmpty: false } sections ? sections : null,
         Header = Header?.Normalize() is { IsEmpty: false } header ? header : null,
         Footer = Footer?.Normalize() is { IsEmpty: false } footer ? footer : null,
         Fonts = (Fonts ?? new RecipeFonts()).Normalize(),
@@ -226,12 +230,44 @@ public sealed class RecipeFonts
     /// <summary>Google Fonts: <c>google</c> (load from Google) or <c>self</c> (copied to this site on first use; no third-party requests).</summary>
     public string Hosting { get; init; } = "google";
 
-    public RecipeFonts Normalize() => new()
+    /// <summary>
+    /// V1 issue #434: the theme's Font Library — every family, style and weight the site may use. Typography
+    /// roles point at an entry by id. Null when the theme has not been given one; the heading and body fonts
+    /// above still apply, so a theme from before the library keeps rendering unchanged.
+    /// </summary>
+    public List<RecipeLibraryFont>? Library { get; init; }
+
+    public RecipeFonts Normalize()
     {
-        Heading = (Heading ?? new RecipeFont()).Normalize(),
-        Body = (Body ?? new RecipeFont()).Normalize(),
-        Hosting = ThemeRecipe.OneOf(Hosting, "google", "google", "self"),
-    };
+        List<RecipeLibraryFont>? library = Library?.Select(f => f.Normalize()).OfType<RecipeLibraryFont>()
+            .GroupBy(f => f.Id, StringComparer.Ordinal).Select(g => g.First())
+            .Take(StyleRegistry.SoftMaxStyles).ToList() is { Count: > 0 } kept
+            ? kept
+            : null;
+
+        return new RecipeFonts
+        {
+            Heading = Role(Heading, library),
+            Body = Role(Body, library),
+            Hosting = ThemeRecipe.OneOf(Hosting, "google", "google", "self"),
+            Library = library,
+        };
+    }
+
+    /// <summary>
+    /// A role's font: a Font Library entry when the role names one that the library actually holds, otherwise
+    /// whatever the catalogue makes of it. Keeping the id here is what lets a person add a face to the library
+    /// once — Google, system or their own files — and then pick it for headings and body text instead of
+    /// typing its name, its fallback category and its files again (V1 issue #434).
+    /// </summary>
+    internal static RecipeFont Role(RecipeFont? role, IReadOnlyList<RecipeLibraryFont>? library)
+    {
+        RecipeFont font = role ?? new RecipeFont();
+        return library is { Count: > 0 } && library.Any(f => string.Equals(f.Id, font.Id, StringComparison.Ordinal))
+            ? new RecipeFont { Id = font.Id }
+            : font.Normalize();
+    }
+
 }
 
 public sealed class RecipeFont
@@ -261,7 +297,11 @@ public sealed class RecipeFont
                 Id = "custom",
                 Name = custom.Name,
                 Category = custom.Category,
-                Files = Files?.Select(f => f.Normalize()).OfType<RecipeFontFile>().Take(8).ToList(),
+                // An empty list and no list mean the same thing; keeping null makes "has files" one check
+                // (V1 issue #434: every file can be dropped, e.g. a .ttf picked in the Media library).
+                Files = Files?.Select(f => f.Normalize()).OfType<RecipeFontFile>().Take(8).ToList() is { Count: > 0 } kept
+                    ? kept
+                    : null,
             };
         }
 
@@ -320,8 +360,36 @@ public sealed class RecipeType
     /// <summary>Weight of body text: <c>light</c> (300), <c>regular</c> (400) or <c>medium</c> (500) (null inherits).</summary>
     public string? BodyWeight { get; init; }
 
+    /// <summary>Weight of bold text: <c>regular</c>, <c>semibold</c> or <c>bold</c> (null inherits).</summary>
+    public string? StrongWeight { get; init; }
+
+    /// <summary>Indent of bulleted and numbered lists: <c>compact</c>, <c>standard</c> or <c>wide</c> (null inherits).</summary>
+    public string? ListIndent { get; init; }
+
+    /// <summary>Space between list items: <c>tight</c>, <c>normal</c> or <c>relaxed</c> (null inherits).</summary>
+    public string? ListItemSpace { get; init; }
+
+    /// <summary>Weight of table header cells: <c>regular</c>, <c>semibold</c> or <c>bold</c> (null inherits).</summary>
+    public string? TableHeadWeight { get; init; }
+
+    /// <summary>Underline of links in text: <c>underline</c> or <c>none</c> (null inherits).</summary>
+    public string? LinkUnderline { get; init; }
+
+    /// <summary>
+    /// V1 issue #434: typography set role by role — the font from the library, line height, letter spacing,
+    /// case and a size per screen. Null when the theme sets none, and every field of a row is optional, so
+    /// these only ever override what the settings above already produce.
+    /// </summary>
+    public List<RecipeTypeRole>? Roles { get; init; }
+
     public RecipeType Normalize() => new()
     {
+        // One row per role: a second row for the same role could only contradict the first.
+        Roles = Roles?.Select(r => r.Normalize()).OfType<RecipeTypeRole>()
+            .GroupBy(r => r.Role, StringComparer.Ordinal).Select(g => g.First())
+            .ToList() is { Count: > 0 } kept
+            ? kept
+            : null,
         BaseSize = Math.Clamp(BaseSize, 15, 20),
         Scale = ThemeRecipe.OneOf(Scale, "balanced", "compact", "balanced", "dramatic"),
         HeadingWeight = Math.Clamp(HeadingWeight / 100 * 100, 400, 900),
@@ -332,6 +400,11 @@ public sealed class RecipeType
         BodyTracking = ThemeRecipe.Optional(BodyTracking, "normal", "wide"),
         ParagraphSpacing = ThemeRecipe.Optional(ParagraphSpacing, "compact", "normal", "relaxed"),
         BodyWeight = ThemeRecipe.Optional(BodyWeight, "light", "regular", "medium"),
+        StrongWeight = ThemeRecipe.Optional(StrongWeight, "regular", "semibold", "bold"),
+        ListIndent = ThemeRecipe.Optional(ListIndent, "compact", "standard", "wide"),
+        ListItemSpace = ThemeRecipe.Optional(ListItemSpace, "tight", "normal", "relaxed"),
+        TableHeadWeight = ThemeRecipe.Optional(TableHeadWeight, "regular", "semibold", "bold"),
+        LinkUnderline = ThemeRecipe.Optional(LinkUnderline, "underline", "none"),
     };
 }
 
@@ -454,40 +527,56 @@ public sealed class RecipeLogo
 /// </summary>
 public sealed class RecipeSpacing
 {
+    /// <summary>
+    /// The size of one step of the spacing scale, in pixels (4 by default, 2 to 8). Every space in the site is a
+    /// multiple of this step, so it is the one value that scales the whole system. Null inherits the canonical 4.
+    /// </summary>
+    public int? BaseStep { get; init; }
+
     /// <summary>Spacing inside components: <c>compact</c> (×0.875), <c>standard</c> or <c>roomy</c> (×1.125).</summary>
     public string? Unit { get; init; }
 
-    /// <summary>Default section padding: <c>compact</c>, <c>comfortable</c>, <c>spacious</c> or <c>extra</c>.</summary>
+    /// <summary>Default section padding: <c>none</c>, <c>compact</c>, <c>comfortable</c>, <c>spacious</c> or <c>extra</c>.</summary>
     public string? Section { get; init; }
 
     /// <summary>Section padding on phones: <c>same</c> as desktop, <c>reduced</c> (70 %) or <c>compact</c> (55 %).</summary>
     public string? Mobile { get; init; }
 
-    /// <summary>Space at the page edges: <c>tight</c>, <c>standard</c> or <c>roomy</c>.</summary>
+    /// <summary>Space at the page edges: <c>none</c>, <c>tight</c>, <c>standard</c> or <c>roomy</c>.</summary>
     public string? Gutter { get; init; }
 
-    /// <summary>Inner padding of cards: <c>compact</c>, <c>comfortable</c> or <c>spacious</c>.</summary>
+    /// <summary>Inner padding of cards: <c>none</c>, <c>compact</c>, <c>comfortable</c> or <c>spacious</c>.</summary>
     public string? CardPadding { get; init; }
 
-    /// <summary>Gap between cards and columns: <c>tight</c>, <c>standard</c> or <c>loose</c>.</summary>
+    /// <summary>Gap between cards and columns: <c>none</c>, <c>tight</c>, <c>standard</c> or <c>loose</c>.</summary>
     public string? Gap { get; init; }
 
-    /// <summary>Space between stacked blocks: <c>tight</c>, <c>normal</c> or <c>relaxed</c>.</summary>
+    /// <summary>Space between stacked blocks: <c>none</c>, <c>tight</c>, <c>normal</c> or <c>relaxed</c>.</summary>
     public string? Rhythm { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool IsEmpty => Unit is null && Section is null && Mobile is null && Gutter is null && CardPadding is null && Gap is null && Rhythm is null;
+    public bool IsEmpty => BaseStep is null && Unit is null && Section is null && Mobile is null && Gutter is null && CardPadding is null && Gap is null && Rhythm is null;
 
     public RecipeSpacing Normalize() => new()
     {
+        BaseStep = BaseStep is { } step ? Math.Clamp(step, MinBaseStep, MaxBaseStep) : null,
         Unit = ThemeRecipe.Optional(Unit, "compact", "standard", "roomy"),
-        Section = ThemeRecipe.Optional(Section, "compact", "comfortable", "spacious", "extra"),
+        Section = ThemeRecipe.Optional(Section, "none", "compact", "comfortable", "spacious", "extra"),
         Mobile = ThemeRecipe.Optional(Mobile, "same", "reduced", "compact"),
-        Gutter = ThemeRecipe.Optional(Gutter, "tight", "standard", "roomy"),
-        CardPadding = ThemeRecipe.Optional(CardPadding, "compact", "comfortable", "spacious"),
-        Gap = ThemeRecipe.Optional(Gap, "tight", "standard", "loose"),
-        Rhythm = ThemeRecipe.Optional(Rhythm, "tight", "normal", "relaxed"),
+        Gutter = ThemeRecipe.Optional(Gutter, "none", "tight", "standard", "roomy"),
+        CardPadding = ThemeRecipe.Optional(CardPadding, "none", "compact", "comfortable", "spacious"),
+        Gap = ThemeRecipe.Optional(Gap, "none", "tight", "standard", "loose"),
+        Rhythm = ThemeRecipe.Optional(Rhythm, "none", "tight", "normal", "relaxed"),
     };
+
+    /// <summary>The canonical step the scale has always used, in pixels.</summary>
+    public const int CanonicalBaseStep = 4;
+
+    /// <summary>The smallest step a theme may set, in pixels.</summary>
+    public const int MinBaseStep = 2;
+
+    /// <summary>The largest step a theme may set, in pixels.</summary>
+    public const int MaxBaseStep = 8;
 }
 
 /// <summary>Motion choices (schema 2). Visitors who prefer reduced motion always get none. Null values inherit.</summary>

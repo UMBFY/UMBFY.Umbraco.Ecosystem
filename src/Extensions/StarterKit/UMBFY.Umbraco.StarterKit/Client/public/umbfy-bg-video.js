@@ -1,0 +1,62 @@
+/**
+ * Block video backgrounds (0.105). A block whose Background is a video carries the class umbfy-has-bg-video and
+ * the file in --umbfy-bg-video: url('...'). This adds a muted, looping, inline <video> behind the content and a
+ * pause / play button (WCAG 2.2.2). The poster image is the block's ordinary background, so it shows without
+ * JavaScript, before the video plays and, until the visitor presses play, when they ask for reduced motion.
+ */
+(() => {
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+  const source = (block) => {
+    const raw = getComputedStyle(block).getPropertyValue("--umbfy-bg-video").trim();
+    const match = /^url\((['"]?)(.+)\1\)$/.exec(raw);
+    if (!match) return null;
+    try {
+      const url = new URL(match[2], location.href);
+      return url.protocol === "https:" || url.origin === location.origin ? url.href : null;
+    } catch {
+      return null;
+    }
+  };
+
+  document.querySelectorAll(".umbfy-has-bg-video").forEach((block) => {
+    const src = source(block);
+    if (!src || block.querySelector(":scope > .umbfy-bg-video")) return;
+
+    const video = document.createElement("video");
+    video.className = "umbfy-bg-video";
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.setAttribute("muted", "");
+    video.setAttribute("playsinline", "");
+    video.setAttribute("aria-hidden", "true");
+    video.preload = reduceMotion ? "none" : "metadata";
+    video.src = src;
+    // The poster stays visible until the first frame can be shown.
+    video.hidden = true;
+    video.addEventListener("playing", () => { video.hidden = false; }, { once: true });
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "umbfy-bg-video__toggle";
+    const show = (playing) => {
+      toggle.setAttribute("aria-label", playing ? "Pause background video" : "Play background video");
+      toggle.dataset.state = playing ? "playing" : "paused";
+    };
+    toggle.addEventListener("click", () => {
+      if (video.paused) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    });
+    video.addEventListener("play", () => show(true));
+    video.addEventListener("pause", () => show(false));
+    show(false);
+
+    block.prepend(video);
+    block.append(toggle);
+    if (!reduceMotion) video.play().catch(() => {});
+  });
+})();

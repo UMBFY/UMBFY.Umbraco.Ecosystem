@@ -3,9 +3,9 @@ import { manifests } from "./manifests.js";
 import { ALL_PROPERTY_EDITOR_ALIASES } from "../constants.js";
 
 describe("starter kit property editor manifests", () => {
-  it("registers exactly 12 propertyEditorUi extensions", () => {
+  it("registers exactly 13 propertyEditorUi extensions", () => {
     const peUis = manifests.filter((m) => m.type === "propertyEditorUi");
-    expect(peUis).toHaveLength(12);
+    expect(peUis).toHaveLength(13);
   });
 
   it("covers all catalog aliases", () => {

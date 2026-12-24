@@ -80,6 +80,7 @@ public sealed class StarterKitDataTypeSet
     public required IDataType Typography { get; init; }
     public required IDataType Background { get; init; }
     public required IDataType ButtonStyle { get; init; }
+    public required IDataType SectionStyle { get; init; }
     public required IDataType Spacing { get; init; }
     public required IDataType Layout { get; init; }
     public required IDataType Responsive { get; init; }
@@ -151,7 +152,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 StarterKitDataTypeCatalog.RichTextUiAlias,
                 cancellationToken)
             .ConfigureAwait(false);
-        IDataType richText = await EnsureConfiguredAsync(
+        IDataType richText = await EnsureRichTextToolbarAsync(await EnsureConfiguredAsync(
                 StarterKitDataTypeCatalog.RichTextKey,
                 StarterKitDataTypeCatalog.RichTextName,
                 Constants.PropertyEditors.Aliases.RichText,
@@ -162,6 +163,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 created,
                 skipped,
                 cancellationToken)
+            .ConfigureAwait(false), created, cancellationToken)
             .ConfigureAwait(false);
 
         IDataType headingLevel = await EnsureDropdownAsync(
@@ -392,6 +394,15 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 cancellationToken)
             .ConfigureAwait(false);
 
+        IDataType sectionStyle = await EnsureUmbFyJsonAsync(
+                StarterKitDataTypeCatalog.SectionStyleKey,
+                StarterKitDataTypeCatalog.SectionStyleName,
+                SchemaFolderCatalog.DtThemeAppearanceKey,
+                created,
+                skipped,
+                cancellationToken)
+            .ConfigureAwait(false);
+
         IDataType spacing = await EnsureUmbFyJsonAsync(
                 StarterKitDataTypeCatalog.SpacingPickerKey,
                 StarterKitDataTypeCatalog.SpacingPickerName,
@@ -466,6 +477,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             Typography = typography,
             Background = background,
             ButtonStyle = buttonStyle,
+            SectionStyle = sectionStyle,
             Spacing = spacing,
             Layout = layout,
             Responsive = responsive,
@@ -659,6 +671,57 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
                 created,
                 cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 0.105: gives the package Rich Text its toolbar, status bar and editor extensions while it has no toolbar
+    /// (every install before 0.105, and a fresh one). A toolbar a site has set up itself is never changed.
+    /// </summary>
+    internal async Task<IDataType> EnsureRichTextToolbarAsync(IDataType dataType, List<string> created, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!NeedsRichTextToolbar(dataType.ConfigurationData))
+        {
+            return dataType;
+        }
+
+        dataType.ConfigurationData = WithRichTextToolbar(dataType.ConfigurationData);
+        Attempt<IDataType, DataTypeOperationStatus> update =
+            await _dataTypes.UpdateAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+        if (update.Success && update.Result is not null)
+        {
+            created.Add("datatype-config:" + dataType.Name);
+            return update.Result;
+        }
+
+        _logger.LogWarning("Could not set the toolbar on {DataType}: {Status}", dataType.Name, update.Status);
+        return dataType;
+    }
+
+    /// <summary>True when the configuration has no toolbar button at all.</summary>
+    internal static bool NeedsRichTextToolbar(IDictionary<string, object> configuration)
+    {
+        if (!configuration.TryGetValue("toolbar", out object? toolbar) || toolbar is null)
+        {
+            return true;
+        }
+
+        string json = toolbar as string ?? JsonSerializer.Serialize(toolbar);
+        return !json.Contains("Umb.Tiptap.Toolbar.", StringComparison.Ordinal);
+    }
+
+    /// <summary>The configuration with the package toolbar, status bar and extensions; other settings are kept.</summary>
+    internal static Dictionary<string, object> WithRichTextToolbar(IDictionary<string, object> configuration)
+    {
+        Dictionary<string, object> result = new(configuration)
+        {
+            ["toolbar"] = StarterKitDataTypeCatalog.RichTextToolbar,
+            ["statusbar"] = StarterKitDataTypeCatalog.RichTextStatusbar,
+            ["extensions"] = StarterKitDataTypeCatalog.RichTextExtensions,
+        };
+        result.TryAdd("overlaySize", "medium");
+        result.TryAdd("maxImageSize", 800);
+        return result;
     }
 
     private async Task<IDataType> EnsureDropdownAsync(

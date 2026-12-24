@@ -7,7 +7,7 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 /// </summary>
 public static class SiteBuilderAliases
 {
-    public const string SchemaVersion = "starter-kit-site-builder-v30";
+    public const string SchemaVersion = "starter-kit-site-builder-v61";
 
     // Document types
     public const string HomeDocumentType = "umbfyHome";
@@ -110,11 +110,16 @@ public static class SiteBuilderAliases
     public const string FooterColumns = "footerColumns";
     public const string SocialLinks = "socialLinks";
     public const string Copyright = "copyright";
+
+    /// <summary>0.105: "Designed &amp; developed by UMBFY" under the copyright (on unless turned off).</summary>
+    public const string ShowSiteCredit = "showSiteCredit";
     public const string ShowBreadcrumbs = "showBreadcrumbs";
     /// <summary>SK-08.14: <c>after-header</c>, <c>in-banner</c>, <c>after-banner</c> or <c>before-footer</c>.</summary>
     public const string BreadcrumbPlacement = "breadcrumbPlacement";
     /// <summary>SK-08.14: <c>simple</c>, <c>pills</c> or <c>underline</c>.</summary>
     public const string BreadcrumbStyle = "breadcrumbStyle";
+    /// <summary>0.105: look of the page title band — <c>plain</c>, <c>muted</c>, <c>brand</c>, <c>dark</c> or <c>centred</c>.</summary>
+    public const string PageBannerStyle = "pageBannerStyle";
     /// <summary>SK-08.14: short notice shown on every page (common page chrome).</summary>
     public const string CommonNotice = "commonNotice";
     public const string NotFoundPage = "notFoundPage";
@@ -188,8 +193,353 @@ public static class SiteBuilderAliases
     /// <summary>Width and chrome of one page (Layout tab; Home has it too). Not inherited.</summary>
     public const string PageLayout = "pageLayout";
 
+    /// <summary>Per-page switch for the title banner shown when the page does not open with a Hero.</summary>
+    public const string PageBanner = "showPageBanner";
+
+    /// <summary>Per-page switch for the breadcrumb trail. Independent of the site-wide one, which still wins when off.</summary>
+    public const string PageBreadcrumbs = "showPageBreadcrumbs";
+
     // Themes (SK-08.3): Theme nodes, the site's theme and per-page overrides
     public const string ThemeDesign = "design";
+
+    /// <summary>THEME-R05: the theme's Section Style collection (a Block List of section style elements).</summary>
+    public const string ThemeSectionStyles = "themeSectionStyles";
+
+    /// <summary>Element type of one section style, and the aliases of its fields.</summary>
+    public const string ThemeSectionStyle = "umbfyThemeSectionStyle";
+
+    public const string SectionStyleName = "styleName";
+    public const string SectionStyleScheme = "styleScheme";
+    public const string SectionStylePadding = "stylePadding";
+    public const string SectionStyleBorder = "styleBorder";
+    public const string SectionStyleRadius = "styleRadius";
+    public const string SectionStyleShadow = "styleShadow";
+    public const string SectionStyleAlign = "styleAlign";
+
+    /// <summary>
+    /// THEME-R05: a section style can paint a gradient instead of a flat scheme. The recipe has carried these
+    /// three since schema 3; the native collection gained them in v38 so a stored style survives a native save
+    /// and the migration into the collection loses nothing (V1 issue #432).
+    /// </summary>
+    public const string SectionStyleGradientFrom = "styleGradientFrom";
+
+    /// <inheritdoc cref="SectionStyleGradientFrom" />
+    public const string SectionStyleGradientTo = "styleGradientTo";
+
+    /// <inheritdoc cref="SectionStyleGradientFrom" />
+    public const string SectionStyleGradientAngle = "styleGradientAngle";
+    /// <summary>0.105: the gradient's shape, linear (empty), radial or conic ("Angular").</summary>
+    public const string SectionStyleGradientType = "styleGradientType";
+
+    /// <summary>
+    /// THEME-R05: the permanent Base Content Section, edited as native fields on the Sections tab rather than as
+    /// an entry in the collection, so it cannot be deleted, renamed or reordered. Every named style inherits from
+    /// it directly: a field the style leaves empty takes the base's value (V1 issue #433).
+    /// </summary>
+    public const string SectionBaseScheme = "sectionBaseScheme";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseGradientFrom = "sectionBaseGradientFrom";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseGradientTo = "sectionBaseGradientTo";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseGradientAngle = "sectionBaseGradientAngle";
+    /// <inheritdoc cref="SectionStyleGradientType" />
+    public const string SectionBaseGradientType = "sectionBaseGradientType";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBasePadding = "sectionBasePadding";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseBorder = "sectionBaseBorder";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseRadius = "sectionBaseRadius";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseShadow = "sectionBaseShadow";
+
+    /// <inheritdoc cref="SectionBaseScheme" />
+    public const string SectionBaseAlign = "sectionBaseAlign";
+
+    /// <summary>
+    /// V1 issue #433: a section style's own ink — the colours of the text roles inside the band. Each is a theme
+    /// colour token, a colour scheme id or a hex colour; empty inherits the Base Content Section and then the
+    /// band's colour scheme.
+    /// </summary>
+    public const string SectionStyleHeadingColor = "styleHeadingColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleTextColor = "styleTextColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleMutedColor = "styleMutedColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleEyebrowColor = "styleEyebrowColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleLinkColor = "styleLinkColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleLinkHoverColor = "styleLinkHoverColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleMarkerColor = "styleMarkerColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionStyleBorderColor = "styleBorderColor";
+
+    public const string SectionStyleHighlightColor = "styleHighlightColor";
+
+    public const string SectionStyleHighlightTextColor = "styleHighlightTextColor";
+
+    /// <summary>
+    /// V1 issue #433: how a section style lays out what sits inside the band — the vertical rhythm between a
+    /// heading, its text and its buttons, where the eyebrow sits, and whether the eyebrow carries a rule.
+    /// </summary>
+    public const string SectionStyleGap = "styleGap";
+
+    /// <inheritdoc cref="SectionStyleGap" />
+    public const string SectionStyleEyebrowPosition = "styleEyebrowPosition";
+
+    /// <inheritdoc cref="SectionStyleGap" />
+    public const string SectionStyleEyebrowLine = "styleEyebrowLine";
+
+    /// <summary>
+    /// V1 issue #433: the button style the band's own buttons use. A button that already carries a named style
+    /// keeps it; this restyles the ones that do not, the way a colour scheme already restyles them.
+    /// </summary>
+    public const string SectionStyleButtons = "styleButtons";
+
+    /// <inheritdoc cref="SectionStyleButtons" />
+    public const string SectionBaseButtons = "sectionBaseButtons";
+
+    /// <summary>
+    /// V1 issue #433: what the style changes on a small screen. Empty means the band looks on mobile the way it
+    /// looks everywhere else, which is what every style did before.
+    /// </summary>
+    public const string SectionStyleMobilePadding = "styleMobilePadding";
+
+    /// <inheritdoc cref="SectionStyleMobilePadding" />
+    public const string SectionStyleMobileAlign = "styleMobileAlign";
+
+    /// <inheritdoc cref="SectionStyleMobilePadding" />
+    public const string SectionBaseMobilePadding = "sectionBaseMobilePadding";
+
+    /// <inheritdoc cref="SectionStyleMobilePadding" />
+    public const string SectionBaseMobileAlign = "sectionBaseMobileAlign";
+
+    /// <inheritdoc cref="SectionStyleGap" />
+    public const string SectionBaseGap = "sectionBaseGap";
+
+    /// <inheritdoc cref="SectionStyleGap" />
+    public const string SectionBaseEyebrowPosition = "sectionBaseEyebrowPosition";
+
+    /// <inheritdoc cref="SectionStyleGap" />
+    public const string SectionBaseEyebrowLine = "sectionBaseEyebrowLine";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseHeadingColor = "sectionBaseHeadingColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseTextColor = "sectionBaseTextColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseMutedColor = "sectionBaseMutedColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseEyebrowColor = "sectionBaseEyebrowColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseLinkColor = "sectionBaseLinkColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseLinkHoverColor = "sectionBaseLinkHoverColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseMarkerColor = "sectionBaseMarkerColor";
+
+    /// <inheritdoc cref="SectionStyleHeadingColor" />
+    public const string SectionBaseBorderColor = "sectionBaseBorderColor";
+
+    /// <summary>
+    /// THEME-R04: the permanent Base Button, the style every named button style inherits from. Like the Base
+    /// Content Section it is native fields on the Buttons tab rather than an entry in the collection, so it
+    /// cannot be deleted, renamed or reordered (V1 issue #433).
+    /// </summary>
+    public const string ButtonBaseBase = "buttonBaseBase";
+
+    /// <inheritdoc cref="ButtonBaseBase" />
+    public const string ButtonBaseScheme = "buttonBaseScheme";
+
+    /// <inheritdoc cref="ButtonBaseBase" />
+    public const string ButtonBaseShape = "buttonBaseShape";
+
+    /// <inheritdoc cref="ButtonBaseBase" />
+    public const string ButtonBaseSize = "buttonBaseSize";
+
+    /// <inheritdoc cref="ButtonBaseBase" />
+    public const string ButtonBaseCase = "buttonBaseCase";
+
+    /// <inheritdoc cref="ButtonBaseBase" />
+    public const string ButtonBaseWeight = "buttonBaseWeight";
+
+    /// <summary>
+    /// V1 issue #433: a button style's own colours and border width, overriding what its kind and colour scheme
+    /// derive. Empty inherits the Base Button, then the derived colour.
+    /// </summary>
+    public const string ButtonStyleTextColor = "buttonTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleBackgroundColor = "buttonBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleBorderColor = "buttonBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleHoverTextColor = "buttonHoverTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleHoverBackgroundColor = "buttonHoverBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleHoverBorderColor = "buttonHoverBorderColor";
+
+    /// <summary>How a button of this style answers the mouse and the keyboard: a motion, not a colour.</summary>
+    public const string ButtonStyleHoverEffect = "buttonHoverEffect";
+
+    public const string ButtonStyleGradientFrom = "buttonGradientFrom";
+
+    public const string ButtonStyleGradientTo = "buttonGradientTo";
+
+    public const string ButtonStyleGradientAngle = "buttonGradientAngle";
+
+    public const string ButtonStyleHoverGradientFrom = "buttonHoverGradientFrom";
+
+    public const string ButtonStyleHoverGradientTo = "buttonHoverGradientTo";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonStyleBorderWidth = "buttonBorderWidth";
+
+    /// <summary>
+    /// V1 issue #433: a button style's own typography and icon metrics. Empty inherits the Base Button, then
+    /// the theme's own button settings.
+    /// </summary>
+    public const string ButtonStyleFont = "buttonFont";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonStyleLetterSpacing = "buttonLetterSpacing";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonStyleIconSize = "buttonIconSize";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonStyleIconGap = "buttonIconGap";
+
+    /// <summary>
+    /// V1 issue #433: what the button style changes on a small screen. Empty means it looks on mobile the way it
+    /// looks everywhere else, which is what every style did before.
+    /// </summary>
+    public const string ButtonStyleMobileSize = "buttonMobileSize";
+
+    /// <inheritdoc cref="ButtonStyleMobileSize" />
+    public const string ButtonStyleMobileWidth = "buttonMobileWidth";
+
+    /// <inheritdoc cref="ButtonStyleMobileSize" />
+    public const string ButtonBaseMobileSize = "buttonBaseMobileSize";
+
+    /// <inheritdoc cref="ButtonStyleMobileSize" />
+    public const string ButtonBaseMobileWidth = "buttonBaseMobileWidth";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonBaseFont = "buttonBaseFont";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonBaseLetterSpacing = "buttonBaseLetterSpacing";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonBaseIconSize = "buttonBaseIconSize";
+
+    /// <inheritdoc cref="ButtonStyleFont" />
+    public const string ButtonBaseIconGap = "buttonBaseIconGap";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseTextColor = "buttonBaseTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseBackgroundColor = "buttonBaseBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseBorderColor = "buttonBaseBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseHoverTextColor = "buttonBaseHoverTextColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseHoverBackgroundColor = "buttonBaseHoverBackgroundColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseHoverBorderColor = "buttonBaseHoverBorderColor";
+
+    /// <inheritdoc cref="ButtonStyleTextColor" />
+    public const string ButtonBaseBorderWidth = "buttonBaseBorderWidth";
+
+    /// <summary>
+    /// V1 issue #434: the theme's Font Library (a Block List of font elements). Each entry is one family in one
+    /// style and weight, from the system stack, Google Fonts or the site's own files; typography roles then
+    /// choose from the library rather than naming a family of their own.
+    /// </summary>
+    public const string ThemeFonts = "themeFontLibrary";
+
+    /// <summary>
+    /// V1 issue #434: the theme's typography (a Block List of role elements). One row per role the site
+    /// stylesheet reads, each overriding only the fields it fills in.
+    /// </summary>
+    public const string ThemeTypography = "themeTypography";
+
+    /// <summary>Element type of one typography role, and the aliases of its fields.</summary>
+    public const string ThemeTypographyRole = "umbfyThemeTypography";
+
+    public const string TypeRoleName = "typeRole";
+    public const string TypeRoleFont = "typeRoleFont";
+    public const string TypeRoleLineHeight = "typeRoleLineHeight";
+    public const string TypeRoleLetterSpacing = "typeRoleLetterSpacing";
+    public const string TypeRoleTransform = "typeRoleTransform";
+    public const string TypeRoleWeight = "typeRoleWeight";
+    public const string TypeRoleColor = "typeRoleColor";
+    public const string TypeRoleSizeMobile = "typeRoleSizeMobile";
+    public const string TypeRoleSizeTablet = "typeRoleSizeTablet";
+    public const string TypeRoleSizeDesktop = "typeRoleSizeDesktop";
+    public const string TypeRoleSizeWide = "typeRoleSizeWide";
+
+    /// <summary>Element type of one font in the library, and the aliases of its fields.</summary>
+    public const string ThemeFont = "umbfyThemeFont";
+
+    public const string FontEntryName = "fontEntryName";
+    public const string FontEntrySource = "fontEntrySource";
+    public const string FontEntryFamily = "fontEntryFamily";
+    public const string FontEntryStyle = "fontEntryStyle";
+    public const string FontEntryWeight = "fontEntryWeight";
+    public const string FontEntryCustomName = "fontEntryCustomName";
+    public const string FontEntryCustomStack = "fontEntryCustomStack";
+    public const string FontEntryCustomFiles = "fontEntryCustomFiles";
+
+    /// <summary>THEME-R05: the theme's Button Style collection (a Block List of button style elements).</summary>
+    public const string ThemeButtonStyles = "themeButtonStyles";
+
+    /// <summary>Element type of one button style, and the aliases of its fields.</summary>
+    public const string ThemeButtonStyle = "umbfyThemeButtonStyle";
+
+    public const string ButtonStyleName = "buttonName";
+    public const string ButtonStyleBase = "buttonBase";
+    public const string ButtonStyleScheme = "buttonScheme";
+    public const string ButtonStyleShape = "buttonShape";
+    public const string ButtonStyleSize = "buttonSize";
+    public const string ButtonStyleCase = "buttonCase";
+    public const string ButtonStyleWeight = "buttonWeight";
     public const string SiteTheme = "siteTheme";
     public const string PageTheme = "pageTheme";
 
@@ -305,6 +655,12 @@ public static class SiteBuilderAliases
     public static readonly Guid AnalyticsProviderDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000b");
     public static readonly Guid SiteSettingsPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000c");
     public static readonly Guid ToggleOnDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000d");
+
+    /// <summary>
+    /// V1 issue #435: the switch for a block intro, drawn by the Default-On Toggle so that a block saved before
+    /// the switch existed shows as on, which is how the renderer reads an empty value.
+    /// </summary>
+    public static readonly Guid ShowIntroToggleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000052");
     public static readonly Guid MenuPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000e");
     public static readonly Guid HeaderPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000000f");
     public static readonly Guid FooterPickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000010");
@@ -312,6 +668,30 @@ public static class SiteBuilderAliases
     public static readonly Guid MenuSubItemsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000012");
     public static readonly Guid ThemePickerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000013");
     public static readonly Guid ThemeDesignerDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000014");
+
+    /// <summary>
+    /// ADR-0020: the preset picker on the theme's General tab. Picking a preset fills in the native tabs, so
+    /// the properties stay the one owner of every value; it stores the preset id in <c>basedOn</c>.
+    /// </summary>
+    public static readonly Guid ThemePresetDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000050");
+
+    /// <summary>
+    /// ADR-0020: the read-only editor the derived <c>design</c> snapshot uses, so a theme has no second
+    /// editable copy of its design. The Theme Designer data type above stays installed for rollback.
+    /// </summary>
+    public static readonly Guid ThemeDesignSnapshotDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000049");
+
+    public static readonly Guid ThemeSectionStyleKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c0");
+    public static readonly Guid ThemeSectionStylesDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000048");
+
+    public static readonly Guid ThemeTypographyRoleKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c3");
+    public static readonly Guid ThemeTypographyDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000097");
+
+    public static readonly Guid ThemeFontKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c2");
+    public static readonly Guid ThemeFontsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000096");
+
+    public static readonly Guid ThemeButtonStyleKey = Guid.Parse("a1000001-0008-4000-8000-0000000000c1");
+    public static readonly Guid ThemeButtonStylesDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000051");
     public static readonly Guid NewsletterTargetDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000015");
     public static readonly Guid HeaderDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000018");
     public static readonly Guid MenuDesignDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000019");
@@ -345,6 +725,28 @@ public static class SiteBuilderAliases
     public static readonly Guid SocialPlatformDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000029");
     public static readonly Guid CurrencyDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002a");
     public static readonly Guid GridColumnsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002b");
+    public static readonly Guid GradientAngleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000098");
+
+    /// <summary>"UMBFY - Colour Palette": the Colours tab's ready palettes (stores the id last applied).</summary>
+    public static readonly Guid ColourPaletteDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000099");
+
+    /// <summary>
+    /// "UMBFY - Colour Palettes" (0.105): the same editor over text storage, so the field can also keep the theme's
+    /// own palettes. The 0.105 field was Plain.String over Nvarchar, which holds 512 characters.
+    /// </summary>
+    public static readonly Guid ColourPaletteLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009a");
+
+    /// <summary>0.105: the Fonts tab's ready heading + body pairings (stores the id of the set last applied).</summary>
+    public static readonly Guid FontSetDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009e");
+
+    /// <summary>0.105: the Sections tab's style library (cards and a sidebar over the section fields).</summary>
+    public static readonly Guid SectionStyleLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009b");
+
+    /// <summary>0.105: the Buttons tab's style library.</summary>
+    public static readonly Guid ButtonStyleLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009c");
+
+    /// <summary>0.105: the Headings tab's style library (per-role heading and text styles).</summary>
+    public static readonly Guid HeadingStyleLibraryDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000009d");
     public static readonly Guid RatingDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002c");
     public static readonly Guid ItemCountDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002d");
     public static readonly Guid PageSizeDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000002e");
@@ -390,6 +792,7 @@ public static class SiteBuilderAliases
     public static readonly Guid PageLayoutDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-00000000001f");
     public static readonly Guid BreadcrumbPlacementDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000030");
     public static readonly Guid BreadcrumbStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000031");
+    public static readonly Guid PageBannerStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000053");
     public static readonly Guid NewsletterStyleDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000016");
     public static readonly Guid NewsletterNameFieldsDataTypeKey = Guid.Parse("a1000001-5555-4000-8000-000000000017");
 
@@ -408,6 +811,18 @@ public static class SiteBuilderAliases
         "Simple",
         "Pills",
         "Underline",
+        "Buttons",
+        "Floating card",
+    ];
+
+    /// <summary>Dropdown labels for <see cref="Site.PageBannerStyle"/>.</summary>
+    public static IReadOnlyList<string> PageBannerStyleLabels { get; } =
+    [
+        "Plain",
+        "Muted band",
+        "Brand band",
+        "Dark band",
+        "Centred with a rule",
     ];
 
     /// <summary>
@@ -416,8 +831,8 @@ public static class SiteBuilderAliases
     /// </summary>
     public static IReadOnlyList<string> SiteConfigurationProperties { get; } =
     [
-        SiteName, Logo, LogoAlt, LogoInverse, Favicon, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, CommonNotice, NotFoundPage, ContactEmail,
-        SearchResultsPage, StructuredDataEnabled,
+        SiteName, Logo, LogoAlt, LogoInverse, Favicon, SiteTheme, Theme, ShowBreadcrumbs, BreadcrumbPlacement, BreadcrumbStyle, PageBannerStyle, CommonNotice, NotFoundPage, ContactEmail,
+        SearchResultsPage, StructuredDataEnabled, ShowSiteCredit,
         PublicEmail, Phone, Address, OpeningHours,
         PrimaryDomain, RedirectToPrimaryDomain, StagingDomains,
         WebsiteHeader, HeaderVariant, StickyHeader, MainNavigation, HeaderButtons, Menu, UtilityBar, UtilityMenu, TransparentHeader, HeaderDesign, MenuDesign, Header.HeaderBuilderAliases.HeaderLayoutPreview, Header.HeaderBuilderAliases.HeaderLayout,

@@ -49,7 +49,6 @@ public interface IStarterSiteImporter
 public sealed partial class StarterSiteImporter : IStarterSiteImporter
 {
     private const string FolderMediaType = "Folder";
-    private const string VectorMediaType = "umbracoMediaVectorGraphics";
 
     private readonly IStarterSiteCatalog _catalog;
     private readonly IBuiltInThemes _themes;
@@ -65,6 +64,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
     private readonly IDomainService _domains;
     private readonly ILanguageService _languages;
     private readonly ICoreScopeProvider _scopes;
+    private readonly IDocumentUrlService _urls;
     private readonly IWebsiteSettingsProvisioner _websiteSettings;
     private readonly ILogger<StarterSiteImporter> _logger;
     private readonly TimeProvider _time;
@@ -84,6 +84,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         IDomainService domains,
         ILanguageService languages,
         ICoreScopeProvider scopes,
+        IDocumentUrlService urls,
         IWebsiteSettingsProvisioner websiteSettings,
         ILogger<StarterSiteImporter> logger,
         TimeProvider? time = null)
@@ -102,6 +103,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         _domains = domains;
         _languages = languages;
         _scopes = scopes;
+        _urls = urls;
         _websiteSettings = websiteSettings;
         _logger = logger;
         _time = time ?? TimeProvider.System;
@@ -118,7 +120,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         // SK-08.10: the kit's header and footer become the website's own Header and Footer nodes.
         kit = KitHeaderFooter.Normalize(kit);
 
-        BlueprintValidationResult validation = BlueprintParser.Validate(kit, t => _catalog.Template(t) is not null);
+        BlueprintValidationResult validation = BlueprintParser.Validate(kit, _catalog.HasMedia);
         if (!validation.IsValid)
         {
             return StarterSiteImportResult.Failed("The starter site is invalid: " + string.Join(" ", validation.Errors));
@@ -169,6 +171,8 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         BlueprintValueConverter converter = new(schema, refs);
         IReadOnlyDictionary<string, string> themeVars = SvgTemplates.ThemeVariables(theme, siteName);
 
+        Guid? branchRoot = null;
+        StarterSiteImportResult imported;
         try
         {
             using ICoreScope scope = _scopes.CreateCoreScope();
@@ -178,10 +182,16 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             _media.Save(folder, userId);
             foreach (BlueprintMedia item in kit.Media)
             {
-                string svg = SvgTemplates.Render(_catalog.Template(item.Template)!, themeVars, item.Variables);
-                IMedia media = _media.CreateMedia(item.Name.Replace(BlueprintTokens.SiteName, siteName, StringComparison.Ordinal), folder, VectorMediaType, userId);
-                using MemoryStream stream = new(Encoding.UTF8.GetBytes(svg));
-                media.SetValue(_mediaFiles, _mediaUrlGenerators, _shortStrings, _contentTypeProvider, Constants.Conventions.Media.File, item.Ref + ".svg", stream);
+                byte[] bytes = StarterMediaFiles.IsPhoto(item.Template)
+                    ? _catalog.Photo(item.Template)!
+                    : Encoding.UTF8.GetBytes(SvgTemplates.Render(_catalog.Template(item.Template)!, themeVars, item.Variables));
+                IMedia media = _media.CreateMedia(
+                    item.Name.Replace(BlueprintTokens.SiteName, siteName, StringComparison.Ordinal),
+                    folder,
+                    StarterMediaFiles.MediaType(item.Template),
+                    userId);
+                using MemoryStream stream = new(bytes);
+                media.SetValue(_mediaFiles, _mediaUrlGenerators, _shortStrings, _contentTypeProvider, Constants.Conventions.Media.File, StarterMediaFiles.FileName(item.Ref, item.Template), stream);
                 _media.Save(media, userId);
                 refs.Media[item.Ref] = media.Key;
             }
@@ -210,7 +220,7 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             if (ThemeRecipePresets.Find(theme.Metadata.Id) is { } preset)
             {
                 themeNode = _content.Create($"{siteName} theme", folders.Designs.Id, SiteBuilderAliases.ThemeDocumentType, userId);
-                themeNode.SetValue(SiteBuilderAliases.ThemeDesign, preset.Recipe.Normalize().ToJson());
+                SeedThemeDesign(themeNode, preset.Recipe.Normalize());
                 _content.Save(themeNode, userId);
                 settings.SetValue(SiteBuilderAliases.SiteTheme, WebsiteSettingsProvisioner.Udi(themeNode.Key));
             }
@@ -281,13 +291,27 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
             }
 
             // 5. Publish parents before children.
+            List<IContent> published = [];
             foreach ((BlueprintPage page, IContent content) in created)
             {
                 PublishResult result = _content.Publish(content, ["*"], userId);
-                if (!result.Success)
+                if (result.Success)
+                {
+                    published.Add(content);
+                }
+                else
                 {
                     refs.Warnings.Add($"Page '{page.Name}' was created but not published ({result.Result}).");
                 }
+            }
+
+            // Publishing through IContentService does not write the routing table that IDocumentUrlService owns, so
+            // a page published this way answers 404 until the next full rebuild (the first-boot site only routes
+            // because that rebuild runs when the table is still empty). Register the segments here.
+            if (published.Count > 0)
+            {
+                await _urls.CreateOrUpdateUrlSegmentsAsync(published).ConfigureAwait(false);
+                branchRoot = published[0].Key;
             }
 
             // 6. Optional host name.
@@ -313,13 +337,30 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 created.Count,
                 kit.Media.Count,
                 theme.Metadata.Id);
-            return new StarterSiteImportResult(true, homeKey, created.Count, kit.Media.Count, refs.Warnings.Distinct().ToArray(), MediaFolderKey: folder.Key);
+            imported = new StarterSiteImportResult(true, homeKey, created.Count, kit.Media.Count, refs.Warnings.Distinct().ToArray(), MediaFolderKey: folder.Key);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "Starter site {Kit} could not be imported", kit.Id);
             return StarterSiteImportResult.Failed("The site could not be created: " + ex.Message);
         }
+
+        // The router answers from a cache of those routing rows, which stays stale until it is refreshed.
+        // This runs once the write scope has closed: asked for inside it, the branch walk waits on the write
+        // lock the scope still holds and the import never finishes.
+        if (branchRoot is { } root)
+        {
+            try
+            {
+                await _urls.CreateOrUpdateUrlSegmentsWithDescendantsAsync(root).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "The URLs of starter site {Kit} could not be refreshed", kit.Id);
+            }
+        }
+
+        return imported;
     }
 
     private void CreatePage(BlueprintPage page, int parentId, string siteName, int userId, BlueprintReferences refs, List<(BlueprintPage, IContent)> created)
@@ -458,4 +499,36 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
 
     [GeneratedRegex(@"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$", RegexOptions.CultureInvariant)]
     private static partial Regex HostPattern();
+
+    /// <summary>
+    /// ADR-0020: a new site's theme is seeded by writing the preset onto the Theme node's <b>native</b>
+    /// properties, so the design tabs open on the values the site actually uses. The derived <c>design</c>
+    /// snapshot is left to <c>ThemeNotificationHandler</c>, which projects it on save and stays its only writer;
+    /// seeding it here as well would leave two writers and let the snapshot drift from the tabs.
+    /// <para>
+    /// A preset that carried a part of the recipe no native property owns yet could not be seeded this way, so
+    /// the snapshot is written as a fallback when the native properties are not installed (a host whose schema
+    /// install has not run). <c>StarterSiteThemeSeedTests</c> holds every preset to the native route.
+    /// </para>
+    /// </summary>
+    private static void SeedThemeDesign(IContent themeNode, ThemeRecipe recipe)
+    {
+        bool wroteNative = false;
+        foreach ((string alias, string? value) in ThemeRecipeProjection.Flatten(recipe))
+        {
+            if (value is null || !themeNode.HasProperty(alias))
+            {
+                continue;
+            }
+
+            themeNode.SetValue(alias, value);
+            wroteNative = true;
+        }
+
+        if (!wroteNative)
+        {
+            themeNode.SetValue(SiteBuilderAliases.ThemeDesign, recipe.ToJson());
+        }
+    }
+
 }

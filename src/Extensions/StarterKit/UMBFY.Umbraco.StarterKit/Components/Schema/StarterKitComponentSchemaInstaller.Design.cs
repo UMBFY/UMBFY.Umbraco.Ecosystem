@@ -91,6 +91,9 @@ public sealed partial class StarterKitComponentSchemaInstaller
                     Prop("columnSpan", "Width", columnSpan, "layout", "Layout", 2,
                         "Columns this card spans on desktops (never more than the grid has). Phones always show one card per row."),
                     Prop("rowSpan", "Height", rowSpan, "layout", "Layout", 3, "Rows this card spans on desktops (bento layouts)."),
+                    // 0.105: a grid could be hidden per device but not one card in it.
+                    FullWidthProp("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0,
+                        "Hide this card on phones or tablets. The card stays in the grid and keeps its content."),
                 ],
                 created,
                 skipped,
@@ -119,6 +122,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         "Panel style, border, corners, shadow, padding and hover of this feature.") with { LabelOnTop = true },
                     Prop("columnSpan", "Width", columnSpan, "layout", "Layout", 0,
                         "Columns this feature spans on desktops (never more than the grid has)."),
+                    FullWidthProp("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0,
+                        "Hide this feature on phones or tablets. It stays in the grid and keeps its content."),
                 ],
                 created,
                 skipped,
@@ -352,6 +357,8 @@ public sealed partial class StarterKitComponentSchemaInstaller
                         $"Panel style, border, corners, shadow, padding and hover of {subject}.") with { LabelOnTop = true },
                     Prop("columnSpan", "Width", columnSpan, "layout", "Layout", 0,
                         "Columns this item spans on desktops (never more than the grid has)."),
+                    FullWidthProp("responsive", "Visibility", dts.Responsive, "responsive", "Responsive", 0,
+                        $"Hide {subject} on phones or tablets. It stays in the grid and keeps its content."),
                 ],
                 created,
                 skipped,
@@ -418,11 +425,12 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ];
             if (HeadedSettingsKeys.Contains(key))
             {
-                props.Add(Prop(SiteBuilderAliases.HeadingStyle, "Heading Style", design.HeadingStyle, "appearance", "Design", 4,
-                    HeadingStyleHelp));
+                props.Add(Prop(SiteBuilderAliases.HeadingStyle, HeadingOverrideName, design.HeadingStyle, "advanced", "Advanced",
+                    AdvancedOrder[SiteBuilderAliases.HeadingStyle], HeadingStyleHelp));
                 if (!NoIntroSettingsKeys.Contains(key))
                 {
-                    props.Add(Prop(SiteBuilderAliases.TextStyle, "Intro Text Style", design.TextStyle, "appearance", "Design", 5, "Look of the introduction below the heading."));
+                    props.Add(Prop(SiteBuilderAliases.TextStyle, IntroOverrideName, design.TextStyle, "advanced", "Advanced",
+                        AdvancedOrder[SiteBuilderAliases.TextStyle], IntroOverrideHelp));
                 }
             }
 
@@ -437,12 +445,18 @@ public sealed partial class StarterKitComponentSchemaInstaller
 
             if (GridSettingsKeys.Contains(key))
             {
-                props.Add(Prop(SiteBuilderAliases.GridLayout, "Grid Layout", design.GridLayout, "layout", "Layout", 3,
-                    "Columns, gap and alignment per device. Empty: the Columns number on desktops and an automatic layout on smaller screens."));
+                props.Add(Prop(SiteBuilderAliases.GridLayout, "Grid Layout", design.GridLayout, "layout", "Layout", SettingsOrder[SiteBuilderAliases.GridLayout],
+                    "Columns, gap and alignment per device (desktop, tablet, phone). Whatever is set here wins: "
+                    + "over Columns on the Content tab, and over Gap and Alignment below. Empty: the Columns "
+                    + "number on desktops and an automatic layout on smaller screens."));
             }
 
             await EnsureMissingPropertiesAsync(settings, [.. props], cancellationToken).ConfigureAwait(false);
             await ReconcileSettingsTabsAsync(key, created, cancellationToken).ConfigureAwait(false);
+            if (HeadedSettingsKeys.Contains(key) && !NoIntroSettingsKeys.Contains(key))
+            {
+                await EnsurePropertyLabelsAsync(key, IntroOverrideLabel, created, cancellationToken).ConfigureAwait(false);
+            }
             await EnsurePropertyLabelsAsync(key, DesignAndMotionLabel, created, cancellationToken).ConfigureAwait(false);
         }
     }
@@ -450,16 +464,23 @@ public sealed partial class StarterKitComponentSchemaInstaller
     private static readonly IReadOnlyDictionary<string, (string Name, string Description)> DesignAndMotionLabel =
         Labels(
             (SiteBuilderAliases.ComponentDesign, "Design & Motion", DesignAndMotionHelp),
-            (SiteBuilderAliases.HeadingStyle, "Heading Style", HeadingStyleHelp));
+            (SiteBuilderAliases.HeadingStyle, HeadingOverrideName, HeadingStyleHelp));
+
+    /// <summary>0.105: the intro's own override, now in Advanced (the theme and Section style style it).</summary>
+    private static readonly IReadOnlyDictionary<string, (string Name, string Description)> IntroOverrideLabel =
+        Labels((SiteBuilderAliases.TextStyle, IntroOverrideName, IntroOverrideHelp));
 
     /// <summary>Package tab of each settings property (properties in a site's own tab are left where they are).</summary>
     internal static readonly IReadOnlyDictionary<string, string> SettingsTabOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["variant"] = "appearance",
         ["background"] = "appearance",
-        ["typography"] = "appearance",
-        [SiteBuilderAliases.HeadingStyle] = "appearance",
-        [SiteBuilderAliases.TextStyle] = "appearance",
+        // 0.105: the per-block text overrides moved to Advanced. Headings and text take their look from the theme
+        // (Headings tab) and the block's Section style, so Design keeps Style, Section style, Background and
+        // Design & Motion. Nothing is removed: a value already set still renders and can still be edited there.
+        ["typography"] = "advanced",
+        [SiteBuilderAliases.HeadingStyle] = "advanced",
+        [SiteBuilderAliases.TextStyle] = "advanced",
         [SiteBuilderAliases.ComponentDesign] = "appearance",
         ["heroHeight"] = "layout",
         ["spacing"] = "layout",
@@ -472,7 +493,10 @@ public sealed partial class StarterKitComponentSchemaInstaller
         [HeaderBuilderAliases.InPhoneMenu] = "responsive",
         [SiteBuilderAliases.AnchorId] = "advanced",
         [SiteBuilderAliases.CssClass] = "advanced",
-        [SiteBuilderAliases.HideBlock] = "advanced",
+        // 0.105: hiding a block is the first thing an editor looks for and it was filed under Advanced, next to
+        // the CSS class. It belongs beside the per-device Visibility it extends. Advanced is now what its name
+        // says: an anchor id and a CSS class, for the person writing the stylesheet.
+        [SiteBuilderAliases.HideBlock] = "responsive",
     };
 
     private static readonly (string Alias, string Name, int Sort)[] SettingsTabs =
@@ -508,7 +532,21 @@ public sealed partial class StarterKitComponentSchemaInstaller
         ["alignment"] = 11,
         ["responsive"] = 0,
         [HeaderBuilderAliases.InPhoneMenu] = 1,
+        [SiteBuilderAliases.HideBlock] = 2,
     };
+
+    /// <summary>0.105: the text overrides sit after the anchor id and CSS class in Advanced.</summary>
+    internal static readonly IReadOnlyDictionary<string, int> AdvancedOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+    {
+        [SiteBuilderAliases.HeadingStyle] = 20,
+        [SiteBuilderAliases.TextStyle] = 21,
+        ["typography"] = 22,
+    };
+
+    internal const string HeadingOverrideName = "Heading override";
+    internal const string IntroOverrideName = "Intro text override";
+    internal const string IntroOverrideHelp =
+        "Usually left empty: the intro follows the theme (Headings tab › Body large) and this block's Section style. Set it only to make this one intro different.";
 
     /// <summary>Settings outside the block catalogue that take the same tabs (0.77).</summary>
     internal static readonly Guid[] BuilderSettingsKeys =
@@ -584,6 +622,18 @@ public sealed partial class StarterKitComponentSchemaInstaller
                 if (!type.LabelOnTop)
                 {
                     type.LabelOnTop = true;
+                    dirty = true;
+                }
+            }
+        }
+
+        foreach (PropertyGroup group in contentType.PropertyGroups.Where(g => string.Equals(g.Alias, "advanced", StringComparison.OrdinalIgnoreCase)))
+        {
+            foreach (IPropertyType type in group.PropertyTypes ?? Enumerable.Empty<IPropertyType>())
+            {
+                if (AdvancedOrder.TryGetValue(type.Alias, out int order) && type.SortOrder != order)
+                {
+                    type.SortOrder = order;
                     dirty = true;
                 }
             }

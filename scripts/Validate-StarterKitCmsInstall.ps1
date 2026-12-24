@@ -7,6 +7,11 @@ param(
 
     [int]$StartupTimeoutSeconds = 240,
 
+    # Budget for the first-start schema install, which answers 503 until it finishes. Separate from
+    # $StartupTimeoutSeconds: the runtime reports Run long before the install does, and on a cold machine
+    # running both channels the install alone can outlast the runtime probe's budget (V1 issue #266).
+    [int]$InstallTimeoutSeconds = 900,
+
     [switch]$SkipSmoke,
 
     [switch]$KeepRuns
@@ -85,13 +90,27 @@ function Wait-RuntimeRun([string]$BaseUrl, [string]$Label, [string]$LogFile) {
 function Test-BackOfficeAuth([string]$BaseUrl) {
     # The Starter Kit answers 503 (Retry-After) while its first-start upgrade runs. On a fresh database the runtime
     # probe can get through before that gate closes, so a 503 here means "not ready yet", not a failed login.
-    $deadline = [DateTimeOffset]::UtcNow.AddSeconds($StartupTimeoutSeconds)
+    $started = [DateTimeOffset]::UtcNow
+    $deadline = $started.AddSeconds($InstallTimeoutSeconds)
+    $announced = $false
     while ($true) {
         $auth = Invoke-BackOfficeAuthOnce -BaseUrl $BaseUrl
+        $waited = [int][Math]::Round(([DateTimeOffset]::UtcNow - $started).TotalSeconds)
         if ($auth['ok'] -or $auth['statusCode'] -ne 503 -or [DateTimeOffset]::UtcNow -ge $deadline) {
+            $auth['waitedSeconds'] = $waited
+            if ($auth['ok'] -and $waited -ge 10) {
+                Write-Host "  backoffice ready after ${waited}s (first-start install)"
+            }
+            if (-not $auth['ok'] -and $auth['statusCode'] -eq 503) {
+                $auth['detail'] = "still 503 after ${waited}s; the first-start install did not finish inside " +
+                    "InstallTimeoutSeconds ($InstallTimeoutSeconds). Raise it, or look for an install that never completes."
+            }
             return $auth
         }
-        Write-Host "  backoffice busy (503, Starter Kit upgrade running); retrying..."
+        if (-not $announced) {
+            Write-Host "  backoffice busy (503): the first-start install is running, waiting up to ${InstallTimeoutSeconds}s"
+            $announced = $true
+        }
         Start-Sleep -Seconds 3
     }
 }
@@ -254,12 +273,60 @@ function Invoke-ScenarioValidation {
             $result.pending += 'Browser UI backoffice verification'
         }
 
+        $result.checks.package = @{
+            version  = [string]$hostInfo.Meta.packageVersion
+            sha256   = [string]$hostInfo.Meta.packageSha256
+            sourceId = [string]$hostInfo.Meta.packageSourceId
+            builtUtc = [string]$hostInfo.Meta.packageBuiltUtc
+        }
+
         $invRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/inventory" -UseBasicParsing -TimeoutSec 30
         $inventory = $invRaw.Content | ConvertFrom-Json
         $result.checks.inventory = $inventory
         Assert-InventoryClean -Inventory $inventory -Label "$Channel/$Scenario"
 
         if ($Scenario -eq 'installed') {
+            # V1 issue #266: the inventory read above is a snapshot taken as soon as the runtime answers, and
+            # the package's schema install can still be running then: earlier runs reported zero document
+            # types on one channel and a partial count on the other while both databases actually held the
+            # full set, and nothing failed, because the assertions that read the inventory sat behind
+            # endpoint-shape checks that never matched. Drive the install to completion through the one
+            # endpoint that reports it, then re-read the inventory and assert it, so an install that does not
+            # provision its schema fails the gate instead of passing quietly.
+            $fcSmokeRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/foundation-components/smoke" -UseBasicParsing -TimeoutSec 300
+            $fcSmoke = $fcSmokeRaw.Content | ConvertFrom-Json
+            if ($fcSmoke.schemaSuccess -ne $true) {
+                throw "${Channel}/${Scenario}: component schema install did not succeed: $($fcSmoke | ConvertTo-Json -Compress)"
+            }
+            if ($fcSmoke.hasHeader -ne $true -or $fcSmoke.hasHero -ne $true -or $fcSmoke.hasFooter -ne $true) {
+                throw "${Channel}/${Scenario}: site chrome did not render on a clean install: $($fcSmoke | ConvertTo-Json -Compress)"
+            }
+            if ($fcSmoke.containsUnsafeScriptInjection -eq $true) {
+                throw "${Channel}/${Scenario}: rendered markup contains a javascript: URL"
+            }
+
+            $invRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/inventory" -UseBasicParsing -TimeoutSec 60
+            $inventory = $invRaw.Content | ConvertFrom-Json
+            $result.checks.inventory = $inventory
+            Assert-InventoryClean -Inventory $inventory -Label "$Channel/$Scenario"
+
+            $invTypes = @($inventory.documentTypeAliases)
+            foreach ($alias in @($installedFixture.requiredDocumentTypeAliases)) {
+                if ($invTypes -notcontains $alias) {
+                    throw "${Channel}/${Scenario}: Element/Document Type '$alias' missing after install. Installed schema version '$($fcSmoke.schemaVersion)'; inventory held $($invTypes.Count) types."
+                }
+            }
+            if ([int]$invTypes.Count -lt [int]$installedFixture.minDocumentTypeCount) {
+                throw "${Channel}/${Scenario}: only $($invTypes.Count) document types after install, expected at least $($installedFixture.minDocumentTypeCount). Installed schema version '$($fcSmoke.schemaVersion)'."
+            }
+            $result.checks.schemaInstall = @{
+                schemaVersion = $fcSmoke.schemaVersion
+                documentTypeCount = $invTypes.Count
+                headerHtmlBytes = $fcSmoke.headerHtmlBytes
+                heroHtmlBytes = $fcSmoke.pageHtmlBytes
+                footerHtmlBytes = $fcSmoke.footerHtmlBytes
+            }
+
             $skRaw = Invoke-WebRequest -Uri "$base/__umbfy/validation/starter-kit" -UseBasicParsing -TimeoutSec 30
             $sk = $skRaw.Content | ConvertFrom-Json
             $result.checks.starterKit = $sk
@@ -334,7 +401,7 @@ function Invoke-ScenarioValidation {
                 }
             }
             else {
-                $result.pending += 'SK-04 asset pipeline CMS smoke (endpoint missing)'
+                $result.pending += 'SK-04 asset pipeline: the clean host does not report compiled theme CSS, so publish/serve is not asserted here'
             }
 
             if ($null -ne (Get-OptionalProperty $sk 'componentFramework')) {
@@ -374,7 +441,7 @@ function Invoke-ScenarioValidation {
                 }
             }
             else {
-                $result.pending += 'SK-05 component framework CMS smoke (endpoint missing)'
+                $result.pending += 'SK-05 component framework: Block Grid element aliases are asserted from the inventory, the render is not'
             }
 
             if ($null -ne (Get-OptionalProperty $sk 'foundationComponents')) {
@@ -404,7 +471,7 @@ function Invoke-ScenarioValidation {
                 $result.pending += 'Authenticated Block Grid document workspace browser UI'
             }
             else {
-                $result.pending += 'SK-06 foundation components CMS smoke (endpoint missing)'
+                $result.pending += 'SK-06 foundation components: schema install and header/hero/footer render are asserted above'
             }
 
             if ($null -ne (Get-OptionalProperty $sk 'marketingComponents')) {
@@ -434,7 +501,7 @@ function Invoke-ScenarioValidation {
                 $result.pending += 'Authenticated Block Grid document workspace browser UI'
             }
             else {
-                $result.pending += 'SK-07 marketing components CMS smoke (endpoint missing)'
+                $result.pending += 'SK-07 marketing components: the clean host does not report the marketing registry'
             }
 
             # Static web assets / manifests from build output
@@ -493,10 +560,27 @@ function Invoke-ScenarioValidation {
             throw "Database empty after restart"
         }
         $result.checks.persistence = @{
-            runtimeLevel   = $runtime2.runtimeLevel
-            dbBytesBefore  = $dbSizeBefore
-            dbBytesAfter   = $dbSizeAfter
-            sameDbFile     = $true
+            runtimeLevel     = $runtime2.runtimeLevel
+            dbBytesBefore    = $dbSizeBefore
+            dbBytesAfter     = $dbSizeAfter
+            sameDbFile       = $true
+            packageSha256    = [string]$restartMeta.packageSha256
+            packageSourceId  = [string]$restartMeta.packageSourceId
+        }
+
+        if ($Scenario -eq 'installed') {
+            # A restart that cannot name its artifact proves nothing about the build that survived it (#266).
+            $installedId = [string]$result.checks.package.sourceId
+            $restartId = [string]$restartMeta.packageSourceId
+            if (-not $restartId) {
+                throw "The restarted host could not name the package it is running."
+            }
+            if ($restartId -ne $installedId) {
+                throw "The restarted host is running $restartId; the install ran $installedId."
+            }
+            if ([string]$restartMeta.packageSha256 -ne [string]$result.checks.package.sha256) {
+                throw "The restarted host's package hashes to $($restartMeta.packageSha256); the install ran $($result.checks.package.sha256)."
+            }
         }
 
         $result.passed = $true
@@ -552,10 +636,18 @@ $failures = @($results | Where-Object { -not $_.passed })
 $allPassed = $failures.Count -eq 0
 if ($smoke -and -not $smoke['passed']) { $allPassed = $false }
 
+# #266: name the artifact the run actually installed, so the evidence can be tied to a commit instead of to
+# "whatever nupkg was in artifacts/packages that day".
+$installedArtifact = $null
+foreach ($r in $results) {
+    if ($r.scenario -eq 'installed' -and $r.checks.Contains('package')) { $installedArtifact = $r.checks.package; break }
+}
+
 $aggregate = [ordered]@{
     runId                = $runId
     createdUtc           = [DateTimeOffset]::UtcNow.ToString('o')
     umbracoMajor         = $UmbracoMajor
+    packageArtifact      = $installedArtifact
     nugetSmoke           = $smoke
     cmsScenarios         = $results
     passed               = $allPassed

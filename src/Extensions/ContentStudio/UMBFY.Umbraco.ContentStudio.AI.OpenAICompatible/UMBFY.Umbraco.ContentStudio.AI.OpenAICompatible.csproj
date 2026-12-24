@@ -4,6 +4,7 @@
     <AssemblyName>UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible</AssemblyName>
     <IsPackable>true</IsPackable>
     <Version>0.1.0</Version>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageId>UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible</PackageId>
     <Title>Content Studio AI Compatible Provider for Umbraco</Title>
     <Description>Connects UMBFY Content Studio to any AI service or self-hosted model server with a Chat Completions compatible API. Contains no credential storage.</Description>

@@ -14,12 +14,15 @@ describe("site builder editors", () => {
       "Umbraco.DropDown.Flexible",
       "Umbraco.Plain.String",
       "Umbraco.Plain.Json",
+      "Umbraco.Plain.String",
       "Umbraco.Plain.Json",
       "Umbraco.Plain.Json",
       "Umbraco.Plain.Json",
       "Umbraco.Plain.Json",
       "Umbraco.Plain.Json",
       "Umbraco.Plain.Json",
+      "Umbraco.Plain.Json",
+      "Umbraco.DropDown.Flexible",
       "Umbraco.DropDown.Flexible",
       "Umbraco.DropDown.Flexible",
       "Umbraco.DropDown.Flexible",
@@ -27,13 +30,25 @@ describe("site builder editors", () => {
       "Umbraco.Plain.String",
       "Umbraco.DropDown.Flexible",
       "Umbraco.DropDown.Flexible",
+      "Umbraco.Plain.String",
+      "Umbraco.Plain.String",
       "Umbraco.Integer",
+      "Umbraco.Plain.String",
+      "Umbraco.Plain.String",
+      "Umbraco.Plain.String", // 0.105: Font Set
+      "Umbraco.Integer",
+      "Umbraco.TrueFalse",
+      "Umbraco.ColorPicker.EyeDropper",
+      "Umbraco.DropDown.Flexible",
     ]);
   });
 
   it("describes known variants and humanises unknown ones", () => {
     expect(describeVariant("split-left").name).toBe("Split — Text Left");
     expect(describeVariant("my-custom-look").name).toBe("My custom look");
+    // #438: a registered layout is namespaced; the editor sees the layout name, with the vendor underneath.
+    expect(describeVariant("acme.split-hero").name).toBe("Split hero");
+    expect(describeVariant("acme.split-hero").description).toBe("Added by acme");
     expect(layoutFor("split-right")).toBe("split-right");
     expect(layoutFor("background")).toBe("background");
     // SK-08.4.5 footer layouts get their own schematics.

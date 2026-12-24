@@ -103,7 +103,7 @@ public static class WebsiteSetupGuide
             new(
                 Look,
                 "Choose the look",
-                "Pick a theme in Site Settings › Design, or design your own under Designs with the Theme Designer.",
+                "Pick a theme in Site Settings › Design, or design your own under Designs: colours, fonts, spacing, buttons, sections and effects, each on its own tab.",
                 hasSettings && f.HasTheme,
                 Optional: false,
                 Hint: !hasSettings ? noSettings : !f.HasTheme ? "No theme picked: the website uses the neutral fallback look." : null,

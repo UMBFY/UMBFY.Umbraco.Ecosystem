@@ -13,6 +13,12 @@ import {
   type GettingStartedStep,
   type GettingStartedWebsite,
 } from "../api/getting-started.api.js";
+import {
+  fetchShowcaseStatus,
+  installShowcase,
+  removeShowcase,
+  type ShowcaseStatus,
+} from "../api/starter-sites.api.js";
 
 /**
  * "Getting Started" dashboard (Content section, SK v1 #267): a setup checklist per website, read from the
@@ -25,6 +31,14 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
   @state() private _loadError = false;
   @state() private _loading = false;
   @state() private _openHelp = new Set<string>();
+
+  /** Phase 2: the Component Showcase, per website. Nothing is installed unless someone asks for it here. */
+  @state() private _showcase = new Map<string, ShowcaseStatus>();
+  @state() private _showcaseBusy?: string;
+  @state() private _showcaseMessage = new Map<string, string>();
+
+  /** Removal deletes content, so it is asked for twice: this holds the website waiting on the second click. */
+  @state() private _showcaseConfirm?: string;
 
   #getConfig?: StarterKitAuthConfigProvider;
 
@@ -46,11 +60,109 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
     try {
       this._status = await fetchGettingStarted(this.#getConfig);
       this._loadError = false;
+      await this.#loadShowcase();
     } catch {
       this._loadError = true;
     } finally {
       this._loading = false;
     }
+  }
+
+  async #loadShowcase(): Promise<void> {
+    if (!this.#getConfig || !this._status) return;
+    const next = new Map<string, ShowcaseStatus>();
+    await Promise.all(
+      this._status.websites.map(async (site) => {
+        try {
+          next.set(site.homeKey, await fetchShowcaseStatus(this.#getConfig!, site.homeKey));
+        } catch {
+          // A website whose status cannot be read simply shows no showcase panel.
+        }
+      }),
+    );
+    this._showcase = next;
+  }
+
+  async #showcaseAction(homeKey: string, install: boolean): Promise<void> {
+    if (!this.#getConfig) return;
+    this._showcaseBusy = homeKey;
+    this._showcaseConfirm = undefined;
+    try {
+      const message = install
+        ? await (async () => {
+            const result = await installShowcase(this.#getConfig!, homeKey);
+            if (!result.success) return result.error ?? "The Component Showcase could not be installed.";
+            const added = `${result.pagesCreated} showcase page${result.pagesCreated === 1 ? "" : "s"} added under this website.`;
+            return [added, ...(result.warnings ?? [])].join(" ");
+          })()
+        : await (async () => {
+            const result = await removeShowcase(this.#getConfig!, homeKey);
+            if (!result.success) return result.error ?? "The Component Showcase could not be removed.";
+            const removed = `${result.pagesRemoved} showcase page${result.pagesRemoved === 1 ? "" : "s"} removed. Nothing of your own was deleted.`;
+            return [removed, ...(result.warnings ?? [])].join(" ");
+          })();
+      const messages = new Map(this._showcaseMessage);
+      messages.set(homeKey, message);
+      this._showcaseMessage = messages;
+      await this.#loadShowcase();
+    } finally {
+      this._showcaseBusy = undefined;
+    }
+  }
+
+  #renderShowcase(site: GettingStartedWebsite) {
+    const status = this._showcase.get(site.homeKey);
+    if (!status) return nothing;
+    const busy = this._showcaseBusy === site.homeKey;
+    const message = this._showcaseMessage.get(site.homeKey);
+    return html`
+      <div class="showcase">
+        <div class="showcase__body">
+          <strong>Component Showcase</strong>
+          <p class="muted">
+            ${status.installed
+              ? html`${status.pages} demonstration page${status.pages === 1 ? "" : "s"} in this website's own look${status.missingPages >
+                0
+                  ? html`. <strong>${status.missingPages}</strong> page${status.missingPages === 1 ? " has" : "s have"} been added to
+                      the package since: install again to add ${status.missingPages === 1 ? "it" : "them"}. Your edits are kept.`
+                  : ". Hidden from search engines and left out of the sitemap."}`
+              : "One page per component, showing every built-in design, plus the design system. Hidden from search engines, left out of the sitemap, and removable in one click."}
+          </p>
+          ${message ? html`<p class="hint" role="status">${message}</p>` : nothing}
+        </div>
+        <div class="showcase__actions">
+          <uui-button look="secondary" label="Install Component Showcase" ?disabled=${busy}
+            .state=${busy ? "waiting" : undefined} @click=${() => void this.#showcaseAction(site.homeKey, true)}>
+            ${status.installed ? "Install missing pages" : "Install Component Showcase"}
+          </uui-button>
+          ${status.installed && this._showcaseConfirm !== site.homeKey
+            ? html`<uui-button look="secondary" color="danger" label="Remove Component Showcase" ?disabled=${busy}
+                @click=${() => (this._showcaseConfirm = site.homeKey)}>Remove</uui-button>`
+            : nothing}
+        </div>
+      </div>
+      ${status.installed && this._showcaseConfirm === site.homeKey
+        ? html`
+            <div class="showcase showcase--confirm" role="alertdialog" aria-label="Remove the Component Showcase">
+              <div class="showcase__body">
+                <strong>Remove ${status.pages} demonstration page${status.pages === 1 ? "" : "s"}?</strong>
+                <p class="muted">
+                  The pages and images this package created are deleted. Pages of your own are never deleted: a
+                  demonstration page you have built under is kept, and so is any demonstration image still used
+                  elsewhere on the website. This cannot be undone, but the showcase can be installed again.
+                </p>
+              </div>
+              <div class="showcase__actions">
+                <uui-button look="primary" color="danger" label="Yes, remove the showcase" ?disabled=${busy}
+                  .state=${busy ? "waiting" : undefined}
+                  @click=${() => void this.#showcaseAction(site.homeKey, false)}>Remove the showcase</uui-button>
+                <uui-button look="secondary" label="Keep the showcase"
+                  @click=${() => (this._showcaseConfirm = undefined)}>Keep it</uui-button>
+              </div>
+            </div>
+          `
+        : nothing}
+    `;
   }
 
   #toggleHelp(id: string): void {
@@ -115,6 +227,7 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
           <span style=${`width:${percent}%`}></span>
         </div>
         <ol class="steps">${site.steps.map((step) => this.#renderStep(step, step === next))}</ol>
+        ${this.#renderShowcase(site)}
       </uui-box>
     `;
   }
@@ -175,6 +288,35 @@ export class UmbfyGettingStartedElement extends UmbLitElement {
       :host {
         display: block;
         padding: var(--uui-size-layout-1);
+      }
+      .showcase {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-4);
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-top: var(--uui-size-space-4);
+        padding-top: var(--uui-size-space-4);
+        border-top: 1px solid var(--uui-color-divider-standalone);
+      }
+      .showcase__body {
+        flex: 1 1 24rem;
+      }
+      .showcase__body p {
+        margin: var(--uui-size-space-2) 0 0;
+      }
+      .showcase__actions {
+        display: flex;
+        gap: var(--uui-size-space-2);
+        flex-wrap: wrap;
+      }
+      .showcase--confirm {
+        border-top: none;
+        padding: var(--uui-size-space-4);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-danger-standalone, #d42054);
+        background: color-mix(in srgb, var(--uui-color-danger-standalone, #d42054) 8%, transparent);
+        border: 1px solid var(--uui-color-danger-standalone, #d42054);
       }
       .layout {
         display: grid;

@@ -54,10 +54,11 @@ export interface LayoutStyleValue {
   contentOrder?: string;
 }
 
-export type BackgroundKind = "inherit" | "transparent" | "semantic" | "custom" | "media" | "scheme" | "gradient";
+export type BackgroundKind = "inherit" | "transparent" | "semantic" | "custom" | "media" | "video" | "scheme" | "gradient";
 
 export interface BackgroundGradient {
-  type?: "linear" | "radial";
+  /** 0.105: "conic" is shown as "Angular". */
+  type?: "linear" | "radial" | "conic";
   from?: string;
   to?: string;
   angle?: number;
@@ -79,6 +80,10 @@ export interface BackgroundStyleValue {
   gradient?: BackgroundGradient;
   position?: string;
   mobileMediaKey?: string;
+  /** 0.105: the still shown before a video background plays, and for reduced motion. */
+  posterMediaKey?: string;
+  /** 0.105: how the image repeats; empty is no-repeat. */
+  repeat?: "no-repeat" | "repeat" | "repeat-x" | "repeat-y";
 }
 
 export interface ResponsiveStyleValue {
@@ -115,6 +120,13 @@ export interface ButtonStyleValue {
   fullWidthMobile?: boolean;
 }
 
+/** Section style chosen for one block: the id of a style in the page theme's Sections registry. */
+export interface SectionStyleValue {
+  schemaVersion: typeof SCHEMA_VERSION | string;
+  mode: StyleValueMode;
+  styleId?: string;
+}
+
 export interface ThemeSelectorValue {
   schemaVersion: typeof SCHEMA_VERSION | string;
   mode: StyleValueMode;
@@ -141,5 +153,6 @@ export type StarterKitPropertyValue =
   | ResponsiveStyleValue
   | SectionAppearanceStyleValue
   | ButtonStyleValue
+  | SectionStyleValue
   | ThemeSelectorValue
   | TrackingSettingsValue;

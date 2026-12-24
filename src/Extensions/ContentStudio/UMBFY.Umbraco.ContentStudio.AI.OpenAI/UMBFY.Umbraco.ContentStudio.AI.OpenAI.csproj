@@ -4,6 +4,7 @@
     <AssemblyName>UMBFY.Umbraco.ContentStudio.AI.OpenAI</AssemblyName>
     <IsPackable>true</IsPackable>
     <Version>0.1.1</Version>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageId>UMBFY.Umbraco.ContentStudio.AI.OpenAI</PackageId>
     <Title>Content Studio AI OpenAI Provider for Umbraco</Title>
     <Description>Independently installable OpenAI provider for UMBFY Content Studio. Registers against AI.Abstractions and uses the core Data Protection connection manager and AiEgress HTTP pipeline. Contains no credential storage.</Description>

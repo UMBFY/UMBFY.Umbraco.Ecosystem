@@ -49,13 +49,17 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("title", "Title", "Session name. Links to Link when set."),
             ("speaker", "Speaker", "Optional speaker name(s)."),
             ("speakerPhoto", "Speaker Photo", "Optional small round photo beside the speaker name."))),
+        (ComponentSchemaAliases.SiteMapContentKey, Labels(
+            ("startPage", "Start Page", SiteMapStartHelp),
+            ("depth", "Levels", SiteMapDepthHelp),
+            ("showDescriptions", "Show Page Descriptions", "Show each page's search description under its link."))),
         (ComponentSchemaAliases.CardGridContentKey, Labels(
             ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
-            ("columns", "Columns", "Cards per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
+            ("columns", "Columns", "Cards per row on desktops (1–6, default 3). Grid Layout in the settings sets each device and wins over this."),
             ("buttons", "Buttons", "Buttons under the heading and description."))),
         (ComponentSchemaAliases.FeatureGridContentKey, Labels(
             ("heading", "Heading", "Title, HTML tag, optional eyebrow, weight and line."),
-            ("columns", "Columns", "Features per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
+            ("columns", "Columns", "Features per row on desktops (1–6, default 3). Grid Layout in the settings sets each device and wins over this."),
             ("description", "Description", "Short paragraph under the heading."),
             ("items", "Features", "Each feature can have its own Design settings (background, type styles, width)."),
             ("buttons", "Buttons", "Buttons under the heading and description."))),
@@ -150,7 +154,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("buttons", "Buttons", ListingButtonsHelp))),
         (ComponentSchemaAliases.TeamContentKey, Labels(
             ("description", "Description", "Short paragraph under the heading."),
-            ("columns", "Columns", "Members per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
+            ("columns", "Columns", "Members per row on desktops (1–6, default 3). Grid Layout in the settings sets each device and wins over this."),
             ("items", "Members", "Each member can have its own Design settings."),
             ("buttons", "Buttons", TeamButtonsHelp))),
         (ComponentSchemaAliases.TeamMemberKey, Labels(
@@ -172,7 +176,7 @@ public sealed partial class StarterKitComponentSchemaInstaller
             ("iconKey", "Icon", "Optional. Shown in the marker instead of the number."))),
         (ComponentSchemaAliases.CaseStudyContentKey, Labels(
             ("description", "Description", "Short paragraph under the heading."),
-            ("columns", "Columns", "Projects per row on desktops (1–6, default 3). Grid Layout in the settings can set tablets and phones too."),
+            ("columns", "Columns", "Projects per row on desktops (1–6, default 3). Grid Layout in the settings sets each device and wins over this."),
             ("items", "Projects", "Each project can have its own Design settings."),
             ("buttons", "Buttons", CaseStudyButtonsHelp))),
         (ComponentSchemaAliases.CaseStudyItemKey, Labels(

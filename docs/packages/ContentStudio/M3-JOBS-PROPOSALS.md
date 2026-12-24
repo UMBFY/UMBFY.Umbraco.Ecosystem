@@ -2,7 +2,7 @@
 
 > **Status: Design Accepted for OD-06 / OD-07 / OD-08 / OD-10 / OD-13 (2026-12-04).** This document remains the design
 > reference; tables, migrations, workers and endpoints are implemented in milestone PRs (M3.3+), not by this file.
-> [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is **Accepted** with ADR-0019.
+> [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is **Accepted** with ADR-0026.
 > Persistence, retention, permissions verbs, draft-only apply and lease-based workers are Accepted in
 > [OWNER-DECISIONS.md](OWNER-DECISIONS.md). Part of the [M3 architecture](M3-ARCHITECTURE.md). Extends
 > [ARCHITECTURE.md](ARCHITECTURE.md) sections 4 and 6.

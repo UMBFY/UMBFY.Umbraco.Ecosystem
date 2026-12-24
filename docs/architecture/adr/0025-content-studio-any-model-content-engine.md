@@ -1,9 +1,9 @@
 # ADR-0025: Content Studio is a content engine for any Umbraco site and any AI model
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-23
 - **Scope:** Content Studio product family
-- **Amends:** [ADR-0018](0018-content-generation-schema-driven-byok.md), [ADR-0020](0020-content-studio-modular-ai-providers.md).
+- **Amends:** [ADR-0018](0018-content-generation-schema-driven-byok.md), [ADR-0027](0027-content-studio-modular-ai-providers.md).
   [ADR-0023](0023-content-studio-independent-of-umbraco-ai.md) is unchanged.
 
 ## Context

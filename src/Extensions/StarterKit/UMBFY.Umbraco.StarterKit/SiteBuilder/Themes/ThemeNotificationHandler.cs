@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.Backoffice;
+using UMBFY.Umbraco.StarterKit.SiteBuilder.Published;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.ThemeEngine.Designer;
 using Umbraco.Cms.Core.Events;
@@ -26,32 +28,192 @@ public sealed class ThemeNotificationHandler :
     private const string Category = "Theme";
 
     private readonly IContentService _content;
+    private readonly IUmbfyMediaResolver _media;
     private readonly IThemeAuthorizationService _authorization;
     private readonly IWebsiteSettingsProvisioner _settings;
     private readonly ILogger<ThemeNotificationHandler> _logger;
 
     public ThemeNotificationHandler(
         IContentService content,
+        IUmbfyMediaResolver media,
         IThemeAuthorizationService authorization,
         IWebsiteSettingsProvisioner settings,
         ILogger<ThemeNotificationHandler> logger)
     {
         _content = content;
+        _media = media;
         _authorization = authorization;
         _settings = settings;
         _logger = logger;
     }
 
+    /// <summary>
+    /// ADR-0020: projects the theme's native properties onto a <see cref="ThemeRecipe"/> and writes it to the
+    /// derived <c>design</c> snapshot. This is the only writer of that property, which is what keeps the native
+    /// tabs the single editing surface. Locked panels are checked against the projected recipe, so an
+    /// administrator's lock still holds now that editors change native properties rather than the JSON.
+    /// </summary>
     public void Handle(ContentSavingNotification notification)
     {
         foreach (IContent content in notification.SavedEntities.Where(IsTheme))
         {
-            if (LockViolation(content) is { } message)
+            ThemeRecipe projected = Project(content);
+
+            if (LockViolation(content, projected) is { } message)
             {
                 notification.CancelOperation(new EventMessage(Category, message, EventMessageType.Error));
                 return;
             }
+
+            content.SetValue(SiteBuilderAliases.ThemeDesign, projected.ToJson());
         }
+    }
+
+    /// <summary>
+    /// Reads the theme's native property values and projects them. Theme nodes are invariant — every reader of
+    /// <c>design</c> reads it without a culture, and a test holds the document type invariant — so the values
+    /// are read without a culture too.
+    /// </summary>
+    private ThemeRecipe Project(IContent content)
+    {
+        Dictionary<string, string?> values = new(StringComparer.Ordinal);
+        foreach (string alias in NativeThemeProperties.Aliases)
+        {
+            if (content.HasProperty(alias))
+            {
+                values[alias] = content.GetValue(alias)?.ToString();
+            }
+        }
+
+        foreach (NativeThemeProperty files in NativeThemeProperties.All
+                     .Where(p => p.Kind == NativeThemeValueKind.MediaFiles))
+        {
+            if (values.TryGetValue(files.Alias, out string? picked))
+            {
+                values[files.Alias] = ResolveFontFiles(picked);
+            }
+        }
+
+        // The library's own file fields sit inside the collection, so they are resolved in its JSON rather than
+        // by the loop above, which only reaches the theme's top-level properties (V1 issue #434).
+        if (values.TryGetValue(SiteBuilderAliases.ThemeFonts, out string? library))
+        {
+            values[SiteBuilderAliases.ThemeFonts] = ResolveLibraryFontFiles(library);
+        }
+
+        ThemeRecipe? previous = ThemeRecipe.Parse(content.GetValue<string>(SiteBuilderAliases.ThemeDesign));
+
+        // Before the native properties are installed there is nothing to project from; leave the snapshot as it
+        // is rather than overwrite a theme with defaults.
+        return values.Count == 0 && previous is not null
+            ? previous
+            : ThemeRecipeProjection.Project(values, previous);
+    }
+
+    /// <summary>
+    /// V1 issue #434: resolves the Media selection of every entry in the Font Library, in place, so the stored
+    /// collection carries URLs rather than Media keys and the render path never looks a Media item up
+    /// (ADR-0015). JSON that will not parse is returned unchanged, which the projection reads as "keep what is
+    /// stored" rather than as an empty library.
+    /// </summary>
+    private string? ResolveLibraryFontFiles(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored))
+        {
+            return stored;
+        }
+
+        JsonNode? parsed;
+        try
+        {
+            parsed = JsonNode.Parse(stored);
+        }
+        catch (JsonException)
+        {
+            return stored;
+        }
+
+        if (parsed is not JsonObject root || root["contentData"] is not JsonArray entries)
+        {
+            return stored;
+        }
+
+        bool changed = false;
+        foreach (JsonObject entry in entries.OfType<JsonObject>())
+        {
+            foreach (JsonObject field in (entry["values"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                if (!string.Equals(
+                        field["alias"]?.GetValue<string>(),
+                        SiteBuilderAliases.FontEntryCustomFiles,
+                        StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                JsonNode? value = field["value"];
+                string? raw = value switch
+                {
+                    null => null,
+                    JsonValue v when v.TryGetValue(out string? text) => text,
+                    _ => value.ToJsonString(),
+                };
+
+                // Already resolved (a save that changed nothing here) or empty: leave it as it is.
+                if (raw is null || raw.Contains("\"url\"", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                field["value"] = ResolveFontFiles(raw);
+                changed = true;
+            }
+        }
+
+        return changed ? root.ToJsonString() : stored;
+    }
+
+    /// <summary>
+    /// V1 issue #434: turns a font-files media picker's selection into the shape the recipe stores. The picker
+    /// names Media items; the theme stores URLs, with the weight and style the file name gives. A file a
+    /// browser cannot load (.ttf, .otf) and a key with no media behind it are dropped, so a wrong upload never
+    /// produces an @font-face rule that 404s. An empty selection stays empty, which clears the files.
+    /// </summary>
+    private string? ResolveFontFiles(string? picked)
+    {
+        if (string.IsNullOrWhiteSpace(picked))
+        {
+            return picked;
+        }
+
+        List<RecipeFontFile> files = [];
+        try
+        {
+            foreach (JsonNode? entry in JsonNode.Parse(picked)?.AsArray() ?? [])
+            {
+                string? key = entry?["mediaKey"]?.GetValue<string>() ?? entry?["key"]?.GetValue<string>();
+                if (!Guid.TryParse(key, out Guid mediaKey) || _media.UrlForKey(mediaKey) is not { } url)
+                {
+                    continue;
+                }
+
+                if (FontFileNaming.Describe(url, out _) is { } described)
+                {
+                    files.Add(new RecipeFontFile { Url = described.Url, Weight = described.Weight, Style = described.Style });
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // A hand-edited value is not a selection: leave it to the projection, which keeps what is stored.
+            return picked;
+        }
+        catch (InvalidOperationException)
+        {
+            return picked;
+        }
+
+        return JsonSerializer.Serialize(files, ThemeRecipe.Json);
     }
 
     public void Handle(ContentPublishingNotification notification)
@@ -122,8 +284,9 @@ public sealed class ThemeNotificationHandler :
     /// <summary>
     /// A message when a non-administrator changes a locked panel (or the locks), else null. Changes
     /// made by code (imports, migrations) have no backoffice user and are not restricted.
+    /// <paramref name="after"/> is the recipe projected from the native properties being saved.
     /// </summary>
-    private string? LockViolation(IContent content)
+    private string? LockViolation(IContent content, ThemeRecipe after)
     {
         if (!content.HasIdentity || _authorization.CurrentUser is not { } user || _authorization.CanPublish(user))
         {
@@ -136,8 +299,6 @@ public sealed class ThemeNotificationHandler :
         {
             return null;
         }
-
-        ThemeRecipe after = ThemeRecipe.Parse(content.GetValue<string>(SiteBuilderAliases.ThemeDesign)) ?? new ThemeRecipe();
         if (!SameSet(before.Locks, after.Locks))
         {
             return "Only administrators can change which parts of a theme are locked.";

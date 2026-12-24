@@ -240,7 +240,7 @@
 - **M3.9.1:** Business & brand intelligence foundations — structured `BusinessDocument` / `BrandDocument` profiles,
   website-root assignment (one active profile per site), culture overrides with inheritance, knowledge-source
   registration stub (no extraction), optimistic revisions + audit, named OD-18 permissions, management API under
-  `…/business-profiles`, schema version `9`, package `0.3.14`. OD-17/OD-18 and ADR-0022. Security/lifecycle hardenings:
+  `…/business-profiles`, schema version `9`, package `0.3.14`. OD-17/OD-18 and ADR-0029. Security/lifecycle hardenings:
   View vs Manage endpoint policies; unassigned profiles Settings-only; cross-site assignment filtering; website-root
   validation; assignment revision fencing; Draft/Active/Archived (archive clears assignments, no silent reactivate);
   culture normalization against configured languages; logo media existence + Browse checks; knowledge-source Browse on
@@ -260,7 +260,7 @@
   remains disabled). Depends on `UMBFY.Umbraco.ContentStudio.AI.Abstractions` **0.3.0**.
 - **M3.8 PR A (docs):** Sign in with ChatGPT feasibility under **BYOAI** (customer-owned API key and ChatGPT account;
   prefer direct install↔provider auth; optional callback broker only if OpenAI requires it). OD-15/OD-16 and draft
-  ADR-0021. No OAuth login UI and no ChatGPT authentication implementation in this entry.
+  ADR-0028. No OAuth login UI and no ChatGPT authentication implementation in this entry.
 
 ## 0.3.12
 

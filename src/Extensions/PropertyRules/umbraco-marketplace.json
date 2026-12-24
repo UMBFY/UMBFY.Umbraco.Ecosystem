@@ -18,7 +18,9 @@
     ]
   },
   "Category": "Editor Tools",
-  "LicenseTypes": ["Free"],
+  "LicenseTypes": [
+    "Free"
+  ],
   "IssueTrackerUrl": "https://github.com/UMBFY/UMBFY-Packages/issues",
   "DocumentationUrl": "https://docs.umbfy.com/property-rules/",
   "PackageType": "Package",

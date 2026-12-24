@@ -4,14 +4,14 @@
 > amend or reject. Until a decision is recorded as **Accepted** (in an ADR or an owner-signed amendment to this table),
 > the work it gates stays `Needs decision` in [M3-BACKLOG.md](M3-BACKLOG.md).
 > Merging [#387](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/387) (M3 readiness docs) or
-> [#388](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/388) (ADR-0019) did **not** accept any decision.
+> [#388](https://github.com/UMBFY/UMBFY.Umbraco.Ecosystem/pull/388) (ADR-0026) did **not** accept any decision.
 >
 > - **OD-14** (modular AI provider packaging + BYOK distribution): Accepted for the distribution model only (2026-12-03).
 > - **2026-12-04, owner M3.2.2B task brief:** **OD-01**, **OD-04**, **OD-05**, the **M3.2.2 portion of OD-08**, the
 >   **connection-table portion of OD-06** and the **connection-audit retention portion of OD-07** are **Accepted**.
 >   [ADR-0018](../../architecture/adr/0018-content-generation-schema-driven-byok.md) is Accepted with the
->   [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) amendments, and
->   [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) is Accepted for the credential and
+>   [ADR-0026](../../architecture/adr/0026-content-studio-m3-architecture-amendments.md) amendments, and
+>   [ADR-0027](../../architecture/adr/0027-content-studio-modular-ai-providers.md) is Accepted for the credential and
 >   egress design that matches OD-14 + OD-04/OD-05.
 > - **2026-12-04, owner M3.2.3 task brief:** **OD-03** Accepted (OpenAI first; Gemini/Ollama follow-on PRs).
 > - **2026-12-04, owner OpenAI E2E content-automation brief:** Prioritize completing the OpenAI end-to-end generation
@@ -26,13 +26,13 @@
 >   disabled). Owner authorises **provider-independent OAuth foundation** (PR B) before OpenAI commercial eligibility.
 >   Still **not** OpenAI commercial approval and **not** permission to advertise operational ChatGPT login UI.
 >   See [M3.8-SIWC-FEASIBILITY.md](M3.8-SIWC-FEASIBILITY.md) and
->   [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md).
+>   [ADR-0028](../../architecture/adr/0028-content-studio-siwc-distribution.md).
 > - **2026-12-05, owner M3.9 Business & Brand Intelligence brief:** **OD-17** and **OD-18** are **Accepted** for
 >   deterministic foundations (structured profiles, site assignment, culture overrides, named BI permissions, schema 9).
 >   Authorises M3.9.1 persistence/API work. Does **not** accept licence gating (OD-02), AI discovery transmission
 >   beyond OD-05, operational ChatGPT login, vector/crawler infrastructure, or Shared promotion of the profile contract.
 >   See [M3.9-BUSINESS-INTELLIGENCE.md](M3.9-BUSINESS-INTELLIGENCE.md) and
->   [ADR-0022](../../architecture/adr/0022-content-studio-business-brand-intelligence.md).
+>   [ADR-0029](../../architecture/adr/0029-content-studio-business-brand-intelligence.md).
 
 How to use: record outcomes on the [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md) checklist, then change a
 decision's **Status** here (`Proposed` → `Accepted` / `Rejected` / `Deferred`), adding the date. Where the decision
@@ -43,7 +43,7 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 
 | ID | Decision | Recommended option | Gates | Status |
 | --- | --- | --- | --- | --- |
-| OD-01 | ADR-0018 acceptance | Accept **with** [ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) (section OD-01) | Everything in M3 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
+| OD-01 | ADR-0018 acceptance | Accept **with** [ADR-0026](../../architecture/adr/0026-content-studio-m3-architecture-amendments.md) (section OD-01) | Everything in M3 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
 | OD-02 | Free vs paid boundary | Inventory, health, manual remediation free; provider-backed generation paid | Licence keys; M3.2+ release | Proposed |
 | OD-03 | Initial provider packages | OpenAI, Gemini and Ollama as first NuGet packages; others reserved | M3.2.3–M3.2.5 | **Accepted** — 2026-12-04 (M3.2.3); OpenAI E2E prioritized; Gemini/Ollama deferred until OpenAI workflow validated |
 | OD-04 | Credential storage | Data Protection-protected, **core**-owned table; deployment-supplied secret later | M3.2.2 | **Accepted** — 2026-12-04 (M3.2.2B brief) |
@@ -71,7 +71,7 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 M3?
 
 **Recommended.** **Accept with amendments** recorded in
-[ADR-0019](../../architecture/adr/0019-content-studio-m3-architecture-amendments.md) (not a quiet rewrite of ADR-0018):
+[ADR-0026](../../architecture/adr/0026-content-studio-m3-architecture-amendments.md) (not a quiet rewrite of ADR-0018):
 
 1. *Shared contract timing.* Two-consumer rule stands; Content Studio + Starter Kit may satisfy it only in a Shared →
    Hub → packages release; until then Shared profile contract stays deferred (package-owned mappings).
@@ -94,7 +94,7 @@ ADR PR before implementation. Rejecting (b) would require re-deriving licensing,
 unresolved items below.
 
 **Status: Accepted — 2026-12-04** via the owner M3.2.2B task brief. ADR-0018 is Accepted with all nine
-ADR-0019 amendments. This acceptance does not make any issue `Ready` by itself and does not accept OD-02, OD-03 or
+ADR-0026 amendments. This acceptance does not make any issue `Ready` by itself and does not accept OD-02, OD-03 or
 OD-10…OD-13.
 
 ## OD-02 Free vs paid boundary
@@ -416,7 +416,7 @@ exactly-once provider execution.
 NuGet packages**. Customers install only the providers they need. Content Studio **discovers** installed providers via
 documented DI/composer registration and shows configuration only for those packages. Core intelligence/SEO works with
 **zero** AI provider packages. Abstraction is `UMBFY.Umbraco.ContentStudio.AI.Abstractions` (family contract, **not**
-Shared). See [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md) and
+Shared). See [ADR-0027](../../architecture/adr/0027-content-studio-modular-ai-providers.md) and
 [M3-AI-PROVIDERS.md](M3-AI-PROVIDERS.md).
 
 **Accepted (distribution model only).** Does **not** accept OD-01…OD-13, credential storage implementation (OD-04),
@@ -444,7 +444,7 @@ client secrets, and without misusing OpenAI’s open-source registration flow?
 6. Design an **optional** UMBFY OAuth **callback broker** only if OpenAI’s written commercial rules make a central
    registered redirect **technically required**. The broker must not fund inference, must not hold a shared customer
    subscription, must not be mandatory for API-key customers, and needs a follow-up ADR before implementation.
-7. Accept draft [ADR-0021](../../architecture/adr/0021-content-studio-siwc-distribution.md) when choosing a path.
+7. Accept draft [ADR-0028](../../architecture/adr/0028-content-studio-siwc-distribution.md) when choosing a path.
 8. This clarification is **not** OpenAI partner approval and **not** approval of a mandatory centralized service.
 
 **Alternatives.** (a) Defer SIWC UX / API key only until eligibility (D — default). (b) Per-customer OAuth apps.
@@ -507,7 +507,7 @@ become business-aware without a free-text prompt dump, a UMBFY-hosted knowledge 
 4. Optimistic **revision** concurrency and append-only **audit** on every mutation.
 5. Knowledge-source rows track provenance (id, culture, source revision, extraction time); extraction and AI discovery
    land in later M3.9 PRs. No silent auto-update of approved profiles from AI suggestions.
-6. Accept [ADR-0022](../../architecture/adr/0022-content-studio-business-brand-intelligence.md).
+6. Accept [ADR-0029](../../architecture/adr/0029-content-studio-business-brand-intelligence.md).
 
 **Alternatives.** (a) Single free-text company brief (**rejected**). (b) Hardcode Starter Kit aliases (**rejected**).
 (c) Mandatory vector/cloud knowledge service (**rejected** for M3.9). (d) Promote Shared contract immediately

@@ -61,6 +61,21 @@ export class UmbfySkButtonStylePickerElement extends UmbLitElement {
     return this._palette?.buttonStyles?.length ? this._palette.buttonStyles : BUILT_IN_BUTTON_STYLES;
   }
 
+  #card(s: DesignButtonStyle, current: string | undefined, schemes: DesignPalette["schemes"]) {
+    const selected = current === s.id;
+    return html`<button type="button" role="option" class="card ${selected ? "is-selected" : ""}"
+      aria-selected=${selected ? "true" : "false"} ?disabled=${this.readonly}
+      title=${s.builtIn ? "Built-in style" : "Defined in this theme"}
+      @click=${() => this.#commit({ variant: s.id })}>
+      <span class="twin" aria-hidden="true">
+        <span style=${buttonPreviewStyle(s, schemes, "small")}>Aa</span>
+        <span style=${buttonHoverPreviewStyle(s, schemes, "small")}>Aa</span>
+      </span>
+      <strong>${s.name}</strong>
+      <span class="meta">${s.builtIn ? "Built-in" : "This theme"}</span>
+    </button>`;
+  }
+
   override render() {
     const v = this._value;
     const styles = this.#styles();
@@ -68,6 +83,10 @@ export class UmbfySkButtonStylePickerElement extends UmbLitElement {
     const unknown = current && !styles.some((s) => s.id === current);
     const schemes = this._palette?.schemes ?? [];
     const size = v.size ?? "medium";
+    // 0.105: the theme's own styles sit beside Theme default; the package's built-in looks wait in a group
+    // that opens by itself when nothing else is defined or one of them is the current value.
+    const own = styles.filter((s) => !s.builtIn);
+    const builtIns = styles.filter((s) => s.builtIn);
     const active = styles.find((s) => s.id === (current ?? BUTTON_DEFAULT_ID)) ?? styles[0];
 
     return html`
@@ -89,21 +108,16 @@ export class UmbfySkButtonStylePickerElement extends UmbLitElement {
             <strong>Theme default</strong>
             <span class="meta">Inherit the theme Default button</span>
           </button>
-          ${styles.map((s) => {
-            const selected = current === s.id;
-            return html`<button type="button" role="option" class="card ${selected ? "is-selected" : ""}"
-              aria-selected=${selected ? "true" : "false"} ?disabled=${this.readonly}
-              title=${s.builtIn ? "Built-in style" : "Defined in this theme"}
-              @click=${() => this.#commit({ variant: s.id })}>
-              <span class="twin" aria-hidden="true">
-                <span style=${buttonPreviewStyle(s, schemes, "small")}>Aa</span>
-                <span style=${buttonHoverPreviewStyle(s, schemes, "small")}>Aa</span>
-              </span>
-              <strong>${s.name}</strong>
-              <span class="meta">${s.builtIn ? "Built-in" : s.id === BUTTON_DEFAULT_ID ? "Default" : "Theme look"}</span>
-            </button>`;
-          })}
+          ${own.map((s) => this.#card(s, current, schemes))}
         </div>
+        ${builtIns.length
+          ? html`<details class="more" ?open=${!own.length || builtIns.some((s) => s.id === current)}>
+              <summary>Built-in looks (${builtIns.length})</summary>
+              <div class="grid" role="listbox" aria-label="Built-in button looks">
+                ${builtIns.map((s) => this.#card(s, current, schemes))}
+              </div>
+            </details>`
+          : nothing}
         ${unknown
           ? html`<p class="sk-warning" role="status">"${current}" is not a style of this page's theme, so it shows as Primary. Pick one of the looks above.</p>`
           : nothing}
@@ -141,6 +155,14 @@ export class UmbfySkButtonStylePickerElement extends UmbLitElement {
   static override styles = [
     editorStyles,
     css`
+      .more {
+        margin-top: var(--uui-size-space-3);
+      }
+      .more > summary {
+        cursor: pointer;
+        font-weight: 600;
+        margin-bottom: var(--uui-size-space-3);
+      }
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));

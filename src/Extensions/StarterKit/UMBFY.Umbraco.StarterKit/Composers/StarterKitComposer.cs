@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.Shared.DependencyInjection;
+using UMBFY.Umbraco.StarterKit.PropertyRules;
 using UMBFY.Umbraco.StarterKit.AssetPipeline;
 using UMBFY.Umbraco.StarterKit.AssetPipeline.Compilation;
 using UMBFY.Umbraco.StarterKit.AssetPipeline.Http;
@@ -31,6 +32,7 @@ using UMBFY.Umbraco.StarterKit.SiteBuilder.Settings;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Site;
 using UMBFY.Umbraco.StarterKit.SiteBuilder.Web;
 using UMBFY.Umbraco.StarterKit.StarterSites;
+using UMBFY.Umbraco.StarterKit.StarterSites.Showcase;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -68,6 +70,10 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IThemeAuthorizationService, ThemeAuthorizationService>();
         // Production default: backoffice-aware gate (deny when unauthenticated).
         builder.Services.AddSingleton<IBuiltInThemes, BuiltInThemes>();
+
+        // The intro/outro rules this package offers UMBFY Property Rules. Scoped: it reads the live
+        // element types. Nothing here depends on that package being installed.
+        builder.Services.AddScoped<IStarterKitPropertyRulesService, StarterKitPropertyRulesService>();
         builder.Services.AddSingleton<IInteractionTrackingExtensionPoint, NullInteractionTrackingExtensionPoint>();
         builder.Services.AddSingleton<IComponentRegistry, ComponentRegistry>();
         builder.Services.AddSingleton<IComponentCatalog, ComponentCatalog>();
@@ -82,6 +88,10 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<ISiteConfigurationResolver, SiteConfigurationResolver>();
         builder.Services.AddSingleton<ITextSectionContentMapper, TextSectionContentMapper>();
         builder.Services.AddSingleton<IComponentAssetDependencyResolver, ComponentAssetDependencyResolver>();
+
+        // #438: stylesheets registered layouts bring with them; filled at start-up, read when a page renders one.
+        builder.Services.AddSingleton<CustomLayoutStylesheets>();
+        builder.Services.AddSingleton<ICustomLayoutStylesheets>(sp => sp.GetRequiredService<CustomLayoutStylesheets>());
         builder.Services.AddSingleton<ComponentRenderingDiagnostics>();
         builder.Services.AddSingleton<IFoundationComponentRenderer, FoundationComponentRenderer>();
         builder.Services.AddSingleton<ITextSectionMarkupRenderer>(sp =>
@@ -115,6 +125,7 @@ public sealed class StarterKitComposer : IComposer
         // Site Builder: published content -> components -> HTML (request-scoped; uses the published cache).
         builder.Services.AddSingleton<ISiteBuilderMarkupRenderer, SiteBuilderMarkupRenderer>();
         builder.Services.AddScoped<IUmbfyMediaResolver, UmbfyMediaResolver>();
+        builder.Services.AddScoped<SiteBuilder.Design.IActiveSectionStyles, SiteBuilder.Design.ActiveSectionStyles>();
         builder.Services.AddScoped<IBlockAppearanceMapper, BlockAppearanceMapper>();
         builder.Services.AddScoped<BlockMappingServices>();
         builder.Services.AddScoped<IUmbfyBlockMapper, TextSectionBlockMapper>();
@@ -176,9 +187,22 @@ public sealed class StarterKitComposer : IComposer
 
         // Instagram Feed (0.100): encrypted tokens, Graph API client, cache, OAuth state, background sync.
         builder.Services.AddSingleton<IInstagramMediaMapper, InstagramMediaMapper>();
-        builder.Services.AddSingleton<IInstagramTokenService, InstagramTokenService>();
+        // Storage mode (0.104): Database by default, so connections and snapshots are backed up with the site and
+        // shared by every node of a multi-server install. FileSystem keeps the pre-0.104 files for a single server.
+        builder.Services.AddSingleton<FileSystemInstagramStateReader>();
+        builder.Services.AddSingleton<IInstagramStateImporter, InstagramStateImporter>();
+        builder.Services.AddSingleton<InstagramTokenService>();
+        builder.Services.AddSingleton<DatabaseInstagramTokenService>();
         builder.Services.AddSingleton<InstagramConnectionStore>();
-        builder.Services.AddSingleton<IInstagramConnectionStore>(sp => sp.GetRequiredService<InstagramConnectionStore>());
+        builder.Services.AddSingleton<DatabaseInstagramConnectionStore>();
+        builder.Services.AddSingleton<IInstagramTokenService>(sp =>
+            StarterKitComposerInstagramStorage.Mode(sp) == InstagramStorageMode.FileSystem
+                ? sp.GetRequiredService<InstagramTokenService>()
+                : sp.GetRequiredService<DatabaseInstagramTokenService>());
+        builder.Services.AddSingleton<IInstagramConnectionStore>(sp =>
+            StarterKitComposerInstagramStorage.Mode(sp) == InstagramStorageMode.FileSystem
+                ? sp.GetRequiredService<InstagramConnectionStore>()
+                : sp.GetRequiredService<DatabaseInstagramConnectionStore>());
         builder.Services.AddSingleton<IInstagramCacheService, InstagramCacheService>();
         builder.Services.AddSingleton<IInstagramOAuthStateStore, InstagramOAuthStateStore>();
         builder.Services.AddSingleton<IInstagramTokenRefresh, InstagramTokenRefresh>();
@@ -199,6 +223,7 @@ public sealed class StarterKitComposer : IComposer
         builder.Services.AddSingleton<IGlobalDefaultsRetirement, GlobalDefaultsRetirement>();
         builder.Services.AddSingleton<Components.Marketing.ICountdownDateUpgrade, Components.Marketing.CountdownDateUpgrade>();
         builder.Services.AddSingleton<Components.Schema.ILegacyEyebrowUpgrade, Components.Schema.LegacyEyebrowUpgrade>();
+        builder.Services.AddSingleton<ThemeEngine.Designer.INativeThemeBackfill, ThemeEngine.Designer.NativeThemeBackfill>();
         builder.AddNotificationHandler<ContentSavingNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentSavedNotification, WebsiteSettingsNotificationHandler>();
         builder.AddNotificationHandler<ContentPublishedNotification, WebsiteSettingsNotificationHandler>();
@@ -227,6 +252,9 @@ public sealed class StarterKitComposer : IComposer
         // Starter sites: one-click complete websites.
         builder.Services.AddSingleton<IStarterSiteCatalog, EmbeddedStarterSiteCatalog>();
         builder.Services.AddScoped<IStarterSiteImporter, StarterSiteImporter>();
+        builder.Services.AddSingleton<IShowcaseBlueprintBuilder, ShowcaseBlueprintBuilder>();
+        builder.Services.AddScoped<IShowcaseInstaller, ShowcaseInstaller>();
+        builder.Services.AddSingleton<IStarterSiteFirstBoot, StarterSiteFirstBoot>();
         builder.Services.AddScoped<SiteBuilder.Provisioning.ISiteProvisioningService, SiteBuilder.Provisioning.SiteProvisioningService>();
         builder.Services.AddScoped<SiteBuilder.Onboarding.IWebsiteSetupStatusService, SiteBuilder.Onboarding.WebsiteSetupStatusService>();
 
@@ -258,4 +286,15 @@ public sealed class StarterKitComposer : IComposer
         builder.AddNotificationHandler<UmbracoApplicationStartingNotification, StarterKitSchemaStartupHandler>();
         builder.AddNotificationHandler<UmbracoApplicationStartingNotification, ResponsiveImagesStartupHandler>();
     }
+}
+
+/// <summary>Reads the configured Instagram storage mode when the container resolves the stores.</summary>
+/// <remarks>
+/// The mode decides which implementation is bound, so it is read once per resolution rather than watched: changing
+/// it is a deployment decision that takes effect on the next start, like any other registration-time option.
+/// </remarks>
+internal static class StarterKitComposerInstagramStorage
+{
+    public static InstagramStorageMode Mode(IServiceProvider services) =>
+        services.GetRequiredService<IOptionsMonitor<StarterKitOptions>>().CurrentValue.Instagram.Storage;
 }

@@ -16,7 +16,7 @@ Set-StrictMode -Version Latest
 
 $repo = Get-RepoRoot
 $project = Join-Path $repo 'src/Platform/UMBFY.Umbraco.Web/UMBFY.Umbraco.Web.csproj'
-$hostVersion = if ($Channel -eq '17') { '17.6.2' } else { '18.1.1' }
+$hostVersion = if ($Channel -eq '17') { '17.9.0' } else { '18.4.0' }
 $launchProfile = if ($Channel -eq '17') { 'UMBFY.Umbraco.Web (17)' } else { 'UMBFY.Umbraco.Web' }
 $workRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("umbfy-env021-" + [Guid]::NewGuid().ToString('N'))
 $reportPath = Join-Path $workRoot 'env-02.1-report.json'

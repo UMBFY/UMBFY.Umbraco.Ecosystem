@@ -1,6 +1,8 @@
 using UMBFY.Umbraco.StarterKit.DesignSystem;
 using UMBFY.Umbraco.StarterKit.ThemeEngine;
 
+using UMBFY.Umbraco.StarterKit.Components.Rendering;
+
 namespace UMBFY.Umbraco.StarterKit.Components.Models;
 
 /// <summary>
@@ -55,4 +57,7 @@ public sealed record TextSectionRenderModel(
     int HeadingLevel = 2,
     UmbfyTextStyle? HeadingStyle = null,
     UmbfyTextStyle? LeadStyle = null,
-    HeadingValue? Heading = null);
+    HeadingValue? Heading = null,
+    // 0.104 (#435/#436): the intro's own switch, and the optional closing block under the body.
+    bool ShowIntro = true,
+    OutroValue? Outro = null);

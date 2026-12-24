@@ -48,7 +48,20 @@ public sealed partial class StarterKitDesignController : ManagementApiController
     [HttpGet("palette")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(DesignPalette), StatusCodes.Status200OK)]
-    public IActionResult Palette([FromQuery] Guid? documentKey, [FromQuery] Guid? themeKey)
+    public IActionResult Palette([FromQuery] Guid? documentKey, [FromQuery] Guid? themeKey) => PaletteFor(documentKey, themeKey, null);
+
+    /// <summary>
+    /// 0.105: the palette as it would be with the theme's colour fields as they stand on the open draft, so the
+    /// colour scheme pickers follow a ready palette, or any colour change, before the theme is saved. Read only:
+    /// nothing is stored. A value that is not a colour keeps the saved one; an empty one is derived, as on save.
+    /// </summary>
+    [HttpPost("palette/draft")]
+    [MapToApiVersion("1.0")]
+    [ProducesResponseType(typeof(DesignPalette), StatusCodes.Status200OK)]
+    public IActionResult DraftPalette([FromBody] DesignPaletteDraftRequest request) =>
+        PaletteFor(request.DocumentKey, request.ThemeKey, request.Colors);
+
+    private IActionResult PaletteFor(Guid? documentKey, Guid? themeKey, IReadOnlyDictionary<string, string?>? draft)
     {
         (IContent? theme, string? themeId) = themeKey is { } t ? (_versions.ById(t), null) : documentKey is { } d ? ThemeFor(d) : (null, null);
 
@@ -68,6 +81,11 @@ public sealed partial class StarterKitDesignController : ManagementApiController
         }
 
         ThemeRecipe recipe = ThemeRecipe.Parse(theme?.GetValue<string>(SiteBuilderAliases.ThemeDesign)) ?? new ThemeRecipe();
+        if (theme is not null && draft is { Count: > 0 })
+        {
+            recipe = DraftColors.Apply(recipe, draft);
+        }
+
         string builtId = theme is null ? "umbfy.design.default" : ThemeRecipeBuilder.ThemeIdFor(theme.Key);
         ThemeBuildResult built = ThemeRecipeBuilder.Build(recipe, builtId, theme?.Name ?? "Default");
         return Ok(DesignPalette.From(theme, built, recipe));
@@ -161,6 +179,9 @@ public sealed partial class StarterKitDesignController : ManagementApiController
     private static partial Regex KeyPattern();
 }
 
+/// <summary>One font in a theme's Font Library, as the design editors draw it (V1 issue #434).</summary>
+public sealed record DesignLibraryFont(string Id, string Name, string Stack, string Style, int Weight);
+
 /// <summary>What the design editors can offer for one theme.</summary>
 public sealed record DesignPalette(
     Guid? ThemeKey,
@@ -169,7 +190,9 @@ public sealed record DesignPalette(
     IReadOnlyList<DesignButtonStyle> ButtonStyles,
     IReadOnlyList<DesignTextPreset> TextPresets,
     string HeadingFont,
-    string BodyFont)
+    string BodyFont,
+    IReadOnlyList<DesignSectionStyle>? SectionStyles = null,
+    IReadOnlyList<DesignLibraryFont>? Fonts = null)
 {
     public static DesignPalette From(IContent? theme, ThemeBuildResult built, ThemeRecipe recipe) =>
         From(theme?.Key, theme?.Name ?? "Default theme", TokenReferenceResolver.Resolve(built.Effective.Tokens.ToFlatTokenMap(), out _), built.Schemes ?? [], recipe);
@@ -188,10 +211,19 @@ public sealed record DesignPalette(
             schemes.Select(s => new DesignScheme(
                 s.Id, s.Name, s.BuiltIn, s.Background, s.Foreground, s.Muted, s.Link, s.Border, s.Hover,
                 s.Checks.Select(c => new DesignContrast(c.Pair, c.Ratio, c.Required, c.Passes, c.Blocking)).ToArray())).ToArray(),
-            ButtonStyleCatalog.For(recipe),
+            ButtonStyleCatalog.For(recipe, tokens, schemes),
             TextPresetsFor(recipe, tokens),
             T("font.family.heading", "inherit"),
-            T("font.family.body", "inherit"));
+            T("font.family.body", "inherit"),
+            SectionStyleCatalog.For(recipe, tokens, schemes),
+            // V1 issue #434: the Font Library, so a typography row can name one of the theme's own faces and
+            // the picker can draw each in itself.
+            (recipe.Fonts?.Library ?? []).Select(f => new DesignLibraryFont(
+                f.Id,
+                f.Label(),
+                f.Stack(),
+                f.Style,
+                f.Weight)).ToArray());
     }
 
     private static IReadOnlyList<DesignTextPreset> TextPresetsFor(
@@ -287,3 +319,15 @@ public sealed record DesignTextPreset(
         new("eyebrow", "Eyebrow", "type.label", "Small"),
     ];
 }
+
+/// <summary>The open theme draft's colour fields, for <c>palette/draft</c>.</summary>
+public sealed class DesignPaletteDraftRequest
+{
+    public Guid? DocumentKey { get; init; }
+
+    public Guid? ThemeKey { get; init; }
+
+    /// <summary>Colour field alias to its value on the draft, e.g. <c>colorPrimary</c> to <c>#1D4ED8</c>.</summary>
+    public Dictionary<string, string?>? Colors { get; init; }
+}
+

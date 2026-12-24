@@ -1,12 +1,12 @@
 # Content Studio: independently installable AI provider packages (proposed)
 
 > **Status: Proposed architecture**, except the owner-confirmed packaging/BYOK distribution facts recorded in
-> [OD-14](OWNER-DECISIONS.md) and [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md).
+> [OD-14](OWNER-DECISIONS.md) and [ADR-0027](../../architecture/adr/0027-content-studio-modular-ai-providers.md).
 > No provider adapters, credential stores, Management write APIs or NuGet projects are implemented by this document.
 > Other M3 decisions (OD-01…OD-13) remain as in [ARCHITECTURE-APPROVAL.md](ARCHITECTURE-APPROVAL.md). Merging #388
 > did not accept provider implementation.
 
-Normative ADR: [ADR-0020](../../architecture/adr/0020-content-studio-modular-ai-providers.md).  
+Normative ADR: [ADR-0027](../../architecture/adr/0027-content-studio-modular-ai-providers.md).  
 BYOK/egress detail: [M3-PROVIDERS-BYOK.md](M3-PROVIDERS-BYOK.md) (updated for modular packages).  
 Backlog: [M3-BACKLOG.md](M3-BACKLOG.md) M3.2.1–M3.2.7.
 
@@ -110,7 +110,7 @@ Owned by **core** (subject to OD-04 acceptance before implementation):
   credential ciphertext, revision, timestamps.
 - Multiple connections **per** provider id.
 - Write-only key create/replace/delete; masked status only on GET.
-- Data Protection per-credential purpose; durable key-ring canary; fail-closed (ADR-0019 §7).
+- Data Protection per-credential purpose; durable key-ring canary; fail-closed (ADR-0026 §7).
 - Transmission consent per connection + site (OD-05); egress/SSRF gate before any HTTP (M3-PROVIDERS-BYOK).
 - Providers receive `ResolvedProviderConnection` (in-memory secret + settings) only for the authorised call;
   they never open their own credential store.
@@ -186,7 +186,7 @@ Both Umbraco 17 and 18. Architecture tests for dependency direction. Determinist
 - Marketing stays independent ([MARKETING-INTEGRATION.md](MARKETING-INTEGRATION.md)); **no** shared credential store;
   **no** project reference to Content Studio AI packages.
 - Portable generation DTOs **may** later move to Shared **only** if Marketing becomes a second consumer and Shared
-  release rules (ADR-0019 §1) are met — evaluated then, not now.
+  release rules (ADR-0026 §1) are met — evaluated then, not now.
 - Social publishing remains out of Content Studio.
 
 ## 12. Parallelism with M3.1
@@ -200,7 +200,7 @@ Both Umbraco 17 and 18. Architecture tests for dependency direction. Determinist
 
 ## 13. Acceptance criteria (architecture)
 
-1. ADR-0020 and this document describe dependency direction without Shared or sibling feature references.
+1. ADR-0027 and this document describe dependency direction without Shared or sibling feature references.
 2. OD-14 records owner-confirmed BYOK + independent packages; other OD rows unchanged unless owner edits them.
 3. M3.2 split into M3.2.1–M3.2.7 with clear deps; M3.1 deps preserved.
 4. No production code, empty provider projects, credentials or external calls in the docs PR.
