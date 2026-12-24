@@ -10,7 +10,7 @@ public static class PagePlanPromptTemplates
     public const string Version = "page-plan-v4";
 
     /// <summary>Section-writing proposals carry the same envelope, so every page-plan guard applies to them too.</summary>
-    public const string PageContentVersion = "page-content-v1";
+    public const string PageContentVersion = "page-content-v2";
 
     public const string TranslationVersion = "translation-v1";
 

@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.PageContent;
 
 namespace UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 
@@ -48,9 +49,9 @@ internal static class ComponentReadinessEvaluator
             .Where(p => !p.ValueResolved && !p.HasDefaultValueHint).ToArray();
         var references = properties.Where(p =>
             p.GenerationClass == PropertyGenerationClass.ReferenceSelectionRequired).ToArray();
-        // The reviewer picks a picture before the page is created, so a required one does not stand in the way.
-        var mandatoryPictures = references.Where(p => p.Mandatory && IsPicture(p)).ToArray();
-        var mandatoryReferences = references.Where(p => p.Mandatory).Except(mandatoryPictures).ToArray();
+        // The reviewer picks pictures and links before the page is created, so a required one does not stand in the way.
+        var chosenInReview = references.Where(p => p.Mandatory && (IsPicture(p) || PageLinks.KindOf(p) is not null)).ToArray();
+        var mandatoryReferences = references.Where(p => p.Mandatory).Except(chosenInReview).ToArray();
         var nested = properties.Where(p =>
             p.Kind is PropertyEditorKind.BlockGrid or PropertyEditorKind.BlockList).ToArray();
         var unknownValidation = properties.Where(p =>
@@ -72,6 +73,8 @@ internal static class ComponentReadinessEvaluator
             : holdsOtherBlocks ? "Layout block: it holds other blocks and has no text of its own."
             : nested.Length > 0 ? "Its text is in the items of the list inside it."
             : references.Any(IsPicture) ? "Shows a picture and has no text of its own."
+            : references.Any(p => PageLinks.KindOf(p) is not null) ? "Holds a link and has no text of its own."
+            : properties.Any(p => p.Kind is PropertyEditorKind.ShortText or PropertyEditorKind.LongText) ? "Its fields are filled by an editor."
             : null;
         string text = textProps.Length > 0 ? GenerationReadiness.Ready
             : withoutText is null ? GenerationReadiness.NotReady
@@ -93,8 +96,9 @@ internal static class ComponentReadinessEvaluator
                 $"{mandatoryUnresolvedDeterministic.Length} mandatory deterministic field(s) lack a resolvable value or default.");
             actions.Add("Supply valid values for mandatory deterministic fields (or configure discoverable defaults).");
         }
-        else if (mandatory.Any(p =>
-                     p.GenerationClass is PropertyGenerationClass.HumanInputRequired
+        else if (mandatory.Except(chosenInReview).Any(p =>
+                     p.Kind is not (PropertyEditorKind.BlockList or PropertyEditorKind.BlockGrid)
+                     && p.GenerationClass is PropertyGenerationClass.HumanInputRequired
                          or PropertyGenerationClass.ReferenceSelectionRequired))
         {
             mandatoryStatus = GenerationReadiness.Partial;
@@ -174,10 +178,10 @@ internal static class ComponentReadinessEvaluator
             reasons.Add($"{mandatoryReferences.Length} mandatory reference field(s) require human selection.");
             actions.Add("Select content/link references for mandatory pickers.");
         }
-        else if (mandatoryPictures.Length > 0)
+        else if (chosenInReview.Length > 0)
         {
             referencesStatus = GenerationReadiness.Partial;
-            reasons.Add($"{mandatoryPictures.Length} required picture(s) to choose during review.");
+            reasons.Add($"{chosenInReview.Length} required picture(s) or link(s) to choose during review.");
         }
         else if (references.Length > 0)
         {

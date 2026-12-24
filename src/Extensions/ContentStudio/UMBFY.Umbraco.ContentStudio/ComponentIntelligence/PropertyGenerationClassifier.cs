@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.PageContent;
 
 namespace UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 
@@ -19,6 +20,15 @@ public static class PropertyGenerationClassifier
                 PropertyGenerationClass.Unsupported,
                 property.UnsupportedReason
                 ?? "Editor is unsupported; Content Studio will not invent serialization.");
+        }
+
+        // Page writing leaves these to a person, so the overview must not promise that AI fills them.
+        if (property.Kind is PropertyEditorKind.ShortText or PropertyEditorKind.LongText)
+        {
+            if (PageContentFieldPlanner.IsAltTextAlias(property.Alias))
+                return (PropertyGenerationClass.HumanInputRequired, "Describes a picture, so it is written when the picture is chosen.");
+            if (PageContentFieldPlanner.IsTechnical(property.Alias))
+                return (PropertyGenerationClass.HumanInputRequired, "Holds an address, a code or a setting, not text for a reader.");
         }
 
         return property.Kind switch

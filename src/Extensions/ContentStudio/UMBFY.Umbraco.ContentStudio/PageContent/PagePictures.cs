@@ -57,7 +57,9 @@ public sealed record PagePictureSuggestion(Guid MediaKey, string Name, string Al
 public static class PagePictures
 {
     private const string IdeaKeyPrefix = "pictureIdea_";
+    private const string LinkTextKeyPrefix = "linkText_";
     private const int MaxIdeaChars = 300;
+    private const int MaxLinkTextChars = 80;
 
     public static string ItemSlot(string listAlias, int index, string pictureAlias) =>
         string.Create(CultureInfo.InvariantCulture, $"{listAlias}[{index}].{pictureAlias}");
@@ -76,32 +78,48 @@ public static class PagePictures
         IReadOnlyList<PageContentValue> values)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        ArgumentNullException.ThrowIfNull(values);
-        foreach (PageContentPicture picture in plan.Pictures)
-            yield return (picture.Alias, picture, values);
+        return Places(plan.Fields, values, plan.Pictures, f => f.ItemPictures, p => p.Alias);
+    }
 
-        foreach (PageContentField list in plan.Fields.Where(f => f.ItemPictures.Count > 0))
+    /// <summary>Every place in a section that a person fills: the block's own, then those in the items of its lists.</summary>
+    internal static IEnumerable<(string Slot, T Place, IReadOnlyList<PageContentValue> Text)> Places<T>(
+        IReadOnlyList<PageContentField> fields,
+        IReadOnlyList<PageContentValue> values,
+        IReadOnlyList<T> own,
+        Func<PageContentField, IReadOnlyList<T>> inItems,
+        Func<T, string> alias)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        foreach (T place in own)
+            yield return (alias(place), place, values);
+
+        foreach (PageContentField list in fields.Where(f => inItems(f).Count > 0))
         {
             IReadOnlyList<PageContentItem> items = values.FirstOrDefault(v => v.Key == list.Key)?.Items ?? [];
             for (int i = 0; i < items.Count; i++)
             {
-                foreach (PageContentPicture picture in list.ItemPictures)
-                    yield return (ItemSlot(list.Alias, i, picture.Alias), picture, items[i].Values);
+                foreach (T place in inItems(list))
+                    yield return (ItemSlot(list.Alias, i, alias(place)), place, items[i].Values);
             }
         }
     }
 
-    /// <summary>The fields to write, plus one optional answer per picture that says what it could show.</summary>
+    /// <summary>The fields to write, plus one optional answer per picture and link: what it could show, and its words.</summary>
     public static IReadOnlyList<PageContentField> WithIdeas(PageContentFieldPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
 
         // Without text to write there is no AI call, and a picture alone does not justify one.
-        return plan.Fields.Count == 0 ? plan.Fields : Add(plan.Fields, plan.Pictures);
+        return plan.Fields.Count == 0 ? plan.Fields : Add(plan.Fields, plan.Pictures, plan.Links);
 
-        static IReadOnlyList<PageContentField> Add(IReadOnlyList<PageContentField> fields, IReadOnlyList<PageContentPicture> pictures) =>
+        static IReadOnlyList<PageContentField> Add(
+            IReadOnlyList<PageContentField> fields,
+            IReadOnlyList<PageContentPicture> pictures,
+            IReadOnlyList<PageContentLink> links) =>
         [
-            .. fields.Select(f => f.ItemPictures.Count > 0 ? f with { ItemFields = Add(f.ItemFields, f.ItemPictures) } : f),
+            .. fields.Select(f => f.ItemPictures.Count + f.ItemLinks.Count > 0
+                ? f with { ItemFields = Add(f.ItemFields, f.ItemPictures, f.ItemLinks) }
+                : f),
             .. pictures.Select(p => new PageContentField
             {
                 Key = IdeaKeyPrefix + p.Alias,
@@ -111,13 +129,25 @@ public static class PagePictures
                 Role = PictureIdeaRole,
                 MaxChars = MaxIdeaChars,
             }),
+            .. links.Select(l => new PageContentField
+            {
+                Key = LinkTextKeyPrefix + l.Alias,
+                Alias = l.Alias,
+                Name = l.Name,
+                Kind = PropertyEditorKind.ShortText,
+                Role = LinkTextRole,
+                MaxChars = MaxLinkTextChars,
+            }),
         ];
     }
 
     /// <summary>Marks an answer that is advice about a picture and not a value of the block.</summary>
     internal const string PictureIdeaRole = "picture-idea";
 
-    /// <summary>Separates the picture ideas from the text that goes on the page.</summary>
+    /// <summary>Marks an answer that proposes the words of a link.</summary>
+    internal const string LinkTextRole = "link-text";
+
+    /// <summary>Separates the picture ideas and link words from the text that goes on the page.</summary>
     public static (IReadOnlyList<PageContentValue> Values, IReadOnlyDictionary<string, string> Ideas) Split(IReadOnlyList<PageContentValue> answer)
     {
         ArgumentNullException.ThrowIfNull(answer);
@@ -129,9 +159,9 @@ public static class PagePictures
             var kept = new List<PageContentValue>();
             foreach (PageContentValue value in values)
             {
-                if (value.Key.StartsWith(IdeaKeyPrefix, StringComparison.Ordinal))
+                if (IdeaAlias(value.Key) is { } alias)
                 {
-                    ideas[slot(value.Key[IdeaKeyPrefix.Length..])] = value.Text;
+                    ideas[slot(alias)] = value.Text;
                 }
                 else if (value.Items.Count == 0)
                 {
@@ -144,7 +174,7 @@ public static class PagePictures
                     foreach (PageContentItem item in value.Items)
                     {
                         int index = items.Count;
-                        if (item.Values.All(v => v.Key.StartsWith(IdeaKeyPrefix, StringComparison.Ordinal)))
+                        if (item.Values.All(v => IdeaAlias(v.Key) is not null))
                             continue;
                         items.Add(new PageContentItem(Take(item.Values, alias => ItemSlot(value.Key, index, alias))));
                     }
@@ -157,4 +187,10 @@ public static class PagePictures
             return kept;
         }
     }
+
+    /// <summary>The alias of the picture or link that an answer is about, or null when the answer is a value of the block.</summary>
+    private static string? IdeaAlias(string key) =>
+        key.StartsWith(IdeaKeyPrefix, StringComparison.Ordinal) ? key[IdeaKeyPrefix.Length..]
+        : key.StartsWith(LinkTextKeyPrefix, StringComparison.Ordinal) ? key[LinkTextKeyPrefix.Length..]
+        : null;
 }

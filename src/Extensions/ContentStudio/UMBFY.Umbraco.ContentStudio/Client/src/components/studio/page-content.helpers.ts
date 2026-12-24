@@ -2,8 +2,10 @@ import type {
   GeneratedPicture,
   PageContentGap,
   PageContentGapKind,
+  PageContentLinkChoice,
   PageContentPictureChoice,
   PageContentSection,
+  PageLinkSlot,
   PagePictureSlot,
   PageQualityFinding,
   PageQualityRule,
@@ -58,7 +60,20 @@ export interface PictureChoice {
   altText: string;
 }
 
+/** Exactly one of `documentKey` and `url` is filled. */
+export interface LinkChoice {
+  documentKey: string;
+  url: string;
+  text: string;
+}
+
 export const pictureId = (slot: { sectionId: string; slot: string }): string => `${slot.sectionId}/${slot.slot}`;
+
+/** The field's name, with a number when it belongs to an item in a list: "Icon (2)". */
+export function slotName(slot: { slot: string; name: string }): string {
+  const item = /\[(\d+)\]/.exec(slot.slot);
+  return item ? `${slot.name} (${Number(item[1]) + 1})` : slot.name;
+}
 
 /** The unapproved pictures made for one place. */
 export const generatedFor = (slot: { sectionId: string; slot: string }, pictures: GeneratedPicture[]): GeneratedPicture[] =>
@@ -75,10 +90,26 @@ export function chosenPictures(
   });
 }
 
-/** What is left for the editor after the page exists. A picture gap that can be filled here has its own control. */
-export function gapsWithoutPictures(section: PageContentSection, slots: PagePictureSlot[]): PageContentGap[] {
-  const aliases = new Set(slots.filter((s) => s.sectionId === section.sectionId).map((s) => s.slot.replace(/\[\d+\]/, "")));
-  return section.gaps.filter((g) => g.kind !== "image" || !aliases.has(g.propertyAlias));
+/** The links for places that still exist. */
+export function chosenLinks(slots: PageLinkSlot[], choices: ReadonlyMap<string, LinkChoice>): PageContentLinkChoice[] {
+  return slots.flatMap((s) => {
+    const choice = choices.get(pictureId(s));
+    return choice
+      ? [{ sectionId: s.sectionId, slot: s.slot, documentKey: choice.documentKey || null, url: choice.url || null, text: choice.text }]
+      : [];
+  });
+}
+
+/** What is left for the editor after the page exists. A picture or link that can be filled here has its own control. */
+export function gapsWithoutControl(
+  section: PageContentSection,
+  pictures: PagePictureSlot[],
+  links: PageLinkSlot[] = [],
+): PageContentGap[] {
+  const aliases = (slots: { sectionId: string; slot: string }[]) =>
+    new Set(slots.filter((s) => s.sectionId === section.sectionId).map((s) => s.slot.replace(/\[\d+\]/, "")));
+  const filled = { image: aliases(pictures), link: aliases(links) };
+  return section.gaps.filter((g) => !filled[g.kind === "image" ? "image" : "link"].has(g.propertyAlias));
 }
 
 /** Shows generated rich text as plain text. The markup is parsed in an inert document and never added to the page. */

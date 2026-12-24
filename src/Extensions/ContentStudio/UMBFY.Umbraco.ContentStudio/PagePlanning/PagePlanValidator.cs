@@ -314,6 +314,12 @@ public static class PagePlanValidator
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
+        if (PagePlanComponentSelection.Notice(
+                PagePlanComponentSelection.Select(scoped, request, PagePlanPlanningCatalogue.MaxComponents)) is { } notice)
+        {
+            warnings.Add(notice);
+        }
+
         bool requiresInput = unresolved.Count > 0;
         if (requiresInput)
             executable = false;

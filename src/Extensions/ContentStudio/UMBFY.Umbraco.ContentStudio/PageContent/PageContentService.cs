@@ -31,6 +31,7 @@ public sealed class PageContentService : IPageContentService
     private readonly ISemanticMappingService _mappings;
     private readonly IContentStudioPageCreator _creator;
     private readonly IPictureLibrary _pictures;
+    private readonly IPageLinkLibrary _links;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
     private readonly IAiKeyRingHealthService _keyRing;
     private readonly IDataProtector _protector;
@@ -46,6 +47,7 @@ public sealed class PageContentService : IPageContentService
         ISemanticMappingService mappings,
         IContentStudioPageCreator creator,
         IPictureLibrary pictures,
+        IPageLinkLibrary links,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
         IAiKeyRingHealthService keyRing,
         IDataProtectionProvider dataProtection,
@@ -60,6 +62,7 @@ public sealed class PageContentService : IPageContentService
         _mappings = mappings ?? throw new ArgumentNullException(nameof(mappings));
         _creator = creator ?? throw new ArgumentNullException(nameof(creator));
         _pictures = pictures ?? throw new ArgumentNullException(nameof(pictures));
+        _links = links ?? throw new ArgumentNullException(nameof(links));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _keyRing = keyRing ?? throw new ArgumentNullException(nameof(keyRing));
         ArgumentNullException.ThrowIfNull(dataProtection);
@@ -282,6 +285,43 @@ public sealed class PageContentService : IPageContentService
         return slots;
     }
 
+    public async Task<IReadOnlyList<PageLinkSlot>?> GetLinksAsync(
+        Guid proposalId,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        Loaded? loaded = await LoadAsync(proposalId, user, cancellationToken).ConfigureAwait(false);
+        if (loaded is null)
+            return null;
+
+        ComponentIntelligenceCatalogue catalogue = await _components.GetCatalogueAsync(cancellationToken).ConfigureAwait(false);
+        var slots = new List<PageLinkSlot>();
+        foreach (PageContentSection section in loaded.Sections)
+        {
+            foreach ((string slot, PageContentLink link, IReadOnlyList<PageContentValue> text) in LinkSlots(loaded.Plan, section, catalogue))
+            {
+                string proposed = section.PictureIdeas.GetValueOrDefault(slot, string.Empty);
+                IReadOnlyList<string> words = PictureMatch.Words(
+                    [proposed, .. text.Where(v => v.Kind is PropertyEditorKind.ShortText).Select(v => v.Text), section.Purpose]);
+                slots.Add(new PageLinkSlot
+                {
+                    SectionId = section.SectionId,
+                    Slot = slot,
+                    Name = link.Name,
+                    Mandatory = link.Mandatory,
+                    Kind = link.Kind,
+                    Text = proposed,
+                    Suggestions = await _links
+                        .SuggestAsync(user, link, loaded.Plan.SiteRootKey, loaded.Plan.Culture, words, cancellationToken)
+                        .ConfigureAwait(false),
+                });
+            }
+        }
+
+        return slots;
+    }
+
     public async Task<PageContentView> CreateDraftAsync(
         Guid proposalId,
         PageContentCreateDraftRequest request,
@@ -325,9 +365,12 @@ public sealed class PageContentService : IPageContentService
         IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue> pictures =
             await CheckPicturesAsync(plan, accepted, request.Pictures, catalogue, user, cancellationToken).ConfigureAwait(false);
 
+        IReadOnlyDictionary<(string SectionId, string Slot), PageLinkValue> links =
+            await CheckLinksAsync(plan, accepted, request.Links, catalogue, user, cancellationToken).ConfigureAwait(false);
+
         // Build and check the complete page before anything is recorded or written.
         IReadOnlyList<ContentStudioPropertyValue> values =
-            await CompileAsync(plan, accepted, pictures, scoped, catalogue, cancellationToken).ConfigureAwait(false);
+            await CompileAsync(plan, accepted, pictures, links, scoped, catalogue, cancellationToken).ConfigureAwait(false);
 
         foreach (ProposalItemDto item in loaded.Items)
         {
@@ -377,7 +420,7 @@ public sealed class PageContentService : IPageContentService
         if (!recorded)
             _logger.LogWarning("Draft page {DocumentKey} was created but its proposal could not be marked applied.", proposal.Id);
 
-        loaded = loaded with { Sections = [.. loaded.Sections.Select(s => WithoutFilledGaps(plan, s, pictures, catalogue))] };
+        loaded = loaded with { Sections = [.. loaded.Sections.Select(s => WithoutFilledGaps(plan, s, pictures.Keys, links.Keys, catalogue))] };
         return View(loaded, proposal.Revision + (recorded ? 2 : 1), ProposalStates.Applied, created.IncompleteFields);
     }
 
@@ -421,38 +464,89 @@ public sealed class PageContentService : IPageContentService
         return pictures;
     }
 
+    /// <summary>Checks the reviewer's links against the live schema, the site's pages and the user's own permissions.</summary>
+    private async Task<IReadOnlyDictionary<(string SectionId, string Slot), PageLinkValue>> CheckLinksAsync(
+        PagePlanDocument plan,
+        IReadOnlyDictionary<string, PageContentSection> accepted,
+        IReadOnlyList<PageContentLinkChoice> choices,
+        ComponentIntelligenceCatalogue catalogue,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
+        var links = new Dictionary<(string SectionId, string Slot), PageLinkValue>();
+        foreach (IGrouping<string, PageContentLinkChoice> group in choices.GroupBy(c => c.SectionId))
+        {
+            if (!accepted.TryGetValue(group.Key, out PageContentSection? section))
+                continue;
+            Dictionary<string, PageContentLink> slots =
+                LinkSlots(plan, section, catalogue).ToDictionary(s => s.Slot, s => s.Link, StringComparer.Ordinal);
+            foreach (PageContentLinkChoice choice in group)
+            {
+                if (!slots.TryGetValue(choice.Slot, out PageContentLink? link))
+                    throw new PagePlanningValidationException($"'{section.Name}' has no place for a link named '{choice.Slot}'.");
+                if (choice.Text?.Trim().Length > PageContentLinkChoice.MaxTextLength)
+                {
+                    throw new PagePlanningValidationException(
+                        $"Use at most {PageContentLinkChoice.MaxTextLength} characters for the words of '{link.Name}'.");
+                }
+
+                PageLinkValue value = await _links.ResolveAsync(user, link, choice, plan.Culture, cancellationToken).ConfigureAwait(false)
+                    ?? throw new PagePlanningValidationException(
+                        $"The link chosen for '{link.Name}' in '{section.Name}' cannot be used. Choose a page, or enter an address such as https://example.com.");
+                if (!links.TryAdd((section.SectionId, choice.Slot), value))
+                    throw new PagePlanningValidationException($"Choose one link for '{link.Name}' in '{section.Name}'.");
+            }
+        }
+
+        return links;
+    }
+
     private static int MaxAltText(PageContentPicture picture) =>
         Math.Min(picture.AltText?.MaxChars ?? 0, PageContentPictureChoice.MaxAltTextLength);
 
     private static IEnumerable<(string Slot, PageContentPicture Picture, IReadOnlyList<PageContentValue> Text)> Slots(
         PagePlanDocument plan,
         PageContentSection section,
+        ComponentIntelligenceCatalogue catalogue) =>
+        FieldPlan(plan, section, catalogue) is { } fields ? PagePictures.Slots(fields, section.Values) : [];
+
+    private static IEnumerable<(string Slot, PageContentLink Link, IReadOnlyList<PageContentValue> Text)> LinkSlots(
+        PagePlanDocument plan,
+        PageContentSection section,
+        ComponentIntelligenceCatalogue catalogue) =>
+        FieldPlan(plan, section, catalogue) is { } fields ? PageLinks.Slots(fields, section.Values) : [];
+
+    private static PageContentFieldPlan? FieldPlan(
+        PagePlanDocument plan,
+        PageContentSection section,
         ComponentIntelligenceCatalogue catalogue)
     {
         Guid? type = plan.Sections.FirstOrDefault(s => s.ClientTempId == section.SectionId)?.ContentElementTypeKey;
         return section.State != PageSectionStates.Failed && catalogue.ElementTypes.FirstOrDefault(e => e.Key == type) is { } element
-            ? PagePictures.Slots(PageContentFieldPlanner.Plan(element, catalogue), section.Values)
-            : [];
+            ? PageContentFieldPlanner.Plan(element, catalogue)
+            : null;
     }
 
-    /// <summary>A list's gap is one line for all its items, so it goes only when every item has its picture.</summary>
+    /// <summary>A list's gap is one line for all its items, so it goes only when every item has its picture or link.</summary>
     private static PageContentSection WithoutFilledGaps(
         PagePlanDocument plan,
         PageContentSection section,
-        IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue> pictures,
+        IEnumerable<(string SectionId, string Slot)> pictures,
+        IEnumerable<(string SectionId, string Slot)> links,
         ComponentIntelligenceCatalogue catalogue)
     {
         HashSet<string> filled =
         [
-            .. Slots(plan, section, catalogue)
-                .GroupBy(s => PagePictures.GapAlias(s.Slot))
-                .Where(g => g.All(s => pictures.ContainsKey((section.SectionId, s.Slot))))
-                .Select(g => g.Key),
+            .. Filled(Slots(plan, section, catalogue).Select(s => s.Slot), pictures),
+            .. Filled(LinkSlots(plan, section, catalogue).Select(s => s.Slot), links),
         ];
-        return section with
+        return section with { Gaps = [.. section.Gaps.Where(g => !filled.Contains(g.PropertyAlias))] };
+
+        IEnumerable<string> Filled(IEnumerable<string> slots, IEnumerable<(string SectionId, string Slot)> chosen)
         {
-            Gaps = [.. section.Gaps.Where(g => g.Kind != PageContentGapKinds.Image || !filled.Contains(g.PropertyAlias))],
-        };
+            HashSet<string> done = [.. chosen.Where(c => c.SectionId == section.SectionId).Select(c => c.Slot)];
+            return slots.GroupBy(PagePictures.GapAlias).Where(g => g.All(done.Contains)).Select(g => g.Key);
+        }
     }
 
     /// <summary>Accepted, successfully written sections whose parents are accepted too.</summary>
@@ -477,6 +571,7 @@ public sealed class PageContentService : IPageContentService
         PagePlanDocument plan,
         IReadOnlyDictionary<string, PageContentSection> accepted,
         IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue> pictures,
+        IReadOnlyDictionary<(string SectionId, string Slot), PageLinkValue> links,
         ScopedComponentIntelligenceCatalogue scoped,
         ComponentIntelligenceCatalogue catalogue,
         CancellationToken cancellationToken)
@@ -484,7 +579,8 @@ public sealed class PageContentService : IPageContentService
         var compiler = new BlockValueCompiler(
             catalogue,
             _creator.VariesByCulture(plan.TargetDocumentTypeKey) ? plan.Culture : null,
-            pictures: pictures);
+            pictures: pictures,
+            links: links);
         var values = new List<ContentStudioPropertyValue>();
 
         if (accepted.TryGetValue(PageContentSection.PageFieldsId, out PageContentSection? page))

@@ -113,6 +113,7 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<PageContentExecutionGate>();
         builder.Services.TryAddSingleton<PageContentJobExecutor>();
         builder.Services.TryAddSingleton<IPictureLibrary, UmbracoPictureLibrary>();
+        builder.Services.TryAddSingleton<IPageLinkLibrary, UmbracoPageLinkLibrary>();
         builder.Services.TryAddSingleton<IContentStudioPageCreator, UmbracoContentStudioPageCreator>();
         builder.Services.TryAddSingleton<IPageContentService, PageContentService>();
         builder.Services.TryAddSingleton<ITranslationContent, UmbracoTranslationContent>();

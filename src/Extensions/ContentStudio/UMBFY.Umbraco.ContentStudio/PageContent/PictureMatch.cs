@@ -21,12 +21,14 @@ public static partial class PictureMatch
     };
 
     /// <summary>The telling words, in order of appearance.</summary>
-    public static IReadOnlyList<string> Words(params IEnumerable<string> texts) =>
+    public static IReadOnlyList<string> Words(params IEnumerable<string> texts) => [.. AllWords(texts).Take(MaxWords)];
+
+    /// <summary>Like <see cref="Words"/>, for comparing in memory, where the number of words does not matter.</summary>
+    internal static IReadOnlyList<string> AllWords(params IEnumerable<string> texts) =>
     [
         .. texts.SelectMany(t => WordPattern().Matches(t)).Select(m => m.Value.ToLowerInvariant())
             .Where(w => w.Length >= MinWordLength && !Empty.Contains(w))
-            .Distinct(StringComparer.Ordinal)
-            .Take(MaxWords),
+            .Distinct(StringComparer.Ordinal),
     ];
 
     /// <summary>How many of the wanted words the picture's own words contain.</summary>

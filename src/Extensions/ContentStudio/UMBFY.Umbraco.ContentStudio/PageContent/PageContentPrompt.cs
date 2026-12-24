@@ -33,15 +33,21 @@ public static class PageContentPrompt
         text.Append("Plain text fields must not contain HTML or Markdown.\n");
         if (HasRichText(fields))
             text.Append("Rich text fields accept only these HTML tags: p, h2, h3, h4, ul, ol, li, strong, em, br, a.\n");
-        if (HasPictures(fields))
+        if (HasRole(fields, PagePictures.PictureIdeaRole))
         {
             text.Append("A 'picture idea' field is a note for the editor, not page text. In one or two sentences say what a fitting photo or ");
             text.Append("illustration shows and which part must stay visible. No words in the picture, no logos and no named people. ");
             text.Append("Where only the organisation's own photo would be honest, such as its staff, customers, products or finished work, say so.\n");
         }
 
+        if (HasRole(fields, PagePictures.LinkTextRole))
+        {
+            text.Append("A 'link words' field holds the words a visitor clicks. Say in two to five words what they get or where they go, ");
+            text.Append("never 'click here' or 'read more'. An editor chooses the target, so do not write an address.\n");
+        }
+
         text.Append($"Business context included: {(includeBusinessContext ? "yes" : "no")}.\n");
-        text.Append(ContentPlaybook.Build(fields.Where(f => f.Role is not (null or PagePictures.PictureIdeaRole)).Select(f => f.Role!), culture));
+        text.Append(ContentPlaybook.Build(fields.Where(f => f.Role is not (null or PagePictures.PictureIdeaRole or PagePictures.LinkTextRole)).Select(f => f.Role!), culture));
         return text.ToString();
     }
 
@@ -100,25 +106,33 @@ public static class PageContentPrompt
     private static bool HasRichText(IReadOnlyList<PageContentField> fields) =>
         fields.Any(f => f.Kind == PropertyEditorKind.RichText || HasRichText(f.ItemFields));
 
-    private static bool HasPictures(IReadOnlyList<PageContentField> fields) =>
-        fields.Any(f => f.Role == PagePictures.PictureIdeaRole || HasPictures(f.ItemFields));
+    private static bool HasRole(IReadOnlyList<PageContentField> fields, string role) =>
+        fields.Any(f => f.Role == role || HasRole(f.ItemFields, role));
 
     private static object Describe(PageContentField field) => new
     {
         field = field.Key,
         label = field.Name,
-        type = field.Role == PagePictures.PictureIdeaRole ? "picture idea" : field.Kind switch
+        type = field.Role switch
+        {
+            PagePictures.PictureIdeaRole => "picture idea",
+            PagePictures.LinkTextRole => "link words",
+            _ => TypeName(field),
+        },
+        required = field.Mandatory,
+        maxCharacters = field.MaxChars > 0 ? field.MaxChars : (int?)null,
+        itemFields = field.ItemFields.Count > 0 ? field.ItemFields.Select(Describe) : null,
+    };
+
+    private static string TypeName(PageContentField field) =>
+        field.Kind switch
         {
             PropertyEditorKind.RichText => "rich text",
             PropertyEditorKind.BlockList => "list",
             PropertyEditorKind.Dropdown => "choice",
             PropertyEditorKind.LongText => "plain text, several lines",
             _ => "plain text, one line",
-        },
-        required = field.Mandatory,
-        maxCharacters = field.MaxChars > 0 ? field.MaxChars : (int?)null,
-        itemFields = field.ItemFields.Count > 0 ? field.ItemFields.Select(Describe) : null,
-    };
+        };
 
     /// <summary>The newest text wins when the page is long: neighbouring sections repeat each other most.</summary>
     private static string WrittenSoFar(IReadOnlyList<PageContentSection> sections)

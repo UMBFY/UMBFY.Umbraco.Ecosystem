@@ -17,6 +17,7 @@ import {
   fetchGeneratedPictureFile,
   fetchGeneratedPictures,
   fetchPageContent,
+  fetchPageLinks,
   fetchPagePictures,
   generatePicture,
   rewritePageSection,
@@ -26,6 +27,7 @@ import {
   type PageContentSection,
   type PageContentValue,
   type PageContentView,
+  type PageLinkSlot,
   type PagePictureSlot,
   type PageQualityFinding,
 } from "../../api/content-studio-page-content.api.js";
@@ -39,17 +41,20 @@ import { pollGenerationJobUntilTerminal } from "../../api/job-polling.js";
 import { formatContentStudioValidationError, type ContentStudioAuthConfig } from "../../api/content-studio-http.js";
 import { EMPTY_GUID } from "./content-studio-ai-workspace.helpers.js";
 import { DestinationRequestGate, documentEditorHref } from "./studio-destination.shared.js";
+import "./content-studio-page-link.element.js";
 import "./content-studio-page-picture.element.js";
 import {
+  chosenLinks,
   chosenPictures,
   findingsFor,
-  gapsWithoutPictures,
+  gapsWithoutControl,
   generatedFor,
   includedSections,
   PAGE_CONTENT_GAP_TERMS,
   PAGE_QUALITY_TERMS,
   pictureId,
   plainText,
+  type LinkChoice,
   type PictureChoice,
 } from "./page-content.helpers.js";
 
@@ -93,6 +98,12 @@ export class ContentStudioPageContentElement extends UmbLitElement {
   private _choices: ReadonlyMap<string, PictureChoice> = new Map();
 
   @state()
+  private _links: PageLinkSlot[] = [];
+
+  @state()
+  private _linkChoices: ReadonlyMap<string, LinkChoice> = new Map();
+
+  @state()
   private _generated: GeneratedPictures = NO_GENERATED;
 
   /** True while the running job makes a picture instead of text. */
@@ -120,6 +131,8 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       this._pictures = [];
       this._generated = NO_GENERATED;
       this._choices = new Map();
+      this._links = [];
+      this._linkChoices = new Map();
       this._drawing = false;
       this._rewriting = undefined;
       this._message = undefined;
@@ -179,6 +192,8 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       this._pictures = [];
       this._generated = NO_GENERATED;
       this._choices = new Map();
+      this._links = [];
+      this._linkChoices = new Map();
       await this.#follow(job, signal, isCurrent);
     });
 
@@ -212,7 +227,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
         const view = await fetchPageContent(finished.proposalId, this.#auth, signal);
         if (!isCurrent()) return;
         this._view = view;
-        await this.#loadPictures(view.proposalId, signal, isCurrent);
+        await this.#loadChoices(view.proposalId, signal, isCurrent);
       } else {
         this._message = isTerminalJobState(finished.state)
           ? finished.failureMessage || this.localize.term("contentStudio_statusFailed")
@@ -228,22 +243,25 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       const view = await fetchPageContent(proposalId, this.#auth, signal);
       if (!isCurrent()) return;
       this._view = view;
-      if (!view.createdDocumentKey) await this.#loadPictures(proposalId, signal, isCurrent);
+      if (!view.createdDocumentKey) await this.#loadChoices(proposalId, signal, isCurrent);
     });
 
-  /** Pictures are optional: without them the reviewer can still create the page. */
-  async #loadPictures(proposalId: string, signal: AbortSignal, isCurrent: () => boolean) {
+  /** Pictures and links are optional: without them the reviewer can still create the page. */
+  async #loadChoices(proposalId: string, signal: AbortSignal, isCurrent: () => boolean) {
     try {
-      const [pictures, generated] = await Promise.all([
+      const [pictures, links, generated] = await Promise.all([
         fetchPagePictures(proposalId, this.#auth, signal),
+        fetchPageLinks(proposalId, this.#auth, signal),
         fetchGeneratedPictures(proposalId, this.#auth, signal).catch(() => NO_GENERATED),
       ]);
       if (!isCurrent()) return;
       this._pictures = pictures;
+      this._links = links;
       this._generated = generated;
     } catch {
       if (!isCurrent()) return;
       this._pictures = [];
+      this._links = [];
       this._message = this.localize.term("contentStudio_pagePictureLoadFailed");
     }
   }
@@ -301,6 +319,13 @@ export class ContentStudioPageContentElement extends UmbLitElement {
     this._choices = next;
   }
 
+  #chooseLink(slot: PageLinkSlot, choice?: LinkChoice) {
+    const next = new Map(this._linkChoices);
+    if (choice) next.set(pictureId(slot), choice);
+    else next.delete(pictureId(slot));
+    this._linkChoices = next;
+  }
+
   async #cancel() {
     const id = this._jobId;
     if (!id) return;
@@ -324,6 +349,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
             expectedRevision: view.proposalRevision,
             acceptedSectionIds: includedSections(view.sections, this._excluded).map((s) => s.sectionId),
             pictures: chosenPictures(this._pictures, this._choices),
+            links: chosenLinks(this._links, this._linkChoices),
           },
           this.#auth,
           signal,
@@ -357,7 +383,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
 
   #renderGaps(sections: PageContentSection[], mandatoryOnly = false) {
     const gaps = sections.flatMap((s) =>
-      (mandatoryOnly ? s.gaps : gapsWithoutPictures(s, this._pictures)).filter((g) => g.mandatory || !mandatoryOnly).map((g) => ({ s, g })));
+      (mandatoryOnly ? s.gaps : gapsWithoutControl(s, this._pictures, this._links)).filter((g) => g.mandatory || !mandatoryOnly).map((g) => ({ s, g })));
     if (!gaps.length) return nothing;
     return html`<ul class="gaps">
       ${gaps.map(
@@ -434,6 +460,19 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       );
   }
 
+  #renderLinks(sectionId: string) {
+    return this._links
+      .filter((l) => l.sectionId === sectionId)
+      .map(
+        (l) => html`<umbfy-content-studio-page-link
+          .slotInfo=${l}
+          .choice=${this._linkChoices.get(pictureId(l))}
+          ?disabled=${this._busy}
+          @umbfy-link-change=${(e: CustomEvent<LinkChoice | undefined>) => this.#chooseLink(l, e.detail)}
+        ></umbfy-content-studio-page-link>`,
+      );
+  }
+
   #renderSection(section: PageContentSection, included: boolean, findings: PageQualityFinding[]) {
     const name =
       section.sectionId === "$page" ? this.localize.term("contentStudio_pageContentPageFields") : section.name;
@@ -457,7 +496,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
         ? html`<p class="muted">${this.localize.term("contentStudio_pageContentNoText")}</p>`
         : nothing}
       ${section.values.length ? html`<dl>${section.values.map((v) => this.#renderValue(v))}</dl>` : nothing}
-      ${included ? this.#renderPictures(section.sectionId) : nothing}
+      ${included ? html`${this.#renderPictures(section.sectionId)} ${this.#renderLinks(section.sectionId)}` : nothing}
       ${this.#renderFindings(findingsFor(findings, section.sectionId))} ${this.#renderGaps([section])}
       ${this.#renderRewrite(section)}
     </uui-box>`;

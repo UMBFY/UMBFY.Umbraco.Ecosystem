@@ -49,4 +49,7 @@ public sealed class PropertyEditorConstraints
     public IReadOnlyList<string>? AllowedValues { get; init; }
 
     public IReadOnlyList<string>? AllowedContentTypeAliases { get; init; }
+
+    /// <summary>For a picker that can be set up for several kinds of node: whether it picks pages.</summary>
+    public bool? PicksPages { get; init; }
 }

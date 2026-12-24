@@ -18,21 +18,25 @@ public sealed class BlockValueCompiler
     private readonly string? _culture;
     private readonly Func<Guid> _newKey;
     private readonly IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue> _pictures;
+    private readonly IReadOnlyDictionary<(string SectionId, string Slot), PageLinkValue> _links;
 
     /// <param name="catalogue">The live block configuration.</param>
     /// <param name="culture">The culture being written, or null when the document does not vary by culture.</param>
     /// <param name="newKey">Creates block keys; replaced in tests to make the output predictable.</param>
     /// <param name="pictures">The checked pictures the reviewer chose.</param>
+    /// <param name="links">The checked links the reviewer chose.</param>
     public BlockValueCompiler(
         ComponentIntelligenceCatalogue catalogue,
         string? culture,
         Func<Guid>? newKey = null,
-        IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue>? pictures = null)
+        IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue>? pictures = null,
+        IReadOnlyDictionary<(string SectionId, string Slot), PageLinkValue>? links = null)
     {
         _catalogue = catalogue ?? throw new ArgumentNullException(nameof(catalogue));
         _culture = string.IsNullOrWhiteSpace(culture) ? null : culture.Trim();
         _newKey = newKey ?? Guid.NewGuid;
         _pictures = pictures ?? new Dictionary<(string SectionId, string Slot), PagePictureValue>();
+        _links = links ?? new Dictionary<(string SectionId, string Slot), PageLinkValue>();
     }
 
     /// <summary>
@@ -101,6 +105,7 @@ public sealed class BlockValueCompiler
                 plan.Fields,
                 written[section.ClientTempId].Values,
                 plan.Pictures,
+                plan.Links,
                 section.ClientTempId,
                 alias => alias);
             var item = new JsonObject { ["contentKey"] = contentKey.ToString() };
@@ -141,7 +146,7 @@ public sealed class BlockValueCompiler
             int index = i;
             Guid key = AddContent(
                 data, field.ItemElementTypeKey, field.ItemVariesByCulture, field.ItemFields, value.Items[i].Values,
-                field.ItemPictures, sectionId, alias => PagePictures.ItemSlot(field.Alias, index, alias));
+                field.ItemPictures, field.ItemLinks, sectionId, alias => PagePictures.ItemSlot(field.Alias, index, alias));
             var entry = new JsonObject { ["contentKey"] = key.ToString() };
             AddSettings(data, entry, field.ItemSettingsElementTypeKey);
             if (registration is not null)
@@ -169,6 +174,7 @@ public sealed class BlockValueCompiler
         IReadOnlyList<PageContentField> fields,
         IReadOnlyList<PageContentValue> values,
         IReadOnlyList<PageContentPicture> pictures,
+        IReadOnlyList<PageContentLink> links,
         string sectionId,
         Func<string, string> slot)
     {
@@ -200,6 +206,12 @@ public sealed class BlockValueCompiler
                 Store(alt.Alias, alt.VariesByCulture, JsonValue.Create(chosen.AltText));
         }
 
+        foreach (PageContentLink link in links)
+        {
+            if (_links.TryGetValue((sectionId, slot(link.Alias)), out PageLinkValue? target))
+                Store(link.Alias, link.VariesByCulture, LinkValue(link, target));
+        }
+
         data.Content.Add(new JsonObject
         {
             ["contentTypeKey"] = elementTypeKey.ToString(),
@@ -222,6 +234,24 @@ public sealed class BlockValueCompiler
             ["value"] = editorValue,
         });
     }
+
+    private static JsonNode LinkValue(PageContentLink link, PageLinkValue target) =>
+        link.EditorAlias switch
+        {
+            global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.MultiUrlPicker => new JsonArray(new JsonObject
+            {
+                ["type"] = target.DocumentKey is null ? "external" : "document",
+                ["unique"] = target.DocumentKey?.ToString(),
+                ["url"] = target.Url,
+                ["name"] = target.Text,
+            }),
+            global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.MultiNodeTreePicker => new JsonArray(new JsonObject
+            {
+                ["type"] = "document",
+                ["unique"] = target.DocumentKey?.ToString(),
+            }),
+            _ => JsonValue.Create(target.DocumentKey?.ToString() ?? string.Empty),
+        };
 
     /// <summary>Like the backoffice, a block with a settings type always gets settings, left at the site's defaults.</summary>
     private void AddSettings(BlockData data, JsonObject layoutItem, Guid? settingsElementTypeKey)

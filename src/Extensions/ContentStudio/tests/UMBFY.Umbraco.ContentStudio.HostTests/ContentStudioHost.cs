@@ -60,6 +60,7 @@ public sealed class ContentStudioHost : IAsyncLifetime
     public IDataType PlainGrid { get; private set; } = null!;
     public IContentType Columns { get; private set; } = null!;
     public IContentType Faq { get; private set; } = null!;
+    public IContentType LinkCard { get; private set; } = null!;
     public IContentType Settings { get; private set; } = null!;
     public Guid ConsentId { get; private set; }
     public IDataType Grid { get; private set; } = null!;
@@ -207,6 +208,14 @@ public sealed class ContentStudioHost : IAsyncLifetime
             validationLimit = new { min = 1, max = 5 },
         });
         Faq = await TypeAsync("questionList", element: true, varies: false, ("title", text, false), ("entries", questions, true));
+        IDataType link = await CreateDataTypeAsync("Links", Constants.PropertyEditors.Aliases.MultiUrlPicker, "Umb.PropertyEditorUi.MultiUrlPicker", new { });
+        IDataType page = await CreateDataTypeAsync("Page", Constants.PropertyEditors.Aliases.ContentPicker, "Umb.PropertyEditorUi.DocumentPicker", new { });
+        IDataType pages = await CreateDataTypeAsync("Pages", Constants.PropertyEditors.Aliases.MultiNodeTreePicker, "Umb.PropertyEditorUi.ContentPicker", new
+        {
+            startNode = new { type = "content" },
+        });
+        LinkCard = await TypeAsync("linkCard", element: true, varies: false,
+            ("headline", text, true), ("target", link, true), ("owner", page, true), ("related", pages, false));
         Grid = await GridAsync("Page grid", Hero);
         PlainGrid = await GridAsync("Plain page grid", PlainHero);
         Task<IDataType> GridAsync(string name, IContentType hero) => CreateDataTypeAsync(name, Constants.PropertyEditors.Aliases.BlockGrid, "Umb.PropertyEditorUi.BlockGrid", new
@@ -228,6 +237,11 @@ public sealed class ContentStudioHost : IAsyncLifetime
                 new
                 {
                     contentElementTypeKey = Faq.Key, allowAtRoot = true, allowInAreas = true,
+                    columnSpanOptions = new[] { new { columnSpan = 12 } }, rowMinSpan = 1, rowMaxSpan = 1,
+                },
+                new
+                {
+                    contentElementTypeKey = LinkCard.Key, allowAtRoot = true, allowInAreas = true,
                     columnSpanOptions = new[] { new { columnSpan = 12 } }, rowMinSpan = 1, rowMaxSpan = 1,
                 },
             },

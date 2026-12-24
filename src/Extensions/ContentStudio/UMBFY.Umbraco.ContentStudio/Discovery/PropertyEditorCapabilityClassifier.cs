@@ -110,6 +110,12 @@ public sealed class PropertyEditorCapabilityClassifier
                 Min = blockGrid.ValidationLimit?.Min,
                 Max = blockGrid.ValidationLimit?.Max,
             },
+            MultiNodePickerConfiguration picker => new PropertyEditorConstraints
+            {
+                Min = picker.MinNumber,
+                Max = picker.MaxNumber,
+                PicksPages = picker.TreeSource?.ObjectType is null or "content",
+            },
             _ => new PropertyEditorConstraints(),
         };
     }
