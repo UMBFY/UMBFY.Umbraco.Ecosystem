@@ -3,7 +3,7 @@
     Installs the packed Content Studio packages in a new Umbraco site and starts it.
 .DESCRIPTION
     Uses the packages only, as a customer does: no project reference, no file of this repository. The site installs
-    itself on SQLite. The check then asks the running site whether the database is up to date, both AI providers are
+    itself on SQLite. The check then asks the running site whether the database is up to date, every AI provider is
     found, the backoffice files are served, and the API is there and refuses a visitor who is not signed in.
 #>
 [CmdletBinding()]
@@ -137,7 +137,8 @@ $references
         Assert-Equal 'Run' $check.level 'Umbraco runtime level'
         Assert-Equal $Major $check.umbraco.Split('.')[0] 'Umbraco version'
         Assert-Equal $check.finalState $check.state 'Content Studio database version'
-        Assert-Equal 2 @($check.providers).Count 'AI providers'
+        $providers = @($Versions.Keys | Where-Object { $_ -like 'ContentStudio.AI.*' -and $_ -ne 'ContentStudio.AI.Abstractions' })
+        Assert-Equal $providers.Count @($check.providers).Count 'AI providers'
 
         $files = "$url/App_Plugins/UMBFY.ContentStudio"
         $manifest = Invoke-RestMethod "$files/umbraco-package.json" -TimeoutSec 20
