@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Examine;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.PageContent;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
@@ -11,6 +12,7 @@ using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Web;
+using Umbraco.Cms.Infrastructure.Examine;
 using Xunit;
 
 namespace UMBFY.Umbraco.ContentStudio.HostTests;
@@ -78,6 +80,114 @@ public sealed class PageContentHostTests(ContentStudioHost host)
         PageContentView again = await host.Get<IPageContentService>().CreateDraftAsync(
             written.ProposalId, new PageContentCreateDraftRequest(), host.Admin);
         Assert.Equal(created.CreatedDocumentKey, again.CreatedDocumentKey);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChosenPictures_GoIntoTheirBlocks_WithTheReviewersAltText(bool variant)
+    {
+        host.Ai.BreakSection = null;
+        IPageContentService service = host.Get<IPageContentService>();
+        PageContentView written = await WriteAsync(await ApprovedPlanAsync(variant ? host.VariantPageType : host.PageType));
+        PageContentSection hero = written.Sections.Single(s => s.SectionId == "s1");
+        Assert.Equal("Text for pictureIdea_photo", hero.PictureIdeas["photo"]);
+        Assert.DoesNotContain(hero.Values, v => v.Key is "photoAlt" || v.Key.StartsWith("pictureIdea", StringComparison.Ordinal));
+
+        IMedia chosen = Picture("workshop.jpg");
+        IMedia icon = Picture("wrench.jpg");
+        IReadOnlyList<PagePictureSlot> slots = (await service.GetPicturesAsync(written.ProposalId, host.Admin))!;
+        Assert.Equal(
+            ["s1:photo:True", "s3:photo:True", "s4:entries[0].icon:False", "s4:entries[1].icon:False"],
+            slots.Select(s => $"{s.SectionId}:{s.Slot}:{s.TakesAltText}"));
+
+        PageContentCreateDraftRequest Request(params PageContentPictureChoice[] pictures) => new()
+        {
+            ExpectedRevision = written.ProposalRevision,
+            AcceptedSectionIds = [.. written.Sections.Select(s => s.SectionId).Where(id => id != "s3")],
+            Pictures = pictures,
+        };
+        PageContentPictureChoice photo = new() { SectionId = "s1", Slot = "photo", MediaKey = chosen.Key, AltText = " A mechanic at work " };
+
+        // Nothing is created from a choice that cannot be used.
+        IMedia folder = Media("Folder", Constants.Conventions.MediaTypes.Folder);
+        IMedia binned = Picture("old.jpg");
+        Assert.True(host.Get<IMediaService>().MoveToRecycleBin(binned).Success);
+        foreach (PageContentPictureChoice bad in new[]
+        {
+            photo with { MediaKey = Guid.NewGuid() }, photo with { MediaKey = folder.Key }, photo with { MediaKey = binned.Key },
+            photo with { MediaKey = host.Home.Key }, photo with { Slot = "headline" }, photo with { AltText = new string('x', 501) },
+        })
+        {
+            await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.CreateDraftAsync(written.ProposalId, Request(bad), host.Admin));
+        }
+
+        await Assert.ThrowsAsync<PagePlanningValidationException>(
+            () => service.CreateDraftAsync(written.ProposalId, Request(photo, photo), host.Admin));
+
+        PageContentView created = await service.CreateDraftAsync(
+            written.ProposalId,
+            Request(
+                photo,
+                new PageContentPictureChoice { SectionId = "s4", Slot = "entries[1].icon", MediaKey = icon.Key },
+                new PageContentPictureChoice { SectionId = "s3", Slot = "photo", MediaKey = Guid.NewGuid() }),
+            host.Admin);
+
+        // Reading a media item needs a request, because it works out the item's address.
+        using UmbracoContextReference context = host.Get<IUmbracoContextFactory>().EnsureUmbracoContext();
+        BlockGridModel grid = Render(created.CreatedDocumentKey!.Value, variant ? ContentStudioHost.Danish : null);
+        Assert.Equal(chosen.Key, grid[0].Content.Value<MediaWithCrops>("photo")!.Key);
+        Assert.Equal("A mechanic at work", grid[0].Content.Value<string>("photoAlt"));
+        BlockListModel entries = grid[2].Content.Value<BlockListModel>("entries")!;
+        Assert.Null(entries[0].Content.Value<MediaWithCrops>("icon"));
+        Assert.Equal(icon.Key, entries[1].Content.Value<MediaWithCrops>("icon")!.Key);
+        Assert.DoesNotContain(created.Sections.Single(s => s.SectionId == "s1").Gaps, g => g.Kind == PageContentGapKinds.Image);
+        Assert.Contains(created.Sections.Single(s => s.SectionId == "s4").Gaps, g => g.PropertyAlias == "entries.icon");
+    }
+
+    [Fact]
+    public async Task Suggestions_MatchTheIdea_AndNeverShowWhatTheUserCannotOpen()
+    {
+        IMedia folder = Media("Workshop", Constants.Conventions.MediaTypes.Folder);
+        IMedia match = Picture("Bicycle-repair_2024.jpg", folder.Id);
+        IMedia other = Picture("bicycle elsewhere.jpg");
+        IMedia unrelated = Picture("Harbour.jpg", folder.Id);
+        Guid picker = Constants.DataTypes.Guids.MediaPicker3SingleImageGuid;
+        IPictureLibrary library = host.Get<IPictureLibrary>();
+        string[] words = ["bicycles", "repair"];
+
+        // Umbraco starts filling its index on the first web request, and this host never gets one.
+        Assert.True(host.Get<IExamineManager>().TryGetIndex(Constants.UmbracoIndexes.ExternalIndexName, out IIndex? index));
+        index.IndexItems(host.Get<IValueSetBuilder<IMedia>>().GetValueSets(match, other, unrelated));
+        IReadOnlyList<PagePictureSuggestion> found = [];
+        for (int i = 0; i < 40 && found.Count < 2; i++)
+        {
+            await Task.Delay(250);
+            found = await library.SuggestAsync(host.Admin, picker, words);
+        }
+
+        Assert.Equal([match.Key, other.Key], found.Select(s => s.MediaKey));
+
+        IUserService users = host.Get<IUserService>();
+        IUser limited = users.CreateUserWithIdentity($"limited {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
+        limited.StartMediaIds = [folder.Id];
+        users.Save(limited);
+        Assert.Equal([match.Key], (await library.SuggestAsync(limited, picker, words)).Select(s => s.MediaKey));
+        Assert.NotNull(await library.ResolveTypeAsync(limited, picker, match.Key));
+        Assert.Null(await library.ResolveTypeAsync(limited, picker, other.Key));
+
+        PageContentView written = await WriteAsync(await ApprovedPlanAsync(host.PageType));
+        Assert.Null(await host.Get<IPageContentService>().GetPicturesAsync(written.ProposalId, limited));
+    }
+
+    private IMedia Picture(string name, int parent = Constants.System.Root) => Media(name, Constants.Conventions.MediaTypes.Image, parent);
+
+    private IMedia Media(string name, string type, int parent = Constants.System.Root)
+    {
+        IMediaService service = host.Get<IMediaService>();
+        IMedia media = service.CreateMedia(name, parent, type);
+        Assert.True(service.Save(media).Success);
+        return media;
     }
 
     [Fact]

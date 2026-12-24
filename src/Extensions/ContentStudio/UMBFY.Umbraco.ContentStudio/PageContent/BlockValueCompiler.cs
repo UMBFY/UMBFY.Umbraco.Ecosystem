@@ -17,15 +17,22 @@ public sealed class BlockValueCompiler
     private readonly ComponentIntelligenceCatalogue _catalogue;
     private readonly string? _culture;
     private readonly Func<Guid> _newKey;
+    private readonly IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue> _pictures;
 
     /// <param name="catalogue">The live block configuration.</param>
     /// <param name="culture">The culture being written, or null when the document does not vary by culture.</param>
     /// <param name="newKey">Creates block keys; replaced in tests to make the output predictable.</param>
-    public BlockValueCompiler(ComponentIntelligenceCatalogue catalogue, string? culture, Func<Guid>? newKey = null)
+    /// <param name="pictures">The checked pictures the reviewer chose.</param>
+    public BlockValueCompiler(
+        ComponentIntelligenceCatalogue catalogue,
+        string? culture,
+        Func<Guid>? newKey = null,
+        IReadOnlyDictionary<(string SectionId, string Slot), PagePictureValue>? pictures = null)
     {
         _catalogue = catalogue ?? throw new ArgumentNullException(nameof(catalogue));
         _culture = string.IsNullOrWhiteSpace(culture) ? null : culture.Trim();
         _newKey = newKey ?? Guid.NewGuid;
+        _pictures = pictures ?? new Dictionary<(string SectionId, string Slot), PagePictureValue>();
     }
 
     /// <summary>
@@ -92,7 +99,10 @@ public sealed class BlockValueCompiler
                 element.Key,
                 PageContentFieldPlanner.VariesByCulture(element.Variations),
                 plan.Fields,
-                written[section.ClientTempId].Values);
+                written[section.ClientTempId].Values,
+                plan.Pictures,
+                section.ClientTempId,
+                alias => alias);
             var item = new JsonObject { ["contentKey"] = contentKey.ToString() };
             AddSettings(data, item, registration.SettingsElementTypeKey);
             return item;
@@ -111,20 +121,23 @@ public sealed class BlockValueCompiler
         ArgumentNullException.ThrowIfNull(value);
         return field.Kind switch
         {
+            PropertyEditorKind.BlockList => throw new ArgumentException("A list belongs to a section.", nameof(field)),
             PropertyEditorKind.RichText => new JsonObject { ["markup"] = value.Text, ["blocks"] = null },
             PropertyEditorKind.Dropdown => new JsonArray(value.Text),
-            PropertyEditorKind.BlockList => ItemList(field, value),
             _ => JsonValue.Create(value.Text),
         };
     }
 
-    private JsonObject ItemList(PageContentField field, PageContentValue value)
+    private JsonObject ItemList(PageContentField field, PageContentValue value, string sectionId)
     {
         var data = new BlockData();
         var layout = new JsonArray();
-        foreach (PageContentItem item in value.Items)
+        for (int i = 0; i < value.Items.Count; i++)
         {
-            Guid key = AddContent(data, field.ItemElementTypeKey, field.ItemVariesByCulture, field.ItemFields, item.Values);
+            int index = i;
+            Guid key = AddContent(
+                data, field.ItemElementTypeKey, field.ItemVariesByCulture, field.ItemFields, value.Items[i].Values,
+                field.ItemPictures, sectionId, alias => PagePictures.ItemSlot(field.Alias, index, alias));
             var entry = new JsonObject { ["contentKey"] = key.ToString() };
             AddSettings(data, entry, field.ItemSettingsElementTypeKey);
             layout.Add(entry);
@@ -138,7 +151,10 @@ public sealed class BlockValueCompiler
         Guid elementTypeKey,
         bool elementVaries,
         IReadOnlyList<PageContentField> fields,
-        IReadOnlyList<PageContentValue> values)
+        IReadOnlyList<PageContentValue> values,
+        IReadOnlyList<PageContentPicture> pictures,
+        string sectionId,
+        Func<string, string> slot)
     {
         Guid key = _newKey();
         var stored = new JsonArray();
@@ -146,13 +162,26 @@ public sealed class BlockValueCompiler
         {
             PageContentField field = fields.FirstOrDefault(f => f.Key == value.Key)
                 ?? throw new PagePlanningValidationException($"The field '{value.Name}' no longer exists. Write the page again.");
-            stored.Add(new JsonObject
+            Store(
+                field.Alias,
+                field.VariesByCulture,
+                field.Kind == PropertyEditorKind.BlockList ? ItemList(field, value, sectionId) : EditorValue(field, value));
+        }
+
+        foreach (PageContentPicture picture in pictures)
+        {
+            if (!_pictures.TryGetValue((sectionId, slot(picture.Alias)), out PagePictureValue? chosen))
+                continue;
+            Store(picture.Alias, picture.VariesByCulture, new JsonArray(new JsonObject
             {
-                ["alias"] = field.Alias,
-                ["culture"] = field.VariesByCulture ? _culture : null,
-                ["segment"] = null,
-                ["value"] = EditorValue(field, value),
-            });
+                ["key"] = _newKey().ToString(),
+                ["mediaKey"] = chosen.MediaKey.ToString(),
+                ["mediaTypeAlias"] = chosen.MediaTypeAlias,
+                ["crops"] = new JsonArray(),
+                ["focalPoint"] = null,
+            }));
+            if (picture.AltText is { } alt && chosen.AltText.Length > 0)
+                Store(alt.Alias, alt.VariesByCulture, JsonValue.Create(chosen.AltText));
         }
 
         data.Content.Add(new JsonObject
@@ -168,6 +197,14 @@ public sealed class BlockValueCompiler
             ["segment"] = null,
         });
         return key;
+
+        void Store(string alias, bool varies, JsonNode editorValue) => stored.Add(new JsonObject
+        {
+            ["alias"] = alias,
+            ["culture"] = varies ? _culture : null,
+            ["segment"] = null,
+            ["value"] = editorValue,
+        });
     }
 
     /// <summary>Like the backoffice, a block with a settings type always gets settings, left at the site's defaults.</summary>

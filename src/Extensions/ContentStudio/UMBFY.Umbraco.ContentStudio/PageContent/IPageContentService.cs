@@ -23,6 +23,12 @@ public interface IPageContentService
         IUser user,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Every place for a picture, with an idea for it and matching pictures the user may see. Null when the content does
+    /// not exist for this user.
+    /// </summary>
+    Task<IReadOnlyList<PagePictureSlot>?> GetPicturesAsync(Guid proposalId, IUser user, CancellationToken cancellationToken = default);
+
     Task<PageContentView> CreateDraftAsync(
         Guid proposalId,
         PageContentCreateDraftRequest request,

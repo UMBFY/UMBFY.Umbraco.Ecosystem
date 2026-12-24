@@ -138,7 +138,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
             .ResolveAsync(_mappings, documentType, job.SiteRootKey, plan.Culture, cancellationToken)
             .ConfigureAwait(false);
         if (pageFields.Count > 0)
-            work.Add((null, new PageContentFieldPlan(pageFields, [])));
+            work.Add((null, new PageContentFieldPlan(pageFields, [], [])));
         foreach (PagePlanSection section in plan.Sections.OrderBy(s => s.SortOrder))
         {
             ComponentIntelligenceEntry? element =
@@ -184,7 +184,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
                 result = outOfTime
                     ? result with { State = PageSectionStates.Failed, FailureMessage = "The job ran out of time before this section." }
                     : await WriteSectionAsync(
-                            job, envelope, plan, section, fields.Fields, result, written, stored, business, generator, requester, usage, cancellationToken)
+                            job, envelope, plan, section, PagePictures.WithIdeas(fields), result, written, stored, business, generator, requester, usage, cancellationToken)
                         .ConfigureAwait(false);
             }
 
@@ -259,17 +259,19 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
                 usage.Add(answer);
 
                 PageContentOutputResult output = PageContentOutputContract.Validate(fields, answer.OutputJson);
-                if (output.Values is not null)
+                (IReadOnlyList<PageContentValue> values, IReadOnlyDictionary<string, string> ideas) = PagePictures.Split(output.Values ?? []);
+                if (values.Count > 0)
                 {
                     return result with
                     {
                         State = PageSectionStates.Written,
-                        Values = output.Values,
-                        UnverifiedFacts = PageQualityChecker.UnverifiedFacts(output.Values, sources.Select(s => s.Text)),
+                        Values = values,
+                        PictureIdeas = ideas,
+                        UnverifiedFacts = PageQualityChecker.UnverifiedFacts(values, sources.Select(s => s.Text)),
                     };
                 }
 
-                lastFailure = output.FailureReason;
+                lastFailure = output.FailureReason ?? "The answer contained no text for the page.";
             }
             catch (AiProviderException ex)
             {

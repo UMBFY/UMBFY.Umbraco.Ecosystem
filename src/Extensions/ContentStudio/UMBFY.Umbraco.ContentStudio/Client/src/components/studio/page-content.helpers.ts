@@ -1,6 +1,9 @@
 import type {
+  PageContentGap,
   PageContentGapKind,
+  PageContentPictureChoice,
   PageContentSection,
+  PagePictureSlot,
   PageQualityFinding,
   PageQualityRule,
 } from "../../api/content-studio-page-content.api.js";
@@ -47,6 +50,30 @@ export function includedSections(sections: PageContentSection[], excluded: Reado
     return !section.parentSectionId || included(byId.get(section.parentSectionId), depth + 1);
   };
   return sections.filter((s) => included(s));
+}
+
+export interface PictureChoice {
+  mediaKey: string;
+  altText: string;
+}
+
+export const pictureId = (slot: { sectionId: string; slot: string }): string => `${slot.sectionId}/${slot.slot}`;
+
+/** The choices for places that still exist: a rewritten list can have fewer items than before. */
+export function chosenPictures(
+  slots: PagePictureSlot[],
+  choices: ReadonlyMap<string, PictureChoice>,
+): PageContentPictureChoice[] {
+  return slots.flatMap((s) => {
+    const choice = choices.get(pictureId(s));
+    return choice ? [{ sectionId: s.sectionId, slot: s.slot, ...choice }] : [];
+  });
+}
+
+/** What is left for the editor after the page exists. A picture gap that can be filled here has its own control. */
+export function gapsWithoutPictures(section: PageContentSection, slots: PagePictureSlot[]): PageContentGap[] {
+  const aliases = new Set(slots.filter((s) => s.sectionId === section.sectionId).map((s) => s.slot.replace(/\[\d+\]/, "")));
+  return section.gaps.filter((g) => g.kind !== "image" || !aliases.has(g.propertyAlias));
 }
 
 /** Shows generated rich text as plain text. The markup is parsed in an inert document and never added to the page. */

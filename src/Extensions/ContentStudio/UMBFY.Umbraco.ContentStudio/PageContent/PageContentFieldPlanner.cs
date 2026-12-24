@@ -38,13 +38,20 @@ public static partial class PageContentFieldPlanner
     {
         var fields = new List<PageContentField>();
         var gaps = new List<PageContentGap>();
+        IReadOnlyList<PageContentPicture> pictures = Pictures(element);
         foreach (ComponentPropertyIntelligence property in element.Properties)
         {
             switch (property.Kind)
             {
                 case PropertyEditorKind.ShortText or PropertyEditorKind.LongText or PropertyEditorKind.RichText
                     when property.Supported:
-                    if (property.Kind != PropertyEditorKind.RichText && IsTechnical(property.Alias))
+                    // A text that describes a picture can only be written by someone who has seen the picture.
+                    if (IsAltText(property))
+                    {
+                        if (pictures.All(p => p.AltText?.Alias != property.Alias))
+                            AddWhenMandatory(PageContentGapKinds.Value, property);
+                    }
+                    else if (property.Kind != PropertyEditorKind.RichText && IsTechnical(property.Alias))
                         AddWhenMandatory(PageContentGapKinds.Value, property);
                     else
                         fields.Add(TextField(property));
@@ -86,7 +93,7 @@ public static partial class PageContentFieldPlanner
             }
         }
 
-        return new PageContentFieldPlan(fields, gaps);
+        return new PageContentFieldPlan(fields, gaps, pictures);
 
         void Add(string kind, ComponentPropertyIntelligence p) =>
             gaps.Add(new PageContentGap(kind, p.Alias, p.Name, p.Mandatory));
@@ -97,6 +104,36 @@ public static partial class PageContentFieldPlanner
                 Add(kind, p);
         }
     }
+
+    /// <summary>The picture fields a reviewer can fill, each with the field for its alternative text when the block has one.</summary>
+    private static PageContentPicture[] Pictures(ComponentIntelligenceEntry element)
+    {
+        ComponentPropertyIntelligence[] pickers =
+        [
+            .. element.Properties.Where(p => p.PropertyEditorAlias == global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.MediaPicker3),
+        ];
+        ComponentPropertyIntelligence[] texts = [.. element.Properties.Where(IsAltText)];
+        return
+        [
+            .. pickers.Select(picker =>
+            {
+                ComponentPropertyIntelligence? alt = pickers.Length == 1 && texts.Length == 1
+                    ? texts[0]
+                    : texts.FirstOrDefault(t => t.Alias.Contains(picker.Alias, StringComparison.OrdinalIgnoreCase));
+                return new PageContentPicture(
+                    picker.Alias, picker.Name, picker.Mandatory, VariesByCulture(picker.Variations), picker.DataTypeKey,
+                    alt is null ? null : TextField(alt));
+            }),
+        ];
+    }
+
+    private static bool IsAltText(ComponentPropertyIntelligence property) =>
+        property.Supported
+        && property.Kind is (PropertyEditorKind.ShortText or PropertyEditorKind.LongText)
+        && IsAltTextAlias(property.Alias);
+
+    internal static bool IsAltTextAlias(string alias) =>
+        AliasWords().Matches(alias).Any(m => m.Value.Equals("alt", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A repeating list, such as questions and answers, when it can hold only one kind of item.</summary>
     private static PageContentField? ItemsField(
@@ -138,6 +175,7 @@ public static partial class PageContentFieldPlanner
             MinItems = Math.Clamp(Math.Max(editor.MinBlocks ?? 0, property.Mandatory ? 1 : 0), 0, max),
             MaxItems = max,
             ItemFields = plan.Fields,
+            ItemPictures = plan.Pictures,
         };
     }
 

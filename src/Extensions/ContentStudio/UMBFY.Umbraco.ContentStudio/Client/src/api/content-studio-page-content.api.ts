@@ -71,6 +71,32 @@ export interface PageContentView {
   incompleteFields: string[];
 }
 
+export interface PagePictureSuggestion {
+  mediaKey: string;
+  name: string;
+  altText: string;
+}
+
+/** One place for a picture: `photo`, or `cards[0].photo` for an item in a list. */
+export interface PagePictureSlot {
+  sectionId: string;
+  slot: string;
+  name: string;
+  mandatory: boolean;
+  idea: string;
+  size?: { width: number; height: number } | null;
+  takesAltText: boolean;
+  maxAltTextLength: number;
+  suggestions: PagePictureSuggestion[];
+}
+
+export interface PageContentPictureChoice {
+  sectionId: string;
+  slot: string;
+  mediaKey: string;
+  altText: string;
+}
+
 export interface PageContentRequest {
   planProposalId: string;
   expectedPlanRevision: number;
@@ -94,6 +120,10 @@ export function fetchPageContent(proposalId: string, auth: Auth, signal?: AbortS
   return contentStudioGet<PageContentView>(`${CONTENT_STUDIO_PAGE_CONTENT_PATH}/${proposalId}`, auth, signal);
 }
 
+export function fetchPagePictures(proposalId: string, auth: Auth, signal?: AbortSignal): Promise<PagePictureSlot[]> {
+  return contentStudioGet<PagePictureSlot[]>(`${CONTENT_STUDIO_PAGE_CONTENT_PATH}/${proposalId}/pictures`, auth, signal);
+}
+
 export function rewritePageSection(
   proposalId: string,
   sectionId: string,
@@ -106,7 +136,7 @@ export function rewritePageSection(
 
 export function createPageDraft(
   proposalId: string,
-  body: { expectedRevision: number; acceptedSectionIds: string[] },
+  body: { expectedRevision: number; acceptedSectionIds: string[]; pictures: PageContentPictureChoice[] },
   auth: Auth,
   signal?: AbortSignal,
 ) {

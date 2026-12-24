@@ -33,8 +33,15 @@ public static class PageContentPrompt
         text.Append("Plain text fields must not contain HTML or Markdown.\n");
         if (HasRichText(fields))
             text.Append("Rich text fields accept only these HTML tags: p, h2, h3, h4, ul, ol, li, strong, em, br, a.\n");
+        if (HasPictures(fields))
+        {
+            text.Append("A 'picture idea' field is a note for the editor, not page text. In one or two sentences say what a fitting photo or ");
+            text.Append("illustration shows and which part must stay visible. No words in the picture, no logos and no named people. ");
+            text.Append("Where only the organisation's own photo would be honest, such as its staff, customers, products or finished work, say so.\n");
+        }
+
         text.Append($"Business context included: {(includeBusinessContext ? "yes" : "no")}.\n");
-        text.Append(ContentPlaybook.Build(fields.Where(f => f.Role is not null).Select(f => f.Role!), culture));
+        text.Append(ContentPlaybook.Build(fields.Where(f => f.Role is not (null or PagePictures.PictureIdeaRole)).Select(f => f.Role!), culture));
         return text.ToString();
     }
 
@@ -93,11 +100,14 @@ public static class PageContentPrompt
     private static bool HasRichText(IReadOnlyList<PageContentField> fields) =>
         fields.Any(f => f.Kind == PropertyEditorKind.RichText || HasRichText(f.ItemFields));
 
+    private static bool HasPictures(IReadOnlyList<PageContentField> fields) =>
+        fields.Any(f => f.Role == PagePictures.PictureIdeaRole || HasPictures(f.ItemFields));
+
     private static object Describe(PageContentField field) => new
     {
         field = field.Key,
         label = field.Name,
-        type = field.Kind switch
+        type = field.Role == PagePictures.PictureIdeaRole ? "picture idea" : field.Kind switch
         {
             PropertyEditorKind.RichText => "rich text",
             PropertyEditorKind.BlockList => "list",

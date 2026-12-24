@@ -22,6 +22,12 @@
 - **Added:** translate a page into another language from the Content view. Only missing texts, and texts whose original
   changed, are translated unless you ask for all. Blocks, layout, pictures, links and HTML stay the same. You compare both
   languages, and accepted texts are saved as a draft.
+- **Added:** pictures for the written page. For each picture field, also inside lists, you see an idea of what to show and
+  matching pictures from your media library, found by name, tags and alternative text. You can also use Umbraco's own
+  picker. Only media you may open is suggested or accepted. Nothing about your media is sent to the AI.
+- **Changed:** alternative text fields are no longer written by the AI, which has not seen the picture. You enter the text
+  when you choose the picture; the media item's own text is offered first.
+- **Added:** `page-content/{id}/pictures`, and `pictures` in `create-draft`.
 - **Changed (needs owner approval, OD-20):** consent policy v2 adds the category `page-text`, which translation needs.
   Administrators must consent again for every AI connection.
 - **Added:** `translations` API (`preview`, start, read, `apply`).
