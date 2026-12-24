@@ -81,6 +81,7 @@ export function contentProposalStateTermKey(state: string): string | undefined {
 const REVIEW_KIND_TERMS: Record<ProposalReviewKind, string> = {
   "page-plan": "contentStudio_proposalKindPagePlan",
   "page-content": "contentStudio_proposalKindPageContent",
+  "page-text": "contentStudio_proposalKindPageText",
   translation: "contentStudio_proposalKindTranslation",
   picture: "contentStudio_proposalKindPicture",
 };

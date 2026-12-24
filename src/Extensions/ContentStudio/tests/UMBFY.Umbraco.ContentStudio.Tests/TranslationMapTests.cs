@@ -116,6 +116,78 @@ public sealed class TranslationMapTests
         Assert.Equal(TranslationSkipReasons.Unreadable, Assert.Single(map.Skipped).Reason);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BetterText_ReplacesOnlyTheTextOfItsOwnLanguage(bool varies)
+    {
+        JsonNode both = JsonNode.Parse(Blocks(English))!;
+        both["contentData"]![0]!["values"]!.AsArray().Add(JsonNode.Parse(
+            """{"alias":"headline","culture":"da-DK","segment":null,"value":"Hej"}"""));
+        string stored = both.ToJsonString();
+        var property = new StoredProperty(Grid, varies, stored, stored);
+
+        TranslationText found = Assert.Single(Improve(property).Texts);
+        Assert.Equal(("Hello there", string.Empty, false), (found.Source, found.Existing, found.Shared));
+        Assert.Empty(Improve(property).Writes);
+
+        TranslationMap map = Improve(property, new() { [found.Id] = "Welcome" });
+        Assert.Equal(!varies, Assert.Single(map.Writes).Shared);
+        both["contentData"]![0]!["values"]![0]!["value"] = "Welcome";
+        Assert.True(JsonNode.DeepEquals(both, Written(map)));
+    }
+
+    [Fact]
+    public void BetterText_ForEveryLanguage_IsMarked_AndAltTextAndPatternsAreLeftAlone()
+    {
+        Assert.True(Assert.Single(Improve(new StoredProperty(Title, false, "Our services", "Our services")).Texts).Shared);
+        Assert.True(Assert.Single(Improve(new StoredProperty(Grid, false, Blocks(null), Blocks(null))).Texts).Shared);
+        Assert.Empty(Improve(new StoredProperty(Property("photoAlt", PropertyEditorKind.ShortText), true, "A red bike", null)).Texts);
+        Assert.Empty(Improve(new StoredProperty(Property("slogan", PropertyEditorKind.ShortText, pattern: "^[A-Z ]+$"), true, "OUR SERVICES", null)).Texts);
+
+        // A page without languages has one text and no marker.
+        TranslationText plain = Assert.Single(TranslationMap.Create(
+            Catalogue(), [new StoredProperty(Grid, false, Blocks(null), Blocks(null))], string.Empty, string.Empty, replace: true).Texts);
+        Assert.False(plain.Shared);
+    }
+
+    [Fact]
+    public void LinkWords_AreTranslated_AndTheAddressStays()
+    {
+        const string stored = """[{"name":"Read our prices","url":"/prices","udi":null},{"name":"https://a.example","url":"https://a.example"}]""";
+        var property = new StoredProperty(Property("links", PropertyEditorKind.MultiUrlPicker), true, stored, null);
+        Assert.Equal("links#0", Assert.Single(Map(property).Texts).Id);
+        JsonNode written = Written(Map(property, Accept(property, "Se priser")));
+        Assert.Equal(("Se priser", "/prices"), ((string?)written[0]!["name"], (string?)written[0]!["url"]));
+        Assert.Equal("https://a.example", (string?)written[1]!["name"]);
+
+        // A language that already has links keeps where they lead.
+        var translated = property with { Target = """[{"name":"Priser","url":"/priser"},{"name":"B","url":"/b"}]""" };
+        Assert.Empty(Map(translated).Writes);
+        Assert.Equal("Priser", Map(translated).Texts[0].Existing);
+        Assert.Equal("/priser", (string?)Written(Map(translated, Accept(translated, "Se priser")))[0]!["url"]);
+    }
+
+    [Fact]
+    public void Lists_KeepOneTextPerLine()
+    {
+        ComponentPropertyIntelligence list = Property("benefits", PropertyEditorKind.Unsupported, "Umbraco.MultipleTextstring");
+        var property = new StoredProperty(list, true, "Fast\nCheap\n24", null);
+        TranslationText text = Assert.Single(Map(property).Texts);
+        Assert.Equal(TranslationText.LinesKind, text.Kind);
+        Assert.Equal(["Fast", "Cheap"], TranslationPrompt.Template(text).Parts.Where(p => p.HasWords).Select(p => p.Text));
+        Assert.Equal("Hurtig\nBillig", Assert.Single(Map(property, Accept(property, "Hurtig\nBillig")).Writes).Value);
+    }
+
+    [Fact]
+    public void ASingleBlock_IsReadLikeAnyOtherBlock()
+    {
+        ComponentPropertyIntelligence single = Property("hero", PropertyEditorKind.Unsupported, "Umbraco.SingleBlock");
+        var property = new StoredProperty(single, true, Blocks(English), null);
+        Assert.Equal("Hello there", Assert.Single(Map(property).Texts).Source);
+        Assert.Equal("Hej", (string?)Value(Written(Map(property, Accept(property, "Hej"))), "headline", Danish));
+    }
+
     [Fact]
     public void VeryLongPage_StaysWithinTheNumberOfItemsAProposalMayHave()
     {
@@ -133,6 +205,9 @@ public sealed class TranslationMapTests
 
     private static TranslationMap Map(StoredProperty property, IReadOnlyDictionary<string, string>? accepted = null) =>
         TranslationMap.Create(Catalogue(), [property], English, Danish, replace: false, translations: accepted);
+
+    private static TranslationMap Improve(StoredProperty property, Dictionary<string, string>? accepted = null) =>
+        TranslationMap.Create(Catalogue(), [property], English, English, replace: true, translations: accepted);
 
     private static Dictionary<string, string> Accept(StoredProperty property, string text) =>
         Map(property).Texts.ToDictionary(t => t.Id, _ => text);
@@ -164,9 +239,9 @@ public sealed class TranslationMapTests
         object Entry(string alias, string value) => new { alias, culture, segment = (string?)null, value };
     }
 
-    private static ComponentPropertyIntelligence Property(string alias, string kind) => new()
+    private static ComponentPropertyIntelligence Property(string alias, string kind, string? editor = null, string? pattern = null) => new()
     {
-        Key = Guid.NewGuid(), Alias = alias, Name = alias, DataTypeKey = Guid.NewGuid(), PropertyEditorAlias = kind, Kind = kind,
+        Key = Guid.NewGuid(), Alias = alias, Name = alias, DataTypeKey = Guid.NewGuid(), PropertyEditorAlias = editor ?? kind, Kind = kind, ValidationRegExp = pattern,
         Supported = true, Mandatory = false, GenerationClass = "test", Variations = "Culture",
     };
 

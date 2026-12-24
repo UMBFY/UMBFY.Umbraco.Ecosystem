@@ -446,10 +446,14 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                     [p],
                     dependencies,
                     settingsType,
-                    settingsMissing);
+                    settingsMissing,
+                    HoldsOtherBlocks(p.DataTypeKey));
                 return ClonePlacement(p, registrationReadiness);
             })
             .ToArray();
+
+        bool HoldsOtherBlocks(Guid dataTypeKey) =>
+            editorsByKey.GetValueOrDefault(dataTypeKey)?.Blocks.Any(b => b.ContentElementTypeKey == type.Key && b.Areas.Count > 0) == true;
 
         // Entry-level readiness is the worst registration overall when placements exist.
         ComponentGenerationReadiness readiness = ResolveRegistrationReadiness(placement)

@@ -132,6 +132,10 @@ public sealed class BlockValueCompiler
     {
         var data = new BlockData();
         var layout = new JsonArray();
+        BlockEditorIntelligence? grid = field.ItemGridDataTypeKey is { } gridKey
+            ? _catalogue.BlockEditors.FirstOrDefault(e => e.DataTypeKey == gridKey)
+            : null;
+        BlockTypeIntelligence? registration = grid?.Blocks.FirstOrDefault(b => b.ContentElementTypeKey == field.ItemElementTypeKey);
         for (int i = 0; i < value.Items.Count; i++)
         {
             int index = i;
@@ -140,10 +144,22 @@ public sealed class BlockValueCompiler
                 field.ItemPictures, sectionId, alias => PagePictures.ItemSlot(field.Alias, index, alias));
             var entry = new JsonObject { ["contentKey"] = key.ToString() };
             AddSettings(data, entry, field.ItemSettingsElementTypeKey);
+            if (registration is not null)
+            {
+                entry["columnSpan"] = DefaultColumnSpan(registration, grid!.GridColumns ?? DefaultGridColumns);
+                entry["rowSpan"] = Math.Max(registration.RowMinSpan ?? 1, 1);
+                entry["areas"] = new JsonArray(
+                    [.. registration.Areas.Select(a => new JsonObject { ["key"] = a.Key.ToString(), ["items"] = new JsonArray() })]);
+            }
+
             layout.Add(entry);
         }
 
-        return data.ToValue(global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.BlockList, layout);
+        return data.ToValue(
+            field.ItemGridDataTypeKey is null
+                ? global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.BlockList
+                : global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.BlockGrid,
+            layout);
     }
 
     private Guid AddContent(

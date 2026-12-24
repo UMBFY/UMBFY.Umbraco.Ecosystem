@@ -2,6 +2,7 @@ using System.Text.Json;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Translation;
 
 namespace UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 
@@ -51,6 +52,12 @@ public static class BusinessAwareJobContextResolver
             return false;
         }
 
+        if (job.JobType == PagePlanJobTypes.PageText)
+        {
+            // An unreadable context cannot prove that no business context was used.
+            return TranslationJobExecutor.ReadContext(job) is not { } text || text.Business is not null;
+        }
+
         ContextIntelligenceJobContext? direct = ContextIntelligenceJobContextJson.Deserialize(job.JobContextJson);
         return direct?.IncludeBusinessContext == true;
     }
@@ -83,6 +90,12 @@ public static class BusinessAwareJobContextResolver
             context = envelope.Business is { IncludeBusinessContext: true }
                 ? envelope.Business
                 : null;
+            return true;
+        }
+
+        if (job.JobType == PagePlanJobTypes.PageText)
+        {
+            context = TranslationJobExecutor.ReadContext(job)?.Business;
             return true;
         }
 

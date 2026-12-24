@@ -10,6 +10,9 @@ public static class PagePlanJobTypes
     /// <summary>Translates the texts of one page into another language.</summary>
     public const string Translation = "translation";
 
+    /// <summary>Improves the texts of one page, including those in its blocks. Reviewed and saved like a translation.</summary>
+    public const string PageText = "page-text";
+
     /// <summary>Makes one picture for a written page.</summary>
     public const string Picture = "picture";
 }

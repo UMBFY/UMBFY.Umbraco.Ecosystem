@@ -40,6 +40,8 @@ export interface TranslationText {
   source: string;
   existing: string;
   translation: string;
+  /** Improvements only: every language shows this text. */
+  shared: boolean;
   failureMessage?: string | null;
   findings: PageQualityFinding[];
 }
@@ -51,6 +53,8 @@ export interface TranslationView {
   contentKey: string;
   sourceCulture: string;
   targetCulture: string;
+  /** Better text in the same language, instead of a translation. */
+  improvement: boolean;
   texts: TranslationText[];
   changedTextIds: string[];
   appliedTextIds: string[];

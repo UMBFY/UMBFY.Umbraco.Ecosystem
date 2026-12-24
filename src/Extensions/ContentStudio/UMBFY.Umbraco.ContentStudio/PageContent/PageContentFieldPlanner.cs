@@ -73,8 +73,8 @@ public static partial class PageContentFieldPlanner
                     Add(PageContentGapKinds.ContentReference, property);
                     break;
 
-                case PropertyEditorKind.BlockList when allowItems:
-                    if (ItemsField(property, catalogue, gaps) is { } items)
+                case PropertyEditorKind.BlockList or PropertyEditorKind.BlockGrid:
+                    if (allowItems && ItemsField(property, catalogue, gaps) is { } items)
                         fields.Add(items);
                     else
                         Add(PageContentGapKinds.Value, property);
@@ -135,24 +135,33 @@ public static partial class PageContentFieldPlanner
     internal static bool IsAltTextAlias(string alias) =>
         AliasWords().Matches(alias).Any(m => m.Value.Equals("alt", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>A repeating list, such as questions and answers, when it can hold only one kind of item.</summary>
+    /// <summary>
+    /// A repeating list, such as questions and answers. When several kinds of item are allowed, the one that holds the most
+    /// text is used for all of them; an editor can mix in others later.
+    /// </summary>
     private static PageContentField? ItemsField(
         ComponentPropertyIntelligence property,
         ComponentIntelligenceCatalogue catalogue,
         List<PageContentGap> gaps)
     {
         BlockEditorIntelligence? editor = catalogue.BlockEditors.FirstOrDefault(e => e.DataTypeKey == property.DataTypeKey);
-        if (editor is null || editor.Blocks.Count != 1)
+        if (editor is null)
             return null;
 
-        BlockTypeIntelligence block = editor.Blocks[0];
-        ComponentIntelligenceEntry? item = catalogue.ElementTypes.FirstOrDefault(e => e.Key == block.ContentElementTypeKey);
-        if (item is null)
+        (BlockTypeIntelligence Block, ComponentIntelligenceEntry Item, PageContentFieldPlan Plan)[] candidates =
+        [
+            .. from allowed in editor.Blocks
+               where property.Kind != PropertyEditorKind.BlockGrid || allowed.AllowAtRoot != false
+               join element in catalogue.ElementTypes on allowed.ContentElementTypeKey equals element.Key
+               let fields = Plan(element, catalogue, allowItems: false)
+               where fields.Fields.Count > 0
+               select (allowed, element, fields),
+        ];
+        if (candidates.Length == 0)
             return null;
 
-        PageContentFieldPlan plan = Plan(item, catalogue, allowItems: false);
-        if (plan.Fields.Count == 0)
-            return null;
+        (BlockTypeIntelligence block, ComponentIntelligenceEntry item, PageContentFieldPlan plan) =
+            candidates.OrderBy(c => c.Plan.Gaps.Any(g => g.Mandatory)).ThenByDescending(c => c.Plan.Fields.Count).First();
 
         gaps.AddRange(plan.Gaps.Select(g => g with
         {
@@ -172,6 +181,7 @@ public static partial class PageContentFieldPlanner
             ItemElementTypeKey = item.Key,
             ItemSettingsElementTypeKey = block.SettingsElementTypeKey,
             ItemVariesByCulture = VariesByCulture(item.Variations),
+            ItemGridDataTypeKey = property.Kind == PropertyEditorKind.BlockGrid ? property.DataTypeKey : null,
             MinItems = Math.Clamp(Math.Max(editor.MinBlocks ?? 0, property.Mandatory ? 1 : 0), 0, max),
             MaxItems = max,
             ItemFields = plan.Fields,

@@ -80,7 +80,7 @@ public sealed class PropertyEditorCapabilityClassifier
             Constants.PropertyEditors.Aliases.BlockList => (PropertyEditorKind.BlockList, true, null),
             _ when alias.StartsWith("Umbraco.", StringComparison.Ordinal)
                 => (PropertyEditorKind.Unsupported, false,
-                    $"Built-in editor '{alias}' is not in the Content Studio M1 capability set."),
+                    $"Content Studio does not write to the built-in editor '{alias}' yet."),
             _ => (PropertyEditorKind.Unknown, false,
                 $"Custom or third-party editor '{alias}' is not supported; serialization will not be guessed."),
         };

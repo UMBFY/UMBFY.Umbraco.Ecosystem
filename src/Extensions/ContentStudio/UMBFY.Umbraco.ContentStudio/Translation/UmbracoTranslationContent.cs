@@ -24,8 +24,8 @@ public interface ITranslationContent
 {
     TranslationPage? Read(Guid contentKey, string source, string target, ComponentIntelligenceCatalogue catalogue);
 
-    /// <summary>Saves the values as a draft. False when Umbraco or a notification handler refused.</summary>
-    bool SaveDraft(Guid contentKey, string target, string name, IReadOnlyList<StoredWrite> writes, IUser user);
+    /// <summary>Saves the values as a draft. Without a name the page keeps its own. False when Umbraco or a notification handler refused.</summary>
+    bool SaveDraft(Guid contentKey, string target, string? name, IReadOnlyList<StoredWrite> writes, IUser user);
 }
 
 /// <summary>
@@ -69,7 +69,8 @@ public sealed class UmbracoTranslationContent : ITranslationContent
                 .. type.Properties.Where(p => content.Properties.Contains(p.Alias)).Select(p =>
                 {
                     IProperty property = content.Properties[p.Alias]!;
-                    bool varies = property.PropertyType.Variations.HasFlag(ContentVariation.Culture);
+                    bool varies = content.ContentType.Variations.HasFlag(ContentVariation.Culture)
+                        && property.PropertyType.Variations.HasFlag(ContentVariation.Culture);
                     object? value = varies ? property.GetValue(source) : property.GetValue();
                     return new StoredProperty(p, varies, value, varies ? property.GetValue(target) : value);
                 }),
@@ -77,14 +78,15 @@ public sealed class UmbracoTranslationContent : ITranslationContent
         };
     }
 
-    public bool SaveDraft(Guid contentKey, string target, string name, IReadOnlyList<StoredWrite> writes, IUser user)
+    public bool SaveDraft(Guid contentKey, string target, string? name, IReadOnlyList<StoredWrite> writes, IUser user)
     {
         ArgumentNullException.ThrowIfNull(writes);
         ArgumentNullException.ThrowIfNull(user);
         if (Find(contentKey) is not { } content)
             return false;
 
-        content.SetCultureName(name, target);
+        if (name is not null)
+            content.SetCultureName(name, target);
         foreach (StoredWrite write in writes)
             content.SetValue(write.Alias, write.Value, write.Shared ? null : target);
         return _content.Save(content, user.Id).Success;

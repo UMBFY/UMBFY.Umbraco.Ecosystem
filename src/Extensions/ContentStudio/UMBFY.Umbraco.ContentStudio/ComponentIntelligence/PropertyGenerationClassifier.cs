@@ -35,9 +35,9 @@ public static class PropertyGenerationClassifier
                     "Requires selecting an existing content, media or link reference."),
             PropertyEditorKind.BlockGrid or PropertyEditorKind.BlockList
                 => (PropertyGenerationClass.HumanInputRequired,
-                    "Nested composition is planned in later M4 milestones; M4.1 only catalogues structure."),
+                    "The items of a list inside a block are written with the block; deeper lists are left for an editor."),
             _ => (PropertyGenerationClass.HumanInputRequired,
-                "Supported editor requires human configuration in M4.1."),
+                "An editor chooses this value."),
         };
     }
 }

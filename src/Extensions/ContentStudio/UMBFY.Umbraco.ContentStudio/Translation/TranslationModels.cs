@@ -12,7 +12,15 @@ public class TranslationRequest
 
     /// <summary>False translates only texts that are missing or whose original changed. True translates everything again.</summary>
     public bool ReplaceExisting { get; set; }
+
+    /// <summary>Set by the server only: improve the texts in <see cref="SourceCulture"/> instead of translating them.</summary>
+    internal PageImprovement? Improvement { get; set; }
 }
+
+/// <summary>What better text should achieve.</summary>
+/// <param name="Operation">A <see cref="Generation.GenerationWorkspaceOperations"/> value.</param>
+/// <param name="Instructions">What the editor asked for, in their own words.</param>
+internal sealed record PageImprovement(string Operation, string? Instructions);
 
 public sealed class TranslationStartRequest : TranslationRequest
 {
@@ -56,9 +64,12 @@ public static class TranslationSkipReasons
     public const string Unreadable = "unreadable";
 }
 
-/// <summary>One text of the page in both languages.</summary>
+/// <summary>One text of the page in both languages, or before and after an improvement.</summary>
 public sealed record TranslationText
 {
+    /// <summary>A <see cref="Kind"/> for a list with one text per line.</summary>
+    public const string LinesKind = "lines";
+
     public required string Id { get; init; }
     public required string GroupId { get; init; }
     public required string GroupName { get; init; }
@@ -75,6 +86,9 @@ public sealed record TranslationText
     /// <summary>What the target language had when this was read.</summary>
     public string Existing { get; init; } = string.Empty;
     public string Translation { get; init; } = string.Empty;
+
+    /// <summary>Improvements only: every language shows this text.</summary>
+    public bool Shared { get; init; }
     public string? FailureMessage { get; init; }
     public IReadOnlyList<PageQualityFinding> Findings { get; init; } = [];
 }
@@ -90,6 +104,9 @@ public sealed record TranslationPreview
     public required int ExistingTexts { get; init; }
     public required IReadOnlyList<TranslationSkipped> Skipped { get; init; }
     public required int EstimatedUsage { get; init; }
+
+    /// <summary>Improvements only: the brand profile is sent along.</summary>
+    public bool IncludesBusinessContext { get; init; }
     public required string ConfirmationBound { get; init; }
     public required DateTime ExpiresUtc { get; init; }
 }
@@ -103,6 +120,9 @@ public sealed record TranslationView
     public required Guid ContentKey { get; init; }
     public required string SourceCulture { get; init; }
     public required string TargetCulture { get; init; }
+
+    /// <summary>True for better text in the same language, false for a translation.</summary>
+    public bool Improvement { get; init; }
     public required IReadOnlyList<TranslationText> Texts { get; init; }
 
     /// <summary>Texts whose original or existing translation changed after this translation was made. They cannot be applied.</summary>

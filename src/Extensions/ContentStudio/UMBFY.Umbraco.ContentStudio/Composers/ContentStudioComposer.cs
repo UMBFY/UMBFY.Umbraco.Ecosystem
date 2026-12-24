@@ -117,6 +117,7 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IPageContentService, PageContentService>();
         builder.Services.TryAddSingleton<ITranslationContent, UmbracoTranslationContent>();
         builder.Services.TryAddSingleton<TranslationSource>();
+        builder.Services.TryAddSingleton<PageTextBusinessContext>();
         builder.Services.TryAddSingleton<TranslationJobExecutor>();
         builder.Services.TryAddSingleton<ITranslationService, TranslationService>();
         builder.Services.TryAddSingleton<IContentRequestPages, UmbracoContentRequestPages>();

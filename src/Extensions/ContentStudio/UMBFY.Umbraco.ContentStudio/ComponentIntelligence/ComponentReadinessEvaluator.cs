@@ -13,12 +13,13 @@ internal static class ComponentReadinessEvaluator
         IReadOnlyList<ComponentPlacementConstraint> placements,
         IReadOnlyList<ComponentDependencyNode> dependencies,
         ContentTypeProfile? settingsType = null,
-        bool settingsTypeMissing = false)
+        bool settingsTypeMissing = false,
+        bool holdsOtherBlocks = false)
     {
         var reasons = new List<string>();
         var actions = new List<string>();
 
-        if (properties.Count == 0)
+        if (properties.Count == 0 && !holdsOtherBlocks)
         {
             return new ComponentGenerationReadiness
             {
@@ -47,7 +48,9 @@ internal static class ComponentReadinessEvaluator
             .Where(p => !p.ValueResolved && !p.HasDefaultValueHint).ToArray();
         var references = properties.Where(p =>
             p.GenerationClass == PropertyGenerationClass.ReferenceSelectionRequired).ToArray();
-        var mandatoryReferences = references.Where(p => p.Mandatory).ToArray();
+        // The reviewer picks a picture before the page is created, so a required one does not stand in the way.
+        var mandatoryPictures = references.Where(p => p.Mandatory && IsPicture(p)).ToArray();
+        var mandatoryReferences = references.Where(p => p.Mandatory).Except(mandatoryPictures).ToArray();
         var nested = properties.Where(p =>
             p.Kind is PropertyEditorKind.BlockGrid or PropertyEditorKind.BlockList).ToArray();
         var unknownValidation = properties.Where(p =>
@@ -64,11 +67,17 @@ internal static class ComponentReadinessEvaluator
                 && p.AcceptedAreas.All(a => a.Acceptance != AreaAcceptanceKind.Allowed));
         bool dependencyTruncated = dependencies.Any(d => d.Truncated || d.CycleDetected);
 
-        string text = textProps.Length == 0
-            ? GenerationReadiness.NotReady
-            : GenerationReadiness.Ready;
-        if (textProps.Length == 0)
-            reasons.Add("No AI-generatable text properties.");
+        // A row, a list of cards or a picture has no text of its own and still belongs on a page.
+        string? withoutText = textProps.Length > 0 ? null
+            : holdsOtherBlocks ? "Layout block: it holds other blocks and has no text of its own."
+            : nested.Length > 0 ? "Its text is in the items of the list inside it."
+            : references.Any(IsPicture) ? "Shows a picture and has no text of its own."
+            : null;
+        string text = textProps.Length > 0 ? GenerationReadiness.Ready
+            : withoutText is null ? GenerationReadiness.NotReady
+            : GenerationReadiness.NotApplicable;
+        if (text != GenerationReadiness.Ready)
+            reasons.Add(withoutText ?? "No AI-generatable text properties.");
 
         string mandatoryStatus;
         if (mandatoryUnsupported.Length > 0)
@@ -163,7 +172,12 @@ internal static class ComponentReadinessEvaluator
         {
             referencesStatus = GenerationReadiness.NotReady;
             reasons.Add($"{mandatoryReferences.Length} mandatory reference field(s) require human selection.");
-            actions.Add("Select content/media/link references for mandatory pickers.");
+            actions.Add("Select content/link references for mandatory pickers.");
+        }
+        else if (mandatoryPictures.Length > 0)
+        {
+            referencesStatus = GenerationReadiness.Partial;
+            reasons.Add($"{mandatoryPictures.Length} required picture(s) to choose during review.");
         }
         else if (references.Length > 0)
         {
@@ -179,7 +193,7 @@ internal static class ComponentReadinessEvaluator
         if (nested.Length > 0)
         {
             nestedStatus = GenerationReadiness.Partial;
-            reasons.Add("Nested Block Grid/List structure is catalogued; composition generation is a later M4 milestone.");
+            reasons.Add("Has a list of blocks inside. Its text is written one level deep; anything deeper is left for an editor.");
             if (dependencyTruncated)
             {
                 nestedStatus = GenerationReadiness.NotReady;
@@ -254,13 +268,13 @@ internal static class ComponentReadinessEvaluator
         else if (dimensions.Any(d => d == GenerationReadiness.Partial)
                  || text == GenerationReadiness.Ready && references.Length > 0)
             overall = GenerationReadiness.Partial;
-        else if (text == GenerationReadiness.Ready
+        else if (text != GenerationReadiness.NotReady
                  && mandatoryStatus == GenerationReadiness.Ready
                  && (settingsStatus is GenerationReadiness.Ready or GenerationReadiness.NotApplicable)
                  && (referencesStatus is GenerationReadiness.Ready or GenerationReadiness.NotApplicable)
                  && (nestedStatus is GenerationReadiness.Ready or GenerationReadiness.NotApplicable))
             overall = GenerationReadiness.Ready;
-        else if (text == GenerationReadiness.Ready)
+        else if (text != GenerationReadiness.NotReady)
             overall = GenerationReadiness.Partial;
         else
             overall = GenerationReadiness.NotReady;
@@ -283,4 +297,7 @@ internal static class ComponentReadinessEvaluator
             RequiredEditorActions = actions.Distinct().ToArray(),
         };
     }
+
+    private static bool IsPicture(ComponentPropertyIntelligence property) =>
+        property.PropertyEditorAlias == global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.MediaPicker3;
 }

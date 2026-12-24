@@ -1,3 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
+using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Proposals;
@@ -78,7 +82,7 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
     }
 
     [Fact]
-    public async Task Improvement_MakesAProposal_AndAPageTypeWithoutLinkedFieldsIsSkipped()
+    public async Task OneKindOfField_MakesAProposal_AndAPageTypeWithoutLinkedFieldsIsSkipped()
     {
         host.Ai.PlanJson = "{}";
         IContent page = CreatePage("Improve me");
@@ -90,6 +94,7 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
             ContentKey = page.Key,
             IncludePagesBelow = true,
             Culture = ContentStudioHost.English,
+            Operation = GenerationWorkspaceOperations.ImproveHeadings,
             Instructions = "Short sentences",
             ProviderConnectionId = host.ConnectionId,
             RequestId = Guid.NewGuid(),
@@ -106,6 +111,149 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
         Assert.Contains(host.Ai.Requests, r => r.UntrustedSegments.Any(s => s.Text.Contains("Short sentences", StringComparison.Ordinal)));
         Assert.Equal("Improve me", Load(page).GetValue<string>("title", ContentStudioHost.English));
         Assert.NotNull(await host.Get<IProposalService>().GetAuthorizedAsync(done.ProposalId, host.Admin));
+    }
+
+    [Fact]
+    public async Task BetterText_CoversThePageAndEveryBlock_WithoutLinkedFields()
+    {
+        // The parent varies by language and shares its grid. The page below has no languages at all.
+        IContent shared = CreatePage("Shared grid", type: host.SharedGridPageType);
+        shared.SetValue("sections", Blocks(host.Hero, ContentStudioHost.English));
+        IContentService content = host.Get<IContentService>();
+        Assert.True(content.Save(shared).Success);
+        IContent plain = content.Create("No languages", shared.Id, host.PageType.Alias);
+        plain.SetValue("sections", Blocks(host.PlainHero, null));
+        Assert.True(content.Save(plain).Success);
+        var request = new ContentRequestSubmit
+        {
+            ContentKey = shared.Key,
+            IncludePagesBelow = true,
+            Culture = ContentStudioHost.English,
+            Instructions = "Friendlier words",
+            ProviderConnectionId = host.ConnectionId,
+            RequestId = Guid.NewGuid(),
+        };
+
+        ContentRequestPreview preview = await ConfirmAsync(request);
+        Assert.All(preview.Items, i => Assert.Null(i.SkippedReason));
+        Assert.Equal(2, (await Service.StartAsync(request, host.Admin)).Started);
+        ContentRequestView[] done = await EndedAsync(shared, plain);
+        Assert.All(done, r => Assert.True(
+            (r.State, r.Kind) == (ContentRequestStates.Ready, ContentRequestKinds.Improve), $"{r.State}: {r.Message}"));
+        Assert.Contains(host.Ai.Requests, r => r.UntrustedSegments.Any(s => s is { Label: "editor-request", Text: "Friendlier words" }));
+
+        ITranslationService translations = host.Get<ITranslationService>();
+        foreach (IContent page in new[] { shared, plain })
+        {
+            TranslationView made = (await translations.GetAsync(done.Single(r => r.ContentKey == page.Key).ProposalId, host.Admin))!;
+            Assert.True(made.Improvement);
+            string[] sources = [.. made.Texts.Select(t => t.Source)];
+            Assert.All(new[] { "We fix bikes", "Inside a column", "How long?", "Questions" }, s => Assert.Contains(s, sources));
+            Assert.DoesNotContain("wide", sources);
+            Assert.Equal(page == shared, made.Texts.Any(t => t.Shared));
+
+            // The shared path of all proposals must refuse it: only this review knows where each text belongs.
+            await Assert.ThrowsAnyAsync<Exception>(() => host.Get<IProposalService>().AcceptAllEligibleAsync(made.ProposalId, made.ProposalRevision, host.Admin));
+
+            string before = Json(page);
+            TranslationView applied = await translations.ApplyAsync(
+                made.ProposalId,
+                new TranslationApplyRequest
+                {
+                    ExpectedRevision = made.ProposalRevision,
+                    AcceptedTextIds = [.. made.Texts.Where(t => t.Source != "Questions").Select(t => t.Id)],
+                },
+                host.Admin);
+            Assert.Equal(ProposalStates.Applied, applied.State);
+
+            // The structure, the settings and what was not accepted are exactly as they were.
+            string expected = before;
+            foreach (string text in new[] { "We fix bikes", "Inside a column", "How long?", "One day" })
+                expected = expected.Replace(text, $"[better] {text}", StringComparison.Ordinal);
+            Assert.True(JsonNode.DeepEquals(Normal(expected), Normal(Json(page))), Json(page));
+            Assert.False(Load(page).Published);
+        }
+
+        Assert.Equal("[better] Shared grid", Load(shared).GetValue<string>("title", ContentStudioHost.English));
+        Assert.Equal("Shared grid", Load(shared).GetCultureName(ContentStudioHost.English));
+        Assert.Equal("No languages", Load(plain).Name);
+
+        string Json(IContent page) => Load(page).GetValue<string>("sections")!;
+
+        // A list inside a block may be stored as text or as an object, which is the same value.
+        static JsonNode? Normal(string json) => Unfold(JsonNode.Parse(json));
+        static JsonNode? Unfold(JsonNode? node) => node switch
+        {
+            JsonObject o => new JsonObject(o.Select(p => new KeyValuePair<string, JsonNode?>(p.Key, Unfold(p.Value)))),
+            JsonArray a => new JsonArray([.. a.Select(Unfold)]),
+            JsonValue v when v.TryGetValue(out string? text) && text.StartsWith('{') => Normal(text),
+            _ => node?.DeepClone(),
+        };
+    }
+
+    [Fact]
+    public async Task BrandVoice_NeedsABrandProfile_AndAPageWithoutTextIsSkipped()
+    {
+        IContent page = CreatePage("Voice");
+        IContent empty = host.Get<IContentService>().Create("Empty", page.Id, host.PageType.Alias);
+        Assert.True(host.Get<IContentService>().Save(empty).Success);
+        var request = new ContentRequestSubmit
+        {
+            ContentKey = page.Key,
+            IncludePagesBelow = true,
+            Culture = ContentStudioHost.English,
+            Operation = GenerationWorkspaceOperations.RewriteBrandVoice,
+            ProviderConnectionId = host.ConnectionId,
+            RequestId = Guid.NewGuid(),
+        };
+        ContentRequestPreview preview = await ConfirmAsync(request);
+        Assert.Contains("no active brand profile", preview.Items[0].SkippedReason, StringComparison.Ordinal);
+        Assert.Equal("This page has no text to improve yet.", preview.Items[1].SkippedReason);
+    }
+
+    [Fact]
+    public async Task BrandVoice_SendsTheBrandProfile()
+    {
+        IBusinessProfileService profiles = host.Get<IBusinessProfileService>();
+        BusinessProfileView profile = await profiles.CreateAsync(
+            new BusinessProfileCreateRequest
+            {
+                DisplayName = $"Bikes {Guid.NewGuid():N}",
+                Status = BusinessProfileStatus.Active,
+                Business = new BusinessDocument(),
+                Brand = new BrandDocument { Voice = new BrandVoiceSection { ToneOfVoice = "Cheerful neighbour" } },
+            },
+            host.Admin);
+        BusinessSiteAssignmentView assigned = await profiles.AssignSiteAsync(
+            profile.Id, new BusinessSiteAssignmentRequest { SiteRootKey = host.Home.Key }, host.Admin);
+        try
+        {
+            IContent page = CreatePage("In our voice");
+            var request = new ContentRequestSubmit
+            {
+                ContentKey = page.Key,
+                Culture = ContentStudioHost.English,
+                Operation = GenerationWorkspaceOperations.RewriteBrandVoice,
+                ProviderConnectionId = host.ConnectionId,
+                RequestId = Guid.NewGuid(),
+            };
+            ContentRequestPreview preview = await ConfirmAsync(request);
+            Assert.Null(Assert.Single(preview.Items).SkippedReason);
+            Assert.True(preview.IncludesBusinessContext);
+            await Service.StartAsync(request, host.Admin);
+            ContentRequestView done = Assert.Single(await EndedAsync(page));
+            Assert.True(done.State == ContentRequestStates.Ready, $"{done.State}: {done.Message}");
+            Assert.Contains(host.Ai.Requests, r => r.Instructions.StartsWith("You improve", StringComparison.Ordinal)
+                && r.UntrustedSegments.Any(s => s.Text.Contains("Cheerful neighbour", StringComparison.Ordinal)));
+
+            ProposalListView listed = await host.Get<IProposalService>().ListAuthorizedAsync(
+                host.Admin, host.Home.Key, page.Key, null, 0, 20);
+            Assert.Equal("page-text", Assert.Single(listed.Items).ReviewKind);
+        }
+        finally
+        {
+            await profiles.UnassignSiteAsync(assigned.Id, assigned.Revision, host.Admin);
+        }
     }
 
     [Fact]
@@ -230,15 +378,58 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
         Thread.Sleep(1500);
     }
 
-    private IContent CreatePage(string name, IContent? parent = null)
+    private IContent CreatePage(string name, IContent? parent = null, IContentType? type = null)
     {
         // Pages of this type may stand anywhere here: the content service does not apply the allowed types.
         IContentService content = host.Get<IContentService>();
-        IContent page = content.Create(name, (parent ?? host.Home).Id, host.VariantPageType.Alias);
+        IContent page = content.Create(name, (parent ?? host.Home).Id, (type ?? host.VariantPageType).Alias);
         page.SetCultureName(name, ContentStudioHost.English);
         page.SetValue("title", name, ContentStudioHost.English);
         Assert.True(content.Save(page).Success);
         return page;
+    }
+
+    /// <summary>A block with settings, a block inside a column, and a list of questions inside a block.</summary>
+    private string Blocks(IContentType hero, string? culture)
+    {
+        Guid top = Guid.NewGuid(), look = Guid.NewGuid(), row = Guid.NewGuid(), inside = Guid.NewGuid(), faq = Guid.NewGuid(), question = Guid.NewGuid();
+        Guid questionType = host.Get<IContentTypeService>().Get("questionItem")!.Key;
+        object[] none = [];
+        return JsonSerializer.Serialize(new
+        {
+            layout = new Dictionary<string, object>
+            {
+                ["Umbraco.BlockGrid"] = new object[]
+                {
+                    new { contentKey = top, settingsKey = look, columnSpan = 6, rowSpan = 1, areas = none },
+                    new
+                    {
+                        contentKey = row, columnSpan = 12, rowSpan = 1,
+                        areas = new[] { new { key = host.AreaKey, items = new[] { new { contentKey = inside, columnSpan = 12, rowSpan = 1, areas = none } } } },
+                    },
+                    new { contentKey = faq, columnSpan = 12, rowSpan = 1, areas = none },
+                },
+            },
+            contentData = new[]
+            {
+                Block(top, hero.Key, Value("headline", "We fix bikes", culture), Value("linkUrl", "/prices", culture)),
+                Block(row, host.Columns.Key),
+                Block(inside, hero.Key, Value("headline", "Inside a column", culture)),
+                Block(faq, host.Faq.Key, Value("title", "Questions", null), Value("entries", JsonSerializer.Serialize(new
+                {
+                    layout = new Dictionary<string, object> { ["Umbraco.BlockList"] = new[] { new { contentKey = question } } },
+                    contentData = new[] { Block(question, questionType, Value("question", "How long?", null), Value("answer", "<p>One day</p>", null)) },
+                    settingsData = none,
+                    expose = new[] { Expose(question, null) },
+                }), null)),
+            },
+            settingsData = new[] { Block(look, host.Settings.Key, Value("cssClass", "wide", null)) },
+            expose = new[] { Expose(top, culture), Expose(row, null), Expose(inside, culture), Expose(faq, null) },
+        });
+
+        static object Block(Guid key, Guid contentTypeKey, params object[] values) => new { contentTypeKey, key, values };
+        static object Value(string alias, string value, string? culture) => new { alias, culture, segment = (string?)null, value };
+        static object Expose(Guid contentKey, string? culture) => new { contentKey, culture, segment = (string?)null };
     }
 
     private IContent Load(IContent page) => host.Get<IContentService>().GetById(page.Id)!;
