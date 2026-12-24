@@ -21,6 +21,9 @@
   page never reaches one script by two URLs. Sites that link these files from their own views keep working; add
   `StarterKitAssets.Url("umbfy-site.css")` to version them as well.
 
+- **The NuGet package no longer ships source maps** (73 files, 1.8 MB with the TypeScript source). The
+  backoffice scripts are unchanged.
+
 - **`/sitemap.xml` on a website whose pages vary by culture** listed only the home page. It now lists each language's pages with their own URLs.
 
 ## 0.105.0
