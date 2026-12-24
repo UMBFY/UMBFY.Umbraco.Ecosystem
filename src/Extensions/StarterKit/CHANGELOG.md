@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- **An upgrade reaches returning visitors at once (#268).** The kit's own front-end files (`umbfy-site.css`,
+  `umbfy-icons.css`, `umbfy-enhance.js` and every script it loads, the header menu, Back to top, consent and
+  motion) are served from fixed paths with no `Cache-Control`. A browser could keep its old copy and pair an
+  upgraded page with the previous stylesheet or script. Every tag the package writes now carries the package
+  version (`umbfy-site.css?v=0.105.0`), and `umbfy-enhance.js` gives the scripts it imports the same query, so a
+  page never reaches one script by two URLs. Sites that link these files from their own views keep working; add
+  `StarterKitAssets.Url("umbfy-site.css")` to version them as well.
 
 ## 0.105.0
 

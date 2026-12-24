@@ -301,7 +301,7 @@ public static class UmbfyConsentMarkup
             sb.Append(Banner(settings));
         }
 
-        sb.Append("<script type=\"module\" src=\"").Append(ScriptPath).Append("\"></script>\n");
+        sb.Append("<script type=\"module\" src=\"").Append(StarterKitAssets.Url("umbfy-consent.js")).Append("\"></script>\n");
         return sb.ToString();
     }
 

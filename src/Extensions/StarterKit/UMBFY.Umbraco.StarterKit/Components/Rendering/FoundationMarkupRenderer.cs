@@ -1085,7 +1085,7 @@ public sealed class FoundationMarkupRenderer : IFoundationMarkupRenderer
     }
 
     public string RenderMobileNavScriptTag() =>
-        "<script type=\"module\" src=\"/App_Plugins/UMBFY.StarterKit/umbfy-mobile-nav.js\"></script>";
+        "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-mobile-nav.js") + "\"></script>";
 
     /// <summary>
     /// A menu entry. Entries with a dropdown get a disclosure button (aria-expanded) so the dropdown works
