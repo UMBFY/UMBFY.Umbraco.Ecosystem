@@ -38,7 +38,7 @@ This clean host had **no document types** yet, so the Overview empty state is ex
 
 ![AI providers](media/owner-guide/02-ai-providers.png)
 
-Path: **Settings → Content Studio AI**.
+Path: **Content Studio → AI connectors** (the picture shows the older place in Settings).
 
 Observed on this host:
 

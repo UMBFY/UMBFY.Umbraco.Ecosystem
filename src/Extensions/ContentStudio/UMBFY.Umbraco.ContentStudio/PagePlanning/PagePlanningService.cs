@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.DataProtection;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
@@ -26,7 +27,7 @@ public sealed class PagePlanningService : IPagePlanningService
     private readonly IGenerationJobStore _jobs;
     private readonly IGenerationJobService _jobService;
     private readonly IProposalStore _proposals;
-    private readonly IAiConnectionStore _connections;
+    private readonly IAiRoutingService _routing;
     private readonly IContentStudioAccessService _access;
     private readonly IContextIntelligenceAssembler _contextIntelligence;
     private readonly BusinessDiscoveryAuthorizationGuard _authorization;
@@ -43,7 +44,7 @@ public sealed class PagePlanningService : IPagePlanningService
         IGenerationJobStore jobs,
         IGenerationJobService jobService,
         IProposalStore proposals,
-        IAiConnectionStore connections,
+        IAiRoutingService routing,
         IContentStudioAccessService access,
         IContextIntelligenceAssembler contextIntelligence,
         BusinessDiscoveryAuthorizationGuard authorization,
@@ -59,7 +60,7 @@ public sealed class PagePlanningService : IPagePlanningService
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
         _jobService = jobService ?? throw new ArgumentNullException(nameof(jobService));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
-        _connections = connections ?? throw new ArgumentNullException(nameof(connections));
+        _routing = routing ?? throw new ArgumentNullException(nameof(routing));
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
@@ -91,7 +92,7 @@ public sealed class PagePlanningService : IPagePlanningService
         EnsureJobsEnabled();
 
         PagePlanSubmitRequest submit = ToSubmit(request);
-        (ScopedComponentIntelligenceCatalogue scoped, AiConnectionDto connection) =
+        (ScopedComponentIntelligenceCatalogue scoped, AiRoute route) =
             await PrepareAuthorizedRequestAsync(submit, user, cancellationToken).ConfigureAwait(false);
         (_, string catalogueFingerprint) = PagePlanPlanningCatalogue.Build(scoped, submit);
         ContextIntelligenceJobContext? business = submit.IncludeBusinessContext
@@ -103,12 +104,13 @@ public sealed class PagePlanningService : IPagePlanningService
         DateTime expiresUtc = issuedUtc.AddMinutes(15);
         string bound = PagePlanConfirmation.Issue(
             _confirmationProtector,
-            PagePlanConfirmation.Binding(user.Key, submit, estimated, catalogueFingerprint, connection, business),
+            PagePlanConfirmation.Binding(user.Key, submit, estimated, catalogueFingerprint, route, business),
             issuedUtc, expiresUtc);
         return new GenerationJobEstimate
         {
             EstimatedUsage = estimated,
             RequiresConfirmation = estimated >= 2_000,
+            ContinuesWith = route.NextNames,
             ConfirmationBound = bound,
             ExpiresUtc = expiresUtc,
         };
@@ -149,7 +151,7 @@ public sealed class PagePlanningService : IPagePlanningService
 
         request.IntentKind = intent;
 
-        (ScopedComponentIntelligenceCatalogue scoped, AiConnectionDto connection) =
+        (ScopedComponentIntelligenceCatalogue scoped, AiRoute route) =
             await PrepareAuthorizedRequestAsync(request, user, cancellationToken).ConfigureAwait(false);
         if (scoped.AllowedComponents.Count == 0 || scoped.CompositionProperties.Count == 0)
             throw new PagePlanningValidationException("No allowed components are available for the selected scope.");
@@ -173,7 +175,7 @@ public sealed class PagePlanningService : IPagePlanningService
             if (!PagePlanConfirmation.TryValidate(
                     _confirmationProtector,
                     request.ConfirmationBound,
-                    PagePlanConfirmation.Binding(user.Key, request, estimated, catalogueFingerprint, connection, business),
+                    PagePlanConfirmation.Binding(user.Key, request, estimated, catalogueFingerprint, route, business),
                     DateTime.UtcNow,
                     out string? confirmationFailure))
             {
@@ -223,7 +225,7 @@ public sealed class PagePlanningService : IPagePlanningService
             Request = request,
             Business = business,
             PlanningCatalogueFingerprint = catalogueFingerprint,
-            OutboundConnectionFingerprint = PagePlanConnectionFence.Capture(connection),
+            OutboundConnectionFingerprint = PagePlanConnectionFence.Capture(route.Connection),
             MappingRevision = business?.MappingRevision ?? 0,
         };
 
@@ -245,8 +247,9 @@ public sealed class PagePlanningService : IPagePlanningService
             RequestedByPrincipalKey = user.Key,
             PermissionSnapshotHash = ComputePermissionSnapshot(user.Key, authorityKey),
             ProviderConnectionId = request.ProviderConnectionId,
-            ProviderId = connection.ProviderId,
-            ModelId = connection.ModelId ?? string.Empty,
+            ProviderId = route.Connection.ProviderId,
+            ModelId = route.Connection.ModelId ?? string.Empty,
+            AiRouteJson = route.Job.Serialize(),
             PromptTemplateVersion = PagePlanPromptTemplates.Version,
             IdempotencyKey = idempotencyKey,
             AttemptCount = 0,
@@ -609,7 +612,7 @@ public sealed class PagePlanningService : IPagePlanningService
         if (plan.LifecycleState != PagePlanLifecycleStates.Approved)
             throw new PagePlanningValidationException("Approve the page plan before writing its content.");
 
-        (ScopedComponentIntelligenceCatalogue scoped, AiConnectionDto connection) =
+        (ScopedComponentIntelligenceCatalogue scoped, AiRoute route) =
             await PrepareAuthorizedRequestAsync(submit, user, cancellationToken).ConfigureAwait(false);
         (_, string catalogueFingerprint) = PagePlanPlanningCatalogue.Build(scoped, submit);
         if (!string.Equals(plan.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal)
@@ -628,15 +631,15 @@ public sealed class PagePlanningService : IPagePlanningService
                 Request = submit,
                 Business = envelope.Business,
                 PlanningCatalogueFingerprint = catalogueFingerprint,
-                OutboundConnectionFingerprint = PagePlanConnectionFence.Capture(connection),
+                OutboundConnectionFingerprint = PagePlanConnectionFence.Capture(route.Connection),
                 MappingRevision = envelope.MappingRevision,
                 ApprovedPlan = plan,
                 PlanProposalId = proposalId,
             },
-            connection);
+            route);
     }
 
-    private async Task<(ScopedComponentIntelligenceCatalogue Scoped, AiConnectionDto Connection)> PrepareAuthorizedRequestAsync(
+    private async Task<(ScopedComponentIntelligenceCatalogue Scoped, AiRoute Route)> PrepareAuthorizedRequestAsync(
         PagePlanSubmitRequest request,
         IUser user,
         CancellationToken cancellationToken)
@@ -658,24 +661,17 @@ public sealed class PagePlanningService : IPagePlanningService
                 "Schema fingerprint changed. Refresh Component Intelligence and try again.");
         }
 
-        AiConnectionDto connection = await _connections
-                .GetConnectionAsync(request.ProviderConnectionId, cancellationToken)
-                .ConfigureAwait(false)
-            ?? throw new PagePlanningValidationException("AI connection was not found.");
-
         request.SchemaFingerprint = scoped.SchemaFingerprint;
         request.Culture = string.IsNullOrWhiteSpace(request.Culture) ? scoped.Culture : request.Culture.Trim();
-        if (!connection.Enabled
-            || (connection.SiteScopeKey != Guid.Empty && connection.SiteScopeKey != request.SiteRootKey)
-            || (connection.OwnerUserKey != Guid.Empty && connection.OwnerUserKey != user.Key))
-        {
-            throw new PagePlanningForbiddenException("The selected AI connection is not available for this scope.");
-        }
-        // Server-owned identity: client hints cannot override the selected connection.
-        request.ProviderId = connection.ProviderId;
-        request.ModelId = connection.ModelId;
+        AiRoute route = await _routing
+            .ResolveAsync(AiTasks.Page, request.SiteRootKey, request.ProviderConnectionId, request.ModelId, user, cancellationToken)
+            .ConfigureAwait(false);
 
-        return (scoped, connection);
+        // The provider always belongs to the connection. The model is one that the connection allows.
+        request.ProviderId = route.Connection.ProviderId;
+        request.ModelId = route.Connection.ModelId;
+
+        return (scoped, route);
     }
 
     private async Task AuthorizePlanningAsync(

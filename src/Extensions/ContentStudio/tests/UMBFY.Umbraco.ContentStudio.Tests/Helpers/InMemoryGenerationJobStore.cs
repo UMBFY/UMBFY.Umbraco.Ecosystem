@@ -288,6 +288,36 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
         }
     }
 
+    public Task<bool> TrySwitchModelAsync(
+        GenerationJobDto job,
+        string leaseOwner,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            if (!_jobs.TryGetValue(job.Id, out GenerationJobDto? row)
+                || row.State != GenerationJobStates.Running || row.LeaseOwner != leaseOwner || row.Revision != expectedRevision)
+            {
+                return Task.FromResult(false);
+            }
+
+            row.State = GenerationJobStates.Queued;
+            row.LeaseOwner = string.Empty;
+            row.LeaseExpiresUtc = ContentStudioPersistenceConstants.NoLeaseExpiresUtc;
+            row.HeartbeatUtc = null;
+            row.AttemptCount = 0;
+            row.ProviderConnectionId = job.ProviderConnectionId;
+            row.ProviderId = job.ProviderId;
+            row.ModelId = job.ModelId;
+            row.AiRouteJson = job.AiRouteJson;
+            row.Revision++;
+            _audit.Add(Clone(audit));
+            return Task.FromResult(true);
+        }
+    }
+
     public Task<bool> TryCancelRunningAsync(
         GenerationJobDto job,
         string leaseOwner,
@@ -460,6 +490,7 @@ internal sealed class InMemoryGenerationJobStore : IGenerationJobStore
     {
         Id = source.Id,
         Priority = source.Priority,
+        AiRouteJson = source.AiRouteJson,
         State = source.State,
         Revision = source.Revision,
         SiteRootKey = source.SiteRootKey,

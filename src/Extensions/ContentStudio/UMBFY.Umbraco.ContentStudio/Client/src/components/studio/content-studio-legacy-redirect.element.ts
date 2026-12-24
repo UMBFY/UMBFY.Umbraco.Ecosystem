@@ -15,7 +15,7 @@ import "../content-studio-business-intelligence.element.js";
 const LEGACY_PATH_MAP: Record<string, string> = {
   "content-studio": "content-explorer",
   "content-studio-mappings": "settings",
-  "content-studio-ai": "settings",
+  "content-studio-ai": "ai-connectors",
   "content-studio-business-intelligence": "business-brand",
 };
 

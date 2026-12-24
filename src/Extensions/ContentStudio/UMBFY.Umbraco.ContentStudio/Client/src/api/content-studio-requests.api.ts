@@ -13,6 +13,7 @@ export interface ContentRequest {
   operation: string;
   instructions: string;
   providerConnectionId: string;
+  modelId: string;
   highPriority: boolean;
 }
 
@@ -29,6 +30,9 @@ export interface ContentRequestPreview {
   estimatedUsage: number;
   connectionName: string;
   connectionHost: string;
+  modelId: string;
+  /** The models that take over, in order, when a limit is reached. */
+  continuesWith: string[];
   includesBusinessContext: boolean;
   confirmationBound: string;
 }
@@ -50,6 +54,10 @@ export interface ContentRequestView {
   stopping: boolean;
   mine: boolean;
   proposalId: string;
+  /** The AI model that does or did the work. */
+  aiName: string;
+  /** The models that reached a limit before. */
+  switchedFrom: string[];
   message?: string | null;
   createdUtc: string;
 }

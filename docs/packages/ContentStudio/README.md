@@ -22,6 +22,7 @@ still does not transmit authored content or write CMS content.
 | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Boundaries, data contracts, Block Grid selection, proposal engine, security and integration |
 | [CONTENT-REQUESTS.md](CONTENT-REQUESTS.md) | Asking for text or translations from a page: queue, priority, messages, limits |
+| [AI-CONNECTORS.md](AI-CONNECTORS.md) | Connecting AI services, choosing models for each kind of work, and what happens at a limit |
 | [BACKOFFICE-UX.md](BACKOFFICE-UX.md) | All-pages, page workspace, scoring and review wireframes |
 | [DELIVERY-PLAN.md](DELIVERY-PLAN.md) | Progressive milestones, dependencies, release gates and deferred scope |
 | [ISSUE-BACKLOG.md](ISSUE-BACKLOG.md) | Small, agent-ready tasks with acceptance tests and prerequisites |

@@ -7,6 +7,7 @@ import "./content-studio-component-explorer.element.js";
 import "./content-studio-health-workspace.element.js";
 import "./content-studio-knowledge-workspace.element.js";
 import "./content-studio-settings-workspace.element.js";
+import "./content-studio-ai-connectors.element.js";
 import "./content-studio-ai-workspace.element.js";
 import "./content-studio-page-composer.element.js";
 import "./content-studio-activity-workspace.element.js";
@@ -23,6 +24,7 @@ type HostMode =
   | "knowledge"
   | "proposals"
   | "activity"
+  | "ai-connectors"
   | "settings";
 
 /**
@@ -53,6 +55,8 @@ export class ContentStudioViewHostElement extends UmbLitElement {
         return "proposals";
       case "activity":
         return "activity";
+      case "ai-connectors":
+        return "ai-connectors";
       case "settings":
         return "settings";
       case "component-explorer":
@@ -95,6 +99,12 @@ export class ContentStudioViewHostElement extends UmbLitElement {
         return html`
           <div class="host" data-testid="cs-view-knowledge">
             <umbfy-content-studio-knowledge-workspace></umbfy-content-studio-knowledge-workspace>
+          </div>
+        `;
+      case "ai-connectors":
+        return html`
+          <div class="host" data-testid="cs-view-ai-connectors">
+            <umbfy-content-studio-ai-connectors></umbfy-content-studio-ai-connectors>
           </div>
         `;
       case "settings":

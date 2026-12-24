@@ -14,7 +14,7 @@ import {
   CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
   CONTENT_STUDIO_VIEW_ONBOARDING_ALIAS,
   CONTENT_STUDIO_VIEW_PROPOSALS_ALIAS,
-  CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
+  CONTENT_STUDIO_VIEW_AI_CONNECTORS_ALIAS,
   CONTENT_STUDIO_NAV_ITEMS,
 } from "../../constants.js";
 import {
@@ -233,7 +233,7 @@ export class ContentStudioStudioOverviewElement extends UmbLitElement {
       hrefFor: (alias) => this.#hrefForAlias(alias),
       aliases: {
         business: CONTENT_STUDIO_VIEW_BUSINESS_ALIAS,
-        settings: CONTENT_STUDIO_VIEW_SETTINGS_ALIAS,
+        connectors: CONTENT_STUDIO_VIEW_AI_CONNECTORS_ALIAS,
         knowledge: CONTENT_STUDIO_VIEW_KNOWLEDGE_ALIAS,
       },
     });

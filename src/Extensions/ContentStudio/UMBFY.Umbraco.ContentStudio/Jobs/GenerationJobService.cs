@@ -2,12 +2,14 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Semantics;
+using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using Umbraco.Cms.Core.Models.Membership;
@@ -23,6 +25,7 @@ public sealed class GenerationJobService : IGenerationJobService
     private readonly IGenerationContentReader _contentReader;
     private readonly IContextIntelligenceAssembler _contextIntelligence;
     private readonly BusinessDiscoveryAuthorizationGuard _authorization;
+    private readonly IAiRoutingService _routing;
     private readonly IBusinessCultureCatalog? _cultures;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
 
@@ -32,6 +35,7 @@ public sealed class GenerationJobService : IGenerationJobService
         IGenerationContentReader contentReader,
         IContextIntelligenceAssembler contextIntelligence,
         BusinessDiscoveryAuthorizationGuard authorization,
+        IAiRoutingService routing,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
         IBusinessCultureCatalog? cultures = null)
     {
@@ -40,6 +44,7 @@ public sealed class GenerationJobService : IGenerationJobService
         _contentReader = contentReader ?? throw new ArgumentNullException(nameof(contentReader));
         _contextIntelligence = contextIntelligence ?? throw new ArgumentNullException(nameof(contextIntelligence));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
+        _routing = routing ?? throw new ArgumentNullException(nameof(routing));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _cultures = cultures;
     }
@@ -53,14 +58,16 @@ public sealed class GenerationJobService : IGenerationJobService
         ArgumentNullException.ThrowIfNull(user);
         EnsureEnabled();
         await EnsureCanCreateAsync(user, request, cancellationToken).ConfigureAwait(false);
+        AiRoute route = await RouteAsync(user, request, cancellationToken).ConfigureAwait(false);
 
         ContentStudioAiJobsOptions options = _options.CurrentValue;
         int estimated = Math.Clamp(request.EstimatedUsage ?? EstimateUsage(request), 1, 100_000);
-        string bound = BindConfirmation(user.Key, request, estimated);
+        string bound = BindConfirmation(user.Key, request, route, estimated);
         return new GenerationJobEstimate
         {
             EstimatedUsage = estimated,
             RequiresConfirmation = estimated >= 2_000,
+            ContinuesWith = route.NextNames,
             ConfirmationBound = bound,
             ExpiresUtc = DateTime.UtcNow.AddMinutes(15),
         };
@@ -75,12 +82,13 @@ public sealed class GenerationJobService : IGenerationJobService
         ArgumentNullException.ThrowIfNull(user);
         EnsureEnabled();
         await EnsureCanCreateAsync(user, request, cancellationToken).ConfigureAwait(false);
+        AiRoute route = await RouteAsync(user, request, cancellationToken).ConfigureAwait(false);
 
         ContentStudioAiJobsOptions options = _options.CurrentValue;
         int estimated = Math.Clamp(request.EstimatedUsage ?? EstimateUsage(request), 1, 100_000);
         if (estimated >= 2_000)
         {
-            string expected = BindConfirmation(user.Key, request, estimated);
+            string expected = BindConfirmation(user.Key, request, route, estimated);
             if (!string.Equals(request.ConfirmationBound, expected, StringComparison.Ordinal))
                 throw new GenerationJobValidationException(
                     "A confirmation bound to this estimate is required before enqueueing large jobs.");
@@ -213,6 +221,7 @@ public sealed class GenerationJobService : IGenerationJobService
             UpdatedUtc = now,
             ExpiresUtc = now.AddDays(options.EffectiveRetentionDays),
             Priority = request.Priority,
+            AiRouteJson = route.Job.Serialize(),
         };
 
         var audit = new GenerationJobAuditDto
@@ -292,15 +301,17 @@ public sealed class GenerationJobService : IGenerationJobService
         IReadOnlyList<string> requestRoles = NormalizeRoles(request.RequestedRoles);
         IReadOnlyList<string> existingRoles = ParseRoles(existing.RequestedRolesJson);
 
+        // The job may have continued with another model since. It is still what the person asked for.
+        (Guid askedConnection, string askedProvider, string askedModel) = GenerationJobRoute.RequestedBy(existing);
         if (existing.SiteRootKey != request.SiteRootKey
             || existing.ContentKey != request.ContentKey
             || !string.Equals(existing.Culture, requestCulture, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(existing.Segment, requestSegment, StringComparison.Ordinal)
             || !string.Equals(existing.ScopeKind, requestScope, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(existing.JobType, requestJobType, StringComparison.OrdinalIgnoreCase)
-            || existing.ProviderConnectionId != request.ProviderConnectionId
-            || !string.Equals(existing.ProviderId, requestProviderId, StringComparison.Ordinal)
-            || !string.Equals(existing.ModelId, requestModelId, StringComparison.Ordinal)
+            || askedConnection != request.ProviderConnectionId
+            || !string.Equals(askedProvider, requestProviderId, StringComparison.Ordinal)
+            || !string.Equals(askedModel, requestModelId, StringComparison.Ordinal)
             || !string.Equals(existing.BriefText, requestBrief, StringComparison.Ordinal)
             || !RolesEqual(existingRoles, requestRoles))
         {
@@ -487,6 +498,26 @@ public sealed class GenerationJobService : IGenerationJobService
             throw new GenerationJobDisabledException();
     }
 
+    /// <summary>Checks the chosen model, and fills in what follows from it.</summary>
+    private async Task<AiRoute> RouteAsync(IUser user, GenerationJobSubmitRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            AiRoute route = await _routing
+                .ResolveAsync(AiTasks.Improve, request.SiteRootKey, request.ProviderConnectionId, request.ModelId, user, cancellationToken)
+                .ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(request.ProviderId) && request.ProviderId.Trim() != route.Connection.ProviderId)
+                throw new GenerationJobValidationException("The AI connection belongs to another provider. Reload and try again.");
+            request.ProviderId = route.Connection.ProviderId;
+            request.ModelId = route.Job.Current.ModelId;
+            return route;
+        }
+        catch (PagePlanningException ex)
+        {
+            throw new GenerationJobValidationException(ex.Message);
+        }
+    }
+
     private async Task EnsureCanCreateAsync(IUser user, GenerationJobSubmitRequest request, CancellationToken cancellationToken)
     {
         if (request.ContentKey == Guid.Empty)
@@ -615,6 +646,8 @@ public sealed class GenerationJobService : IGenerationJobService
             StartedUtc = job.StartedUtc,
             CompletedUtc = job.CompletedUtc,
             Priority = job.Priority,
+            AiName = GenerationJobRoute.Read(job)?.Current.Name ?? string.Empty,
+            SwitchedFrom = GenerationJobRoute.Read(job)?.Left ?? [],
             ExpiresUtc = job.ExpiresUtc,
         };
 
@@ -656,13 +689,14 @@ public sealed class GenerationJobService : IGenerationJobService
             string.Join(',', NormalizeRoles(request.RequestedRoles)),
             request.ContentVersionId ?? string.Empty,
             request.ProviderConnectionId.ToString("N"),
+            request.ModelId ?? string.Empty,
             request.IncludeBusinessContext.ToString(),
             request.GenerationObjective ?? string.Empty);
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
-    private static string BindConfirmation(Guid principalKey, GenerationJobSubmitRequest request, int estimatedTokens)
+    private static string BindConfirmation(Guid principalKey, GenerationJobSubmitRequest request, AiRoute route, int estimatedTokens)
     {
         string material = string.Join('|',
             principalKey.ToString("N"),
@@ -674,6 +708,7 @@ public sealed class GenerationJobService : IGenerationJobService
             request.ProviderConnectionId.ToString("N"),
             request.ProviderId ?? string.Empty,
             request.ModelId ?? string.Empty,
+            route.NextFingerprint,
             request.ContentVersionId ?? string.Empty,
             request.SchemaFingerprint ?? string.Empty,
             request.MappingRevision.ToString(),

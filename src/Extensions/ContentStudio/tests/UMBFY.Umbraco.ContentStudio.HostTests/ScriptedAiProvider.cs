@@ -23,6 +23,9 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
     /// <summary>Runs while the service "thinks": what a person does in the meantime.</summary>
     public Func<Task>? WhileThinking { get; set; }
 
+    /// <summary>Models whose credit has run out.</summary>
+    public ConcurrentDictionary<string, bool> UsedUp { get; } = new();
+
     public ConcurrentQueue<AiStructuredGenerationRequest> Requests { get; } = new();
 
     /// <summary>What the service returns for a picture. Null: this connection cannot make pictures.</summary>
@@ -60,6 +63,8 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
         CancellationToken cancellationToken = default)
     {
         Requests.Enqueue(request);
+        if (UsedUp.ContainsKey(request.ModelId))
+            throw new AiProviderException(new AiProviderError(AiProviderErrorKind.QuotaExceeded, "No credit left.", Retryable: false));
         if (WhileThinking is { } meanwhile)
             await meanwhile();
         if (request.UntrustedSegments.FirstOrDefault(s => s.Label == "texts")?.Text is { } texts)

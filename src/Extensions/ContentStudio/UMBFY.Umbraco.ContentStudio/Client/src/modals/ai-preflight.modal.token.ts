@@ -8,6 +8,8 @@ export type AiPreflightModalData = {
   connectionHost: string;
   connectionName: string;
   modelId: string;
+  /** The models that take over, in order, when a limit is reached. */
+  continuesWith: string[];
   dataCategories: string[];
   estimatedUsage: number;
   requiresConfirmation: boolean;

@@ -15,7 +15,7 @@ that off and list the host yourself.
 
 ## Connect
 
-1. In Settings → AI providers, choose **OpenRouter** and enter your key.
+1. In Content Studio → AI connectors, choose **Add connection** and **OpenRouter**, and enter your key.
 2. Choose who may handle your content.
 3. Pick a text model, and a picture model if you want pictures. Filter the list by free or paid.
 
@@ -32,6 +32,7 @@ This follows what OpenRouter knows about each service. Your account settings the
 
 ## Good to know
 
+- A connection can allow several models. When a free one reaches its limit, the next model you chose can go on.
 - Free models have limits for each minute and each day, are often busy, and can be slow or disappear. For daily work, choose a
   paid model.
 - **Thinking before writing** (under More settings) is off by default. With it on, a page plan can take minutes.

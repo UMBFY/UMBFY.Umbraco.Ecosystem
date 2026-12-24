@@ -441,6 +441,7 @@ public sealed class BusinessDiscoveryHardeningTests
             AiOutboundPurpose purpose,
             Guid siteRootKey,
             Guid? actingUserKey = null,
+            AiModelUse? model = null,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(new AiResolvedConnection(
                 id.ToString("N"),

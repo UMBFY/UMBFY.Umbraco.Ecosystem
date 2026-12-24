@@ -341,6 +341,45 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         return Task.FromResult(true);
     }
 
+    public Task<bool> TrySwitchModelAsync(
+        GenerationJobDto job,
+        string leaseOwner,
+        int expectedRevision,
+        GenerationJobAuditDto audit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using IScope scope = _scopeProvider.CreateWriteScope();
+        int affected = scope.Database.Execute(
+            $"""
+             UPDATE {Jobs}
+             SET state = @0, leaseOwner = @1, leaseExpiresUtc = @2, heartbeatUtc = NULL, attemptCount = 0,
+                 providerConnectionId = @3, providerId = @4, modelId = @5, aiRouteJson = @6,
+                 revision = revision + 1, updatedUtc = @7
+             WHERE id = @8 AND state = @9 AND leaseOwner = @10 AND revision = @11
+             """,
+            GenerationJobStates.Queued,
+            string.Empty,
+            ContentStudioPersistenceConstants.NoLeaseExpiresUtc,
+            job.ProviderConnectionId,
+            job.ProviderId,
+            job.ModelId,
+            (object?)job.AiRouteJson ?? DBNull.Value,
+            DateTime.UtcNow,
+            job.Id,
+            GenerationJobStates.Running,
+            leaseOwner,
+            expectedRevision);
+        if (affected == 1)
+            scope.Database.Insert(audit);
+        scope.Complete();
+        return Task.FromResult(affected == 1);
+    }
+
     public Task<bool> TryCancelRunningAsync(
         GenerationJobDto job,
         string leaseOwner,

@@ -1,4 +1,5 @@
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 
 namespace UMBFY.Umbraco.ContentStudio.Pictures;
 
@@ -21,13 +22,24 @@ public sealed class GeneratePictureRequest
     /// <summary>What the picture should show. This is the only thing sent to the AI service besides fixed rules.</summary>
     public string Description { get; set; } = string.Empty;
 
+    /// <summary>The AI connection and one of its picture models. Empty uses what an administrator chose for pictures.</summary>
+    public Guid ProviderConnectionId { get; set; }
+
+    public string? ModelId { get; set; }
+
     public string? IdempotencyKey { get; set; }
 }
 
 public sealed record GeneratedPicturesView
 {
-    /// <summary>False when the page's AI connection cannot make pictures.</summary>
-    public required bool Available { get; init; }
+    /// <summary>False when there is no picture model that this person can use.</summary>
+    public bool Available => Options.Count > 0;
+
+    /// <summary>The picture models to choose from, the suggested one first.</summary>
+    public required IReadOnlyList<AiModelOption> Options { get; init; }
+
+    /// <summary>What an administrator chose for pictures, in the order in which the models continue.</summary>
+    public IReadOnlyList<AiModelChoice> Order { get; init; } = [];
 
     /// <summary>Pictures waiting for approval, newest first.</summary>
     public required IReadOnlyList<GeneratedPictureView> Pictures { get; init; }

@@ -1,10 +1,10 @@
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
-import { CONTENT_STUDIO_SECTION_PATH } from "../../constants.js";
+import { CONTENT_STUDIO_AI_CONNECTORS_HREF, CONTENT_STUDIO_SECTION_PATH } from "../../constants.js";
 import { css, customElement, html, nothing, property, state, type PropertyValues } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
-import { fetchAiConnections, type AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
+import { fetchAiChoices, type AiChoices, type AiJobModel } from "../../api/content-studio-ai-models.api.js";
 import {
   fetchScopedComponentIntelligence,
   type ScopedComponentIntelligenceCatalogue,
@@ -37,7 +37,9 @@ import {
   type StudioSnapshot,
 } from "../../context/content-studio-studio.context.js";
 import { resolveDocumentLabels } from "../../api/content-studio-entity-labels.js";
-import { EMPTY_GUID, filterConnectionsForSite } from "./content-studio-ai-workspace.helpers.js";
+import { defaultModel, modelsFor, noModelTerm } from "./ai-model-choice.js";
+import "./content-studio-ai-model-select.element.js";
+import { EMPTY_GUID } from "./content-studio-ai-workspace.helpers.js";
 import { normalizeBusinessProfileStatus } from "./studio-ai-eligibility.js";
 import { DestinationRequestGate, studioScopeKey } from "./studio-destination.shared.js";
 import "./content-studio-page-content.element.js";
@@ -95,13 +97,13 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
   private _propertyTypeKey = "";
 
   @state()
-  private _connectionId = "";
+  private _model?: AiJobModel;
 
   @state()
   private _includeBusinessContext = false;
 
   @state()
-  private _connections: AiConnectionView[] = [];
+  private _choices?: AiChoices;
 
   @state()
   private _scoped?: ScopedComponentIntelligenceCatalogue;
@@ -164,8 +166,8 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
           this._scoped = undefined;
           this._documentTypeChoices = [];
           this._compositionChoices = [];
-          this._connections = [];
-          this._connectionId = "";
+          this._choices = undefined;
+          this._model = undefined;
           this._planView = undefined;
           this._job = undefined;
           this._error = undefined;
@@ -177,7 +179,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
           this._propertyTypeKey = "";
           this.#invalidatePendingConfirmation();
           void this.#bootstrap();
-        } else if (!this._busy && !this._connections.length && snapshot.selectedSiteRootKey) {
+        } else if (!this._busy && !this._choices && snapshot.selectedSiteRootKey) {
           void this.#bootstrap();
         }
       });
@@ -244,13 +246,13 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     const req = this.#gate.begin(this.#studio?.createScopeSignal());
     this._busy = true;
     try {
-      const [connections, capabilities] = await Promise.all([
-        fetchAiConnections(() => this.#authConfig(), req.signal),
+      const [choices, capabilities] = await Promise.all([
+        fetchAiChoices(snap.selectedSiteRootKey, () => this.#authConfig(), req.signal),
         fetchPagePlanCapabilities(() => this.#authConfig(), req.signal),
       ]);
       if (!req.isCurrent()) return;
-      this._connections = filterConnectionsForSite(connections, snap.selectedSiteRootKey);
-      this._connectionId = this._connections[0]?.id ?? "";
+      this._choices = choices;
+      this._model = defaultModel(choices, "page");
       this._capabilities = capabilities;
       await this.#refreshScoped(req);
     } catch (error) {
@@ -352,7 +354,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
 
   async #generate(options?: { useConfirmedEstimate?: boolean }) {
     const snap = this._snapshot;
-    if (!snap?.selectedSiteRootKey || !this._connectionId || !this._documentTypeKey) return;
+    if (!snap?.selectedSiteRootKey || !this._model || !this._documentTypeKey) return;
     this._busy = true;
     this._error = undefined;
     this._errorKind = undefined;
@@ -361,7 +363,6 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
     try {
       await this.#refreshScoped(req);
       if (!req.isCurrent()) return;
-      const connection = this._connections.find((c) => c.id === this._connectionId);
       const estimateBody: PagePlanEstimateRequest = {
         pageName: this._pageName.trim() || undefined,
         schemaFingerprint: this._scoped?.schemaFingerprint,
@@ -371,9 +372,8 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
         parentDocumentKey: this._parentOrDocumentKey || undefined,
         targetDocumentTypeKey: this._documentTypeKey,
         targetPropertyTypeKey: this._propertyTypeKey || undefined,
-        providerConnectionId: this._connectionId,
-        providerId: connection?.providerId,
-        modelId: connection?.modelId,
+        providerConnectionId: this._model.connectionId,
+        modelId: this._model.modelId,
         includeBusinessContext: this._includeBusinessContext && hasActiveProfile(snap),
         brief: this._brief.trim() || undefined,
         pageObjective: this._objective.trim() || undefined,
@@ -689,25 +689,27 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
       value: p.propertyTypeKey,
       selected: p.propertyTypeKey === this._propertyTypeKey,
     }));
-    const connectionOptions = this._connections.map((c) => ({
-      name: c.displayName,
-      value: c.id,
-      selected: c.id === this._connectionId,
-    }));
 
     const header = pageHeader(
       this.localize.term("contentStudio_pageComposerTitle"),
       this.localize.term("contentStudio_pageComposerTagline"),
     );
-    if (this._capabilities && !this._connections.length) {
+    if (this._capabilities && this._choices && !this._model) {
       return html`
         <div class="page" data-testid="cs-page-composer">
           ${header}
           <uui-box data-testid="cs-page-composer-needs-ai">
-            <p>${this.localize.term("contentStudio_pageComposerNeedsAi")}</p>
-            <uui-button look="primary" color="positive" href=${`${CONTENT_STUDIO_SECTION_PATH}/view/onboarding`}
-              >${this.localize.term("contentStudio_studioConnectAi")}</uui-button
-            >
+            ${this._choices.blocked === "consent"
+              ? html`<p>${this.localize.term(noModelTerm(this._choices))}</p>
+                  <uui-button
+                    look="primary"
+                    href=${CONTENT_STUDIO_AI_CONNECTORS_HREF}
+                    label=${this.localize.term("contentStudio_aiOpenConnectors")}
+                  ></uui-button>`
+              : html`<p>${this.localize.term("contentStudio_pageComposerNeedsAi")}</p>
+                  <uui-button look="primary" color="positive" href=${`${CONTENT_STUDIO_SECTION_PATH}/view/onboarding`}
+                    >${this.localize.term("contentStudio_studioConnectAi")}</uui-button
+                  >`}
           </uui-box>
         </div>
       `;
@@ -834,20 +836,16 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               </uui-form-layout-item>`
             : nothing}
 
-          ${connectionOptions.length > 1
-            ? html`<uui-form-layout-item>
-                <uui-label slot="label" for="cs-pc-connection">${this.localize.term("contentStudio_aiStudioConnection")}</uui-label>
-                <select
-                  id="cs-pc-connection"
-                  data-testid="cs-page-composer-connection"
-                  ?disabled=${this._busy}
-                  @change=${(e: Event) => {
-                    this._connectionId = (e.target as HTMLSelectElement).value;
-                    this.#invalidatePendingConfirmation();
-                  }}
-                >${selectOptions(connectionOptions)}</select>
-              </uui-form-layout-item>`
-            : nothing}
+          <umbfy-content-studio-ai-model-select
+            .models=${modelsFor(this._choices, "page")}
+            .order=${this._choices?.tasks.page ?? []}
+            .value=${this._model}
+            ?disabled=${this._busy}
+            @umbfy-ai-model-change=${(e: CustomEvent<AiJobModel>) => {
+              this._model = e.detail;
+              this.#invalidatePendingConfirmation();
+            }}
+          ></umbfy-content-studio-ai-model-select>
 
           ${hasActiveProfile(snap)
             ? html`<uui-form-layout-item>
@@ -897,7 +895,7 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
               look="primary"
               color="positive"
               data-testid="cs-page-composer-generate"
-              ?disabled=${this._busy || !this._connectionId || !this._documentTypeKey || !this._parentOrDocumentKey}
+              ?disabled=${this._busy || !this._model || !this._documentTypeKey || !this._parentOrDocumentKey}
               @click=${() => {
                 this.#invalidatePendingConfirmation();
                 void this.#generate();

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
@@ -23,6 +24,7 @@ public sealed class PageContentService : IPageContentService
     private const int ConfirmationThreshold = 2_000;
 
     private readonly IPagePlanningService _plans;
+    private readonly IAiRoutingService _routing;
     private readonly IGenerationJobStore _jobs;
     private readonly IProposalStore _proposals;
     private readonly IContentStudioAccessService _access;
@@ -39,6 +41,7 @@ public sealed class PageContentService : IPageContentService
 
     public PageContentService(
         IPagePlanningService plans,
+        IAiRoutingService routing,
         IGenerationJobStore jobs,
         IProposalStore proposals,
         IContentStudioAccessService access,
@@ -54,6 +57,7 @@ public sealed class PageContentService : IPageContentService
         ILogger<PageContentService> logger)
     {
         _plans = plans ?? throw new ArgumentNullException(nameof(plans));
+        _routing = routing ?? throw new ArgumentNullException(nameof(routing));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _access = access ?? throw new ArgumentNullException(nameof(access));
@@ -90,6 +94,7 @@ public sealed class PageContentService : IPageContentService
             RequiresConfirmation = estimate >= ConfirmationThreshold,
             ConfirmationBound = PagePlanConfirmation.Issue(_protector, Binding(approved, request, user, estimate), now, expires),
             ExpiresUtc = expires,
+            ContinuesWith = approved.Route.NextNames,
         };
     }
 
@@ -120,8 +125,7 @@ public sealed class PageContentService : IPageContentService
 
         return await QueueAsync(
                 approved.Context,
-                approved.Connection.ProviderId,
-                approved.Connection.ModelId,
+                approved.Route,
                 IdempotencyKey(request.IdempotencyKey, $"{user.Key:N}:{request.PlanProposalId:N}:{request.ExpectedPlanRevision}"),
                 estimate,
                 user,
@@ -153,11 +157,15 @@ public sealed class PageContentService : IPageContentService
         PagePlanJobContext context = loaded.Context;
         context.Rewrite = new PageContentRewrite(proposalId, sectionId, instruction);
 
+        AiRoute route = await _routing
+            .ResolveAsync(
+                AiTasks.Page, context.Request.SiteRootKey, context.Request.ProviderConnectionId, context.Request.ModelId, user, cancellationToken)
+            .ConfigureAwait(false);
+
         // One section is a small, bounded cost that the reviewer asked for, so it needs no separate confirmation.
         return await QueueAsync(
                 context,
-                loaded.Job.ProviderId,
-                loaded.Job.ModelId,
+                route,
                 IdempotencyKey(request.IdempotencyKey, $"{user.Key:N}:{proposalId:N}:{sectionId}:{instruction}"),
                 EstimatePerCall(context.Request),
                 user,
@@ -167,8 +175,7 @@ public sealed class PageContentService : IPageContentService
 
     private async Task<GenerationJobView> QueueAsync(
         PagePlanJobContext context,
-        string providerId,
-        string? modelId,
+        AiRoute route,
         string idempotencyKey,
         int estimate,
         IUser user,
@@ -211,8 +218,9 @@ public sealed class PageContentService : IPageContentService
             RequestedByPrincipalKey = user.Key,
             PermissionSnapshotHash = Hash($"{user.Key:N}:{parent:N}"),
             ProviderConnectionId = submit.ProviderConnectionId,
-            ProviderId = providerId,
-            ModelId = modelId ?? string.Empty,
+            ProviderId = route.Connection.ProviderId,
+            ModelId = route.Connection.ModelId ?? string.Empty,
+            AiRouteJson = route.Job.Serialize(),
             PromptTemplateVersion = PagePlanPromptTemplates.PageContentVersion,
             IdempotencyKey = idempotencyKey,
             MaxAttempts = options.EffectiveMaxAttempts,
@@ -735,7 +743,7 @@ public sealed class PageContentService : IPageContentService
             approved.Context.Request,
             estimate,
             $"{approved.Context.PlanningCatalogueFingerprint}|{request.PlanProposalId:N}|{request.ExpectedPlanRevision}",
-            approved.Connection,
+            approved.Route,
             approved.Context.Business);
 
     /// <summary>One call per section plus one for the page's own fields; each repeats the brief and business context.</summary>

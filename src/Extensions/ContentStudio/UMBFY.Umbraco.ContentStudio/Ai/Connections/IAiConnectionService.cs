@@ -54,13 +54,15 @@ public interface IAiConnectionService
 
     /// <summary>
     /// Decrypts the credential in memory for one authorised outbound operation. Throws
-    /// <see cref="AiConnectionPolicyException"/> before decryption when any precondition fails.
+    /// <see cref="AiConnectionPolicyException"/> before decryption when any precondition fails. The result has the
+    /// <paramref name="model"/> of the job, which the connection must allow; without one it has the connection's own.
     /// </summary>
     Task<AiResolvedConnection> ResolveForOutboundAsync(
         Guid id,
         AiOutboundPurpose purpose,
         Guid siteRootKey,
         Guid? actingUserKey = null,
+        AiModelUse? model = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>Runs the provider's connection test. Sends no authored content.</summary>

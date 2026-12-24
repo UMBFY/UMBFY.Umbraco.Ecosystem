@@ -9,6 +9,7 @@
 - Add `AiProviderQuota.IsExhausted`, which tells "no credit left" from "too busy" in an HTTP 429 answer.
 - Add the optional `IAiImageGenerator` capability with `AiImageGenerationRequest`, `AiImageGenerationResult` and
   `AiImageShape`. A provider marks an image call with `AiImageResponse.IsImageCall`, so that core allows a larger answer.
+- `IAiImageGenerator.ImageModelSettingId` names the setting with the picture model. Content Studio sets it for each job.
 - Provider contract version **1.3** (additive; providers built for 1.x keep working).
 
 ## 0.3.1

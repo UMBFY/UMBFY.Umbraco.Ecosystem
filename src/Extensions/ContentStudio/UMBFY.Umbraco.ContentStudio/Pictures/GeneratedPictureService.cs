@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Authorization;
@@ -43,7 +44,7 @@ public sealed class GeneratedPictureService : IGeneratedPictureService
     private readonly IPictureLibrary _library;
     private readonly IGenerationJobStore _jobs;
     private readonly IProposalStore _proposals;
-    private readonly IAiConnectionStore _connections;
+    private readonly IAiRoutingService _routing;
     private readonly IContentStudioAiProviderRegistry _providers;
     private readonly IContentStudioAccessService _access;
     private readonly IOptionsMonitor<ContentStudioAiJobsOptions> _options;
@@ -55,7 +56,7 @@ public sealed class GeneratedPictureService : IGeneratedPictureService
         IPictureLibrary library,
         IGenerationJobStore jobs,
         IProposalStore proposals,
-        IAiConnectionStore connections,
+        IAiRoutingService routing,
         IContentStudioAiProviderRegistry providers,
         IContentStudioAccessService access,
         IOptionsMonitor<ContentStudioAiJobsOptions> options,
@@ -66,7 +67,7 @@ public sealed class GeneratedPictureService : IGeneratedPictureService
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _jobs = jobs ?? throw new ArgumentNullException(nameof(jobs));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
-        _connections = connections ?? throw new ArgumentNullException(nameof(connections));
+        _routing = routing ?? throw new ArgumentNullException(nameof(routing));
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _access = access ?? throw new ArgumentNullException(nameof(access));
         _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -90,8 +91,16 @@ public sealed class GeneratedPictureService : IGeneratedPictureService
             }
         }
 
-        AiConnectionDto? connection = await ConnectionAsync(page, cancellationToken).ConfigureAwait(false);
-        return new GeneratedPicturesView { Available = connection is not null && CanGenerate(connection), Pictures = pictures };
+        GenerationJobDto? source = await _jobs.GetAsync(page.JobId, cancellationToken).ConfigureAwait(false);
+        AiChoicesView? choices = source is null
+            ? null
+            : await _routing.GetAsync(source.SiteRootKey, user, cancellationToken).ConfigureAwait(false);
+        return new GeneratedPicturesView
+        {
+            Options = choices is null ? [] : Options(choices, source!),
+            Order = choices?.Tasks[AiTasks.Picture] ?? [],
+            Pictures = pictures,
+        };
     }
 
     public async Task<GenerationJobView> StartAsync(
@@ -124,17 +133,17 @@ public sealed class GeneratedPictureService : IGeneratedPictureService
                 "You cannot add a picture to the media library for this field, or the field does not accept images.");
         }
 
-        if (await ConnectionAsync(page, cancellationToken).ConfigureAwait(false) is not { } connection
-            || !connection.Enabled
-            || (connection.OwnerUserKey != Guid.Empty && connection.OwnerUserKey != user.Key)
-            || !CanGenerate(connection))
-        {
-            throw new PagePlanningValidationException(
-                "The AI connection of this page cannot make pictures. Add an image model to it under AI connections.");
-        }
+        AiModelChoice choice = request.ProviderConnectionId != Guid.Empty
+            ? new AiModelChoice(request.ProviderConnectionId, request.ModelId ?? string.Empty)
+            : Options(await _routing.GetAsync(source.SiteRootKey, user, cancellationToken).ConfigureAwait(false), source).FirstOrDefault() is { } option
+                ? new AiModelChoice(option.ConnectionId, option.ModelId)
+                : throw new PagePlanningValidationException("No AI connection can make pictures here yet. An administrator can add a picture model or give consent under AI connectors.");
+        AiRoute route = await _routing
+            .ResolveAsync(AiTasks.Picture, source.SiteRootKey, choice.ConnectionId, choice.ModelId, user, cancellationToken)
+            .ConfigureAwait(false);
 
         string context = JsonSerializer.Serialize(new PictureJobContext(
-            page.PlanProposalId, slot.SectionId, slot.Slot, description, PicturePrompt.Shape(slot.Size), PagePlanConnectionFence.Capture(connection)));
+            page.PlanProposalId, slot.SectionId, slot.Slot, description, PicturePrompt.Shape(slot.Size), route.Job.Current.Fingerprint));
         string? supplied = request.IdempotencyKey?.Trim();
         if (supplied is { Length: > 128 })
             throw new PagePlanningValidationException("Idempotency key must be 128 characters or fewer.");
@@ -168,9 +177,10 @@ public sealed class GeneratedPictureService : IGeneratedPictureService
             JobContextJson = context,
             RequestedByPrincipalKey = user.Key,
             PermissionSnapshotHash = Hash($"{user.Key:N}:{source.ContentKey:N}"),
-            ProviderConnectionId = connection.Id,
-            ProviderId = connection.ProviderId,
-            ModelId = connection.ModelId ?? string.Empty,
+            ProviderConnectionId = route.Job.Current.ConnectionId,
+            ProviderId = route.Job.Current.ProviderId,
+            ModelId = route.Job.Current.ModelId,
+            AiRouteJson = route.Job.Serialize(),
             PromptTemplateVersion = PicturePrompt.Version,
             IdempotencyKey = key,
             MaxAttempts = options.EffectiveMaxAttempts,
@@ -298,24 +308,18 @@ public sealed class GeneratedPictureService : IGeneratedPictureService
             ? new Found(picture, job)
             : null;
 
-    /// <summary>The connection that wrote the page also makes its pictures.</summary>
-    private async Task<AiConnectionDto?> ConnectionAsync(PageContentView page, CancellationToken cancellationToken) =>
-        await _jobs.GetAsync(page.JobId, cancellationToken).ConfigureAwait(false) is { } job
-            ? await _connections.GetConnectionAsync(job.ProviderConnectionId, cancellationToken).ConfigureAwait(false)
-            : null;
-
-    private bool CanGenerate(AiConnectionDto connection)
+    /// <summary>What an administrator chose for pictures comes first, then the connection that wrote the page.</summary>
+    /// <summary>The suggested model first: what an administrator chose, else one from the connection that wrote the page.</summary>
+    private static IReadOnlyList<AiModelOption> Options(AiChoicesView choices, GenerationJobDto source)
     {
-        try
-        {
-            return connection.Enabled
-                && _providers.FindProvider(connection.ProviderId) is IAiImageGenerator generator
-                && generator.CanGenerateImages(JsonSerializer.Deserialize<Dictionary<string, string>>(connection.SettingsJson) ?? []);
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
+        AiModelChoice? chosen = choices.Tasks[AiTasks.Picture].Count > 0 ? choices.Defaults[AiTasks.Picture] : null;
+        return
+        [
+            .. choices.Options.Where(o => o.Picture).OrderBy(o =>
+                chosen is not null && chosen.ConnectionId == o.ConnectionId && chosen.ModelId == o.ModelId ? 0
+                : o.ConnectionId == source.ProviderConnectionId ? 1
+                : 2),
+        ];
     }
 
     private static GenerationJobAuditDto Audit(GenerationJobDto job, Guid actor, string action, string detail) =>

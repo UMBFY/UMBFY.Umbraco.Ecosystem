@@ -24,6 +24,10 @@ export interface AiConnectionView {
   endpointHost: string;
   endpointBaseUrl: string;
   modelId: string;
+  /** The text models that jobs may use, its own one first. */
+  allowedModels: string[];
+  /** The picture models that jobs may use. */
+  allowedPictureModels: string[];
   authenticationMode: string;
   settings: Record<string, string>;
   credentialState: string;
@@ -55,6 +59,9 @@ export interface AiConnectionWriteRequest {
   displayName?: string;
   endpointBaseUrl?: string;
   modelId?: string;
+  /** Left out: the stored list stays. */
+  allowedModels?: string[];
+  allowedPictureModels?: string[];
   authenticationMode?: string;
   settings?: Record<string, string>;
   siteScopeKey?: string;

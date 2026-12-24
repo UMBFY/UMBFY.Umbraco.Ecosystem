@@ -304,7 +304,7 @@ public sealed class GenerationWorkspaceCultureAuthorizationTests
             Task.FromResult(0);
 
         public Task<AiResolvedConnection> ResolveForOutboundAsync(
-            Guid id, AiOutboundPurpose purpose, Guid siteRootKey, Guid? actingUserKey = null, CancellationToken cancellationToken = default) =>
+            Guid id, AiOutboundPurpose purpose, Guid siteRootKey, Guid? actingUserKey = null, AiModelUse? model = null, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<AiConnectionTestResult> TestAsync(Guid id, Guid actorKey, CancellationToken cancellationToken = default) =>

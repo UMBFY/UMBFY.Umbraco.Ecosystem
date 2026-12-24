@@ -45,7 +45,7 @@ describe("model picker", () => {
   it("finds every word in the name or the id, and sorts numbers as numbers", () => {
     const models = [model("writer-10"), model("writer-2"), model("painter", { displayName: "Big Painter" })];
     expect(searchModels(models, "").map((m) => m.modelId)).toEqual(["painter", "writer-2", "writer-10"]);
-    expect(searchModels(models, "", "writer-10")[0].modelId).toBe("writer-10");
+    expect(searchModels(models, "", ["writer-10"])[0].modelId).toBe("writer-10");
     expect(searchModels(models, "BIG paint").map((m) => m.modelId)).toEqual(["painter"]);
     expect(searchModels(models, "big writer")).toEqual([]);
   });

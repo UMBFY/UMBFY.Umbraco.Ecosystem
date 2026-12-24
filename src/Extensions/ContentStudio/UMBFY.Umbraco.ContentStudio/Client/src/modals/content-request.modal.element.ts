@@ -2,7 +2,7 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
-import { fetchAiConnections, type AiConnectionView } from "../api/content-studio-ai-connections.api.js";
+import { fetchAiChoices, type AiChoices, type AiJobModel } from "../api/content-studio-ai-models.api.js";
 import { ContentStudioRequestError, formatContentStudioValidationError } from "../api/content-studio-http.js";
 import { fetchContentStudioInventoryItem } from "../api/content-studio-intelligence.api.js";
 import { fetchContentStudioLanguagesResult, type ContentStudioLanguage } from "../api/content-studio-languages.js";
@@ -14,7 +14,8 @@ import {
   type ContentRequestPreview,
 } from "../api/content-studio-requests.api.js";
 import { announceRequestChange, languageName, requestAuth, summarize } from "../components/requests/content-requests.shared.js";
-import { filterConnectionsForSite } from "../components/studio/content-studio-ai-workspace.helpers.js";
+import { defaultModel, modelsFor, noModelTerm } from "../components/studio/ai-model-choice.js";
+import "../components/studio/content-studio-ai-model-select.element.js";
 import { DestinationRequestGate } from "../components/studio/studio-destination.shared.js";
 import { contentStudioSelectStyles, selectOptions, type SelectChoice } from "../ui/select.js";
 import type { ContentRequestModalData } from "./content-request.modal.token.js";
@@ -36,7 +37,7 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
   private _languages: ContentStudioLanguage[] = [];
 
   @state()
-  private _connections: AiConnectionView[] = [];
+  private _choices?: AiChoices;
 
   @state()
   private _request: ContentRequest = {
@@ -48,6 +49,7 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
     operation: OPERATIONS[0].value,
     instructions: "",
     providerConnectionId: "",
+    modelId: "",
     highPriority: false,
   };
 
@@ -94,13 +96,12 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
   #load = () =>
     this.#run(async (signal, isCurrent) => {
       const contentKey = this.data?.contentKey ?? "";
-      const [page, languages, connections] = await Promise.all([
+      const [page, languages] = await Promise.all([
         fetchContentStudioInventoryItem(this.#auth, contentKey, undefined, signal).catch((error: unknown) => {
           if (error instanceof ContentStudioRequestError && error.status === 404) return undefined;
           throw error;
         }),
         fetchContentStudioLanguagesResult(this.#auth, signal),
-        fetchAiConnections(this.#auth, signal),
       ]);
       if (!isCurrent()) return;
       if (!page) {
@@ -108,16 +109,24 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
         return;
       }
 
+      const choices = await fetchAiChoices(page.siteRootKey ?? "", this.#auth, signal);
+      if (!isCurrent()) return;
       this._pageName = page.name;
       this._languages = languages.languages;
-      this._connections = filterConnectionsForSite(connections, page.siteRootKey ?? "");
+      this._choices = choices;
       const known = (culture?: string | null) => languages.languages.find((l) => l.isoCode === culture)?.isoCode;
       const culture =
         known(this.data?.culture) ?? (languages.languages.find((l) => l.isDefault) ?? languages.languages[0])?.isoCode ?? "";
-      this._request = { ...this._request, contentKey, culture, providerConnectionId: this._connections[0]?.id ?? "" };
+      this._request = { ...this._request, contentKey, culture, ...this.#startModel(this._request.kind) };
       this.#pickOnlyTarget();
       this._loaded = true;
     });
+
+  /** Each kind of work starts with its own default model. */
+  #startModel(kind: ContentRequestKind) {
+    const model = defaultModel(this._choices, kind);
+    return { providerConnectionId: model?.connectionId ?? "", modelId: model?.modelId ?? "" };
+  }
 
   /** With two languages there is nothing to choose. */
   #pickOnlyTarget() {
@@ -203,7 +212,7 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
           data-testid=${`cs-request-kind-${value}`}
           ?disabled=${value === "translate" && this._languages.length < 2}
           label=${this.localize.term(term)}
-          @click=${() => this.#choose({ kind: value })}
+          @click=${() => this.#choose({ kind: value, ...this.#startModel(value) })}
         ></uui-button>`,
       )}
     </uui-button-group>`;
@@ -253,14 +262,13 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
                 @input=${(e: Event) => this.#choose({ instructions: (e.target as HTMLInputElement).value })}
               ></uui-textarea>
             </div>`}
-      ${this._connections.length > 1
-        ? this.#select(
-            "cs-rq-connection",
-            "contentStudio_aiStudioConnection",
-            this._connections.map((c) => ({ name: c.displayName, value: c.id, selected: c.id === r.providerConnectionId })),
-            (providerConnectionId) => this.#choose({ providerConnectionId }),
-          )
-        : nothing}
+      <umbfy-content-studio-ai-model-select
+        .models=${modelsFor(this._choices, r.kind)}
+        .order=${this._choices?.tasks[r.kind] ?? []}
+        .value=${{ connectionId: r.providerConnectionId, modelId: r.modelId }}
+        @umbfy-ai-model-change=${(e: CustomEvent<AiJobModel>) =>
+          this.#choose({ providerConnectionId: e.detail.connectionId, modelId: e.detail.modelId })}
+      ></umbfy-content-studio-ai-model-select>
       <div class="options">
         ${this.#checkbox(
           this.localize.term("contentStudio_requestPagesBelow"),
@@ -284,7 +292,15 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
         ? html`<ul>
               ${included.map((page) => html`<li>${page.name} <span class="muted">${page.languages}</span></li>`)}
             </ul>
-            <p>${this.localize.term("contentStudio_requestSentTo", preview.connectionName, preview.connectionHost)}</p>
+            <p>${this.localize.term(
+                "contentStudio_requestSentTo",
+                [preview.connectionName, preview.modelId].filter(Boolean).join(" · "),
+                preview.connectionHost,
+              )}
+            </p>
+            ${preview.continuesWith.length
+              ? html`<p>${this.localize.term("contentStudio_aiModelContinues", preview.continuesWith.join(", "))}</p>`
+              : nothing}
             ${preview.includesBusinessContext
               ? html`<p>${this.localize.term("contentStudio_requestBusiness")}</p>`
               : nothing}
@@ -306,9 +322,9 @@ export class ContentStudioRequestModalElement extends UmbModalBaseElement<Conten
       <div class="body">
         ${this._pageName ? html`<h3>${this._pageName}</h3>` : nothing}
         ${this._loaded
-          ? this._connections.length
+          ? this._request.providerConnectionId
             ? this.#renderForm()
-            : html`<p role="status">${this.localize.term("contentStudio_requestNoConnection")}</p>`
+            : html`<p role="status">${this.localize.term(noModelTerm(this._choices))}</p>`
           : nothing}
         ${this._preview ? this.#renderPreview(this._preview) : nothing}
         ${this._busy ? html`<uui-loader></uui-loader>` : nothing}

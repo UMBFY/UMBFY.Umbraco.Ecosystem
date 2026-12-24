@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### Next
+- **Added:** the page "AI connectors". It shows every installed AI package with a switch, all connections, and which AI does
+  what on each website. The AI tab of Settings moved there; old links still work.
+- **Added:** a connection can allow several text and picture models. Every form has one "AI model" list, so each request can use
+  a different service or model. Pictures have their own choice.
+- **Added:** the model that continues when a limit is reached or the credit has run out. Nothing is chosen by default. The
+  form names it before you start, and the request shows what was used (ADR-0031).
+- **Changed:** the database gets the tables `umbfyContentStudioAiDefaults` and `umbfyContentStudioAiConnector`, and one new column
+  on the connections and jobs tables. A picture job that waits during the upgrade may ask to be started again.
 - **Added:** the package `UMBFY.Umbraco.ContentStudio.AI.OpenRouter`: one key for the models of many makers, free and paid. You
   only enter the key, and choose whether services that may keep content or train on it are allowed.
 - **Changed:** `MaxResponseBytes` is now 4,000,000 by default, because the model list of a large gateway came close to the limit.

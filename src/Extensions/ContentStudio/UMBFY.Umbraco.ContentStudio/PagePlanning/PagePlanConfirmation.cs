@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
-using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 
 namespace UMBFY.Umbraco.ContentStudio.PagePlanning;
 
@@ -14,7 +14,7 @@ internal static class PagePlanConfirmation
 
     internal static string Binding(
         Guid principal, PagePlanSubmitRequest request, int estimate, string catalogueFingerprint,
-        AiConnectionDto connection, ContextIntelligenceJobContext? business) =>
+        AiRoute route, ContextIntelligenceJobContext? business) =>
         Fingerprint(JsonSerializer.SerializeToElement(new
         {
             principal,
@@ -32,11 +32,12 @@ internal static class PagePlanConfirmation
             audience = request.TargetAudience?.Trim() ?? string.Empty,
             preferred = (request.PreferredComponentKeys ?? []).Where(k => k != Guid.Empty).OrderBy(k => k).ToArray(),
             request.ProviderConnectionId,
-            connection.ProviderId,
-            connection.ModelId,
-            connection.ProviderIdentityFingerprint,
-            connection.Revision,
-            outboundConnectionFingerprint = PagePlanConnectionFence.Capture(connection),
+            route.Connection.ProviderId,
+            route.Connection.ModelId,
+            route.Connection.ProviderIdentityFingerprint,
+            route.Connection.Revision,
+            outboundConnectionFingerprint = PagePlanConnectionFence.Capture(route.Connection),
+            continuesWith = route.NextFingerprint,
             request.SchemaFingerprint,
             catalogueFingerprint,
             estimate,

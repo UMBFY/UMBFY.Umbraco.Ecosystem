@@ -11,6 +11,9 @@ public class TranslationRequest
     public string TargetCulture { get; set; } = string.Empty;
     public Guid ProviderConnectionId { get; set; }
 
+    /// <summary>One of the models that the connection allows. Empty uses the connection's own.</summary>
+    public string? ModelId { get; set; }
+
     /// <summary>False translates only texts that are missing or whose original changed. True translates everything again.</summary>
     public bool ReplaceExisting { get; set; }
 
@@ -112,6 +115,8 @@ public sealed record TranslationPreview
 
     /// <summary>Improvements only: the brand profile is sent along.</summary>
     public bool IncludesBusinessContext { get; init; }
+    /// <summary>The connections and models that continue, in this order, when a limit is reached.</summary>
+    public required IReadOnlyList<string> ContinuesWith { get; init; }
     public required string ConfirmationBound { get; init; }
     public required DateTime ExpiresUtc { get; init; }
 }

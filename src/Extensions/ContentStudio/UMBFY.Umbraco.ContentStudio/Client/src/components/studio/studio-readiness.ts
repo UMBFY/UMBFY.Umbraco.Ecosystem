@@ -39,7 +39,7 @@ export type StudioReadinessCheck = {
   /** Destination pathname or empty when toolbar-only. */
   hrefPath?: string;
   /** Settings tab when hrefPath is settings. */
-  settingsTab?: "ai" | "mappings" | "security" | "diagnostics";
+  settingsTab?: "mappings" | "security" | "diagnostics";
 };
 
 export type StudioReadinessProgress = {
@@ -393,8 +393,7 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
       status,
       titleKey: TITLE["ai-providers"],
       bodyKey: bodyFor("ai-providers", status),
-      hrefPath: "settings",
-      settingsTab: "ai",
+      hrefPath: "ai-connectors",
     });
   }
 
@@ -426,8 +425,7 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
       status,
       titleKey: TITLE["ai-connection"],
       bodyKey,
-      hrefPath: "settings",
-      settingsTab: "ai",
+      hrefPath: "ai-connectors",
     });
   }
 
@@ -475,8 +473,7 @@ export function evaluateStudioReadiness(input: StudioReadinessInput): StudioRead
       status,
       titleKey: TITLE.consent,
       bodyKey,
-      hrefPath: "settings",
-      settingsTab: "security",
+      hrefPath: "ai-connectors",
     });
   }
 

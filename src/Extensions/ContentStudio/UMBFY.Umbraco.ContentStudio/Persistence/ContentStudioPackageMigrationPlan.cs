@@ -31,6 +31,7 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
     public const string GeneratedPicturesStep = "content-studio-generated-pictures-v1";
     public const string JobPriorityStep = "content-studio-job-priority-v1";
     public const string BlockSettingsStep = "content-studio-block-settings-v1";
+    public const string AiRoutingStep = "content-studio-ai-routing-v1";
 
     public ContentStudioPackageMigrationPlan()
         : base(ContentStudioConstants.PackageId, ContentStudioConstants.PackageTitle, "Content Studio Semantic Mapping")
@@ -55,7 +56,8 @@ public sealed class ContentStudioPackageMigrationPlan : PackageMigrationPlan
             .To<ApplyContentStudioBusinessDiscoveryApplyLifecycle>(BusinessDiscoveryApplyLifecycleStep)
             .To<CreateContentStudioGeneratedPictureTable>(GeneratedPicturesStep)
             .To<AddContentStudioJobPriority>(JobPriorityStep)
-            .To<CreateContentStudioBlockSettingsTable>(BlockSettingsStep);
+            .To<CreateContentStudioBlockSettingsTable>(BlockSettingsStep)
+            .To<AddContentStudioAiRouting>(AiRoutingStep);
     }
 }
 
@@ -424,6 +426,33 @@ public sealed class CreateContentStudioBlockSettingsTable : AsyncMigrationBase
     {
         if (!TableExists(ContentStudioPersistenceConstants.BlockSettingsTableName))
             Create.Table<BlockSettingsDto>().Do();
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Several models for one connection, a default for each kind of work, and what follows when a limit is reached.</summary>
+public sealed class AddContentStudioAiRouting : AsyncMigrationBase
+{
+    public AddContentStudioAiRouting(IMigrationContext context)
+        : base(context)
+    {
+    }
+
+    protected override Task MigrateAsync()
+    {
+        string connections = ContentStudioPersistenceConstants.AiConnectionTableName;
+        if (TableExists(connections) && !ColumnExists(connections, "allowedModelsJson"))
+            AddColumn<AiConnectionDto>(connections, "allowedModelsJson");
+
+        string jobs = ContentStudioPersistenceConstants.JobTableName;
+        if (TableExists(jobs) && !ColumnExists(jobs, "aiRouteJson"))
+            AddColumn<GenerationJobDto>(jobs, "aiRouteJson");
+
+        if (!TableExists(ContentStudioPersistenceConstants.AiDefaultsTableName))
+            Create.Table<AiDefaultsDto>().Do();
+        if (!TableExists(ContentStudioPersistenceConstants.AiConnectorTableName))
+            Create.Table<AiConnectorDto>().Do();
 
         return Task.CompletedTask;
     }

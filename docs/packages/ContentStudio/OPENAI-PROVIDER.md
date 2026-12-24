@@ -55,7 +55,7 @@ from unrelated apps or developer credentials without authorisation. Never paste 
    - No outbound host entry is needed for `api.openai.com`
    - Durable Data Protection key ring + `UMBFY:ContentStudio:Ai:DurableKeyRingAttested: true`
 4. Start the host; confirm package migrations and Content Studio registration.
-5. Settings → Content Studio AI: OpenAI appears; create connection (API key write-only); endpoint `https://api.openai.com/`.
+5. Content Studio → AI connectors: OpenAI appears; create connection (API key write-only); endpoint `https://api.openai.com/`.
 6. Test connection; list models (expect `GET /v1/models` only — no authored content).
 7. Restart host; confirm connection still Available and credential decrypts.
 8. Uninstall OpenAI package → saved connection shows missing-provider; reinstall → rediscovery + test succeeds.

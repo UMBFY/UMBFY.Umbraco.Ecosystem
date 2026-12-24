@@ -105,11 +105,16 @@ export class ContentStudioRequestListElement extends UmbLitElement {
         ${this.contentKey || !request.pageName
           ? html`<strong>${this.contentKey ? what : name}</strong>`
           : html`<a href=${documentEditorHref(request.contentKey)}><strong>${name}</strong></a>`}
-        <span class="muted">
-          ${[this.contentKey ? "" : what, languageName(request.culture, this.localize.lang()), this.localize.date(request.createdUtc, { dateStyle: "medium", timeStyle: "short" })]
+        <span class="muted" title=${request.aiName}>
+          ${[this.contentKey ? "" : what, languageName(request.culture, this.localize.lang()), this.localize.date(request.createdUtc, { dateStyle: "medium", timeStyle: "short" }), request.switchedFrom.length ? "" : request.aiName]
             .filter(Boolean)
             .join(" · ")}
         </span>
+        ${request.switchedFrom.length
+          ? html`<span class="muted" data-testid="cs-request-switched"
+              >${this.localize.term("contentStudio_requestSwitched", request.switchedFrom.join(", "), request.aiName)}</span
+            >`
+          : nothing}
         ${request.message ? html`<span class="problem">${request.message}</span>` : nothing}
       </div>
       <div class="state">

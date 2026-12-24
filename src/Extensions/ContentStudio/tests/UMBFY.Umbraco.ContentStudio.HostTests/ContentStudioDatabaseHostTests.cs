@@ -17,11 +17,11 @@ public sealed class ContentStudioDatabaseHostTests(ContentStudioHost host)
     /// <summary>Every column that a later version added to a table that may already have rows.</summary>
     private static readonly (Type Dto, string[] Columns)[] AddedLater =
     [
-        (typeof(AiConnectionDto), ["ownerUserKey"]),
+        (typeof(AiConnectionDto), ["ownerUserKey", "allowedModelsJson"]),
         (typeof(AiCredentialDto), ["oauthTokenRevision", "refreshLeaseExpiresUtc", "refreshLeaseOwner"]),
         (typeof(AiOAuthTransactionDto),
             ["requireIdToken", "oidcMetadataAddress", "expectedConnectionRevision", "expectedCredentialRevision", "expectedOAuthTokenRevision"]),
-        (typeof(GenerationJobDto), ["briefText", "jobContextJson", "priority"]),
+        (typeof(GenerationJobDto), ["briefText", "jobContextJson", "priority", "aiRouteJson"]),
         (typeof(KnowledgeSourceDto), ["contentFingerprint", "lastError", "itemCount"]),
         (typeof(BusinessDiscoveryApplyDto), ["leaseOwner", "leaseExpiresUtc"]),
         (typeof(BusinessDiscoveryApplyItemDto), ["expectedValue"]),

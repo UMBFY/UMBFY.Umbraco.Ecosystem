@@ -59,6 +59,12 @@ export class ContentStudioAiPreflightModalElement extends UmbModalBaseElement<
                 <dt>${this.localize.term("contentStudio_aiPreflightConnection")}</dt>
                 <dd>${data.connectionName} · ${data.modelId}</dd>
               </div>
+              ${data.continuesWith.length
+                ? html`<div class="fact">
+                    <dt>${this.localize.term("contentStudio_aiPreflightContinues")}</dt>
+                    <dd>${data.continuesWith.join(", ")}</dd>
+                  </div>`
+                : nothing}
               <div class="fact">
                 <dt>${this.localize.term("contentStudio_aiPreflightCategories")}</dt>
                 <dd>${data.dataCategories.join(", ")}</dd>

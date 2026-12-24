@@ -36,6 +36,8 @@ public static class AiConnectionAuditAction
     public const string ConsentGrant = "consent-grant";
     public const string ConsentRevoke = "consent-revoke";
     public const string ConsentInvalidate = "consent-invalidate";
+    public const string ConnectorEnable = "connector-enable";
+    public const string ConnectorDisable = "connector-disable";
     public const string OAuthComplete = "oauth-complete";
     public const string OAuthRefresh = "oauth-refresh";
     public const string OAuthDisconnect = "oauth-disconnect";
@@ -69,6 +71,12 @@ public sealed class AiConnectionView
     public required string EndpointBaseUrl { get; init; }
 
     public required string ModelId { get; init; }
+
+    /// <summary>The text models that jobs may use. The first one is <see cref="ModelId"/>.</summary>
+    public IReadOnlyList<string> AllowedModels { get; init; } = [];
+
+    /// <summary>The picture models that jobs may use, the one from the settings first.</summary>
+    public IReadOnlyList<string> AllowedPictureModels { get; init; } = [];
 
     public required string AuthenticationMode { get; init; }
 
@@ -114,6 +122,12 @@ public sealed class AiConnectionWriteRequest
     public string? EndpointBaseUrl { get; set; }
 
     public string? ModelId { get; set; }
+
+    /// <summary>More text models that jobs may use. Null keeps what is stored.</summary>
+    public List<string>? AllowedModels { get; set; }
+
+    /// <summary>More picture models that jobs may use. Null keeps what is stored.</summary>
+    public List<string>? AllowedPictureModels { get; set; }
 
     public string? AuthenticationMode { get; set; }
 

@@ -1,10 +1,10 @@
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
-import { CONTENT_STUDIO_SECTION_PATH } from "../../constants.js";
+import { CONTENT_STUDIO_AI_CONNECTORS_HREF, CONTENT_STUDIO_SECTION_PATH } from "../../constants.js";
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
-import { fetchAiConnections, type AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
+import { fetchAiChoices, type AiChoices, type AiJobModel } from "../../api/content-studio-ai-models.api.js";
 import {
   fetchContentStudioInventory,
   type ContentInventoryItem,
@@ -50,10 +50,11 @@ import {
   EMPTY_GUID,
   OPERATION_OPTIONS,
   type AiWorkspaceStep,
-  filterConnectionsForSite,
   operationIsActionable,
   truncatePreview,
 } from "./content-studio-ai-workspace.helpers.js";
+import { defaultModel, modelName, modelsFor } from "./ai-model-choice.js";
+import "./content-studio-ai-model-select.element.js";
 import { semanticRoleLabel } from "./semantic-role-labels.js";
 import { DestinationRequestGate, STUDIO_PAGE_SIZE, studioScopeKey } from "./studio-destination.shared.js";
 import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
@@ -120,7 +121,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   private _plan?: GenerationPlanPreviewView;
 
   @state()
-  private _connections: AiConnectionView[] = [];
+  private _choices?: AiChoices;
 
   @state()
   private _operation: GenerationWorkspaceOperation = "improve-existing";
@@ -141,10 +142,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   private _selectedRoles: string[] = [];
 
   @state()
-  private _connectionId = "";
-
-  @state()
-  private _modelId = "";
+  private _model?: AiJobModel;
 
   @state()
   private _brief = "";
@@ -197,7 +195,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     this._selected = undefined;
     this._readiness = undefined;
     this._plan = undefined;
-    this._connections = [];
+    this._choices = undefined;
     this._operation = "improve-existing";
     this._contextPreflight = undefined;
     this._includeBusinessContext = false;
@@ -205,8 +203,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     this._knowledgeSourcesById = {};
     this.#knowledgeLabelProfileId = "";
     this._selectedRoles = [];
-    this._connectionId = "";
-    this._modelId = "";
+    this._model = undefined;
     this._brief = "";
     this._job = undefined;
     this._error = undefined;
@@ -217,15 +214,14 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   #clearComposerResults(): void {
     this._readiness = undefined;
     this._plan = undefined;
-    this._connections = [];
+    this._choices = undefined;
     this._contextPreflight = undefined;
     this._includeBusinessContext = false;
     this._excludedKnowledgeSourceIds = [];
     this._knowledgeSourcesById = {};
     this.#knowledgeLabelProfileId = "";
     this._selectedRoles = [];
-    this._connectionId = "";
-    this._modelId = "";
+    this._model = undefined;
     this._brief = "";
     this._job = undefined;
     this.#pollAbort?.abort();
@@ -293,7 +289,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     const siteRootKey = snap.selectedSiteRootKey;
 
     try {
-      const [readiness, connections] = await Promise.all([
+      const [readiness, choices] = await Promise.all([
         fetchGenerationReadiness(
           () => this.#authConfig(),
           {
@@ -303,16 +299,14 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
           },
           signal,
         ),
-        fetchAiConnections(() => this.#authConfig(), signal),
+        fetchAiChoices(siteRootKey, () => this.#authConfig(), signal),
       ]);
 
       if (signal.aborted) return;
 
       this._readiness = readiness;
-      this._connections = filterConnectionsForSite(connections, siteRootKey);
-      const first = this._connections[0];
-      this._connectionId = first?.id ?? "";
-      this._modelId = first?.modelId ?? "";
+      this._choices = choices;
+      this._model = defaultModel(choices, "improve");
 
       if (!readiness.documentSaved) {
         this._plan = undefined;
@@ -360,7 +354,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
   async #refreshBusinessContextAvailability(signal?: AbortSignal): Promise<void> {
     const selected = this._selected;
     const snap = this._snapshot;
-    if (!selected?.key || !snap?.selectedSiteRootKey || !this._connectionId) {
+    if (!selected?.key || !snap?.selectedSiteRootKey || !this._model) {
       this._includeBusinessContext = false;
       this._contextPreflight = undefined;
       return;
@@ -373,7 +367,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
           siteRootKey: snap.selectedSiteRootKey,
           contentKey: selected.key,
           culture: culture || undefined,
-          providerConnectionId: this._connectionId,
+          providerConnectionId: this._model.connectionId,
           generationObjective: this._operation,
           includeBusinessContext: true,
           requestedRoles: this._selectedRoles.length ? this._selectedRoles : undefined,
@@ -422,10 +416,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
 
   #selectedItems(): GenerationPlanPreviewItem[] {
     return (this._plan?.items ?? []).filter((i) => this._selectedRoles.includes(i.role));
-  }
-
-  #connection(): AiConnectionView | undefined {
-    return this._connections.find((c) => c.id === this._connectionId);
   }
 
   #knowledgeSourcesForExclusion(): string[] {
@@ -526,8 +516,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     const selected = this._selected;
     const snap = this._snapshot;
     if (!selected?.key || !snap?.selectedSiteRootKey || !this._plan || !this._readiness?.ready) return;
-    const connection = this.#connection();
-    if (!connection) return;
+    const model = this._model;
+    if (!model) return;
 
     const selectedItems = this.#selectedItems();
     if (!selectedItems.length) {
@@ -550,9 +540,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       scopeKind: this._plan.scopeKind,
       operation: this._operation,
       requestedRoles: selectedItems.map((i) => i.role),
-      providerConnectionId: connection.id,
-      providerId: connection.providerId,
-      modelId: this._modelId || connection.modelId,
+      providerConnectionId: model.connectionId,
+      modelId: model.modelId,
       contentVersionId: this._plan.contentVersionId,
       schemaFingerprint: this._plan.schemaFingerprint,
       mappingRevision: this._plan.mappingRevision,
@@ -566,8 +555,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       const liveSnap = this._snapshot;
       const liveSelected = this._selected;
       const livePlan = this._plan;
-      const liveConnection = this.#connection();
-      if (!req.isCurrent() || !liveSnap || !liveSelected || !livePlan || !liveConnection) return false;
+      const liveModel = this._model;
+      if (!req.isCurrent() || !liveSnap || !liveSelected || !livePlan || !liveModel) return false;
       if (liveSnap.generation !== mutationIdentity.studioGeneration) return false;
       if (liveSnap.selectedSiteRootKey !== mutationIdentity.siteRootKey) return false;
       if ((liveSnap.selectedCulture ?? "") !== mutationIdentity.studioCulture) return false;
@@ -578,9 +567,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
       if (livePlan.contentVersionId !== mutationIdentity.contentVersionId) return false;
       if (livePlan.schemaFingerprint !== mutationIdentity.schemaFingerprint) return false;
       if (livePlan.mappingRevision !== mutationIdentity.mappingRevision) return false;
-      if (liveConnection.id !== mutationIdentity.providerConnectionId) return false;
-      if (liveConnection.providerId !== mutationIdentity.providerId) return false;
-      if ((this._modelId || liveConnection.modelId) !== mutationIdentity.modelId) return false;
+      if (liveModel.connectionId !== mutationIdentity.providerConnectionId) return false;
+      if (liveModel.modelId !== mutationIdentity.modelId) return false;
       if (this._includeBusinessContext !== mutationIdentity.includeBusinessContext) return false;
       if (this._brief.trim() !== mutationIdentity.brief) return false;
       const liveRoles = this.#selectedItems()
@@ -603,7 +591,6 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         scopeKind: mutationIdentity.scopeKind,
         requestedRoles: mutationIdentity.requestedRoles,
         providerConnectionId: mutationIdentity.providerConnectionId,
-        providerId: mutationIdentity.providerId,
         modelId: mutationIdentity.modelId,
         contentVersionId: mutationIdentity.contentVersionId,
         schemaFingerprint: mutationIdentity.schemaFingerprint,
@@ -664,9 +651,10 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
           documentName: selected.name,
           culture: mutationIdentity.culture,
           propertyLabels: selectedItems.map((i) => `${this.#roleLabel(i.role)} (${i.propertyAlias})`),
-          connectionHost: connection.endpointHost,
-          connectionName: connection.displayName,
+          connectionHost: model.host,
+          connectionName: model.connectionName,
           modelId: mutationIdentity.modelId,
+          continuesWith: estimate.continuesWith,
           businessProfileName: this._contextPreflight?.businessProfileDisplayName ?? undefined,
           generationObjective: mutationIdentity.operation,
           dataCategories: categories,
@@ -911,7 +899,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
               <div class="issue">
                 <span>${issue.message}</span>
                 ${issue.remedy === "settings-ai"
-                  ? html`<a class="remedy" href=${this.#settingsHref("ai")}>${this.localize.term("contentStudio_aiStudioLinkSettingsAi")}</a>`
+                  ? html`<a class="remedy" href=${CONTENT_STUDIO_AI_CONNECTORS_HREF}>${this.localize.term("contentStudio_aiStudioLinkSettingsAi")}</a>`
                   : nothing}
                 ${issue.remedy === "settings-mappings"
                   ? html`<a class="remedy" href=${this.#settingsHref("mappings")}>${this.localize.term("contentStudio_aiStudioLinkMappings")}</a>`
@@ -963,18 +951,11 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     if (!this._composerLoading && this.#needsMappings()) return this.#renderNeedsMappings();
     const selected = this._selected;
     const culture = selected?.culture ?? this._snapshot?.selectedCulture ?? "";
-    const connection = this.#connection();
     const preflight = this._contextPreflight;
     const knowledgeSelected =
       (preflight?.transmittedKnowledge ?? preflight?.selectedKnowledge)?.length ?? 0;
     const knowledgeAvailable =
       (preflight?.availableKnowledge ?? preflight?.selectedKnowledge)?.length ?? 0;
-
-    const connectionOptions = this._connections.map((c) => ({
-      name: `${c.displayName} (${c.endpointHost})`,
-      value: c.id,
-      selected: c.id === this._connectionId,
-    }));
 
     return html`
       ${this._composerLoading ? html`<uui-loader></uui-loader>` : nothing}
@@ -988,16 +969,12 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
           : nothing}
         <dl class="context-meta">
           <div>
-            <dt>${this.localize.term("contentStudio_aiStudioConnection")}</dt>
+            <dt>${this.localize.term("contentStudio_aiModel")}</dt>
             <dd>
-              ${connection
-                ? `${connection.displayName} (${connection.endpointHost})`
+              ${this._model
+                ? `${modelName(this._model)} (${this._model.host})`
                 : this.localize.term("contentStudio_studioUnavailable")}
             </dd>
-          </div>
-          <div>
-            <dt>${this.localize.term("contentStudio_aiConnectionModel")}</dt>
-            <dd>${this._modelId || connection?.modelId || "—"}</dd>
           </div>
           <div>
             <dt>${this.localize.term("contentStudio_aiStudioBusinessProfile")}</dt>
@@ -1061,34 +1038,18 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
         ${this.#renderPropertyPicker()}
       </uui-box>
 
-      <uui-box headline=${this.localize.term("contentStudio_aiStudioConnection")}>
-        <uui-form-layout-item>
-          <uui-label slot="label" for="cs-aiw-connection"
-            >${this.localize.term("contentStudio_aiStudioConnection")}</uui-label
-          >
-          <select
-            id="cs-aiw-connection"
-            aria-label=${this.localize.term("contentStudio_aiStudioConnection")}
-            @change=${(e: Event) => {
-              this._connectionId = (e.target as HTMLSelectElement).value;
-              this._modelId = this.#connection()?.modelId ?? "";
-              void this.#refreshBusinessContextAvailability();
-            }}
-          >${selectOptions(connectionOptions)}</select>
-        </uui-form-layout-item>
-        <uui-form-layout-item>
-          <uui-label slot="label" for="cs-aiw-model"
-            >${this.localize.term("contentStudio_aiConnectionModel")}</uui-label
-          >
-          <uui-input
-            id="cs-aiw-model"
-            label=${this.localize.term("contentStudio_aiConnectionModel")}
-            .value=${this._modelId}
-            @input=${(e: Event) => {
-              this._modelId = (e.target as HTMLInputElement).value;
-            }}
-          ></uui-input>
-        </uui-form-layout-item>
+      ${modelsFor(this._choices, "improve").length > 1 || this.#knowledgeSourcesForExclusion().length
+        ? html`<uui-box>
+        <umbfy-content-studio-ai-model-select
+          .models=${modelsFor(this._choices, "improve")}
+          .order=${this._choices?.tasks.improve ?? []}
+          .value=${this._model}
+          ?disabled=${this._busy}
+          @umbfy-ai-model-change=${(e: CustomEvent<AiJobModel>) => {
+            this._model = e.detail;
+            void this.#refreshBusinessContextAvailability();
+          }}
+        ></umbfy-content-studio-ai-model-select>
         ${this.#knowledgeSourcesForExclusion().length
           ? html`<div>
               <p><strong>${this.localize.term("contentStudio_aiStudioKnowledgeExclusions")}</strong></p>
@@ -1107,7 +1068,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
               )}
             </div>`
           : nothing}
-      </uui-box>
+      </uui-box>`
+        : nothing}
 
       <div class="step-actions">
         <uui-button look="secondary" @click=${() => {
@@ -1220,7 +1182,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
           label=${this.localize.term("contentStudio_aiStudioGenerate")}
           ?disabled=${this._busy ||
           !this._readiness?.ready ||
-          !this._connectionId ||
+          !this._model ||
           !this.#selectedItems().length ||
           Boolean(this._contextPreflight?.blockers?.length)}
           .state=${this._busy ? "waiting" : undefined}

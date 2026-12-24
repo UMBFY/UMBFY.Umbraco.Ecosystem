@@ -18,7 +18,7 @@ const FILTERS: Array<{ value: ModelPriceFilter; term: string }> = [
   { value: "paid", term: "contentStudio_modelFilterPaid" },
 ];
 
-/** One choice from the models of an AI service, with search, price labels and an own model id. */
+/** The models of an AI service, with search, price labels and an own model id. Picks one, or several with `multiple`. */
 @customElement("umbfy-content-studio-model-picker")
 export class ContentStudioModelPickerElement extends UmbLitElement {
   @property({ attribute: false })
@@ -26,6 +26,13 @@ export class ContentStudioModelPickerElement extends UmbLitElement {
 
   @property()
   value = "";
+
+  /** With `multiple`: the picked models, the main one first. */
+  @property({ attribute: false })
+  values: string[] = [];
+
+  @property({ type: Boolean })
+  multiple = false;
 
   @property()
   purpose: ModelPurpose = "text";
@@ -40,12 +47,20 @@ export class ContentStudioModelPickerElement extends UmbLitElement {
   @state() private _filter: ModelPriceFilter = "all";
   @state() private _showOther = false;
   @state() private _typing = false;
+  @state() private _typed = "";
 
-  /** The model in use when the list opened. It stays on top, so that rows do not move under the pointer. */
-  #current = "";
+  /** The models in use when the list opened. They stay on top, so that rows do not move under the pointer. */
+  #current: string[] = [];
 
   override willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("models")) this.#current = this.value;
+    if (changed.has("models")) this.#current = this.#picked();
+  }
+
+  #picked = () => (this.multiple ? this.values : [this.value]);
+
+  #toggle(modelId: string, on: boolean) {
+    this.values = on ? [...new Set([...this.values, modelId])] : this.values.filter((id) => id !== modelId);
+    this.dispatchEvent(new CustomEvent<string[]>("umbfy-models-change", { detail: this.values }));
   }
 
   #choose(value: string) {
@@ -70,12 +85,15 @@ export class ContentStudioModelPickerElement extends UmbLitElement {
     const price = model.price;
     return html`<label class="model">
       <input
-        type="radio"
+        type=${this.multiple ? "checkbox" : "radio"}
         name="model"
         .value=${model.modelId}
-        .checked=${model.modelId === this.value}
+        .checked=${this.#picked().includes(model.modelId)}
         ?disabled=${this.disabled}
-        @change=${() => this.#choose(model.modelId)} />
+        @change=${(e: Event) =>
+          this.multiple
+            ? this.#toggle(model.modelId, (e.target as HTMLInputElement).checked)
+            : this.#choose(model.modelId)} />
       <span class="name">
         <strong>${model.displayName}</strong>
         ${model.displayName === model.modelId ? nothing : html`<small>${model.modelId}</small>`}
@@ -106,7 +124,31 @@ export class ContentStudioModelPickerElement extends UmbLitElement {
       : nothing;
   }
 
+  #addTyped() {
+    if (this._typed) this.#toggle(this._typed, true);
+    this._typed = "";
+  }
+
   #renderTyped() {
+    if (this.multiple)
+      return html`<div class="tools">
+          <uui-input
+            label=${this.localize.term("contentStudio_modelTypeLabel")}
+            data-testid="cs-model-typed"
+            .value=${this._typed}
+            ?disabled=${this.disabled}
+            @input=${(e: Event) => (this._typed = String((e.target as HTMLInputElement).value).trim())}
+            @keydown=${(e: KeyboardEvent) => {
+              if (e.key === "Enter") this.#addTyped();
+            }}></uui-input>
+          <uui-button
+            look="secondary"
+            data-testid="cs-model-typed-add"
+            label=${this.localize.term("contentStudio_modelTypeAdd")}
+            ?disabled=${this.disabled || !this._typed}
+            @click=${() => this.#addTyped()}></uui-button>
+        </div>
+        <p class="hint">${this.localize.term("contentStudio_modelTypeHelp")}</p>`;
     return html`<uui-input
         label=${this.localize.term("contentStudio_modelTypeLabel")}
         data-testid="cs-model-typed"
@@ -140,8 +182,8 @@ export class ContentStudioModelPickerElement extends UmbLitElement {
           )}
         </div>
       </div>
-      <div class="list" role="radiogroup" aria-label=${this.label} data-testid="cs-model-list">
-        ${this.purpose === "image" && !this._search && this._filter === "all"
+      <div class="list" role=${this.multiple ? "group" : "radiogroup"} aria-label=${this.label} data-testid="cs-model-list">
+        ${!this.multiple && this.purpose === "image" && !this._search && this._filter === "all"
           ? html`<label class="model">
               <input
                 type="radio"
@@ -171,18 +213,42 @@ export class ContentStudioModelPickerElement extends UmbLitElement {
     `;
   }
 
+  #renderPicked() {
+    const picked = this.#picked().filter(Boolean);
+    if (!picked.length || !this.multiple)
+      return html`<span data-testid="cs-model-current"
+        >${picked[0] ||
+        this.localize.term(this.purpose === "image" ? "contentStudio_modelNoPictures" : "contentStudio_modelNoneChosen")}</span
+      >`;
+    return html`<ul data-testid="cs-model-current">
+      ${picked.map(
+        (id, index) => html`<li>
+          ${id}
+          ${index === 0 && picked.length > 1 && this.purpose === "text"
+            ? html`<em>${this.localize.term("contentStudio_modelMain")}</em>`
+            : nothing}
+          <button
+            type="button"
+            ?disabled=${this.disabled}
+            aria-label=${this.localize.term("contentStudio_modelRemove", id)}
+            @click=${() => this.#toggle(id, false)}>
+            ×
+          </button>
+        </li>`,
+      )}
+    </ul>`;
+  }
+
   override render() {
     const suitable = this.models.filter((model) => modelSuits(model, this.purpose));
     const offered = this._showOther ? this.models : suitable;
-    const selected = this.models.find((model) => model.modelId === this.value);
+    const picked = this.models.filter((model) => this.#picked().includes(model.modelId));
+    const selected = picked.find((model) => model.billing === "Free") ?? picked[0];
     const typing = this._typing || !this.models.length;
     return html`
       <div class="head">
         <strong>${this.label}</strong>
-        <span data-testid="cs-model-current"
-          >${this.value ||
-          this.localize.term(this.purpose === "image" ? "contentStudio_modelNoPictures" : "contentStudio_modelNoneChosen")}</span
-        >
+        ${this.#renderPicked()}
       </div>
       ${typing ? this.#renderTyped() : this.#renderList(offered, this.models.length - suitable.length)}
       ${this.#renderHint(selected, typing ? [] : offered)}
@@ -210,6 +276,40 @@ export class ContentStudioModelPickerElement extends UmbLitElement {
       .head span {
         color: var(--uui-color-text-alt);
         overflow-wrap: anywhere;
+      }
+      .head ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-2);
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .head li {
+        align-items: center;
+        background: var(--uui-color-surface-alt);
+        border: 1px solid var(--uui-color-border);
+        border-radius: var(--uui-border-radius);
+        display: flex;
+        overflow-wrap: anywhere;
+        padding-left: var(--uui-size-space-3);
+      }
+      .head li em {
+        color: var(--uui-color-text-alt);
+        font-style: normal;
+        margin-left: var(--uui-size-space-2);
+      }
+      .head li button {
+        background: none;
+        border: 0;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        min-height: 28px;
+        min-width: 28px;
+      }
+      .head li button:focus-visible {
+        outline: 2px solid var(--uui-color-focus);
       }
       .tools {
         align-items: center;

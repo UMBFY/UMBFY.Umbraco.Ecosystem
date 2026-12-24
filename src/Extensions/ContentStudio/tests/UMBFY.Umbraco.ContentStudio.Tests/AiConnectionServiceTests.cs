@@ -226,6 +226,7 @@ public sealed class AiConnectionServiceTests
 
         var uninstalled = new AiConnectionService(
             installed.Store,
+            new InMemoryAiRoutingStore(),
             new ContentStudioAiProviderRegistry([], NullLogger<ContentStudioAiProviderRegistry>.Instance),
             installed.Protector,
             installed.KeyRing,

@@ -189,9 +189,7 @@ public sealed class TranslationJobExecutor : IGenerationJobExecutor
                     if (!ex.Error.Retryable)
                     {
                         throw new PageContentGateException(
-                            ex.Error.Kind is AiProviderErrorKind.Configuration or AiProviderErrorKind.InvalidRequest
-                                ? GenerationJobFailureKinds.ProviderConfiguration
-                                : GenerationJobFailureKinds.ExecutorFailed,
+                            GenerationJobFailureKinds.From(ex.Error.Kind),
                             problem);
                     }
                 }
@@ -280,6 +278,7 @@ public sealed class TranslationJobExecutor : IGenerationJobExecutor
                     MaxOutputTokens: options.EffectiveMaxOutputTokens,
                     Timeout: options.RequestTimeout),
                 rejected,
+                GenerationJobRoute.CanSwitch(job),
                 cancellationToken)
             .ConfigureAwait(false);
     }

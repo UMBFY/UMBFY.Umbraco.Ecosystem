@@ -1,3 +1,5 @@
+using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+
 namespace UMBFY.Umbraco.ContentStudio.AI.OpenRouter;
 
 /// <summary>Stable identity and settings of the OpenRouter provider.</summary>
@@ -14,7 +16,7 @@ public static class OpenRouterProviderConstants
     public const string ApiKeyFieldId = "apiKey";
 
     /// <summary>Empty = this connection does not make pictures.</summary>
-    public const string ImageModelFieldId = "imageModel";
+    public const string ImageModelFieldId = IAiImageGenerator.ImageModelSettingId;
 
     public const string PrivacyFieldId = "contentPrivacy";
 

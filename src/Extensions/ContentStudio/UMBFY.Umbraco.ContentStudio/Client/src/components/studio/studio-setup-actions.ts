@@ -16,7 +16,7 @@ export type StudioSetupInput = {
   hrefFor: (alias: string) => string;
   aliases: {
     business: string;
-    settings: string;
+    connectors: string;
     knowledge: string;
   };
 };
@@ -50,7 +50,7 @@ export function buildStudioSetupActions(input: StudioSetupInput): StudioSetupAct
       id: "ai",
       titleKey: "contentStudio_setupAiTitle",
       bodyKey: "contentStudio_setupAiBody",
-      href: input.hrefFor(input.aliases.settings),
+      href: input.hrefFor(input.aliases.connectors),
     });
   }
 

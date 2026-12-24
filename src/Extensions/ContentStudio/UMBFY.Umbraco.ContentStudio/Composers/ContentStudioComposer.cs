@@ -6,6 +6,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Credentials;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Ai.OAuth;
+using UMBFY.Umbraco.ContentStudio.Ai.Routing;
 using UMBFY.Umbraco.ContentStudio.Apply;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
@@ -78,6 +79,8 @@ public sealed class ContentStudioComposer : IComposer
         // Options bind lazily from UMBFY:ContentStudio:Ai; nothing here contacts a provider.
         builder.Services.AddOptions<ContentStudioAiOptions>().BindConfiguration(ContentStudioAiOptions.SectionName);
         builder.Services.TryAddSingleton<IAiConnectionStore, NPocoAiConnectionStore>();
+        builder.Services.TryAddSingleton<IAiRoutingStore, NPocoAiRoutingStore>();
+        builder.Services.TryAddSingleton<IAiRoutingService, AiRoutingService>();
         builder.Services.TryAddSingleton<IAiCredentialProtector, DataProtectionAiCredentialProtector>();
         builder.Services.TryAddSingleton<IAiKeyRingHealthService, AiKeyRingHealthService>();
         builder.Services.TryAddSingleton<IAiTransmissionConsentService, AiTransmissionConsentService>();

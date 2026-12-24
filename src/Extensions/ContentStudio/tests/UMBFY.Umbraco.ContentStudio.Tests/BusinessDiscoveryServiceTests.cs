@@ -214,6 +214,7 @@ public sealed class BusinessDiscoveryServiceTests
             new StubGenerationContentReaderForJobs(null),
             new NullContextIntelligenceAssembler(),
             guard,
+            new PassThroughAiRouting(),
             new StaticOptionsMonitor<ContentStudioAiJobsOptions>(new ContentStudioAiJobsOptions { Enabled = true }));
         var apply = new BusinessDiscoveryApplyService(
             profiles,
@@ -257,7 +258,7 @@ public sealed class BusinessDiscoveryServiceTests
             Culture = culture,
             ScopesJson = "[\"company\"]",
             PromptTemplateVersion = "v1",
-            ProviderId = "fake",
+            ProviderId = FakeAiProvider.Id,
             ModelId = "fake",
             CorrelationId = Guid.NewGuid(),
             CreatedUtc = DateTime.UtcNow,

@@ -133,6 +133,38 @@ public sealed class GenerationJobWorker : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Puts the job back in the queue with the next model that an administrator chose. It starts from the beginning, so one
+    /// model writes the whole result. After a switch a model that may not be used any more is passed over as well.
+    /// </summary>
+    private async Task<bool> TrySwitchModelAsync(IGenerationJobStore store, GenerationJobDto job, GenerationJobExecutionResult result, int revision)
+    {
+        bool switched = GenerationJobRoute.Read(job) is { Requested: not null };
+        if (result.FailureKind != GenerationJobFailureKinds.ServiceLimit
+            && !(switched && result.FailureKind is GenerationJobFailureKinds.BlockedByPolicy
+                or GenerationJobFailureKinds.ProviderConfiguration
+                or GenerationJobFailureKinds.CredentialRemoved))
+        {
+            return false;
+        }
+
+        string from = $"{job.ProviderId}/{job.ModelId}";
+        if (!GenerationJobRoute.TryMoveOn(job))
+            return false;
+        bool wrote = await store.TrySwitchModelAsync(
+                job,
+                _leaseOwner,
+                revision,
+                Audit(job, GenerationJobAuditActions.JobSwitchedModel, $"kind={result.FailureKind};from={from};to={job.ProviderId}/{job.ModelId}"),
+                CancellationToken.None)
+            .ConfigureAwait(false);
+        if (wrote)
+            _logger.LogInformation("Generation job {JobId} continues with the next AI model because of {FailureKind}.", job.Id, result.FailureKind);
+        else
+            _logger.LogInformation("Lease lost before job {JobId} could continue with another model; result discarded.", job.Id);
+        return true;
+    }
+
     private async Task RunJobAsync(Guid jobId, int claimedRevision, CancellationToken stoppingToken)
     {
         using IServiceScope scope = _scopeFactory.CreateScope();
@@ -183,6 +215,9 @@ public sealed class GenerationJobWorker : BackgroundService
                     .ConfigureAwait(false);
                 return;
             }
+
+            if (!result.Succeeded && await TrySwitchModelAsync(store, current, result, revision.Value).ConfigureAwait(false))
+                return;
 
             if (!result.Succeeded || result.ProposalId == Guid.Empty)
             {

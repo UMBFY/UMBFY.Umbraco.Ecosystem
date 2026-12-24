@@ -81,7 +81,8 @@ AI.Abstractions             -/-> ContentStudio, providers, Shared (prefer zero S
 - Defective or incompatible providers are **isolated**: logged/marked unavailable; **M0–M2 read-only features
   continue**.
 - Uninstall: provider assembly gone → connections for that provider id show **Missing provider** actionable state;
-  credentials remain protected in core storage until deleted; **no silent failover** to another provider.
+  credentials remain protected in core storage until deleted; **no silent failover** to another provider
+  ([ADR-0031](0031-content-studio-ai-routing-and-fallback.md) allows one that an administrator chose).
 
 ### 5. Credentials, consent and authorization (centralised in core)
 

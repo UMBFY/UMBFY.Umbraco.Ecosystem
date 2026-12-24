@@ -1,4 +1,3 @@
-import type { AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
 import type { GenerationWorkspaceOperation } from "../../api/content-studio-workspace.api.js";
 
 export const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
@@ -24,19 +23,6 @@ export const OPERATION_OPTIONS: OperationOption[] = [
   { value: "social", term: "contentStudio_aiStudioOpSocial" },
   { value: "health-remediate", term: "contentStudio_aiStudioOpHealth" },
 ];
-
-export function filterConnectionsForSite(
-  connections: readonly AiConnectionView[],
-  siteRootKey: string,
-  emptyGuid: string = EMPTY_GUID,
-): AiConnectionView[] {
-  return connections.filter(
-    (c) =>
-      c.enabled &&
-      c.status === "Available" &&
-      (c.siteScopeKey === emptyGuid || c.siteScopeKey === siteRootKey),
-  );
-}
 
 const COARSE_IMPROVE_OPS = new Set([
   "improve",

@@ -196,9 +196,7 @@ public sealed class PictureJobExecutor : IGenerationJobExecutor
                 if (ex.Error.Retryable && attempt < MaxAttempts)
                     continue;
                 throw new PageContentGateException(
-                    ex.Error.Kind is AiProviderErrorKind.Configuration or AiProviderErrorKind.InvalidRequest
-                        ? GenerationJobFailureKinds.ProviderConfiguration
-                        : GenerationJobFailureKinds.ExecutorFailed,
+                    GenerationJobFailureKinds.From(ex.Error.Kind),
                     AiErrorSanitizer.Sanitize(ex.Error.SanitizedMessage));
             }
         }

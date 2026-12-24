@@ -278,6 +278,7 @@ public sealed class ContentStudioHost : IAsyncLifetime
                 DisplayName = "Scripted",
                 EndpointBaseUrl = "https://api.provider.example/v1",
                 ModelId = "test-model",
+                AllowedPictureModels = ["image-model"],
                 AuthenticationMode = nameof(AiAuthenticationMode.ApiKeyHeader),
                 Secret = "not-a-real-credential-0123456789",
             },

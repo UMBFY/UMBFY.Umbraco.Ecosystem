@@ -135,6 +135,7 @@ public sealed class BusinessDiscoveryJobExecutor
                         AiOutboundPurpose.ContentTransmission,
                         job.SiteRootKey,
                         job.RequestedByPrincipalKey == Guid.Empty ? null : job.RequestedByPrincipalKey,
+                        new AiModelUse(job.ModelId),
                         cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -158,6 +159,7 @@ public sealed class BusinessDiscoveryJobExecutor
                             MaxOutputTokens: _options.CurrentValue.EffectiveMaxOutputTokens,
                             Timeout: _options.CurrentValue.RequestTimeout),
                         retryFeedback,
+                        GenerationJobRoute.CanSwitch(job),
                         cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -173,9 +175,7 @@ public sealed class BusinessDiscoveryJobExecutor
                     attempt,
                     ex.Error.Kind,
                     BusinessDiscoveryFailureCodes.ProviderFailed);
-                string kind = ex.Error.Kind is AiProviderErrorKind.Configuration or AiProviderErrorKind.InvalidRequest
-                    ? GenerationJobFailureKinds.ProviderConfiguration
-                    : GenerationJobFailureKinds.ExecutorFailed;
+                string kind = GenerationJobFailureKinds.From(ex.Error.Kind);
                 return Fail(kind, BusinessDiscoveryFailureCodes.UserMessage(BusinessDiscoveryFailureCodes.ProviderFailed));
             }
             catch (Exception)
