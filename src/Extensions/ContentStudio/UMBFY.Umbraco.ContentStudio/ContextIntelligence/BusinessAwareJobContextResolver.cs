@@ -30,9 +30,9 @@ public static class BusinessAwareJobContextResolver
         bool proposalIsPagePlan = proposal is not null
             && PagePlanPromptTemplates.IsPagePlanVersion(proposal.PromptTemplateVersion);
 
-        // Orphaned page-plan proposals cannot prove BI was disabled — fail closed.
+        // Orphaned page plans and improved pages cannot prove BI was disabled — fail closed.
         if (job is null)
-            return proposalIsPagePlan;
+            return proposalIsPagePlan || proposal?.PromptTemplateVersion == PagePlanPromptTemplates.PageTextVersion;
 
         if (GenerationPromptTemplates.IsBusinessAwareVersion(job.PromptTemplateVersion))
         {
