@@ -3,6 +3,7 @@ using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.PageContent;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using UMBFY.Umbraco.ContentStudio.Translation;
 
 namespace UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 
@@ -12,17 +13,20 @@ public sealed class DispatchingGenerationJobExecutor : IGenerationJobExecutor
     private readonly BusinessDiscoveryJobExecutor _businessDiscovery;
     private readonly PagePlanningJobExecutor _pagePlanning;
     private readonly PageContentJobExecutor _pageContent;
+    private readonly TranslationJobExecutor _translation;
 
     public DispatchingGenerationJobExecutor(
         SchemaDrivenGenerationJobExecutor schemaDriven,
         BusinessDiscoveryJobExecutor businessDiscovery,
         PagePlanningJobExecutor pagePlanning,
-        PageContentJobExecutor pageContent)
+        PageContentJobExecutor pageContent,
+        TranslationJobExecutor translation)
     {
         _schemaDriven = schemaDriven ?? throw new ArgumentNullException(nameof(schemaDriven));
         _businessDiscovery = businessDiscovery ?? throw new ArgumentNullException(nameof(businessDiscovery));
         _pagePlanning = pagePlanning ?? throw new ArgumentNullException(nameof(pagePlanning));
         _pageContent = pageContent ?? throw new ArgumentNullException(nameof(pageContent));
+        _translation = translation ?? throw new ArgumentNullException(nameof(translation));
     }
 
     public Task<GenerationJobExecutionResult> ExecuteAsync(GenerationJobDto job, CancellationToken cancellationToken = default)
@@ -34,6 +38,8 @@ public sealed class DispatchingGenerationJobExecutor : IGenerationJobExecutor
             return _pagePlanning.ExecuteAsync(job, cancellationToken);
         if (string.Equals(job.JobType, PagePlanJobTypes.PageContent, StringComparison.Ordinal))
             return _pageContent.ExecuteAsync(job, cancellationToken);
+        if (string.Equals(job.JobType, PagePlanJobTypes.Translation, StringComparison.Ordinal))
+            return _translation.ExecuteAsync(job, cancellationToken);
         return _schemaDriven.ExecuteAsync(job, cancellationToken);
     }
 }

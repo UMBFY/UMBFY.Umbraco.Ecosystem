@@ -38,6 +38,7 @@ public sealed class ContentStudioSecurityTests
         typeof(ContentStudioGenerationWorkspaceController),
         typeof(ContentStudioPagePlanningController),
         typeof(ContentStudioPageContentController),
+        typeof(ContentStudioTranslationController),
     ];
 
     private static readonly HashSet<Type> ProposalControllers =
@@ -281,6 +282,17 @@ public sealed class ContentStudioSecurityTests
         Assert.Contains(ContentStudioAuthorizationPolicies.ViewProposals, Policies(Action(controller, "Get")));
         Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Rewrite")));
         Assert.Contains(ContentStudioAuthorizationPolicies.ApplyProposals, Policies(Action(controller, "CreateDraft")));
+    }
+
+    [Fact]
+    public void TranslationController_SeparatesTranslating_Reading_AndSaving()
+    {
+        Type controller = typeof(ContentStudioTranslationController);
+        Assert.Contains(ContentStudioAuthorizationPolicies.ViewGenerationJobs, Policies(controller));
+        Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Preview")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Start")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ViewProposals, Policies(Action(controller, "Get")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ApplyProposals, Policies(Action(controller, "Apply")));
     }
 
     [Fact]

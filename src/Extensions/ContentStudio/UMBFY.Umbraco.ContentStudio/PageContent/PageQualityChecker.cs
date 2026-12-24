@@ -22,6 +22,8 @@ public static class PageQualityRules
     public const string PlaceholderText = "placeholder-text";
     public const string UnverifiedFact = "unverified-fact";
     public const string NoLink = "no-link";
+    public const string NumberChanged = "number-changed";
+    public const string NameChanged = "name-changed";
 }
 
 public static class PageQualitySeverities
@@ -40,9 +42,9 @@ public sealed record PageQualityFinding(string Rule, string Severity, string? Se
 public static partial class PageQualityChecker
 {
     private const int SeoTitleMin = 30;
-    private const int SeoTitleMax = 60;
+    internal const int SeoTitleMax = 60;
     private const int SeoDescriptionMin = 70;
-    private const int SeoDescriptionMax = 160;
+    internal const int SeoDescriptionMax = 160;
     private const int IntroMinWords = 8;
     private const int LongParagraphWords = 120;
     private const int RepeatedTextMinWords = 5;

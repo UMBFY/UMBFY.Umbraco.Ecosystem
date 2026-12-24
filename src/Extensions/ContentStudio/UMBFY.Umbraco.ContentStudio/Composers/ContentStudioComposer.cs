@@ -24,6 +24,7 @@ using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
 using UMBFY.Umbraco.ContentStudio.PageContent;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
+using UMBFY.Umbraco.ContentStudio.Translation;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.Semantics;
@@ -111,6 +112,10 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<PageContentJobExecutor>();
         builder.Services.TryAddSingleton<IContentStudioPageCreator, UmbracoContentStudioPageCreator>();
         builder.Services.TryAddSingleton<IPageContentService, PageContentService>();
+        builder.Services.TryAddSingleton<ITranslationContent, UmbracoTranslationContent>();
+        builder.Services.TryAddSingleton<TranslationSource>();
+        builder.Services.TryAddSingleton<TranslationJobExecutor>();
+        builder.Services.TryAddSingleton<ITranslationService, TranslationService>();
         builder.Services.TryAddSingleton<IGenerationJobExecutor, DispatchingGenerationJobExecutor>();
         builder.Services.AddHostedService<GenerationJobWorker>();
 

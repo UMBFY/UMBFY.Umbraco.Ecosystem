@@ -12,6 +12,8 @@ public static class PagePlanPromptTemplates
     /// <summary>Section-writing proposals carry the same envelope, so every page-plan guard applies to them too.</summary>
     public const string PageContentVersion = "page-content-v1";
 
+    public const string TranslationVersion = "translation-v1";
+
     /// <summary>
     /// True for every shipped page-plan and page-content version. Older stored plans must stay isolated from generic apply, so match the
     /// prefix rather than only the current version.
