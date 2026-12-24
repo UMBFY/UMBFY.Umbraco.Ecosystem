@@ -2,10 +2,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using UMBFY.Umbraco.ContentStudio.BusinessIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
+using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.Requests;
+using UMBFY.Umbraco.ContentStudio.Semantics;
 using UMBFY.Umbraco.ContentStudio.Translation;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
@@ -82,13 +84,23 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
     }
 
     [Fact]
-    public async Task OneKindOfField_MakesAProposal_AndAPageTypeWithoutLinkedFieldsIsSkipped()
+    public async Task OneKindOfField_NeedsNoSetup_AndAFieldThatAPersonSwitchedOffIsLeftAlone()
     {
         host.Ai.PlanJson = "{}";
         IContent page = CreatePage("Improve me");
-        IContentService content = host.Get<IContentService>();
-        IContent plain = content.Create("No linked fields", page.Id, host.PageType.Alias);
-        Assert.True(content.Save(plain).Success);
+        IContent plain = CreatePage("Heading switched off", page, host.SharedGridPageType);
+        ISemanticMappingService mappings = host.Get<ISemanticMappingService>();
+        SemanticEffectiveMappingsResponse before = await mappings.GetEffectiveAsync(host.SharedGridPageType.Key, host.Home.Key, null);
+        Assert.True(Assert.Single(before.Mappings, m => m.Role == SemanticRole.PageHeading).IsWriteEligible);
+        SemanticMappingView off = await mappings.CreateAsync(
+            new SemanticMappingWriteRequest
+            {
+                ScopeKind = SemanticScopeKind.DocumentType,
+                ContentTypeKey = host.SharedGridPageType.Key,
+                Role = SemanticRole.PageHeading,
+                Disposition = SemanticMappingDisposition.None,
+            },
+            host.Admin.Key);
         var request = new ContentRequestSubmit
         {
             ContentKey = page.Key,
@@ -111,6 +123,9 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
         Assert.Contains(host.Ai.Requests, r => r.UntrustedSegments.Any(s => s.Text.Contains("Short sentences", StringComparison.Ordinal)));
         Assert.Equal("Improve me", Load(page).GetValue<string>("title", ContentStudioHost.English));
         Assert.NotNull(await host.Get<IProposalService>().GetAuthorizedAsync(done.ProposalId, host.Admin));
+
+        // The other tests share this site.
+        await mappings.DeleteAsync(off.Id, off.Revision, host.Admin.Key);
     }
 
     [Fact]

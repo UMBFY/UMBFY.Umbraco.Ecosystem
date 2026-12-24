@@ -51,7 +51,7 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-06 | Job/proposal persistence | Package-owned tables, SQL Server + SQLite, additive forward-only migrations | M3.3 | **Accepted** — 2026-12-04 (connections earlier; jobs/proposals/apply/audit/usage now Accepted; incremental) |
 | OD-07 | Retention | Short, content-minimising defaults in `M3-JOBS-PROPOSALS.md` section 10 | M3.3, M3.6 | **Accepted** — 2026-12-04 (connection audit earlier; full job/proposal/usage defaults now Accepted) |
 | OD-08 | Permissions | Layered: ContentStudio policies + native node permission + manage-only admin policies | M3.1–M3.6 | **Accepted** — 2026-12-04 (M3.2.2 earlier; generation/review/apply/revert/history now Accepted) |
-| OD-09 | Semantic mapping | Persist explicit mappings in package tables; generation requires explicit; Shared contract deferred | M3.1 | **Accepted** — 2026-12-04 (owner M3 generation architecture approval) |
+| OD-09 | Semantic mapping | Persist explicit mappings in package tables; one clear match is used without setup; Shared contract deferred | M3.1 | **Accepted** — 2026-12-04 (owner M3 generation architecture approval); **amended** 2026-12-24 (automatic use of clear matches) |
 | OD-10 | Content application | Draft-only via Umbraco's content editing API; existing documents only; per-field revert | M3.4–M3.6 | **Accepted** — 2026-12-04 (owner M3 generation architecture approval) |
 | OD-11 | Scoring policy | Keep provisional; rule-level impact in review; no numeric delta until approved | M3.5, M3.7 release | Proposed |
 | OD-12 | Marketing boundary | Separate product, file-based brief handoff, no Shared contract yet | MA-001 | Proposed |
@@ -316,6 +316,18 @@ explicit semantic mappings, schema fingerprints, mapping revisions, drift detect
 explicit** mappings may participate in write-capable AI generation. No unnecessary Shared contracts; no hardcoded
 Starter Kit aliases. Mapping persistence shipped under the M3.1 task brief is now formally Accepted under this
 decision.
+
+**Amended — 2026-12-24** by the owner (`harikrishna43`), to remove the setup work for each site. This replaces "Only
+**valid explicit** mappings may participate" above:
+
+- **Clear matches are used at once.** When nobody has decided about a role and exactly one property is a strong match, in
+  an editor Content Studio can write, that property is used. It is worked out from the live schema on every read and never
+  stored, so new and changed fields are picked up without any action.
+- **Unclear matches still wait for a person:** two strong matches, or a name that only looks right.
+- **A person's decision always wins**, also "Not used". A decision made on a composition counts for every type that uses it
+  and need not be repeated on each type.
+- A decision whose field changed since (`NeedsReview`, `Broken`) is still refused, and is not replaced by an automatic one.
+- Unchanged: the text is reviewed before it is saved, and only saved as a draft.
 
 ## OD-10 Content application
 

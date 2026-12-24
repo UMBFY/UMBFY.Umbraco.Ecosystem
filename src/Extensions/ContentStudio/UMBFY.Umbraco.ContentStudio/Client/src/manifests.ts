@@ -9,6 +9,8 @@ import {
   CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS,
   CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
   CONTENT_STUDIO_DASHBOARD_ALIAS,
+  CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_ALIAS,
+  CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_LOCALIZATION_ALIAS,
@@ -309,6 +311,24 @@ export const manifests: Array<UmbExtensionManifest> = [
       {
         alias: UMB_WORKSPACE_CONDITION_ALIAS,
         match: CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
+      },
+    ],
+  },
+  {
+    type: "workspaceView",
+    alias: CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_VIEW_ALIAS,
+    name: "Content Studio (Document Type)",
+    element: () => import("./components/content-studio-document-type.element.js"),
+    weight: 45,
+    meta: {
+      label: "#contentStudio_sectionLabel",
+      pathname: "content-studio",
+      icon: "icon-wand",
+    },
+    conditions: [
+      {
+        alias: UMB_WORKSPACE_CONDITION_ALIAS,
+        match: CONTENT_STUDIO_DOCUMENT_TYPE_WORKSPACE_ALIAS,
       },
     ],
   },

@@ -7,7 +7,8 @@ namespace UMBFY.Umbraco.ContentStudio.Health.Semantics;
 
 /// <summary>
 /// Resolves semantic roles to property aliases.
-/// Precedence: explicit (culture → all cultures → composition → installation default) → suggested → unmapped.
+/// Precedence: explicit (culture → all cultures → composition → installation default) → automatic (one clear match)
+/// → suggested → unmapped.
 /// Constructor-supplied maps remain for unit tests; production DI wires <see cref="ISemanticMappingStore"/>.
 /// </summary>
 public sealed class SemanticPropertyResolver
@@ -75,6 +76,20 @@ public sealed class SemanticPropertyResolver
                 Status: SemanticMappingStatus.Valid);
         }
 
+        List<SemanticSuggestionCandidate> candidates = RankCandidates(documentType, role);
+        if (ClearMatch(candidates) is { } clear)
+        {
+            return new SemanticPropertyMapping(
+                Role: role,
+                PropertyAlias: clear.PropertyAlias,
+                Confidence: SemanticMappingConfidence.Automatic,
+                Property: clear.Property,
+                Reason: clear.Reason,
+                Source: SemanticMappingSource.Automatic,
+                Status: SemanticMappingStatus.Valid,
+                BindingFingerprint: BindingFingerprint.ForProperty(documentType, clear.Property, role));
+        }
+
         foreach (PropertyCapability property in documentType.Properties)
         {
             if (MatchesSuggestion(role, property))
@@ -120,31 +135,12 @@ public sealed class SemanticPropertyResolver
         List<SemanticSuggestionSet> sets = [];
         foreach (string role in SemanticRole.PropertyRoles)
         {
-            List<SemanticSuggestionCandidate> candidates = [];
-            foreach (PropertyCapability property in documentType.Properties)
-            {
-                if (!TryRankSuggestion(role, property, out string strength, out string reason))
-                    continue;
-
-                candidates.Add(new SemanticSuggestionCandidate(
-                    Role: role,
-                    PropertyAlias: property.Alias,
-                    Property: property,
-                    Strength: strength,
-                    Reason: reason,
-                    GenerationWriteCompatible: IsGenerationWriteCompatible(role, property)));
-            }
-
+            List<SemanticSuggestionCandidate> candidates = RankCandidates(documentType, role);
             if (candidates.Count == 0)
                 continue;
 
-            // Deterministic: strength order then alias.
-            candidates = candidates
-                .OrderBy(c => StrengthRank(c.Strength))
-                .ThenBy(c => c.PropertyAlias, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            string setStrength = candidates.Count > 1
+            string setStrength = ClearMatch(candidates) is null
+                && candidates.Count > 1
                 && StrengthRank(candidates[0].Strength) <= StrengthRank(SemanticSuggestionStrength.Moderate)
                 && StrengthRank(candidates[1].Strength) <= StrengthRank(SemanticSuggestionStrength.Moderate)
                     ? SemanticSuggestionStrength.Ambiguous
@@ -172,6 +168,41 @@ public sealed class SemanticPropertyResolver
         }
 
         return sets;
+    }
+
+    /// <summary>Every property that may fit the role, best first: strength order, then alias.</summary>
+    private static List<SemanticSuggestionCandidate> RankCandidates(ContentTypeProfile documentType, string role)
+    {
+        List<SemanticSuggestionCandidate> candidates = [];
+        foreach (PropertyCapability property in documentType.Properties)
+        {
+            if (!TryRankSuggestion(role, property, out string strength, out string reason))
+                continue;
+
+            candidates.Add(new SemanticSuggestionCandidate(
+                Role: role,
+                PropertyAlias: property.Alias,
+                Property: property,
+                Strength: strength,
+                Reason: reason,
+                GenerationWriteCompatible: IsGenerationWriteCompatible(role, property)));
+        }
+
+        return candidates
+            .OrderBy(c => StrengthRank(c.Strength))
+            .ThenBy(c => c.PropertyAlias, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The one property that is safe to use without asking: the only strong match, in an editor Content Studio can
+    /// write. Two strong matches are a real choice, so a person (or AI) decides.
+    /// </summary>
+    private static SemanticSuggestionCandidate? ClearMatch(IReadOnlyList<SemanticSuggestionCandidate> ranked)
+    {
+        SemanticSuggestionCandidate[] strong =
+            [.. ranked.Where(c => c.Strength == SemanticSuggestionStrength.Strong).Take(2)];
+        return strong is [{ GenerationWriteCompatible: true, Property.Supported: true } only] ? only : null;
     }
 
     private SemanticPropertyMapping? ResolveFromStore(
@@ -263,14 +294,14 @@ public sealed class SemanticPropertyResolver
         if (compositions.Count == 0)
             return null;
 
-        List<SemanticMappingDto> matches = [];
+        List<(SemanticMappingDto Row, CompositionRef Composition)> matches = [];
         foreach (CompositionRef composition in compositions)
         {
             SemanticMappingDto? cultureSpecific = Find(
                 rows, siteRootKey, composition.Key, role, cultureKey, requireExactCulture: true);
             if (cultureSpecific is not null)
             {
-                matches.Add(cultureSpecific);
+                matches.Add((cultureSpecific, composition));
                 continue;
             }
 
@@ -280,7 +311,7 @@ public sealed class SemanticPropertyResolver
                     rows, siteRootKey, composition.Key, role,
                     ContentStudioPersistenceConstants.AllCulturesSentinel, requireExactCulture: true);
                 if (allCultures is not null)
-                    matches.Add(allCultures);
+                    matches.Add((allCultures, composition));
             }
         }
 
@@ -300,8 +331,8 @@ public sealed class SemanticPropertyResolver
                 CompositionInherited: true);
         }
 
-        // Composition reuse informs health/read; never becomes write-eligible until approved on this type.
-        return FromDto(matches[0], documentType, compositionInherited: true);
+        // A person decided this once on the composition; it counts for every type that uses it.
+        return FromDto(matches[0].Row, documentType, matches[0].Composition);
     }
 
     private static SemanticMappingDto? Find(
@@ -322,11 +353,25 @@ public sealed class SemanticPropertyResolver
     private static SemanticPropertyMapping FromDto(
         SemanticMappingDto dto,
         ContentTypeProfile documentType,
-        bool compositionInherited = false)
+        CompositionRef? inheritedFrom = null)
     {
+        bool compositionInherited = inheritedFrom is not null;
+        // An inherited row was fingerprinted against the composition it was made on, not against this type.
+        ContentTypeProfile owner = inheritedFrom is null
+            ? documentType
+            : new ContentTypeProfile
+            {
+                Key = inheritedFrom.Key,
+                Alias = inheritedFrom.Alias,
+                Name = inheritedFrom.Alias,
+                IsElement = documentType.IsElement,
+                Properties = documentType.Properties,
+                Compositions = [],
+            };
+
         if (string.Equals(dto.Disposition, SemanticMappingDisposition.None, StringComparison.OrdinalIgnoreCase))
         {
-            string noneFingerprint = BindingFingerprint.ForNone(documentType, dto.Role);
+            string noneFingerprint = BindingFingerprint.ForNone(owner, dto.Role);
             string noneStatus = BindingFingerprint.EvaluateStatus(
                 dto.BindingFingerprint, noneFingerprint, propertyStillResolves: true, kindStillSupported: true);
             return new SemanticPropertyMapping(
@@ -335,7 +380,7 @@ public sealed class SemanticPropertyResolver
                 Confidence: SemanticMappingConfidence.ExplicitNone,
                 Property: null,
                 Reason: compositionInherited
-                    ? "Inherited composition decision: this role is intentionally unmapped. Approve on this document type before generation can write."
+                    ? "Decided on a composition: this role is intentionally unmapped."
                     : "Explicit mapping: this type intentionally has no property for this role.",
                 Source: dto.Source,
                 Status: noneStatus,
@@ -351,7 +396,7 @@ public sealed class SemanticPropertyResolver
             || SemanticRoleCompatibility.IsKindPlausible(dto.Role, property.Kind);
         string live = property is null
             ? string.Empty
-            : BindingFingerprint.ForProperty(documentType, property, dto.Role);
+            : BindingFingerprint.ForProperty(owner, property, dto.Role);
         string status = resolves
             ? BindingFingerprint.EvaluateStatus(dto.BindingFingerprint, live, resolves, kindOk)
             : SemanticMappingStatus.Broken;
@@ -360,8 +405,7 @@ public sealed class SemanticPropertyResolver
             ? SemanticMappingConfidence.CompositionInherited
             : SemanticMappingConfidence.Explicit;
 
-        // Health may still use NeedsReview/Broken as explicit evidence; generation must refuse non-Valid
-        // and composition-inherited rows until the consuming type explicitly approves them.
+        // Health may still use NeedsReview/Broken as explicit evidence; generation must refuse non-Valid rows.
         return new SemanticPropertyMapping(
             Role: dto.Role,
             PropertyAlias: dto.PropertyAlias,
@@ -374,7 +418,7 @@ public sealed class SemanticPropertyResolver
                 SemanticMappingStatus.NeedsReview =>
                     $"Explicit mapping to '{dto.PropertyAlias}' needs review (schema drift).",
                 _ when compositionInherited =>
-                    $"Inherited from composition mapping to '{dto.PropertyAlias}'. Approve on this document type to enable generation writes.",
+                    $"Mapped to '{dto.PropertyAlias}' on the composition '{inheritedFrom!.Alias}'.",
                 _ => $"Explicit mapping (source={dto.Source}, revision={dto.Revision}).",
             },
             Source: dto.Source,
@@ -714,12 +758,13 @@ public sealed record SemanticPropertyMapping(
     bool CompositionInherited = false)
 {
     /// <summary>
-    /// True when generation may write using this mapping (explicit + Valid on the consuming type only).
-    /// Composition-inherited rows are never write-eligible until explicitly approved.
+    /// True when generation may write using this mapping: a Valid decision by a person, on this type or on one of its
+    /// compositions, or one clear automatic match. The text still needs review before it is saved as a draft.
     /// </summary>
     public bool IsWriteEligible =>
-        !CompositionInherited
-        && Confidence == SemanticMappingConfidence.Explicit
+        Confidence is SemanticMappingConfidence.Explicit
+            or SemanticMappingConfidence.CompositionInherited
+            or SemanticMappingConfidence.Automatic
         && Status == SemanticMappingStatus.Valid
         && !string.IsNullOrWhiteSpace(PropertyAlias);
 }

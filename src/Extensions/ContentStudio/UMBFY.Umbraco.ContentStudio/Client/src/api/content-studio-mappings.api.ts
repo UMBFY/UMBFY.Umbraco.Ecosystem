@@ -42,6 +42,8 @@ export interface SemanticMappingView {
   confidence: SemanticMappingConfidence | string;
   reason?: string | null;
   isWriteEligible: boolean;
+  /** The mapping is stored on a composition of this type. */
+  isInherited?: boolean;
 }
 
 export interface SemanticEffectiveMappingsResponse {
@@ -341,4 +343,42 @@ export function isBulkPromotableSuggestion(suggestion: SemanticSuggestionView): 
   const strength = (suggestion.strength ?? suggestion.confidence ?? "").toLowerCase();
   if (strength === "ambiguous") return false;
   return true;
+}
+
+/** Who decided what a field is used for: `none` is a person's choice not to use any field. */
+export type MappingSetBy = "you" | "none" | "automatic" | "shared" | "open";
+
+export function mappingSetBy(mapping: SemanticMappingView): MappingSetBy {
+  switch ((mapping.confidence ?? "").toLowerCase()) {
+    case "explicit":
+      return "you";
+    case "explicitnone":
+      return "none";
+    case "automatic":
+      return "automatic";
+    case "compositioninherited":
+      return "shared";
+    default:
+      return "open";
+  }
+}
+
+/**
+ * True when the mapping is stored on this type. A mapping that comes from a composition carries that composition's id,
+ * so changing it here must create a new one: updating it would take it away from every other type.
+ */
+export function isOwnMapping(mapping: SemanticMappingView): boolean {
+  return mapping.revision > 0 && !mapping.isInherited;
+}
+
+/** A suggestion only needs a person when nothing is in use for the role and nobody has decided. */
+export function needsChoice(suggestion: SemanticSuggestionView, mappings: readonly SemanticMappingView[]): boolean {
+  if (suggestion.alreadyDecided) return false;
+  const mapping = mappings.find((m) => m.role === suggestion.role);
+  return !mapping || mappingSetBy(mapping) === "open";
+}
+
+/** The field changed after somebody chose it, or two compositions disagree: AI does not write to it until it is checked. */
+export function needsCheck(mapping: SemanticMappingView): boolean {
+  return ["NeedsReview", "Broken", "Ambiguous"].includes(mapping.status);
 }

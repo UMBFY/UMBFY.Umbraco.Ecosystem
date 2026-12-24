@@ -60,6 +60,9 @@ public sealed class SemanticMappingView
     public string? Reason { get; init; }
 
     public bool IsWriteEligible { get; init; }
+
+    /// <summary>The mapping is stored on a composition of this type, so <see cref="Id"/> is the composition's row.</summary>
+    public bool IsInherited { get; init; }
 }
 
 public sealed class SemanticEffectiveMappingsResponse

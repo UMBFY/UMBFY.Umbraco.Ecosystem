@@ -44,10 +44,15 @@ public static class SemanticMappingConfidence
     /// <summary>Two composition-level mappings conflict; not resolved arbitrarily.</summary>
     public const string Ambiguous = "ambiguous";
     /// <summary>
-    /// Mapping inherited from a composition onto a consuming type. Useful for health/read reuse;
-    /// never write-eligible until explicitly approved on the consuming type.
+    /// Mapping a person made on a composition, used by every type that has the composition.
     /// </summary>
     public const string CompositionInherited = "compositionInherited";
+
+    /// <summary>
+    /// No stored decision, and exactly one property clearly fits the role. Resolved from the live schema on every read,
+    /// never stored, and always replaced by a stored decision.
+    /// </summary>
+    public const string Automatic = "automatic";
 }
 
 /// <summary>
@@ -120,6 +125,9 @@ public static class SemanticMappingDisposition
 
 public static class SemanticMappingSource
 {
+    /// <summary>Resolved from the live schema; never stored.</summary>
+    public const string Automatic = "Automatic";
+
     public const string Explicit = "Explicit";
     public const string PromotedSuggestion = "PromotedSuggestion";
     public const string Imported = "Imported";

@@ -358,7 +358,7 @@ public sealed class ContentRequestService : IContentRequestService
                 cancellationToken)
             .ConfigureAwait(false);
         if (plan.Items.Count == 0)
-            throw new PagePlanningValidationException("Content Studio does not know the text fields of this page type yet. Link them in Content Studio, under Settings.");
+            throw new PagePlanningValidationException("Content Studio does not know the text fields of this page type. Choose them in the Content Studio tab of the document type.");
 
         string[] roles = [.. plan.Items.Select(i => i.Role)];
         string objective = GenerationWorkspaceOperations.ToGenerationObjective(request.Operation);

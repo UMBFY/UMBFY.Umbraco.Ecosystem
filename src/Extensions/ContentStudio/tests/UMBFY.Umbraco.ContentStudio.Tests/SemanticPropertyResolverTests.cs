@@ -58,19 +58,19 @@ public sealed class SemanticPropertyResolverTests
 
         SemanticPropertyMapping mapping = resolver.Resolve(type, SemanticRole.SeoTitle);
 
-        Assert.Equal(SemanticMappingConfidence.Suggested, mapping.Confidence);
+        Assert.Equal(SemanticMappingConfidence.Automatic, mapping.Confidence);
         Assert.Equal("metaTitle", mapping.PropertyAlias);
     }
 
     [Fact]
-    public void BlankExplicitAlias_FallsBackToSuggestion()
+    public void BlankExplicitAlias_FallsBackToTheClearMatch()
     {
         ContentTypeProfile type = HealthTestData.DocumentType("page", HealthTestData.Property("metaDescription", PropertyEditorKind.LongText));
         SemanticPropertyResolver resolver = HealthTestData.Explicit("page", SemanticRole.SeoDescription, "  ");
 
         SemanticPropertyMapping mapping = resolver.Resolve(type, SemanticRole.SeoDescription);
 
-        Assert.Equal(SemanticMappingConfidence.Suggested, mapping.Confidence);
+        Assert.Equal(SemanticMappingConfidence.Automatic, mapping.Confidence);
         Assert.Equal("metaDescription", mapping.PropertyAlias);
     }
 
@@ -82,15 +82,42 @@ public sealed class SemanticPropertyResolverTests
     [InlineData(SemanticRole.CanonicalUrl, "canonicalUrl", PropertyEditorKind.ShortText)]
     [InlineData(SemanticRole.SocialImage, "ogImage", PropertyEditorKind.MediaPicker)]
     [InlineData(SemanticRole.ImageAltText, "imageAlt", PropertyEditorKind.ShortText)]
-    public void AliasHeuristics_AreOnlySuggested_NeverExplicit(string role, string alias, string kind)
+    public void OneClearMatch_IsAutomatic_NeverExplicit(string role, string alias, string kind)
     {
         ContentTypeProfile type = HealthTestData.DocumentType("page", HealthTestData.Property(alias, kind));
 
         SemanticPropertyMapping mapping = new SemanticPropertyResolver().Resolve(type, role);
 
-        Assert.Equal(SemanticMappingConfidence.Suggested, mapping.Confidence);
+        Assert.Equal(SemanticMappingConfidence.Automatic, mapping.Confidence);
         Assert.Equal(alias, mapping.PropertyAlias);
         Assert.NotNull(mapping.Property);
+        Assert.Null(mapping.MappingId);
+        Assert.True(mapping.IsWriteEligible);
+    }
+
+    [Theory]
+    [InlineData("seoTitle", "metaTitle")] // two clear matches: a real choice
+    [InlineData("articleSeoTitleText", "colour")] // only looks like one
+    public void AnUnclearMatch_IsOnlySuggested_AndNeverWritten(string first, string second)
+    {
+        ContentTypeProfile type = HealthTestData.DocumentType("page", HealthTestData.Property(first), HealthTestData.Property(second));
+
+        SemanticPropertyMapping mapping = new SemanticPropertyResolver().Resolve(type, SemanticRole.SeoTitle);
+
+        Assert.Equal(SemanticMappingConfidence.Suggested, mapping.Confidence);
+        Assert.False(mapping.IsWriteEligible);
+    }
+
+    [Fact]
+    public void AClearMatch_BeatsAWeakerOne_WhateverTheOrder()
+    {
+        ContentTypeProfile type = HealthTestData.DocumentType(
+            "page", HealthTestData.Property("cardSeoTitleText"), HealthTestData.Property("seoTitle"));
+
+        SemanticPropertyMapping mapping = new SemanticPropertyResolver().Resolve(type, SemanticRole.SeoTitle);
+
+        Assert.Equal("seoTitle", mapping.PropertyAlias);
+        Assert.True(mapping.IsWriteEligible);
     }
 
     [Fact]

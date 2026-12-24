@@ -52,8 +52,10 @@ public sealed class ContentMappingSuggestionTests
         Assert.False(main.Alternatives[0].GenerationWriteCompatible);
     }
 
-    [Fact]
-    public void CompositionInherited_IsNotWriteEligible()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // the field changed after it was mapped
+    public void AMappingMadeOnAComposition_CountsForTheTypesThatUseIt(bool current)
     {
         Guid compositionKey = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         ContentTypeProfile baseType = TypeWith(Prop("seoTitle", "SEO Title", PropertyEditorKind.ShortText));
@@ -65,6 +67,16 @@ public sealed class ContentMappingSuggestionTests
             IsElement = false,
             Properties = baseType.Properties,
             Compositions = [new CompositionRef { Key = compositionKey, Alias = "seoComposition" }],
+        };
+
+        // As the mapping screen makes it: on the composition's own type.
+        ContentTypeProfile composition = new()
+        {
+            Key = compositionKey,
+            Alias = "seoComposition",
+            Name = "SEO",
+            IsElement = true,
+            Properties = baseType.Properties,
         };
 
         var row = new SemanticMappingDto
@@ -79,7 +91,9 @@ public sealed class ContentMappingSuggestionTests
             Disposition = "Property",
             PropertyAlias = "seoTitle",
             Source = "Explicit",
-            BindingFingerprint = BindingFingerprint.ForProperty(type, type.Properties[0], SemanticRole.SeoTitle),
+            BindingFingerprint = current
+                ? BindingFingerprint.ForProperty(composition, type.Properties[0], SemanticRole.SeoTitle)
+                : "older",
             Status = SemanticMappingStatus.Valid,
             Revision = 1,
             CreatedUtc = DateTime.UtcNow,
@@ -93,8 +107,8 @@ public sealed class ContentMappingSuggestionTests
 
         Assert.True(mapping.CompositionInherited);
         Assert.Equal(SemanticMappingConfidence.CompositionInherited, mapping.Confidence);
-        Assert.False(mapping.IsWriteEligible);
-        Assert.Contains("Approve on this document type", mapping.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(current, mapping.IsWriteEligible);
+        Assert.Equal(current ? SemanticMappingStatus.Valid : SemanticMappingStatus.NeedsReview, mapping.Status);
     }
 
     [Fact]

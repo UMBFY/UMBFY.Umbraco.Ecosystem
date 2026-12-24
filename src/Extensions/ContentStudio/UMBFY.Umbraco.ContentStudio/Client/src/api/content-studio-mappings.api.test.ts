@@ -7,10 +7,15 @@ import {
   fetchEffectiveMappings,
   fetchMappingSuggestions,
   isBulkPromotableSuggestion,
+  isOwnMapping,
+  mappingSetBy,
+  needsCheck,
+  needsChoice,
   previewImportMappings,
   promoteSuggestion,
   promoteSuggestionsBulk,
   reconfirmMapping,
+  type SemanticMappingView,
 } from "./content-studio-mappings.api.js";
 import { ContentStudioRequestError, type ContentStudioAuthConfig } from "./content-studio-http.js";
 
@@ -180,5 +185,36 @@ describe("content studio mappings API clients", () => {
         alreadyDecided: false,
       }),
     ).toBe(false);
+  });
+
+  const mapping = (values: Partial<SemanticMappingView>) =>
+    ({ role: "seoTitle", confidence: "explicit", revision: 1, status: "Valid", ...values }) as SemanticMappingView;
+
+  it("says who decided what a field is for", () => {
+    expect(
+      ["explicit", "explicitNone", "automatic", "compositionInherited", "suggested", "unmapped", "ambiguous"].map(
+        (confidence) => mappingSetBy(mapping({ confidence })),
+      ),
+    ).toEqual(["you", "none", "automatic", "shared", "open", "open", "open"]);
+  });
+
+  it("never treats a composition's mapping, or an automatic one, as stored on this type", () => {
+    expect(isOwnMapping(mapping({}))).toBe(true);
+    expect(isOwnMapping(mapping({ confidence: "compositionInherited", isInherited: true }))).toBe(false);
+    expect(isOwnMapping(mapping({ confidence: "automatic", revision: 0 }))).toBe(false);
+  });
+
+  it("asks a person only about what nothing else settled", () => {
+    const suggestion = { role: "seoTitle", propertyAlias: "metaTitle", reason: "alias", confidence: "strong" };
+    expect(needsChoice(suggestion, [mapping({ confidence: "automatic" })])).toBe(false);
+    expect(needsChoice(suggestion, [mapping({ confidence: "compositionInherited" })])).toBe(false);
+    expect(needsChoice(suggestion, [mapping({ confidence: "suggested" })])).toBe(true);
+    expect(needsChoice({ ...suggestion, alreadyDecided: true }, [mapping({ confidence: "explicit" })])).toBe(false);
+  });
+
+  it("points out a field that changed after it was chosen", () => {
+    expect(["Valid", "", "NeedsReview", "Broken", "Ambiguous"].map((status) => needsCheck(mapping({ status })))).toEqual([
+      false, false, true, true, true,
+    ]);
   });
 });
