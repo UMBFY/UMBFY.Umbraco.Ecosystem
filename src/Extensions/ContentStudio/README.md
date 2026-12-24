@@ -81,7 +81,7 @@ owns connection records, credentials, consent and outbound traffic; provider pac
   attestation below. Read [DATA-PROTECTION-RUNBOOK.md](../../../docs/packages/ContentStudio/DATA-PROTECTION-RUNBOOK.md)
   before enabling it.
 - **Transmission consent** is recorded per connection and site with policy version
-  `content-studio-transmission-consent-v2` ([wording](../../../docs/packages/ContentStudio/CONSENT-POLICY-v2.md)). It is
+  `content-studio-transmission-consent-v3` ([wording](../../../docs/packages/ContentStudio/CONSENT-POLICY-v3.md)). It is
   withdrawn automatically when the endpoint, authentication method, credential or policy changes.
 - **Outbound traffic** only reaches hosts in the deployment allowlist, over HTTPS (HTTP only for loopback when local
   endpoints are enabled). Cloud metadata and link-local addresses are always blocked; private networks are blocked

@@ -64,8 +64,9 @@ ADR in the same PR (repo rule 10). Do not infer acceptance from silence or from 
 | OD-17 | Business / brand profile domain | Package-owned structured documents; multi-profile; one assignment per site root; culture inheritance; optimistic revisions + audit | M3.9.1+ | **Accepted** — 2026-12-05 (owner M3.9 brief) |
 | OD-18 | Business intelligence permissions | Named view/manage/discovery/review policies (OD-08 layering); Settings for manage; Content for view/review | M3.9.1+ | **Accepted** — 2026-12-05 (owner M3.9 brief) |
 | OD-19 | Extracted knowledge retention | 90-day terminal item/job retention; purge items with source delete; max items/source + text length bounds | M3.9.3+ | **Proposed** |
-| OD-20 | Consent for page text | Consent policy v2 with a separate `page-text` category; existing consents must be given again | Translation | **Proposed** |
+| OD-20 | Consent for page text | Separate `page-text` category (first in policy v2, shipped with v3); existing consents must be given again | Translation | **Accepted** when the owner merges policy v3 (OD-22) |
 | OD-21 | AI models for each kind of work, and what continues at a limit | Administrator chooses models and their order for each website; never automatic, never without consent | AI connectors | **Accepted** — 2026-12-24 (owner request) |
+| OD-22 | Plain words in the consent text | Consent policy v3: plain label for guidance, and names of blocks and fields are mentioned | AI connections | **Accepted** when the owner merges policy v3 |
 
 ---
 
@@ -610,7 +611,7 @@ existing category: silently widens what administrators already agreed to.
 
 **Consequences.** Every existing consent stops applying until an administrator gives it again, for all AI features.
 
-**Status: Proposed.** The code uses v2, so it must not be merged or released before the owner accepts this.
+**Status: Accepted** when the owner merges policy v3 (OD-22), which includes this category.
 
 ---
 
@@ -623,6 +624,21 @@ connections with consent. The person who starts the job sees the names first, an
 Nothing is listed by default. Details: [ADR-0031](../../architecture/adr/0031-content-studio-ai-routing-and-fallback.md).
 
 **Status: Accepted** — 2026-12-24 (owner request).
+
+---
+
+## OD-22 Plain words in the consent text
+
+**Question.** "Content Studio semantic guidance text" does not tell an administrator what is sent. May the policy say it plainly?
+
+**Decision.** Yes: [policy v3](CONSENT-POLICY-v3.md) calls it "Help texts, notes and other guidance about your fields and
+blocks". It also says that the names of page types, blocks and fields go with every request that needs them. They always did,
+but the policy did not say so. What Content Studio sends does not change.
+
+**Consequences.** Administrators give consent once more for each AI connection. v2 was never released, so a released version
+goes from v1 to v3 and asks only once.
+
+**Status: Accepted** when the owner merges the change — requested by the owner on 2026-12-24.
 
 ---
 

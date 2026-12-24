@@ -228,7 +228,7 @@ public sealed class AiTransmissionConsentTests
 
         AiConsentPolicyView policy = context.Consent.GetPolicy();
 
-        Assert.Equal("content-studio-transmission-consent-v2", policy.PolicyVersion);
+        Assert.Equal("content-studio-transmission-consent-v3", policy.PolicyVersion);
         Assert.Equal(AiConsentDataCategory.All, policy.DataCategories.Select(c => c.Id));
         Assert.Contains("Credentials and API keys", policy.NeverSent);
         Assert.Contains("Editor and member identities", policy.NeverSent);
@@ -239,7 +239,7 @@ public sealed class AiTransmissionConsentTests
     {
         var context = new AiTestContext();
         AiConsentPolicyView policy = context.Consent.GetPolicy();
-        string document = File.ReadAllText(RepositoryFile("docs", "packages", "ContentStudio", "CONSENT-POLICY-v2.md"));
+        string document = File.ReadAllText(RepositoryFile("docs", "packages", "ContentStudio", "CONSENT-POLICY-v3.md"));
 
         Assert.Contains(policy.PolicyVersion, document, StringComparison.Ordinal);
         Assert.Contains(policy.Title, document, StringComparison.Ordinal);
