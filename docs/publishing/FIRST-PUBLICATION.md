@@ -45,7 +45,7 @@ A 404 means never published. Compare each against the `<Version>` in its `.cspro
 | 4 | Collaboration | `Collaboration/v1.1.0` | |
 | 5 | Media Order | `MediaOrder/v2.0.0` | 0.1.1 → 2.0.0 is a large jump; see below |
 | — | Environment Manager | — | Release candidate. Do not GA yet |
-| 6 | Starter Kit | `StarterKit/v0.106.0` (next bump) | Shared and Hub are public; package checks pass (below). Publish when the V1 checklist is accepted |
+| 6 | Starter Kit | `StarterKit/v0.106.0` | Shared and Hub are public; package checks pass (below). Publish when the V1 checklist is accepted |
 
 > **Open before the first publication:** the licence each package ships under. An MIT grant on a published
 > version cannot be withdrawn for that version, and three packages gate paid features from inside MIT-licensed
@@ -123,9 +123,9 @@ commercial package. The client now builds without them, as Hub and the other pai
 
 ## Per-package gates
 
-**Starter Kit — publish a bumped version.** `Unreleased` in its `CHANGELOG.md` holds the multilingual option
-(ADR-0023), versioned asset URLs and the sitemap fix; bump `<Version>` to 0.106.0 before tagging, so the schema
-stamp changes and the released notes match. It is commercial (`LICENSE-COMMERCIAL.txt`, acceptance required):
+**Starter Kit — 0.106.0.** The version carries the multilingual option (ADR-0023), versioned asset URLs, the
+sitemap fix and the package without source maps; the check above was on 0.105.0, so re-run `Pack-Extension.ps1`
+and `Validate-Package.ps1` on the tagged commit (the release workflow does). It is commercial (`LICENSE-COMMERCIAL.txt`, acceptance required):
 check the licence text is final before the first version goes public, as for Content Guard below.
 
 **Content Guard — close the licence gate before publishing.** Entitlements are capability-based
