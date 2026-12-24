@@ -23,6 +23,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 6a | Advisory attribution, both channels | `scripts/Validate-StarterKitAdvisories.ps1` | VERIFIED — 4/4; the Starter Kit adds no advisory, and the documented pin leaves 0 (section 10) |
 | 7 | Accessibility, SEO, performance, showcase indexing | section 2 | VERIFIED — 2026-12-21: 7 pages, 0 failures; re-measured 2026-12-22 on `8e0535ce`, 49/49 (section 16) |
 | 8 | Clean-host install, both channels | `scripts/Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both` | VERIFIED — 4/4 scenarios, re-measured on `b66ec8a5` |
+| 8a | Fresh install with Shared and Hub from nuget.org, first website, restart, both channels | `scripts/Validate-StarterKitFreshInstall.ps1 -Channel <18\|17> -DependenciesFromNuGetOrg` | VERIFIED 2026-12-24 on the 0.105.0 nupkg packed from `main` (`104d1b7e`): 6/6 steps on each channel (section 23) |
 | 9 | Artifact integrity (16 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 16/16, re-measured on `b66ec8a5` |
 | 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.104.0.nupkg` | VERIFIED — 9/9 each channel, `0.104.0` → `0.105.0` on 2026-12-23: 25 properties added, none removed; a second, untouched website keeps all its content (52 documents, 196 values); its markup change is saved as evidence by the owner's rule ([UPGRADE-VALIDATION](UPGRADE-VALIDATION.md#last-run-01040--01050)). Earlier runs never compared two real websites |
 | 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID on `b66ec8a5` |
@@ -851,3 +852,29 @@ Checks run locally, not in CI:
   - The only console error is `[UmbAuthClient] Token request failed: 400`. Umbraco shows it on its own Content section over plain HTTP too, and the pre-flight saw it as well.
 - **Gate 12:** `Validate-ReleaseDependencies.ps1` on the Starter Kit 0.105.0 nupkg: `RELEASE-DEPS OK`. Shared `[1.1.0,2.0.0)` resolves to 1.1.0 and Hub `[1.0.0,2.0.0)` to 1.0.0.
 - **Restore warning, not ours.** A plain Umbraco 18.4 site restores `Microsoft.Bcl.Cryptography 10.0.2` (NU1903, GHSA-jhxf-6qff-p2jg) through Umbraco's own `Microsoft.IdentityModel.Tokens 8.19.2`, which arrives via `Microsoft.Data.SqlClient` and OpenIddict. Neither Shared nor Hub references it. This repository pins 10.0.16 centrally for its own builds. A site can do the same by referencing `Microsoft.Bcl.Cryptography` 10.0.16 directly.
+
+## 23. Fresh install from nuget.org dependencies, both channels (24 December 2026)
+
+This is the install a customer gets now that Shared and Hub are public. The Starter Kit came from a local feed and everything else from nuget.org. These runs were local, not in CI.
+
+**Artifact.** `UMBFY.Umbraco.StarterKit.0.105.0.nupkg`, packed by `Pack-Extension.ps1` in a clean worktree of `main` at `104d1b7e`. It is what a `StarterKit/v0.105.0` tag on that commit builds. The pack ran the package's tests: 2373/2373 passed.
+- sha256: `049D500B14676087DBDD8D7D86D3B3DA675AA3DA0472DA4B079C56474E32F092`
+- source tree: `5c776498…:clean`
+
+| Step | Umbraco 18.4.0 | Umbraco 17.9.0 |
+| --- | --- | --- |
+| Clean host ready over HTTPS (unattended install, own SQLite database) | PASS, 40 s | PASS, 40 s |
+| Artifact identity (sha256 and source tree) | PASS | PASS |
+| Restored from nuget.org, as NuGet recorded it: Shared 1.1.0 and Hub 1.0.0 | PASS | PASS |
+| First website (Agency & Studio, Studio), second website (Local Business, Harbor), edit, publish, front end, every shown image | PASS, 11/11 | PASS, 11/11 |
+| Restart on the same database, same artifact | PASS, 5 s | PASS, 10 s |
+| Both websites, the published edit and the front end after the restart | PASS, 6/6 | PASS, 6/6 |
+
+Evidence: `artifacts/starter-kit/fresh-install/fresh-20261224-065455-u18` and `…-065139-u17`.
+
+Two defects in the checks themselves were found and fixed on the way. Neither is in the package.
+
+- **`sk-first-website.mjs` reused the token of the page's last request.** The dashboard sends nothing while an import runs, so a slow import outlived the token, and the check reported 401 and no websites. On a 401 it now gets a fresh token in a second tab and retries once.
+- **A restart could leave a host running.** The new provenance block in `Run-StarterKitCleanHost.ps1` first landed between an `if` and its `else`, so a restart failed after it had launched its host. The orphan then slowed the next run. The block now runs before the host is launched.
+
+Finding for the owner, not changed here: the Agency & Studio home page shows "Have a project in mind?" twice in a row, as the orange call-to-action band and then the dark footer band. This is kit content, visible on every new Agency & Studio site.
