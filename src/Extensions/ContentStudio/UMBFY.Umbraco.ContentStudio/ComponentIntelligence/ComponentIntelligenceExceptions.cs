@@ -15,3 +15,11 @@ public sealed class ComponentIntelligenceValidationException : Exception
     {
     }
 }
+
+public sealed class ComponentIntelligenceConcurrencyException : Exception
+{
+    public ComponentIntelligenceConcurrencyException(string message)
+        : base(message)
+    {
+    }
+}

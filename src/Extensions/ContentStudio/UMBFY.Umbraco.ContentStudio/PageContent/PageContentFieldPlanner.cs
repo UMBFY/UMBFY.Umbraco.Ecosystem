@@ -12,6 +12,7 @@ public static partial class PageContentFieldPlanner
 {
     public const int MaxItems = 8;
 
+    private const int MaxHelpText = 300;
     private const int DefaultShortText = 255;
     private const int DefaultLongText = 1_000;
     private const int DefaultRichText = 6_000;
@@ -41,6 +42,14 @@ public static partial class PageContentFieldPlanner
         IReadOnlyList<PageContentPicture> pictures = Pictures(element);
         foreach (ComponentPropertyIntelligence property in element.Properties)
         {
+            // A person keeps this field for themselves. "You fill it" is a reminder, "never change it" is not.
+            if (property.Use is BlockFieldFiller.You or BlockFieldFiller.Never)
+            {
+                if (property.Mandatory || property.Use == BlockFieldFiller.You)
+                    Add(GapKind(property), property);
+                continue;
+            }
+
             switch (property.Kind)
             {
                 case PropertyEditorKind.ShortText or PropertyEditorKind.LongText or PropertyEditorKind.RichText
@@ -51,7 +60,7 @@ public static partial class PageContentFieldPlanner
                         if (pictures.All(p => p.AltText?.Alias != property.Alias))
                             AddWhenMandatory(PageContentGapKinds.Value, property);
                     }
-                    else if (property.Kind != PropertyEditorKind.RichText && IsTechnical(property.Alias))
+                    else if (property.Kind != PropertyEditorKind.RichText && property.Use != BlockFieldFiller.Ai && IsTechnical(property.Alias))
                         AddWhenMandatory(PageContentGapKinds.Value, property);
                     else
                         fields.Add(TextField(property));
@@ -105,14 +114,22 @@ public static partial class PageContentFieldPlanner
         }
     }
 
+    private static string GapKind(ComponentPropertyIntelligence property) => property.Kind switch
+    {
+        PropertyEditorKind.MediaPicker => PageContentGapKinds.Image,
+        PropertyEditorKind.MultiUrlPicker => PageContentGapKinds.Link,
+        PropertyEditorKind.ContentPicker => PageContentGapKinds.ContentReference,
+        _ => PageContentGapKinds.Value,
+    };
+
     /// <summary>The picture fields a reviewer can fill, each with the field for its alternative text when the block has one.</summary>
     private static PageContentPicture[] Pictures(ComponentIntelligenceEntry element)
     {
         ComponentPropertyIntelligence[] pickers =
         [
-            .. element.Properties.Where(p => p.PropertyEditorAlias == global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.MediaPicker3),
+            .. element.Properties.Where(p => p.Use != BlockFieldFiller.Never && p.PropertyEditorAlias == global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.MediaPicker3),
         ];
-        ComponentPropertyIntelligence[] texts = [.. element.Properties.Where(IsAltText)];
+        ComponentPropertyIntelligence[] texts = [.. element.Properties.Where(p => p.Use != BlockFieldFiller.Never && IsAltText(p))];
         return
         [
             .. pickers.Select(picker =>
@@ -131,7 +148,7 @@ public static partial class PageContentFieldPlanner
     [
         .. from property in element.Properties
            let kind = PageLinks.KindOf(property)
-           where kind is not null
+           where kind is not null && property.Use != BlockFieldFiller.Never
            select new PageContentLink(
                property.Alias, property.Name, property.Mandatory, VariesByCulture(property.Variations), property.DataTypeKey,
                property.PropertyEditorAlias, kind),
@@ -163,6 +180,7 @@ public static partial class PageContentFieldPlanner
             .. from allowed in editor.Blocks
                where property.Kind != PropertyEditorKind.BlockGrid || allowed.AllowAtRoot != false
                join element in catalogue.ElementTypes on allowed.ContentElementTypeKey equals element.Key
+               where element.AiMayUse
                let fields = Plan(element, catalogue, allowItems: false)
                where fields.Fields.Count > 0
                select (allowed, element, fields),
@@ -185,6 +203,7 @@ public static partial class PageContentFieldPlanner
             Key = property.Alias,
             Alias = property.Alias,
             Name = property.Name,
+            Help = Help(property),
             Kind = PropertyEditorKind.BlockList,
             Mandatory = property.Mandatory,
             VariesByCulture = VariesByCulture(property.Variations),
@@ -206,6 +225,7 @@ public static partial class PageContentFieldPlanner
             Key = role ?? property.Alias,
             Alias = property.Alias,
             Name = property.Name,
+            Help = Help(property),
             Kind = property.Kind,
             Role = role,
             Mandatory = property.Mandatory,
@@ -220,6 +240,10 @@ public static partial class PageContentFieldPlanner
                     _ => DefaultShortText,
                 },
         };
+
+    /// <summary>What AI is told about a field: the person's note, or else the start of the help text.</summary>
+    internal static string? Help(ComponentPropertyIntelligence property) =>
+        property.Note ?? (property.HelpText is { Length: > MaxHelpText } help ? help[..MaxHelpText] : property.HelpText);
 
     internal static bool VariesByCulture(string? variations) =>
         variations?.Contains("culture", StringComparison.OrdinalIgnoreCase) == true;

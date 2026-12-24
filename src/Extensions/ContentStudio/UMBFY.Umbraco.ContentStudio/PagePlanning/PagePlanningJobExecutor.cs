@@ -529,7 +529,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
             {
                 return FailWithUsage(
                     GenerationJobFailureKinds.ProviderConfiguration,
-                    "Provider repeated an identical invalid page-plan schema; not retrying.",
+                    "AI returned the same unusable plan twice. Try again, or describe the page in other words.",
                     totalInputTokens,
                     totalOutputTokens,
                     usageEstimated);
@@ -869,7 +869,7 @@ public sealed class PagePlanningJobExecutor : IGenerationJobExecutor
         if (!string.IsNullOrWhiteSpace(envelope.PlanningCatalogueFingerprint)
             && !string.Equals(envelope.PlanningCatalogueFingerprint, catalogueFingerprint, StringComparison.Ordinal))
         {
-            return "Planning catalogue fingerprint changed against the live authorized catalogue.";
+            return "The blocks or their settings changed since this was requested. Create the plan again.";
         }
 
         return null;

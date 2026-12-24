@@ -29,6 +29,9 @@ public sealed record PageContentField
     public required string Key { get; init; }
     public required string Alias { get; init; }
     public required string Name { get; init; }
+
+    /// <summary>What the website's owner wrote about this field.</summary>
+    public string? Help { get; init; }
     public required string Kind { get; init; }
     public string? Role { get; init; }
     public bool Mandatory { get; init; }

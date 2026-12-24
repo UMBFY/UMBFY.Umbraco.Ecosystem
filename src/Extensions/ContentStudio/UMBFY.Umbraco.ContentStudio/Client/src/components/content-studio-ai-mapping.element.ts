@@ -20,6 +20,10 @@ export class ContentStudioAiMappingElement extends UmbLitElement {
   @property({ attribute: false })
   typeKey?: string;
 
+  /** The type is a block, so the question is what the block is good for. */
+  @property({ type: Boolean })
+  block = false;
+
   /** Changes when somebody maps a field by hand, so that the offer is looked up again. */
   @property({ type: Number, attribute: false })
   openRoles = 0;
@@ -143,7 +147,9 @@ export class ContentStudioAiMappingElement extends UmbLitElement {
             ${this.localize.term(
               status.alreadyAsked
                 ? "contentStudio_mappingsAiAsked"
-                : this.typeKey
+                : this.block
+                  ? "contentStudio_mappingsAiIntroBlock"
+                  : this.typeKey
                   ? "contentStudio_mappingsAiIntroOne"
                   : "contentStudio_mappingsAiIntroAll",
             )}
@@ -183,7 +189,12 @@ export class ContentStudioAiMappingElement extends UmbLitElement {
               (type) => html`<li>
                 ${this.typeKey ? nothing : html`<strong>${type.contentTypeName}:</strong>`}
                 ${type.chosen
-                  .map((c) => `${c.propertyName} (${semanticRoleLabel((key) => this.localize.term(key), c.role)})`)
+                  .map((c) =>
+                    // A block gets one purpose, so saying what was chosen is enough.
+                    c.role === "componentPurpose"
+                      ? c.propertyName
+                      : `${c.propertyName} (${semanticRoleLabel((key) => this.localize.term(key), c.role)})`,
+                  )
                   .join(", ")}
               </li>`,
             )}

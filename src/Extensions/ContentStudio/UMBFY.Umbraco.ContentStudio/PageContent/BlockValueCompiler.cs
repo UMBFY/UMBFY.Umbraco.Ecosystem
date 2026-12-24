@@ -182,8 +182,18 @@ public sealed class BlockValueCompiler
         var stored = new JsonArray();
         foreach (PageContentValue value in values)
         {
-            PageContentField field = fields.FirstOrDefault(f => f.Key == value.Key)
-                ?? throw new PagePlanningValidationException($"The field '{value.Name}' no longer exists. Write the page again.");
+            if (fields.FirstOrDefault(f => f.Key == value.Key) is not { } field)
+            {
+                // Somebody took this field back from AI after the text was written, so it stays for them to fill.
+                if (_catalogue.ElementTypes.FirstOrDefault(e => e.Key == elementTypeKey)?.Properties.Any(p => p.Alias == value.Key
+                        && p.Use is BlockFieldFiller.You or BlockFieldFiller.Never) == true)
+                {
+                    continue;
+                }
+
+                throw new PagePlanningValidationException($"The field '{value.Name}' no longer exists. Write the page again.");
+            }
+
             Store(
                 field.Alias,
                 field.VariesByCulture,

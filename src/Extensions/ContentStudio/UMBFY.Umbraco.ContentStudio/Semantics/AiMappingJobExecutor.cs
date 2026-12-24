@@ -8,6 +8,7 @@ using UMBFY.Umbraco.ContentStudio.Ai.Consent;
 using UMBFY.Umbraco.ContentStudio.Ai.Egress;
 using UMBFY.Umbraco.ContentStudio.Authorization;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
+using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
 using UMBFY.Umbraco.ContentStudio.Discovery;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
@@ -27,8 +28,8 @@ namespace UMBFY.Umbraco.ContentStudio.Semantics;
 internal sealed record AiMappingJobContext(Guid? ContentTypeKey, string ConnectionFingerprint, string? ResumeAfter);
 
 /// <summary>
-/// Lets AI choose fields for the roles that nobody decided, and stores each choice as a mapping marked "Ai". The choices
-/// are stored after every call, so a job that stops halfway has not worked for nothing.
+/// Lets AI choose fields for the roles that nobody decided, and a purpose for blocks whose names do not tell. Each choice
+/// is stored as made by AI. The choices are stored after every call, so a job that stops halfway has not worked for nothing.
 /// </summary>
 public sealed class AiMappingJobExecutor : IGenerationJobExecutor
 {
@@ -41,6 +42,8 @@ public sealed class AiMappingJobExecutor : IGenerationJobExecutor
     private readonly AiMappingGaps _gaps;
     private readonly ISemanticMappingService _mappings;
     private readonly ISchemaDiscoveryService _schema;
+    private readonly IComponentIntelligenceService _components;
+    private readonly IBlockSettingsService _blockSettings;
     private readonly IContentStudioAiProviderRegistry _providers;
     private readonly IProposalStore _proposals;
     private readonly IKnowledgeExtractionUserResolver _users;
@@ -54,6 +57,8 @@ public sealed class AiMappingJobExecutor : IGenerationJobExecutor
         AiMappingGaps gaps,
         ISemanticMappingService mappings,
         ISchemaDiscoveryService schema,
+        IComponentIntelligenceService components,
+        IBlockSettingsService blockSettings,
         IContentStudioAiProviderRegistry providers,
         IProposalStore proposals,
         IKnowledgeExtractionUserResolver users,
@@ -66,6 +71,8 @@ public sealed class AiMappingJobExecutor : IGenerationJobExecutor
         _gaps = gaps ?? throw new ArgumentNullException(nameof(gaps));
         _mappings = mappings ?? throw new ArgumentNullException(nameof(mappings));
         _schema = schema ?? throw new ArgumentNullException(nameof(schema));
+        _components = components ?? throw new ArgumentNullException(nameof(components));
+        _blockSettings = blockSettings ?? throw new ArgumentNullException(nameof(blockSettings));
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _users = users ?? throw new ArgumentNullException(nameof(users));
@@ -117,14 +124,18 @@ public sealed class AiMappingJobExecutor : IGenerationJobExecutor
         string? problem = null;
         foreach (IReadOnlyList<AiMappingType> call in AiMappingPrompt.Calls(types))
         {
-            if (results.Count > 0 && Stopwatch.GetElapsedTime(started) + options.RequestTimeout + SaveReserve > options.JobTimeout)
+            if (OutOfTime())
             {
                 incomplete = true;
                 break;
             }
 
             (IReadOnlyList<IReadOnlyList<AiMappingChoice>>? answer, string? failed) =
-                await AskAsync(job, context, requester, generator, call, usage, options, cancellationToken).ConfigureAwait(false);
+                await AskAsync(
+                        job, context, requester, generator,
+                        AiMappingPrompt.Instructions(call), AiMappingPrompt.Segments(call), AiMappingPrompt.Schema(call),
+                        output => AiMappingPrompt.Read(call, output), usage, options, cancellationToken)
+                    .ConfigureAwait(false);
             if (answer is null)
             {
                 incomplete = true;
@@ -142,6 +153,42 @@ public sealed class AiMappingJobExecutor : IGenerationJobExecutor
             if (!incomplete)
                 reached = call[^1].Type.Alias;
         }
+
+        // A block that gets no answer stays open, so the next run asks about it without remembering anything.
+        IReadOnlyList<ComponentIntelligenceEntry> blocks = AiBlockPurposes.Open(
+            await _components.GetCatalogueAsync(cancellationToken).ConfigureAwait(false), context.ContentTypeKey);
+        foreach (IReadOnlyList<ComponentIntelligenceEntry> call in AiBlockPurposes.Calls(blocks))
+        {
+            if (OutOfTime())
+            {
+                incomplete = true;
+                break;
+            }
+
+            (IReadOnlyList<string?>? purposes, string? failed) = await AskAsync(
+                    job, context, requester, generator,
+                    AiBlockPurposes.Instructions(), AiBlockPurposes.Segments(call), AiBlockPurposes.Schema(call),
+                    output => AiBlockPurposes.Read(call, output), usage, options, cancellationToken)
+                .ConfigureAwait(false);
+            if (purposes is null)
+            {
+                incomplete = true;
+                problem = failed;
+                continue;
+            }
+
+            for (int i = 0; i < call.Count; i++)
+            {
+                bool stored = purposes[i] is { } purpose
+                    && await _blockSettings.SaveAiPurposeAsync(call[i].Key, purpose, requester.Key, cancellationToken).ConfigureAwait(false);
+                results.Add(new AiMappingChoices(call[i].Key, call[i].Name, stored
+                    ? [new AiMappingChoice(SemanticRole.ComponentPurpose, purposes[i]!, ComponentPurposeSuggestor.DisplayName(purposes[i]!))]
+                    : []));
+            }
+        }
+
+        bool OutOfTime() =>
+            results.Count > 0 && Stopwatch.GetElapsedTime(started) + options.RequestTimeout + SaveReserve > options.JobTimeout;
 
         if (results.Count == 0 && problem is not null)
             return usage.Failed(GenerationJobFailureKinds.ValidationFailed, problem);
@@ -163,15 +210,19 @@ public sealed class AiMappingJobExecutor : IGenerationJobExecutor
             : usage.Failed(GenerationJobFailureKinds.WorkerShutdown, "The job lost its lease before the result was stored.");
     }
 
-    private async Task<(IReadOnlyList<IReadOnlyList<AiMappingChoice>>? Answer, string? Problem)> AskAsync(
+    private async Task<(T? Answer, string? Problem)> AskAsync<T>(
         GenerationJobDto job,
         AiMappingJobContext context,
         IUser requester,
         IAiStructuredGenerator generator,
-        IReadOnlyList<AiMappingType> types,
+        string instructions,
+        IReadOnlyList<AiUntrustedSegment> segments,
+        string schema,
+        Func<string?, T?> read,
         AiJobUsage usage,
         ContentStudioAiJobsOptions options,
         CancellationToken cancellationToken)
+        where T : class
     {
         string? problem = null;
         string? rejected = null;
@@ -189,16 +240,16 @@ public sealed class AiMappingJobExecutor : IGenerationJobExecutor
                         new AiStructuredGenerationRequest(
                             job.CorrelationId.ToString("D"),
                             string.IsNullOrWhiteSpace(job.ModelId) ? connection.ModelId ?? string.Empty : job.ModelId,
-                            AiMappingPrompt.Instructions(types),
-                            AiMappingPrompt.Segments(types),
-                            AiMappingPrompt.Schema(types),
+                            instructions,
+                            segments,
+                            schema,
                             MaxOutputTokens: options.EffectiveMaxOutputTokens,
                             Timeout: options.RequestTimeout),
                         rejected,
                         cancellationToken)
                     .ConfigureAwait(false);
                 usage.Add(answer);
-                if (AiMappingPrompt.Read(types, answer.OutputJson) is { } choices)
+                if (read(answer.OutputJson) is { } choices)
                     return (choices, null);
                 rejected = problem = "The answer was not valid JSON.";
             }

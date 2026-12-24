@@ -55,7 +55,9 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<SchemaSnapshotCache>();
         builder.Services.TryAddSingleton<ISchemaDiscoveryService, SchemaDiscoveryService>();
         builder.Services.TryAddSingleton<ComponentIntelligenceCatalogueCache>();
+        builder.Services.TryAddSingleton<IBlockSettingsStore, NPocoBlockSettingsStore>();
         builder.Services.TryAddSingleton<IComponentIntelligenceService, ComponentIntelligenceService>();
+        builder.Services.TryAddSingleton<IBlockSettingsService, BlockSettingsService>();
         builder.Services.TryAddSingleton<IContentStudioAccessService, ContentStudioAccessService>();
         builder.Services.TryAddSingleton<ContentPublicationState>();
         builder.Services.TryAddSingleton<IContentInventoryService, ContentInventoryService>();
