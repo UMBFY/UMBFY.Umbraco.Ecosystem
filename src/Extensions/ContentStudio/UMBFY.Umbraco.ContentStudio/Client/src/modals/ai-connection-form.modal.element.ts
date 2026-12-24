@@ -35,6 +35,7 @@ import {
   consentCategoriesChanged,
   defaultAuthenticationMode,
   defaultEndpointForProvider,
+  freeConnectionName,
   evaluateConnectionReadiness,
   finishIntentShouldEnable,
   INSTALLATION_WIDE_SCOPE,
@@ -194,10 +195,11 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   #applyProviderDefaults(provider: ContentStudioAiProviderDto): void {
     this.#clearSensitiveFrontendState();
     this.#invalidateVerificationAndConsent();
+    const suggested = freeConnectionName(provider.displayName, this.data?.connectionNames ?? []);
     if (!this._displayName.trim() || this._displayName === this.#suggestedName) {
-      this._displayName = provider.displayName;
+      this._displayName = suggested;
     }
-    this.#suggestedName = provider.displayName;
+    this.#suggestedName = suggested;
     this._authenticationMode = defaultAuthenticationMode(provider, provider.authenticationModes);
     this._endpointBaseUrl = defaultEndpointForProvider(provider);
     const fields: Record<string, string> = {};

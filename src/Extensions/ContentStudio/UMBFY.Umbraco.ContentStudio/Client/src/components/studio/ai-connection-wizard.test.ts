@@ -7,6 +7,7 @@ import {
   consentCategoriesChanged,
   defaultAuthenticationMode,
   defaultEndpointForProvider,
+  freeConnectionName,
   evaluateConnectionReadiness,
   finishIntentShouldEnable,
   isMetadataOnlyConnectionChange,
@@ -36,6 +37,11 @@ import {
 } from "./ai-connection-wizard.js";
 
 describe("ai-connection-wizard helpers", () => {
+  it("suggests a connection name that is still free", () => {
+    expect(freeConnectionName("OpenRouter", [])).toBe("OpenRouter");
+    expect(freeConnectionName("OpenRouter", ["openrouter ", "OpenRouter 2"])).toBe("OpenRouter 3");
+  });
+
   it("asks for a key only when the service has one address", () => {
     const fixed = { providerId: "a", fixedEndpoint: "https://ai.example.com/v1" };
     expect(usesSimplifiedCredentialForm(fixed)).toBe(true);

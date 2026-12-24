@@ -78,6 +78,32 @@ public sealed class OpenRouterProviderTests
         Assert.Empty(handler.Uris);
     }
 
+    [Theory]
+    [InlineData(null, """{"enabled":false}""")]
+    [InlineData("least", """{"enabled":false}""")]
+    [InlineData("normal", null)]
+    public async Task Thinking_IsOff_UnlessSomebodyWantsIt(string? choice, string? expected)
+    {
+        var handler = new Handler(Answer);
+        await Generate(handler, settings: choice is null ? null : new() { ["thinking"] = choice });
+        using JsonDocument body = JsonDocument.Parse(Assert.Single(handler.Bodies)!);
+        Assert.Equal(expected, body.RootElement.TryGetProperty("reasoning", out JsonElement reasoning) ? reasoning.GetRawText() : null);
+    }
+
+    [Fact]
+    public async Task AModelThatAlwaysThinks_IsAskedToThinkLittle()
+    {
+        int calls = 0;
+        var handler = new Handler(_ => ++calls == 1
+            ? """{"error":{"code":400,"message":"Reasoning is mandatory for this endpoint and cannot be disabled."}}"""
+            : Answer);
+
+        Assert.Equal("""{"title":"Hi"}""", (await Generate(handler)).OutputJson);
+        Assert.Equal(2, handler.Bodies.Count);
+        Assert.Contains("\"reasoning\":{\"effort\":\"low\"}", handler.Bodies[1]);
+        Assert.Contains("\"data_collection\":\"deny\"", handler.Bodies[1]);
+    }
+
     [Fact]
     public async Task ConnectionTest_AsksAboutTheKey_BecauseTheModelListIsPublic()
     {
@@ -108,6 +134,7 @@ public sealed class OpenRouterProviderTests
     [Theory]
     [InlineData(HttpStatusCode.NotFound, "No endpoints found matching your data policy (Free model publication)", AiProviderErrorKind.Configuration, "Who may handle your content")]
     [InlineData(HttpStatusCode.TooManyRequests, "Rate limit exceeded: free-models-per-day", AiProviderErrorKind.QuotaExceeded, "tomorrow")]
+    [InlineData(HttpStatusCode.NotFound, "Provider returned error", AiProviderErrorKind.Configuration, "Choose another model")]
     public async Task Refusals_SayWhatToDo_AndAreNotRepeated(HttpStatusCode status, string message, AiProviderErrorKind kind, string says)
     {
         string body = JsonSerializer.Serialize(new { error = new { code = (int)status, message } });
@@ -116,12 +143,15 @@ public sealed class OpenRouterProviderTests
         Assert.Contains(says, ex.Error.SanitizedMessage, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task ABusyFreeModel_CanBeTriedAgain()
+    [Theory]
+    [InlineData("Rate limit exceeded: free-models-per-min", "free-models-per-min")]
+    [InlineData("Provider returned error", "busy right now")]
+    public async Task ABusyModel_CanBeTriedAgain(string message, string says)
     {
-        const string busy = """{"error":{"code":429,"message":"Rate limit exceeded: free-models-per-min"}}""";
+        string busy = JsonSerializer.Serialize(new { error = new { code = 429, message } });
         AiProviderException ex = await Assert.ThrowsAsync<AiProviderException>(() => Generate(new Handler(busy, HttpStatusCode.TooManyRequests)));
         Assert.Equal((AiProviderErrorKind.RateLimited, true), (ex.Error.Kind, ex.Error.Retryable));
+        Assert.Contains(says, ex.Error.SanitizedMessage, StringComparison.Ordinal);
     }
 
     private static OpenRouterContentStudioAiProvider Provider(Handler handler) => new(new ChatCompletionsTransport(handler));

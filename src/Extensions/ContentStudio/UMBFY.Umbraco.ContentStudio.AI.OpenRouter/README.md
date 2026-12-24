@@ -32,7 +32,9 @@ This follows what OpenRouter knows about each service. Your account settings the
 
 ## Good to know
 
-- Free models have limits for each minute and each day, and can be slow or disappear.
+- Free models have limits for each minute and each day, are often busy, and can be slow or disappear. For daily work, choose a
+  paid model.
+- **Thinking before writing** (under More settings) is off by default. With it on, a page plan can take minutes.
 - Prices and labels come from OpenRouter. This package has no price list.
 - Content Studio validates every answer, and retries with the reasons when an answer is rejected.
 

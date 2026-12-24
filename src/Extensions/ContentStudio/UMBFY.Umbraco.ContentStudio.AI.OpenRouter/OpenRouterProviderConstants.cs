@@ -22,4 +22,11 @@ public static class OpenRouterProviderConstants
     public const string PrivacyProtected = "protected";
 
     public const string PrivacyAny = "any";
+
+    public const string ThinkingFieldId = "thinking";
+
+    /// <summary>The default: thinking can take minutes on a free model, longer than a request may last.</summary>
+    public const string ThinkingLeast = "least";
+
+    public const string ThinkingNormal = "normal";
 }

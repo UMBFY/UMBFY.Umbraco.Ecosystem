@@ -70,6 +70,14 @@ export type AiConnectionWizardScope = {
   generation: number;
 };
 
+/** The name of the service, with a number when a connection already has that name. */
+export function freeConnectionName(name: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((t) => t.trim().toLowerCase()));
+  let free = name;
+  for (let i = 2; used.has(free.toLowerCase()); i++) free = `${name} ${i}`;
+  return free;
+}
+
 type ProviderAddress = { providerId: string; fixedEndpoint?: string | null };
 
 /** A service with one address hides the technical address and key header fields. */

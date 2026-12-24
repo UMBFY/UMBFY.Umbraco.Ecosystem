@@ -18,6 +18,8 @@ export type AiConnectionFormModalData = {
   mode: "create" | "edit";
   providers: ContentStudioAiProviderDto[];
   connection?: AiConnectionView | null;
+  /** Names in use, so that the suggested name is a free one. */
+  connectionNames?: string[];
   keyRingAllowed: boolean;
   /** Authorized website roots for connection scope selection (editable; independent of Studio). */
   websites?: AiConnectionWebsiteOption[];

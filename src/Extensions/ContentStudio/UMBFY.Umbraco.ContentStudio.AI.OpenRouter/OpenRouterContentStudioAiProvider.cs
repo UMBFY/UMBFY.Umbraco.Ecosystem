@@ -81,6 +81,18 @@ public sealed class OpenRouterContentStudioAiProvider :
                     Required: false,
                     HelpText: "Model id for making pictures. Leave empty to turn picture generation off.",
                     Placeholder: null),
+                new AiConfigurationFieldDescriptor(
+                    OpenRouterProviderConstants.ThinkingFieldId,
+                    "Thinking before writing",
+                    AiConfigurationFieldKind.SingleSelect,
+                    Required: false,
+                    HelpText: "Many models can think before they write. That can help with hard tasks, but takes longer and uses more tokens.",
+                    Placeholder: null,
+                    Options:
+                    [
+                        new(OpenRouterProviderConstants.ThinkingLeast, "As little as possible (fastest)"),
+                        new(OpenRouterProviderConstants.ThinkingNormal, "As the model normally does"),
+                    ]),
             ])
         {
             FixedEndpoint = OpenRouterProviderConstants.BaseUrl,
@@ -138,13 +150,13 @@ public sealed class OpenRouterContentStudioAiProvider :
         AiResolvedConnection connection,
         AiTextGenerationRequest request,
         CancellationToken cancellationToken = default) =>
-        ExplainAsync(() => _client.GenerateTextAsync(Fixed(connection), request, Options(connection), cancellationToken));
+        WriteAsync(connection, options => _client.GenerateTextAsync(Fixed(connection), request, options, cancellationToken));
 
     public Task<AiStructuredGenerationResult> GenerateStructuredAsync(
         AiResolvedConnection connection,
         AiStructuredGenerationRequest request,
         CancellationToken cancellationToken = default) =>
-        ExplainAsync(() => _client.GenerateStructuredAsync(Fixed(connection), request, Options(connection), cancellationToken));
+        WriteAsync(connection, options => _client.GenerateStructuredAsync(Fixed(connection), request, options, cancellationToken));
 
     public bool CanGenerateImages(IReadOnlyDictionary<string, string> settings)
     {
@@ -167,8 +179,36 @@ public sealed class OpenRouterContentStudioAiProvider :
     /// The schema is also in the prompt: a model behind OpenRouter that cannot enforce a schema ignores the parameter
     /// without an error, and core validates every answer.
     /// </remarks>
-    private static ChatCompletionsOptions Options(AiResolvedConnection connection) =>
-        new(AlwaysDescribeSchema: true, Extra: Routing(connection));
+    private static Task<T> WriteAsync<T>(AiResolvedConnection connection, Func<ChatCompletionsOptions, Task<T>> write)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        return ExplainAsync(async () =>
+        {
+            if (connection.Settings.TryGetValue(OpenRouterProviderConstants.ThinkingFieldId, out string? thinking)
+                && thinking == OpenRouterProviderConstants.ThinkingNormal)
+            {
+                return await write(Options(null)).ConfigureAwait(false);
+            }
+
+            try
+            {
+                return await write(Options(new JsonObject { ["enabled"] = false })).ConfigureAwait(false);
+            }
+            catch (AiProviderException ex) when (ex.Error.Kind == AiProviderErrorKind.InvalidRequest
+                && ex.Error.SanitizedMessage.Contains("reasoning is mandatory", StringComparison.OrdinalIgnoreCase))
+            {
+                return await write(Options(new JsonObject { ["effort"] = "low" })).ConfigureAwait(false);
+            }
+        });
+
+        ChatCompletionsOptions Options(JsonObject? reasoning)
+        {
+            JsonObject extra = Routing(connection);
+            if (reasoning is not null)
+                extra["reasoning"] = reasoning;
+            return new(AlwaysDescribeSchema: true, Extra: extra);
+        }
+    }
 
     private static JsonObject Routing(AiResolvedConnection connection)
     {
@@ -218,11 +258,23 @@ public sealed class OpenRouterContentStudioAiProvider :
                 Retryable: false);
         }
 
-        return error.Kind == AiProviderErrorKind.RateLimited && text.Contains("per-day", StringComparison.OrdinalIgnoreCase)
-            ? new(
+        if (error.Kind == AiProviderErrorKind.RateLimited && text.Contains("per-day", StringComparison.OrdinalIgnoreCase))
+        {
+            return new(
                 AiProviderErrorKind.QuotaExceeded,
                 "Today's free requests on OpenRouter are used up. Try again tomorrow, or choose a paid model.",
-                Retryable: false)
-            : null;
+                Retryable: false);
+        }
+
+        if (!text.Contains("provider returned error", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        // Free models share their capacity between everybody, so "busy" is common.
+        return error with
+        {
+            SanitizedMessage = error.Kind == AiProviderErrorKind.RateLimited
+                ? "This model is busy right now. Try again later, or choose another model."
+                : "The service that runs this model does not work right now. Choose another model.",
+        };
     }
 }

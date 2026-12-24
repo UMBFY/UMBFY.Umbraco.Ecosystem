@@ -146,6 +146,7 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       mode,
       providers: this._providers?.providers ?? [],
       connection,
+      connectionNames: this._connections.map((c) => c.displayName),
       keyRingAllowed: this._keyRing?.credentialOperationsAllowed === true,
       websites: (this._snapshot?.websites ?? []).map((w) => ({ key: w.key, name: w.name })),
       selectedSiteRootKey: this._snapshot?.selectedSiteRootKey,

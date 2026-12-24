@@ -39,7 +39,7 @@ public sealed class CompatibleContentStudioAiProvider :
         new(
             ProviderId,
             CompatibleProviderConstants.DisplayName,
-            "Connects to any AI service or self-hosted model server with a Chat Completions compatible API.",
+            "Another AI service, or a model on your own server. You enter its address.",
             ContractVersion,
             [
                 AiAuthenticationMode.ApiKeyHeader,
