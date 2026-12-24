@@ -67,6 +67,10 @@ public sealed class HubComposer : IComposer
             return ActivatorUtilities.CreateInstance<LocalUmbfyEcosystemClient>(sp);
         });
 
+        // The same connection counts plan allowances; a replaced ecosystem client that cannot counts nothing.
+        builder.Services.TryAddSingleton<IUmbfyAllowanceClient>(sp =>
+            sp.GetRequiredService<IUmbfyEcosystemClient>() as IUmbfyAllowanceClient ?? new LocalUmbfyEcosystemClient());
+
         builder.Services.TryAddSingleton<IUmbfyPackageUpdateService, CachedUmbfyPackageUpdateService>();
         AddLicenseContext(builder.Services);
 

@@ -13,7 +13,7 @@ namespace UMBFY.Umbraco.Hub.Ecosystem;
 /// HTTPS Ecosystem client. Selected only when options.Enabled and BaseUrl is valid https.
 /// Failures classify permanent 4xx vs transient 408/429/5xx; bounded retries happen in the outbox.
 /// </summary>
-public sealed class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
+public sealed partial class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

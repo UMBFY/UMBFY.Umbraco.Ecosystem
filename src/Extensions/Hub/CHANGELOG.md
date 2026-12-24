@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+Version 1.1.0. Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
+
 ### Added
+
+- **Plan allowances.** A package can ask the UMBFY portal how much of a plan's lifetime total a website has left (for
+  example "5 created pages on the free plan"), hold units before the work starts and give them back when it fails:
+  `IUmbfyAllowanceClient` in Shared. Only ids and counts are sent, never content. No answer is not permission.
 
 - **Also send this report to UMBFY** on Support forms of sites that are not connected: one report, the editor's
   choice (off by default), optional reply e-mail, no domain or credentials; `UMBFY:Hub:PublicReports` can turn it off.
