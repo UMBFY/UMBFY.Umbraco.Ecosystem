@@ -12,7 +12,7 @@ public static class ContentStudioAiConstants
 
     public static readonly Guid KeyRingCanaryId = Guid.Parse("6f1d5c2e-3b8a-4e57-9a43-0c5d2b7e9f11");
 
-    public const string ConsentPolicyVersion = "content-studio-transmission-consent-v1";
+    public const string ConsentPolicyVersion = "content-studio-transmission-consent-v2";
 
     /// <summary>
     /// The only outbound HTTP pipeline for AI providers. Provider packages obtain it with

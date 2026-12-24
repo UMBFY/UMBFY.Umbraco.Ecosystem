@@ -15,6 +15,7 @@ public sealed class AiTransmissionConsentService : IAiTransmissionConsentService
         new(AiConsentDataCategory.SemanticGuidance, "Content Studio semantic guidance text"),
         new(AiConsentDataCategory.MediaAltTextAndFileNames, "Existing media alternative text and file names"),
         new(AiConsentDataCategory.BusinessKnowledgeText, "Business profile knowledge and website-extracted text"),
+        new(AiConsentDataCategory.PageText, "All text of a page that an editor chooses to translate"),
     ];
 
     private readonly IAiConnectionStore _store;
