@@ -27,7 +27,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.104.0.nupkg` | VERIFIED — 9/9 each channel, `0.104.0` → `0.105.0` on 2026-12-23: 25 properties added, none removed; a second, untouched website keeps all its content (52 documents, 196 values); its markup change is saved as evidence by the owner's rule ([UPGRADE-VALIDATION](UPGRADE-VALIDATION.md#last-run-01040--01050)). Earlier runs never compared two real websites |
 | 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID on `b66ec8a5` |
 | 11a | Listing and README a customer sees (#269) | `dotnet test … --filter ReleasePrepTests` | VERIFIED — 5/5 (section 11) |
-| 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.104.0.nupkg` | **BLOCKED — owner action** (section 4) |
+| 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.105.0.nupkg` | **VERIFIED 2026-12-24**: `RELEASE-DEPS OK`. Shared 1.1.0 and Hub 1.0.0 are on nuget.org (section 22) |
 | 13 | Browser QA suites (20 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` (Windows CI) or `npx playwright test --config tests/qa/playwright.config.mjs` | VERIFIED on `b66ec8a5` — 227 of 232 passed on Umbraco 18, Chromium, three viewports; the five that failed were two measurement faults, not product defects, and both are now closed (section 19). The earlier figure stands for the cross-browser run: 160 passed, 0 failed; the first-run suite (#267) and the maps-and-embeds suite (#271, #272) each passed 16/16 (3 viewports) on Umbraco 18 and on 17 on 2026-12-21, and the phone-menu suite (#270) 15/15 on each channel |
 | 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux on `b66ec8a5`: 22 of 24 checks match the committed baselines. The two that differ are the home page at desktop and phone, and the cause is now pinned: this host's website is named "My Website" where the baseline host's was named "QA Blank", and the longer name wraps the hero heading onto a second line, making the page 58px taller and shifting everything below it. No design change, so the baselines were left as they are (section 19). Windows baselines PENDING |
 | 16 | Endpoint security probes (#268) | suite `19-endpoint-security` + `Sk268ApiSurfaceTests` | VERIFIED — 5/5 in the browser and 4/4 in the package tests (section 12) |
@@ -835,3 +835,19 @@ ask for a reviewed PR and documentation; those are the owner's to tick.
 blank kit and the run's own website creation wrote at the same time. A clean database, waiting for first boot to
 finish, then running passed. The first attempt left a 51-node "QA Pipeline" website behind, the same partial write
 section 20 describes. SQLite is a development database; the release run belongs on SQL Server.
+
+## 22. Shared 1.1.0 and Hub 1.0.0 on nuget.org (24 December 2026)
+
+Both were published by `release-package.yml` with nuget.org Trusted Publishing (no API key), from `main`.
+
+| Package | Tag → commit | Release run | On nuget.org |
+| --- | --- | --- | --- |
+| UMBFY.Umbraco.Shared 1.1.0 | `Shared/v1.1.0` → `beab404d` | run 51361467803, attempt 2. Attempt 1 was refused on billing; making the repository public lifted that | pushed 05:58 UTC, listed by about 06:05 |
+| UMBFY.Umbraco.Hub 1.0.0 | `Hub/v1.0.0` → `104d1b7e` | run 51523923123 | listed by about 06:17 |
+
+Checks run locally, not in CI:
+
+- **Clean install from nuget.org only.** I made two plain Umbraco sites, 18.4.0 and 17.9.0, each with a fresh package cache and `nuget.config` limited to nuget.org, and only `UMBFY.Umbraco.Hub 1.0.0` referenced. Both restored Hub 1.0.0 and Shared 1.1.0, installed unattended on SQLite and started. In each, the UMBFY section shows in the header, the Dashboard, Packages, Settings and Support views render, and no `/umbfy` request fails.
+  - The only console error is `[UmbAuthClient] Token request failed: 400`. Umbraco shows it on its own Content section over plain HTTP too, and the pre-flight saw it as well.
+- **Gate 12:** `Validate-ReleaseDependencies.ps1` on the Starter Kit 0.105.0 nupkg: `RELEASE-DEPS OK`. Shared `[1.1.0,2.0.0)` resolves to 1.1.0 and Hub `[1.0.0,2.0.0)` to 1.0.0.
+- **Restore warning, not ours.** A plain Umbraco 18.4 site restores `Microsoft.Bcl.Cryptography 10.0.2` (NU1903, GHSA-jhxf-6qff-p2jg) through Umbraco's own `Microsoft.IdentityModel.Tokens 8.19.2`, which arrives via `Microsoft.Data.SqlClient` and OpenIddict. Neither Shared nor Hub references it. This repository pins 10.0.16 centrally for its own builds. A site can do the same by referencing `Microsoft.Bcl.Cryptography` 10.0.16 directly.
