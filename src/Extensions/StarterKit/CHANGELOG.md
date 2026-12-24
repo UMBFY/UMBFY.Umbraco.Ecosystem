@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- **The first start no longer hangs now and then on SQLite.** The kit creates its data types while Umbraco is still
+  writing in the background. If the two met, the site could answer 503 for minutes. The kit now takes the lock first.
 
 ## 0.106.0
 
