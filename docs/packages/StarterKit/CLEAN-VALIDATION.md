@@ -197,6 +197,24 @@ only a spinner while an import runs, so it waits for the site to appear at the t
 message. And the footer carries a light/dark logo pair whose hidden half never finishes decoding, so the
 image check counts only the images the visitor is shown.
 
+### The whole journey in one command (#266)
+
+`scripts/Validate-StarterKitFreshInstall.ps1` runs the steps above end to end on one channel:
+1. install over HTTPS into a disposable host with its own SQLite database;
+2. prove the artifact (sha256 and the tree it was packed from);
+3. run the first-website journey;
+4. restart on the same database;
+5. run `--verify-only`.
+
+With `-DependenciesFromNuGetOrg`, Shared and Hub are restored from nuget.org, as a customer's install does now that both are published. Only the Starter Kit comes from the local feed: a package source mapping ensures that, and every cached copy of Shared and Hub is dropped first. The run fails unless NuGet recorded `https://api.nuget.org/` as their source.
+
+```bash
+UMBFY_SK001_ADMIN_PASSWORD=... pwsh scripts/Validate-StarterKitFreshInstall.ps1 -Channel 18 -DependenciesFromNuGetOrg
+UMBFY_SK001_ADMIN_PASSWORD=... pwsh scripts/Validate-StarterKitFreshInstall.ps1 -Channel 17 -DependenciesFromNuGetOrg
+```
+
+`-NupkgPath` installs a given build instead of the one packed from this working tree. Evidence, including `summary.json`, the host logs and a screenshot per browser step, goes to `artifacts/starter-kit/fresh-install/<run>` (gitignored). `host-meta.json` now lists every UMBFY package the host restored, with its version, its source and NuGet's content hash.
+
 ## Beyond the clean install (0.26)
 
 The clean-install validation stays deliberately small: package, schema, assets and restart on an empty site.

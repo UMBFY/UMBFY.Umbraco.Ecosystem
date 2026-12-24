@@ -28,11 +28,11 @@ try {
     $ui = Join-Path $repo 'tests/ci/ui'
     Push-Location $ui
     try {
-        & npm.cmd ci
+        & $script:CiNpm ci
         if ($LASTEXITCODE -ne 0) { throw "npm ci failed with $LASTEXITCODE" }
-        & npx.cmd playwright install chromium
+        & $script:CiNpx playwright install chromium
         if ($LASTEXITCODE -ne 0) { throw "playwright install failed with $LASTEXITCODE" }
-        & npx.cmd playwright test
+        & $script:CiNpx playwright test
         $exitCode = $LASTEXITCODE
     }
     finally { Pop-Location }

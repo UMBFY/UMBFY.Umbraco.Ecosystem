@@ -2,6 +2,24 @@
 
 One repository for development and ecosystem validation; independently installable NuGet and Umbraco Marketplace packages for distribution.
 
+## Licence and contribution scope
+
+Read the [root licensing notice](LICENSE) before working with source from this
+repository. Only the expressly designated packages are MIT-licensed; designated
+commercial packages are governed by [LICENSE-COMMERCIAL.txt](LICENSE-COMMERCIAL.txt).
+GitHub public-repository rights, third-party licences and prior valid grants are preserved.
+
+The monorepo development workflow is for maintainers and contributors acting within
+their applicable rights or written authorization. Public users can report issues and
+submit suggestions; contact UMBFY before undertaking contributions to materials for
+which you do not have the necessary rights. Submit only material you have the right to
+contribute under the applicable terms, retain third-party notices, and do not assume
+that the contribution process grants a broader licence to proprietary code.
+
+A new package must have an explicit, owner-approved licence decision; do not assume MIT
+by default. For a proprietary change, keep package metadata, notices, distribution
+terms and Marketplace declarations aligned. See [the licence decision](docs/publishing/LICENCE-DECISION.md).
+
 ## Branches
 
 Permanent branches: `main` and `develop`.

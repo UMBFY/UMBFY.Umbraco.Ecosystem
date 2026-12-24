@@ -140,7 +140,7 @@ and refuses production-looking hosts.
 
 ## I. Architecture constraints preserved
 
-- ADR-0023 (no Umbraco.AI dependency)
+- ADR-0024 (no Umbraco.AI dependency)
 - BYOAI / independent UMBFY AI providers
 - No M3.10 / M4 work in this PR
 - No automatic merge, publish, or deploy

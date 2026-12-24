@@ -1,16 +1,71 @@
-SCOPE OF THIS LICENCE
+UMBFY UMBRACO ECOSYSTEM — LICENSING AND COPYRIGHT NOTICE
 
-The MIT Licence below covers this repository and these published packages:
+Copyright (c) UMBFY. All rights reserved except as expressly licensed below.
+The repository is maintained by UMBFY Technologies LLP (UMBFY).
 
-  - UMBFY.Umbraco.Shared
-  - UMBFY.Umbraco.Hub
-  - UMBFY.Umbraco.Collaboration
-  - UMBFY.Umbraco.MediaOrder
-  - UMBFY.Umbraco.PropertyRules
+1. PUBLIC VISIBILITY IS NOT A REPOSITORY-WIDE OPEN-SOURCE LICENCE
 
-It does NOT cover UMBFY.Umbraco.StarterKit, UMBFY.Umbraco.ContentGuard or UMBFY.Umbraco.EnvironmentManager,
-whose own code decides whether a paid feature runs. Those three are published under LICENSE-COMMERCIAL.txt.
-Why the split: docs/publishing/LICENCE-DECISION.md.
+This is a mixed-licence repository. Making the source publicly visible does not grant a
+general licence to use the entire ecosystem. The applicable rights depend on the material
+and the licence expressly covering it.
+
+Nothing in this notice limits rights granted by GitHub's Terms of Service (including
+viewing and forking public repositories through GitHub), applicable law, an existing valid
+licence, or a separate written agreement. Public availability is not authorization to
+reuse proprietary material outside those rights.
+
+2. MIT-LICENSED PACKAGES
+
+The unmodified MIT Licence reproduced below applies to UMBFY-owned material in these
+expressly designated package source areas and the corresponding MIT-licensed distributions:
+
+  - UMBFY.Umbraco.Shared        (src/Shared/UMBFY.Umbraco.Shared/)
+  - UMBFY.Umbraco.Hub           (src/Extensions/Hub/)
+  - UMBFY.Umbraco.Collaboration (src/Extensions/Collaboration/)
+  - UMBFY.Umbraco.MediaOrder    (src/Extensions/MediaOrder/)
+  - UMBFY.Umbraco.PropertyRules (src/Extensions/PropertyRules/)
+
+These MIT grants permit commercial use, modification and redistribution on the terms
+of the MIT Licence. They do not extend to the entire repository simply because these
+packages reference or coexist with other materials.
+
+3. COMMERCIALLY LICENSED PACKAGES
+
+The following packages and their package source areas are NOT licensed under the MIT
+Licence below. Their applicable terms are in LICENSE-COMMERCIAL.txt:
+
+  - UMBFY.Umbraco.StarterKit         (src/Extensions/StarterKit/)
+  - UMBFY.Umbraco.ContentGuard       (src/Extensions/ContentGuard/)
+  - UMBFY.Umbraco.EnvironmentManager (src/Extensions/EnvironmentManager/)
+
+The commercial licence permits specified development and basic-feature use and licensed
+use of paid features. It restricts unauthorized source reuse, redistribution and
+circumvention of licence enforcement. Consult that licence for the complete terms.
+
+4. OTHER UMBFY MATERIAL — RIGHTS RESERVED
+
+Except where an express licence or other applicable right permits otherwise, UMBFY
+reserves all rights it owns in all other material in this repository. This includes
+the commercial platform (API, Portal and Admin), validation host, internal tooling,
+and unclassified or future package source, documentation, assets and implementation
+material. No additional licence to install, run, reproduce, modify, redistribute, sell,
+sublicense, offer as a hosted product, or incorporate that proprietary material into
+another product is granted merely by making it publicly visible. Obtain UMBFY's prior
+written permission for uses not otherwise authorized.
+
+A separate licence decision is required for each new package before release. An
+unclassified package is not automatically MIT-licensed.
+
+5. THIRD-PARTY MATERIAL, PRIOR GRANTS AND BRANDING
+
+Third-party and independently licensed material remains subject to its own applicable
+licence and notices. Nothing here changes those rights, revokes an existing valid
+licence grant for earlier or current copies, or claims copyright in material UMBFY does
+not own. This notice does not grant permission to use UMBFY's name or logo to imply
+endorsement, affiliation or origin.
+
+For licensing, commercial permissions or questions, contact UMBFY at https://umbfy.com.
+See docs/publishing/LICENCE-DECISION.md for the policy and release checks.
 
 ----------------------------------------------------------------------------------------------------
 

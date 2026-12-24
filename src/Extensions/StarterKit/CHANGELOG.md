@@ -4,6 +4,44 @@
 
 Nothing yet.
 
+## 0.106.0
+
+### Added
+
+- **Languages in one website (opt-in, ADR-0023).**
+  - What it does: with `UMBFY:StarterKit:Multilingual:Enabled: true`, Home, Page and Article and the SEO and Navigation compositions vary by culture. Each language has its own name, page content, search fields and menu title; pictures, dates, switches and layouts are shared.
+  - Existing content: it becomes the default language and renders the same. Measured on 52 pages, identical apart from live countdowns.
+  - Off by default, and one-way: turning the option off later changes nothing, because going back would merge every translation.
+  - Imports: the starter sites, the Component Showcase and website copies write in the default language. See `docs/packages/StarterKit/MULTILINGUAL.md`.
+- **`hreflang` alternates.** A page published in two or more languages lists each version as `<link rel="alternate" hreflang>`.
+- `tests/qa/suites/21-variant-gallery.spec.mjs` (opt-in, `UMBFY_QA_VARIANT_GALLERY=1`): one picture of every
+  component design on the showcase plus an `index.html` contact sheet, for the human visual pass.
+
+### Fixed
+
+- Two Columns, Three Columns and Section blocks now write `data-umbfy-variant` and a real
+  `umbfy-component--variant-*` class (`two-equal`, `thirty-seventy`, …, `three-equal`, `default`) like every other
+  component. Before, they always said `variant-default`, so the designs could not be told apart in the page (#265).
+- The Columns designs are labelled 33/67 and 67/33, as stored and rendered, instead of 30/70 and 70/30. Ids
+  unchanged.
+- The Agency & Studio home page no longer asks "Have a project in mind?" twice in a row. Its call-to-action band
+  ("Let's make your next launch count", "Book an intro call") now leads into the footer's question instead of
+  repeating it. Only new websites change; an existing site keeps its content. A kit test now fails for any kit
+  page whose CTA band repeats the footer's heading.
+
+- **An upgrade reaches returning visitors at once (#268).** The kit's own front-end files (`umbfy-site.css`,
+  `umbfy-icons.css`, `umbfy-enhance.js` and every script it loads, the header menu, Back to top, consent and
+  motion) are served from fixed paths with no `Cache-Control`. A browser could keep its old copy and pair an
+  upgraded page with the previous stylesheet or script. Every tag the package writes now carries the package
+  version (`umbfy-site.css?v=0.105.0`), and `umbfy-enhance.js` gives the scripts it imports the same query, so a
+  page never reaches one script by two URLs. Sites that link these files from their own views keep working; add
+  `StarterKitAssets.Url("umbfy-site.css")` to version them as well.
+
+- **The NuGet package no longer ships source maps** (73 files, 1.8 MB with the TypeScript source). The
+  backoffice scripts are unchanged.
+
+- **`/sitemap.xml` on a website whose pages vary by culture** listed only the home page. It now lists each language's pages with their own URLs.
+
 ## 0.105.0
 
 ### Added

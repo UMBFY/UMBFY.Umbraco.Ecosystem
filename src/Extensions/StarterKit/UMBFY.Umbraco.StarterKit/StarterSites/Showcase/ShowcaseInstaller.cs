@@ -101,6 +101,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     private readonly ICoreScopeProvider _scopes;
     private readonly ILogger<ShowcaseInstaller> _logger;
     private readonly TimeProvider _time;
+    private readonly ILanguageService? _languages;
 
     public ShowcaseInstaller(
         IShowcaseBlueprintBuilder builder,
@@ -120,8 +121,10 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         IDocumentUrlService urls,
         ICoreScopeProvider scopes,
         ILogger<ShowcaseInstaller> logger,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        ILanguageService? languages = null)
     {
+        _languages = languages;
         _builder = builder;
         _catalog = catalog;
         _themes = themes;
@@ -210,6 +213,8 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     public async Task<ShowcaseInstallResult> InstallAsync(Guid homeKey, int userId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // ADR-0023: when the pages vary by culture, the showcase is written in the default language.
+        string? culture = _languages is null ? null : await _languages.GetDefaultIsoCodeAsync().ConfigureAwait(false);
         if (ContentByKey(homeKey) is not { } home)
         {
             return ShowcaseInstallResult.Failed("That website could not be found.");
@@ -342,14 +347,14 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             List<(BlueprintPage Page, IContent Content, bool IsNew)> touched = [];
             foreach (BlueprintPage page in plan.Pages)
             {
-                CreatePage(page, home.Id, userId, owned, record, refs, touched);
+                CreatePage(page, home.Id, culture, userId, owned, record, refs, touched);
             }
 
             foreach ((BlueprintPage page, IContent content, bool isNew) in touched)
             {
                 if (isNew)
                 {
-                    ApplyValues(page, content, schema, converter, refs);
+                    ApplyValues(page, content, schema, converter, refs, culture);
                     _content.Save(content, userId);
                     pagesCreated++;
                 }
@@ -603,6 +608,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     private void CreatePage(
         BlueprintPage page,
         int parentId,
+        string? culture,
         int userId,
         Dictionary<string, ShowcasePageRecord> owned,
         ShowcaseRecord record,
@@ -614,6 +620,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         if (content is null)
         {
             content = _content.Create(page.Name, parentId, SiteBuilderAliases.PageDocumentType, userId);
+            CultureContent.SetName(content, page.Name, culture);
             _content.Save(content, userId);
         }
 
@@ -622,7 +629,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         touched.Add((page, content, isNew));
         foreach (BlueprintPage child in page.Children)
         {
-            CreatePage(child, content.Id, userId, owned, record, refs, touched);
+            CreatePage(child, content.Id, culture, userId, owned, record, refs, touched);
         }
     }
 
@@ -773,7 +780,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
     private static string VersionOf(List<ShowcasePageRecord> pages, Dictionary<Guid, int> index, Guid key) =>
         index.TryGetValue(key, out int at) ? pages[at].Version : GeneratorVersion;
 
-    private static void ApplyValues(BlueprintPage page, IContent content, IBlueprintSchema schema, BlueprintValueConverter converter, BlueprintReferences refs)
+    private static void ApplyValues(BlueprintPage page, IContent content, IBlueprintSchema schema, BlueprintValueConverter converter, BlueprintReferences refs, string? culture)
     {
         if (schema.Get(content.ContentType.Alias) is not { } type)
         {
@@ -785,7 +792,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         {
             if (type.Properties.TryGetValue(alias, out BlueprintProperty? property))
             {
-                content.SetValue(alias, converter.DocumentValue(property, value));
+                CultureContent.SetValue(content, alias, converter.DocumentValue(property, value), culture);
             }
             else
             {
@@ -795,7 +802,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
 
         if (page.Blocks.Count > 0 && type.Properties.TryGetValue(SiteBuilderAliases.BlocksProperty, out BlueprintProperty? blocks))
         {
-            content.SetValue(SiteBuilderAliases.BlocksProperty, converter.BuildGrid(blocks, page.Blocks).ToJsonString());
+            CultureContent.SetValue(content, SiteBuilderAliases.BlocksProperty, converter.BuildGrid(blocks, page.Blocks).ToJsonString(), culture);
         }
     }
 

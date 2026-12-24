@@ -25,7 +25,7 @@ env:
 
 jobs:
   # Kept on ubuntu-latest: Redis services: + Linux bash tag parsing + NuGet OIDC publish path.
-  # MADNATX Windows self-hosted cannot run GitHub Actions Docker services:.
+  # Windows runners cannot run GitHub Actions Docker services:.
   release:
     runs-on: ubuntu-latest
     services:

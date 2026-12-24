@@ -40,11 +40,14 @@ All of them render; none is an unknown. They fall into two kinds, and #265 check
 The Columns component advertised a one-column and a four-column design that no block could store;
 it now advertises the five ratios the two-column block really accepts, written to its own Column
 Widths setting, plus the three-column design, demonstrated with the Three Columns block.
+On the 0.106.0 release candidate the blocks also name that design in `data-umbfy-variant`, so the
+browser pass can tell the six apart (RELEASE-GATES section 25).
 
 ## What this does not prove
 
-Rendering markup is not the same as looking right. Visual regression covers the pages the browser
-suites visit, not all of these variants, and no row here claims a human has looked at it.
+Rendering markup is not the same as looking right. The browser pass (`04-component-render`) finds
+every Accepted variant on a page on both channels, and `21-variant-gallery` takes a picture of each
+for a person to review (RELEASE-GATES section 25). No row here claims a human has signed one off.
 
 ## navigation
 

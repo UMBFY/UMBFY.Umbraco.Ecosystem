@@ -16,7 +16,38 @@ This repository holds the initial automation because no separate approved organi
 | Rollout | [SELF_HOSTED_ROLLOUT.md](SELF_HOSTED_ROLLOUT.md) |
 | Validation results | [VALIDATION.md](VALIDATION.md) |
 
-## Runner routing (MADNATX)
+## Runner routing (since 24 December 2026)
+
+The repository is public, so GitHub's standard hosted runners carry no minutes bill. Every CI, QA, packaging and
+validation job runs on a GitHub-hosted runner:
+
+| Runner | Jobs |
+| --- | --- |
+| `ubuntu-latest` | `ci` (with a Redis service: packing Collaboration runs its Redis suites), `starter-kit-cms-validation`, `qa / starter-kit-qa`, `ci-redis`, `ecosystem`, `ecosystem-sqlserver`, the release and Collaboration jobs |
+| `windows-latest` | `environment-manager-live-validation`, the Environment Manager release candidate, `package.yml`, and the manual backend / UI smoke / regression / visual baseline workflows |
+
+Linux is the default for new jobs. On the first hosted run (24 December 2026), `windows-latest` could not run
+`ci` at all (no Docker services, so no Redis) and ran `starter-kit-cms-validation` for over 25 minutes. On
+Linux, the same `ci` steps took about 7 minutes and the CMS validation about 4.5. Starter Kit QA fails its setup
+step on both platforms for a product reason, not a runner one: see the Starter Kit RELEASE-GATES section 26. `scripts/ci` runs on both: `npm`/`npx`, the runtime identifier, the SQLite
+native library, the process table and the clean-up path are chosen per platform in `Ci.Common.ps1`. Hosted runners are a fresh image per job,
+so a fork's pull request runs too, with a read-only token and no secrets; the `head.repo` gate below no longer
+applies to those jobs.
+
+Three workflows stay on the self-hosted machine, all started by hand:
+
+| Workflow | Why it stays |
+| --- | --- |
+| `deploy-ecosystem.yml` | Deploys the platform with that machine's Web Deploy (`msdeploy.exe`) and the `ECO_Test` environment's credentials. An owner action. |
+| `self-hosted-runner-health.yml` (`reusable-self-hosted-health.yml`) | Diagnoses the self-hosted runner itself. |
+| `self-hosted-windows-foundation.yml` | Same, for the runner's first set-up. |
+
+`Test-RunnerPrerequisites.ps1` keeps its 20 GiB free-space floor on the self-hosted machine and only warns on a
+hosted runner (`RUNNER_ENVIRONMENT=github-hosted`), which starts empty for every job.
+
+The rest of this page describes the self-hosted runner, which still serves those three workflows.
+
+## Self-hosted runner routing (MADNATX)
 
 Organisation customer self-hosted runner labels:
 

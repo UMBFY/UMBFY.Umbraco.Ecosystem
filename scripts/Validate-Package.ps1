@@ -149,11 +149,14 @@ try {
         }
     }
 
-    if ($Name -eq 'Collaboration') {
+    if ($Name -in @('Collaboration', 'StarterKit')) {
         $maps = @(Get-ChildItem $extract -Recurse -Filter '*.map' -ErrorAction SilentlyContinue)
         if ($maps.Count -gt 0) {
-            $failures.Add("Collaboration package must not include source maps ($($maps.Count) found)")
+            $failures.Add("$Name package must not include source maps ($($maps.Count) found)")
         }
+    }
+
+    if ($Name -eq 'Collaboration') {
         if (-not (Get-ChildItem $extract -Filter 'icon.png' -Recurse | Select-Object -First 1)) {
             $failures.Add('Collaboration PackageIcon (icon.png) missing from nupkg')
         }
