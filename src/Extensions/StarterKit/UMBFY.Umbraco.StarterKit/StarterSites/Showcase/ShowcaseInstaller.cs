@@ -296,18 +296,27 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
 
         Guid? branchRoot = null;
         ShowcaseInstallResult result;
+        IMedia? folder = null;
+
+        // RELEASE-GATES §26: no outer scope. Each save and publish commits on its own, so the relations update Umbraco
+        // runs after every commit covers one item and takes milliseconds. Wrapped in one scope, that update covered
+        // the whole showcase and took seconds; on SQLite any other commit landing inside it (Umbraco's own server
+        // heartbeat, a package's background job) makes its write fail on every retry, and creating a website hung
+        // for minutes. The record is written as each item lands instead, so an install that stops part-way is
+        // finished, not duplicated, by installing again.
+        void Persist() => Write(homeKey, new ShowcaseRecord(GeneratorVersion, folder?.Key, pages, mediaKeys.Distinct().ToArray()));
+
         try
         {
-            using ICoreScope scope = _scopes.CreateCoreScope();
-
             // Media first: a page's blocks refer to it. Existing items are reused by name, so a second install
             // does not fill the library with copies.
-            IMedia? folder = record.MediaFolder is { } key ? MediaByKey(key) : null;
+            folder = record.MediaFolder is { } key ? MediaByKey(key) : null;
             if (plan.Media.Count > 0 && folder is null)
             {
                 folder = _media.CreateMedia(MediaFolderName(home), Constants.System.Root, FolderMediaType, userId);
                 _media.Save(folder, userId);
                 mediaKeys.Add(folder.Key);
+                Persist();
             }
 
             IReadOnlyDictionary<string, string> themeVars = ThemeVariables(home);
@@ -340,6 +349,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
                 refs.Media[item.Ref] = created.Key;
                 mediaKeys.Add(created.Key);
                 mediaCreated++;
+                Persist();
             }
 
             // Pages: parents before children, and a page that already exists is left exactly as the customer
@@ -347,7 +357,12 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             List<(BlueprintPage Page, IContent Content, bool IsNew)> touched = [];
             foreach (BlueprintPage page in plan.Pages)
             {
-                CreatePage(page, home.Id, culture, userId, owned, record, refs, touched);
+                CreatePage(page, home.Id, culture, userId, owned, record, refs, touched, (created, from) =>
+                {
+                    // Recorded as soon as it exists, unpublished: installing again recognises it by its ref.
+                    Remember(pages, index, new ShowcasePageRecord(from.Ref, created.Key, GeneratorVersion, false));
+                    Persist();
+                });
             }
 
             foreach ((BlueprintPage page, IContent content, bool isNew) in touched)
@@ -391,6 +406,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
                 }
 
                 Remember(pages, index, new ShowcasePageRecord(page.Ref, content.Key, VersionOf(pages, index, content.Key), ok));
+                Persist();
             }
 
             // Publishing through IContentService does not write the routing table that IDocumentUrlService owns,
@@ -401,8 +417,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
                 branchRoot = published[0].Key;
             }
 
-            Write(homeKey, new ShowcaseRecord(GeneratorVersion, folder?.Key, pages, mediaKeys.Distinct().ToArray()));
-            scope.Complete();
+            Persist();
             result = new ShowcaseInstallResult(
                 pagesIncomplete == 0,
                 touched.Count > 0 ? touched[0].Content.Key : null,
@@ -445,8 +460,8 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
 
         // Writing the rows is only half of it: the router answers from a cache of them, which stays stale
         // until something refreshes it, so a freshly published branch answers 404 until the next restart.
-        // This runs after the write scope has closed: asked for inside it, the branch walk waits on the
-        // write lock the scope still holds and the install never finishes.
+        // This runs outside any write scope: asked for inside one, the branch walk waits on the write lock that
+        // scope holds and the install never finishes.
         if (branchRoot is { } root)
         {
             try
@@ -474,7 +489,11 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
 
         try
         {
-            using ICoreScope scope = _scopes.CreateCoreScope();
+            // RELEASE-GATES §26: no outer scope, as for the install. Each delete commits on its own, so the work
+            // Umbraco does after each commit covers one subtree; wrapped in one scope it covered the whole showcase
+            // and, on SQLite, hung the removal whenever another commit landed in the middle. A removal that stops
+            // part-way leaves the record naming pages that are gone; those read as missing, and removing again
+            // finishes the job.
             List<string> warnings = [];
             List<ShowcasePageRecord> survivors = [];
             List<Guid> survivingMedia = [];
@@ -592,7 +611,6 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
                 _keyValues.SetValue(RecordKey(homeKey), string.Empty);
             }
 
-            scope.Complete();
             await _urls.DeleteUrlsFromCacheAsync(gone).ConfigureAwait(false);
             return new ShowcaseRemovalResult(true, removed, null, keptPages, keptMedia, warnings);
         }
@@ -613,7 +631,8 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         Dictionary<string, ShowcasePageRecord> owned,
         ShowcaseRecord record,
         BlueprintReferences refs,
-        List<(BlueprintPage, IContent, bool)> touched)
+        List<(BlueprintPage, IContent, bool)> touched,
+        Action<IContent, BlueprintPage> created)
     {
         IContent? content = Existing(page, parentId, owned, record);
         bool isNew = content is null;
@@ -622,6 +641,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
             content = _content.Create(page.Name, parentId, SiteBuilderAliases.PageDocumentType, userId);
             CultureContent.SetName(content, page.Name, culture);
             _content.Save(content, userId);
+            created(content, page);
         }
 
         refs.Pages[page.Ref] = content.Key;
@@ -629,7 +649,7 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
         touched.Add((page, content, isNew));
         foreach (BlueprintPage child in page.Children)
         {
-            CreatePage(child, content.Id, culture, userId, owned, record, refs, touched);
+            CreatePage(child, content.Id, culture, userId, owned, record, refs, touched, created);
         }
     }
 

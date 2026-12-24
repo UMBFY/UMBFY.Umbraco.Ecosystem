@@ -173,13 +173,21 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
 
         Guid? branchRoot = null;
         StarterSiteImportResult imported;
+
+        // RELEASE-GATES §26: no outer scope. Each save and publish commits on its own, so the relations update Umbraco
+        // runs after every commit covers one item and takes milliseconds. Wrapped in one scope, that update covered
+        // the whole site and took seconds; on SQLite any other commit landing inside it (Umbraco's own server
+        // heartbeat, a package's background job) makes its write fail on every retry, and creating a website hung
+        // for minutes. A failure no longer rolls back on its own, so what this import created is removed instead.
+        IMedia? createdFolder = null;
+        IContent? createdHome = null;
+        IContent? createdSettings = null;
         try
         {
-            using ICoreScope scope = _scopes.CreateCoreScope();
-
             // 1. Media (themed SVG illustrations, logo, avatars) in a folder named after the site.
             IMedia folder = _media.CreateMedia(siteName, Constants.System.Root, FolderMediaType, userId);
             _media.Save(folder, userId);
+            createdFolder = folder;
             foreach (BlueprintMedia item in kit.Media)
             {
                 byte[] bytes = StarterMediaFiles.IsPhoto(item.Template)
@@ -204,7 +212,9 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
 
             // 3. Website Settings: the new Home got its own settings node when it was saved.
             IContent home = created[0].Content;
+            createdHome = home;
             IContent settings = _websiteSettings.LinkedSettings(home) ?? LinkNewSettings(home, siteName, userId);
+            createdSettings = settings;
             SettingsFolders folders = _websiteSettings.EnsureFolders(settings, userId, publish: false);
             settings.SetValue(SiteBuilderAliases.SiteName, siteName);
             settings.SetValue(SiteBuilderAliases.Theme, JsonSerializer.Serialize(
@@ -331,7 +341,6 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
                 }
             }
 
-            scope.Complete();
             _logger.LogInformation(
                 "Starter site {Kit} imported as {Site} ({Pages} pages, {Media} media, theme {Theme})",
                 kit.Id,
@@ -344,12 +353,14 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "Starter site {Kit} could not be imported", kit.Id);
-            return StarterSiteImportResult.Failed("The site could not be created: " + ex.Message);
+            bool cleared = RemovePartialImport(createdHome, createdSettings, createdFolder, userId);
+            return StarterSiteImportResult.Failed("The site could not be created: " + ex.Message
+                + (cleared ? string.Empty : $" Part of it was left behind: delete '{siteName}' from Content, its Website Settings and its Media folder."));
         }
 
         // The router answers from a cache of those routing rows, which stays stale until it is refreshed.
-        // This runs once the write scope has closed: asked for inside it, the branch walk waits on the write
-        // lock the scope still holds and the import never finishes.
+        // This runs outside any write scope: asked for inside one, the branch walk waits on the write lock that
+        // scope holds and the import never finishes.
         if (branchRoot is { } root)
         {
             try
@@ -363,6 +374,43 @@ public sealed partial class StarterSiteImporter : IStarterSiteImporter
         }
 
         return imported;
+    }
+
+    /// <summary>
+    /// Deletes what a failed import created: the new home page and its pages, its Website Settings (with their
+    /// folders, theme and navigation) and its media folder. Only items this import made are passed in, never
+    /// anything that was on the site before. True when everything that was created is gone.
+    /// </summary>
+    private bool RemovePartialImport(IContent? home, IContent? settings, IMedia? folder, int userId)
+    {
+        bool cleared = true;
+        foreach (IContent node in new[] { home, settings }.OfType<IContent>())
+        {
+            try
+            {
+                cleared &= _content.Delete(node, userId).Success;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "The partly created starter site node {Key} could not be removed", node.Key);
+                cleared = false;
+            }
+        }
+
+        if (folder is not null)
+        {
+            try
+            {
+                cleared &= _media.Delete(folder, userId).Success;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "The partly created starter site media folder {Key} could not be removed", folder.Key);
+                cleared = false;
+            }
+        }
+
+        return cleared;
     }
 
     private void CreatePage(BlueprintPage page, int parentId, string siteName, string culture, int userId, BlueprintReferences refs, List<(BlueprintPage, IContent)> created)

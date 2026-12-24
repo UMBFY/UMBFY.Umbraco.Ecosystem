@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- The index job no longer writes to the database when a run has nothing to do. Before, it wrote a "last success" time every 30 seconds.
+- It stands aside for 60 seconds after any content or media change.
+- It pauses its run when the database is busy, instead of moving on to the next item.
+- Why: on SQLite, a background commit during Umbraco's after-save relations update could hang the save for minutes. See the Starter Kit's RELEASE-GATES §26.
+
 ### Changed
 
 - Collections paging now uses the shared UMBFY paging model (`@umbfy/umbraco-shared-backoffice`) instead of its
