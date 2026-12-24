@@ -12,7 +12,7 @@ The editor-side contract these milestones build against is
 [DESIGN-RESOLUTION.md](DESIGN-RESOLUTION.md) (ADR-0022) states which level of the design system wins, per
 property; it is the single precedence model.
 
-**Start here:** [GETTING-STARTED.md](./GETTING-STARTED.md) (setup checklist and Help) · [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
+**Start here:** [GETTING-STARTED.md](./GETTING-STARTED.md) (setup checklist and Help) · [STARTER-SITES.md](./STARTER-SITES.md) (one-click websites) · [GLOBAL-CONFIGURATION.md](./GLOBAL-CONFIGURATION.md) (settings, navigation, designs) · [WEBSITE-SETTINGS.md](./WEBSITE-SETTINGS.md) (multi-site, domains) · [MULTILINGUAL.md](./MULTILINGUAL.md) (languages) · [SITE-BUILDER.md](./SITE-BUILDER.md) (developers) · [EDITOR-GUIDE.md](./EDITOR-GUIDE.md) (content editors)
 
 ## Product purpose
 

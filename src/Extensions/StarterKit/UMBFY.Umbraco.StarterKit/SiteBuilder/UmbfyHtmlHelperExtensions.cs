@@ -124,6 +124,12 @@ public static class UmbfyHtmlHelperExtensions
             sb.Append("<meta property=\"og:url\" content=\"").Append(E(seo.CanonicalUrl)).Append("\" />\n");
         }
 
+        // ADR-0023: each language version of the page, so search engines show visitors their own.
+        foreach (UmbfyAlternateLink alternate in seo.Alternates)
+        {
+            sb.Append("<link rel=\"alternate\" hreflang=\"").Append(E(alternate.Culture)).Append("\" href=\"").Append(E(alternate.Url)).Append("\" />\n");
+        }
+
         sb.Append("<meta property=\"og:type\" content=\"").Append(E(seo.OgType)).Append("\" />\n");
         if (seo.PublishedDate is { } published)
         {

@@ -2,7 +2,18 @@
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- **Languages in one website (opt-in, ADR-0023).**
+  - What it does: with `UMBFY:StarterKit:Multilingual:Enabled: true`, Home, Page and Article and the SEO and Navigation compositions vary by culture. Each language has its own name, page content, search fields and menu title; pictures, dates, switches and layouts are shared.
+  - Existing content: it becomes the default language and renders the same. Measured on 52 pages, identical apart from live countdowns.
+  - Off by default, and one-way: turning the option off later changes nothing, because going back would merge every translation.
+  - Imports: the starter sites, the Component Showcase and website copies write in the default language. See `docs/packages/StarterKit/MULTILINGUAL.md`.
+- **`hreflang` alternates.** A page published in two or more languages lists each version as `<link rel="alternate" hreflang>`.
+
+### Fixed
+
+- **`/sitemap.xml` on a website whose pages vary by culture** listed only the home page. It now lists each language's pages with their own URLs.
 
 ## 0.105.0
 
