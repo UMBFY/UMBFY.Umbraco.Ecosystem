@@ -47,7 +47,7 @@ export default {
     planPagesUsed: "{0} plan: all {1} new or translated pages are used. Improving existing pages still works.",
     planPagesUnknown: "UMBFY cannot be reached, so new and translated pages cannot start now. Improving existing pages still works.",
     planNotIncluded: "Not included in the {0} plan.",
-    planConnections: "The {0} plan includes this many AI connections: {1}.",
+    planConnections: "AI connections in the {0} plan: {1}. Switch off the ones you do not use.",
     planChange: "Change plan",
     planOpenHub: "Open the UMBFY Hub",
     requestNothing: "There is nothing to do for the pages you chose.",

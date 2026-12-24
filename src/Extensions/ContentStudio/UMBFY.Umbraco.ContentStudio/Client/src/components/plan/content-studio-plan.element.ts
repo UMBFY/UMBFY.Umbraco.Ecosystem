@@ -4,7 +4,7 @@ import { fetchContentStudioPlan, type ContentStudioPlan } from "../../api/conten
 import { onRequestChange, requestAuth } from "../requests/content-requests.shared.js";
 import { planNote, type PlanTopic } from "./plan-note.js";
 
-/** Where a site is connected to UMBFY. The Hub is installed together with this package. */
+/** Where a site is connected to UMBFY and its licences open. The Hub is installed together with this package. */
 const HUB_HREF = "/umbraco/section/umbfy";
 
 /** Several notes can be on one screen. They share one question to the server. */
@@ -55,7 +55,7 @@ export class ContentStudioPlanElement extends UmbLitElement {
     if (!note || !text) return nothing;
     const link = this._plan?.manageUrl
       ? { href: this._plan.manageUrl, term: "contentStudio_planChange", target: "_blank" }
-      : this._plan?.state === "none"
+      : note.tone === "warning"
         ? { href: HUB_HREF, term: "contentStudio_planOpenHub", target: "_self" }
         : undefined;
     return html`<p class=${note.tone} role="status" data-testid=${`cs-plan-${this.topic}`}>

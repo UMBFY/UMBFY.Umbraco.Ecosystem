@@ -52,6 +52,9 @@ These keys are written into licences. Add new ones, never rename or reuse one.
 - The site tells the portal how a job ended from its own list (`umbfyContentStudioPlanUse`), every 20 seconds and again until
   the portal has answered. Nothing is lost when the site restarts.
 
+A site that was just connected or upgraded sees its plan at once: before Content Studio says no, it asks the portal again (at most
+every 15 seconds). Other changes on a plan arrive within the licence cache of the Hub, 15 minutes by default.
+
 ## When UMBFY cannot be reached
 
 | Plan | What happens |

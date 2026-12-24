@@ -10,7 +10,7 @@ using IHostingEnvironment = Umbraco.Cms.Core.Hosting.IHostingEnvironment;
 namespace UMBFY.Umbraco.ContentStudio.Tests.Helpers;
 
 /// <summary>A website with a licence, and the portal that counts for it with the same rules as the real one.</summary>
-internal sealed class PlanTestSite : IUmbfyLicenseContext, IUmbfyAllowanceClient
+internal sealed class PlanTestSite : IUmbfyLicenseContext, IUmbfyLicenseRefresher, IUmbfyAllowanceClient
 {
     private readonly Dictionary<string, bool> _pages = new(StringComparer.Ordinal);
 
@@ -38,6 +38,17 @@ internal sealed class PlanTestSite : IUmbfyLicenseContext, IUmbfyAllowanceClient
     public List<string> Asked { get; } = [];
     public int Counted => _pages.Count;
     public IReadOnlyDictionary<string, bool> Confirmed => _pages;
+
+    /// <summary>What changed in the portal, but the site does not know yet.</summary>
+    public Action? NotYetKnown { get; set; }
+    public int Refreshes { get; private set; }
+
+    public Task RefreshAsync(CancellationToken cancellationToken = default)
+    {
+        Refreshes++;
+        NotYetKnown?.Invoke();
+        return Task.CompletedTask;
+    }
 
     public Task<UmbfyLicenseInfo> GetAsync(string packageId, CancellationToken cancellationToken = default) =>
         Task.FromResult(new UmbfyLicenseInfo
@@ -136,7 +147,8 @@ internal sealed class InMemoryPlanUseStore : IPlanUseStore
 
 internal sealed class FakeHosting : IHostingEnvironment
 {
-    public Uri? ApplicationMainUrl { get; set; }
+    // Umbraco 17 declares it as never null, but it is before the first request.
+    public Uri ApplicationMainUrl { get; set; } = null!;
     public string SiteName => string.Empty;
     public string ApplicationId => string.Empty;
     public string ApplicationPhysicalPath => string.Empty;

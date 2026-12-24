@@ -1,6 +1,5 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
@@ -37,7 +36,7 @@ public sealed class ContentStudioPlanTests
     public async Task ALocalTestSite_HasEverything_AndAsksNobody(string? browser, string? main)
     {
         var site = new PlanTestSite(browser) { State = UmbfyLicenseState.Unlicensed, PortalIsDown = true };
-        site.Hosting.ApplicationMainUrl = main is null ? null : new Uri(main);
+        site.Hosting.ApplicationMainUrl = main is null ? null! : new Uri(main);
         var jobs = new PlanCheckedJobStore(_jobs, site.Plan);
 
         foreach (GenerationJobDto job in new[] { Page(), Translation("de-DE"), Job(PagePlanJobTypes.Picture) })
@@ -57,7 +56,7 @@ public sealed class ContentStudioPlanTests
     public async Task ALiveOrUnknownAddress_IsNeverALocalTestSite(string? browser, string? main)
     {
         var site = new PlanTestSite(browser) { State = UmbfyLicenseState.Unlicensed };
-        site.Hosting.ApplicationMainUrl = main is null ? null : new Uri(main);
+        site.Hosting.ApplicationMainUrl = main is null ? null! : new Uri(main);
 
         await Assert.ThrowsAsync<ContentStudioPlanException>(() => site.Plan.EnsureAsync(ContentStudioFeatures.Text));
     }
@@ -76,6 +75,28 @@ public sealed class ContentStudioPlanTests
         ContentStudioPlanView view = await _site.Plan.GetAsync();
         Assert.Equal((ContentStudioPlanStates.None, refused.Message, 0), (view.State, view.Message, view.Features.Count));
         Assert.Equal(0, (await _jobs.ListAsync(new GenerationJobListQuery { Take = 10 })).Total);
+    }
+
+    [Fact]
+    public async Task ASiteThatWasJustConnectedOrUpgraded_DoesNotWaitForTheRememberedLicence()
+    {
+        _site.State = UmbfyLicenseState.Unlicensed;
+        _site.NotYetKnown = () => _site.State = UmbfyLicenseState.Active;
+        Assert.Equal(ContentStudioPlanStates.Active, (await _site.Plan.GetAsync()).State);
+
+        // Asking again and again does not reach the portal every time.
+        _site.NotYetKnown = () => _site.Features = null;
+        await Assert.ThrowsAsync<ContentStudioPlanException>(() => _site.Plan.EnsureAsync(ContentStudioFeatures.Pictures));
+        Assert.Equal(1, _site.Refreshes);
+        _site.Time.Now += TimeSpan.FromSeconds(16);
+        await _site.Plan.EnsureAsync(ContentStudioFeatures.Pictures);
+        Assert.Equal(2, _site.Refreshes);
+
+        // A plan that includes everything asked for is not checked again.
+        _site.Time.Now += TimeSpan.FromSeconds(16);
+        await _site.Plan.EnsureAsync(ContentStudioFeatures.Pictures);
+        await _site.Plan.EnsureConnectionsAsync(1, adding: true);
+        Assert.Equal(2, _site.Refreshes);
     }
 
     [Fact]

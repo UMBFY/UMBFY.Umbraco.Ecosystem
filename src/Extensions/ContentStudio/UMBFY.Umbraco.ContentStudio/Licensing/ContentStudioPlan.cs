@@ -40,12 +40,16 @@ public sealed class ContentStudioPlan : IContentStudioPlan
     /// <summary>One request can ask for many pages. The reservation itself is always counted by the portal.</summary>
     private static readonly TimeSpan CountsAreFresh = TimeSpan.FromSeconds(5);
 
+    /// <summary>The Hub remembers a licence for some minutes. A site that was just connected or upgraded should not wait for that.</summary>
+    private static readonly TimeSpan AskAgainAfter = TimeSpan.FromSeconds(15);
+
     private readonly IServiceProvider _services;
     private readonly IHttpContextAccessor _http;
     private readonly IHostingEnvironment _hosting;
     private readonly IPlanUseStore _uses;
     private readonly TimeProvider _time;
     private volatile Counted? _counts;
+    private long _askedAgainTicks;
 
     public ContentStudioPlan(
         IServiceProvider services, IHttpContextAccessor http, IHostingEnvironment hosting, IPlanUseStore uses, TimeProvider time)
@@ -67,7 +71,7 @@ public sealed class ContentStudioPlan : IContentStudioPlan
         if (IsDevelopment())
             return new ContentStudioPlanView { State = ContentStudioPlanStates.Development, Features = all };
 
-        UmbfyLicenseInfo licence = await LicenceAsync(cancellationToken).ConfigureAwait(false);
+        UmbfyLicenseInfo licence = await LicenceAsync(l => l.IsUsable && all.All(f => Includes(l, f)), cancellationToken).ConfigureAwait(false);
         if (!licence.IsUsable)
         {
             return new ContentStudioPlanView
@@ -95,13 +99,14 @@ public sealed class ContentStudioPlan : IContentStudioPlan
     }
 
     public async Task<bool> HasAsync(string feature, CancellationToken cancellationToken = default) =>
-        IsDevelopment() || await LicenceAsync(cancellationToken).ConfigureAwait(false) is { IsUsable: true } licence && Includes(licence, feature);
+        IsDevelopment() || await LicenceAsync(l => l.IsUsable && Includes(l, feature), cancellationToken).ConfigureAwait(false) is { IsUsable: true } licence
+        && Includes(licence, feature);
 
     public async Task EnsureAsync(string feature, CancellationToken cancellationToken = default)
     {
         if (IsDevelopment())
             return;
-        UmbfyLicenseInfo licence = await LicenceAsync(cancellationToken).ConfigureAwait(false);
+        UmbfyLicenseInfo licence = await LicenceAsync(l => l.IsUsable && Includes(l, feature), cancellationToken).ConfigureAwait(false);
         if (!licence.IsUsable)
             throw new ContentStudioPlanException(NoPlan(licence));
         if (!Includes(licence, feature))
@@ -167,13 +172,16 @@ public sealed class ContentStudioPlan : IContentStudioPlan
     {
         if (IsDevelopment())
             return;
-        UmbfyLicenseInfo licence = await LicenceAsync(cancellationToken).ConfigureAwait(false);
-        if (!licence.IsUsable || Limit(licence, ContentStudioLimits.Connections) is not { } limit || switchedOn <= limit)
+        UmbfyLicenseInfo licence = await LicenceAsync(Fits, cancellationToken).ConfigureAwait(false);
+        if (Fits(licence))
             return;
+        int limit = Limit(licence, ContentStudioLimits.Connections) ?? 0;
         string included = $"{Plan(licence.PlanName, start: true)} includes {limit} AI connection{(limit == 1 ? string.Empty : "s")}";
         throw new ContentStudioPlanException(adding
             ? $"{included}. Switch off or remove another one first, or upgrade."
-            : $"{included} and {switchedOn} are switched on. An administrator can switch one off under Settings, AI connections, or upgrade.");
+            : $"{included} and {switchedOn} are switched on. An administrator can switch some off under AI connectors, or upgrade.");
+
+        bool Fits(UmbfyLicenseInfo l) => !l.IsUsable || !(switchedOn > Limit(l, ContentStudioLimits.Connections));
     }
 
     /// <summary>
@@ -183,8 +191,22 @@ public sealed class ContentStudioPlan : IContentStudioPlan
     private bool IsDevelopment() =>
         UmbfyLicenseHosts.IsDevelopment(_http.HttpContext?.Request.Host.Host ?? _hosting.ApplicationMainUrl?.Host);
 
+    /// <summary>Reads the licence, and asks the portal once more before the answer is "no".</summary>
+    private async Task<UmbfyLicenseInfo> LicenceAsync(Func<UmbfyLicenseInfo, bool> enough, CancellationToken cancellationToken)
+    {
+        UmbfyLicenseInfo licence = await KnownLicenceAsync(cancellationToken).ConfigureAwait(false);
+        if (enough(licence) || _services.GetService<IUmbfyLicenseContext>() is not IUmbfyLicenseRefresher portal)
+            return licence;
+        long now = _time.GetUtcNow().UtcTicks;
+        long last = Interlocked.Read(ref _askedAgainTicks);
+        if (now - last < AskAgainAfter.Ticks || Interlocked.CompareExchange(ref _askedAgainTicks, now, last) != last)
+            return licence;
+        await portal.RefreshAsync(cancellationToken).ConfigureAwait(false);
+        return await KnownLicenceAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The Hub is installed with this package, but a site can leave it out of its composers.</summary>
-    private Task<UmbfyLicenseInfo> LicenceAsync(CancellationToken cancellationToken) =>
+    private Task<UmbfyLicenseInfo> KnownLicenceAsync(CancellationToken cancellationToken) =>
         _services.GetService<IUmbfyLicenseContext>()?.GetAsync(ContentStudioConstants.PackageId, cancellationToken)
         ?? Task.FromResult(UmbfyLicenseInfo.Unlicensed(ContentStudioConstants.PackageId));
 
