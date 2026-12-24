@@ -98,7 +98,7 @@ export async function ensureSiteUnderTest(api) {
     data: {
       kitId: kit.id ?? kit.kitId,
       themeId: theme?.id ?? theme ?? "",
-      siteName: "QA Pipeline",
+      siteName: QA_SITE_NAME,
       includeComponentShowcase: true,
     },
   });
@@ -106,7 +106,29 @@ export async function ensureSiteUnderTest(api) {
     throw new Error(`creating the QA website failed: ${created.status} ${JSON.stringify(created.body)}`);
   }
 
-  return { ...(await siteUnderTest(api)), createdByThisRun: true };
+  const site = await siteUnderTest(api);
+  await putFirstAtTheRoot(api, site.homeKey);
+  return { ...site, createdByThisRun: true };
+}
+
+/**
+ * The front-end suites open "/" on the host. Without a domain, Umbraco answers "/" with the first root node, and a
+ * host can already have one: the CI host seeds a synthetic home before the run. A test host's address is not a
+ * domain Umbraco accepts, so the website this run created is sorted to the top of the root instead.
+ */
+async function putFirstAtTheRoot(api, homeKey) {
+  const roots = await api("tree/document/root?skip=0&take=100");
+  const ids = (roots.body?.items ?? []).map((item) => item.id);
+  if (ids.length < 2 || ids[0] === homeKey) return;
+
+  const order = [homeKey, ...ids.filter((id) => id !== homeKey)];
+  const sorted = await api("document/sort", {
+    method: "PUT",
+    data: { parent: null, sorting: order.map((id, sortOrder) => ({ id, sortOrder })) },
+  });
+  if (!sorted.ok) {
+    throw new Error(`sorting the QA website to the top of the content tree failed: ${sorted.status} ${JSON.stringify(sorted.body)}`);
+  }
 }
 
 /**

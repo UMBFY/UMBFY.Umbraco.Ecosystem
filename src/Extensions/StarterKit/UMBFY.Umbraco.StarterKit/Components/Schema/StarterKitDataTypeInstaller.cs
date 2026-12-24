@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using UMBFY.Umbraco.StarterKit.PropertyEditors;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Services;
@@ -108,19 +109,50 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
     private readonly PropertyEditorCollection _propertyEditors;
     private readonly IConfigurationEditorJsonSerializer _serializer;
     private readonly ILogger<StarterKitDataTypeInstaller> _logger;
+    private readonly ICoreScopeProvider _scopes;
 
     public StarterKitDataTypeInstaller(
         IDataTypeService dataTypes,
         IStarterKitSchemaFolderInstaller folders,
         PropertyEditorCollection propertyEditors,
         IConfigurationEditorJsonSerializer serializer,
-        ILogger<StarterKitDataTypeInstaller> logger)
+        ILogger<StarterKitDataTypeInstaller> logger,
+        ICoreScopeProvider scopes)
     {
+        _scopes = scopes;
         _dataTypes = dataTypes;
         _folders = folders;
         _propertyEditors = propertyEditors;
         _serializer = serializer;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Saves a data type in a transaction that takes Umbraco's content-type write lock before anything else.
+    /// </summary>
+    /// <remarks>
+    /// RELEASE-GATES §26: Umbraco's data type save takes no lock. It reads (the name and key checks) and then inserts.
+    /// On SQLite (WAL, deferred transactions), a commit by any other connection between that read and that insert
+    /// makes the insert fail with SQLITE_BUSY_SNAPSHOT on every retry, and Umbraco retries it for minutes. Taking a write
+    /// lock first makes this transaction the writer from its first statement, so no other commit can land inside it.
+    /// </remarks>
+    private async Task<Attempt<IDataType, DataTypeOperationStatus>> CreateLockedAsync(IDataType dataType, Guid userKey)
+    {
+        using ICoreScope scope = _scopes.CreateCoreScope();
+        scope.WriteLock(Constants.Locks.ContentTypes);
+        Attempt<IDataType, DataTypeOperationStatus> result = await _dataTypes.CreateAsync(dataType, userKey).ConfigureAwait(false);
+        scope.Complete();
+        return result;
+    }
+
+    /// <inheritdoc cref="CreateLockedAsync"/>
+    private async Task<Attempt<IDataType, DataTypeOperationStatus>> UpdateLockedAsync(IDataType dataType, Guid userKey)
+    {
+        using ICoreScope scope = _scopes.CreateCoreScope();
+        scope.WriteLock(Constants.Locks.ContentTypes);
+        Attempt<IDataType, DataTypeOperationStatus> result = await _dataTypes.UpdateAsync(dataType, userKey).ConfigureAwait(false);
+        scope.Complete();
+        return result;
     }
 
     public async Task<StarterKitDataTypeSet> EnsureDataTypesAsync(
@@ -505,7 +537,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             {
                 existing.EditorUiAlias = StarterKitDataTypeCatalog.BlockListUiAlias;
                 Attempt<IDataType, DataTypeOperationStatus> repaired =
-                    await _dataTypes.UpdateAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                    await UpdateLockedAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
                 if (repaired.Success && repaired.Result is not null)
                 {
                     created.Add("datatype-ui:" + name);
@@ -642,7 +674,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             {
                 existing.EditorUiAlias = StarterKitDataTypeCatalog.BlockGridUiAlias;
                 Attempt<IDataType, DataTypeOperationStatus> repaired =
-                    await _dataTypes.UpdateAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                    await UpdateLockedAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
                 if (repaired.Success && repaired.Result is not null)
                 {
                     created.Add("datatype-ui:" + name);
@@ -687,7 +719,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
 
         dataType.ConfigurationData = WithRichTextToolbar(dataType.ConfigurationData);
         Attempt<IDataType, DataTypeOperationStatus> update =
-            await _dataTypes.UpdateAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await UpdateLockedAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
         if (update.Success && update.Result is not null)
         {
             created.Add("datatype-config:" + dataType.Name);
@@ -865,7 +897,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
             if (repaired)
             {
                 Attempt<IDataType, DataTypeOperationStatus> update =
-                    await _dataTypes.UpdateAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
+                    await UpdateLockedAsync(existing, Constants.Security.SuperUserKey).ConfigureAwait(false);
                 if (update.Success && update.Result is not null)
                 {
                     created.Add("datatype-ui:" + name);
@@ -934,7 +966,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitDataTypeIns
         };
 
         Attempt<IDataType, DataTypeOperationStatus> attempt =
-            await _dataTypes.CreateAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await CreateLockedAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
         if (!attempt.Success || attempt.Result is null)
         {
             throw new InvalidOperationException($"Failed to create data type '{name}': {attempt.Status}");
