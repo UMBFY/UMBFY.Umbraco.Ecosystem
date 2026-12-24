@@ -66,6 +66,18 @@ public class DetailsModel : PageModel
     [BindProperty]
     public string? AllowancesText { get; set; }
 
+    [BindProperty]
+    public string PlanName { get; set; } = string.Empty;
+
+    [BindProperty]
+    public string? PlanDescription { get; set; }
+
+    [BindProperty]
+    public int InstallationLimit { get; set; }
+
+    [BindProperty]
+    public string? FeaturesText { get; set; }
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -82,6 +94,56 @@ public class DetailsModel : PageModel
         {
             await _api.ActivatePlanAsync(Id, cancellationToken).ConfigureAwait(false);
             Message = "Plan activated.";
+        }
+        catch (AdminApiException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+
+        await LoadAsync(cancellationToken).ConfigureAwait(false);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostEditAsync(CancellationToken cancellationToken)
+    {
+        if (!EnsureFinance())
+        {
+            return Page();
+        }
+
+        try
+        {
+            AdminPlanDetailDto? plan = await _api.GetPlanAsync(Id, cancellationToken).ConfigureAwait(false);
+            if (plan is null)
+            {
+                return NotFound();
+            }
+
+            bool isFree = string.Equals(plan.BillingType, "Free", StringComparison.OrdinalIgnoreCase);
+            if (!isFree && InstallationLimit < 1)
+            {
+                ErrorMessage = "A plan must cover at least 1 site.";
+            }
+            else
+            {
+                await _api.UpdatePlanAsync(
+                        Id,
+                        new UpdateAdminPlanRequest
+                        {
+                            Name = PlanName,
+                            Description = PlanDescription,
+                            InstallationLimit = isFree ? plan.InstallationLimit : InstallationLimit,
+                            Features = (FeaturesText ?? string.Empty)
+                                .Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                            // Not on this form, so unchanged.
+                            TrialDays = plan.TrialDays,
+                            EntitlementType = plan.EntitlementType,
+                            RequiresManualProvisioning = plan.RequiresManualProvisioning,
+                        },
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                Message = "Plan saved.";
+            }
         }
         catch (AdminApiException ex)
         {

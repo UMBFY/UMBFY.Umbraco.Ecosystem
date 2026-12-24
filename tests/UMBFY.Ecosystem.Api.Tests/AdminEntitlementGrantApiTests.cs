@@ -241,6 +241,38 @@ public sealed class AdminEntitlementGrantApiTests
         Assert.Equal(HttpStatusCode.OK, usage.StatusCode);
     }
 
+    [Fact]
+    public async Task More_sites_on_a_plan_reach_customers_who_have_it_and_fewer_do_not()
+    {
+        using HttpClient authed = await AuthedAsync();
+        (_, Guid planId) = await CreateActivePlanAsync(authed, installationLimit: 5);
+        Guid organizationId = await SeedOrganizationAsync();
+        (await authed.PostAsJsonAsync("/api/admin/v1/entitlements/grant", new { organizationId, planId })).EnsureSuccessStatusCode();
+
+        await SetSitesAsync(8);
+        Assert.Equal(8, await HeldAsync());
+
+        await SetSitesAsync(3);
+        Assert.Equal(8, await HeldAsync());
+
+        async Task SetSitesAsync(int installationLimit)
+        {
+            using HttpResponseMessage response = await authed.PutAsJsonAsync(
+                $"/api/admin/v1/plans/{planId:D}",
+                new { name = "Granted", trialDays = 0, installationLimit, entitlementType = "granted", requiresManualProvisioning = true });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        async Task<int> HeldAsync()
+        {
+            using IServiceScope scope = _factory.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<EcosystemDbContext>().Entitlements.AsNoTracking()
+                .Where(x => x.OrganizationId == organizationId)
+                .Select(x => x.InstallationLimit)
+                .SingleAsync();
+        }
+    }
+
     private async Task<HttpClient> AuthedAsync()
     {
         HttpClient client = _factory.CreateClient();

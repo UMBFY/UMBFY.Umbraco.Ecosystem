@@ -9,6 +9,8 @@ Version 1.1.0. Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
 - **Plan allowances.** A package can ask the UMBFY portal how much of a plan's lifetime total a website has left (for
   example "5 created pages on the free plan"), hold units before the work starts and give them back when it fails:
   `IUmbfyAllowanceClient` in Shared. Only ids and counts are sent, never content. No answer is not permission.
+- **The licence carries the plan's numbers** (sites covered, limited totals). Without a limit the Hub allows the work
+  itself, also while the portal is unreachable. The Dashboard shows how many sites a licence covers.
 
 - **Also send this report to UMBFY** on Support forms of sites that are not connected: one report, the editor's
   choice (off by default), optional reply e-mail, no domain or credentials; `UMBFY:Hub:PublicReports` can turn it off.
@@ -27,6 +29,8 @@ Version 1.1.0. Needs `UMBFY.Umbraco.Shared` 1.2.0, so publish that first.
 
 ### Fixed
 
+- **A portal outage no longer turns licensed sites into unlicensed ones.** An error answer from the portal was read as "no
+  licences". The last licence now stays for the offline window (72 hours by default), as documented.
 - **Adding the UMBFY section at the first start no longer waits for minutes on SQLite** when Umbraco writes at the same
   moment.
 

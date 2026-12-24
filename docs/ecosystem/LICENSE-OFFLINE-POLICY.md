@@ -60,6 +60,20 @@ A plan can include only some of a package's features (Admin › Commerce › Pla
   `UmbfyEcosystemOptions.LicenseCacheMinutes`, default **15**, clamped 5–360). Packages can ask for an immediate
   refresh through the optional `IUmbfyLicenseRefresher`. Existing licences need no re-issue.
 
+## Numbers in the licence
+
+The licence carries the plan's name and numbers, and no package or Hub release fixes them:
+
+- `SiteAllowance`: how many sites it covers (none on a free plan: any number). The portal enforces it when a site is
+  added; the Hub shows it.
+- `Limits`: the plan's lifetime totals per website, e.g. `content-studio.pages`. The Hub reads them first: without a limit
+  the work is allowed at once, also offline within the 72 hours, and nothing is sent. With a limit the portal counts.
+- Signed offline keys carry the same (`licensedSiteAllowance`, `limits`), and Admin refuses a key for more domains than the
+  plan covers. A free plan has no offline keys.
+
+An outage of the portal is not read as "no licence": the last licence stays for the offline window, and the Hub asks again
+after 5 minutes.
+
 ## Allowances (limited totals)
 
 A plan can limit how many of something a website gets **in total**, not per month: Admin › Commerce › Plans ›

@@ -11,6 +11,7 @@ export interface HubPackageDto {
   capabilities: string[];
   licenseStatus?: string | null;
   licensePlan?: string | null;
+  licenseSites?: number | null;
   manageSubscriptionUrl?: string | null;
   updateStatus?: string | null;
   latestCompatibleVersion?: string | null;
@@ -476,6 +477,7 @@ export function normalizePackage(raw: Record<string, unknown>): HubPackageDto {
     capabilities: (raw.capabilities ?? raw.Capabilities ?? []) as string[],
     licenseStatus: (raw.licenseStatus ?? raw.LicenseStatus ?? null) as string | null,
     licensePlan: (raw.licensePlan ?? raw.LicensePlan ?? null) as string | null,
+    licenseSites: (raw.licenseSites ?? raw.LicenseSites ?? null) as number | null,
     manageSubscriptionUrl: (raw.manageSubscriptionUrl ?? raw.ManageSubscriptionUrl ?? null) as string | null,
     updateStatus: (raw.updateStatus ?? raw.UpdateStatus ?? null) as string | null,
     latestCompatibleVersion: (raw.latestCompatibleVersion ?? raw.LatestCompatibleVersion ?? null) as

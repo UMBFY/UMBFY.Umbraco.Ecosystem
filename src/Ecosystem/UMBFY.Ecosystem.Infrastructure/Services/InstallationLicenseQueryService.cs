@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using UMBFY.Ecosystem.Application.Contracts;
+using UMBFY.Ecosystem.Application.Services;
 using UMBFY.Ecosystem.Infrastructure.Options;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 
@@ -60,6 +61,8 @@ public sealed class InstallationLicenseQueryService : IInstallationLicenseQueryS
                         ? "/subscriptions"
                         : $"{portalBase}/subscriptions",
                     Capabilities = AdminCatalogManagementService.DeserializeCapabilities(x.Plan?.CapabilitiesJson),
+                    SiteAllowance = x.SiteAllowance,
+                    Limits = AllowanceRules.Parse(x.Plan?.AllowancesJson),
                 };
             })
             .ToList();

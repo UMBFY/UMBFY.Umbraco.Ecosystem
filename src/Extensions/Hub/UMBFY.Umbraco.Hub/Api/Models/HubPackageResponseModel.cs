@@ -25,6 +25,9 @@ public sealed class HubPackageResponseModel
 
     public string? LicensePlan { get; init; }
 
+    /// <summary>How many sites the licence covers; null for any number.</summary>
+    public int? LicenseSites { get; init; }
+
     public string? ManageSubscriptionUrl { get; init; }
 
     public string? UpdateStatus { get; init; }
@@ -63,6 +66,7 @@ public sealed class HubPackageResponseModel
             Capabilities = ExpandCapabilities(package.Capabilities),
             LicenseStatus = license?.HumanStatus,
             LicensePlan = license?.PlanName,
+            LicenseSites = license?.SiteAllowance,
             ManageSubscriptionUrl = license?.ManageSubscriptionUrl,
             UpdateStatus = updateStatusAvailable
                 ? (update?.Status ?? "UnknownVersion")

@@ -5,8 +5,8 @@ using UMBFY.Ecosystem.Infrastructure.Persistence;
 
 namespace UMBFY.Ecosystem.Infrastructure.Services;
 
-/// <summary>A licence with what it was issued from.</summary>
-internal sealed record InstallationLicenseRow(License License, Product Product, ProductPlan? Plan, bool IsFree)
+/// <summary>A licence with what it was issued from. No site allowance means any number of sites.</summary>
+internal sealed record InstallationLicenseRow(License License, Product Product, ProductPlan? Plan, bool IsFree, int? SiteAllowance = null)
 {
     public string PackageId => License.PackageId ?? Product.PackageId ?? Product.Sku;
 
@@ -40,11 +40,12 @@ internal static class InstallationPlanResolver
                 product,
                 plan,
                 isFree = entitlement != null && entitlement.SourceType == EntitlementSourceType.FreePlan,
+                sites = entitlement == null ? (int?)null : entitlement.InstallationLimit,
             })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return rows.Select(x => new InstallationLicenseRow(x.license, x.product, x.plan, x.isFree)).ToList();
+        return rows.Select(x => new InstallationLicenseRow(x.license, x.product, x.plan, x.isFree, x.isFree ? null : x.sites)).ToList();
     }
 
     /// <summary>Drops the licence that does not count, for packages that have both a free and a bought one.</summary>

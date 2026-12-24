@@ -540,11 +540,17 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
         plan.Name = RequireName(request.Name);
         plan.Description = TrimOrNull(request.Description);
         plan.TrialDays = request.TrialDays;
+        bool moreSites = request.InstallationLimit > plan.InstallationLimit;
         plan.InstallationLimit = request.InstallationLimit;
         plan.EntitlementType = RequireName(request.EntitlementType);
         plan.FeaturesJson = SerializeFeatures(request.Features);
         plan.RequiresManualProvisioning = request.RequiresManualProvisioning;
         plan.UpdatedUtc = DateTimeOffset.UtcNow;
+        if (moreSites && plan.BillingType != BillingType.Free)
+        {
+            await RaiseSiteLimitsAsync(plan, cancellationToken).ConfigureAwait(false);
+        }
+
         await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await AuditAsync(
                 operatorId,
@@ -557,6 +563,30 @@ public sealed class AdminCatalogManagementService : IAdminCatalogManagementServi
             .ConfigureAwait(false);
 
         return (await GetPlanAsync(plan.Id, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Gives customers who already have the plan the extra sites too. Only ever up: a lower number is for new
+    /// customers and renewals, never taken from someone in the middle of what they paid for.
+    /// </summary>
+    private async Task RaiseSiteLimitsAsync(ProductPlan plan, CancellationToken cancellationToken)
+    {
+        // Parts of a bundle follow the bundle's number, not the one of their own plan.
+        List<Entitlement> held = await _db.Entitlements
+            .Where(x => x.InstallationLimit < plan.InstallationLimit
+                && (x.Status == EntitlementStatus.Active || x.Status == EntitlementStatus.Grace)
+                && ((x.PlanId == plan.Id && x.ParentEntitlementId == null)
+                    || _db.Entitlements.Any(parent => parent.Id == x.ParentEntitlementId && parent.PlanId == plan.Id)))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        foreach (Entitlement entitlement in held)
+        {
+            entitlement.InstallationLimit = plan.InstallationLimit;
+            entitlement.UpdatedUtc = now;
+            // Sites that were waiting for a place get one the ordinary way.
+            CommercialOutboxHelper.EnqueueEntitlementActivated(_db, entitlement.Id, now);
+        }
     }
 
     public async Task<AdminPlanDetailDto> UpdatePlanCapabilitiesAsync(

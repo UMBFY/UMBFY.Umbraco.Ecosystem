@@ -146,6 +146,9 @@ reports the product's package gets it by itself, when it is linked and otherwise
 
 - **Set it up:** Commerce › Plans › add a plan with **Free**, tick its features, fill in **Limits per website** (for
   example `content-studio.pages = 5`), activate.
+- **No number is fixed in code.** Limits, and the number of sites of a paid plan (**Plan details › Sites included**), can
+  be changed on the plan at any time. A changed limit applies at once to every website on the plan. More sites also reach
+  customers who already have the plan; fewer apply to new customers, and to others from their next payment.
 - **Buying later:** the website keeps its free licence and the bought one counts while it can be used
   (`InstallationPlanResolver`). When the bought plan ends, the website is back on Free, with the pages it had used.
 - **Suspending** the free entitlement of an account sticks: heartbeats do not add it again.

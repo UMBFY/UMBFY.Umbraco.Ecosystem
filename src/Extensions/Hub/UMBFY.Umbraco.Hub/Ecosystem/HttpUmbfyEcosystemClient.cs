@@ -222,7 +222,14 @@ public sealed partial class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
                 _logger.LogDebug(
                     "UMBFY Ecosystem license fetch returned {StatusCode}.",
                     (int)response.StatusCode);
-                return [];
+                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+                {
+                    // The portal answered: this installation is not (or no longer) connected.
+                    return [];
+                }
+
+                // No answer about the licences is not the same as no licences.
+                throw new HttpRequestException("UMBFY Ecosystem could not be asked for licences.", null, response.StatusCode);
             }
 
             List<UmbfyInstallationLicenseDto>? body = await response.Content
@@ -230,15 +237,9 @@ public sealed partial class HttpUmbfyEcosystemClient : IUmbfyEcosystemClient
                 .ConfigureAwait(false);
             return body ?? [];
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            if (cancellationToken.IsCancellationRequested && ex is OperationCanceledException)
-            {
-                throw;
-            }
-
-            _logger.LogWarning(ex, "UMBFY Ecosystem license fetch failed.");
-            return [];
+            throw new HttpRequestException("UMBFY Ecosystem did not answer in time.", ex);
         }
     }
 

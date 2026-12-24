@@ -55,7 +55,8 @@ export function packageLicence(pkg: HubPackageDto): { label: string; tone: HubTo
   const plan = pkg.licensePlan?.trim();
   if (!status && !plan) return { label: "—", tone: "default" };
   if (status && LICENCE_PROBLEMS.test(status)) return { label: plan ? `${plan} · ${status}` : status, tone: "warning" };
-  return { label: plan && status ? `${plan} · ${status}` : (plan ?? status ?? "—"), tone: "positive" };
+  const sites = pkg.licenseSites ? `${pkg.licenseSites} ${pkg.licenseSites === 1 ? "site" : "sites"}` : "";
+  return { label: [plan, status, sites].filter(Boolean).join(" · "), tone: "positive" };
 }
 
 /** Everything that needs a person, most serious first. Empty when all is well. */

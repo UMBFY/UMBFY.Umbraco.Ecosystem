@@ -7,6 +7,7 @@ using UMBFY.Ecosystem.Domain.Entities;
 using UMBFY.Ecosystem.Domain.Enums;
 using UMBFY.Ecosystem.Infrastructure.Persistence;
 using UMBFY.Umbraco.Shared.Ecosystem;
+using UMBFY.Umbraco.Shared.Licensing;
 using Xunit;
 
 namespace UMBFY.Umbraco.Hub.Ecosystem.Tests;
@@ -41,6 +42,44 @@ public sealed class HubAllowanceContractTests : IClassFixture<HubEcosystemE2EFac
         UmbfyPackageAllowances? left = await client.GetAllowancesAsync(PackageId);
         Assert.Equal(new UmbfyAllowance(Key, 2, 1, 1), left?.Find(Key));
         Assert.Null(left?.Find("something-unlimited"));
+    }
+
+    [Fact]
+    public async Task The_licence_carries_the_numbers_so_only_a_limited_plan_asks_the_portal()
+    {
+        var portal = (HttpUmbfyEcosystemClient)await ConnectedClientAsync();
+        await LicenseAsync(limit: 2);
+        CachedUmbfyLicenseContext licences = new(
+            portal, Options.Create(new UmbfyEcosystemOptions()), NullLogger<CachedUmbfyLicenseContext>.Instance);
+
+        UmbfyLicenseInfo licence = await licences.GetAsync(PackageId);
+        Assert.Equal(2, licence.Limits?[Key]);
+
+        LicensedUmbfyAllowanceClient client = new(licences, portal);
+        Assert.Equal(UmbfyAllowanceOutcome.LimitReached, (await client.ReserveAsync(PackageId, Key, ["a", "b", "c"])).Outcome);
+
+        // The portal is gone: what the licence does not limit goes on, what it limits does not.
+        LicensedUmbfyAllowanceClient offline = new(licences, new LocalUmbfyEcosystemClient());
+        Assert.True((await offline.ReserveAsync(PackageId, "something-unlimited", ["a"])).IsAllowed);
+        Assert.Equal(UmbfyAllowanceOutcome.Unavailable, (await offline.ReserveAsync(PackageId, Key, ["d"])).Outcome);
+    }
+
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.ServiceUnavailable, true)]
+    [InlineData(System.Net.HttpStatusCode.Unauthorized, false)]
+    public async Task An_outage_is_not_read_as_no_licence(System.Net.HttpStatusCode status, bool outage)
+    {
+        using HttpClient http = new(new Answer(status)) { BaseAddress = new Uri("https://ecosystem.test/") };
+        HttpUmbfyEcosystemClient client = Client(http, Guid.NewGuid(), Guid.NewGuid(), "secret");
+
+        if (outage)
+        {
+            await Assert.ThrowsAsync<HttpRequestException>(() => client.GetInstallationLicensesAsync());
+        }
+        else
+        {
+            Assert.Empty(await client.GetInstallationLicensesAsync());
+        }
     }
 
     [Theory]
@@ -90,12 +129,13 @@ public sealed class HubAllowanceContractTests : IClassFixture<HubEcosystemE2EFac
         using IServiceScope scope = _factory.Services.CreateScope();
         EcosystemDbContext db = scope.ServiceProvider.GetRequiredService<EcosystemDbContext>();
         DateTimeOffset now = DateTimeOffset.UtcNow;
+        string limitId = Guid.NewGuid().ToString("N")[..8];
         Installation installation = await db.Installations.SingleAsync(x => x.Id == _installationId);
         Product product = new()
         {
             Id = Guid.NewGuid(),
-            Code = "contract",
-            Sku = "CONTRACT",
+            Code = "contract-" + limitId,
+            Sku = "CONTRACT-" + limitId,
             Name = "Contract",
             PackageId = PackageId,
             Status = ProductCatalogStatus.Active,
