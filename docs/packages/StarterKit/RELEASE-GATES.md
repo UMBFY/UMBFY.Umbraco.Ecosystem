@@ -923,3 +923,56 @@ A browser may therefore reuse its copy heuristically. After an upgrade, a return
 - **Responsive images.** The QA Blank pages carry only the two logos. The kit-wide image audit in section 2 still stands; images on the other kits were not re-measured in this pass.
 - **`hreflang` and multilingual SEO.** The QA website has one language. This is covered by the package tests only.
 - **Umbraco 17 in the browser.** The change does not depend on the channel, and the package tests ran on both.
+
+## 25. #265: the 0.106.0 release candidate, every component design in the browser (24 December 2026)
+
+Branch `test/sk-265-rc-acceptance`, from `develop` `a62dfdde` (0.106.0). Release build, SQLite, QA Blank website
+with the Component Showcase. Local runs, not GitHub CI.
+
+| Check | Umbraco 18.4 | Umbraco 17.9 |
+| --- | --- | --- |
+| Schema upgrade 0.105.0 → 0.106.0 on an existing database | `success=True created=52 skipped=388` | `success=True created=253 skipped=371` |
+| `04-component-render`: registered designs found on a page, in the browser | 159 PASS, 29 SKIPPED | 159 PASS, 29 SKIPPED |
+| `21-variant-gallery`: one picture per design on the showcase | 161 pictures, 0 failures, 0 console errors | 161 pictures, 0 failures, 0 console errors |
+
+The 159 are exactly the variants [COMPONENT-ACCEPTANCE.md](./COMPONENT-ACCEPTANCE.md) lists as Accepted. The 29
+skipped are the 25 site chrome designs, the 2 Button Group designs and the 2 sample designs the QA host
+registers for itself (`sample.split-hero`, `sample.wide-cards`). The gallery's 161 are the 159 plus those two.
+
+### Defect fixed: Columns blocks did not say which design they showed
+
+The Two Columns and Three Columns blocks wrote no `data-umbfy-variant` and always carried
+`umbfy-component--variant-default`. The other 34 components name their design, so the browser pass could not
+tell `two-equal` from `thirty-seventy`, and a page-level style or analytics hook could not either.
+The blocks now write the registry variant (`two-equal`, `thirty-seventy`, `seventy-thirty`,
+`twenty-five-seventy-five`, `seventy-five-twenty-five`, `three-equal`), and the Section Container writes `default`.
+There is one table from the stored Column Widths value to the variant (`LayoutBlockMapper.RatioVariants`), and the
+showcase builds its demo from it. No CSS targeted the old class.
+
+The registry labels said 30/70 and 70/30, while the block stores and renders 33/67 and 67/33. The labels now say
+33/67 and 67/33. The ids are unchanged, so nothing stored moves.
+
+### Defect in a check, fixed: three components were matched on the wrong kind class
+
+The acceptance helper took the kind from the component preview (`faq-accordion`, `pricing-table`, `columns`,
+`section-container`). On a page, those blocks carry `faq`, `pricing`, `two-columns` / `three-columns` and
+`section`. The helper now knows those block kinds (`tests/qa/lib/acceptance.mjs`). It still requires the
+variant class on the same element as the kind class. Before the fix, 25 rendered designs read as SKIPPED.
+
+### Finding: an old showcase keeps its old demo content
+
+On the Umbraco 17 database, the Page Listing page had been installed by an earlier build. Its Related Content blocks
+had no source page, so they listed nothing and the browser pass failed that component. The installer leaves a page
+that already exists exactly as it is, by design (a customer may have edited it). Removing and reinstalling the
+showcase from the Getting Started dashboard gave 44 pages, 18 media and 159 PASS. This is not a defect. It is the
+step to take before demonstrating a new release on a site that has an old showcase.
+
+### What is left for a person
+
+`UMBFY_QA_VARIANT_GALLERY=1 npx playwright test --config tests/qa/playwright.config.mjs --trace off --no-deps
+tests/qa/suites/21-variant-gallery.spec.mjs --project desktop-1440` writes
+`artifacts/starter-kit/qa/variants/<project>/index.html`: one picture of every design, grouped by component. The
+suite asserts only that each design rendered with a size and no console error. Whether a design looks right is the
+owner's call. In this pass, the six Columns designs and a sample of six others (Pricing comparison, FAQ split,
+Testimonials carousel, Map split, Countdown cards, Card Grid standard) were checked by eye, and none showed a
+layout fault. That sample is not a sign-off.

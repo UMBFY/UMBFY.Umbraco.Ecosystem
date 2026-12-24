@@ -14,8 +14,16 @@ Nothing yet.
   - Off by default, and one-way: turning the option off later changes nothing, because going back would merge every translation.
   - Imports: the starter sites, the Component Showcase and website copies write in the default language. See `docs/packages/StarterKit/MULTILINGUAL.md`.
 - **`hreflang` alternates.** A page published in two or more languages lists each version as `<link rel="alternate" hreflang>`.
+- `tests/qa/suites/21-variant-gallery.spec.mjs` (opt-in, `UMBFY_QA_VARIANT_GALLERY=1`): one picture of every
+  component design on the showcase plus an `index.html` contact sheet, for the human visual pass.
 
 ### Fixed
+
+- Two Columns, Three Columns and Section blocks now write `data-umbfy-variant` and a real
+  `umbfy-component--variant-*` class (`two-equal`, `thirty-seventy`, …, `three-equal`, `default`) like every other
+  component. Before, they always said `variant-default`, so the designs could not be told apart in the page (#265).
+- The Columns designs are labelled 33/67 and 67/33, as stored and rendered, instead of 30/70 and 70/30. Ids
+  unchanged.
 
 - **An upgrade reaches returning visitors at once (#268).** The kit's own front-end files (`umbfy-site.css`,
   `umbfy-icons.css`, `umbfy-enhance.js` and every script it loads, the header menu, Back to top, consent and
