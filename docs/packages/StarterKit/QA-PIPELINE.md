@@ -141,8 +141,10 @@ with `--update-snapshots`, look at every file it writes, and commit them.
 `.github/workflows/starter-kit-qa.yml` runs on a pull request that touches the package, the suites or the
 pipeline, on every push to `develop` that touches the package or the suites, nightly at 02:19 UTC, and on
 demand with a channel and an optional `--grep`. It dispatches `reusable-self-hosted-starter-kit-qa.yml`, which runs
-`scripts/ci/Invoke-StarterKitQa.ps1` on GitHub-hosted `windows-latest` (since 24 December 2026; before, the
-self-hosted `[self-hosted, Windows, umbfy-ci]` runner). Each job publishes its own host, with its own SQLite
+`scripts/ci/Invoke-StarterKitQa.ps1` on GitHub-hosted `ubuntu-latest` (since 24 December 2026; before, the
+self-hosted `[self-hosted, Windows, umbfy-ci]` runner). Its setup step currently times out on every platform;
+RELEASE-GATES section 26 has the cause.
+`-SkipBrowserInstall` runs it on a machine whose Playwright browsers are already installed. Each job publishes its own host, with its own SQLite
 database, its own free TCP port and its own workspace, so parallel jobs do not collide. The runner is a fresh
 image per job, so a fork's pull request runs too, with a read-only token and no secrets. One QA run at a time
 is allowed per branch and channel. The job installs all three browser engines,
