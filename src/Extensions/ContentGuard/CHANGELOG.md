@@ -5,6 +5,9 @@
 
 ### Fixed
 
+- **The first start no longer hangs now and then on SQLite.** The index tables are created while the site is already
+  running. If another package wrote at that moment, the set-up waited for minutes and the index stayed empty. It now
+  takes the lock before it reads.
 - **A fresh install no longer has its first publish cancelled as `IndexUnhealthy`.** The dependency index is built
   in the background once Umbraco reaches `RuntimeLevel.Run`, so a publish arriving before that build — which on a new
   site is exactly when a package or an editor publishes the first page — met an index that had never been built and
