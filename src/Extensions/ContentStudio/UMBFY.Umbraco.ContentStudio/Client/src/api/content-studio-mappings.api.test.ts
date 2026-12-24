@@ -4,6 +4,8 @@ import {
   createMapping,
   deleteMapping,
   exportMappings,
+  fetchAiMappingRun,
+  fetchAiMappingStatus,
   fetchEffectiveMappings,
   fetchMappingSuggestions,
   isBulkPromotableSuggestion,
@@ -15,6 +17,7 @@ import {
   promoteSuggestion,
   promoteSuggestionsBulk,
   reconfirmMapping,
+  startAiMapping,
   type SemanticMappingView,
 } from "./content-studio-mappings.api.js";
 import { ContentStudioRequestError, type ContentStudioAuthConfig } from "./content-studio-http.js";
@@ -196,6 +199,7 @@ describe("content studio mappings API clients", () => {
         (confidence) => mappingSetBy(mapping({ confidence })),
       ),
     ).toEqual(["you", "none", "automatic", "shared", "open", "open", "open"]);
+    expect(mappingSetBy(mapping({ source: "Ai" }))).toBe("ai");
   });
 
   it("never treats a composition's mapping, or an automatic one, as stored on this type", () => {
@@ -210,6 +214,16 @@ describe("content studio mappings API clients", () => {
     expect(needsChoice(suggestion, [mapping({ confidence: "compositionInherited" })])).toBe(false);
     expect(needsChoice(suggestion, [mapping({ confidence: "suggested" })])).toBe(true);
     expect(needsChoice({ ...suggestion, alreadyDecided: true }, [mapping({ confidence: "explicit" })])).toBe(false);
+  });
+
+  it("asks AI about one type, or about all when no type is given", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ jobId: "j" }), { status: 202 }));
+    await fetchAiMappingStatus(config(), "t", undefined, fetchImpl);
+    await fetchAiMappingStatus(config(), undefined, undefined, fetchImpl);
+    await startAiMapping(config(), undefined, "r", undefined, fetchImpl);
+    await fetchAiMappingRun(config(), "j", undefined, fetchImpl);
+    expect(fetchImpl.mock.calls.map(([url]) => String(url).split("/mappings/ai")[1])).toEqual(["?contentTypeKey=t", "", "", "/j"]);
+    expect(JSON.parse(String(fetchImpl.mock.calls[2][1]?.body))).toEqual({ contentTypeKey: null, requestId: "r" });
   });
 
   it("points out a field that changed after it was chosen", () => {

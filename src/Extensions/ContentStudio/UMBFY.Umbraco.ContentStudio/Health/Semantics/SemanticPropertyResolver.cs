@@ -711,7 +711,7 @@ public sealed class SemanticPropertyResolver
         }
     }
 
-    private static bool IsGenerationWriteCompatible(string role, PropertyCapability property) =>
+    internal static bool IsGenerationWriteCompatible(string role, PropertyCapability property) =>
         role switch
         {
             // M3 generation writes text primitives only — Block Grid is deferred to M4.

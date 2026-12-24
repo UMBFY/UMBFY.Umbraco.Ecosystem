@@ -529,12 +529,16 @@ export class ContentStudioActivityWorkspaceElement extends UmbLitElement {
 
   #renderJobRow(job: GenerationJobView) {
     const cancellable = isCancellableJobState(job.state, job.cancelRequested);
-    const page = resolveContentDisplayName(job.contentKey, this._contentNames);
+    // Field setup is about page types, not about a page.
+    const isSetup = job.jobType === "field-mapping";
+    const page = isSetup
+      ? this.localize.term(jobTypeTerm(job.jobType))
+      : resolveContentDisplayName(job.contentKey, this._contentNames);
     return html`<tr data-testid=${`cs-activity-job-${job.id}`}>
       <td class="name">
         <strong>${page}</strong>
         <span class="sub-line"
-          >${[this.localize.term(jobTypeTerm(job.jobType)), languageName(job.culture, this.localize.lang())]
+          >${[isSetup ? "" : this.localize.term(jobTypeTerm(job.jobType)), languageName(job.culture, this.localize.lang())]
             .filter(Boolean)
             .join(" · ")}</span
         >

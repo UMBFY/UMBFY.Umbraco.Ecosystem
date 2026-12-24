@@ -129,6 +129,10 @@ public static class SemanticMappingSource
     public const string Automatic = "Automatic";
 
     public const string Explicit = "Explicit";
+
+    /// <summary>Chosen by AI for a role that nobody had decided. A person's change turns it into <see cref="Explicit"/>.</summary>
+    public const string Ai = "Ai";
+
     public const string PromotedSuggestion = "PromotedSuggestion";
     public const string Imported = "Imported";
 }

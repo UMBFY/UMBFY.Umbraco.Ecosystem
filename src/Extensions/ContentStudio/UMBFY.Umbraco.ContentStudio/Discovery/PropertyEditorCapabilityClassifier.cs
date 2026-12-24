@@ -20,7 +20,8 @@ public sealed class PropertyEditorCapabilityClassifier
         string? variations,
         object? configurationObject,
         Guid propertyTypeKey = default,
-        DateTimeOffset? dataTypeUpdatedUtc = null)
+        DateTimeOffset? dataTypeUpdatedUtc = null,
+        string? description = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(alias);
         ArgumentException.ThrowIfNullOrWhiteSpace(propertyEditorAlias);
@@ -35,6 +36,7 @@ public sealed class PropertyEditorCapabilityClassifier
             Key = propertyTypeKey,
             Alias = alias,
             Name = name,
+            Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
             DataTypeKey = dataTypeKey,
             DataTypeUpdatedUtc = dataTypeUpdatedUtc,
             PropertyEditorAlias = propertyEditorAlias,

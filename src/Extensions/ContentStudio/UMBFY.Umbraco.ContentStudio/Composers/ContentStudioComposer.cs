@@ -125,6 +125,9 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<IGeneratedPictureStore, NPocoGeneratedPictureStore>();
         builder.Services.TryAddSingleton<PictureJobExecutor>();
         builder.Services.TryAddSingleton<IGeneratedPictureService, GeneratedPictureService>();
+        builder.Services.TryAddSingleton<AiMappingGaps>();
+        builder.Services.TryAddSingleton<AiMappingJobExecutor>();
+        builder.Services.TryAddSingleton<IAiMappingService, AiMappingService>();
         builder.Services.TryAddSingleton<IGenerationJobExecutor, DispatchingGenerationJobExecutor>();
         builder.Services.AddHostedService<GenerationJobWorker>();
 

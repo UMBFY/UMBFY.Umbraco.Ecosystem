@@ -61,7 +61,6 @@ public sealed class ContentStudioHost : IAsyncLifetime
     public IContentType Columns { get; private set; } = null!;
     public IContentType Faq { get; private set; } = null!;
     public IContentType Settings { get; private set; } = null!;
-    public Guid VariantTitleKey { get; private set; }
     public Guid ConsentId { get; private set; }
     public IDataType Grid { get; private set; } = null!;
     public Guid AreaKey { get; } = Guid.NewGuid();
@@ -239,8 +238,6 @@ public sealed class ContentStudioHost : IAsyncLifetime
         SharedGridPageType = await TypeAsync("infoPageShared", element: false, varies: true, ("title", text, true), ("sections", Grid, false));
         SharedGridPageType.PropertyTypes.Single(p => p.Alias == "sections").Variations = ContentVariation.Nothing;
         await Get<IContentTypeService>().UpdateAsync(SharedGridPageType, Admin.Key);
-        IPropertyType title = VariantPageType.PropertyTypes.Single(p => p.Alias == "title");
-        VariantTitleKey = title.Key;
         IContentType home = await TypeAsync("siteHome", element: false, varies: false, []);
         home.AllowedAsRoot = true;
         home.AllowedContentTypes =
@@ -310,9 +307,9 @@ public sealed class ContentStudioHost : IAsyncLifetime
         Thread.Sleep(1500);
     }
 
-    private async Task<IDataType> DataTypeAsync(Guid key) => (await Get<IDataTypeService>().GetAsync(key))!;
+    public async Task<IDataType> DataTypeAsync(Guid key) => (await Get<IDataTypeService>().GetAsync(key))!;
 
-    private async Task<IDataType> CreateDataTypeAsync(string name, string editorAlias, string ui, object configuration)
+    public async Task<IDataType> CreateDataTypeAsync(string name, string editorAlias, string ui, object configuration)
     {
         IDataEditor editor = Get<PropertyEditorCollection>()[editorAlias]!;
         IConfigurationEditorJsonSerializer json = Get<IConfigurationEditorJsonSerializer>();
@@ -327,7 +324,7 @@ public sealed class ContentStudioHost : IAsyncLifetime
         return attempt.Result;
     }
 
-    private async Task<IContentType> TypeAsync(
+    public async Task<IContentType> TypeAsync(
         string alias, bool element, bool varies, params (string Alias, IDataType Type, bool Mandatory)[] properties)
     {
         IShortStringHelper strings = Get<IShortStringHelper>();

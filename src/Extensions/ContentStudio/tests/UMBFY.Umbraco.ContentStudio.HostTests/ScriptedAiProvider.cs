@@ -20,6 +20,9 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
     /// <summary>Start of every written text.</summary>
     public string TextPrefix { get; set; } = "Text for";
 
+    /// <summary>Runs while the service "thinks": what a person does in the meantime.</summary>
+    public Func<Task>? WhileThinking { get; set; }
+
     public ConcurrentQueue<AiStructuredGenerationRequest> Requests { get; } = new();
 
     /// <summary>What the service returns for a picture. Null: this connection cannot make pictures.</summary>
@@ -51,21 +54,23 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
                 Cancellation: true),
             []);
 
-    public Task<AiStructuredGenerationResult> GenerateStructuredAsync(
+    public async Task<AiStructuredGenerationResult> GenerateStructuredAsync(
         AiResolvedConnection connection,
         AiStructuredGenerationRequest request,
         CancellationToken cancellationToken = default)
     {
         Requests.Enqueue(request);
+        if (WhileThinking is { } meanwhile)
+            await meanwhile();
         if (request.UntrustedSegments.FirstOrDefault(s => s.Label == "texts")?.Text is { } texts)
-            return Task.FromResult(Answer(request, Translate(request.Instructions, JsonNode.Parse(texts)!.AsArray())));
+            return Answer(request, Translate(request.Instructions, JsonNode.Parse(texts)!.AsArray()));
         string? section = request.UntrustedSegments.FirstOrDefault(s => s.Label == "section")?.Text;
         string output = section is null
             ? PlanJson == "{}" ? Fill(JsonNode.Parse(request.JsonSchema)!, "answer")!.ToJsonString() : PlanJson
             : BreakSection is not null && section.Contains(BreakSection, StringComparison.Ordinal)
                 ? "not json"
                 : Fill(JsonNode.Parse(request.JsonSchema)!, "answer")!.ToJsonString();
-        return Task.FromResult(Answer(request, output));
+        return Answer(request, output);
     }
 
     public bool CanGenerateImages(IReadOnlyDictionary<string, string> settings) => Picture is not null;

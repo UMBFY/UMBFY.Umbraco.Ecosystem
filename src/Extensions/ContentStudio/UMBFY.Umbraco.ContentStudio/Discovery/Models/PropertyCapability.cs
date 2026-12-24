@@ -10,6 +10,9 @@ public sealed class PropertyCapability
 
     public required string Name { get; init; }
 
+    /// <summary>The help text under the field, when the site has one.</summary>
+    public string? Description { get; init; }
+
     public required Guid DataTypeKey { get; init; }
 
     /// <summary>Data type update stamp used in binding fingerprints when available.</summary>

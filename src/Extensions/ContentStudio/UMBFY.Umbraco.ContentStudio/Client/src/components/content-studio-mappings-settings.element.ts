@@ -37,6 +37,7 @@ import {
 } from "../api/content-studio-http.js";
 import { semanticRoleLabel } from "./studio/semantic-role-labels.js";
 import { contentStudioSelectStyles } from "../ui/select.js";
+import "./content-studio-ai-mapping.element.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -51,6 +52,7 @@ const NOT_USED = "-";
 
 const SET_BY_TERMS: Record<MappingSetBy, string> = {
   you: "contentStudio_mappingsSetByYou",
+  ai: "contentStudio_mappingsSetByAi",
   none: "contentStudio_mappingsSetByYou",
   automatic: "contentStudio_mappingsSetByAutomatic",
   shared: "contentStudio_mappingsSetByShared",
@@ -399,6 +401,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
             <span>${this.localize.term("contentStudio_statusLoading")}</span>
           </div>`
         : nothing}
+      ${this.typeKey || !this._schema?.documentTypes.length ? nothing : this.#renderAi()}
       ${this._error
         ? html`<div class="status" role="alert">
             <span>${this.localize.term(ERROR_TERMS[this._error])}</span>
@@ -462,6 +465,7 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
           </p>`
         : nothing}
 
+      ${this.typeKey && !type.isElement ? this.#renderAi(type.key) : nothing}
       ${needsChoice.length === 0
         ? nothing
         : html`<uui-box headline=${this.localize.term("contentStudio_mappingsSuggestions")} data-testid="cs-mappings-open">
@@ -503,6 +507,18 @@ export class ContentStudioMappingsSettingsElement extends UmbLitElement {
 
       ${this.typeKey ? nothing : this.#renderImportExport()}
     `;
+  }
+
+  /** On a type's own tab it is about that type, in Settings about every page type. */
+  #renderAi(typeKey?: string) {
+    return html`<umbfy-content-studio-ai-mapping
+      .typeKey=${typeKey}
+      .openRoles=${this._effective?.mappings.filter((m) => mappingSetBy(m) === "open").length ?? 0}
+      @mapped=${() => {
+        this._message = undefined;
+        void this.#loadMappings();
+      }}
+    ></umbfy-content-studio-ai-mapping>`;
   }
 
   #renderImportExport() {

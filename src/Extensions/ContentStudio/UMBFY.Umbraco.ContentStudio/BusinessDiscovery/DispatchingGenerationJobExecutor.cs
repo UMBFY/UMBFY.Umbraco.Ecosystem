@@ -4,6 +4,7 @@ using UMBFY.Umbraco.ContentStudio.PageContent;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using UMBFY.Umbraco.ContentStudio.Pictures;
+using UMBFY.Umbraco.ContentStudio.Semantics;
 using UMBFY.Umbraco.ContentStudio.Translation;
 
 namespace UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
@@ -16,6 +17,7 @@ public sealed class DispatchingGenerationJobExecutor : IGenerationJobExecutor
     private readonly PageContentJobExecutor _pageContent;
     private readonly TranslationJobExecutor _translation;
     private readonly PictureJobExecutor _picture;
+    private readonly AiMappingJobExecutor _mapping;
 
     public DispatchingGenerationJobExecutor(
         SchemaDrivenGenerationJobExecutor schemaDriven,
@@ -23,7 +25,8 @@ public sealed class DispatchingGenerationJobExecutor : IGenerationJobExecutor
         PagePlanningJobExecutor pagePlanning,
         PageContentJobExecutor pageContent,
         TranslationJobExecutor translation,
-        PictureJobExecutor picture)
+        PictureJobExecutor picture,
+        AiMappingJobExecutor mapping)
     {
         _schemaDriven = schemaDriven ?? throw new ArgumentNullException(nameof(schemaDriven));
         _businessDiscovery = businessDiscovery ?? throw new ArgumentNullException(nameof(businessDiscovery));
@@ -31,6 +34,7 @@ public sealed class DispatchingGenerationJobExecutor : IGenerationJobExecutor
         _pageContent = pageContent ?? throw new ArgumentNullException(nameof(pageContent));
         _translation = translation ?? throw new ArgumentNullException(nameof(translation));
         _picture = picture ?? throw new ArgumentNullException(nameof(picture));
+        _mapping = mapping ?? throw new ArgumentNullException(nameof(mapping));
     }
 
     public Task<GenerationJobExecutionResult> ExecuteAsync(GenerationJobDto job, CancellationToken cancellationToken = default)
@@ -46,6 +50,8 @@ public sealed class DispatchingGenerationJobExecutor : IGenerationJobExecutor
             return _translation.ExecuteAsync(job, cancellationToken);
         if (string.Equals(job.JobType, PagePlanJobTypes.Picture, StringComparison.Ordinal))
             return _picture.ExecuteAsync(job, cancellationToken);
+        if (string.Equals(job.JobType, PagePlanJobTypes.FieldMapping, StringComparison.Ordinal))
+            return _mapping.ExecuteAsync(job, cancellationToken);
         return _schemaDriven.ExecuteAsync(job, cancellationToken);
     }
 }
