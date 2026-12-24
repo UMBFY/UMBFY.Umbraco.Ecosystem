@@ -976,3 +976,32 @@ suite asserts only that each design rendered with a size and no console error. W
 owner's call. In this pass, the six Columns designs and a sample of six others (Pricing comparison, FAQ split,
 Testimonials carousel, Map split, Countdown cards, Card Grid standard) were checked by eye, and none showed a
 layout fault. That sample is not a sign-off.
+
+## 26. Defect found by the first hosted CI run: website creation hangs with `Hosting:Debug=false` (24 December 2026)
+
+**Open. A release blocker for SQLite sites until it is fixed or ruled out.**
+
+Starter Kit QA's setup step creates the QA website with the Component Showcase. On the first run on GitHub's
+runners it timed out after 10 minutes, on `windows-latest` and on Linux alike. Before that, the job had not
+completed on the self-hosted runner for days (every run queued or cancelled), so this was never seen in CI.
+
+Reproduced locally with the CI's own disposable host (`scripts/ci/Start-DisposableUmbracoHost.ps1`, Umbraco
+18.4, SQLite, `blank` kit with the showcase):
+
+| Host configuration | Result |
+| --- | --- |
+| `ASPNETCORE_ENVIRONMENT=Production` (CI default; `Hosting:Debug` false) | hangs: no response after 240 s |
+| the same, without `Cache=Shared` in the connection string | hangs |
+| `ASPNETCORE_ENVIRONMENT=Development` | 200 in 39 s, 8 pages, 2 media, showcase installed |
+| `Production` with only `Umbraco__CMS__Hosting__Debug=true` | 200 in 42 s |
+
+Where it stops: the site is imported (`Starter site … imported`) and the showcase pages are published within
+5 seconds. Then the request thread sits in Microsoft.Data.Sqlite's busy wait
+(`SqliteDataReader.NextResult` → `Thread.Sleep`), inside `RelationRepository.DeleteByParent`. That call comes
+from `ContentRelationsUpdate.Handle(MediaSavedNotification)`, raised when `ShowcaseInstaller.InstallAsync`
+disposes its scope. No other thread is in SQLite, so the write lock is held by a connection with no code
+running on it, most likely a transaction left open on a second connection.
+
+`Hosting:Debug=false` is Umbraco's normal production setting, so a production site on SQLite can likely hang
+the same way when a website is created with the showcase. Not yet checked: SQL Server, Umbraco 17, and a
+website created without the showcase. The CI host is not switched to Debug, which would hide the defect.

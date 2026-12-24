@@ -30,7 +30,7 @@ $publishLog = Join-Path $logs "publish-$Role.log"
 Write-Host "Publishing validation host channel $Channel role $Role."
 Push-Location $repo
 try {
-    & dotnet publish $project -c Release -o $publishDir -r win-x64 --self-contained false --configfile (Join-Path $repo 'NuGet.config') `
+    & dotnet publish $project -c Release -o $publishDir -r (Get-CiRuntimeIdentifier) --self-contained false --configfile (Join-Path $repo 'NuGet.config') `
         "-p:UmbracoChannel=$Channel" "-p:UmbracoHostVersion=$hostVersion" 2>&1 |
         Tee-Object -FilePath $publishLog | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
@@ -42,12 +42,14 @@ $password = New-CiPassword
 $port = Get-FreeTcpPort
 $baseUrl = "http://127.0.0.1:$port"
 $dll = Join-Path $publishDir 'UMBFY.Umbraco.Web.dll'
+# Windows starts the published .exe; elsewhere the host runs through dotnet, which needs no execute bit.
 $exe = Join-Path $publishDir 'UMBFY.Umbraco.Web.exe'
 if (-not (Test-Path -LiteralPath $exe) -and -not (Test-Path -LiteralPath $dll)) {
     throw "Published host was not found at $publishDir."
 }
-if (-not (Test-Path -LiteralPath (Join-Path $publishDir 'e_sqlite3.dll'))) {
-    throw "Published host is missing e_sqlite3.dll. SQLite cannot boot. Screenshots were not captured."
+$sqliteNative = if ($IsWindows) { 'e_sqlite3.dll' } elseif ($IsMacOS) { 'libe_sqlite3.dylib' } else { 'libe_sqlite3.so' }
+if (-not (Test-Path -LiteralPath (Join-Path $publishDir $sqliteNative))) {
+    throw "Published host is missing $sqliteNative. SQLite cannot boot. Screenshots were not captured."
 }
 
 $stdout = Join-Path $logs "host-$Role.stdout.log"
@@ -63,10 +65,14 @@ $env:UMBFY_CI_ROLE = $Role
 $env:ConnectionStrings__umbracoDbDSN = "Data Source=$sqlite;Cache=Shared;Foreign Keys=True;Pooling=True"
 $env:ConnectionStrings__umbracoDbDSN_ProviderName = 'Microsoft.Data.Sqlite'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
-$hostFile = if (Test-Path -LiteralPath $exe) { $exe } else { 'dotnet' }
+$hostFile = if ($IsWindows -and (Test-Path -LiteralPath $exe)) { $exe } else { 'dotnet' }
 $hostArgs = if ($hostFile -eq 'dotnet') { @($dll, '--urls', $baseUrl) } else { @('--urls', $baseUrl) }
-$process = Start-Process -FilePath $hostFile -ArgumentList $hostArgs -WorkingDirectory $publishDir -PassThru -WindowStyle Hidden `
-    -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+$startArgs = @{
+    FilePath = $hostFile; ArgumentList = $hostArgs; WorkingDirectory = $publishDir; PassThru = $true
+    RedirectStandardOutput = $stdout; RedirectStandardError = $stderr
+}
+if ($IsWindows) { $startArgs.WindowStyle = 'Hidden' }
+$process = Start-Process @startArgs
 
 $state = [ordered]@{
     pid = $process.Id
@@ -151,7 +157,12 @@ try {
         Start-Sleep -Seconds 3
     }
     if (-not $ready) {
-        $listening = @(Get-NetTCPConnection -OwningProcess $process.Id -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalPort })
+        $listening = if ($IsWindows) {
+            @(Get-NetTCPConnection -OwningProcess $process.Id -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.LocalPort })
+        }
+        else {
+            @(& ss -ltnpH 2>$null | Where-Object { $_ -match "pid=$($process.Id)," } | ForEach-Object { ($_ -split '\s+')[3] })
+        }
         Add-Content -LiteralPath $probeLog -Value "not ready. listening ports: $($listening -join ',')"
         $umbracoLogs = Join-Path $publishDir 'umbraco/Logs'
         if (Test-Path -LiteralPath $umbracoLogs) {
