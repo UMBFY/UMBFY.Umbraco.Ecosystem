@@ -39,6 +39,7 @@ import {
 import { resolveDocumentLabels } from "../../api/content-studio-entity-labels.js";
 import { EMPTY_GUID, filterConnectionsForSite } from "./content-studio-ai-workspace.helpers.js";
 import { DestinationRequestGate, studioScopeKey } from "./studio-destination.shared.js";
+import "./content-studio-page-content.element.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
   unauthorized: "contentStudio_statusUnauthorized",
@@ -842,6 +843,13 @@ export class ContentStudioPageComposerElement extends UmbLitElement {
                   >
                 </div>
               </uui-box>
+              ${this._planView.plan.lifecycleState === "approved"
+                ? html`<umbfy-content-studio-page-content
+                    .planProposalId=${this._planView.proposalId}
+                    .planRevision=${this._planView.proposalRevision}
+                    .culture=${snap.selectedCulture ?? ""}
+                  ></umbfy-content-studio-page-content>`
+                : nothing}
             `
           : nothing}
       </div>

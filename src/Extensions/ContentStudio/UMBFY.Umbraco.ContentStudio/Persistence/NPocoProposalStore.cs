@@ -150,6 +150,21 @@ public sealed class NPocoProposalStore : IProposalStore
             return Task.FromResult(false);
         }
 
+        if (proposal.SupersedesProposalId != Guid.Empty)
+        {
+            // One transaction, so the old and the new version can never both be turned into a page.
+            int retired = scope.Database.Execute(
+                $"UPDATE {Proposals} SET state = @0, revision = revision + 1, updatedUtc = @1 WHERE id = @2 AND state = @3",
+                ProposalStates.Stale,
+                proposal.CreatedUtc,
+                proposal.SupersedesProposalId,
+                ProposalStates.ReadyForReview);
+
+            // Not completing the scope also undoes the job update above.
+            if (retired != 1)
+                return Task.FromResult(false);
+        }
+
         scope.Database.Insert(proposal);
         foreach (ProposalItemDto item in items)
             scope.Database.Insert(item);
@@ -202,13 +217,18 @@ public sealed class NPocoProposalStore : IProposalStore
             scope.Database.Execute(
                 $"""
                  UPDATE {Items}
-                 SET itemState = @0, decision = @1, decidedBy = @2, decidedUtc = @3
-                 WHERE id = @4 AND proposalId = @5
+                 SET itemState = @0, decision = @1, decidedBy = @2, decidedUtc = @3,
+                     constraintsJson = @4, proposedValue = @5, rationale = @6
+                 WHERE id = @7 AND proposalId = @8
                  """,
                 item.ItemState,
                 item.Decision ?? string.Empty,
                 item.DecidedBy,
                 (object?)item.DecidedUtc ?? DBNull.Value,
+                // Page plans keep their document in constraintsJson, so an edit or approval must be stored with the decision.
+                item.ConstraintsJson ?? "{}",
+                (object?)item.ProposedValue ?? DBNull.Value,
+                item.Rationale ?? string.Empty,
                 item.Id,
                 proposalId);
         }

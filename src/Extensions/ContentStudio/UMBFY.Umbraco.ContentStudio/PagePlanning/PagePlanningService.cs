@@ -591,6 +591,49 @@ public sealed class PagePlanningService : IPagePlanningService
         };
     }
 
+    public async Task<ApprovedPagePlan> GetApprovedPlanAsync(
+        Guid proposalId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        EnsureJobsEnabled();
+
+        (ProposalDto proposal, GenerationJobDto job, PagePlanDocument plan, PagePlanSubmitRequest submit, PagePlanJobContext envelope) =
+            await LoadEditableAsync(proposalId, user, cancellationToken).ConfigureAwait(false);
+        if (proposal.Revision != expectedRevision)
+            throw new PagePlanningConcurrencyException("The page plan was updated concurrently. Reload and try again.");
+        if (plan.LifecycleState != PagePlanLifecycleStates.Approved)
+            throw new PagePlanningValidationException("Approve the page plan before writing its content.");
+
+        (ScopedComponentIntelligenceCatalogue scoped, AiConnectionDto connection) =
+            await PrepareAuthorizedRequestAsync(submit, user, cancellationToken).ConfigureAwait(false);
+        (_, string catalogueFingerprint) = PagePlanPlanningCatalogue.Build(scoped, submit);
+        if (!string.Equals(plan.SchemaFingerprint, scoped.SchemaFingerprint, StringComparison.Ordinal)
+            || !string.Equals(catalogueFingerprint, envelope.PlanningCatalogueFingerprint, StringComparison.Ordinal))
+        {
+            throw new PagePlanningConcurrencyException("Schema changed since this page plan was created. Regenerate.");
+        }
+
+        if (envelope.Business is { IncludeBusinessContext: true })
+            await EnsureBusinessFreshForMutationAsync(job, envelope.Business, user, cancellationToken).ConfigureAwait(false);
+
+        return new ApprovedPagePlan(
+            plan,
+            new PagePlanJobContext
+            {
+                Request = submit,
+                Business = envelope.Business,
+                PlanningCatalogueFingerprint = catalogueFingerprint,
+                OutboundConnectionFingerprint = PagePlanConnectionFence.Capture(connection),
+                MappingRevision = envelope.MappingRevision,
+                ApprovedPlan = plan,
+                PlanProposalId = proposalId,
+            },
+            connection);
+    }
+
     private async Task<(ScopedComponentIntelligenceCatalogue Scoped, AiConnectionDto Connection)> PrepareAuthorizedRequestAsync(
         PagePlanSubmitRequest request,
         IUser user,

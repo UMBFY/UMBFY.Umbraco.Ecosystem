@@ -24,7 +24,22 @@ public sealed class PagePlanJobContext
 
     [JsonPropertyName("mappingRevision")]
     public int MappingRevision { get; set; }
+
+    /// <summary>Section writing only: the approved plan, frozen when the job was requested.</summary>
+    [JsonPropertyName("approvedPlan")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PagePlanDocument? ApprovedPlan { get; set; }
+
+    [JsonPropertyName("planProposalId")]
+    public Guid PlanProposalId { get; set; }
+
+    /// <summary>Set when the job rewrites one section of a page that is already written.</summary>
+    [JsonPropertyName("rewrite")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PageContentRewrite? Rewrite { get; set; }
 }
+
+public sealed record PageContentRewrite(Guid SourceProposalId, string SectionId, string Instruction);
 
 public static class PagePlanJobContextJson
 {

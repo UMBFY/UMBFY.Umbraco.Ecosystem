@@ -124,7 +124,7 @@ public static class GenerationOutputValidator
         }
     }
 
-    private static bool HasDuplicatePropertyNames(string json)
+    internal static bool HasDuplicatePropertyNames(string json)
     {
         try
         {
@@ -164,7 +164,7 @@ public static class GenerationOutputValidator
         }
     }
 
-    private static GenerationValidationResult ValidateField(GenerationPlanItem item, string value)
+    internal static GenerationValidationResult ValidateField(GenerationPlanItem item, string value)
     {
         int max = Math.Clamp(item.MaxChars ?? 2000, 1, ContentStudioPersistenceConstants.MaxProposedValueLength);
         if (value.Length > max)

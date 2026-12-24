@@ -107,7 +107,7 @@ public static class BusinessAwareJobContextResolver
     }
 
     public static bool IsPagePlanJob(GenerationJobDto job) =>
-        string.Equals(job.JobType, PagePlanJobTypes.PagePlan, StringComparison.Ordinal)
+        job.JobType is PagePlanJobTypes.PagePlan or PagePlanJobTypes.PageContent
         || PagePlanPromptTemplates.IsPagePlanVersion(job.PromptTemplateVersion);
 
     /// <summary>
@@ -119,7 +119,7 @@ public static class BusinessAwareJobContextResolver
         if (string.IsNullOrWhiteSpace(jobContextJson))
             return false;
 
-        if (string.Equals(jobType, PagePlanJobTypes.PagePlan, StringComparison.Ordinal)
+        if (jobType is PagePlanJobTypes.PagePlan or PagePlanJobTypes.PageContent
             || LooksLikePagePlanEnvelope(jobContextJson))
         {
             PagePlanJobContext? envelope = PagePlanJobContextJson.Deserialize(jobContextJson);

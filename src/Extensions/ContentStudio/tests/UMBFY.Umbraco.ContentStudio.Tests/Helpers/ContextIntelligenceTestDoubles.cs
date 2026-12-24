@@ -159,6 +159,9 @@ internal sealed class CallCountAccessService : IContentStudioAccessService
     public Task<bool> CanUpdateAsync(IUser user, Guid contentKey, CancellationToken cancellationToken = default) =>
         _inner.CanUpdateAsync(user, contentKey, cancellationToken);
 
+    public Task<bool> CanCreateAsync(IUser user, Guid parentKey, CancellationToken cancellationToken = default) =>
+        Task.FromResult(true);
+
     public Task<bool> CanBrowseMediaAsync(IUser user, Guid mediaKey, CancellationToken cancellationToken = default) =>
         _inner.CanBrowseMediaAsync(user, mediaKey, cancellationToken);
 

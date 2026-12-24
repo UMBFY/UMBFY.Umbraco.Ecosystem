@@ -38,13 +38,41 @@ brief + brand + knowledge + schema
 | Custom editors | `IUmbfyContentValueAdapter` in Shared: describe the value to the model, validate it, convert it. Starter Kit registers adapters for heading, button and similar editors |
 | Existing pages | Only selected blocks change. Unknown and unselected blocks are preserved byte for byte |
 
+### How section writing works
+
+Code: `PageContent/`. Input is an approved plan; output is one unpublished page.
+
+1. `PageContentFieldPlanner` reads the live schema and splits each block's fields into **write** (text, rich text,
+   required choices, lists with one kind of item) and **gaps** (images, links, pickers, custom editors). Text fields that
+   hold configuration, such as `ctaUrl` or `cssClass`, are not written.
+2. `PageContentJobExecutor` makes one AI call per section, with a strict schema of only that section's fields. Permission,
+   schema, consent and business knowledge are checked before every call and before saving. Three attempts per section.
+3. A failed section is reported and does not lose the others. Near the job's time limit, the remaining sections are
+   reported as not written.
+4. The reviewer chooses sections. Leaving one out also leaves out the sections inside it.
+5. `BlockValueCompiler` builds the value in the backoffice editor's format. `IContentEditingService` validates and creates
+   the page. The page key is the proposal key, so a repeated click cannot create a second page.
+
+The page's own heading and SEO fields are written only where an administrator has mapped them under Content Mappings.
+
+**Limits:** new pages only. Block Grid inside a block, and lists that allow several kinds of item, are left to the editor.
+Umbraco does not report missing required values inside language-variant blocks on a single-language page, so the review
+screen shows Content Studio's own list.
+
 ## Content quality
 
 Two layers, because a model cannot be trusted to grade itself:
 
 - **Playbook** (`ContentPlaybook`, shipped in this change): trusted writing rules per field for marketing, search and AI answers.
-- **Checks** (rules, no AI): one page heading, heading order, title and description length, direct answer near the top,
-  repeated phrases, unsupported numbers or claims, missing alt text, missing internal links, structured-data gaps.
+- **Checks** (`PageQualityChecker`, rules, no AI): page heading, heading order, title and description length, an
+  introduction near the top, repetition, long paragraphs, placeholders, missing links, and numbers or links that are not in
+  the supplied information. They run when a page is read, so new rules also cover pages already written. Only the last one
+  is stored while writing, because the sources are not kept. Findings advise; they never block.
+- **Not checked:** claims in words ("the best in town"), and structured data, which Content Studio cannot see.
+
+**Rewriting one section** makes one AI call with the current text, its findings and the reviewer's instruction. The result
+is a new proposal; the old one is retired in the same transaction, so only one version can become a page. A failed rewrite
+changes nothing.
 
 Clear answers, named subjects, verifiable facts and clean structure make content easier to quote. The product must not
 promise a ranking or a citation.
@@ -75,8 +103,8 @@ Generation never depicts a real, named person, and never stands in for customer 
 | --- | --- | --- |
 | 1 | Reliable engine, any model, playbook (**code in this change**) | Long jobs keep results; a compatible service and a local model both work in a live site |
 | 2 | Real-model check | Three models each write 10 pages; results scored with the pilot rubric. **Decides whether 3 goes ahead as designed** |
-| 3 | Section writing and block compiler | A landing page on a plain Umbraco site and on Starter Kit is saved as a draft and renders |
-| 4 | Quality checks and section regeneration | Every check has a test page that fails it and one that passes |
+| 3 | Section writing and block compiler (**plain Umbraco done; Starter Kit custom editors need adapters**) | A landing page on a plain Umbraco site and on Starter Kit is saved as a draft and renders |
+| 4 | Quality checks and section regeneration (**done**) | Every check has a test page that fails it and one that passes |
 | 5 | Translation | A Block Grid page goes from English to two languages with structure unchanged |
 | 6 | Image suggestions and alt text | No suggestion points to media the user cannot open |
 | 7 | Image generation | Unapproved images are unreachable from the public site |

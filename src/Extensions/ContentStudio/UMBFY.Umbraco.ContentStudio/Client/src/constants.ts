@@ -146,6 +146,7 @@ export const CONTENT_STUDIO_OVERVIEW_PATH = `${API_ROOT}/overview`;
 export const CONTENT_STUDIO_SCHEMA_PATH = `${API_ROOT}/schema`;
 export const CONTENT_STUDIO_COMPONENT_INTELLIGENCE_PATH = `${API_ROOT}/component-intelligence`;
 export const CONTENT_STUDIO_PAGE_PLANS_PATH = `${API_ROOT}/page-plans`;
+export const CONTENT_STUDIO_PAGE_CONTENT_PATH = `${API_ROOT}/page-content`;
 export const CONTENT_STUDIO_INVENTORY_PATH = `${API_ROOT}/inventory`;
 export const CONTENT_STUDIO_HEALTH_PATH = `${API_ROOT}/health`;
 export const CONTENT_STUDIO_HEALTH_SUMMARY_PATH = `${CONTENT_STUDIO_HEALTH_PATH}/summary`;

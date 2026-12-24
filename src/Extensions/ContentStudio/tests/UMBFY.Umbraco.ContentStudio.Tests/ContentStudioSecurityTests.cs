@@ -37,6 +37,7 @@ public sealed class ContentStudioSecurityTests
         typeof(ContentStudioGenerationJobsController),
         typeof(ContentStudioGenerationWorkspaceController),
         typeof(ContentStudioPagePlanningController),
+        typeof(ContentStudioPageContentController),
     ];
 
     private static readonly HashSet<Type> ProposalControllers =
@@ -268,6 +269,18 @@ public sealed class ContentStudioSecurityTests
                 Assert.Subset(credentialVerbs.ToHashSet(), Verbs(action).ToHashSet());
             }
         }
+    }
+
+    [Fact]
+    public void PageContentController_SeparatesWriting_Reading_AndCreatingThePage()
+    {
+        Type controller = typeof(ContentStudioPageContentController);
+        Assert.Contains(ContentStudioAuthorizationPolicies.ViewGenerationJobs, Policies(controller));
+        Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Estimate")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Start")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ViewProposals, Policies(Action(controller, "Get")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Rewrite")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ApplyProposals, Policies(Action(controller, "CreateDraft")));
     }
 
     [Fact]

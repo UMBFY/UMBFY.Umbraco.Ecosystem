@@ -161,6 +161,11 @@ internal sealed class FakeAccessService : IContentStudioAccessService
         return Task.FromResult(!DeniedUpdate.Contains(contentKey));
     }
 
+    public HashSet<Guid> DeniedCreate { get; } = [];
+
+    public Task<bool> CanCreateAsync(IUser user, Guid parentKey, CancellationToken cancellationToken = default) =>
+        Task.FromResult(!DeniedCreate.Contains(parentKey) && !DeniedSites.Contains(parentKey));
+
     public Task<bool> CanBrowseMediaAsync(IUser user, Guid mediaKey, CancellationToken cancellationToken = default) =>
         Task.FromResult(mediaKey != Guid.Empty && !DeniedMedia.Contains(mediaKey));
 

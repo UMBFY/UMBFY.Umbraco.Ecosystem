@@ -13,6 +13,16 @@
 - **Added:** marketing, search and AI-answer writing rules per field; the page planner now sees block purpose and optional
   fields. Template versions move to `content-studio-generation-v3`/`-v4` and `page-plan-v3`; stored older versions keep
   their safeguards. Business-aware jobs queued before the upgrade must be regenerated.
+- **Added:** Page Composer writes the page. After you approve a plan it writes each section, shows the text for review
+  and creates an **unpublished** page with native Block Grid or Block List content. Works with any block types. Images,
+  links, content pickers and custom editors are listed for the editor to complete.
+- **Added:** the written page is checked before you create it: search text length, missing introduction, heading order,
+  long paragraphs, repetition, placeholders, and numbers or links that were not in the information you supplied.
+- **Added:** rewrite one section, with an optional instruction. The earlier version is retired.
+- **Added:** `page-content` API (`estimate`, start, read, `create-draft`). Creating the page needs Umbraco's own Create
+  permission on the parent page.
+- **Fixed:** on Umbraco 18 the job workers started before the package tables existed and logged errors on first install.
+- **Fixed:** edits to a page plan, and its approval, were not stored in the database.
 - **Added:** connection settings with fixed choices show a dropdown.
 - See ADR-0025 and `CONTENT-ENGINE-DESIGN.md` for the new direction. Schema remains **13**.
 

@@ -261,6 +261,17 @@ $null = Invoke-Logged 'cs-tests-channel-17' {
     ) -WorkingDirectory $repo
 }
 
+# Real Umbraco site on SQLite, without Starter Kit.
+$hostTests = Join-Path $repo 'src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.HostTests'
+foreach ($channel in '18', '17') {
+    $null = Invoke-Logged "host-tests-channel-$channel" {
+        Invoke-Native -FilePath 'dotnet' -ArgumentList @(
+            'test', $hostTests, '-c', 'Release', '-p:SkipClientBuild=true', "-p:UmbracoChannel=$channel",
+            '--logger', "trx;LogFileName=host$channel.trx", '--results-directory', $trxDir
+        ) -WorkingDirectory $repo
+    }
+}
+
 if ($FakeProvider -or -not $RealOpenAi) {
     $null = Invoke-Logged 'openai-fake-tests' {
         Invoke-Native -FilePath 'dotnet' -ArgumentList @(

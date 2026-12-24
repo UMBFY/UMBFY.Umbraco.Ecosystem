@@ -1,5 +1,6 @@
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.PageContent;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 
@@ -10,15 +11,18 @@ public sealed class DispatchingGenerationJobExecutor : IGenerationJobExecutor
     private readonly SchemaDrivenGenerationJobExecutor _schemaDriven;
     private readonly BusinessDiscoveryJobExecutor _businessDiscovery;
     private readonly PagePlanningJobExecutor _pagePlanning;
+    private readonly PageContentJobExecutor _pageContent;
 
     public DispatchingGenerationJobExecutor(
         SchemaDrivenGenerationJobExecutor schemaDriven,
         BusinessDiscoveryJobExecutor businessDiscovery,
-        PagePlanningJobExecutor pagePlanning)
+        PagePlanningJobExecutor pagePlanning,
+        PageContentJobExecutor pageContent)
     {
         _schemaDriven = schemaDriven ?? throw new ArgumentNullException(nameof(schemaDriven));
         _businessDiscovery = businessDiscovery ?? throw new ArgumentNullException(nameof(businessDiscovery));
         _pagePlanning = pagePlanning ?? throw new ArgumentNullException(nameof(pagePlanning));
+        _pageContent = pageContent ?? throw new ArgumentNullException(nameof(pageContent));
     }
 
     public Task<GenerationJobExecutionResult> ExecuteAsync(GenerationJobDto job, CancellationToken cancellationToken = default)
@@ -28,6 +32,8 @@ public sealed class DispatchingGenerationJobExecutor : IGenerationJobExecutor
             return _businessDiscovery.ExecuteAsync(job, cancellationToken);
         if (string.Equals(job.JobType, PagePlanJobTypes.PagePlan, StringComparison.Ordinal))
             return _pagePlanning.ExecuteAsync(job, cancellationToken);
+        if (string.Equals(job.JobType, PagePlanJobTypes.PageContent, StringComparison.Ordinal))
+            return _pageContent.ExecuteAsync(job, cancellationToken);
         return _schemaDriven.ExecuteAsync(job, cancellationToken);
     }
 }
