@@ -12,6 +12,17 @@ public interface IPageContentService
 
     Task<PageContentView?> GetAsync(Guid proposalId, IUser user, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Queues a rewrite of one section. The result is a new proposal that replaces this one; if the job fails, this one
+    /// stays as it is.
+    /// </summary>
+    Task<GenerationJobView> RewriteSectionAsync(
+        Guid proposalId,
+        string sectionId,
+        PageContentRewriteRequest request,
+        IUser user,
+        CancellationToken cancellationToken = default);
+
     Task<PageContentView> CreateDraftAsync(
         Guid proposalId,
         PageContentCreateDraftRequest request,

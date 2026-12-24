@@ -14,21 +14,30 @@ import {
   createPageDraft,
   estimatePageContent,
   fetchPageContent,
+  rewritePageSection,
   startPageContent,
   type PageContentSection,
   type PageContentValue,
   type PageContentView,
+  type PageQualityFinding,
 } from "../../api/content-studio-page-content.api.js";
 import {
   cancelGenerationJob,
   createJobIdempotencyKey,
   isTerminalJobState,
+  type GenerationJobView,
 } from "../../api/content-studio-jobs.api.js";
 import { pollGenerationJobUntilTerminal } from "../../api/job-polling.js";
 import { formatContentStudioValidationError, type ContentStudioAuthConfig } from "../../api/content-studio-http.js";
 import { EMPTY_GUID } from "./content-studio-ai-workspace.helpers.js";
 import { DestinationRequestGate, documentEditorHref } from "./studio-destination.shared.js";
-import { includedSections, PAGE_CONTENT_GAP_TERMS, plainText } from "./page-content.helpers.js";
+import {
+  findingsFor,
+  includedSections,
+  PAGE_CONTENT_GAP_TERMS,
+  PAGE_QUALITY_TERMS,
+  plainText,
+} from "./page-content.helpers.js";
 
 /** Longer than the default job time limit, so the page appears by itself when it is ready. */
 const MAX_POLLS = 100;
@@ -60,8 +69,14 @@ export class ContentStudioPageContentElement extends UmbLitElement {
   @state()
   private _excluded: ReadonlySet<string> = new Set();
 
+  /** The section whose rewrite form is open. */
+  @state()
+  private _rewriting?: string;
+
   @state()
   private _message?: string;
+
+  #instruction = "";
 
   #gate = new DestinationRequestGate();
 
@@ -72,6 +87,7 @@ export class ContentStudioPageContentElement extends UmbLitElement {
       this._estimate = undefined;
       this._jobId = undefined;
       this._view = undefined;
+      this._rewriting = undefined;
       this._message = undefined;
     }
   }
@@ -123,25 +139,49 @@ export class ContentStudioPageContentElement extends UmbLitElement {
         signal,
       );
       if (!isCurrent()) return;
-      this._jobId = job.id;
       this._view = undefined;
-      try {
-        const finished = await pollGenerationJobUntilTerminal(this.#auth, job.id, { signal, maxAttempts: MAX_POLLS });
-        if (!isCurrent()) return;
-        if (finished.proposalId && finished.proposalId !== EMPTY_GUID) {
-          const view = await fetchPageContent(finished.proposalId, this.#auth, signal);
-          if (!isCurrent()) return;
-          this._excluded = new Set();
-          this._view = view;
-        } else {
-          this._message = isTerminalJobState(finished.state)
-            ? finished.failureMessage || this.localize.term("contentStudio_statusFailed")
-            : this.localize.term("contentStudio_pageContentStillRunning");
-        }
-      } finally {
-        if (isCurrent()) this._jobId = undefined;
-      }
+      this._excluded = new Set();
+      await this.#follow(job, signal, isCurrent);
     });
+
+  #rewrite = (sectionId: string) =>
+    this.#run(async (signal, isCurrent) => {
+      const view = this._view;
+      if (!view) return;
+      const job = await rewritePageSection(
+        view.proposalId,
+        sectionId,
+        {
+          expectedRevision: view.proposalRevision,
+          instruction: this.#instruction,
+          idempotencyKey: createJobIdempotencyKey(),
+        },
+        this.#auth,
+        signal,
+      );
+      if (!isCurrent()) return;
+      this._rewriting = undefined;
+      // The current version stays on screen, and is still valid if the rewrite fails.
+      await this.#follow(job, signal, isCurrent);
+    });
+
+  async #follow(job: GenerationJobView, signal: AbortSignal, isCurrent: () => boolean) {
+    this._jobId = job.id;
+    try {
+      const finished = await pollGenerationJobUntilTerminal(this.#auth, job.id, { signal, maxAttempts: MAX_POLLS });
+      if (!isCurrent()) return;
+      if (finished.proposalId && finished.proposalId !== EMPTY_GUID) {
+        const view = await fetchPageContent(finished.proposalId, this.#auth, signal);
+        if (isCurrent()) this._view = view;
+      } else {
+        this._message = isTerminalJobState(finished.state)
+          ? finished.failureMessage || this.localize.term("contentStudio_statusFailed")
+          : this.localize.term("contentStudio_pageContentStillRunning");
+      }
+    } finally {
+      if (isCurrent()) this._jobId = undefined;
+    }
+  }
 
   async #cancel() {
     const id = this._jobId;
@@ -211,7 +251,52 @@ export class ContentStudioPageContentElement extends UmbLitElement {
     </ul>`;
   }
 
-  #renderSection(section: PageContentSection, included: boolean) {
+  #renderFindings(findings: PageQualityFinding[]) {
+    if (!findings.length) return nothing;
+    return html`<ul class="findings">
+      ${findings.map(
+        (f) => html`<li class=${f.severity}>
+          ${this.localize.term(f.severity === "warning" ? "contentStudio_pageQualityWarning" : "contentStudio_pageQualityInfo")}:
+          ${this.localize.term(PAGE_QUALITY_TERMS[f.rule])} ${f.detail ? html`<em>${f.detail}</em>` : nothing}
+        </li>`,
+      )}
+    </ul>`;
+  }
+
+  #renderRewrite(section: PageContentSection) {
+    if (section.state === "no-text") return nothing;
+    if (this._rewriting !== section.sectionId)
+      return html`<uui-button
+        look="secondary"
+        ?disabled=${this._busy}
+        label=${this.localize.term("contentStudio_pageContentRewrite")}
+        @click=${() => {
+          this.#instruction = "";
+          this._rewriting = section.sectionId;
+        }}
+      ></uui-button>`;
+    return html`<div class="rewrite">
+      <uui-textarea
+        label=${this.localize.term("contentStudio_pageContentRewriteInstruction")}
+        placeholder=${this.localize.term("contentStudio_pageContentRewriteInstruction")}
+        maxlength="1000"
+        @input=${(e: Event) => (this.#instruction = String((e.target as HTMLInputElement).value))}
+      ></uui-textarea>
+      <uui-button
+        look="primary"
+        ?disabled=${this._busy}
+        label=${this.localize.term("contentStudio_pageContentRewriteStart")}
+        @click=${() => void this.#rewrite(section.sectionId)}
+      ></uui-button>
+      <uui-button
+        look="secondary"
+        label=${this.localize.term("contentStudio_pageContentCancel")}
+        @click=${() => (this._rewriting = undefined)}
+      ></uui-button>
+    </div>`;
+  }
+
+  #renderSection(section: PageContentSection, included: boolean, findings: PageQualityFinding[]) {
     const name =
       section.sectionId === "$page" ? this.localize.term("contentStudio_pageContentPageFields") : section.name;
     const ticked = !this._excluded.has(section.sectionId);
@@ -234,7 +319,8 @@ export class ContentStudioPageContentElement extends UmbLitElement {
         ? html`<p class="muted">${this.localize.term("contentStudio_pageContentNoText")}</p>`
         : nothing}
       ${section.values.length ? html`<dl>${section.values.map((v) => this.#renderValue(v))}</dl>` : nothing}
-      ${this.#renderGaps([section])}
+      ${this.#renderFindings(findingsFor(findings, section.sectionId))} ${this.#renderGaps([section])}
+      ${this.#renderRewrite(section)}
     </uui-box>`;
   }
 
@@ -256,7 +342,13 @@ export class ContentStudioPageContentElement extends UmbLitElement {
 
   #renderReview(view: PageContentView) {
     const included = new Set(includedSections(view.sections, this._excluded).map((s) => s.sectionId));
-    return html`${view.sections.map((s) => this.#renderSection(s, included.has(s.sectionId)))}
+    const page = findingsFor(view.findings);
+    return html`${page.length
+        ? html`<uui-box headline=${this.localize.term("contentStudio_pageQualityTitle")}>
+            ${this.#renderFindings(page)}
+          </uui-box>`
+        : nothing}
+      ${view.sections.map((s) => this.#renderSection(s, included.has(s.sectionId), view.findings))}
       <div>
         <uui-button
           look="primary"
@@ -329,6 +421,18 @@ export class ContentStudioPageContentElement extends UmbLitElement {
         margin: 0;
         white-space: pre-line;
       }
+      .findings .warning {
+        color: var(--uui-color-warning-standalone, var(--uui-color-danger));
+      }
+      .rewrite {
+        display: grid;
+        gap: var(--uui-size-space-3);
+        justify-items: start;
+      }
+      .rewrite uui-textarea {
+        width: 100%;
+      }
+      .findings,
       .gaps {
         padding-left: 1.2rem;
       }

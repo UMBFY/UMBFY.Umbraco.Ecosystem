@@ -32,6 +32,29 @@ export interface PageContentSection {
   gaps: PageContentGap[];
 }
 
+export type PageQualityRule =
+  | "page-fields-not-mapped"
+  | "page-heading-missing"
+  | "seo-title-missing"
+  | "seo-title-length"
+  | "seo-description-missing"
+  | "seo-description-length"
+  | "intro-missing"
+  | "heading-order"
+  | "long-paragraph"
+  | "repeated-text"
+  | "repeated-phrase"
+  | "placeholder-text"
+  | "unverified-fact"
+  | "no-link";
+
+export interface PageQualityFinding {
+  rule: PageQualityRule;
+  severity: "warning" | "info";
+  sectionId?: string | null;
+  detail: string;
+}
+
 export interface PageContentView {
   jobId: string;
   proposalId: string;
@@ -40,6 +63,7 @@ export interface PageContentView {
   state: string;
   pageName: string;
   sections: PageContentSection[];
+  findings: PageQualityFinding[];
   acceptedSectionIds: string[];
   createdDocumentKey?: string | null;
   incompleteFields: string[];
@@ -66,6 +90,16 @@ export function startPageContent(
 
 export function fetchPageContent(proposalId: string, auth: Auth, signal?: AbortSignal): Promise<PageContentView> {
   return contentStudioGet<PageContentView>(`${CONTENT_STUDIO_PAGE_CONTENT_PATH}/${proposalId}`, auth, signal);
+}
+
+export function rewritePageSection(
+  proposalId: string,
+  sectionId: string,
+  body: { expectedRevision: number; instruction: string; idempotencyKey: string },
+  auth: Auth,
+  signal?: AbortSignal,
+) {
+  return send<GenerationJobView>(`/${proposalId}/sections/${encodeURIComponent(sectionId)}/rewrite`, body, auth, signal);
 }
 
 export function createPageDraft(

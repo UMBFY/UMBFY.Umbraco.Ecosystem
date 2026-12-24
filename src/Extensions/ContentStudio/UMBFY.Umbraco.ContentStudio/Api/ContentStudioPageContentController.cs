@@ -62,6 +62,22 @@ public sealed class ContentStudioPageContentController : ManagementApiController
         Execute(async user =>
             await _content.GetAsync(proposalId, user, cancellationToken).ConfigureAwait(false) is { } view ? Ok(view) : NotFound());
 
+    [HttpPost("{proposalId:guid}/sections/{sectionId}/rewrite")]
+    [MapToApiVersion("1.0")]
+    [Authorize(Policy = ContentStudioAuthorizationPolicies.CreateGenerationJobs)]
+    [ProducesResponseType(typeof(GenerationJobView), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<IActionResult> Rewrite(
+        Guid proposalId,
+        string sectionId,
+        [FromBody] PageContentRewriteRequest request,
+        CancellationToken cancellationToken = default) =>
+        Execute(async user => Accepted(
+            await _content.RewriteSectionAsync(proposalId, sectionId, request, user, cancellationToken).ConfigureAwait(false)));
+
     [HttpPost("{proposalId:guid}/create-draft")]
     [MapToApiVersion("1.0")]
     [Authorize(Policy = ContentStudioAuthorizationPolicies.ApplyProposals)]

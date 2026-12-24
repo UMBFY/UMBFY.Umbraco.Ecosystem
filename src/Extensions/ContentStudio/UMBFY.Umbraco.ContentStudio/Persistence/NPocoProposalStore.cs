@@ -150,6 +150,21 @@ public sealed class NPocoProposalStore : IProposalStore
             return Task.FromResult(false);
         }
 
+        if (proposal.SupersedesProposalId != Guid.Empty)
+        {
+            // One transaction, so the old and the new version can never both be turned into a page.
+            int retired = scope.Database.Execute(
+                $"UPDATE {Proposals} SET state = @0, revision = revision + 1, updatedUtc = @1 WHERE id = @2 AND state = @3",
+                ProposalStates.Stale,
+                proposal.CreatedUtc,
+                proposal.SupersedesProposalId,
+                ProposalStates.ReadyForReview);
+
+            // Not completing the scope also undoes the job update above.
+            if (retired != 1)
+                return Task.FromResult(false);
+        }
+
         scope.Database.Insert(proposal);
         foreach (ProposalItemDto item in items)
             scope.Database.Insert(item);

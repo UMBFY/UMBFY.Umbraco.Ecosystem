@@ -103,6 +103,72 @@ public sealed class PageContentHostTests(ContentStudioHost host) : IClassFixture
     }
 
     [Fact]
+    public async Task RewrittenSection_ReplacesTheOldVersion_AndLeavesTheOthersAlone()
+    {
+        host.Ai.BreakSection = null;
+        IPageContentService service = host.Get<IPageContentService>();
+        PageContentView first = await WriteAsync(await ApprovedPlanAsync(host.PageType));
+        Assert.Contains(first.Findings, f => f.Rule == PageQualityRules.IntroMissing);
+
+        host.Ai.TextPrefix = "Repaired within 24 hours,";
+        PageContentView second;
+        try
+        {
+            var request = new PageContentRewriteRequest { ExpectedRevision = first.ProposalRevision, Instruction = "Mention speed" };
+            GenerationJobView job = await FinishedAsync(await service.RewriteSectionAsync(first.ProposalId, "s1", request, host.Admin));
+            second = (await service.GetAsync(job.ProposalId, host.Admin))!;
+            await Assert.ThrowsAsync<PagePlanningConcurrencyException>(
+                () => service.RewriteSectionAsync(first.ProposalId, "s1", request, host.Admin));
+        }
+        finally
+        {
+            host.Ai.TextPrefix = "Text for";
+        }
+
+        Assert.Equal(first.Sections.Select(s => s.SectionId), second.Sections.Select(s => s.SectionId));
+        Assert.Equal("Repaired within 24 hours, headline", second.Sections[0].Values.Single(v => v.Key == "headline").Text);
+        Assert.Equal("Text for headline", second.Sections.Single(s => s.SectionId == "s3").Values.Single(v => v.Key == "headline").Text);
+        Assert.Contains(second.Findings, f => f is { Rule: PageQualityRules.UnverifiedFact, SectionId: "s1", Detail: "24" });
+
+        IReadOnlyDictionary<string, string> sent = host.Ai.Requests.Last().UntrustedSegments.ToDictionary(s => s.Label, s => s.Text);
+        Assert.Equal("Mention speed", sent["reviewer-request"]);
+        Assert.Contains("headline: Text for headline", sent["current-version"], StringComparison.Ordinal);
+
+        // Only the new version can become a page.
+        Assert.Equal(ProposalStates.Stale, (await service.GetAsync(first.ProposalId, host.Admin))!.State);
+        await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.CreateDraftAsync(
+            first.ProposalId, new PageContentCreateDraftRequest { ExpectedRevision = 2, AcceptedSectionIds = ["s1"] }, host.Admin));
+        Assert.NotNull((await service.CreateDraftAsync(
+            second.ProposalId, new PageContentCreateDraftRequest { ExpectedRevision = 1, AcceptedSectionIds = ["s1"] }, host.Admin)).CreatedDocumentKey);
+    }
+
+    [Fact]
+    public async Task FailedRewrite_KeepsTheExistingVersion()
+    {
+        host.Ai.BreakSection = null;
+        IPageContentService service = host.Get<IPageContentService>();
+        PageContentView written = await WriteAsync(await ApprovedPlanAsync(host.PageType));
+        await Assert.ThrowsAsync<PagePlanningValidationException>(() => service.RewriteSectionAsync(
+            written.ProposalId, "s2", new PageContentRewriteRequest { ExpectedRevision = written.ProposalRevision }, host.Admin));
+
+        host.Ai.BreakSection = "Introduce the service";
+        try
+        {
+            GenerationJobView job = await service.RewriteSectionAsync(
+                written.ProposalId, "s1", new PageContentRewriteRequest { ExpectedRevision = written.ProposalRevision }, host.Admin);
+            Assert.Equal(GenerationJobStates.Failed, (await EndedAsync(job)).State);
+        }
+        finally
+        {
+            host.Ai.BreakSection = null;
+        }
+
+        PageContentView after = (await service.GetAsync(written.ProposalId, host.Admin))!;
+        Assert.Equal((written.ProposalRevision, ProposalStates.ReadyForReview), (after.ProposalRevision, after.State));
+        Assert.Equal("Text for headline", after.Sections[0].Values.Single(v => v.Key == "headline").Text);
+    }
+
+    [Fact]
     public async Task ConsentWithdrawnAfterApproval_StopsWriting_BeforeAnythingIsSent()
     {
         PagePlanView plan = await ApprovedPlanAsync(host.PageType);
@@ -113,13 +179,7 @@ public sealed class PageContentHostTests(ContentStudioHost host) : IClassFixture
         await host.RevokeConsentAsync();
         try
         {
-            GenerationJobView job = await service.StartAsync(request, host.Admin);
-            for (int i = 0; i < 100 && job.State is (GenerationJobStates.Queued or GenerationJobStates.Running); i++)
-            {
-                await Task.Delay(200);
-                job = (await host.Get<IGenerationJobService>().GetAuthorizedAsync(job.Id, host.Admin))!;
-            }
-
+            GenerationJobView job = await EndedAsync(await service.StartAsync(request, host.Admin));
             Assert.Equal(GenerationJobStates.Failed, job.State);
             Assert.Equal(GenerationJobFailureKinds.BlockedByPolicy, job.FailureKind);
         }
@@ -222,16 +282,20 @@ public sealed class PageContentHostTests(ContentStudioHost host) : IClassFixture
 
     private async Task<GenerationJobView> FinishedAsync(GenerationJobView job)
     {
-        for (int i = 0; i < 100; i++)
+        GenerationJobView ended = await EndedAsync(job);
+        Assert.True(ended.State == GenerationJobStates.Completed, $"{ended.State} {ended.FailureKind}: {ended.FailureMessage}");
+        return ended;
+    }
+
+    private async Task<GenerationJobView> EndedAsync(GenerationJobView job)
+    {
+        for (int i = 0; i < 100 && job.State is (GenerationJobStates.Queued or GenerationJobStates.Running); i++)
         {
-            GenerationJobView current = (await host.Get<IGenerationJobService>().GetAuthorizedAsync(job.Id, host.Admin))!;
-            if (current.State == GenerationJobStates.Completed)
-                return current;
-            Assert.False(current.State is GenerationJobStates.Failed or GenerationJobStates.Cancelled, $"{current.FailureKind}: {current.FailureMessage}");
-            await Task.Delay(300);
+            await Task.Delay(250);
+            job = (await host.Get<IGenerationJobService>().GetAuthorizedAsync(job.Id, host.Admin))!;
         }
 
-        throw new TimeoutException("The job did not finish in time.");
+        return job;
     }
 
     private string PlanJson(Guid property) => JsonSerializer.Serialize(new

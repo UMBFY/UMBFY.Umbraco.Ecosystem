@@ -73,6 +73,9 @@ public sealed record PageContentSection
     public string? FailureMessage { get; init; }
     public IReadOnlyList<PageContentValue> Values { get; init; } = [];
     public IReadOnlyList<PageContentGap> Gaps { get; init; } = [];
+
+    /// <summary>Numbers and links that were not in the supplied information. Found while writing, when the sources are known.</summary>
+    public IReadOnlyList<string> UnverifiedFacts { get; init; } = [];
 }
 
 public class PageContentRequest
@@ -85,6 +88,18 @@ public sealed class PageContentStartRequest : PageContentRequest
 {
     public string? IdempotencyKey { get; set; }
     public string? ConfirmationBound { get; set; }
+}
+
+public sealed class PageContentRewriteRequest
+{
+    public const int MaxInstructionLength = 1_000;
+
+    public int ExpectedRevision { get; set; }
+
+    /// <summary>Optional. What the reviewer wants changed, in their own words.</summary>
+    public string? Instruction { get; set; }
+
+    public string? IdempotencyKey { get; set; }
 }
 
 public sealed class PageContentCreateDraftRequest
@@ -104,6 +119,9 @@ public sealed class PageContentView
     public required string State { get; init; }
     public required string PageName { get; init; }
     public required IReadOnlyList<PageContentSection> Sections { get; init; }
+
+    /// <summary>What the reviewer should look at before creating the page.</summary>
+    public IReadOnlyList<PageQualityFinding> Findings { get; init; } = [];
 
     /// <summary>The sections on the created page. Empty until it exists.</summary>
     public IReadOnlyList<string> AcceptedSectionIds { get; init; } = [];

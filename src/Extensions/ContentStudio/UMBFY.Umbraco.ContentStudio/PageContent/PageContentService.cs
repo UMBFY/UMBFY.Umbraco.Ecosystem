@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -112,14 +111,69 @@ public sealed class PageContentService : IPageContentService
             }
         }
 
-        string idempotencyKey = IdempotencyKey(request, user);
+        return await QueueAsync(
+                approved.Context,
+                approved.Connection.ProviderId,
+                approved.Connection.ModelId,
+                IdempotencyKey(request.IdempotencyKey, $"{user.Key:N}:{request.PlanProposalId:N}:{request.ExpectedPlanRevision}"),
+                estimate,
+                user,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<GenerationJobView> RewriteSectionAsync(
+        Guid proposalId,
+        string sectionId,
+        PageContentRewriteRequest request,
+        IUser user,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(user);
+        Loaded loaded = await LoadAsync(proposalId, user, cancellationToken).ConfigureAwait(false)
+            ?? throw new PagePlanningNotFoundException();
+        string instruction = request.Instruction?.Trim() ?? string.Empty;
+        if (instruction.Length > PageContentRewriteRequest.MaxInstructionLength)
+            throw new PagePlanningValidationException($"Use at most {PageContentRewriteRequest.MaxInstructionLength} characters to describe the change.");
+        if (loaded.Sections.FirstOrDefault(s => s.SectionId == sectionId) is not { State: not PageSectionStates.NoText })
+            throw new PagePlanningValidationException("This section has no text to rewrite.");
+        if (loaded.Proposal.Revision != request.ExpectedRevision || loaded.Proposal.State != ProposalStates.ReadyForReview)
+            throw new PagePlanningConcurrencyException("This version of the page can no longer be changed. Reload and try again.");
+        if (!await _access.CanUpdateAsync(user, loaded.Proposal.ContentKey, cancellationToken).ConfigureAwait(false))
+            throw new PagePlanningForbiddenException("You do not have permission to write pages here.");
+
+        PagePlanJobContext context = loaded.Context;
+        context.Rewrite = new PageContentRewrite(proposalId, sectionId, instruction);
+
+        // One section is a small, bounded cost that the reviewer asked for, so it needs no separate confirmation.
+        return await QueueAsync(
+                context,
+                loaded.Job.ProviderId,
+                loaded.Job.ModelId,
+                IdempotencyKey(request.IdempotencyKey, $"{user.Key:N}:{proposalId:N}:{sectionId}:{instruction}"),
+                EstimatePerCall(context.Request),
+                user,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<GenerationJobView> QueueAsync(
+        PagePlanJobContext context,
+        string providerId,
+        string? modelId,
+        string idempotencyKey,
+        int estimate,
+        IUser user,
+        CancellationToken cancellationToken)
+    {
         GenerationJobDto? existing =
             await _jobs.FindByIdempotencyKeyAsync(idempotencyKey, cancellationToken).ConfigureAwait(false);
         if (existing is not null)
-            return Replay(existing, request, user);
+            return Replay(existing, context, user);
 
         ContentStudioAiJobsOptions options = _options.CurrentValue;
-        PagePlanSubmitRequest submit = approved.Context.Request;
+        PagePlanSubmitRequest submit = context.Request;
         try
         {
             await GenerationJobService
@@ -145,13 +199,13 @@ public sealed class PageContentService : IPageContentService
             ScopeKind = "Create",
             JobType = PagePlanJobTypes.PageContent,
             RequestedRolesJson = "[]",
-            JobContextJson = PagePlanJobContextJson.Serialize(approved.Context),
+            JobContextJson = PagePlanJobContextJson.Serialize(context),
             BriefText = Truncate(submit.Brief, ContentStudioPersistenceConstants.MaxBriefLength),
             RequestedByPrincipalKey = user.Key,
             PermissionSnapshotHash = Hash($"{user.Key:N}:{parent:N}"),
             ProviderConnectionId = submit.ProviderConnectionId,
-            ProviderId = approved.Connection.ProviderId,
-            ModelId = approved.Connection.ModelId ?? string.Empty,
+            ProviderId = providerId,
+            ModelId = modelId ?? string.Empty,
             PromptTemplateVersion = PagePlanPromptTemplates.PageContentVersion,
             IdempotencyKey = idempotencyKey,
             MaxAttempts = options.EffectiveMaxAttempts,
@@ -160,8 +214,8 @@ public sealed class PageContentService : IPageContentService
             LeaseExpiresUtc = ContentStudioPersistenceConstants.NoLeaseExpiresUtc,
             EstimatedTokens = estimate,
             UsageEstimated = true,
-            SchemaFingerprint = approved.Plan.SchemaFingerprint,
-            MappingRevision = approved.Context.MappingRevision,
+            SchemaFingerprint = context.ApprovedPlan!.SchemaFingerprint,
+            MappingRevision = context.MappingRevision,
             CorrelationId = Guid.NewGuid(),
             CreatedUtc = now,
             UpdatedUtc = now,
@@ -171,10 +225,12 @@ public sealed class PageContentService : IPageContentService
         GenerationJobCreateResult created = await _jobs.CreateAsync(
                 job,
                 Audit(job, user.Key, GenerationJobAuditActions.JobRequested,
-                    $"page-content;plan={request.PlanProposalId:N};sections={approved.Plan.Sections.Count};estimated={estimate}"),
+                    context.Rewrite is { } rewrite
+                        ? $"page-content;rewrite={rewrite.SourceProposalId:N};section={rewrite.SectionId};estimated={estimate}"
+                        : $"page-content;plan={context.PlanProposalId:N};sections={context.ApprovedPlan.Sections.Count};estimated={estimate}"),
                 cancellationToken)
             .ConfigureAwait(false);
-        return created.Created ? GenerationJobService.ToView(created.Job) : Replay(created.Job, request, user);
+        return created.Created ? GenerationJobService.ToView(created.Job) : Replay(created.Job, context, user);
     }
 
     public async Task<PageContentView?> GetAsync(Guid proposalId, IUser user, CancellationToken cancellationToken = default)
@@ -382,13 +438,7 @@ public sealed class PageContentService : IPageContentService
         }
 
         IReadOnlyList<ProposalItemDto> items = await _proposals.ListItemsAsync(proposalId, cancellationToken).ConfigureAwait(false);
-        PageContentSection[] sections =
-        [
-            .. items.OrderBy(i => i.SortOrder).Select(i =>
-                JsonSerializer.Deserialize<PageContentSection>(i.ConstraintsJson, PageContentJobExecutor.Json)
-                ?? throw new PagePlanningValidationException("The stored content could not be read.")),
-        ];
-        return new Loaded(proposal, job, context, plan, items, sections);
+        return new Loaded(proposal, job, context, plan, items, PageContentJobExecutor.ReadSections(items));
     }
 
     private async Task<ScopedComponentIntelligenceCatalogue> LoadScopedAsync(
@@ -431,6 +481,7 @@ public sealed class PageContentService : IPageContentService
             State = state,
             PageName = PageName(loaded.Plan),
             Sections = loaded.Sections,
+            Findings = PageQualityChecker.Check(loaded.Sections),
             AcceptedSectionIds = state == ProposalStates.Applied
                 ? [.. loaded.Items
                     .Where(i => i.ItemState is ProposalItemStates.Applied or ProposalItemStates.Accepted)
@@ -445,12 +496,14 @@ public sealed class PageContentService : IPageContentService
             ? name
             : "New page";
 
-    private static GenerationJobView Replay(GenerationJobDto job, PageContentStartRequest request, IUser user)
+    private static GenerationJobView Replay(GenerationJobDto job, PagePlanJobContext requested, IUser user)
     {
         if (job.RequestedByPrincipalKey != user.Key)
             throw new PagePlanningNotFoundException();
         if (job.JobType != PagePlanJobTypes.PageContent
-            || PagePlanJobContextJson.Deserialize(job.JobContextJson)?.PlanProposalId != request.PlanProposalId)
+            || PagePlanJobContextJson.Deserialize(job.JobContextJson) is not { } stored
+            || stored.PlanProposalId != requested.PlanProposalId
+            || stored.Rewrite != requested.Rewrite)
         {
             throw new PagePlanningValidationException("The idempotency key already belongs to a different request.");
         }
@@ -468,21 +521,19 @@ public sealed class PageContentService : IPageContentService
             approved.Context.Business);
 
     /// <summary>One call per section plus one for the page's own fields; each repeats the brief and business context.</summary>
-    private static int Estimate(ApprovedPagePlan approved)
-    {
-        int perCall = 1_400
-            + Math.Min((approved.Context.Request.Brief?.Length ?? 0) / 3, 1_400)
-            + (approved.Context.Request.IncludeBusinessContext ? 2_400 : 0);
-        return Math.Min((approved.Plan.Sections.Count + 1) * perCall, 500_000);
-    }
+    private static int Estimate(ApprovedPagePlan approved) =>
+        Math.Min((approved.Plan.Sections.Count + 1) * EstimatePerCall(approved.Context.Request), 500_000);
 
-    private static string IdempotencyKey(PageContentStartRequest request, IUser user)
+    private static int EstimatePerCall(PagePlanSubmitRequest request) =>
+        1_400 + Math.Min((request.Brief?.Length ?? 0) / 3, 1_400) + (request.IncludeBusinessContext ? 2_400 : 0);
+
+    private static string IdempotencyKey(string? supplied, string fallback)
     {
-        string? supplied = request.IdempotencyKey?.Trim();
+        supplied = supplied?.Trim();
         if (supplied is { Length: > 128 })
             throw new PagePlanningValidationException("Idempotency key must be 128 characters or fewer.");
         return string.IsNullOrEmpty(supplied)
-            ? Hash($"page-content:{user.Key:N}:{request.PlanProposalId:N}:{request.ExpectedPlanRevision}")
+            ? Hash($"page-content:{fallback}")
             : supplied;
     }
 

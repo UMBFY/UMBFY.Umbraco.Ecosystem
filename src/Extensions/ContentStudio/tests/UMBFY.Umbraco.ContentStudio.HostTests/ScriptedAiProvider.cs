@@ -15,6 +15,9 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
     /// <summary>A section whose 'section' segment contains this text always gets an unusable answer.</summary>
     public string? BreakSection { get; set; }
 
+    /// <summary>Start of every written text.</summary>
+    public string TextPrefix { get; set; } = "Text for";
+
     public ConcurrentQueue<AiStructuredGenerationRequest> Requests { get; } = new();
 
     public string ProviderId => Id;
@@ -57,12 +60,12 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
             output, request.ModelId, "req", new AiUsageReport(10, 20, Estimated: false), "stop", TimeSpan.FromMilliseconds(1)));
     }
 
-    private static JsonNode? Fill(JsonNode schema, string name) => (string?)schema["type"] switch
+    private JsonNode? Fill(JsonNode schema, string name) => (string?)schema["type"] switch
     {
         "object" => new JsonObject(schema["properties"]!.AsObject()
             .Select(p => new KeyValuePair<string, JsonNode?>(p.Key, Fill(p.Value!, p.Key)))),
         "array" => new JsonArray(Fill(schema["items"]!, name + " one"), Fill(schema["items"]!, name + " two")),
         _ when schema["enum"] is JsonArray options => JsonValue.Create(options[0]!.GetValue<string>()),
-        _ => JsonValue.Create($"Text for {name}"),
+        _ => JsonValue.Create($"{TextPrefix} {name}"),
     };
 }

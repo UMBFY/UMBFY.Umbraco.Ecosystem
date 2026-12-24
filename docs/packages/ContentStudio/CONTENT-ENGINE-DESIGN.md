@@ -64,8 +64,15 @@ screen shows Content Studio's own list.
 Two layers, because a model cannot be trusted to grade itself:
 
 - **Playbook** (`ContentPlaybook`, shipped in this change): trusted writing rules per field for marketing, search and AI answers.
-- **Checks** (rules, no AI): one page heading, heading order, title and description length, direct answer near the top,
-  repeated phrases, unsupported numbers or claims, missing alt text, missing internal links, structured-data gaps.
+- **Checks** (`PageQualityChecker`, rules, no AI): page heading, heading order, title and description length, an
+  introduction near the top, repetition, long paragraphs, placeholders, missing links, and numbers or links that are not in
+  the supplied information. They run when a page is read, so new rules also cover pages already written. Only the last one
+  is stored while writing, because the sources are not kept. Findings advise; they never block.
+- **Not checked:** claims in words ("the best in town"), and structured data, which Content Studio cannot see.
+
+**Rewriting one section** makes one AI call with the current text, its findings and the reviewer's instruction. The result
+is a new proposal; the old one is retired in the same transaction, so only one version can become a page. A failed rewrite
+changes nothing.
 
 Clear answers, named subjects, verifiable facts and clean structure make content easier to quote. The product must not
 promise a ranking or a citation.
@@ -97,7 +104,7 @@ Generation never depicts a real, named person, and never stands in for customer 
 | 1 | Reliable engine, any model, playbook (**code in this change**) | Long jobs keep results; a compatible service and a local model both work in a live site |
 | 2 | Real-model check | Three models each write 10 pages; results scored with the pilot rubric. **Decides whether 3 goes ahead as designed** |
 | 3 | Section writing and block compiler (**plain Umbraco done; Starter Kit custom editors need adapters**) | A landing page on a plain Umbraco site and on Starter Kit is saved as a draft and renders |
-| 4 | Quality checks and section regeneration | Every check has a test page that fails it and one that passes |
+| 4 | Quality checks and section regeneration (**done**) | Every check has a test page that fails it and one that passes |
 | 5 | Translation | A Block Grid page goes from English to two languages with structure unchanged |
 | 6 | Image suggestions and alt text | No suggestion points to media the user cannot open |
 | 7 | Image generation | Unapproved images are unreachable from the public site |

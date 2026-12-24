@@ -279,6 +279,7 @@ public sealed class ContentStudioSecurityTests
         Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Estimate")));
         Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Start")));
         Assert.Contains(ContentStudioAuthorizationPolicies.ViewProposals, Policies(Action(controller, "Get")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Rewrite")));
         Assert.Contains(ContentStudioAuthorizationPolicies.ApplyProposals, Policies(Action(controller, "CreateDraft")));
     }
 

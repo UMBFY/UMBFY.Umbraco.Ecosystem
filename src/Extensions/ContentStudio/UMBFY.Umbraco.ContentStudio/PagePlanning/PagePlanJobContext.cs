@@ -32,7 +32,14 @@ public sealed class PagePlanJobContext
 
     [JsonPropertyName("planProposalId")]
     public Guid PlanProposalId { get; set; }
+
+    /// <summary>Set when the job rewrites one section of a page that is already written.</summary>
+    [JsonPropertyName("rewrite")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PageContentRewrite? Rewrite { get; set; }
 }
+
+public sealed record PageContentRewrite(Guid SourceProposalId, string SectionId, string Instruction);
 
 public static class PagePlanJobContextJson
 {

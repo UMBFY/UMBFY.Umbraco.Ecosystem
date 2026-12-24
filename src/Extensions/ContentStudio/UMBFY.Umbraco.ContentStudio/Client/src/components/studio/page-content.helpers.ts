@@ -1,4 +1,9 @@
-import type { PageContentGapKind, PageContentSection } from "../../api/content-studio-page-content.api.js";
+import type {
+  PageContentGapKind,
+  PageContentSection,
+  PageQualityFinding,
+  PageQualityRule,
+} from "../../api/content-studio-page-content.api.js";
 
 export const PAGE_CONTENT_GAP_TERMS: Record<PageContentGapKind, string> = {
   image: "contentStudio_pageContentGapImage",
@@ -7,6 +12,30 @@ export const PAGE_CONTENT_GAP_TERMS: Record<PageContentGapKind, string> = {
   "custom-editor": "contentStudio_pageContentGapEditor",
   value: "contentStudio_pageContentGapValue",
 };
+
+export const PAGE_QUALITY_TERMS: Record<PageQualityRule, string> = {
+  "page-fields-not-mapped": "contentStudio_pageQualityFieldsNotMapped",
+  "page-heading-missing": "contentStudio_pageQualityHeadingMissing",
+  "seo-title-missing": "contentStudio_pageQualitySeoTitleMissing",
+  "seo-title-length": "contentStudio_pageQualitySeoTitleLength",
+  "seo-description-missing": "contentStudio_pageQualitySeoDescriptionMissing",
+  "seo-description-length": "contentStudio_pageQualitySeoDescriptionLength",
+  "intro-missing": "contentStudio_pageQualityIntroMissing",
+  "heading-order": "contentStudio_pageQualityHeadingOrder",
+  "long-paragraph": "contentStudio_pageQualityLongParagraph",
+  "repeated-text": "contentStudio_pageQualityRepeatedText",
+  "repeated-phrase": "contentStudio_pageQualityRepeatedPhrase",
+  "placeholder-text": "contentStudio_pageQualityPlaceholder",
+  "unverified-fact": "contentStudio_pageQualityUnverified",
+  "no-link": "contentStudio_pageQualityNoLink",
+};
+
+/** Findings for one section, or for the whole page when no id is given. Warnings come first. */
+export function findingsFor(findings: PageQualityFinding[], sectionId?: string): PageQualityFinding[] {
+  return findings
+    .filter((f) => (f.sectionId ?? undefined) === sectionId)
+    .sort((a, b) => Number(b.severity === "warning") - Number(a.severity === "warning"));
+}
 
 /** The sections that will be on the page: not failed, not unticked, and inside a section that is itself included. */
 export function includedSections(sections: PageContentSection[], excluded: ReadonlySet<string>): PageContentSection[] {

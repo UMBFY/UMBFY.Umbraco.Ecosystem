@@ -150,11 +150,24 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
 
         ContentStudioAiJobsOptions options = _options.CurrentValue;
         var written = new List<PageContentSection>();
+        PageContentSection[] stored = [];
+        if (envelope.Rewrite is { } rewrite)
+        {
+            ProposalDto? source = await _proposals.GetAsync(rewrite.SourceProposalId, cancellationToken).ConfigureAwait(false);
+            if (source?.State != ProposalStates.ReadyForReview)
+                return Fail(GenerationJobFailureKinds.ValidationFailed, "This version of the page can no longer be changed.", usage);
+            stored = ReadSections(await _proposals.ListItemsAsync(source.Id, cancellationToken).ConfigureAwait(false));
+            work.RemoveAll(w => SectionId(w.Section) != rewrite.SectionId);
+            if (work.Count != 1 || stored.All(s => s.SectionId != rewrite.SectionId))
+                return Fail(GenerationJobFailureKinds.ValidationFailed, "The section to rewrite no longer exists.", usage);
+            written.AddRange(stored.Where(s => s.SectionId != rewrite.SectionId));
+        }
+
         foreach ((PagePlanSection? section, PageContentFieldPlan fields) in work)
         {
             PageContentSection result = new()
             {
-                SectionId = section?.ClientTempId ?? PageContentSection.PageFieldsId,
+                SectionId = SectionId(section),
                 Name = section?.ContentElementTypeName ?? documentType.Name,
                 Purpose = section?.Purpose ?? string.Empty,
                 ParentSectionId = string.IsNullOrEmpty(section?.ParentClientTempId) ? null : section.ParentClientTempId,
@@ -166,15 +179,25 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
             {
                 // Stop early and keep what is written, instead of losing the whole page to the job's time limit.
                 bool outOfTime = Stopwatch.GetElapsedTime(started) + options.RequestTimeout + SaveReserve > options.JobTimeout
+                                 && envelope.Rewrite is null
                                  && written.Any(s => s.State == PageSectionStates.Written);
                 result = outOfTime
                     ? result with { State = PageSectionStates.Failed, FailureMessage = "The job ran out of time before this section." }
                     : await WriteSectionAsync(
-                            job, envelope, plan, section, fields.Fields, result, written, business, generator, requester, usage, cancellationToken)
+                            job, envelope, plan, section, fields.Fields, result, written, stored, business, generator, requester, usage, cancellationToken)
                         .ConfigureAwait(false);
             }
 
             written.Add(result);
+        }
+
+        if (envelope.Rewrite is { } replaced)
+        {
+            // A failed rewrite leaves the existing version untouched.
+            PageContentSection result = written[^1];
+            if (result.State != PageSectionStates.Written)
+                return Fail(GenerationJobFailureKinds.ValidationFailed, result.FailureMessage ?? "This section has no text to rewrite.", usage);
+            written = [.. stored.Select(s => s.SectionId == replaced.SectionId ? result : s)];
         }
 
         if (written.All(s => s.State != PageSectionStates.Written))
@@ -198,6 +221,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
         IReadOnlyList<PageContentField> fields,
         PageContentSection result,
         IReadOnlyList<PageContentSection> writtenSoFar,
+        IReadOnlyList<PageContentSection> storedVersion,
         ContextIntelligenceBundle? business,
         IAiStructuredGenerator generator,
         IUser requester,
@@ -205,9 +229,10 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
         CancellationToken cancellationToken)
     {
         string schema = PageContentOutputContract.BuildSchema(fields);
-        string instructions = PageContentPrompt.BuildInstructions(fields, plan.Culture, business is not null);
+        string instructions = PageContentPrompt.BuildInstructions(fields, plan.Culture, business is not null, envelope.Rewrite is not null);
+        IReadOnlyList<AiUntrustedSegment> sources = PageContentPrompt.BuildSources(envelope.Request, plan, section, envelope.Rewrite, business);
         IReadOnlyList<AiUntrustedSegment> segments =
-            PageContentPrompt.BuildSegments(envelope.Request, plan, section, fields, writtenSoFar, business);
+            [.. sources, .. PageContentPrompt.BuildWorkingSegments(result.SectionId, fields, writtenSoFar, storedVersion)];
 
         string? lastFailure = null;
         for (int attempt = 1; attempt <= MaxSectionAttempts; attempt++)
@@ -235,7 +260,15 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
 
                 PageContentOutputResult output = PageContentOutputContract.Validate(fields, answer.OutputJson);
                 if (output.Values is not null)
-                    return result with { State = PageSectionStates.Written, Values = output.Values };
+                {
+                    return result with
+                    {
+                        State = PageSectionStates.Written,
+                        Values = output.Values,
+                        UnverifiedFacts = PageQualityChecker.UnverifiedFacts(output.Values, sources.Select(s => s.Text)),
+                    };
+                }
+
                 lastFailure = output.FailureReason;
             }
             catch (AiProviderException ex)
@@ -295,7 +328,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
             PromptTemplateVersion = PagePlanPromptTemplates.PageContentVersion,
             ProviderId = job.ProviderId,
             ModelId = modelId,
-            SupersedesProposalId = Guid.Empty,
+            SupersedesProposalId = envelope.Rewrite?.SourceProposalId ?? Guid.Empty,
             CorrelationId = job.CorrelationId,
             CreatedUtc = now,
             UpdatedUtc = now,
@@ -364,7 +397,7 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
                 cancellationToken)
             .ConfigureAwait(false);
         if (!persisted)
-            return Fail(GenerationJobFailureKinds.WorkerShutdown, "Lease lost before the written page was stored.", usage);
+            return Fail(GenerationJobFailureKinds.WorkerShutdown, "The job lost its lease, or the page was changed, before the text was stored.", usage);
 
         return new GenerationJobExecutionResult
         {
@@ -388,6 +421,15 @@ public sealed class PageContentJobExecutor : IGenerationJobExecutor
             OutputTokens = usage.Output,
             UsageEstimated = usage.Estimated,
         };
+
+    private static string SectionId(PagePlanSection? section) => section?.ClientTempId ?? PageContentSection.PageFieldsId;
+
+    internal static PageContentSection[] ReadSections(IReadOnlyList<ProposalItemDto> items) =>
+    [
+        .. items.OrderBy(i => i.SortOrder).Select(i =>
+            JsonSerializer.Deserialize<PageContentSection>(i.ConstraintsJson, Json)
+            ?? throw new PagePlanningValidationException("The stored content could not be read.")),
+    ];
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 
