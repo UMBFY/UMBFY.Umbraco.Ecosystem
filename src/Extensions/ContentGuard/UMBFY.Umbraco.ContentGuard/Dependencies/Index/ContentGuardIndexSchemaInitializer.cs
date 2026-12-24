@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Migrations;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services;
@@ -72,10 +73,16 @@ public sealed class ContentGuardIndexSchemaInitializer : IContentGuardIndexSchem
             plan.From(string.Empty)
                 .To<CreateContentGuardIndexTables>("content-guard-index-v1");
 
+            // This runs while the site is already up and others write. SQLite cannot turn a transaction that has read into
+            // a writer once somebody else has written, and waits in vain until it times out. So take the lock that the
+            // migration needs at its end before it reads anything.
+            using ICoreScope scope = _scopeProvider.CreateCoreScope();
+            scope.EagerWriteLock(Constants.Locks.KeyValues);
             var upgrader = new Upgrader(plan);
             await upgrader
                 .ExecuteAsync(_migrationPlanExecutor, _scopeProvider, _keyValueService)
                 .ConfigureAwait(false);
+            scope.Complete();
 
             _ensured = true;
             _logger.LogDebug("Content Guard dependency index schema ensured ({Plan})", MigrationPlanName);

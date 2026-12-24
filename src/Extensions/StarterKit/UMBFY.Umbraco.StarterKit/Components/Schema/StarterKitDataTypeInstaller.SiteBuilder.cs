@@ -304,7 +304,7 @@ public sealed partial class StarterKitDataTypeInstaller : IStarterKitSiteBuilder
     private async Task<IDataType> UpdateAsync(IDataType dataType, string marker, List<string> created)
     {
         Attempt<IDataType, DataTypeOperationStatus> update =
-            await _dataTypes.UpdateAsync(dataType, Constants.Security.SuperUserKey).ConfigureAwait(false);
+            await SaveAsync(() => _dataTypes.UpdateAsync(dataType, Constants.Security.SuperUserKey)).ConfigureAwait(false);
         if (!update.Success || update.Result is null)
         {
             _logger.LogWarning("Could not reconcile data type {DataType}: {Status}", dataType.Name, update.Status);
