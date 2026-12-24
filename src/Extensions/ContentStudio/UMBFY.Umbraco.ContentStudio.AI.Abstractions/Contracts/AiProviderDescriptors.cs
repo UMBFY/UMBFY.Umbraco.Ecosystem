@@ -35,10 +35,38 @@ public sealed record AiConfigurationFieldDescriptor(
 
 public sealed record AiConfigurationFieldOption(string Value, string Label);
 
+/// <summary>
+/// One model of a service. Known tags are <c>text</c>, <c>structured</c> and <c>image</c>; <c>other</c> means
+/// that the model is known to do neither. An empty list means unknown.
+/// </summary>
 public sealed record AiModelDescriptor(
     string ModelId,
     string DisplayName,
-    IReadOnlyList<string> CapabilityTags);
+    IReadOnlyList<string> CapabilityTags)
+{
+    /// <summary>Set this only from what the service reports or from a fact about the whole service.</summary>
+    public AiModelBilling Billing { get; init; }
+
+    /// <summary>The price that the service reports. Never a price list that ships with a package.</summary>
+    public AiModelPrice? Price { get; init; }
+}
+
+/// <summary>What using a model costs the owner of the connection.</summary>
+public enum AiModelBilling
+{
+    Unknown = 0,
+
+    /// <summary>The service reports a price of zero. Its limits and terms still apply.</summary>
+    Free = 1,
+
+    Paid = 2,
+
+    /// <summary>The model runs on the owner's own machine, so no service charges for it.</summary>
+    OwnServer = 3,
+}
+
+/// <summary>Price for one million tokens.</summary>
+public sealed record AiModelPrice(decimal InputPerMillion, decimal OutputPerMillion, string Currency);
 
 /// <summary>
 /// Non-secret connection settings plus in-memory credential material for a single provider call.

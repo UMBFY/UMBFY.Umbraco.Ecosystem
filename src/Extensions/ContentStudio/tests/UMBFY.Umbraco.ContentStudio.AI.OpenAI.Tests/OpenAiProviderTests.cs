@@ -175,6 +175,26 @@ public sealed class OpenAiProviderTests
         Assert.DoesNotContain(models[1].CapabilityTags, t => t.Equals("vision", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData("maker-image-2", "image")]
+    [InlineData("maker-mini-tts", "other")]
+    [InlineData("maker-transcribe", "other")]
+    [InlineData("maker-realtime-mini", "other")]
+    [InlineData("maker-embedding-small", "other")]
+    [InlineData("maker-moderation-latest", "other")]
+    [InlineData("maker-unknown", "")]
+    public async Task ListModels_SaysWhatAModelIsFor_AndThatItIsPaid(string id, string tags)
+    {
+        OpenAiContentStudioAiProvider provider = OpenAiContentStudioAiProvider.CreateForTests(new StubHandler(_ =>
+            Json(HttpStatusCode.OK, "{\"data\":[{\"id\":\"" + id + "\"}]}")));
+
+        AiModelDescriptor model = Assert.Single(await provider.ListModelsAsync(Connection(), CancellationToken.None));
+
+        Assert.Equal(tags, string.Join(',', model.CapabilityTags));
+        Assert.Equal(AiModelBilling.Paid, model.Billing);
+        Assert.Null(model.Price);
+    }
+
     [Fact]
     public async Task GenerateText_MapsUsage_AndRejectsIncomplete()
     {

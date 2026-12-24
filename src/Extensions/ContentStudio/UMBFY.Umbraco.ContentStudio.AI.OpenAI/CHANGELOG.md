@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Models are labelled as paid, and models for pictures, speech, search and other work are told apart from text models.
 - `api.openai.com` works without an `AllowedOutboundHosts` entry.
 - An account without credit gives `QuotaExceeded` at once, without retries.
 - A structured answer cut off at the output limit is now retryable instead of failing the job.

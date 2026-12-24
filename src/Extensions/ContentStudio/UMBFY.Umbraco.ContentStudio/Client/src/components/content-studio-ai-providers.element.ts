@@ -5,7 +5,6 @@ import { umbOpenModal, UMB_CONFIRM_MODAL } from "@umbraco-cms/backoffice/modal";
 import {
   deleteAiConnection,
   deleteAiCredential,
-  discoverAiModels,
   fetchAiConnections,
   fetchAiConsents,
   fetchAiKeyRingHealth,
@@ -15,10 +14,10 @@ import {
   type AiConnectionView,
   type AiConsentView,
   type AiKeyRingHealth,
-  type AiModelDiscoveryResult,
 } from "../api/content-studio-ai-connections.api.js";
 import {
   fetchAiProviders,
+  type ContentStudioAiProviderDto,
   type ContentStudioAiProvidersResponse,
 } from "../api/content-studio-ai-providers.api.js";
 import {
@@ -33,6 +32,8 @@ import {
 } from "../context/content-studio-studio.context.js";
 import { CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL } from "../modals/ai-connection-form.modal.token.js";
 import { CONTENT_STUDIO_AI_CONSENT_MODAL } from "../modals/ai-consent.modal.token.js";
+import { CONTENT_STUDIO_AI_MODELS_MODAL } from "../modals/ai-models.modal.token.js";
+import { IMAGE_MODEL_FIELD } from "./studio/model-picker.helpers.js";
 import { INSTALLATION_WIDE_SCOPE } from "./studio/ai-connection-wizard.js";
 import "./studio/content-studio-data-protection-readiness.element.js";
 
@@ -62,7 +63,6 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
   @state() private _moreId?: string;
   @state() private _message?: string;
   @state() private _testResult?: AiConnectionTestResult;
-  @state() private _models?: AiModelDiscoveryResult;
   @state() private _lastVerified: Record<string, string> = {};
   @state() private _snapshot?: StudioSnapshot;
 
@@ -279,7 +279,6 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
   async #test(connection: AiConnectionView) {
     this._busyId = connection.id;
     this._testResult = undefined;
-    this._models = undefined;
     try {
       this._testResult = await testAiConnection(() => this.#authConfig(), connection.id);
       if (this._testResult.testedUtc) {
@@ -295,19 +294,22 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
     }
   }
 
-  async #discover(connection: AiConnectionView) {
-    this._busyId = connection.id;
-    this._models = undefined;
+  async #changeModels(connection: AiConnectionView, provider: ContentStudioAiProviderDto | undefined) {
     try {
-      this._models = await discoverAiModels(() => this.#authConfig(), connection.id);
-      this._message = this.localize.term(
-        "contentStudio_aiConnectionModelsFound",
-        String(this._models.models.length),
-      );
-    } catch (e) {
-      this._error = requestErrorKind(e);
-    } finally {
-      this._busyId = undefined;
+      const result = await umbOpenModal(this, CONTENT_STUDIO_AI_MODELS_MODAL, {
+        data: {
+          connection,
+          canListModels: provider?.capabilities.modelListing === true,
+          canMakePictures: provider?.configurationFields.some((f) => f.fieldId === IMAGE_MODEL_FIELD) === true,
+        },
+      });
+      if (result?.saved) {
+        this._message = this.localize.term("contentStudio_modelsSaved");
+        await this.#load();
+        await this.#studio?.refresh();
+      }
+    } catch {
+      /* cancelled */
     }
   }
 
@@ -374,11 +376,6 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
             ${this._testResult.message ?? (this._testResult.healthy ? "OK" : "Failed")}
           </p>`
         : nothing}
-      ${this._models?.models.length
-        ? html`<ul class="models">
-            ${this._models.models.map((m) => html`<li>${m.displayName} <span class="meta">${m.modelId}</span></li>`)}
-          </ul>`
-        : nothing}
     `;
   }
 
@@ -425,6 +422,9 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       </div>
       <p class="meta details">
         ${this.localize.term("contentStudio_aiConnectionModel")}: ${connection.modelId || "—"}
+        ${connection.settings?.[IMAGE_MODEL_FIELD]
+          ? ` · ${this.localize.term("contentStudio_aiConnectionPictureModel")}: ${connection.settings[IMAGE_MODEL_FIELD]}`
+          : ""}
         · ${this.localize.term("contentStudio_aiWizardWebsiteScope")}: ${this.#scopeLabel(connection.siteScopeKey)}
         ${verifiedAt ? ` · ${this.localize.term("contentStudio_aiConnectionLastVerified", verifiedAt)}` : ""}
       </p>
@@ -437,6 +437,13 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
           .disabled=${busy}
           @click=${() => void this.#editConnection(connection)}
           >${this.localize.term("contentStudio_aiConnectionEdit")}</uui-button
+        >
+        <uui-button
+          look="secondary"
+          data-testid="cs-ai-connection-models"
+          .disabled=${busy || !connection.providerInstalled}
+          @click=${() => void this.#changeModels(connection, provider)}
+          >${this.localize.term("contentStudio_modelsChange")}</uui-button
         >
         <uui-button
           look="secondary"
@@ -463,22 +470,16 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
           @click=${() => (this._moreId = this._moreId === connection.id ? undefined : connection.id)}
           >${this.localize.term("contentStudio_aiConnectionMore")}</uui-button
         >
-        ${this._moreId === connection.id ? this.#renderMoreActions(connection, provider, busy) : nothing}
+        ${this._moreId === connection.id ? this.#renderMoreActions(connection, busy) : nothing}
       </div>
     </li>`;
   }
 
   #renderMoreActions(
     connection: AiConnectionView,
-    provider: ContentStudioAiProvidersResponse["providers"][number] | undefined,
     busy: boolean,
   ) {
     return html`
-        ${provider?.capabilities.modelListing
-          ? html`<uui-button look="secondary" .disabled=${busy} @click=${() => void this.#discover(connection)}
-              >${this.localize.term("contentStudio_aiConnectionModels")}</uui-button
-            >`
-          : nothing}
         ${connection.credentialState === "Configured"
           ? html`<uui-button look="secondary" color="warning" .disabled=${busy} @click=${() => void this.#deleteCredential(connection)}
               >${this.localize.term("contentStudio_aiCredentialDelete")}</uui-button
@@ -580,10 +581,6 @@ export class ContentStudioAiProvidersElement extends UmbLitElement {
       gap: var(--uui-size-space-2);
       padding-top: var(--uui-size-space-2);
       border-top: 1px solid var(--uui-color-divider);
-    }
-    .models {
-      list-style: none;
-      padding: 0;
     }
     .error,
     .warn,

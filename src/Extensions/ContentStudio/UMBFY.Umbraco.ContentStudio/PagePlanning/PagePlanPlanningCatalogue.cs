@@ -135,7 +135,8 @@ public static class PagePlanPlanningCatalogue
                             key = p.Key.ToString("D"),
                             alias = p.Alias,
                             name = p.Name,
-                            generationClass = p.GenerationClass,
+                            // A list that AI writes must not reach the plan as work for an editor.
+                            generationClass = p.FilledBy == BlockFieldFiller.Ai ? PropertyGenerationClass.AiGeneratable : p.GenerationClass,
                         })
                         .ToArray(),
                     optionalContent = c.Properties

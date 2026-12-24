@@ -158,11 +158,11 @@ public sealed class CompatibleContentStudioAiProvider :
             throw CompatibleHttpTransport.Error(AiProviderErrorKind.Protocol, "The AI service returned an unexpected model list.");
         }
 
+        bool ownServer = Uri.TryCreate(connection.Endpoint, UriKind.Absolute, out Uri? endpoint) && endpoint.IsLoopback;
         return data.EnumerateArray()
-            .Select(item => String(item, "id"))
-            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(item => CompatibleModelReader.Read(item, ownServer))
+            .OfType<AiModelDescriptor>()
             .Take(CompatibleProviderConstants.MaxModelsReturned)
-            .Select(id => new AiModelDescriptor(id!, id!, []))
             .ToArray();
     }
 

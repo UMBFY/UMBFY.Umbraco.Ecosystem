@@ -119,6 +119,50 @@ public sealed class CompatibleProviderTests
         Assert.DoesNotContain("\"max_tokens\"", handler.Body);
     }
 
+    [Theory]
+    [InlineData("""{"prompt":"0","completion":"0"}""", AiModelBilling.Free, null, null)]
+    [InlineData("""{"prompt":"0","completion":"0","request":"0"}""", AiModelBilling.Free, null, null)]
+    [InlineData("""{"prompt":"0.000000075","completion":"0.0000003"}""", AiModelBilling.Paid, "0.075", "0.3")]
+    [InlineData("""{"prompt":0.000001,"completion":0}""", AiModelBilling.Paid, "1", "0")]
+    [InlineData("""{"prompt":"0","completion":"0","request":"0.01"}""", AiModelBilling.Unknown, null, null)]
+    [InlineData("""{"prompt":"-1","completion":"-1"}""", AiModelBilling.Unknown, null, null)]
+    [InlineData("""{"prompt":3,"completion":15}""", AiModelBilling.Unknown, null, null)]
+    [InlineData("""{"prompt":"0"}""", AiModelBilling.Unknown, null, null)]
+    [InlineData("\"free\"", AiModelBilling.Unknown, null, null)]
+    public async Task Models_AreFreeOrPaid_OnlyWhenTheServiceSaysSo(string pricing, AiModelBilling billing, string? input, string? output)
+    {
+        AiModelDescriptor model = Assert.Single(await Models("""{"data":[{"id":"a","pricing":PRICE}]}""".Replace("PRICE", pricing)));
+
+        Assert.Equal(billing, model.Billing);
+        Assert.Equal(input, model.Price?.InputPerMillion.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(output, model.Price?.OutputPerMillion.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("http://localhost:11434/v1", "small", AiModelBilling.OwnServer)]
+    [InlineData("http://localhost:11434/v1", "large:cloud", AiModelBilling.Unknown)]
+    [InlineData("https://ai.example.com/v1", "small", AiModelBilling.Unknown)]
+    public async Task Models_WithoutAPrice_AreOnlyFreeOnTheOwnServer(string endpoint, string id, AiModelBilling billing) =>
+        Assert.Equal(billing, Assert.Single(await Models("{\"data\":[{\"id\":\"" + id + "\"}]}", endpoint)).Billing);
+
+    [Fact]
+    public async Task Models_TakeNameAndAbilitiesFromAGateway()
+    {
+        IReadOnlyList<AiModelDescriptor> models = await Models("""
+            {"data":[
+              {"id":"a","name":"Model A","architecture":{"output_modalities":["text"]},"supported_parameters":["structured_outputs","tools"]},
+              {"id":"b","architecture":{"output_modalities":["image"]}},
+              {"id":"c","architecture":{"output_modalities":["audio"]}},
+              {"id":"d","name":5,"architecture":"?","supported_parameters":"?"}]}
+            """);
+
+        Assert.Equal("Model A", models[0].DisplayName);
+        Assert.Equal(["a:text,structured", "b:image", "c:other", "d:"], models.Select(m => m.ModelId + ":" + string.Join(',', m.CapabilityTags)));
+    }
+
+    private static Task<IReadOnlyList<AiModelDescriptor>> Models(string answer, string endpoint = "https://ai.example.com/v1") =>
+        new CompatibleContentStudioAiProvider(new CompatibleHttpTransport(new Handler(answer))).ListModelsAsync(Connection(endpoint));
+
     [Fact]
     public async Task ModelsAndConnectionTest_UseTheModelsRoute()
     {

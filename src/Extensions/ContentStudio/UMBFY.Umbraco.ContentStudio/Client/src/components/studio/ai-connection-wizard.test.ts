@@ -12,7 +12,6 @@ import {
   isMetadataOnlyConnectionChange,
   isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
-  modelLooksStructuredCapable,
   OPENAI_OFFICIAL_BASE_URL,
   OPENAI_PROVIDER_ID,
   isEverydayField,
@@ -163,11 +162,6 @@ describe("ai-connection-wizard helpers", () => {
   it("redacts secrets from provider messages", () => {
     expect(sanitizeProviderMessage("invalid sk-abc1234567890xyz")).toContain("sk-***");
     expect(sanitizeProviderMessage("Bearer abc.def.ghi")).toContain("Bearer ***");
-  });
-
-  it("detects structured-output capability tags", () => {
-    expect(modelLooksStructuredCapable(["text", "json_schema"])).toBe(true);
-    expect(modelLooksStructuredCapable(["embedding"])).toBe(false);
   });
 
   it("keeps ChatGPT account authorization informational when not operational", () => {

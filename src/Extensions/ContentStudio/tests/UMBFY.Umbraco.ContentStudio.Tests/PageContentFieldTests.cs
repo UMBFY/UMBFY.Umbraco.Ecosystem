@@ -119,6 +119,8 @@ public sealed class PageContentFieldTests
 
         Assert.Equal(["cta=Book a repair", "rows[0].more=See prices"], ideas.Select(i => $"{i.Key}={i.Value}").Order());
         Assert.Equal(["cta", "rows[0].more", "rows[1].more"], PageLinks.Slots(plan, values).Select(s => s.Slot));
+        Assert.Contains("'list' field", PageContentPrompt.BuildInstructions(plan.Fields, "en-US", false), StringComparison.Ordinal);
+        Assert.DoesNotContain("'list' field", PageContentPrompt.BuildInstructions(plan.Fields.Where(f => f.ItemFields.Count == 0).ToArray(), "en-US", false), StringComparison.Ordinal);
         Assert.Contains("link words", PageContentPrompt.BuildInstructions(PagePictures.WithIdeas(plan), "en-US", false), StringComparison.Ordinal);
         Assert.DoesNotContain("link words", PageContentPrompt.BuildInstructions(plan.Fields, "en-US", false), StringComparison.Ordinal);
 

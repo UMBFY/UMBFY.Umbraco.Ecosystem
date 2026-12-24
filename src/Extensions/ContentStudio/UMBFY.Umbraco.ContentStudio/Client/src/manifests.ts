@@ -3,6 +3,7 @@ import {
   CONTENT_SECTION_ALIAS,
   CONTENT_STUDIO_AI_CONNECTION_FORM_MODAL_ALIAS,
   CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
+  CONTENT_STUDIO_AI_MODELS_MODAL_ALIAS,
   CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
   CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
@@ -370,6 +371,12 @@ export const manifests: Array<UmbExtensionManifest> = [
     alias: CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
     name: "Content Studio AI Consent Modal",
     element: () => import("./modals/ai-consent.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: CONTENT_STUDIO_AI_MODELS_MODAL_ALIAS,
+    name: "Content Studio AI Models Modal",
+    element: () => import("./modals/ai-models.modal.element.js"),
   },
   {
     type: "modal",

@@ -54,6 +54,7 @@ Each adapter declares what it supports, and the engine adapts rather than assumi
 | Structured output | `Native` (provider enforces a JSON Schema), `ToolEmulated` (schema carried as a forced tool/function), or `PromptOnly` (schema in the instructions) | The mechanism differs by provider and by server version among "compatible" servers; it must be **probed or declared per connection**, not assumed. Package-side validation is authoritative in all three cases |
 | Model selection | Administrator picks a model id from a list or enters one | Model ids are customer configuration, stored as opaque strings. The package ships no model-name allowlist and makes no claim about model quality |
 | Model listing | Provider can enumerate models | Optional; manual entry is always available |
+| Free or paid | A label on each listed model | Comes from the prices that the service reports, or from a fact about the whole service. "Unknown" is shown as such. The package ships no price list, because it would soon be wrong |
 | Health | Cheap credential-and-endpoint check | Must not send site content |
 | Usage reporting | Provider returns token counts | If absent, usage is estimated and **labelled** as estimated |
 | Cost | Price per token | Not reported by providers uniformly; optional customer-entered price table. Cost is always an **estimate**, never a bill |

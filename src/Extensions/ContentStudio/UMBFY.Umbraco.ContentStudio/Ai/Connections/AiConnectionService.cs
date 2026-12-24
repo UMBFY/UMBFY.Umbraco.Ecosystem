@@ -31,7 +31,7 @@ public sealed class AiConnectionService : IAiConnectionService
         public const string CapabilityMissing = "CapabilityMissing";
     }
 
-    private const int MaxModels = 200;
+    private const int MaxModels = 500;
 
     private static readonly JsonSerializerOptions SettingsJsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -593,7 +593,13 @@ public sealed class AiConnectionService : IAiConnectionService
                     .Select(m => new AiModelDescriptor(
                         Cap(m.ModelId, ContentStudioAiConstants.MaxModelIdLength),
                         Cap(AiErrorSanitizer.Sanitize(m.DisplayName, resolved.Credential), 255),
-                        (m.CapabilityTags ?? []).Take(16).Select(t => Cap(t, 64)).ToArray()))
+                        (m.CapabilityTags ?? []).Take(16).Select(t => Cap(t, 64)).ToArray())
+                    {
+                        Billing = m.Billing,
+                        Price = m.Price is { InputPerMillion: >= 0, OutputPerMillion: >= 0 } price
+                            ? price with { Currency = Cap(price.Currency, 3) }
+                            : null,
+                    })
                     .ToArray();
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

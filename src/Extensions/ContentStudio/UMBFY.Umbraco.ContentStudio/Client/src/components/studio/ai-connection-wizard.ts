@@ -227,16 +227,6 @@ export function sanitizeProviderMessage(message: string | null | undefined): str
     .replace(/api[_-]?key["']?\s*[:=]\s*["']?[^"'&\s]+/gi, "api_key=***");
 }
 
-export function modelLooksStructuredCapable(tags: string[] | undefined): boolean {
-  const normalized = (tags ?? []).map((t) => t.toLowerCase());
-  return (
-    normalized.includes("structured") ||
-    normalized.includes("json") ||
-    normalized.includes("json_schema") ||
-    normalized.includes("structured_output")
-  );
-}
-
 /** Build the disabled ChatGPT account option when product policy has not authorised it. */
 export function chatgptAccountAuthorizationOption(operational: boolean): AiAccountAuthorizationOption {
   return {
