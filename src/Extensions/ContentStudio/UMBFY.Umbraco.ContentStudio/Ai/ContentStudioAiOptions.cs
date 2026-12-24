@@ -41,7 +41,7 @@ public sealed class ContentStudioAiOptions
     /// </summary>
     public bool AllowLocalOllamaEndpoints { get; set; }
 
-    public int MaxResponseBytes { get; set; } = 2_000_000;
+    public int MaxResponseBytes { get; set; } = 4_000_000;
 
     /// <summary>
     /// HTTP timeout for one outbound AI call. Keep it at or above the jobs section's <c>RequestTimeoutSeconds</c>,

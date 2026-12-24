@@ -61,6 +61,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(IncludeContentStudioOpenAiCompatible)' == 'true'">
     <ProjectReference Include="..\..\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible\UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.csproj" />
+    <ProjectReference Include="..\..\Extensions\ContentStudio\UMBFY.Umbraco.ContentStudio.AI.OpenRouter\UMBFY.Umbraco.ContentStudio.AI.OpenRouter.csproj" />
   </ItemGroup>
 
   <ItemGroup>

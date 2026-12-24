@@ -2233,6 +2233,14 @@
           "Umbraco.Cms.Core": "[17.0.0, 19.0.0)"
         }
       },
+      "umbfy.umbraco.contentstudio.ai.openrouter": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Extensions.Http": "[10.0.15, )",
+          "UMBFY.Umbraco.ContentStudio.AI.Abstractions": "[0.3.1, )",
+          "Umbraco.Cms.Core": "[17.0.0, 19.0.0)"
+        }
+      },
       "umbfy.umbraco.core": {
         "type": "Project",
         "dependencies": {

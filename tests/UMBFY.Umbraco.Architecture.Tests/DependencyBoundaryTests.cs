@@ -504,10 +504,12 @@ public sealed class DependencyBoundaryTests
         Assert.DoesNotContain("UMBFY.Umbraco.StarterKit", referenced);
     }
 
-    [Fact]
-    public void ContentStudioAiCompatible_ReferencesOnlyAiAbstractions()
+    [Theory]
+    [InlineData(typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.CompatibleProviderConstants))]
+    [InlineData(typeof(UMBFY.Umbraco.ContentStudio.AI.OpenRouter.OpenRouterProviderConstants))]
+    public void ContentStudioAiProvider_ReferencesOnlyAiAbstractions(Type provider)
     {
-        string[] referenced = typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.CompatibleProviderConstants)
+        string[] referenced = provider
             .Assembly
             .GetReferencedAssemblies()
             .Select(name => name.Name!)
@@ -532,6 +534,7 @@ public sealed class DependencyBoundaryTests
     [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.Abstractions", "UMBFY.Umbraco.ContentStudio.AI.Abstractions")]
     [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAI", "UMBFY.Umbraco.ContentStudio.AI.OpenAI")]
     [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible", "UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible")]
+    [InlineData("ContentStudio/UMBFY.Umbraco.ContentStudio.AI.OpenRouter", "UMBFY.Umbraco.ContentStudio.AI.OpenRouter")]
     public void ContentStudioFamily_DoesNotReferenceUmbracoAi(string relativeProjectDir, string assemblyName)
     {
         // ADR-0023: study Umbraco.AI as a reference only — never depend on it.
@@ -552,6 +555,8 @@ public sealed class DependencyBoundaryTests
                 typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAI.OpenAiProviderConstants).Assembly,
             "UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible" =>
                 typeof(UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.CompatibleProviderConstants).Assembly,
+            "UMBFY.Umbraco.ContentStudio.AI.OpenRouter" =>
+                typeof(UMBFY.Umbraco.ContentStudio.AI.OpenRouter.OpenRouterProviderConstants).Assembly,
             _ => throw new InvalidOperationException($"Unknown assembly {assemblyName}"),
         };
 

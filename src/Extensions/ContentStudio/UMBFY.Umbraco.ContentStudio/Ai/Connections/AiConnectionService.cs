@@ -31,7 +31,7 @@ public sealed class AiConnectionService : IAiConnectionService
         public const string CapabilityMissing = "CapabilityMissing";
     }
 
-    private const int MaxModels = 500;
+    private const int MaxModels = 1000;
 
     private static readonly JsonSerializerOptions SettingsJsonOptions = new(JsonSerializerDefaults.Web);
 

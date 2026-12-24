@@ -942,6 +942,7 @@ export default {
     aiWizardFinishAndEnable: "Finish and turn on",
     aiWizardChecking: "Checking the connection…",
     aiWizardCheckFailed: "The check failed. Look at the address and the API key, then continue again.",
+    aiWizardCheckFailedKey: "The check failed. Look at the API key, then continue again.",
     aiWizardCheckFailedAnswer: "The AI service answered:",
     aiWizardEndpointHelp: "The base address from your AI service, usually ending in /v1.",
     aiConnectionSecretKept: "Leave empty to keep the key you entered",
@@ -951,7 +952,7 @@ export default {
     aiWizardAuthApiKeyHelp: "Store a write-only API key with Data Protection.",
     aiOAuthNotAvailable:
       "Sign in with ChatGPT is not available until official commercial integration is authorised. Use an API key connection.",
-    aiWizardOpenAiEndpointFixed: "Uses the official OpenAI API endpoint. Authentication header and endpoint URL are not required.",
+    aiWizardEndpointFixed: "Content Studio already knows the address of this service. You only need your key.",
     aiWizardTrustedLocalHelp: "This provider uses a trusted local endpoint. No API key is stored.",
     aiWizardShowAdvanced: "More settings",
     aiWizardHideAdvanced: "Fewer settings",

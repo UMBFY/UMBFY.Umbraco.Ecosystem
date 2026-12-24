@@ -198,8 +198,8 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       this._displayName = provider.displayName;
     }
     this.#suggestedName = provider.displayName;
-    this._authenticationMode = defaultAuthenticationMode(provider.providerId, provider.authenticationModes);
-    this._endpointBaseUrl = defaultEndpointForProvider(provider.providerId, "");
+    this._authenticationMode = defaultAuthenticationMode(provider, provider.authenticationModes);
+    this._endpointBaseUrl = defaultEndpointForProvider(provider);
     const fields: Record<string, string> = {};
     for (const field of provider.configurationFields) {
       if (field.kind === "Password") continue; // secrets only via write-only _secret
@@ -232,7 +232,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
   }
 
   #simplified(): boolean {
-    return usesSimplifiedCredentialForm(this._providerId);
+    return usesSimplifiedCredentialForm(this.#provider());
   }
 
   #accountOptions() {
@@ -489,7 +489,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
         const body: AiConnectionWriteRequest = {
           providerId: this._providerId,
           displayName: this._displayName.trim(),
-          endpointBaseUrl: (this._endpointBaseUrl || defaultEndpointForProvider(this._providerId)).trim(),
+          endpointBaseUrl: (this._endpointBaseUrl || defaultEndpointForProvider(this.#provider())).trim(),
           modelId: this._modelId.trim(),
           authenticationMode: this._authenticationMode,
           settings,
@@ -1251,7 +1251,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
                 ? html`<p class="meta">${this.localize.term("contentStudio_aiWizardTrustedLocalHelp")}</p>`
                 : nothing}
             `
-          : html`<p class="meta">${this.localize.term("contentStudio_aiWizardOpenAiEndpointFixed")}</p>`}
+          : html`<p class="meta">${this.localize.term("contentStudio_aiWizardEndpointFixed")}</p>`}
 
         ${this.data?.mode === "edit" && this.#needsSecret()
           ? html`<label class="check">
@@ -1365,7 +1365,7 @@ export class ContentStudioAiConnectionFormModalElement extends UmbModalBaseEleme
       </p>`;
     }
     return html`<div class="banner danger" role="alert" data-testid="cs-ai-wizard-verify-result">
-      <strong>${this.localize.term("contentStudio_aiWizardCheckFailed")}</strong>
+      <strong>${this.localize.term(this.#simplified() ? "contentStudio_aiWizardCheckFailedKey" : "contentStudio_aiWizardCheckFailed")}</strong>
       ${message ? html`<div>${this.localize.term("contentStudio_aiWizardCheckFailedAnswer")} ${message}</div>` : nothing}
     </div>`;
   }

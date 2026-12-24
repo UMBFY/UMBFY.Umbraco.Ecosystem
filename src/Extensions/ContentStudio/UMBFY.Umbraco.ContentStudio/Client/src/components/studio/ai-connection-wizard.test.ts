@@ -12,8 +12,6 @@ import {
   isMetadataOnlyConnectionChange,
   isSecuritySensitiveConnectionChange,
   isStudioSelectionCurrent,
-  OPENAI_OFFICIAL_BASE_URL,
-  OPENAI_PROVIDER_ID,
   isEverydayField,
   outboundHostSettingFor,
   previousWizardStep,
@@ -38,10 +36,14 @@ import {
 } from "./ai-connection-wizard.js";
 
 describe("ai-connection-wizard helpers", () => {
-  it("defaults OpenAI to the official endpoint and API key mode", () => {
-    expect(usesSimplifiedCredentialForm(OPENAI_PROVIDER_ID)).toBe(true);
-    expect(defaultEndpointForProvider(OPENAI_PROVIDER_ID)).toBe(OPENAI_OFFICIAL_BASE_URL);
-    expect(defaultAuthenticationMode(OPENAI_PROVIDER_ID, ["BearerToken", "ApiKeyHeader"])).toBe("ApiKeyHeader");
+  it("asks for a key only when the service has one address", () => {
+    const fixed = { providerId: "a", fixedEndpoint: "https://ai.example.com/v1" };
+    expect(usesSimplifiedCredentialForm(fixed)).toBe(true);
+    expect(defaultEndpointForProvider(fixed)).toBe("https://ai.example.com/v1");
+    expect(defaultAuthenticationMode(fixed, ["BearerToken", "ApiKeyHeader"])).toBe("ApiKeyHeader");
+    expect(usesSimplifiedCredentialForm({ providerId: "b", fixedEndpoint: null })).toBe(false);
+    expect(defaultEndpointForProvider({ providerId: "b" })).toBe("");
+    expect(defaultAuthenticationMode({ providerId: "b" }, ["BearerToken", "ApiKeyHeader"])).toBe("BearerToken");
   });
 
   it("asks for the connection, then the model, then consent", () => {

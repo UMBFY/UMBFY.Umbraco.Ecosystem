@@ -257,7 +257,7 @@ jobs:
       - name: Pack and check
         shell: pwsh
         run: |
-          foreach ($name in 'ContentStudio.AI.Abstractions', 'ContentStudio.AI.OpenAI', 'ContentStudio.AI.OpenAICompatible', 'ContentStudio') {
+          foreach ($name in 'ContentStudio.AI.Abstractions', 'ContentStudio.AI.OpenAI', 'ContentStudio.AI.OpenAICompatible', 'ContentStudio.AI.OpenRouter', 'ContentStudio') {
             ./scripts/Pack-Extension.ps1 -Name $name
             ./scripts/Validate-Package.ps1 -Name $name
           }

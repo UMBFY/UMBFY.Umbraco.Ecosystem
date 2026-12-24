@@ -8,7 +8,14 @@ public sealed record AiProviderDescriptor(
     string ContractVersion,
     IReadOnlyList<AiAuthenticationMode> AuthenticationModes,
     AiProviderCapabilities Capabilities,
-    IReadOnlyList<AiConfigurationFieldDescriptor> ConfigurationFields);
+    IReadOnlyList<AiConfigurationFieldDescriptor> ConfigurationFields)
+{
+    /// <summary>
+    /// The address of a service that has only one. The setup then asks for a key and no address. The provider still
+    /// has to refuse another host.
+    /// </summary>
+    public string? FixedEndpoint { get; init; }
+}
 
 public sealed record AiProviderCapabilities(
     bool TextGeneration,

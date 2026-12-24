@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add the optional `AiProviderDescriptor.FixedEndpoint`: the setup then asks for a key and no address.
 - Add `AiModelDescriptor.Billing` (`AiModelBilling`) and `AiModelDescriptor.Price` (`AiModelPrice`), both optional. Set them
   only from what the service reports, or from a fact about the whole service. The tags `image` and `other` are now known.
 - Add `AddContentStudioAiProviderHost` and `AiProviderHost`: a provider package declares the fixed public host of its service.

@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Next
+- **Added:** the package `UMBFY.Umbraco.ContentStudio.AI.OpenRouter`: one key for the models of many makers, free and paid. You
+  only enter the key, and choose whether services that may keep content or train on it are allowed.
+- **Changed:** `MaxResponseBytes` is now 4,000,000 by default, because the model list of a large gateway came close to the limit.
 - **Added:** "Change models" on an AI connection lists the models of the service, with search and a filter for free and paid. A
   model is labelled free, paid, or running on your own server, with its price when the service reports one. The text model and
   the picture model are changed in one place, without a new key or consent. The setup of a connection uses the same list.

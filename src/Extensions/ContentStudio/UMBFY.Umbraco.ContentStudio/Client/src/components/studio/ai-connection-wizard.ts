@@ -3,8 +3,6 @@
  * Secrets must never be logged, stringified into URLs, or persisted in presentation state.
  */
 
-export const OPENAI_PROVIDER_ID = "umbfy.contentstudio.ai.openai";
-export const OPENAI_OFFICIAL_BASE_URL = "https://api.openai.com/";
 export const PILOT_FAKE_PROVIDER_ID = "umbfy.contentstudio.ai.pilot-fake";
 export const PILOT_FAKE_ENDPOINT = "http://127.0.0.1:9";
 export const INSTALLATION_WIDE_SCOPE = "00000000-0000-0000-0000-000000000000";
@@ -72,23 +70,23 @@ export type AiConnectionWizardScope = {
   generation: number;
 };
 
-/** OpenAI (and similar official adapters) hide technical endpoint/auth header fields. */
-export function usesSimplifiedCredentialForm(providerId: string): boolean {
-  return (providerId ?? "").trim().toLowerCase() === OPENAI_PROVIDER_ID;
+type ProviderAddress = { providerId: string; fixedEndpoint?: string | null };
+
+/** A service with one address hides the technical address and key header fields. */
+export function usesSimplifiedCredentialForm(provider: ProviderAddress | undefined): boolean {
+  return !!provider?.fixedEndpoint;
 }
 
-export function defaultEndpointForProvider(providerId: string, fallback = ""): string {
-  const id = (providerId ?? "").trim().toLowerCase();
-  if (id === OPENAI_PROVIDER_ID) return OPENAI_OFFICIAL_BASE_URL;
-  if (id === PILOT_FAKE_PROVIDER_ID) return PILOT_FAKE_ENDPOINT;
-  return fallback;
+export function defaultEndpointForProvider(provider: ProviderAddress | undefined, fallback = ""): string {
+  if (provider?.fixedEndpoint) return provider.fixedEndpoint;
+  return provider?.providerId.trim().toLowerCase() === PILOT_FAKE_PROVIDER_ID ? PILOT_FAKE_ENDPOINT : fallback;
 }
 
 export function defaultAuthenticationMode(
-  providerId: string,
+  provider: ProviderAddress | undefined,
   modes: string[] | undefined,
 ): string {
-  if (usesSimplifiedCredentialForm(providerId)) return "ApiKeyHeader";
+  if (usesSimplifiedCredentialForm(provider)) return "ApiKeyHeader";
   const usable = (modes ?? []).filter((m) => m && m !== "None");
   return usable[0] ?? "ApiKeyHeader";
 }

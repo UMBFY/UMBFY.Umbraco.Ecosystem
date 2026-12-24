@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
+using UMBFY.Umbraco.ContentStudio.AI.ChatCompletions;
 using Xunit;
 
 namespace UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible.Tests;
@@ -124,7 +125,10 @@ public sealed class CompatibleProviderTests
     [InlineData("""{"prompt":"0","completion":"0","request":"0"}""", AiModelBilling.Free, null, null)]
     [InlineData("""{"prompt":"0.000000075","completion":"0.0000003"}""", AiModelBilling.Paid, "0.075", "0.3")]
     [InlineData("""{"prompt":0.000001,"completion":0}""", AiModelBilling.Paid, "1", "0")]
-    [InlineData("""{"prompt":"0","completion":"0","request":"0.01"}""", AiModelBilling.Unknown, null, null)]
+    [InlineData("""{"prompt":"0","completion":"0","request":"0.01"}""", AiModelBilling.Paid, null, null)]
+    [InlineData("""{"prompt":"0","completion":"0","image_token":"0.00001","web_search":"0"}""", AiModelBilling.Paid, null, null)]
+    [InlineData("""{"prompt":"0.000001","completion":"0.000007","image_output":"0.00003"}""", AiModelBilling.Paid, null, null)]
+    [InlineData("""{"prompt":"0","completion":"0","web_search":"0.01"}""", AiModelBilling.Free, null, null)]
     [InlineData("""{"prompt":"-1","completion":"-1"}""", AiModelBilling.Unknown, null, null)]
     [InlineData("""{"prompt":3,"completion":15}""", AiModelBilling.Unknown, null, null)]
     [InlineData("""{"prompt":"0"}""", AiModelBilling.Unknown, null, null)]
@@ -145,6 +149,25 @@ public sealed class CompatibleProviderTests
     public async Task Models_WithoutAPrice_AreOnlyFreeOnTheOwnServer(string endpoint, string id, AiModelBilling billing) =>
         Assert.Equal(billing, Assert.Single(await Models("{\"data\":[{\"id\":\"" + id + "\"}]}", endpoint)).Billing);
 
+    [Theory]
+    [InlineData("a", "text", AiModelBilling.Free)]
+    [InlineData("a", "image", AiModelBilling.Unknown)]
+    [InlineData("a:free", "image", AiModelBilling.Free)]
+    public async Task Models_WithoutTextAnswers_AreNotFreeJustBecauseTokensCostNothing(string id, string output, AiModelBilling billing) =>
+        Assert.Equal(billing, Assert.Single(await Models(
+            "{\"data\":[{\"id\":\"" + id + "\",\"pricing\":{\"prompt\":\"0\",\"completion\":\"0\"},\"architecture\":{\"output_modalities\":[\"" + output + "\"]}}]}")).Billing);
+
+    [Theory]
+    [InlineData("""{"error":{"code":429,"message":"Busy"}}""", AiProviderErrorKind.RateLimited, true)]
+    [InlineData("""{"error":{"code":402,"message":"No credit"}}""", AiProviderErrorKind.QuotaExceeded, false)]
+    [InlineData("""{"choices":[{"finish_reason":"error","error":{"code":502,"message":"Down"},"message":{"content":""}}]}""", AiProviderErrorKind.ProviderUnavailable, true)]
+    public async Task AnErrorInsideASuccessfulAnswer_IsStillAnError(string answer, AiProviderErrorKind kind, bool retryable)
+    {
+        AiProviderException ex = await Assert.ThrowsAsync<AiProviderException>(() => Generate(new Handler(answer)));
+        Assert.Equal((kind, retryable), (ex.Error.Kind, ex.Error.Retryable));
+        Assert.Contains(ex.Error.SanitizedMessage, answer, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Models_TakeNameAndAbilitiesFromAGateway()
     {
@@ -161,13 +184,13 @@ public sealed class CompatibleProviderTests
     }
 
     private static Task<IReadOnlyList<AiModelDescriptor>> Models(string answer, string endpoint = "https://ai.example.com/v1") =>
-        new CompatibleContentStudioAiProvider(new CompatibleHttpTransport(new Handler(answer))).ListModelsAsync(Connection(endpoint));
+        new CompatibleContentStudioAiProvider(new ChatCompletionsTransport(new Handler(answer))).ListModelsAsync(Connection(endpoint));
 
     [Fact]
     public async Task ModelsAndConnectionTest_UseTheModelsRoute()
     {
         var handler = new Handler("""{"data":[{"id":"a"},{"name":"no-id"},{"id":"b"}]}""");
-        var provider = new CompatibleContentStudioAiProvider(new CompatibleHttpTransport(handler));
+        var provider = new CompatibleContentStudioAiProvider(new ChatCompletionsTransport(handler));
         AiResolvedConnection connection = Connection("https://ai.example.com/v1");
         Assert.Equal(["a", "b"], (await provider.ListModelsAsync(connection)).Select(m => m.ModelId));
         Assert.True((await provider.TestConnectionAsync(connection)).Healthy);
@@ -212,7 +235,7 @@ public sealed class CompatibleProviderTests
     public async Task WithoutAnImageModel_NothingIsSent()
     {
         var handler = new Handler("{}");
-        var provider = new CompatibleContentStudioAiProvider(new CompatibleHttpTransport(handler));
+        var provider = new CompatibleContentStudioAiProvider(new ChatCompletionsTransport(handler));
         Assert.False(provider.CanGenerateImages(new Dictionary<string, string>()));
         Assert.True(provider.CanGenerateImages(new Dictionary<string, string> { ["imageModel"] = "m" }));
         await Assert.ThrowsAsync<AiProviderException>(() => GenerateImage(handler, []));
@@ -220,7 +243,7 @@ public sealed class CompatibleProviderTests
     }
 
     private static Task<AiImageGenerationResult> GenerateImage(Handler handler, Dictionary<string, string> settings) =>
-        new CompatibleContentStudioAiProvider(new CompatibleHttpTransport(handler)).GenerateImageAsync(
+        new CompatibleContentStudioAiProvider(new ChatCompletionsTransport(handler)).GenerateImageAsync(
             Connection("https://ai.example.com/v1", settings),
             new AiImageGenerationRequest("c", "A bicycle", AiImageShape.Landscape, TimeSpan.FromSeconds(5)));
 
@@ -229,7 +252,7 @@ public sealed class CompatibleProviderTests
         string endpoint = "https://ai.example.com/v1",
         Dictionary<string, string>? settings = null,
         AiCredentialMaterial? credential = null) =>
-        new CompatibleContentStudioAiProvider(new CompatibleHttpTransport(handler)).GenerateStructuredAsync(
+        new CompatibleContentStudioAiProvider(new ChatCompletionsTransport(handler)).GenerateStructuredAsync(
             Connection(endpoint, settings, credential),
             new AiStructuredGenerationRequest(
                 "c", "model-a", "Write.", [new("brief", "one"), new("brand", "two")], Schema, 900, TimeSpan.FromSeconds(5)));

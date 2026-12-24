@@ -4,22 +4,22 @@ using System.Text;
 using System.Text.Json;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 
-namespace UMBFY.Umbraco.ContentStudio.AI.OpenAICompatible;
+namespace UMBFY.Umbraco.ContentStudio.AI.ChatCompletions;
 
 /// <summary>
 /// HTTP over the core AiEgress named client, which enforces the deployment host allowlist, TLS and address checks.
 /// </summary>
-internal sealed class CompatibleHttpTransport
+internal sealed class ChatCompletionsTransport
 {
     private const int MaxMessageLength = 300;
 
     private readonly IHttpClientFactory? _httpClientFactory;
     private readonly HttpMessageHandler? _handler;
 
-    public CompatibleHttpTransport(IHttpClientFactory httpClientFactory) =>
+    public ChatCompletionsTransport(IHttpClientFactory httpClientFactory) =>
         _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
 
-    internal CompatibleHttpTransport(HttpMessageHandler handler) =>
+    internal ChatCompletionsTransport(HttpMessageHandler handler) =>
         _handler = handler ?? throw new ArgumentNullException(nameof(handler));
 
     /// <summary>Sends one call and returns the parsed success body; every failure becomes a sanitised provider error.</summary>
@@ -46,12 +46,17 @@ internal sealed class CompatibleHttpTransport
             using HttpResponseMessage response = await client
                 .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
-            int maxBytes = image ? AiImageResponse.MaxResponseBytes : CompatibleProviderConstants.MaxResponseBytes;
+            int maxBytes = image ? AiImageResponse.MaxResponseBytes : ChatCompletionsDefaults.MaxResponseBytes;
             string body = await ReadBoundedAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
-                throw new AiProviderException(MapError(response, body, secret));
+                throw new AiProviderException(MapError(response.StatusCode, response.Headers.RetryAfter?.Delta, body, secret));
 
-            return JsonDocument.Parse(body);
+            JsonDocument document = JsonDocument.Parse(body);
+            // Gateways answer 200 and then put the error of the service behind them in the body.
+            if (FailureStatus(document.RootElement) is not { } status)
+                return document;
+            document.Dispose();
+            throw new AiProviderException(MapError(status, null, body, secret));
         }
         catch (JsonException)
         {
@@ -98,7 +103,7 @@ internal sealed class CompatibleHttpTransport
         }
 
         if (connection.CredentialMaterial is not AiBearerTokenCredential
-            && connection.Settings.TryGetValue(CompatibleProviderConstants.KeyHeaderFieldId, out string? header)
+            && connection.Settings.TryGetValue(ChatCompletionsDefaults.KeyHeaderFieldId, out string? header)
             && string.Equals(header, "api-key", StringComparison.OrdinalIgnoreCase))
         {
             message.Headers.TryAddWithoutValidation("api-key", secret);
@@ -108,23 +113,47 @@ internal sealed class CompatibleHttpTransport
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
     }
 
-    private static AiProviderError MapError(HttpResponseMessage response, string body, string? secret)
+    private static AiProviderError MapError(HttpStatusCode status, TimeSpan? retryAfter, string body, string? secret)
     {
-        string message = Sanitize(ReadErrorMessage(body) ?? $"The AI service returned HTTP {(int)response.StatusCode}.", secret);
-        return response.StatusCode switch
+        string message = Sanitize(ReadErrorMessage(body) ?? $"The AI service returned HTTP {(int)status}.", secret);
+        return status switch
         {
             HttpStatusCode.Unauthorized => new(AiProviderErrorKind.Authentication, message, false),
             HttpStatusCode.Forbidden => new(AiProviderErrorKind.Authorization, message, false),
             HttpStatusCode.PaymentRequired => new(AiProviderErrorKind.QuotaExceeded, message, false),
             HttpStatusCode.TooManyRequests when AiProviderQuota.IsExhausted(body) =>
                 new(AiProviderErrorKind.QuotaExceeded, message, false),
-            HttpStatusCode.TooManyRequests => new(AiProviderErrorKind.RateLimited, message, true, response.Headers.RetryAfter?.Delta),
+            HttpStatusCode.TooManyRequests => new(AiProviderErrorKind.RateLimited, message, true, retryAfter),
             HttpStatusCode.RequestTimeout => new(AiProviderErrorKind.Timeout, message, true),
             HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => new(AiProviderErrorKind.InvalidRequest, message, false),
             HttpStatusCode.NotFound => new(AiProviderErrorKind.Configuration, message, false),
             >= HttpStatusCode.InternalServerError => new(AiProviderErrorKind.ProviderUnavailable, message, true),
             _ => new(AiProviderErrorKind.Protocol, message, false),
         };
+    }
+
+    /// <summary>Null when the answer is not an error. An error without a usable code counts as a failed gateway.</summary>
+    private static HttpStatusCode? FailureStatus(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+            return null;
+        if (!IsError(root, out JsonElement error)
+            && !(root.TryGetProperty("choices", out JsonElement choices) && choices.ValueKind == JsonValueKind.Array
+                && choices.GetArrayLength() > 0 && IsError(choices[0], out error)))
+        {
+            return null;
+        }
+
+        return error.TryGetProperty("code", out JsonElement code) && code.ValueKind == JsonValueKind.Number
+            && code.TryGetInt32(out int number) && number is >= 400 and <= 599
+                ? (HttpStatusCode)number
+                : HttpStatusCode.BadGateway;
+    }
+
+    private static bool IsError(JsonElement item, out JsonElement error)
+    {
+        error = default;
+        return item.ValueKind == JsonValueKind.Object && item.TryGetProperty("error", out error) && error.ValueKind == JsonValueKind.Object;
     }
 
     private static string Sanitize(string message, string? secret)
@@ -146,7 +175,14 @@ internal sealed class CompatibleHttpTransport
                 root = root[0];
             if (root.ValueKind != JsonValueKind.Object)
                 return null;
-            if (root.TryGetProperty("error", out JsonElement error))
+            if (!root.TryGetProperty("error", out JsonElement error)
+                && root.TryGetProperty("choices", out JsonElement choices) && choices.ValueKind == JsonValueKind.Array
+                && choices.GetArrayLength() > 0)
+            {
+                IsError(choices[0], out error);
+            }
+
+            if (error.ValueKind != JsonValueKind.Undefined)
             {
                 if (error.ValueKind == JsonValueKind.String)
                     return error.GetString();
@@ -184,7 +220,7 @@ internal sealed class CompatibleHttpTransport
     {
         HttpClient client = _handler is not null
             ? new HttpClient(_handler, disposeHandler: false)
-            : _httpClientFactory!.CreateClient(CompatibleProviderConstants.EgressHttpClientName);
+            : _httpClientFactory!.CreateClient(ChatCompletionsDefaults.EgressHttpClientName);
         // Core owns the per-request and per-job timeouts through the cancellation token.
         client.Timeout = Timeout.InfiniteTimeSpan;
         return client;

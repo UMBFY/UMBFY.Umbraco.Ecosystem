@@ -99,7 +99,10 @@ public sealed class OpenAiContentStudioAiProvider :
                     Required: false,
                     HelpText: "Model id for making pictures. Leave empty to turn picture generation off.",
                     Placeholder: null),
-            ]);
+            ])
+        {
+            FixedEndpoint = OpenAiProviderConstants.OfficialBaseUrl,
+        };
 
     public async Task<AiProviderHealthResult> TestConnectionAsync(
         AiResolvedConnection connection,

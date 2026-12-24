@@ -17,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-$packages = @('ContentStudio', 'ContentStudio.AI.Abstractions', 'ContentStudio.AI.OpenAI', 'ContentStudio.AI.OpenAICompatible')
+$packages = @('ContentStudio', 'ContentStudio.AI.Abstractions', 'ContentStudio.AI.OpenAI', 'ContentStudio.AI.OpenAICompatible', 'ContentStudio.AI.OpenRouter')
 
 # Outside the repository, so that its Directory.Build files do not apply.
 $workRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("umbfy-content-studio-install-" + [Guid]::NewGuid().ToString('n'))
