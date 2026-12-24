@@ -22,7 +22,7 @@ public sealed class NPocoBusinessProfileStore : IBusinessProfileStore
     public Task<IReadOnlyList<BusinessProfileDto>> ListProfilesAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         List<BusinessProfileDto> rows = scope.Database.Fetch<BusinessProfileDto>(
             $"SELECT * FROM {Profiles} ORDER BY displayName ASC");
         scope.Complete();
@@ -32,7 +32,7 @@ public sealed class NPocoBusinessProfileStore : IBusinessProfileStore
     public Task<BusinessProfileDto?> GetProfileAsync(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         BusinessProfileDto? row = scope.Database.SingleOrDefaultById<BusinessProfileDto>(id);
         scope.Complete();
         return Task.FromResult(row);
@@ -41,7 +41,7 @@ public sealed class NPocoBusinessProfileStore : IBusinessProfileStore
     public Task<BusinessProfileDto?> FindProfileByNameAsync(string displayName, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         BusinessProfileDto? row = scope.Database.FirstOrDefault<BusinessProfileDto>(
             $"SELECT * FROM {Profiles} WHERE displayName = @0",
             displayName);
@@ -54,7 +54,7 @@ public sealed class NPocoBusinessProfileStore : IBusinessProfileStore
         ArgumentNullException.ThrowIfNull(dto);
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(dto);
         scope.Database.Insert(audit);
         scope.Complete();
@@ -70,7 +70,7 @@ public sealed class NPocoBusinessProfileStore : IBusinessProfileStore
         ArgumentNullException.ThrowIfNull(dto);
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $@"UPDATE {Profiles}
 SET displayName = @0, status = @1, businessDocumentJson = @2, brandDocumentJson = @3,
@@ -101,7 +101,7 @@ WHERE id = @7 AND revision = @8",
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         Sql sql = new Sql($"SELECT * FROM {Assignments} WHERE 1=1");
         if (profileId is Guid profile)
             sql = sql.Append(" AND profileId = @0", profile);
@@ -116,7 +116,7 @@ WHERE id = @7 AND revision = @8",
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         BusinessSiteAssignmentDto? row = scope.Database.FirstOrDefault<BusinessSiteAssignmentDto>(
             $"SELECT * FROM {Assignments} WHERE siteRootKey = @0",
             siteRootKey);
@@ -134,7 +134,7 @@ WHERE id = @7 AND revision = @8",
         ArgumentNullException.ThrowIfNull(dto);
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
 
         // Refuse to attach an archived profile (closes archive-vs-assign races).
         string? status = scope.Database.ExecuteScalar<string?>(
@@ -183,7 +183,7 @@ WHERE id = @5 AND revision = @6 AND siteRootKey = @7",
     public Task<BusinessSiteAssignmentDto?> GetAssignmentAsync(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         BusinessSiteAssignmentDto? row = scope.Database.SingleOrDefaultById<BusinessSiteAssignmentDto>(id);
         scope.Complete();
         return Task.FromResult(row);
@@ -202,7 +202,7 @@ WHERE id = @5 AND revision = @6 AND siteRootKey = @7",
         ArgumentNullException.ThrowIfNull(profileAudit);
         ArgumentNullException.ThrowIfNull(assignmentAudits);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $@"UPDATE {Profiles}
 SET displayName = @0, status = @1, businessDocumentJson = @2, brandDocumentJson = @3,
@@ -244,7 +244,7 @@ WHERE id = @7 AND revision = @8",
     {
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"DELETE FROM {Assignments} WHERE id = @0 AND revision = @1",
             id,
@@ -265,7 +265,7 @@ WHERE id = @7 AND revision = @8",
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         List<BusinessCultureOverrideDto> rows = scope.Database.Fetch<BusinessCultureOverrideDto>(
             $"SELECT * FROM {Cultures} WHERE profileId = @0 ORDER BY culture ASC",
             profileId);
@@ -279,7 +279,7 @@ WHERE id = @7 AND revision = @8",
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         BusinessCultureOverrideDto? row = scope.Database.FirstOrDefault<BusinessCultureOverrideDto>(
             $"SELECT * FROM {Cultures} WHERE profileId = @0 AND culture = @1",
             profileId,
@@ -296,7 +296,7 @@ WHERE id = @7 AND revision = @8",
         ArgumentNullException.ThrowIfNull(dto);
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(dto);
         scope.Database.Insert(audit);
         scope.Complete();
@@ -312,7 +312,7 @@ WHERE id = @7 AND revision = @8",
         ArgumentNullException.ThrowIfNull(dto);
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $@"UPDATE {Cultures}
 SET businessDocumentJson = @0, brandDocumentJson = @1, revision = @2, updatedUtc = @3, updatedBy = @4
@@ -343,7 +343,7 @@ WHERE id = @5 AND revision = @6",
     {
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"DELETE FROM {Cultures} WHERE id = @0 AND revision = @1",
             id,
@@ -364,7 +364,7 @@ WHERE id = @5 AND revision = @6",
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         List<KnowledgeSourceDto> rows = scope.Database.Fetch<KnowledgeSourceDto>(
             $"SELECT * FROM {Knowledge} WHERE profileId = @0 ORDER BY updatedUtc DESC",
             profileId);
@@ -375,7 +375,7 @@ WHERE id = @5 AND revision = @6",
     public Task<KnowledgeSourceDto?> GetKnowledgeSourceAsync(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         KnowledgeSourceDto? row = scope.Database.SingleOrDefaultById<KnowledgeSourceDto>(id);
         scope.Complete();
         return Task.FromResult(row);
@@ -389,7 +389,7 @@ WHERE id = @5 AND revision = @6",
         ArgumentNullException.ThrowIfNull(dto);
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(dto);
         scope.Database.Insert(audit);
         scope.Complete();
@@ -405,7 +405,7 @@ WHERE id = @5 AND revision = @6",
         ArgumentNullException.ThrowIfNull(dto);
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $@"UPDATE {Knowledge}
 SET sourceKind = @0, contentKey = @1, siteRootKey = @2, culture = @3, displayLabel = @4, manualText = @5,
@@ -448,7 +448,7 @@ WHERE id = @15 AND revision = @16",
     {
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"DELETE FROM {Knowledge} WHERE id = @0 AND revision = @1",
             id,
@@ -471,7 +471,7 @@ WHERE id = @15 AND revision = @16",
     {
         cancellationToken.ThrowIfCancellationRequested();
         take = Math.Clamp(take, 1, 500);
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         // Provider-agnostic: fetch ordered rows then apply take (audit volume is bounded by retention later).
         List<BusinessAuditDto> rows = scope.Database.Fetch<BusinessAuditDto>(
             profileId is Guid p

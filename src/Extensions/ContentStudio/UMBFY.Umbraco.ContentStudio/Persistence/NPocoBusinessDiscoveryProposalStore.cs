@@ -127,7 +127,7 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
         if (items.Count == 0 || items.Count > ContentStudioPersistenceConstants.MaxBusinessDiscoveryItems)
             throw new InvalidOperationException("Discovery item count is out of bounds.");
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -180,7 +180,7 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
         cancellationToken.ThrowIfCancellationRequested();
 
         DateTime now = DateTime.UtcNow;
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Proposals}
@@ -238,7 +238,7 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
         ArgumentNullException.ThrowIfNull(items);
         cancellationToken.ThrowIfCancellationRequested();
         DateTime now = DateTime.UtcNow;
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Proposals}
@@ -287,7 +287,7 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
         cancellationToken.ThrowIfCancellationRequested();
 
         DateTime now = DateTime.UtcNow;
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Proposals}
@@ -339,7 +339,7 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
         DateTime now = DateTime.UtcNow;
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Proposals}
@@ -374,7 +374,7 @@ public sealed class NPocoBusinessDiscoveryProposalStore : IBusinessDiscoveryProp
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
         DateTime now = DateTime.UtcNow;
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Proposals}

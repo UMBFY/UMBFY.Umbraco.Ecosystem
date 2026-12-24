@@ -135,7 +135,7 @@ public sealed class NPocoProposalStore : IProposalStore
         if (items.Count == 0 || items.Count > ContentStudioPersistenceConstants.MaxProposalItems)
             throw new InvalidOperationException("Proposal item count is out of bounds.");
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -204,7 +204,7 @@ public sealed class NPocoProposalStore : IProposalStore
         cancellationToken.ThrowIfCancellationRequested();
 
         DateTime now = DateTime.UtcNow;
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Proposals}
@@ -261,7 +261,7 @@ public sealed class NPocoProposalStore : IProposalStore
         cancellationToken.ThrowIfCancellationRequested();
 
         DateTime now = DateTime.UtcNow;
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Proposals}

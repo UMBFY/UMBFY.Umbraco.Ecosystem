@@ -190,6 +190,86 @@ jobs:
           dotnet build tests/UMBFY.Ecosystem.Infrastructure.Tests/UMBFY.Ecosystem.Infrastructure.Tests.csproj -c Release --no-restore
           dotnet test tests/UMBFY.Ecosystem.Infrastructure.Tests/UMBFY.Ecosystem.Infrastructure.Tests.csproj -c Release --no-build --filter "FullyQualifiedName~SqlServerPersistenceTests"
 
+  # Content Studio on SQL Server, for both Umbraco versions: package migrations, queue, translation and pictures in a
+  # real site. Without CONTENT_STUDIO_SQLSERVER_CONNECTION the same tests use SQLite, or do nothing: keep it set here.
+  content-studio-sqlserver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        umbraco: ['17', '18']
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: "Your_password123"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Your_password123' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+          --health-start-period 30s
+    env:
+      CONTENT_STUDIO_SQLSERVER_CONNECTION: "Server=127.0.0.1,1433;User Id=sa;Password=Your_password123;TrustServerCertificate=True;Encrypt=True"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Site tests
+        run: dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.HostTests -c Release -p:UmbracoChannel=${{ matrix.umbraco }}
+      - name: Table rules
+        run: dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.Tests -c Release -p:UmbracoChannel=${{ matrix.umbraco }} --filter "FullyQualifiedName~ContentStudioSqlServerSchemaTests"
+
+  # The packages as a customer gets them: packed with the release scripts, checked, and installed in a new site.
+  content-studio-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Pack and check
+        shell: pwsh
+        run: |
+          foreach ($name in 'ContentStudio.AI.Abstractions', 'ContentStudio.AI.OpenAI', 'ContentStudio.AI.OpenAICompatible', 'ContentStudio') {
+            ./scripts/Pack-Extension.ps1 -Name $name
+            ./scripts/Validate-Package.ps1 -Name $name
+          }
+      - name: Install in a new Umbraco 17 and 18 site
+        run: pwsh ./scripts/Validate-ContentStudio-CleanInstall.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: content-studio-packages
+          path: artifacts/packages/ContentStudio*/
+          retention-days: 7
+
   environment-manager-live-validation:
     if: >
       github.repository == 'UMBFY/UMBFY.Umbraco.Ecosystem' &&

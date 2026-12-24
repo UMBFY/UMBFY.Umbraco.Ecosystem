@@ -27,7 +27,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         GenerationJobDto? existing = scope.Database.FirstOrDefault<GenerationJobDto>(
             $"SELECT * FROM {Jobs} WHERE idempotencyKey = @0",
             job.IdempotencyKey);
@@ -159,7 +159,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         // Read then conditional claim; contention is resolved by affected-row count, not locks.
         List<GenerationJobDto> candidates = scope.Database.Fetch<GenerationJobDto>(
             $"SELECT * FROM {Jobs} WHERE state = @0 ORDER BY priority DESC, createdUtc ASC",
@@ -231,7 +231,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -263,7 +263,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         if (job.ProposalId == Guid.Empty)
             throw new InvalidOperationException("Cannot complete a generation job without a validated proposal id.");
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -310,7 +310,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -353,7 +353,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -394,7 +394,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         GenerationJobDto? job = scope.Database.SingleOrDefaultById<GenerationJobDto>(id);
         if (job is null)
         {
@@ -490,7 +490,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         cancellationToken.ThrowIfCancellationRequested();
         int recovered = 0;
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         List<GenerationJobDto> expired = scope.Database.Fetch<GenerationJobDto>(
             $"SELECT * FROM {Jobs} WHERE state = @0 AND leaseExpiresUtc < @1",
             GenerationJobStates.Running,
@@ -591,7 +591,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
         cancellationToken.ThrowIfCancellationRequested();
         int take = Math.Clamp(batchSize, 1, 500);
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         // Only terminal states; never Queued/Running. Bound in memory so SQL stays portable.
         List<Guid> ids = scope.Database.Fetch<Guid>(
             $"""
@@ -642,7 +642,7 @@ public sealed class NPocoGenerationJobStore : IGenerationJobStore
     {
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(audit);
         scope.Complete();
         return Task.CompletedTask;

@@ -26,7 +26,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         ArgumentNullException.ThrowIfNull(job);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         if (!string.IsNullOrWhiteSpace(job.IdempotencyKey))
         {
             KnowledgeExtractionJobDto? existing = scope.Database.FirstOrDefault<KnowledgeExtractionJobDto>(
@@ -72,7 +72,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         List<KnowledgeExtractionJobDto> candidates = scope.Database.Fetch<KnowledgeExtractionJobDto>(
             $"SELECT * FROM {Jobs} WHERE state = @0 ORDER BY createdUtc ASC",
             KnowledgeExtractionJobStates.Queued);
@@ -132,7 +132,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -158,7 +158,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         ArgumentNullException.ThrowIfNull(job);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -189,7 +189,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         ArgumentNullException.ThrowIfNull(job);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -220,7 +220,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         ArgumentNullException.ThrowIfNull(job);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -247,7 +247,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         KnowledgeExtractionJobDto? job = scope.Database.SingleOrDefaultById<KnowledgeExtractionJobDto>(id);
         if (job is null)
         {
@@ -303,7 +303,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         List<KnowledgeExtractionJobDto> expired = scope.Database.Fetch<KnowledgeExtractionJobDto>(
             $"SELECT * FROM {Jobs} WHERE state = @0 AND leaseExpiresUtc < @1",
             KnowledgeExtractionJobStates.Running,
@@ -365,7 +365,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         batchSize = Math.Clamp(batchSize, 1, 500);
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         List<KnowledgeExtractionJobDto> expired = scope.Database.Fetch<KnowledgeExtractionJobDto>(
             $"""
              SELECT * FROM {Jobs}
@@ -394,7 +394,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         batchSize = Math.Clamp(batchSize, 1, 500);
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         // Skip items whose source is currently Extracting (in-flight).
         List<Guid> expiredIds = scope.Database.Fetch<Guid>(
             $"""
@@ -423,7 +423,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute(
             $"""
              UPDATE {Jobs}
@@ -452,7 +452,7 @@ public sealed class NPocoKnowledgeExtractionStore : IKnowledgeExtractionStore
         ArgumentNullException.ThrowIfNull(fence);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         if (!LeaseFenceHolds(scope, fence))
         {
             scope.Complete();
@@ -504,7 +504,7 @@ WHERE id = @9 AND revision = @10",
         ArgumentNullException.ThrowIfNull(fence);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         if (!LeaseFenceHolds(scope, fence))
         {
             scope.Complete();
@@ -649,7 +649,7 @@ WHERE id = @9 AND revision = @10",
     public Task<int> DeleteItemsBySourceAsync(Guid sourceId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int deleted = scope.Database.Execute($"DELETE FROM {Items} WHERE sourceId = @0", sourceId);
         scope.Complete();
         return Task.FromResult(deleted);
@@ -662,7 +662,7 @@ WHERE id = @9 AND revision = @10",
     {
         ArgumentNullException.ThrowIfNull(source);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $@"UPDATE {Sources}
 SET sourceRevision = @0, extractedUtc = @1, contentFingerprint = @2, lastError = @3, itemCount = @4,

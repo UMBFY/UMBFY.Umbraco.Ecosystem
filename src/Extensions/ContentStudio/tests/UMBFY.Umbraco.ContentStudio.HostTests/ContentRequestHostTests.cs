@@ -260,7 +260,7 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
     public async Task UrgentWork_StartsBeforeWorkThatWasAskedForEarlier()
     {
         IContent[] pages = [CreatePage("First"), CreatePage("Second"), CreatePage("Urgent")];
-        PauseWorker(true);
+        host.PauseWorker(true);
         try
         {
             foreach (IContent page in pages)
@@ -289,7 +289,7 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
         }
         finally
         {
-            PauseWorker(false);
+            host.PauseWorker(false);
         }
     }
 
@@ -329,7 +329,7 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
             .CountCreatedByPrincipalOnDayAsync(host.Admin.Key, DateTime.UtcNow.Date);
 
         // One more job is allowed, and the request needs two.
-        SetJobOption("MaxJobsPerUserPerDay", (today + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        host.SetJobOption("MaxJobsPerUserPerDay", (today + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
         try
         {
             var refused = await Assert.ThrowsAsync<PagePlanningValidationException>(() => Service.StartAsync(request, host.Admin));
@@ -338,7 +338,7 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
         }
         finally
         {
-            SetJobOption("MaxJobsPerUserPerDay", "200");
+            host.SetJobOption("MaxJobsPerUserPerDay", "200");
         }
 
         Assert.Equal(2, (await Service.StartAsync(request, host.Admin)).Started);
@@ -363,20 +363,6 @@ public sealed class ContentRequestHostTests(ContentStudioHost host)
 
     private IUser CreateStranger() =>
         host.Get<IUserService>().CreateUserWithIdentity($"stranger {Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.invalid");
-
-    private void SetJobOption(string name, string value)
-    {
-        var configuration = (IConfigurationRoot)host.Get<IConfiguration>();
-        configuration[$"UMBFY:ContentStudio:Ai:Jobs:{name}"] = value;
-        configuration.Reload();
-    }
-
-    private void PauseWorker(bool pause)
-    {
-        SetJobOption("WorkerEnabled", pause ? "false" : "true");
-        // Let a round that already started finish.
-        Thread.Sleep(1500);
-    }
 
     private IContent CreatePage(string name, IContent? parent = null, IContentType? type = null)
     {

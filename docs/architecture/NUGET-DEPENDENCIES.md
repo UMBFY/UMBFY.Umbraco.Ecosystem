@@ -37,9 +37,12 @@ Installing any UMBFY package installs the **UMBFY Hub**: the UMBFY backoffice se
 1. `Shared/v1.1.0`
 2. `Hub/v1.0.0`
 3. Extensions (`Collaboration/v1.1.0`, `ContentGuard/v1.1.0`, `MediaOrder/v0.2.0`, `EnvironmentManager/…`, `StarterKit/…`)
+4. Content Studio: `ContentStudio.AI.Abstractions/v0.3.1`, then `ContentStudio/…`, `ContentStudio.AI.OpenAI/…` and
+   `ContentStudio.AI.OpenAICompatible/…`
 
-`scripts/Validate-ReleaseDependencies.ps1` refuses an extension release unless Shared and Hub are declared with the
-public ranges and are already on nuget.org. `scripts/Validate-Package.ps1` checks the same ranges in the nuspec.
+`scripts/Validate-ReleaseDependencies.ps1` refuses a release unless the UMBFY packages it needs are declared with the
+right versions and are already on nuget.org. `scripts/Validate-Package.ps1` checks the same versions in the nuspec.
+`Get-UmbfyRequiredDependency` in `scripts/common.ps1` lists them for both.
 
 ## Uninstalling
 
@@ -55,7 +58,7 @@ last.
 UMBFY.Umbraco.ContentStudio.AI.Abstractions (0.3.1)
   └─ Microsoft.Extensions.DependencyInjection.Abstractions
 
-UMBFY.Umbraco.ContentStudio (0.3.27)
+UMBFY.Umbraco.ContentStudio (0.4.1)
   ├─ UMBFY.Umbraco.Shared [1.1.0,2.0.0)
   ├─ UMBFY.Umbraco.Hub [1.0.0,2.0.0)
   ├─ UMBFY.Umbraco.ContentStudio.AI.Abstractions 0.3.1
@@ -70,7 +73,7 @@ UMBFY.Umbraco.ContentStudio.AI.OpenAI (0.1.1)
   └─ Umbraco.Cms.Core [17.0.0,19.0.0)
 ```
 
-  `scripts/Pack-Extension.ps1` rewrites the Content Studio → AI.Abstractions nuspec dependency to **0.3.1**
-  so a Content Studio `-p:Version=` pack does not cascade that Version onto Abstractions. Pack AI.Abstractions
-  and AI.OpenAI from their own `.csproj` `Version` properties (do not pass a Content Studio Version override
-  into those packs).
+  The AI packages live in the folder of Content Studio, but are packed and released under their own name:
+  `scripts/Pack-Extension.ps1 -Name ContentStudio.AI.OpenAI`, tag `ContentStudio.AI.OpenAI/v…`. The script sets the
+  dependency on AI.Abstractions to **0.3.1**, whatever `-Version` the packed package gets.
+  `scripts/Validate-ContentStudio-CleanInstall.ps1` installs the packed files in a new Umbraco 17 and 18 site.

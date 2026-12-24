@@ -101,7 +101,7 @@ public sealed class NPocoApplyStore : IApplyStore
         ArgumentNullException.ThrowIfNull(items);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         try
         {
             scope.Database.Insert(operation);
@@ -133,7 +133,7 @@ public sealed class NPocoApplyStore : IApplyStore
         cancellationToken.ThrowIfCancellationRequested();
 
         DateTime now = DateTime.UtcNow;
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $"""
              UPDATE {Proposals}
@@ -187,7 +187,7 @@ public sealed class NPocoApplyStore : IApplyStore
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         PersistOperationOutcome(scope, operation, items);
 
         scope.Database.Execute(
@@ -224,7 +224,7 @@ public sealed class NPocoApplyStore : IApplyStore
     {
         ArgumentNullException.ThrowIfNull(operation);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute(
             $"""
              UPDATE {Ops}
@@ -251,7 +251,7 @@ public sealed class NPocoApplyStore : IApplyStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         batchSize = Math.Clamp(batchSize, 1, 500);
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         // Portable: no LIMIT/TOP — fetch ordered candidates and take in memory (batch is bounded).
         List<Guid> ids = scope.Database.Fetch<Guid>(
                 $"""

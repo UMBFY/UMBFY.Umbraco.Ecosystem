@@ -24,6 +24,11 @@
 - **Added:** Overview shows what waits for your review and how much work is in progress.
 - **Changed:** Health & SEO starts with the numbers and what to fix first. Blocks says which blocks AI can fill and who fills
   each field. Technical details are folded away on both.
+- **Fixed:** an upgrade failed on SQL Server when the package already had data there (`ALTER TABLE only allows columns to be
+  added that can contain nulls`), so Umbraco reported a failed package migration. New required columns now get a value.
+- **Fixed:** on SQLite, two things that saved at the same moment, such as the job worker and an editor who asks for a
+  translation, could wait for each other for minutes and then fail.
+- **Fixed:** the AI packages could not be packed or released with the release scripts, and Content Studio needs one of them.
 - **Fixed:** Activity showed the first 25 jobs only. Older ones can now be opened too.
 - **Fixed:** the number of pages to improve on Overview counted every language, so it differed from Health & SEO.
 - **Fixed:** AI jobs running longer than one lease heartbeat (about 40 seconds by default) lost their finished result.

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlClient;
 using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Contracts;
 using UMBFY.Umbraco.ContentStudio.Ai;
 using UMBFY.Umbraco.ContentStudio.Ai.Connections;
@@ -24,15 +25,26 @@ public sealed class ContentStudioHostCollection : ICollectionFixture<ContentStud
     public const string Name = "Content Studio host";
 }
 
-/// <summary>A running Umbraco site with its own small set of block types, created here and unknown to the package.</summary>
+/// <summary>
+/// A running Umbraco site with its own small set of block types, created here and unknown to the package.
+/// It uses SQLite, or a new database on SQL Server when <see cref="SqlServerVariable"/> is set.
+/// </summary>
 public sealed class ContentStudioHost : IAsyncLifetime
 {
     public const string English = "en-US";
     public const string Danish = "da-DK";
     public const string German = "de-DE";
 
+    /// <summary>A connection to SQL Server that may create databases. The schema tests use the same variable.</summary>
+    private const string SqlServerVariable = "CONTENT_STUDIO_SQLSERVER_CONNECTION";
+
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"umbfy-cs-host-{Guid.NewGuid():N}");
+    private readonly string? _sqlServer = Environment.GetEnvironmentVariable(SqlServerVariable) is { Length: > 0 } value ? value : null;
+    private string? _sqlDatabase;
     private WebApplication? _app;
+
+    /// <summary>True when the site runs on SQL Server.</summary>
+    public bool UsesSqlServer => _sqlServer is not null;
 
     public ScriptedAiProvider Ai { get; } = new();
     public IServiceProvider Services => _app!.Services;
@@ -65,6 +77,7 @@ public sealed class ContentStudioHost : IAsyncLifetime
     {
         Directory.CreateDirectory(Path.Combine(_root, "wwwroot"));
         Directory.CreateDirectory(Path.Combine(_root, "Views"));
+        (string connectionString, string providerName) = await CreateDatabaseAsync();
         WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             ContentRootPath = _root,
@@ -74,8 +87,8 @@ public sealed class ContentStudioHost : IAsyncLifetime
         builder.Configuration.Sources.Clear();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:umbracoDbDSN"] = $"Data Source={Path.Combine(_root, "test.sqlite.db")};Cache=Shared;Foreign Keys=True;Pooling=True",
-            ["ConnectionStrings:umbracoDbDSN_ProviderName"] = "Microsoft.Data.Sqlite",
+            ["ConnectionStrings:umbracoDbDSN"] = connectionString,
+            ["ConnectionStrings:umbracoDbDSN_ProviderName"] = providerName,
             ["Umbraco:CMS:Global:InstallMissingDatabase"] = "true",
             ["Umbraco:CMS:Unattended:InstallUnattended"] = "true",
             ["Umbraco:CMS:Unattended:UpgradeUnattended"] = "true",
@@ -140,6 +153,7 @@ public sealed class ContentStudioHost : IAsyncLifetime
             await _app.DisposeAsync();
         }
 
+        await DropSqlDatabaseAsync();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         try
         {
@@ -149,6 +163,38 @@ public sealed class ContentStudioHost : IAsyncLifetime
         {
             // A temporary folder that is still locked is harmless.
         }
+    }
+
+    private async Task<(string ConnectionString, string ProviderName)> CreateDatabaseAsync()
+    {
+        if (_sqlServer is null)
+        {
+            return ($"Data Source={Path.Combine(_root, "test.sqlite.db")};Cache=Shared;Foreign Keys=True;Pooling=True", "Microsoft.Data.Sqlite");
+        }
+
+        string name = $"cs_host_{Guid.NewGuid():N}";
+        await ExecuteOnSqlServerAsync($"CREATE DATABASE [{name}]");
+        _sqlDatabase = name;
+        return (new SqlConnectionStringBuilder(_sqlServer) { InitialCatalog = name }.ConnectionString, "Microsoft.Data.SqlClient");
+    }
+
+    private async Task DropSqlDatabaseAsync()
+    {
+        if (_sqlDatabase is null)
+            return;
+
+        SqlConnection.ClearAllPools();
+        await ExecuteOnSqlServerAsync(
+            $"ALTER DATABASE [{_sqlDatabase}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{_sqlDatabase}]");
+    }
+
+    private async Task ExecuteOnSqlServerAsync(string sql)
+    {
+        await using var connection = new SqlConnection(_sqlServer);
+        await connection.OpenAsync();
+        await using SqlCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
     }
 
     private async Task CreateSchemaAsync()
@@ -262,6 +308,21 @@ public sealed class ContentStudioHost : IAsyncLifetime
         IAiTransmissionConsentService service = Get<IAiTransmissionConsentService>();
         AiConsentView consent = (await service.GetAsync(ConsentId))!;
         await service.RevokeAsync(consent.Id, consent.Revision, Admin.Key);
+    }
+
+    public void SetJobOption(string name, string value)
+    {
+        var configuration = (IConfigurationRoot)Get<IConfiguration>();
+        configuration[$"UMBFY:ContentStudio:Ai:Jobs:{name}"] = value;
+        configuration.Reload();
+    }
+
+    /// <summary>Stops the job worker for a test that needs the queue for itself.</summary>
+    public void PauseWorker(bool pause)
+    {
+        SetJobOption("WorkerEnabled", pause ? "false" : "true");
+        // Let a round that already started finish.
+        Thread.Sleep(1500);
     }
 
     private async Task<IDataType> DataTypeAsync(Guid key) => (await Get<IDataTypeService>().GetAsync(key))!;

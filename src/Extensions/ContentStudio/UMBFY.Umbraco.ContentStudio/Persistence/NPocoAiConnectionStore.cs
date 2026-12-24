@@ -70,7 +70,7 @@ public sealed class NPocoAiConnectionStore : IAiConnectionStore
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(connection);
         if (credential is not null)
             scope.Database.Insert(credential);
@@ -90,7 +90,7 @@ public sealed class NPocoAiConnectionStore : IAiConnectionStore
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         if (!UpdateConnectionRow(scope.Database, connection, expectedRevision))
             return Task.FromResult(false);
 
@@ -115,7 +115,7 @@ public sealed class NPocoAiConnectionStore : IAiConnectionStore
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute($"DELETE FROM {Credentials} WHERE connectionId = @0", connection.Id);
         scope.Database.Insert(credential);
         connection.CredentialId = credential.Id;
@@ -139,7 +139,7 @@ public sealed class NPocoAiConnectionStore : IAiConnectionStore
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         connection.CredentialId = null;
         if (!UpdateConnectionRow(scope.Database, connection, expectedRevision))
             return Task.FromResult(false);
@@ -160,7 +160,7 @@ public sealed class NPocoAiConnectionStore : IAiConnectionStore
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int current = scope.Database.ExecuteScalar<int>(
             $"SELECT COUNT(*) FROM {Connections} WHERE id = @0 AND revision = @1",
             id,
@@ -183,7 +183,7 @@ public sealed class NPocoAiConnectionStore : IAiConnectionStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute($"UPDATE {Connections} SET status = @0 WHERE id = @1", status, id);
         if (audit is not null)
             scope.Database.Insert(audit);
@@ -239,7 +239,7 @@ public sealed class NPocoAiConnectionStore : IAiConnectionStore
 
         try
         {
-            using IScope scope = _scopeProvider.CreateScope();
+            using IScope scope = _scopeProvider.CreateWriteScope();
             int active = scope.Database.ExecuteScalar<int>(
                 $"SELECT COUNT(*) FROM {Consents} WHERE connectionId = @0 AND siteRootKey = @1 AND activeSlot = @2",
                 consent.ConnectionId,
@@ -272,7 +272,7 @@ public sealed class NPocoAiConnectionStore : IAiConnectionStore
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute(
             $@"UPDATE {Consents}
 SET revoked = @0, revokedBy = @1, revokedUtc = @2, activeSlot = id, revision = revision + 1
@@ -301,7 +301,7 @@ WHERE id = @3 AND revision = @4 AND activeSlot = @5",
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = InvalidateActiveConsents(scope.Database, connectionId, siteRootKey, reason, audit.ActorKey, audit.OccurredUtc);
         if (affected > 0)
             scope.Database.Insert(audit);
@@ -313,7 +313,7 @@ WHERE id = @3 AND revision = @4 AND activeSlot = @5",
     {
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(audit);
         scope.Complete();
         return Task.CompletedTask;
@@ -338,7 +338,7 @@ WHERE id = @3 AND revision = @4 AND activeSlot = @5",
     public Task<int> PurgeAuditOlderThanAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int affected = scope.Database.Execute($"DELETE FROM {Audit} WHERE occurredUtc < @0", cutoffUtc);
         scope.Complete();
         return Task.FromResult(affected);
@@ -358,7 +358,7 @@ WHERE id = @3 AND revision = @4 AND activeSlot = @5",
 
         try
         {
-            using IScope scope = _scopeProvider.CreateScope();
+            using IScope scope = _scopeProvider.CreateWriteScope();
             AiKeyRingCanaryDto? existing = scope.Database.FirstOrDefault<AiKeyRingCanaryDto>($"SELECT * FROM {Canary}");
             if (existing is not null)
             {
@@ -381,7 +381,7 @@ WHERE id = @3 AND revision = @4 AND activeSlot = @5",
     public Task TouchKeyRingCanaryAsync(Guid id, DateTime verifiedUtc, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Execute($"UPDATE {Canary} SET verifiedUtc = @0 WHERE id = @1", verifiedUtc, id);
         scope.Complete();
         return Task.CompletedTask;
@@ -391,7 +391,7 @@ WHERE id = @3 AND revision = @4 AND activeSlot = @5",
     {
         ArgumentNullException.ThrowIfNull(transaction);
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         scope.Database.Insert(transaction);
         scope.Complete();
         return Task.CompletedTask;
@@ -414,7 +414,7 @@ WHERE id = @3 AND revision = @4 AND activeSlot = @5",
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         string sql = siteScopeKey is Guid site
             ? $@"UPDATE {OAuthTransactions}
 SET consumedUtc = @0
@@ -442,7 +442,7 @@ WHERE state = @1 AND ownerUserKey = @2 AND consumedUtc IS NULL AND expiresUtc > 
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         DateTime noLease = ContentStudioPersistenceConstants.NoLeaseExpiresUtc;
         int updated = scope.Database.Execute(
             $@"UPDATE {Credentials}
@@ -466,7 +466,7 @@ AND (refreshLeaseExpiresUtc <= @5 OR refreshLeaseExpiresUtc = @6)",
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int updated = scope.Database.Execute(
             $@"UPDATE {Credentials}
 SET refreshLeaseExpiresUtc = @0, refreshLeaseOwner = @1
@@ -496,7 +496,7 @@ WHERE connectionId = @2 AND refreshLeaseOwner = @3",
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int leased = scope.Database.Execute(
             $@"UPDATE {Credentials}
 SET revision = revision
@@ -537,7 +537,7 @@ AND refreshLeaseOwner = @3 AND refreshLeaseExpiresUtc > @4",
         ArgumentNullException.ThrowIfNull(audit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int leased = scope.Database.Execute(
             $@"UPDATE {Credentials}
 SET revision = revision
@@ -562,7 +562,7 @@ WHERE connectionId = @0 AND refreshLeaseOwner = @1 AND refreshLeaseExpiresUtc > 
     public Task<int> DeleteExpiredOAuthTransactionsAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using IScope scope = _scopeProvider.CreateScope();
+        using IScope scope = _scopeProvider.CreateWriteScope();
         int deleted = scope.Database.Execute($"DELETE FROM {OAuthTransactions} WHERE expiresUtc < @0", cutoffUtc);
         scope.Complete();
         return Task.FromResult(deleted);

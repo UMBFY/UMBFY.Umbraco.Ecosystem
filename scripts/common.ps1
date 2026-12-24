@@ -18,6 +18,28 @@ $UmbfyHubDependencyRange = '[1.0.0,2.0.0)'
 $UmbfyContentStudioAiAbstractionsDependencyVersion = '0.3.1'
 $UmbfyContentStudioAiAbstractionsPackageId = 'UMBFY.Umbraco.ContentStudio.AI.Abstractions'
 
+# Packages released on their own that live in the folder of another extension: <Extension>.<Rest>, such as
+# ContentStudio.AI.OpenAI. They are plain libraries, so they carry no client, no Hub and no Shared.
+function Test-IsLibraryPackage {
+    param([Parameter(Mandatory)][string]$Name)
+    return $Name.StartsWith('ContentStudio.AI.', [System.StringComparison]::Ordinal)
+}
+
+# The UMBFY packages, with their declared versions, that a package must depend on.
+function Get-UmbfyRequiredDependency {
+    param([Parameter(Mandatory)][string]$Name)
+    $required = [ordered]@{}
+    if (-not (Test-IsSharedPackage $Name) -and -not (Test-IsStandalonePackage $Name) -and -not (Test-IsLibraryPackage $Name)) {
+        $required['UMBFY.Umbraco.Shared'] = $UmbfySharedDependencyRange
+        if (-not (Test-IsHubPackage $Name)) { $required['UMBFY.Umbraco.Hub'] = $UmbfyHubDependencyRange }
+    }
+    $usesAbstractions = $Name -eq 'ContentStudio' -or (Test-IsLibraryPackage $Name)
+    if ($usesAbstractions -and "UMBFY.Umbraco.$Name" -ne $UmbfyContentStudioAiAbstractionsPackageId) {
+        $required[$UmbfyContentStudioAiAbstractionsPackageId] = $UmbfyContentStudioAiAbstractionsDependencyVersion
+    }
+    return $required
+}
+
 function Test-IsHubPackage {
     param([Parameter(Mandatory)][string]$Name)
     return $Name -eq 'Hub'
@@ -194,11 +216,14 @@ function Assert-UmbfyArtifactIdentity {
 
 function Add-UmbfyDependenciesToFeed {
     # Clean-install checks restore from a local feed: every extension needs Shared and Hub, so pack them when the
-    # artifacts are missing and copy the primary nupkgs into the feed.
-    param([Parameter(Mandatory)][string]$FeedDir)
+    # artifacts are missing and copy the primary nupkgs into the feed. -Also adds more packages of ours.
+    param(
+        [Parameter(Mandatory)][string]$FeedDir,
+        [string[]]$Also = @()
+    )
     # #266: resolve by what the artifact was packed from, not by whether a file happens to exist, so a run
     # cannot install last week's Shared or Hub against this week's package.
-    foreach ($name in @('Shared', 'Hub')) {
+    foreach ($name in @('Shared', 'Hub') + $Also) {
         $artifact = Resolve-UmbfyPackedArtifact -Name $name
         Copy-Item -LiteralPath $artifact.Path -Destination $FeedDir
         $snupkg = [System.IO.Path]::ChangeExtension($artifact.Path, '.snupkg')
@@ -225,7 +250,7 @@ function Clear-UmbfyGlobalPackageCache {
     }
 
     foreach ($package in Get-ChildItem $FeedDir -Filter 'UMBFY.Umbraco.*.nupkg' -ErrorAction SilentlyContinue) {
-        if ($package.Name -notmatch '^(?<id>UMBFY\.Umbraco\.[^.]+)\.(?<version>[0-9].*)\.nupkg$') { continue }
+        if ($package.Name -notmatch '^(?<id>UMBFY\.Umbraco\..+?)\.(?<version>[0-9]+\.[0-9].*)\.nupkg$') { continue }
         $cached = Join-Path $globalPackages (Join-Path $Matches['id'].ToLowerInvariant() $Matches['version'])
         if (Test-Path -LiteralPath $cached) {
             Remove-Item -LiteralPath $cached -Recurse -Force
@@ -245,6 +270,9 @@ function Get-ExtensionRoot {
     }
 
     $root = Join-Path (Get-RepoRoot) "src/Extensions/$Name"
+    if (Test-IsLibraryPackage $Name) {
+        $root = Join-Path (Get-RepoRoot) "src/Extensions/$($Name.Split('.')[0])/UMBFY.Umbraco.$Name"
+    }
     if (-not (Test-Path $root)) {
         throw "Extension '$Name' was not found at $root"
     }
