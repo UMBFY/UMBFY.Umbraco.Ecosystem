@@ -24,6 +24,10 @@ Nothing yet.
   component. Before, they always said `variant-default`, so the designs could not be told apart in the page (#265).
 - The Columns designs are labelled 33/67 and 67/33, as stored and rendered, instead of 30/70 and 70/30. Ids
   unchanged.
+- The Agency & Studio home page no longer asks "Have a project in mind?" twice in a row. Its call-to-action band
+  ("Let's make your next launch count", "Book an intro call") now leads into the footer's question instead of
+  repeating it. Only new websites change; an existing site keeps its content. A kit test now fails for any kit
+  page whose CTA band repeats the footer's heading.
 
 - **An upgrade reaches returning visitors at once (#268).** The kit's own front-end files (`umbfy-site.css`,
   `umbfy-icons.css`, `umbfy-enhance.js` and every script it loads, the header menu, Back to top, consent and
