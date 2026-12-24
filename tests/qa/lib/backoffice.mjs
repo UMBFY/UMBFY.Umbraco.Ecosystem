@@ -1,6 +1,7 @@
 // Signing in to the backoffice once per worker, and calling the Management API with the token the
 // backoffice itself obtained. No arbitrary waits: every step waits on the condition it asserts.
 import { expect } from "@playwright/test";
+import { siteOrigin } from "./site.mjs";
 
 export const backofficeOrigin = () => process.env.UMBFY_QA_BACKOFFICE ?? "https://localhost:44372";
 
@@ -93,15 +94,22 @@ export async function ensureSiteUnderTest(api) {
   const theme = kit?.themes?.[0] ?? catalog.body?.themes?.[0];
   if (!kit) throw new Error("the host offers no starter site to create");
 
-  const created = await api("umbfy/starter-kit/starter-sites", {
-    method: "POST",
-    data: {
-      kitId: kit.id ?? kit.kitId,
-      themeId: theme?.id ?? theme ?? "",
-      siteName: "QA Pipeline",
-      includeComponentShowcase: true,
-    },
-  });
+  // The front-end suites open "/" on the site under test. A host can already serve another root there (the CI
+  // host seeds a synthetic home before the run), and without a domain Umbraco routes "/" to the first root, so
+  // the new website takes the host the run tests against. If that host already belongs to a website, it is
+  // created without one, as before.
+  const data = {
+    kitId: kit.id ?? kit.kitId,
+    themeId: theme?.id ?? theme ?? "",
+    siteName: QA_SITE_NAME,
+    includeComponentShowcase: true,
+    hostname: new URL(siteOrigin()).host,
+  };
+  let created = await api("umbfy/starter-kit/starter-sites", { method: "POST", data });
+  if (created.body?.success === false && /already assigned/i.test(created.body?.error ?? "")) {
+    const { hostname, ...withoutHost } = data;
+    created = await api("umbfy/starter-kit/starter-sites", { method: "POST", data: withoutHost });
+  }
   if (!created.ok || created.body?.success === false) {
     throw new Error(`creating the QA website failed: ${created.status} ${JSON.stringify(created.body)}`);
   }
