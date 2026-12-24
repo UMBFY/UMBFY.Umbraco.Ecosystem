@@ -878,7 +878,7 @@ Two defects in the checks themselves were found and fixed on the way. Neither is
 - **`sk-first-website.mjs` reused the token of the page's last request.** The dashboard sends nothing while an import runs, so a slow import outlived the token, and the check reported 401 and no websites. On a 401 it now gets a fresh token in a second tab and retries once.
 - **A restart could leave a host running.** The new provenance block in `Run-StarterKitCleanHost.ps1` first landed between an `if` and its `else`, so a restart failed after it had launched its host. The orphan then slowed the next run. The block now runs before the host is launched.
 
-Finding for the owner, not changed here: the Agency & Studio home page shows "Have a project in mind?" twice in a row, as the orange call-to-action band and then the dark footer band. This is kit content, visible on every new Agency & Studio site.
+Finding for the owner, not changed here: the Agency & Studio home page shows "Have a project in mind?" twice in a row, as the orange call-to-action band and then the dark footer band. This is kit content, visible on every new Agency & Studio site. **Fixed in 0.106.0:** the band now reads "Let's make your next launch count" with "Book an intro call". `NoKitPage_RepeatsTheFootersCallToAction` guards every kit. A new Agency website on Umbraco 18.4 shows the footer's question once.
 
 ## 24. #268: anti-spam, caching and the first paint, measured (24 December 2026)
 
