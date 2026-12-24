@@ -51,6 +51,7 @@ public sealed record UmbfySitemapPage(
 /// <param name="IncludeRoot">List the start page itself (the XML sitemap lists Home; the block lists what is below its start page).</param>
 /// <param name="Cacheable">False in preview, where unpublished pages show.</param>
 /// <param name="ChosenBranch">The Site Map block lists a section an editor chose: pages kept out of search engines are listed there.</param>
+/// <param name="Culture">ADR-0023: the language whose URLs are written, on a website whose pages vary by culture; null otherwise.</param>
 public sealed record UmbfySitemapScope(
     UmbfySitemapKind Kind,
     UmbfyEntitlements Entitlements,
@@ -60,7 +61,8 @@ public sealed record UmbfySitemapScope(
     int MaxDepth = int.MaxValue,
     bool IncludeRoot = true,
     bool Cacheable = true,
-    bool ChosenBranch = false);
+    bool ChosenBranch = false,
+    string? Culture = null);
 
 /// <summary>
 /// The pages a sitemap lists (0.102). One set of rules for <c>/sitemap.xml</c> and the Site Map block, so what
@@ -162,7 +164,8 @@ public sealed class UmbfySitemap : IUmbfySitemap
             scope.Origin,
             scope.MaxDepth,
             scope.IncludeRoot,
-            scope.ChosenBranch);
+            scope.ChosenBranch,
+            scope.Culture);
         return _cache.GetOrCreate(key, entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = Lifetime;
@@ -222,8 +225,8 @@ public sealed class UmbfySitemap : IUmbfySitemap
         try
         {
             string url = scope.Domains is not null
-                ? content.Url(mode: global::Umbraco.Cms.Core.Models.PublishedContent.UrlMode.Absolute)
-                : content.Url();
+                ? content.Url(scope.Culture, global::Umbraco.Cms.Core.Models.PublishedContent.UrlMode.Absolute)
+                : content.Url(scope.Culture);
             if (string.IsNullOrWhiteSpace(url) || url == "#")
             {
                 return null;

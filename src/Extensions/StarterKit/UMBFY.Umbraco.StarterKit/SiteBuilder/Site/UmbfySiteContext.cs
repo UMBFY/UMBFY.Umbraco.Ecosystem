@@ -36,7 +36,17 @@ public sealed record UmbfyPageSeo(
     string Language,
     string OgType = "website",
     DateTime? PublishedDate = null,
-    string? FaviconUrl = null);
+    string? FaviconUrl = null)
+{
+    /// <summary>
+    /// ADR-0023: the page in each language it is published in, as <c>&lt;link rel="alternate" hreflang&gt;</c>.
+    /// Empty unless the page is published in two or more languages.
+    /// </summary>
+    public IReadOnlyList<UmbfyAlternateLink> Alternates { get; init; } = [];
+}
+
+/// <summary>One language version of a page: its culture (<c>da-DK</c>) and absolute URL.</summary>
+public sealed record UmbfyAlternateLink(string Culture, string Url);
 
 /// <summary>
 /// Theme stylesheet delivery: a published immutable file, or compiled inline CSS as a fallback; plus the
@@ -815,7 +825,41 @@ public sealed class UmbfySiteContextFactory : IUmbfySiteContextFactory
             string.IsNullOrEmpty(language) ? "en" : language,
             isArticle ? "article" : "website",
             isArticle ? PublishedValues.Date(page, SiteBuilderAliases.ArticleDate) : null,
-            favicon);
+            favicon)
+        {
+            Alternates = PublishedValues.Bool(page, SiteBuilderAliases.NoIndex) ? [] : Alternates(page, settings, requestOrigin),
+        };
+    }
+
+    /// <summary>ADR-0023: the absolute URL of the page in every language it is published in, when there are two or more.</summary>
+    private static IReadOnlyList<UmbfyAlternateLink> Alternates(IPublishedContent page, UmbfySiteSettings settings, string requestOrigin)
+    {
+        IReadOnlyList<string> cultures = PublishedContentCompat.Cultures(page);
+        if (cultures.Count < 2)
+        {
+            return [];
+        }
+
+        List<UmbfyAlternateLink> links = [];
+        foreach (string culture in cultures.Order(StringComparer.OrdinalIgnoreCase))
+        {
+            string? url;
+            try
+            {
+                url = page.Url(culture, UrlMode.Absolute);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                url = null;
+            }
+
+            if (!string.IsNullOrWhiteSpace(url) && url != "#")
+            {
+                links.Add(new UmbfyAlternateLink(culture, settings.Domains.Absolute(url, requestOrigin)));
+            }
+        }
+
+        return links.Count < 2 ? [] : links;
     }
 
     internal static string NavigationLabel(IPublishedContent content) =>

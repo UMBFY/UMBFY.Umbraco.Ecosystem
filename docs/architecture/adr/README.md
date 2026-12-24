@@ -30,6 +30,7 @@ where it came from and what enforces it.
 | [0020](0020-starterkit-native-theme-persistence.md) | Starter Kit theme: native properties persist, the recipe compiles, `design` is derived | Starter Kit |
 | [0021](0021-starterkit-visual-editor-contract.md) | Starter Kit visual property editors: one primitive, stable ids, server-side validation | Starter Kit |
 | [0022](0022-starterkit-design-resolution.md) | Starter Kit design resolution: one ordered, property-specific model implemented by the cascade | Starter Kit |
+| [0023](0023-starterkit-culture-variation.md) | Starter Kit culture variation: opt-in, one-way, pages and their text only | Starter Kit |
 
 ## Writing a new ADR
 
