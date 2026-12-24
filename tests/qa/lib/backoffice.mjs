@@ -1,7 +1,6 @@
 // Signing in to the backoffice once per worker, and calling the Management API with the token the
 // backoffice itself obtained. No arbitrary waits: every step waits on the condition it asserts.
 import { expect } from "@playwright/test";
-import { siteOrigin } from "./site.mjs";
 
 export const backofficeOrigin = () => process.env.UMBFY_QA_BACKOFFICE ?? "https://localhost:44372";
 
@@ -94,27 +93,42 @@ export async function ensureSiteUnderTest(api) {
   const theme = kit?.themes?.[0] ?? catalog.body?.themes?.[0];
   if (!kit) throw new Error("the host offers no starter site to create");
 
-  // The front-end suites open "/" on the site under test. A host can already serve another root there (the CI
-  // host seeds a synthetic home before the run), and without a domain Umbraco routes "/" to the first root, so
-  // the new website takes the host the run tests against. If that host already belongs to a website, it is
-  // created without one, as before.
-  const data = {
-    kitId: kit.id ?? kit.kitId,
-    themeId: theme?.id ?? theme ?? "",
-    siteName: QA_SITE_NAME,
-    includeComponentShowcase: true,
-    hostname: new URL(siteOrigin()).host,
-  };
-  let created = await api("umbfy/starter-kit/starter-sites", { method: "POST", data });
-  if (created.body?.success === false && /already assigned/i.test(created.body?.error ?? "")) {
-    const { hostname, ...withoutHost } = data;
-    created = await api("umbfy/starter-kit/starter-sites", { method: "POST", data: withoutHost });
-  }
+  const created = await api("umbfy/starter-kit/starter-sites", {
+    method: "POST",
+    data: {
+      kitId: kit.id ?? kit.kitId,
+      themeId: theme?.id ?? theme ?? "",
+      siteName: QA_SITE_NAME,
+      includeComponentShowcase: true,
+    },
+  });
   if (!created.ok || created.body?.success === false) {
     throw new Error(`creating the QA website failed: ${created.status} ${JSON.stringify(created.body)}`);
   }
 
-  return { ...(await siteUnderTest(api)), createdByThisRun: true };
+  const site = await siteUnderTest(api);
+  await putFirstAtTheRoot(api, site.homeKey);
+  return { ...site, createdByThisRun: true };
+}
+
+/**
+ * The front-end suites open "/" on the host. Without a domain, Umbraco answers "/" with the first root node, and a
+ * host can already have one: the CI host seeds a synthetic home before the run. A test host's address is not a
+ * domain Umbraco accepts, so the website this run created is sorted to the top of the root instead.
+ */
+async function putFirstAtTheRoot(api, homeKey) {
+  const roots = await api("tree/document/root?skip=0&take=100");
+  const ids = (roots.body?.items ?? []).map((item) => item.id);
+  if (ids.length < 2 || ids[0] === homeKey) return;
+
+  const order = [homeKey, ...ids.filter((id) => id !== homeKey)];
+  const sorted = await api("document/sort", {
+    method: "PUT",
+    data: { parent: null, sorting: order.map((id, sortOrder) => ({ id, sortOrder })) },
+  });
+  if (!sorted.ok) {
+    throw new Error(`sorting the QA website to the top of the content tree failed: ${sorted.status} ${JSON.stringify(sorted.body)}`);
+  }
 }
 
 /**

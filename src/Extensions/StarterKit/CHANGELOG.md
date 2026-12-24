@@ -9,6 +9,7 @@
   - Fix: each save and publish now commits on its own, so each relations update covers one item and takes milliseconds.
   - Import: a failed import deletes the home page, Website Settings and media folder it created, where the outer transaction used to roll back. If that clean-up fails, the error names what to delete.
   - Showcase: the ownership record is written as each item lands, so installing again finishes an interrupted install instead of duplicating it.
+  - Showcase removal commits each delete on its own for the same reason. It hung the same way in CI. A removal that stops part-way is finished by removing again.
   - Schema: the Starter Kit's data type saves take Umbraco's content-type write lock before they read. Umbraco's data type save takes no lock, and it hung the same way when the schema was installed during website creation.
   - Verified on a Production-mode SQLite host (Umbraco 18): 6 of 6 website creations succeeded in 40–45 s. Before the fix, about 5 of 6 hung.
 

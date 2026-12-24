@@ -489,7 +489,11 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
 
         try
         {
-            using ICoreScope scope = _scopes.CreateCoreScope();
+            // RELEASE-GATES §26: no outer scope, as for the install. Each delete commits on its own, so the work
+            // Umbraco does after each commit covers one subtree; wrapped in one scope it covered the whole showcase
+            // and, on SQLite, hung the removal whenever another commit landed in the middle. A removal that stops
+            // part-way leaves the record naming pages that are gone; those read as missing, and removing again
+            // finishes the job.
             List<string> warnings = [];
             List<ShowcasePageRecord> survivors = [];
             List<Guid> survivingMedia = [];
@@ -607,7 +611,6 @@ public sealed partial class ShowcaseInstaller : IShowcaseInstaller
                 _keyValues.SetValue(RecordKey(homeKey), string.Empty);
             }
 
-            scope.Complete();
             await _urls.DeleteUrlsFromCacheAsync(gone).ConfigureAwait(false);
             return new ShowcaseRemovalResult(true, removed, null, keptPages, keptMedia, warnings);
         }
