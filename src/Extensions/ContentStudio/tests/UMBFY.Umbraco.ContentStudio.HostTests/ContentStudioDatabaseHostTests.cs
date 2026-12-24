@@ -42,7 +42,11 @@ public sealed class ContentStudioDatabaseHostTests(ContentStudioHost host)
         host.PauseWorker(true);
         using var resume = new Resume(() => host.PauseWorker(false));
         Dictionary<string, int> before = [];
-        using (IScope scope = host.Get<IScopeProvider>().CreateScope())
+        ExecutedMigrationPlan result;
+
+        // Umbraco upgrades before its scheduled jobs start. Here they run already and write every few seconds, which on
+        // SQLite stops a migration that has read and then wants to write for good. So this is the writer from the start.
+        using (IScope scope = host.Get<IScopeProvider>().CreateWriteScope())
         {
             foreach ((Type dto, string[] columns) in AddedLater)
             {
@@ -55,11 +59,11 @@ public sealed class ContentStudioDatabaseHostTests(ContentStudioHost host)
                 }
             }
 
-            scope.Complete();
+            result = await host.Get<IMigrationPlanExecutor>().ExecutePlanAsync(
+                new ContentStudioPackageMigrationPlan(), ContentStudioPackageMigrationPlan.SemanticMappingStep);
+            if (result.Successful)
+                scope.Complete();
         }
-
-        var plan = new ContentStudioPackageMigrationPlan();
-        ExecutedMigrationPlan result = await host.Get<IMigrationPlanExecutor>().ExecutePlanAsync(plan, ContentStudioPackageMigrationPlan.SemanticMappingStep);
 
         Assert.True(result.Successful, result.Exception?.ToString());
         using IScope after = host.Get<IScopeProvider>().CreateScope(autoComplete: true);
