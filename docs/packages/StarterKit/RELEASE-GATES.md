@@ -33,6 +33,7 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux on `b66ec8a5`: 22 of 24 checks match the committed baselines. The two that differ are the home page at desktop and phone, and the cause is now pinned: this host's website is named "My Website" where the baseline host's was named "QA Blank", and the longer name wraps the hero heading onto a second line, making the page 58px taller and shifting everything below it. No design change, so the baselines were left as they are (section 19). Windows baselines PENDING |
 | 16 | Endpoint security probes (#268) | suite `19-endpoint-security` + `Sk268ApiSurfaceTests` | VERIFIED — 5/5 in the browser and 4/4 in the package tests (section 12) |
 | 17 | Keyboard and ARIA on the interactive components (#268) | suite `20-interactive-a11y` | VERIFIED — 12/12 across three viewports on Umbraco 18 (section 13) |
+| 18 | Anti-spam, asset versioning and no colour-scheme flash (#268) | suites `10-forms`, `14-performance` + `EnhancementLoaderTests` | VERIFIED 2026-12-24 on Umbraco 18: 7/7 browser checks across three viewports, 4/4 package tests (section 24) |
 | 15 | Self-hosted CI run of 1–14 | `.github/workflows/starter-kit-qa.yml` | FAILED then fixed — see section 7; awaiting the next run |
 
 ## 1. Dependency security
@@ -878,3 +879,47 @@ Two defects in the checks themselves were found and fixed on the way. Neither is
 - **A restart could leave a host running.** The new provenance block in `Run-StarterKitCleanHost.ps1` first landed between an `if` and its `else`, so a restart failed after it had launched its host. The orphan then slowed the next run. The block now runs before the host is launched.
 
 Finding for the owner, not changed here: the Agency & Studio home page shows "Have a project in mind?" twice in a row, as the orange call-to-action band and then the dark footer band. This is kit content, visible on every new Agency & Studio site.
+
+## 24. #268: anti-spam, caching and the first paint, measured (24 December 2026)
+
+This covers the #268 areas no gate measured yet. Host: validation host on Umbraco 18.4.0, SQLite, the QA Blank website with the Component Showcase. All runs were local.
+
+| Check | Where | Result |
+| --- | --- | --- |
+| A filled honeypot is answered as a success and stores nothing | `10-forms` | PASS, 3 viewports |
+| One visitor posting the contact form repeatedly is refused | `10-forms` | PASS: `200 200 200 200 200 429`, the default 5 per 10 minutes. The check deletes the enquiries it made: 0 rows left |
+| Every package file a page loads carries the package version, and none loads twice | `14-performance`, 12 pages | PASS after the fix below, 3 viewports. It fails on the old loader: `umbfy-hero-video.js` was loaded with no version |
+| No tag in the package's source names a front-end file by an unversioned path | `EnhancementLoaderTests` | PASS. It finds all five old files when run against `develop` |
+| The colour scheme is decided before the first paint, light and dark emulation | `14-performance` | PASS: every stylesheet is a blocking `<link>` in the head, none is in the body, and the body's colours at first paint equal the final ones |
+| Regression: smoke, navigation, forms, performance, phone menu, endpoint security, interactive a11y | 7 suites | 83/85 on the first run. The 2 failures are the race described below; after the fix, 12/12 three times in a row on a freshly restarted host |
+| Package tests, both channels | `scripts/verify.sh` | PASSED: 2375/2375 on Umbraco 18 and on 17, architecture 82/82, client build, lint and tests |
+
+### Defect fixed: an upgrade could leave visitors on the old CSS and JavaScript
+
+The theme stylesheet is fingerprinted and `immutable`. The kit's own files are not:
+- the paths are fixed (`/App_Plugins/UMBFY.StarterKit/umbfy-site.css`);
+- they are served with no `Cache-Control`, only `ETag` and `Last-Modified`.
+
+A browser may therefore reuse its copy heuristically. After an upgrade, a returning visitor could get 0.105's markup with 0.104's stylesheet, or the reverse.
+
+`StarterKitAssets.Url` now writes `?v=<package version>` on every stylesheet and script tag the package emits:
+- the site layout;
+- the consent banner;
+- motion;
+- the component renderers;
+- the backoffice component library.
+
+`umbfy-enhance.js` passes its own query on to the scripts it imports. That matters because a module is evaluated once per URL: one script reached by two URLs would start the menu or a carousel twice. The browser check above asserts that it does not happen.
+
+**Not changed:** the files still carry no `Cache-Control`. The host's static file middleware or a CDN decides that. With versioned URLs, a long `max-age` on `/App_Plugins/UMBFY.StarterKit/` is now safe to set there.
+
+### Defect in a check, fixed: the carousel and lightbox tests raced the loader
+
+`20-interactive-a11y` operated the carousel and the lightbox as soon as the document was parsed. Since 0.105, `umbfy-enhance.js` imports those scripts after that point. On a cold host, the test found the carousel controls still hidden, and Enter followed the gallery link to the image itself, which is the right behaviour without JavaScript. Both tests now wait for the page's scripts. The carousel test also asserts that its controls are visible before focusing them.
+
+### Not measured here
+
+- **The dark scheme itself.** The QA Blank design's dark block repeats its light colours, so the dark run proves the absence of a flash but not that a dark palette shows. A site with a distinct dark palette still needs one run.
+- **Responsive images.** The QA Blank pages carry only the two logos. The kit-wide image audit in section 2 still stands; images on the other kits were not re-measured in this pass.
+- **`hreflang` and multilingual SEO.** The QA website has one language. This is covered by the package tests only.
+- **Umbraco 17 in the browser.** The change does not depend on the channel, and the package tests ran on both.

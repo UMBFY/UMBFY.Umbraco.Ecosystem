@@ -25,8 +25,8 @@ namespace UMBFY.Umbraco.StarterKit.SiteBuilder;
 public static class UmbfyHtmlHelperExtensions
 {
     internal const string SiteContextKey = "__umbfy_site_context";
-    private const string ComponentsStylesheet = StarterKitConstants.StaticAssetsPath + "umbfy-site.css";
-    private const string IconsStylesheet = StarterKitConstants.StaticAssetsPath + "umbfy-icons.css";
+    private static readonly string ComponentsStylesheet = StarterKitAssets.Url("umbfy-site.css");
+    private static readonly string IconsStylesheet = StarterKitAssets.Url("umbfy-icons.css");
 
     /// <summary>Site context for the current page (cached per request).</summary>
     public static async Task<UmbfySiteContext> UmbfySiteAsync(this IHtmlHelper html, IPublishedContent? page = null)
@@ -423,9 +423,9 @@ public static class UmbfyHtmlHelperExtensions
     /// </summary>
     public static IHtmlContent UmbfyScripts(this IHtmlHelper html) =>
         new HtmlString(
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-mobile-nav.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-back-to-top.js\"></script>\n" +
-            "<script type=\"module\" src=\"" + StarterKitConstants.StaticAssetsPath + "umbfy-enhance.js\"></script>\n");
+            "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-mobile-nav.js") + "\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-back-to-top.js") + "\"></script>\n" +
+            "<script type=\"module\" src=\"" + StarterKitAssets.Url("umbfy-enhance.js") + "\"></script>\n");
 
     /// <summary>
     /// True when the page's first block already provides an h1 (a Hero), so the layout does not add
