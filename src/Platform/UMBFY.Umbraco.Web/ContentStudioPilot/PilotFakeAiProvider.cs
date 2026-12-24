@@ -139,7 +139,7 @@ public sealed class PilotFakeAiProvider :
         ContextMarkerKind marker = DetectContextMarker(request.UntrustedSegments);
 
         var stopwatch = Stopwatch.StartNew();
-        string outputJson = BuildDeterministicOutput(request.JsonSchema, marker);
+        string outputJson = BuildDeterministicOutput(request.JsonSchema, marker, request.UntrustedSegments);
         stopwatch.Stop();
 
         string model = string.IsNullOrWhiteSpace(request.ModelId)
@@ -215,7 +215,10 @@ public sealed class PilotFakeAiProvider :
     /// <summary>
     /// Fills every property declared in the schema with safe deterministic values.
     /// </summary>
-    internal static string BuildDeterministicOutput(string jsonSchema, ContextMarkerKind marker = ContextMarkerKind.None)
+    internal static string BuildDeterministicOutput(
+        string jsonSchema,
+        ContextMarkerKind marker = ContextMarkerKind.None,
+        IReadOnlyList<AiUntrustedSegment>? untrustedSegments = null)
     {
         using JsonDocument schema = JsonDocument.Parse(jsonSchema);
         if (!schema.RootElement.TryGetProperty("properties", out JsonElement properties)
@@ -234,9 +237,12 @@ public sealed class PilotFakeAiProvider :
 
             if (schemaType == "array")
             {
-                output[property.Name] = property.Name.Equals("suggestions", StringComparison.Ordinal)
-                    ? BuildDiscoverySuggestions()
-                    : new JsonArray();
+                output[property.Name] = property.Name switch
+                {
+                    "suggestions" => BuildDiscoverySuggestions(),
+                    "sections" => BuildPagePlanSections(untrustedSegments),
+                    _ => new JsonArray(),
+                };
                 continue;
             }
 
@@ -253,6 +259,219 @@ public sealed class PilotFakeAiProvider :
         }
 
         return output.ToJsonString();
+    }
+
+    /// <summary>
+    /// Deterministic page-plan sections using opaque component keys from the planning-catalogue
+    /// (or legacy allowed-components) untrusted segment. Never invents aliases; empty when missing.
+    /// Prefers a root-allowed registration on the first composition property's Data Type.
+    /// </summary>
+    internal static JsonArray BuildPagePlanSections(IReadOnlyList<AiUntrustedSegment>? segments)
+    {
+        string? componentKey = null;
+        string? propertyTypeKey = string.Empty;
+        string? dataTypeKey = string.Empty;
+        string? settingsElementTypeKey = string.Empty;
+        int sectionCount = 1;
+        if (segments is not null)
+        {
+            foreach (AiUntrustedSegment segment in segments)
+            {
+                if (string.IsNullOrWhiteSpace(segment.Text))
+                    continue;
+
+                if (string.Equals(segment.Label, "planning-catalogue", StringComparison.OrdinalIgnoreCase))
+                {
+                    TryReadPlanningCatalogue(
+                        segment.Text,
+                        ref componentKey,
+                        ref propertyTypeKey,
+                        ref dataTypeKey,
+                        ref settingsElementTypeKey,
+                        ref sectionCount);
+                    continue;
+                }
+
+                if (string.Equals(segment.Label, "allowed-components", StringComparison.OrdinalIgnoreCase)
+                    && string.IsNullOrWhiteSpace(componentKey))
+                {
+                    try
+                    {
+                        using JsonDocument doc = JsonDocument.Parse(segment.Text);
+                        if (doc.RootElement.ValueKind == JsonValueKind.Array
+                            && doc.RootElement.GetArrayLength() > 0)
+                        {
+                            JsonElement first = doc.RootElement[0];
+                            if (first.TryGetProperty("key", out JsonElement keyEl))
+                                componentKey = keyEl.GetString();
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        // Leave empty — validator rejects invented identities.
+                    }
+                }
+
+                if (string.Equals(segment.Label, "composition-property", StringComparison.OrdinalIgnoreCase)
+                    && string.IsNullOrWhiteSpace(propertyTypeKey))
+                {
+                    try
+                    {
+                        using JsonDocument doc = JsonDocument.Parse(segment.Text);
+                        if (doc.RootElement.TryGetProperty("propertyTypeKey", out JsonElement propEl))
+                            propertyTypeKey = propEl.GetString() ?? string.Empty;
+                        if (doc.RootElement.TryGetProperty("dataTypeKey", out JsonElement dtEl))
+                            dataTypeKey = dtEl.GetString() ?? string.Empty;
+                    }
+                    catch (JsonException)
+                    {
+                        // Leave empty.
+                    }
+                }
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(componentKey))
+            return [];
+
+        // Exercise real section editing in the pilot whenever the selected editor allows it.
+        var sections = new JsonArray();
+        for (int index = 0; index < sectionCount; index++)
+        {
+            sections.Add(new JsonObject
+            {
+                ["clientTempId"] = $"section-{index + 1}",
+                ["sortOrder"] = index,
+                ["purpose"] = index == 0
+                    ? "Introduce the page with a hero that matches the brief."
+                    : "Explain the page's services and supporting benefits.",
+                ["contentElementTypeKey"] = componentKey,
+                ["targetPropertyTypeKey"] = propertyTypeKey ?? string.Empty,
+                ["targetDataTypeKey"] = dataTypeKey ?? string.Empty,
+                ["placementKind"] = "root",
+                ["areaKey"] = string.Empty,
+                ["parentClientTempId"] = string.Empty,
+                ["columnSpan"] = 0,
+                ["rowSpan"] = 0,
+                ["settingsElementTypeKey"] = settingsElementTypeKey ?? string.Empty,
+                ["action"] = "propose-new",
+                ["selectionRationale"] = "Pilot fake AI selected a root-allowed scoped catalogue component.",
+                ["requiredSettings"] = new JsonArray(),
+                ["requiredReferences"] = new JsonArray(),
+                ["unresolvedRequirements"] = new JsonArray(),
+            });
+        }
+        return sections;
+    }
+
+    private static void TryReadPlanningCatalogue(
+        string json,
+        ref string? componentKey,
+        ref string? propertyTypeKey,
+        ref string? dataTypeKey,
+        ref string? settingsElementTypeKey,
+        ref int sectionCount)
+    {
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("compositionProperties", out JsonElement props)
+                && props.ValueKind == JsonValueKind.Array
+                && props.GetArrayLength() > 0)
+            {
+                JsonElement firstProp = props[0];
+                if (firstProp.TryGetProperty("propertyTypeKey", out JsonElement propEl))
+                    propertyTypeKey = propEl.GetString() ?? string.Empty;
+                if (firstProp.TryGetProperty("dataTypeKey", out JsonElement dtEl))
+                    dataTypeKey = dtEl.GetString() ?? string.Empty;
+            }
+
+            // Prefer a block registration that is actually allowAtRoot on the target Data Type.
+            if (!string.IsNullOrWhiteSpace(dataTypeKey)
+                && doc.RootElement.TryGetProperty("blockEditors", out JsonElement editors)
+                && editors.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement editor in editors.EnumerateArray())
+                {
+                    if (!editor.TryGetProperty("dataTypeKey", out JsonElement editorDt)
+                        || !string.Equals(editorDt.GetString(), dataTypeKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    bool singleBlock = editor.TryGetProperty("useSingleBlockMode", out JsonElement singleEl)
+                        && singleEl.ValueKind == JsonValueKind.True;
+                    int maxBlocks = editor.TryGetProperty("maxBlocks", out JsonElement maxEl)
+                        && maxEl.ValueKind == JsonValueKind.Number && maxEl.TryGetInt32(out int max)
+                        ? max : int.MaxValue;
+                    int minBlocks = editor.TryGetProperty("minBlocks", out JsonElement minEl)
+                        && minEl.ValueKind == JsonValueKind.Number && minEl.TryGetInt32(out int min)
+                        ? min : 1;
+                    sectionCount = singleBlock ? 1 : Math.Clamp(Math.Max(2, minBlocks), 1, Math.Max(1, Math.Min(24, maxBlocks)));
+
+                    if (!editor.TryGetProperty("blocks", out JsonElement blocks)
+                        || blocks.ValueKind != JsonValueKind.Array)
+                    {
+                        continue;
+                    }
+
+                    string? preferred = null;
+                    string? preferredSettings = null;
+                    string? fallback = null;
+                    string? fallbackSettings = null;
+                    foreach (JsonElement block in blocks.EnumerateArray())
+                    {
+                        bool allowAtRoot = block.TryGetProperty("allowAtRoot", out JsonElement rootEl)
+                                           && rootEl.ValueKind is JsonValueKind.True;
+                        if (!allowAtRoot)
+                            continue;
+
+                        string? key = block.TryGetProperty("contentElementTypeKey", out JsonElement keyEl)
+                            ? keyEl.GetString()
+                            : null;
+                        if (string.IsNullOrWhiteSpace(key))
+                            continue;
+
+                        string settings = block.TryGetProperty("settingsElementTypeKey", out JsonElement settingsEl)
+                            ? settingsEl.GetString() ?? string.Empty
+                            : string.Empty;
+
+                        bool autoReady = block.TryGetProperty("blocksAutomaticComposition", out JsonElement autoEl)
+                            && autoEl.ValueKind is JsonValueKind.False;
+
+                        if (autoReady && preferred is null)
+                        {
+                            preferred = key;
+                            preferredSettings = settings;
+                        }
+                        else if (fallback is null)
+                        {
+                            fallback = key;
+                            fallbackSettings = settings;
+                        }
+                    }
+
+                    componentKey = preferred ?? fallback;
+                    settingsElementTypeKey = preferred is not null ? preferredSettings : fallbackSettings;
+                    if (!string.IsNullOrWhiteSpace(componentKey))
+                        return;
+                }
+            }
+
+            // Last resort: first catalogue component (may still fail root validation).
+            if (doc.RootElement.TryGetProperty("components", out JsonElement components)
+                && components.ValueKind == JsonValueKind.Array
+                && components.GetArrayLength() > 0)
+            {
+                JsonElement first = components[0];
+                if (first.TryGetProperty("key", out JsonElement keyEl))
+                    componentKey = keyEl.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+            // Leave empty — validator rejects invented identities.
+        }
     }
 
     /// <summary>

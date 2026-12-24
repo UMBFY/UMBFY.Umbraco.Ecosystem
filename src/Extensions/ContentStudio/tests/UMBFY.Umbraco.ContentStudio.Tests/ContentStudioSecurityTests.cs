@@ -36,6 +36,7 @@ public sealed class ContentStudioSecurityTests
     [
         typeof(ContentStudioGenerationJobsController),
         typeof(ContentStudioGenerationWorkspaceController),
+        typeof(ContentStudioPagePlanningController),
     ];
 
     private static readonly HashSet<Type> ProposalControllers =
@@ -321,6 +322,18 @@ public sealed class ContentStudioSecurityTests
         Assert.Contains(ContentStudioAuthorizationPolicies.GenerateContent, Policies(Action(controller, "PlanGet")));
         Assert.Contains(ContentStudioAuthorizationPolicies.GenerateContent, Policies(Action(controller, "PlanPost")));
         Assert.Contains("POST", Verbs(Action(controller, "PlanPost")));
+    }
+
+    [Fact]
+    public void PagePlanningController_RequiresViewJobs_WithCreateReviewActions()
+    {
+        Type controller = typeof(ContentStudioPagePlanningController);
+        Assert.Equal([ContentStudioAuthorizationPolicies.ViewGenerationJobs], Policies(controller));
+        Assert.Contains(ContentStudioAuthorizationPolicies.CreateGenerationJobs, Policies(Action(controller, "Start")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.CancelGenerationJobs, Policies(Action(controller, "CancelJob")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ViewProposals, Policies(Action(controller, "GetPlan")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ReviewProposals, Policies(Action(controller, "ValidateEdit")));
+        Assert.Contains(ContentStudioAuthorizationPolicies.ReviewProposals, Policies(Action(controller, "Approve")));
     }
 
     [Fact]

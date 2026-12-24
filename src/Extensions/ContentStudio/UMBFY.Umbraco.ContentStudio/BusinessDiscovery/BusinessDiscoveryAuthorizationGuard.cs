@@ -415,6 +415,17 @@ public sealed class BusinessDiscoveryAuthorizationGuard
         return null;
     }
 
+    /// <summary>
+    /// Enforces applicable transmission consent categories for outbound provider work.
+    /// Used by page planning for both business-aware and non-business-aware plans.
+    /// </summary>
+    public Task<string?> ValidateTransmissionConsentAsync(
+        GenerationJobDto job,
+        bool includeBusinessKnowledge,
+        bool includeBrief,
+        CancellationToken cancellationToken = default) =>
+        ValidateConsentCategoriesAsync(job, includeBusinessKnowledge, includeBrief, cancellationToken);
+
     private async Task<string?> ValidateConsentCategoriesAsync(
         GenerationJobDto job,
         bool includeBusinessKnowledge,

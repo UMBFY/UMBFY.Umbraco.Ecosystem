@@ -203,9 +203,10 @@ public sealed class SchemaDrivenGenerationJobExecutor : IGenerationJobExecutor
             return Fail(GenerationJobFailureKinds.BlockedByPolicy, AiErrorSanitizer.Sanitize(ex.Message));
         }
 
-        bool expectsBusinessContext = ContextIntelligenceJobContext.JobExpectsBusinessContext(job);
-        ContextIntelligenceJobContext? intelligenceContext =
-            ContextIntelligenceJobContextJson.Deserialize(job.JobContextJson);
+        _ = BusinessAwareJobContextResolver.TryResolve(
+            job,
+            out ContextIntelligenceJobContext? intelligenceContext,
+            out bool expectsBusinessContext);
         if (expectsBusinessContext)
         {
             if (intelligenceContext is null || !intelligenceContext.IncludeBusinessContext)

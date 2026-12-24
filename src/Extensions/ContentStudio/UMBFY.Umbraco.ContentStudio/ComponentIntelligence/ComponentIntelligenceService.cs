@@ -406,14 +406,20 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
         IReadOnlyList<ComponentPlacementConstraint> placement = (place ?? [])
             .Select(p =>
             {
-                ContentTypeProfile? settingsType = p.SettingsElementTypeKey is Guid settingsKey
-                    ? typesByKey.GetValueOrDefault(settingsKey)
-                    : null;
+                bool settingsMissing = false;
+                ContentTypeProfile? settingsType = null;
+                if (p.SettingsElementTypeKey is Guid settingsKey)
+                {
+                    settingsType = typesByKey.GetValueOrDefault(settingsKey);
+                    settingsMissing = settingsType is null;
+                }
+
                 ComponentGenerationReadiness registrationReadiness = ComponentReadinessEvaluator.Evaluate(
                     properties,
                     [p],
                     dependencies,
-                    settingsType);
+                    settingsType,
+                    settingsMissing);
                 return ClonePlacement(p, registrationReadiness);
             })
             .ToArray();
@@ -678,6 +684,7 @@ public sealed class ComponentIntelligenceService : IComponentIntelligenceService
                     MinColumnSpan = b.MinColumnSpan,
                     MaxColumnSpan = b.MaxColumnSpan,
                     ColumnSpanOptions = b.ColumnSpanOptions,
+                    ColumnSpanOptionsUnknown = b.ColumnSpanOptionsUnknown,
                     RowMinSpan = b.RowMinSpan,
                     RowMaxSpan = b.RowMaxSpan,
                     AreaGridColumns = b.AreaGridColumns,

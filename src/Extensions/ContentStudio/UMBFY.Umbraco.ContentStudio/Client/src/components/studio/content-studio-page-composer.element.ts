@@ -1,0 +1,898 @@
+import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
+import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
+import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { fetchAiConnections, type AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
+import {
+  fetchScopedComponentIntelligence,
+  type ScopedComponentIntelligenceCatalogue,
+} from "../../api/content-studio-component-intelligence.api.js";
+import {
+  approvePagePlan,
+  cancelPagePlanJob,
+  estimatePagePlan,
+  fetchPagePlan,
+  fetchPagePlanCapabilities,
+  startPagePlan,
+  validatePagePlanEdit,
+  type PagePlanCapabilities,
+  type PagePlanDocument,
+  type PagePlanEstimateRequest,
+  type PagePlanIntentKind,
+  type PagePlanSection,
+  type PagePlanView,
+} from "../../api/content-studio-page-plans.api.js";
+import { createJobIdempotencyKey, type GenerationJobView } from "../../api/content-studio-jobs.api.js";
+import { pollGenerationJobUntilTerminal } from "../../api/job-polling.js";
+import {
+  formatContentStudioValidationError,
+  requestErrorKind,
+  type ContentStudioAuthConfig,
+  type ContentStudioRequestErrorKind,
+} from "../../api/content-studio-http.js";
+import {
+  CONTENT_STUDIO_STUDIO_CONTEXT,
+  type ContentStudioStudioContext,
+  type StudioSnapshot,
+} from "../../context/content-studio-studio.context.js";
+import { resolveDocumentLabels } from "../../api/content-studio-entity-labels.js";
+import { EMPTY_GUID, filterConnectionsForSite } from "./content-studio-ai-workspace.helpers.js";
+import { DestinationRequestGate, studioScopeKey } from "./studio-destination.shared.js";
+
+const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
+  unauthorized: "contentStudio_statusUnauthorized",
+  forbidden: "contentStudio_statusForbidden",
+  failed: "contentStudio_statusFailed",
+};
+
+@customElement("umbfy-content-studio-page-composer")
+export class ContentStudioPageComposerElement extends UmbLitElement {
+  @state()
+  private _snapshot?: StudioSnapshot;
+
+  @state()
+  private _intent: PagePlanIntentKind = "new-page";
+
+  @state()
+  private _pageName = "";
+
+  @state()
+  private _objective = "";
+
+  @state()
+  private _audience = "";
+
+  @state()
+  private _brief = "";
+
+  @state()
+  private _parentOrDocumentKey = "";
+
+  @state()
+  private _parentOrDocumentName = "";
+
+  @state()
+  private _documentTypeKey = "";
+
+  @state()
+  private _propertyTypeKey = "";
+
+  @state()
+  private _connectionId = "";
+
+  @state()
+  private _includeBusinessContext = false;
+
+  @state()
+  private _connections: AiConnectionView[] = [];
+
+  @state()
+  private _scoped?: ScopedComponentIntelligenceCatalogue;
+
+  @state()
+  private _compositionChoices: ScopedComponentIntelligenceCatalogue["compositionProperties"] = [];
+
+  @state()
+  private _capabilities?: PagePlanCapabilities;
+
+  @state()
+  private _busy = false;
+
+  @state()
+  private _cancelling = false;
+
+  @state()
+  private _error?: string;
+
+  @state()
+  private _errorKind?: ContentStudioRequestErrorKind;
+
+  @state()
+  private _job?: GenerationJobView;
+
+  @state()
+  private _planView?: PagePlanView;
+
+  @state()
+  private _pendingEstimate?: { estimatedUsage: number; requiresConfirmation: boolean; confirmationBound: string };
+
+  @state()
+  private _estimateConfirmed = false;
+
+  private _pendingRequest?: PagePlanEstimateRequest;
+  #confirmationEpoch = 0;
+
+  #studio?: ContentStudioStudioContext;
+  #gate = new DestinationRequestGate();
+  #lastScopeKey = "";
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.consumeContext(CONTENT_STUDIO_STUDIO_CONTEXT, (ctx) => {
+      this.#studio = ctx;
+      if (!ctx) return;
+      this.observe(ctx.snapshot, (snapshot) => {
+        this._snapshot = snapshot;
+        if (snapshot.loading) return;
+        const scopeKey = studioScopeKey(snapshot);
+        if (scopeKey !== this.#lastScopeKey) {
+          this.#gate.abort();
+          this.#lastScopeKey = scopeKey;
+          this._busy = false;
+          this._cancelling = false;
+          this._scoped = undefined;
+          this._compositionChoices = [];
+          this._connections = [];
+          this._connectionId = "";
+          this._planView = undefined;
+          this._job = undefined;
+          this._error = undefined;
+          this._parentOrDocumentKey = "";
+          this._parentOrDocumentName = "";
+          this._documentTypeKey = "";
+          this._propertyTypeKey = "";
+          this.#invalidatePendingConfirmation();
+          void this.#bootstrap();
+        } else if (!this._busy && !this._connections.length && snapshot.selectedSiteRootKey) {
+          void this.#bootstrap();
+        }
+      });
+    });
+  }
+
+  #invalidatePendingConfirmation() {
+    this._pendingEstimate = undefined;
+    this._pendingRequest = undefined;
+    this._estimateConfirmed = false;
+    this.#confirmationEpoch++;
+  }
+
+  override disconnectedCallback() {
+    this.#gate.abort();
+    super.disconnectedCallback();
+  }
+
+  async #authConfig(): Promise<ContentStudioAuthConfig> {
+    const auth = await this.getContext(UMB_AUTH_CONTEXT);
+    if (!auth) throw new Error("Missing auth context");
+    return {
+      token: () => auth.getLatestToken(),
+      credentials: "include",
+    };
+  }
+
+  async #bootstrap() {
+    const snap = this._snapshot;
+    if (!snap?.selectedSiteRootKey) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    this._busy = true;
+    try {
+      const [connections, capabilities] = await Promise.all([
+        fetchAiConnections(() => this.#authConfig(), req.signal),
+        fetchPagePlanCapabilities(() => this.#authConfig(), req.signal),
+      ]);
+      if (!req.isCurrent()) return;
+      this._connections = filterConnectionsForSite(connections, snap.selectedSiteRootKey);
+      this._connectionId = this._connections[0]?.id ?? "";
+      this._capabilities = capabilities;
+      if (!capabilities.improveExistingEnabled && this._intent === "improve-existing") {
+        this._intent = "new-page";
+      }
+      await this.#refreshScoped(req);
+    } catch (error) {
+      if (!req.isCurrent()) return;
+      this._errorKind = requestErrorKind(error);
+      this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
+    } finally {
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
+    }
+  }
+
+  async #pickParentOrDocument() {
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    this._busy = true;
+    try {
+      const { UMB_DOCUMENT_PICKER_MODAL } = await import("@umbraco-cms/backoffice/document");
+      const value = await umbOpenModal(this, UMB_DOCUMENT_PICKER_MODAL, {
+        data: { multiple: false },
+      });
+      if (!req.isCurrent()) return;
+      const selection = (value as { selection?: string[] } | undefined)?.selection?.filter(Boolean) ?? [];
+      const key = selection[0] ?? "";
+      if (key === this._parentOrDocumentKey) return;
+      this._parentOrDocumentKey = key;
+      this._parentOrDocumentName = "";
+      this._scoped = undefined;
+      this._compositionChoices = [];
+      this._job = undefined;
+      this._planView = undefined;
+      this.#invalidatePendingConfirmation();
+      this._documentTypeKey = "";
+      this._propertyTypeKey = "";
+      if (key) {
+        const labels = await resolveDocumentLabels([key], () => this.#authConfig(), req.signal);
+        if (!req.isCurrent()) return;
+        this._parentOrDocumentName = labels[key]?.name ?? key.substring(0, 8);
+      }
+      await this.#refreshScoped(req);
+    } catch (error) {
+      if (req.isCurrent() && error instanceof Error)
+        this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
+    } finally {
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
+    }
+  }
+
+  async #reloadScope() {
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    this._busy = true;
+    this._scoped = undefined;
+    this._planView = undefined;
+    this._job = undefined;
+    this._error = undefined;
+    try {
+      await this.#refreshScoped(req);
+    } catch (error) {
+      if (req.isCurrent())
+        this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
+    } finally {
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
+    }
+  }
+
+  async #refreshScoped(req: ReturnType<DestinationRequestGate["begin"]>) {
+    const snap = this._snapshot;
+    if (!snap?.selectedSiteRootKey) {
+      this._scoped = undefined;
+      return;
+    }
+    const scoped = await fetchScopedComponentIntelligence(
+      {
+        siteRootKey: snap.selectedSiteRootKey,
+        culture: snap.selectedCulture || undefined,
+        parentDocumentKey: this._intent === "new-page" ? this._parentOrDocumentKey || undefined : undefined,
+        targetDocumentTypeKey: this._documentTypeKey || undefined,
+        targetPropertyTypeKey: this._propertyTypeKey || undefined,
+      },
+      () => this.#authConfig(),
+      req.signal,
+    );
+    if (!req.isCurrent()) return;
+    this._scoped = scoped;
+    // A property-scoped catalogue must not collapse the property picker to one option.
+    if (!this._propertyTypeKey) this._compositionChoices = scoped.compositionProperties ?? [];
+    if (!this._documentTypeKey && scoped.allowedChildDocumentTypes?.length) {
+      this._documentTypeKey = scoped.allowedChildDocumentTypes[0]?.key ?? "";
+      if (this._documentTypeKey) {
+        await this.#refreshScoped(req);
+        return;
+      }
+    }
+    if (!this._propertyTypeKey && scoped.compositionProperties?.length) {
+      this._propertyTypeKey = scoped.compositionProperties[0]?.propertyTypeKey ?? "";
+      if (this._propertyTypeKey) await this.#refreshScoped(req);
+    }
+  }
+
+  async #generate(options?: { useConfirmedEstimate?: boolean }) {
+    const snap = this._snapshot;
+    if (!snap?.selectedSiteRootKey || !this._connectionId || !this._documentTypeKey) return;
+    this._busy = true;
+    this._error = undefined;
+    this._errorKind = undefined;
+    this._planView = undefined;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    try {
+      await this.#refreshScoped(req);
+      if (!req.isCurrent()) return;
+      const connection = this._connections.find((c) => c.id === this._connectionId);
+      const estimateBody: PagePlanEstimateRequest = {
+        pageName: this._pageName.trim() || undefined,
+        schemaFingerprint: this._scoped?.schemaFingerprint,
+        siteRootKey: snap.selectedSiteRootKey,
+        culture: snap.selectedCulture || undefined,
+        intentKind: this._intent,
+        parentDocumentKey: this._intent === "new-page" ? this._parentOrDocumentKey || undefined : undefined,
+        existingDocumentKey: this._intent === "improve-existing" ? this._parentOrDocumentKey || undefined : undefined,
+        targetDocumentTypeKey: this._documentTypeKey,
+        targetPropertyTypeKey: this._propertyTypeKey || undefined,
+        providerConnectionId: this._connectionId,
+        providerId: connection?.providerId,
+        modelId: connection?.modelId,
+        includeBusinessContext: this._includeBusinessContext,
+        brief: this._brief.trim() || undefined,
+        pageObjective: this._objective.trim() || undefined,
+        targetAudience: this._audience.trim() || undefined,
+      };
+
+      // A confirmed estimate must apply to the exact immutable request snapshot.
+      const epoch = this.#confirmationEpoch;
+      let estimate = options?.useConfirmedEstimate ? this._pendingEstimate : undefined;
+      let submittedRequest: PagePlanEstimateRequest = Object.freeze({ ...estimateBody });
+      if (options?.useConfirmedEstimate) {
+        if (!estimate || !this._pendingRequest || JSON.stringify(this._pendingRequest) !== JSON.stringify(estimateBody)) {
+          this.#invalidatePendingConfirmation();
+          throw new Error("Page plan inputs changed. Request and confirm a fresh estimate.");
+        }
+        submittedRequest = this._pendingRequest;
+      }
+      if (!estimate) {
+        estimate = await estimatePagePlan(submittedRequest, () => this.#authConfig(), req.signal);
+        if (!req.isCurrent() || epoch !== this.#confirmationEpoch) return;
+        this._pendingEstimate = estimate;
+        this._pendingRequest = submittedRequest;
+        this._estimateConfirmed = false;
+        if (estimate.requiresConfirmation) {
+          this._busy = false;
+          return;
+        }
+      } else if (estimate.requiresConfirmation && !this._estimateConfirmed) {
+        this._busy = false;
+        return;
+      }
+
+      if (epoch !== this.#confirmationEpoch) return;
+      const job = await startPagePlan(
+        {
+          ...submittedRequest,
+          idempotencyKey: createJobIdempotencyKey(),
+          confirmationBound: estimate.requiresConfirmation ? estimate.confirmationBound : undefined,
+        },
+        () => this.#authConfig(),
+        req.signal,
+      );
+      if (!req.isCurrent()) return;
+      this._job = job;
+      this.#invalidatePendingConfirmation();
+      const terminal = await pollGenerationJobUntilTerminal(
+        () => this.#authConfig(),
+        job.id,
+        { signal: req.signal, onUpdate: (update) => { if (req.isCurrent()) this._job = update; } },
+      );
+      if (!req.isCurrent()) return;
+      this._job = terminal;
+      if (terminal.proposalId && terminal.proposalId !== EMPTY_GUID) {
+        const view = await fetchPagePlan(terminal.proposalId, () => this.#authConfig(), req.signal);
+        if (req.isCurrent()) this._planView = view;
+      } else if (terminal.failureMessage) {
+        this._error = terminal.failureMessage;
+      }
+    } catch (error) {
+      if (!req.isCurrent()) return;
+      this._errorKind = requestErrorKind(error);
+      this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
+    } finally {
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
+    }
+  }
+
+  async #cancel() {
+    if (!this._job?.id || this._cancelling) return;
+    const id = this._job.id;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    this._busy = true;
+    this._cancelling = true;
+    try {
+      const job = await cancelPagePlanJob(id, () => this.#authConfig(), req.signal);
+      if (!req.isCurrent()) return;
+      this._job = job;
+      const terminal = await pollGenerationJobUntilTerminal(
+        () => this.#authConfig(), id,
+        { signal: req.signal, onUpdate: (update) => { if (req.isCurrent()) this._job = update; } },
+      );
+      if (!req.isCurrent()) return;
+      this._job = terminal;
+      // A job may complete before the cancellation request wins. Show only its authorized current-scope proposal.
+      if (terminal.proposalId && terminal.proposalId !== EMPTY_GUID) {
+        const view = await fetchPagePlan(terminal.proposalId, () => this.#authConfig(), req.signal);
+        if (req.isCurrent()) this._planView = view;
+      }
+    } catch (error) {
+      if (req.isCurrent())
+        this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_statusFailed"));
+    } finally {
+      if (this.#gate.currentSeq === req.seq) {
+        this._busy = false;
+        this._cancelling = false;
+      }
+    }
+  }
+
+  async #removeSection(clientTempId: string) {
+    const plan = this._planView?.plan;
+    if (!plan || !this._planView) return;
+    const sections = plan.sections
+      .filter((s) => s.clientTempId !== clientTempId)
+      .map((s, index) => ({ ...s, sortOrder: index }));
+    await this.#persistEdit(sections);
+  }
+
+  async #moveSection(clientTempId: string, delta: number) {
+    const plan = this._planView?.plan;
+    if (!plan || !this._planView) return;
+    const sections = [...plan.sections].sort((a, b) => a.sortOrder - b.sortOrder);
+    const index = sections.findIndex((s) => s.clientTempId === clientTempId);
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= sections.length) return;
+    const swap = sections[index]!;
+    sections[index] = sections[target]!;
+    sections[target] = swap;
+    await this.#persistEdit(sections.map((s, i) => ({ ...s, sortOrder: i })));
+  }
+
+  async #persistEdit(sections: PagePlanSection[]) {
+    const current = this._planView;
+    if (!current || this._busy) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    this._busy = true;
+    this._error = undefined;
+    try {
+      const view = await validatePagePlanEdit(
+        current.proposalId, sections, current.proposalRevision,
+        () => this.#authConfig(), req.signal,
+      );
+      if (req.isCurrent()) this._planView = view;
+    } catch (error) {
+      if (req.isCurrent())
+        this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_pageComposerEditFailed"));
+    } finally {
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
+    }
+  }
+
+  async #approve() {
+    const current = this._planView;
+    if (!current || this._busy) return;
+    const req = this.#gate.begin(this.#studio?.createScopeSignal());
+    this._busy = true;
+    this._error = undefined;
+    try {
+      const view = await approvePagePlan(
+        current.proposalId, current.proposalRevision,
+        () => this.#authConfig(), req.signal,
+      );
+      if (req.isCurrent()) this._planView = view;
+    } catch (error) {
+      if (req.isCurrent())
+        this._error = formatContentStudioValidationError(error, this.localize.term("contentStudio_pageComposerApproveFailed"));
+    } finally {
+      if (this.#gate.currentSeq === req.seq) this._busy = false;
+    }
+  }
+
+  #renderContextPreview(scoped?: ScopedComponentIntelligenceCatalogue) {
+    if (!scoped) return nothing;
+    return html`
+      <div class="preview" data-testid="cs-page-composer-context">
+        <p>
+          <strong>${this.localize.term("contentStudio_pageComposerComponents")}:</strong>
+          ${scoped.allowedComponents.length}
+        </p>
+        <p class="muted">${this.localize.term("contentStudio_pageComposerFingerprint")}: ${scoped.schemaFingerprint}</p>
+      </div>
+    `;
+  }
+
+  #renderSections(plan: PagePlanDocument) {
+    const sections = [...plan.sections].sort((a, b) => a.sortOrder - b.sortOrder);
+    return html`
+      <div class="sections" data-testid="cs-page-composer-sections">
+        ${sections.map(
+          (section) => html`
+            <uui-box
+              class="section-card"
+              data-testid=${`cs-page-composer-section-${section.clientTempId}`}
+              headline=${section.contentElementTypeName || section.purpose}
+            >
+              <p>${section.purpose}</p>
+              <p class="muted">${section.selectionRationale || ""}</p>
+              ${section.unresolvedRequirements?.length
+                ? html`<ul class="warnings">
+                    ${section.unresolvedRequirements.map((r) => html`<li>${r}</li>`)}
+                  </ul>`
+                : nothing}
+              <div class="section-actions">
+                <uui-button
+                  look="secondary"
+                  data-testid="cs-page-composer-section-up"
+                  ?disabled=${this._busy}
+                  @click=${() => void this.#moveSection(section.clientTempId, -1)}
+                  >↑</uui-button
+                >
+                <uui-button
+                  look="secondary"
+                  data-testid="cs-page-composer-section-down"
+                  ?disabled=${this._busy}
+                  @click=${() => void this.#moveSection(section.clientTempId, 1)}
+                  >↓</uui-button
+                >
+                <uui-button
+                  look="secondary"
+                  color="danger"
+                  data-testid="cs-page-composer-section-remove"
+                  ?disabled=${this._busy}
+                  @click=${() => void this.#removeSection(section.clientTempId)}
+                  >${this.localize.term("contentStudio_pageComposerRemoveSection")}</uui-button
+                >
+              </div>
+            </uui-box>
+          `,
+        )}
+      </div>
+    `;
+  }
+
+  override render() {
+    const snap = this._snapshot;
+    if (!snap?.selectedSiteRootKey) {
+      return html`<uui-box data-testid="cs-page-composer">
+        <p>${this.localize.term("contentStudio_aiWorkspaceNeedsWebsite")}</p>
+      </uui-box>`;
+    }
+
+    const docTypeOptions = (this._scoped?.allowedChildDocumentTypes ?? []).map((d) => ({
+      name: d.name,
+      value: d.key,
+      selected: d.key === this._documentTypeKey,
+    }));
+    const propertyOptions = this._compositionChoices.map((p) => ({
+      name: p.propertyName || p.propertyAlias,
+      value: p.propertyTypeKey,
+      selected: p.propertyTypeKey === this._propertyTypeKey,
+    }));
+    const connectionOptions = this._connections.map((c) => ({
+      name: `${c.displayName} (${c.endpointHost})`,
+      value: c.id,
+      selected: c.id === this._connectionId,
+    }));
+
+    return html`
+      <div class="wrap" data-testid="cs-page-composer">
+        <header>
+          <h2>${this.localize.term("contentStudio_pageComposerTitle")}</h2>
+          <p>${this.localize.term("contentStudio_pageComposerTagline")}</p>
+        </header>
+
+        <uui-box headline=${this.localize.term("contentStudio_pageComposerBrief")}>
+          <uui-form-layout-item>
+            <uui-label slot="label">${this.localize.term("contentStudio_pageComposerIntent")}</uui-label>
+            <uui-radio-group
+              name="intent"
+              value=${this._intent}
+              @change=${(e: Event) => {
+                const next = (e.target as HTMLInputElement).value as PagePlanIntentKind;
+                if (next === "improve-existing" && this._capabilities && !this._capabilities.improveExistingEnabled) {
+                  this._error = this._capabilities.improveExistingMessage;
+                  this._intent = "new-page";
+                  return;
+                }
+                this._intent = next;
+                this.#invalidatePendingConfirmation();
+                this._planView = undefined;
+                void this.#reloadScope();
+              }}
+            >
+              <uui-radio value="new-page" label=${this.localize.term("contentStudio_pageComposerIntentNew")}
+                >${this.localize.term("contentStudio_pageComposerIntentNew")}</uui-radio
+              >
+              <uui-radio
+                value="improve-existing"
+                ?disabled=${this._capabilities ? !this._capabilities.improveExistingEnabled : true}
+                label=${this.localize.term("contentStudio_pageComposerIntentImprove")}
+                >${this.localize.term("contentStudio_pageComposerIntentImprove")}</uui-radio
+              >
+            </uui-radio-group>
+            ${this._capabilities && !this._capabilities.improveExistingEnabled
+              ? html`<p class="muted" data-testid="cs-page-composer-improve-deferred">
+                  ${this.localize.term("contentStudio_pageComposerImproveDeferred")}
+                </p>`
+              : nothing}
+          </uui-form-layout-item>
+
+          <uui-form-layout-item>
+            <uui-label slot="label"
+              >${this._intent === "new-page"
+                ? this.localize.term("contentStudio_pageComposerParent")
+                : this.localize.term("contentStudio_pageComposerExisting")}</uui-label
+            >
+            <div class="actions">
+              <uui-button
+                look="secondary"
+                data-testid="cs-page-composer-pick-document"
+                ?disabled=${this._busy}
+                @click=${() => void this.#pickParentOrDocument()}
+                >${this.localize.term("contentStudio_pageComposerPickDocument")}</uui-button
+              >
+              <span class="muted" data-testid="cs-page-composer-document-key"
+                >${this._parentOrDocumentName || this._parentOrDocumentKey || "—"}</span
+              >
+            </div>
+          </uui-form-layout-item>
+
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-pc-doctype">${this.localize.term("contentStudio_pageComposerDocumentType")}</uui-label>
+            <uui-select
+              id="cs-pc-doctype"
+              data-testid="cs-page-composer-doctype"
+              ?disabled=${this._busy}
+              .options=${docTypeOptions}
+              @change=${(e: Event) => {
+                this._documentTypeKey = (e.target as HTMLSelectElement).value;
+                this._propertyTypeKey = "";
+                this._compositionChoices = [];
+                this.#invalidatePendingConfirmation();
+                void this.#reloadScope();
+              }}
+            ></uui-select>
+          </uui-form-layout-item>
+
+          ${propertyOptions.length
+            ? html`<uui-form-layout-item>
+                <uui-label slot="label" for="cs-pc-property">${this.localize.term("contentStudio_pageComposerProperty")}</uui-label>
+                <uui-select
+                  id="cs-pc-property"
+                  data-testid="cs-page-composer-property"
+                  ?disabled=${this._busy}
+                  .options=${propertyOptions}
+                  @change=${(e: Event) => {
+                    this._propertyTypeKey = (e.target as HTMLSelectElement).value;
+                    this.#invalidatePendingConfirmation();
+                    void this.#reloadScope();
+                  }}
+                ></uui-select>
+              </uui-form-layout-item>`
+            : nothing}
+
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-pc-name">${this.localize.term("contentStudio_pageComposerPageName")}</uui-label>
+            <uui-input
+              id="cs-pc-name"
+              data-testid="cs-page-composer-page-name"
+              ?disabled=${this._busy}
+              .value=${this._pageName}
+              @input=${(e: Event) => {
+                this._pageName = (e.target as HTMLInputElement).value;
+                this.#invalidatePendingConfirmation();
+              }}
+            ></uui-input>
+          </uui-form-layout-item>
+
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-pc-objective">${this.localize.term("contentStudio_pageComposerObjective")}</uui-label>
+            <uui-textarea
+              id="cs-pc-objective"
+              data-testid="cs-page-composer-objective"
+              ?disabled=${this._busy}
+              .value=${this._objective}
+              @input=${(e: Event) => {
+                this._objective = (e.target as HTMLTextAreaElement).value;
+                this.#invalidatePendingConfirmation();
+              }}
+            ></uui-textarea>
+          </uui-form-layout-item>
+
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-pc-audience">${this.localize.term("contentStudio_pageComposerAudience")}</uui-label>
+            <uui-input
+              id="cs-pc-audience"
+              data-testid="cs-page-composer-audience"
+              ?disabled=${this._busy}
+              .value=${this._audience}
+              @input=${(e: Event) => {
+                this._audience = (e.target as HTMLInputElement).value;
+                this.#invalidatePendingConfirmation();
+              }}
+            ></uui-input>
+          </uui-form-layout-item>
+
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-pc-brief">${this.localize.term("contentStudio_pageComposerBriefLabel")}</uui-label>
+            <uui-textarea
+              id="cs-pc-brief"
+              data-testid="cs-page-composer-brief"
+              ?disabled=${this._busy}
+              rows="5"
+              .value=${this._brief}
+              @input=${(e: Event) => {
+                this._brief = (e.target as HTMLTextAreaElement).value;
+                this.#invalidatePendingConfirmation();
+              }}
+            ></uui-textarea>
+          </uui-form-layout-item>
+
+          <uui-form-layout-item>
+            <uui-label slot="label" for="cs-pc-connection">${this.localize.term("contentStudio_aiStudioConnection")}</uui-label>
+            <uui-select
+              id="cs-pc-connection"
+              data-testid="cs-page-composer-connection"
+              ?disabled=${this._busy}
+              .options=${connectionOptions}
+              @change=${(e: Event) => {
+                this._connectionId = (e.target as HTMLSelectElement).value;
+                this.#invalidatePendingConfirmation();
+              }}
+            ></uui-select>
+          </uui-form-layout-item>
+
+          <uui-form-layout-item>
+            <uui-checkbox
+              data-testid="cs-page-composer-business-context"
+              ?disabled=${this._busy}
+              .checked=${this._includeBusinessContext}
+              @change=${(e: Event) => {
+                this._includeBusinessContext = (e.target as HTMLInputElement).checked;
+                this.#invalidatePendingConfirmation();
+              }}
+              label=${this.localize.term("contentStudio_pageComposerIncludeBusinessContext")}
+              >${this.localize.term("contentStudio_pageComposerIncludeBusinessContext")}</uui-checkbox
+            >
+            <p class="muted">${this.localize.term("contentStudio_pageComposerBusinessContextHint")}</p>
+          </uui-form-layout-item>
+
+          ${this.#renderContextPreview(this._scoped)}
+
+          ${this._pendingEstimate && this._pendingEstimate.requiresConfirmation && !this._estimateConfirmed
+            ? html`
+                <uui-box data-testid="cs-page-composer-estimate">
+                  <p>
+                    <strong>${this.localize.term("contentStudio_pageComposerEstimateLabel")}:</strong>
+                    ${this._pendingEstimate.estimatedUsage} tokens
+                  </p>
+                  <p class="muted">${this.localize.term("contentStudio_pageComposerEstimateHint")}</p>
+                  <div class="actions">
+                    <uui-button
+                      look="primary"
+                      data-testid="cs-page-composer-confirm-estimate"
+                      ?disabled=${this._busy}
+                      @click=${() => {
+                        this._estimateConfirmed = true;
+                        void this.#generate({ useConfirmedEstimate: true });
+                      }}
+                      >${this.localize.term("contentStudio_pageComposerConfirmEstimate")}</uui-button
+                    >
+                  </div>
+                </uui-box>
+              `
+            : nothing}
+
+          <div class="actions">
+            <uui-button
+              look="primary"
+              color="positive"
+              data-testid="cs-page-composer-generate"
+              ?disabled=${this._busy || !this._connectionId || !this._documentTypeKey || !this._parentOrDocumentKey}
+              @click=${() => {
+                this.#invalidatePendingConfirmation();
+                void this.#generate();
+              }}
+              >${this.localize.term("contentStudio_pageComposerGenerate")}</uui-button
+            >
+            ${this._job && (this._job.state === "Queued" || this._job.state === "Running")
+              ? html`<uui-button look="secondary" data-testid="cs-page-composer-cancel" ?disabled=${this._cancelling} @click=${() => void this.#cancel()}
+                  >${this.localize.term("contentStudio_aiStudioCancel")}</uui-button
+                >`
+              : nothing}
+          </div>
+        </uui-box>
+
+        ${this._busy ? html`<uui-loader data-testid="cs-page-composer-progress"></uui-loader>` : nothing}
+        ${this._error
+          ? html`<uui-box data-testid="cs-page-composer-error">
+              <p role="alert">
+                ${this._errorKind ? this.localize.term(ERROR_TERMS[this._errorKind]) : this._error}
+              </p>
+              ${this._errorKind ? html`<p class="muted">${this._error}</p>` : nothing}
+            </uui-box>`
+          : nothing}
+
+        ${this._planView?.plan
+          ? html`
+              <uui-box
+                headline=${this.localize.term("contentStudio_pageComposerPlan")}
+                data-testid="cs-page-composer-plan"
+              >
+                <p>
+                  <strong>${this.localize.term("contentStudio_pageComposerLifecycle")}:</strong>
+                  ${this._planView.plan.lifecycleState}
+                </p>
+                <p>${this._planView.plan.pageObjective}</p>
+                <p class="muted">${this._planView.plan.seoIntent}</p>
+                ${this._planView.plan.unresolvedRequirements?.length
+                  ? html`<ul class="warnings" data-testid="cs-page-composer-unresolved">
+                      ${this._planView.plan.unresolvedRequirements.map((r) => html`<li>${r}</li>`)}
+                    </ul>`
+                  : nothing}
+                ${this._planView.plan.validationWarnings?.length
+                  ? html`<ul class="warnings" data-testid="cs-page-composer-warnings">
+                      ${this._planView.plan.validationWarnings.map((w) => html`<li>${w}</li>`)}
+                    </ul>`
+                  : nothing}
+                ${this.#renderSections(this._planView.plan)}
+                <p class="muted" data-testid="cs-page-composer-no-write">
+                  ${this.localize.term("contentStudio_pageComposerNoContentWrite")}
+                </p>
+                <div class="actions">
+                  <uui-button
+                    look="primary"
+                    data-testid="cs-page-composer-approve"
+                    ?disabled=${this._busy || this._planView.plan.lifecycleState === "approved"}
+                    @click=${() => void this.#approve()}
+                    >${this.localize.term("contentStudio_pageComposerApprove")}</uui-button
+                  >
+                </div>
+              </uui-box>
+            `
+          : nothing}
+      </div>
+    `;
+  }
+
+  static override styles = [
+    UmbTextStyles,
+    css`
+      :host {
+        display: block;
+      }
+      .wrap {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-4);
+      }
+      header h2 {
+        margin: 0;
+        font-size: var(--uui-type-h4-size);
+      }
+      header p,
+      .muted {
+        color: var(--uui-color-text-alt);
+      }
+      .actions,
+      .section-actions {
+        display: flex;
+        gap: var(--uui-size-space-3);
+        flex-wrap: wrap;
+        margin-top: var(--uui-size-space-3);
+      }
+      .sections {
+        display: flex;
+        flex-direction: column;
+        gap: var(--uui-size-space-3);
+        margin-top: var(--uui-size-space-4);
+      }
+      .warnings {
+        margin: var(--uui-size-space-2) 0 0;
+        padding-left: 1.2rem;
+      }
+      .preview {
+        margin-top: var(--uui-size-space-3);
+      }
+    `,
+  ];
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "umbfy-content-studio-page-composer": ContentStudioPageComposerElement;
+  }
+}

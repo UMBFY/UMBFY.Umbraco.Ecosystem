@@ -15,6 +15,7 @@ using UMBFY.Umbraco.ContentStudio.Composers;
 using UMBFY.Umbraco.ContentStudio.ContextIntelligence;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Proposals;
 using UMBFY.Umbraco.ContentStudio.HubDiagnostics;
@@ -136,6 +137,8 @@ public sealed class ContentStudioComposerTests
         Assert.Single(services, d => d.ServiceType == typeof(IContextIntelligenceAssembler));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationContentReader));
         Assert.Single(services, d => d.ServiceType == typeof(IGenerationWorkspaceService));
+        Assert.Single(services, d => d.ServiceType == typeof(IPagePlanningService));
+        Assert.Single(services, d => d.ImplementationType == typeof(PagePlanningJobExecutor));
         ServiceDescriptor executor = Assert.Single(services, d => d.ServiceType == typeof(IGenerationJobExecutor));
         Assert.Equal(typeof(DispatchingGenerationJobExecutor), executor.ImplementationType);
         Assert.DoesNotContain(services, d =>

@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### 0.4.1
+- **Final M4.2 review corrections:** authenticated named-page confirmations bind the actual business
+  context and connection; queued plans reject changed outbound configuration. Shared job limits,
+  four-eyes approval and scope-owned Page Composer requests are enforced. Pending older jobs without
+  an outbound fingerprint must be regenerated. No schema change.
+- **M4.2 AI Page Planning Engine (hardened):** Page Composer generates schema-valid, editable page
+  plans from natural-language briefs using scoped Component Intelligence plus optional approved
+  business context (`IContextIntelligenceAssembler`, consent, transmission categories, freshness
+  manifests). Authoritative bounded planning catalogue (all composition properties, registrations,
+  areas, spans, settings). Nested plan-graph validation (parents, cycles, depth, area ownership,
+  AllowInAreas, single-block mode, mandatory server-derived unresolved requirements). Durable
+  `page-plan` jobs with estimate/confirmation binding, idempotency identity, permission rechecks,
+  non-retryable `AiProviderException` handling and accumulated usage. Edit requires expected
+  revision and revokes prior approval. Generic apply/revert explicitly rejects page-plan proposals.
+  Improve-existing remains **disabled** until authored block discovery (deferred M4.3+). Native
+  document picker UI with resolved document names; estimate confirmation submits the user-confirmed
+  bound (no silent re-estimate). Shared `BusinessAwareJobContextResolver` for nested page-plan BI
+  manifests; live catalogue reload before retries/persistence; issued-at/expiry confirmation
+  contract bound to the real planning-catalogue fingerprint. Approval never writes or publishes
+  content. Schema remains **13**.
+
 ### 0.4.0
 - **M4.1 Component Intelligence Engine (read-only):** Normalized catalogue of document/element
   types with preserved Document→Property→DataType→Blocks→Settings→Areas graphs (multi-grid never

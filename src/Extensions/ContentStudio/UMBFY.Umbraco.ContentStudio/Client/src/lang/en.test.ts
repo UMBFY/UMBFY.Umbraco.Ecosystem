@@ -56,6 +56,7 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("components/studio/content-studio-proposals-workspace.helpers.ts"),
       ...termsUsedIn("components/studio/content-studio-activity-workspace.element.ts"),
       ...termsUsedIn("components/studio/content-studio-ai-workspace.element.ts"),
+      ...termsUsedIn("components/studio/content-studio-page-composer.element.ts"),
       ...termsUsedIn("components/studio/content-studio-data-protection-readiness.element.ts"),
       ...termsUsedIn("components/studio/semantic-role-labels.ts"),
     ];

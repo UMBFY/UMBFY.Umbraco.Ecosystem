@@ -130,39 +130,46 @@ else {
     }
 }
 
-# Isolate env mutations to this process launch via a wrapper script so the parent shell is untouched.
-$launcher = Join-Path $hostScratch 'run-host.sh'
-$launcherBody = @"
-#!/usr/bin/env bash
-set -euo pipefail
-export ASPNETCORE_ENVIRONMENT=Development
-export ASPNETCORE_URLS='$Urls'
-export DOTNET_LAUNCH_PROFILE=
-export ConnectionStrings__umbracoDbDSN='Data Source=$dbFile;Cache=Shared;Foreign Keys=True;Pooling=True'
-export ConnectionStrings__umbracoDbDSN_ProviderName='Microsoft.Data.Sqlite'
-export Umbraco__CMS__Unattended__InstallUnattended=true
-export Umbraco__CMS__Unattended__UpgradeUnattended=true
-export Umbraco__CMS__Global__InstallMissingDatabase=true
-export Umbraco__CMS__Unattended__UnattendedUserName='$adminName'
-export Umbraco__CMS__Unattended__UnattendedUserEmail='$adminUser'
-export Umbraco__CMS__Unattended__UnattendedUserPassword='$adminPassword'
-export Umbraco__CMS__Unattended__UnattendedTelemetryLevel=Minimal
-export Umbraco__CMS__WebRouting__UmbracoApplicationUrl='$($Urls.TrimEnd('/'))/'
-export UMBFY__StarterKit__ActiveThemeId='umbfy.theme.neutral'
-cd '$hostScratch'
-exec dotnet run --project CleanHost.csproj -c Release --no-build --no-launch-profile
-"@
-Set-Content -Path $launcher -Value $launcherBody -Encoding UTF8
-& chmod +x $launcher
+# Launch dotnet directly on Windows and Unix. Scope environment changes to the
+# child process (restore the caller's environment even if launch fails).
+$hostEnvironment = [ordered]@{
+    ASPNETCORE_ENVIRONMENT = 'Development'
+    ASPNETCORE_URLS = $Urls
+    DOTNET_LAUNCH_PROFILE = $null
+    ConnectionStrings__umbracoDbDSN = "Data Source=$dbFile;Cache=Shared;Foreign Keys=True;Pooling=True"
+    ConnectionStrings__umbracoDbDSN_ProviderName = 'Microsoft.Data.Sqlite'
+    Umbraco__CMS__Unattended__InstallUnattended = 'true'
+    Umbraco__CMS__Unattended__UpgradeUnattended = 'true'
+    Umbraco__CMS__Global__InstallMissingDatabase = 'true'
+    Umbraco__CMS__Unattended__UnattendedUserName = $adminName
+    Umbraco__CMS__Unattended__UnattendedUserEmail = $adminUser
+    Umbraco__CMS__Unattended__UnattendedUserPassword = $adminPassword
+    Umbraco__CMS__Unattended__UnattendedTelemetryLevel = 'Minimal'
+    Umbraco__CMS__WebRouting__UmbracoApplicationUrl = "$($Urls.TrimEnd('/'))/"
+    UMBFY__StarterKit__ActiveThemeId = 'umbfy.theme.neutral'
+}
 
 if (Test-Path $logFile) { Remove-Item -LiteralPath $logFile -Force }
 if (Test-Path $errLogFile) { Remove-Item -LiteralPath $errLogFile -Force }
 
-$proc = Start-Process -FilePath '/bin/bash' -ArgumentList @($launcher) `
-    -WorkingDirectory $hostScratch `
-    -PassThru `
-    -RedirectStandardOutput $logFile `
-    -RedirectStandardError $errLogFile
+$previousEnvironment = @{}
+try {
+    foreach ($name in $hostEnvironment.Keys) {
+        $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+        [Environment]::SetEnvironmentVariable($name, $hostEnvironment[$name], 'Process')
+    }
+
+    $proc = Start-Process -FilePath 'dotnet' -ArgumentList @('run', '--project', 'CleanHost.csproj', '-c', 'Release', '--no-build', '--no-launch-profile') `
+        -WorkingDirectory $hostScratch `
+        -PassThru `
+        -RedirectStandardOutput $logFile `
+        -RedirectStandardError $errLogFile
+}
+finally {
+    foreach ($name in $previousEnvironment.Keys) {
+        [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name], 'Process')
+    }
+}
 
 $meta = [ordered]@{
     runId               = $RunId

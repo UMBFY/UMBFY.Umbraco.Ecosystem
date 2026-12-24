@@ -9,6 +9,7 @@ using UMBFY.Umbraco.ContentStudio.AI.Abstractions.Registration;
 using UMBFY.Umbraco.ContentStudio.Discovery.Models;
 using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
+using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using Xunit;
 
 namespace UMBFY.Umbraco.ContentStudio.AI.OpenAI.Tests;
@@ -343,6 +344,44 @@ public sealed class OpenAiProviderTests
         Assert.Equal(AiProviderErrorKind.Configuration, ex.Error.Kind);
         Assert.False(ex.Error.Retryable);
         Assert.Contains("oneOf", ex.Error.SanitizedMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GenerateStructured_SerializesPagePlanSchema_ThroughOpenAiAdapter()
+    {
+        string schema = PagePlanJsonSchemaBuilder.Build();
+        JsonObject schemaRoot = JsonNode.Parse(schema)!.AsObject();
+        Assert.Contains("sections", schemaRoot["required"]!.AsArray().Select(n => n!.GetValue<string>()));
+
+        string? requestBody = null;
+        var capture = new CaptureBodyHandler(body =>
+        {
+            requestBody = body;
+            return Json(HttpStatusCode.OK, """
+                {
+                  "id":"resp_page_plan",
+                  "status":"completed",
+                  "model":"gpt-4o-mini",
+                  "output_text":"{\"pageObjective\":\"Services\",\"seoIntent\":\"\",\"sections\":[{\"clientTempId\":\"s1\",\"sortOrder\":0,\"purpose\":\"Hero\",\"contentElementTypeKey\":\"55555555-5555-5555-5555-555555555555\",\"targetPropertyTypeKey\":\"\",\"targetDataTypeKey\":\"\",\"placementKind\":\"root\",\"areaKey\":\"\",\"parentClientTempId\":\"\",\"columnSpan\":0,\"rowSpan\":0,\"settingsElementTypeKey\":\"\",\"action\":\"propose-new\",\"selectionRationale\":\"\",\"requiredSettings\":[],\"requiredReferences\":[],\"unresolvedRequirements\":[]}],\"unresolvedRequirements\":[]}",
+                  "usage":{"input_tokens":8,"output_tokens":12}
+                }
+                """);
+        });
+
+        OpenAiContentStudioAiProvider provider = OpenAiContentStudioAiProvider.CreateForTests(capture);
+        AiStructuredGenerationResult result = await provider.GenerateStructuredAsync(
+            Connection(model: "gpt-4o-mini"),
+            StructuredRequest("gpt-4o-mini", schema),
+            CancellationToken.None);
+
+        Assert.Contains("pageObjective", result.OutputJson, StringComparison.Ordinal);
+        Assert.Contains("sections", result.OutputJson, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrWhiteSpace(requestBody));
+        JsonObject requestRoot = JsonNode.Parse(requestBody!)!.AsObject();
+        JsonNode transmitted = requestRoot["text"]!["format"]!["schema"]
+            ?? throw new Xunit.Sdk.XunitException("Outgoing OpenAI payload missing text.format.schema.");
+        Assert.True(JsonNode.DeepEquals(schemaRoot, transmitted));
+        Assert.Contains("\"strict\":true", requestBody!.Replace(" ", string.Empty), StringComparison.Ordinal);
     }
 
     [Fact]

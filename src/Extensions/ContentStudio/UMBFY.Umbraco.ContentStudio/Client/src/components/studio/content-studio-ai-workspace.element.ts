@@ -3,6 +3,7 @@ import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffic
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
+import "./content-studio-page-composer.element.js";
 import { fetchAiConnections, type AiConnectionView } from "../../api/content-studio-ai-connections.api.js";
 import {
   fetchContentStudioInventory,
@@ -914,6 +915,8 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
           >${this.localize.term("contentStudio_aiWorkspaceDiscoveryLink")}</a
         >
       </uui-box>
+
+      <umbfy-content-studio-page-composer></umbfy-content-studio-page-composer>
 
       <div class="step-actions">
         <uui-button look="secondary" @click=${() => {

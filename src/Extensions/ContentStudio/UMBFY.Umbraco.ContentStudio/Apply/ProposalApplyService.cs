@@ -10,6 +10,7 @@ using UMBFY.Umbraco.ContentStudio.Generation;
 using UMBFY.Umbraco.ContentStudio.Health;
 using UMBFY.Umbraco.ContentStudio.Health.Models;
 using UMBFY.Umbraco.ContentStudio.Jobs;
+using UMBFY.Umbraco.ContentStudio.PagePlanning;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using UMBFY.Umbraco.ContentStudio.Proposals;
@@ -578,6 +579,17 @@ public sealed class ProposalApplyService : IProposalApplyService
         }
 
         GenerationJobDto? job = await _jobs.GetAsync(proposal.JobId, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<ProposalItemDto> items = await _proposals.ListItemsAsync(proposal.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Durable page-plan isolation: job type, prompt template version, and item markers.
+        // Jobs may be retained away while the approved proposal remains — never fall through to draft apply.
+        if (PagePlanApplyIsolation.IsPagePlanProposal(proposal, job, items))
+        {
+            canApply = false;
+            blocking = PagePlanApplyIsolation.ApplyBlockedMessage;
+        }
+
         string? biAuthFailure = await _businessAwareAuth
             .ValidateProposalReadAsync(proposal, job, user, cancellationToken)
             .ConfigureAwait(false);
@@ -623,9 +635,6 @@ public sealed class ProposalApplyService : IProposalApplyService
             canApply = false;
             blocking ??= $"Proposal state '{proposal.State}' cannot be applied.";
         }
-
-        IReadOnlyList<ProposalItemDto> items = await _proposals.ListItemsAsync(proposal.Id, cancellationToken)
-            .ConfigureAwait(false);
 
         GenerationContentSnapshot? content = await _contentReader
             .GetAsync(proposal.ContentKey, NullIfEmpty(proposal.Culture), cancellationToken)

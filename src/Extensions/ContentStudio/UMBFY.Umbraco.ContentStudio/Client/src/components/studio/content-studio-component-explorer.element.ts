@@ -139,7 +139,7 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
           this._propertyTypeKey = "";
         }
 
-        const scoped = await fetchScopedComponentIntelligence(
+        let scoped = await fetchScopedComponentIntelligence(
           {
             siteRootKey: snap.selectedSiteRootKey,
             culture: snap.selectedCulture || undefined,
@@ -165,6 +165,21 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
           if (!req.isCurrent()) return;
           this._catalogue = refreshed;
           this.#resetInvalidSelections(refreshed);
+          documentTypeKey = this._documentTypeKey;
+          // Selections may change after refresh — reload scoped against current picks.
+          const refreshedScoped = await fetchScopedComponentIntelligence(
+            {
+              siteRootKey: snap.selectedSiteRootKey,
+              culture: snap.selectedCulture || undefined,
+              targetDocumentTypeKey: documentTypeKey || undefined,
+              targetPropertyTypeKey: this._propertyTypeKey || undefined,
+            },
+            () => this.#authConfig(),
+            req.signal,
+          );
+          if (!req.isCurrent()) return;
+          this._scoped = refreshedScoped;
+          scoped = refreshedScoped;
         }
 
         if (!this._selectedKey || !scoped.allowedComponents.some((c) => c.key === this._selectedKey)) {
@@ -202,8 +217,9 @@ export class ContentStudioComponentExplorerElement extends UmbLitElement {
   }
 
   #entries(): ComponentIntelligenceEntry[] {
-    if (this._mode === "scoped" && this._scoped) {
-      return this.#filterEntries(this._scoped.allowedComponents);
+    // Scoped mode must never present global catalogue rows as composition capabilities.
+    if (this._mode === "scoped") {
+      return this._scoped ? this.#filterEntries(this._scoped.allowedComponents) : [];
     }
     if (!this._catalogue) return [];
     return this.#filterEntries(this.#entriesFromCatalogue(this._catalogue));
