@@ -23,15 +23,17 @@ says GitHub CI. Sections 1–5 hold the measurements.
 | 6a | Advisory attribution, both channels | `scripts/Validate-StarterKitAdvisories.ps1` | VERIFIED — 4/4; the Starter Kit adds no advisory, and the documented pin leaves 0 (section 10) |
 | 7 | Accessibility, SEO, performance, showcase indexing | section 2 | VERIFIED — 2026-12-21: 7 pages, 0 failures; re-measured 2026-12-22 on `8e0535ce`, 49/49 (section 16) |
 | 8 | Clean-host install, both channels | `scripts/Validate-StarterKitCmsInstall.ps1 -UmbracoMajor Both` | VERIFIED — 4/4 scenarios, re-measured on `b66ec8a5` |
+| 8a | Fresh install with Shared and Hub from nuget.org, first website, restart, both channels | `scripts/Validate-StarterKitFreshInstall.ps1 -Channel <18\|17> -DependenciesFromNuGetOrg` | VERIFIED 2026-12-24 on the 0.105.0 nupkg packed from `main` (`104d1b7e`): 6/6 steps on each channel (section 23) |
 | 9 | Artifact integrity (16 checks) | `scripts/Validate-StarterKitArtifactIntegrity.ps1` | VERIFIED — 16/16, re-measured on `b66ec8a5` |
 | 10 | Real-content upgrade and rollback, 18 and 17 | `scripts/Validate-StarterKitContentUpgrade.ps1 -Channel <18\|17> -FromNupkg …0.104.0.nupkg` | VERIFIED — 9/9 each channel, `0.104.0` → `0.105.0` on 2026-12-23: 25 properties added, none removed; a second, untouched website keeps all its content (52 documents, 196 values); its markup change is saved as evidence by the owner's rule ([UPGRADE-VALIDATION](UPGRADE-VALIDATION.md#last-run-01040--01050)). Earlier runs never compared two real websites |
 | 11 | Package shape | `scripts/Validate-Package.ps1 -Name StarterKit` | VERIFIED — VALID on `b66ec8a5` |
 | 11a | Listing and README a customer sees (#269) | `dotnet test … --filter ReleasePrepTests` | VERIFIED — 5/5 (section 11) |
-| 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.104.0.nupkg` | **BLOCKED — owner action** (section 4) |
+| 12 | Release dependencies resolve on nuget.org | `scripts/Validate-ReleaseDependencies.ps1 -NupkgPath artifacts/packages/StarterKit/UMBFY.Umbraco.StarterKit.0.105.0.nupkg` | **VERIFIED 2026-12-24**: `RELEASE-DEPS OK`. Shared 1.1.0 and Hub 1.0.0 are on nuget.org (section 22) |
 | 13 | Browser QA suites (20 suites, 3 viewports) | `scripts/ci/Invoke-StarterKitQa.ps1` (Windows CI) or `npx playwright test --config tests/qa/playwright.config.mjs` | VERIFIED on `b66ec8a5` — 227 of 232 passed on Umbraco 18, Chromium, three viewports; the five that failed were two measurement faults, not product defects, and both are now closed (section 19). The earlier figure stands for the cross-browser run: 160 passed, 0 failed; the first-run suite (#267) and the maps-and-embeds suite (#271, #272) each passed 16/16 (3 viewports) on Umbraco 18 and on 17 on 2026-12-21, and the phone-menu suite (#270) 15/15 on each channel |
 | 14 | Visual regression baselines | suite `15-visual-regression` | VERIFIED on Linux on `b66ec8a5`: 22 of 24 checks match the committed baselines. The two that differ are the home page at desktop and phone, and the cause is now pinned: this host's website is named "My Website" where the baseline host's was named "QA Blank", and the longer name wraps the hero heading onto a second line, making the page 58px taller and shifting everything below it. No design change, so the baselines were left as they are (section 19). Windows baselines PENDING |
 | 16 | Endpoint security probes (#268) | suite `19-endpoint-security` + `Sk268ApiSurfaceTests` | VERIFIED — 5/5 in the browser and 4/4 in the package tests (section 12) |
 | 17 | Keyboard and ARIA on the interactive components (#268) | suite `20-interactive-a11y` | VERIFIED — 12/12 across three viewports on Umbraco 18 (section 13) |
+| 18 | Anti-spam, asset versioning and no colour-scheme flash (#268) | suites `10-forms`, `14-performance` + `EnhancementLoaderTests` | VERIFIED 2026-12-24 on Umbraco 18: 7/7 browser checks across three viewports, 4/4 package tests (section 24) |
 | 15 | Self-hosted CI run of 1–14 | `.github/workflows/starter-kit-qa.yml` | FAILED then fixed — see section 7; awaiting the next run |
 
 ## 1. Dependency security
@@ -835,3 +837,89 @@ ask for a reviewed PR and documentation; those are the owner's to tick.
 blank kit and the run's own website creation wrote at the same time. A clean database, waiting for first boot to
 finish, then running passed. The first attempt left a 51-node "QA Pipeline" website behind, the same partial write
 section 20 describes. SQLite is a development database; the release run belongs on SQL Server.
+
+## 22. Shared 1.1.0 and Hub 1.0.0 on nuget.org (24 December 2026)
+
+Both were published by `release-package.yml` with nuget.org Trusted Publishing (no API key), from `main`.
+
+| Package | Tag → commit | Release run | On nuget.org |
+| --- | --- | --- | --- |
+| UMBFY.Umbraco.Shared 1.1.0 | `Shared/v1.1.0` → `beab404d` | run 51361467803, attempt 2. Attempt 1 was refused on billing; making the repository public lifted that | pushed 05:58 UTC, listed by about 06:05 |
+| UMBFY.Umbraco.Hub 1.0.0 | `Hub/v1.0.0` → `104d1b7e` | run 51523923123 | listed by about 06:17 |
+
+Checks run locally, not in CI:
+
+- **Clean install from nuget.org only.** I made two plain Umbraco sites, 18.4.0 and 17.9.0, each with a fresh package cache and `nuget.config` limited to nuget.org, and only `UMBFY.Umbraco.Hub 1.0.0` referenced. Both restored Hub 1.0.0 and Shared 1.1.0, installed unattended on SQLite and started. In each, the UMBFY section shows in the header, the Dashboard, Packages, Settings and Support views render, and no `/umbfy` request fails.
+  - The only console error is `[UmbAuthClient] Token request failed: 400`. Umbraco shows it on its own Content section over plain HTTP too, and the pre-flight saw it as well.
+- **Gate 12:** `Validate-ReleaseDependencies.ps1` on the Starter Kit 0.105.0 nupkg: `RELEASE-DEPS OK`. Shared `[1.1.0,2.0.0)` resolves to 1.1.0 and Hub `[1.0.0,2.0.0)` to 1.0.0.
+- **Restore warning, not ours.** A plain Umbraco 18.4 site restores `Microsoft.Bcl.Cryptography 10.0.2` (NU1903, GHSA-jhxf-6qff-p2jg) through Umbraco's own `Microsoft.IdentityModel.Tokens 8.19.2`, which arrives via `Microsoft.Data.SqlClient` and OpenIddict. Neither Shared nor Hub references it. This repository pins 10.0.16 centrally for its own builds. A site can do the same by referencing `Microsoft.Bcl.Cryptography` 10.0.16 directly.
+
+## 23. Fresh install from nuget.org dependencies, both channels (24 December 2026)
+
+This is the install a customer gets now that Shared and Hub are public. The Starter Kit came from a local feed and everything else from nuget.org. These runs were local, not in CI.
+
+**Artifact.** `UMBFY.Umbraco.StarterKit.0.105.0.nupkg`, packed by `Pack-Extension.ps1` in a clean worktree of `main` at `104d1b7e`. It is what a `StarterKit/v0.105.0` tag on that commit builds. The pack ran the package's tests: 2373/2373 passed.
+- sha256: `049D500B14676087DBDD8D7D86D3B3DA675AA3DA0472DA4B079C56474E32F092`
+- source tree: `5c776498…:clean`
+
+| Step | Umbraco 18.4.0 | Umbraco 17.9.0 |
+| --- | --- | --- |
+| Clean host ready over HTTPS (unattended install, own SQLite database) | PASS, 40 s | PASS, 40 s |
+| Artifact identity (sha256 and source tree) | PASS | PASS |
+| Restored from nuget.org, as NuGet recorded it: Shared 1.1.0 and Hub 1.0.0 | PASS | PASS |
+| First website (Agency & Studio, Studio), second website (Local Business, Harbor), edit, publish, front end, every shown image | PASS, 11/11 | PASS, 11/11 |
+| Restart on the same database, same artifact | PASS, 5 s | PASS, 10 s |
+| Both websites, the published edit and the front end after the restart | PASS, 6/6 | PASS, 6/6 |
+
+Evidence: `artifacts/starter-kit/fresh-install/fresh-20261224-065455-u18` and `…-065139-u17`.
+
+Two defects in the checks themselves were found and fixed on the way. Neither is in the package.
+
+- **`sk-first-website.mjs` reused the token of the page's last request.** The dashboard sends nothing while an import runs, so a slow import outlived the token, and the check reported 401 and no websites. On a 401 it now gets a fresh token in a second tab and retries once.
+- **A restart could leave a host running.** The new provenance block in `Run-StarterKitCleanHost.ps1` first landed between an `if` and its `else`, so a restart failed after it had launched its host. The orphan then slowed the next run. The block now runs before the host is launched.
+
+Finding for the owner, not changed here: the Agency & Studio home page shows "Have a project in mind?" twice in a row, as the orange call-to-action band and then the dark footer band. This is kit content, visible on every new Agency & Studio site.
+
+## 24. #268: anti-spam, caching and the first paint, measured (24 December 2026)
+
+This covers the #268 areas no gate measured yet. Host: validation host on Umbraco 18.4.0, SQLite, the QA Blank website with the Component Showcase. All runs were local.
+
+| Check | Where | Result |
+| --- | --- | --- |
+| A filled honeypot is answered as a success and stores nothing | `10-forms` | PASS, 3 viewports |
+| One visitor posting the contact form repeatedly is refused | `10-forms` | PASS: `200 200 200 200 200 429`, the default 5 per 10 minutes. The check deletes the enquiries it made: 0 rows left |
+| Every package file a page loads carries the package version, and none loads twice | `14-performance`, 12 pages | PASS after the fix below, 3 viewports. It fails on the old loader: `umbfy-hero-video.js` was loaded with no version |
+| No tag in the package's source names a front-end file by an unversioned path | `EnhancementLoaderTests` | PASS. It finds all five old files when run against `develop` |
+| The colour scheme is decided before the first paint, light and dark emulation | `14-performance` | PASS: every stylesheet is a blocking `<link>` in the head, none is in the body, and the body's colours at first paint equal the final ones |
+| Regression: smoke, navigation, forms, performance, phone menu, endpoint security, interactive a11y | 7 suites | 83/85 on the first run. The 2 failures are the race described below; after the fix, 12/12 three times in a row on a freshly restarted host |
+| Package tests, both channels | `scripts/verify.sh` | PASSED: 2375/2375 on Umbraco 18 and on 17, architecture 82/82, client build, lint and tests |
+
+### Defect fixed: an upgrade could leave visitors on the old CSS and JavaScript
+
+The theme stylesheet is fingerprinted and `immutable`. The kit's own files are not:
+- the paths are fixed (`/App_Plugins/UMBFY.StarterKit/umbfy-site.css`);
+- they are served with no `Cache-Control`, only `ETag` and `Last-Modified`.
+
+A browser may therefore reuse its copy heuristically. After an upgrade, a returning visitor could get 0.105's markup with 0.104's stylesheet, or the reverse.
+
+`StarterKitAssets.Url` now writes `?v=<package version>` on every stylesheet and script tag the package emits:
+- the site layout;
+- the consent banner;
+- motion;
+- the component renderers;
+- the backoffice component library.
+
+`umbfy-enhance.js` passes its own query on to the scripts it imports. That matters because a module is evaluated once per URL: one script reached by two URLs would start the menu or a carousel twice. The browser check above asserts that it does not happen.
+
+**Not changed:** the files still carry no `Cache-Control`. The host's static file middleware or a CDN decides that. With versioned URLs, a long `max-age` on `/App_Plugins/UMBFY.StarterKit/` is now safe to set there.
+
+### Defect in a check, fixed: the carousel and lightbox tests raced the loader
+
+`20-interactive-a11y` operated the carousel and the lightbox as soon as the document was parsed. Since 0.105, `umbfy-enhance.js` imports those scripts after that point. On a cold host, the test found the carousel controls still hidden, and Enter followed the gallery link to the image itself, which is the right behaviour without JavaScript. Both tests now wait for the page's scripts. The carousel test also asserts that its controls are visible before focusing them.
+
+### Not measured here
+
+- **The dark scheme itself.** The QA Blank design's dark block repeats its light colours, so the dark run proves the absence of a flash but not that a dark palette shows. A site with a distinct dark palette still needs one run.
+- **Responsive images.** The QA Blank pages carry only the two logos. The kit-wide image audit in section 2 still stands; images on the other kits were not re-measured in this pass.
+- **`hreflang` and multilingual SEO.** The QA website has one language. This is covered by the package tests only.
+- **Umbraco 17 in the browser.** The change does not depend on the channel, and the package tests ran on both.
