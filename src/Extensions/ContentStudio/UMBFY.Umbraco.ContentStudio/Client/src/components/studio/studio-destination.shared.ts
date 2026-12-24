@@ -4,7 +4,8 @@ import type { ContentStudioStudioContext, StudioSnapshot } from "../../context/c
 
 export const STUDIO_PAGE_SIZE = 25;
 
-export type DocumentWorkspaceViewAlias = "content-studio-health" | "content-studio-ai-studio";
+/** The part of the Content Studio tab that a link opens. */
+export type DocumentWorkspaceTab = "check" | "write";
 
 export type DocumentWorkspaceVariant =
   | { kind: "invariant" }
@@ -80,10 +81,10 @@ export function documentEditorHref(contentKey: string, variant?: DocumentWorkspa
 
 export function documentWorkspaceViewHref(
   contentKey: string,
-  viewAlias: DocumentWorkspaceViewAlias,
+  tab: DocumentWorkspaceTab,
   variant: Exclude<DocumentWorkspaceVariant, { kind: "unauthorized" }>,
 ): string {
-  return `${documentEditorHref(contentKey, variant)}/view/${viewAlias}`;
+  return `${documentEditorHref(contentKey, variant)}/view/content-studio#${tab}`;
 }
 
 export function documentHealthHref(
@@ -99,7 +100,7 @@ export function documentHealthHref(
     cultureSelection,
   });
   if (variant.kind === "unauthorized") return undefined;
-  return documentWorkspaceViewHref(contentKey, "content-studio-health", variant);
+  return documentWorkspaceViewHref(contentKey, "check", variant);
 }
 
 export function documentAiStudioHref(
@@ -115,7 +116,7 @@ export function documentAiStudioHref(
     cultureSelection,
   });
   if (variant.kind === "unauthorized") return undefined;
-  return documentWorkspaceViewHref(contentKey, "content-studio-ai-studio", variant);
+  return documentWorkspaceViewHref(contentKey, "write", variant);
 }
 
 /**

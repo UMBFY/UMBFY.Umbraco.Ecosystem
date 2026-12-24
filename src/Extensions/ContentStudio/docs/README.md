@@ -59,7 +59,7 @@ dotnet test src/Extensions/ContentStudio/tests/UMBFY.Umbraco.ContentStudio.HostT
   users.
 - Dashboard UI: `Client/src/components/content-studio-dashboard.element.ts` (Health & SEO tab and overview summary),
   `content-studio-health-detail.element.ts` (shared per-page findings view) and `content-studio-workspace.element.ts`
-  (document workspace view).
+  ("Check this page" in the Content Studio tab of a document).
 
 ## Not in 0.3.0
 

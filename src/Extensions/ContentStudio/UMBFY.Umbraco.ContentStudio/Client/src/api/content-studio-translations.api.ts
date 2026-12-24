@@ -83,6 +83,10 @@ export function applyTranslation(
   return send<TranslationView>(`/${proposalId}/apply`, body, auth, signal);
 }
 
+export function rejectTranslation(proposalId: string, expectedRevision: number, auth: Auth, signal?: AbortSignal) {
+  return send<TranslationView>(`/${proposalId}/reject`, { expectedRevision }, auth, signal);
+}
+
 async function send<T>(path: string, body: object, auth: Auth, signal?: AbortSignal): Promise<T> {
   const result = await contentStudioSendJson<T>(`${CONTENT_STUDIO_TRANSLATIONS_PATH}${path}`, "POST", auth, body, signal);
   if (!result) throw new Error("The server returned an empty response.");

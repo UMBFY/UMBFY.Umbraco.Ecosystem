@@ -25,6 +25,9 @@ public interface ITranslationService
     Task<TranslationView?> GetAsync(Guid proposalId, IUser user, CancellationToken cancellationToken = default);
 
     Task<TranslationView> ApplyAsync(Guid proposalId, TranslationApplyRequest request, IUser user, CancellationToken cancellationToken = default);
+
+    /// <summary>Closes a translation that nobody wants. The page does not change.</summary>
+    Task<TranslationView> RejectAsync(Guid proposalId, int expectedRevision, IUser user, CancellationToken cancellationToken = default);
 }
 
 public sealed class TranslationService : ITranslationService
@@ -138,6 +141,7 @@ public sealed class TranslationService : ITranslationService
             CreatedUtc = now,
             UpdatedUtc = now,
             ExpiresUtc = now.AddDays(options.EffectiveRetentionDays),
+            Priority = request.Priority,
         };
         GenerationJobCreateResult created = await _jobs.CreateAsync(
                 job,
@@ -247,6 +251,36 @@ public sealed class TranslationService : ITranslationService
         return View(
             stored with { Groups = TranslationSource.ReadGroups(stored.Items) },
             proposal.Revision + (recorded ? 2 : 1), ProposalStates.Applied, null);
+    }
+
+    public async Task<TranslationView> RejectAsync(
+        Guid proposalId, int expectedRevision, IUser user, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        Stored stored = await FindAsync(proposalId, user, cancellationToken).ConfigureAwait(false) ?? throw new PagePlanningNotFoundException();
+        ProposalDto proposal = stored.Proposal;
+        if (proposal.State == ProposalStates.Rejected)
+            return View(stored, proposal.Revision, proposal.State, null);
+        if (!ProposalStates.IsReviewable(proposal.State))
+            throw new PagePlanningValidationException($"A translation in state '{proposal.State}' cannot be rejected.");
+
+        foreach (ProposalItemDto item in stored.Items.Where(i => i.ItemState != ProposalItemStates.Unsupported))
+        {
+            item.Decision = item.ItemState = ProposalItemStates.Rejected;
+            item.DecidedBy = user.Key;
+            item.DecidedUtc = DateTime.UtcNow;
+        }
+
+        if (proposal.Revision != expectedRevision
+            || !await _proposals.TryApplyDecisionsAsync(
+                    proposal.Id, proposal.Revision, ProposalStates.Rejected, stored.Items,
+                    Audit(stored.Job, user.Key, ProposalAuditActions.RejectAll, "translation"), cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw new PagePlanningConcurrencyException("This translation was updated by someone else. Reload and try again.");
+        }
+
+        return View(stored, proposal.Revision + 1, ProposalStates.Rejected, null);
     }
 
     private async Task<Prepared> PrepareAsync(TranslationRequest request, IUser user, CancellationToken cancellationToken)

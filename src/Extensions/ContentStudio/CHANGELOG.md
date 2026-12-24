@@ -3,6 +3,15 @@
 ## Unreleased
 
 ### Next
+- **Added:** "Ask Content Studio" in the menu of a page, to improve the text or translate it, for one page or also the pages
+  below it. The work runs in the background, one job for each page and language. "Do this first" puts a request at the front.
+- **Added:** an icon in the header with the number of results to review, and a message with a "Review" button when work ends.
+- **Changed:** the page editor has one "Content Studio" tab with Requests, Write now and Check this page. It replaces the
+  separate "Health & SEO" and "AI Studio" tabs. Saved links that end in `/view/content-studio-health` or
+  `/view/content-studio-ai-studio` no longer work; use `/view/content-studio#check` or `#write`.
+- **Added:** a translation that you do not want can be closed with "Don't use this translation".
+- **Changed:** waiting jobs start in order of priority. Work that somebody waits for on the screen goes before background
+  requests. The database gets one new column, `priority`, on the jobs table.
 - **Fixed:** AI jobs running longer than one lease heartbeat (about 40 seconds by default) lost their finished result.
 - **Fixed:** a node shutting down re-queued or failed running jobs that belonged to other nodes.
 - **Fixed:** opening a page plan, written page, translation or picture from Proposals or Activity marked it out of date, and

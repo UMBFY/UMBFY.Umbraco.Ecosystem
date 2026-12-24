@@ -5,7 +5,6 @@ import {
   CONTENT_STUDIO_AI_CONSENT_MODAL_ALIAS,
   CONTENT_STUDIO_AI_PREFLIGHT_MODAL_ALIAS,
   CONTENT_STUDIO_AI_PROVIDERS_DASHBOARD_ALIAS,
-  CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_APPLY_CONFIRM_MODAL_ALIAS,
   CONTENT_STUDIO_BUSINESS_PROFILE_CREATE_MODAL_ALIAS,
   CONTENT_STUDIO_BUSINESS_INTELLIGENCE_DASHBOARD_ALIAS,
@@ -14,6 +13,10 @@ import {
   CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
   CONTENT_STUDIO_LOCALIZATION_ALIAS,
   CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS,
+  CONTENT_STUDIO_REQUEST_ENTITY_ACTION_ALIAS,
+  CONTENT_STUDIO_REQUEST_MODAL_ALIAS,
+  CONTENT_STUDIO_REQUESTS_HEADER_APP_ALIAS,
+  CONTENT_STUDIO_REQUESTS_MODAL_ALIAS,
   CONTENT_STUDIO_SECTION_ALIAS,
   CONTENT_STUDIO_SETTINGS_DASHBOARD_ALIAS,
   CONTENT_STUDIO_VIEW_ACTIVITY_ALIAS,
@@ -290,17 +293,17 @@ export const manifests: Array<UmbExtensionManifest> = [
     ],
   },
 
-  // —— Contextual document workspace views (retained) ——
+  // —— Content Studio where the page is ——
   {
     type: "workspaceView",
     alias: CONTENT_STUDIO_DOCUMENT_WORKSPACE_VIEW_ALIAS,
-    name: "Content Studio Health & SEO (Document)",
-    element: () => import("./components/content-studio-workspace.element.js"),
-    weight: 40,
+    name: "Content Studio (Document)",
+    element: () => import("./components/requests/content-studio-document.element.js"),
+    weight: 45,
     meta: {
-      label: "#contentStudio_healthWorkspaceTitle",
-      pathname: "content-studio-health",
-      icon: "icon-checkbox",
+      label: "#contentStudio_sectionLabel",
+      pathname: "content-studio",
+      icon: "icon-wand",
     },
     conditions: [
       {
@@ -310,22 +313,29 @@ export const manifests: Array<UmbExtensionManifest> = [
     ],
   },
   {
-    type: "workspaceView",
-    alias: CONTENT_STUDIO_AI_STUDIO_WORKSPACE_VIEW_ALIAS,
-    name: "Content Studio AI Studio (Document)",
-    element: () => import("./components/content-studio-ai-studio.element.js"),
-    weight: 45,
+    type: "entityAction",
+    kind: "default",
+    alias: CONTENT_STUDIO_REQUEST_ENTITY_ACTION_ALIAS,
+    name: "Content Studio Request (Document)",
+    api: () => import("./components/requests/content-request.entity-action.js"),
+    forEntityTypes: ["document"],
+    weight: 300,
     meta: {
-      label: "#contentStudio_aiStudioTitle",
-      pathname: "content-studio-ai-studio",
       icon: "icon-wand",
+      label: "#contentStudio_requestAsk",
+      additionalOptions: true,
     },
     conditions: [
-      {
-        alias: UMB_WORKSPACE_CONDITION_ALIAS,
-        match: CONTENT_STUDIO_DOCUMENT_WORKSPACE_ALIAS,
-      },
+      { alias: "Umb.Condition.UserPermission.Document", allOf: ["Umb.Document.Update"] },
+      { alias: "Umb.Condition.EntityIsNotTrashed" },
     ],
+  },
+  {
+    type: "headerApp",
+    alias: CONTENT_STUDIO_REQUESTS_HEADER_APP_ALIAS,
+    name: "Content Studio Requests",
+    element: () => import("./components/requests/content-studio-requests-header-app.element.js"),
+    weight: 500,
   },
 
   // —— Modals ——
@@ -352,6 +362,18 @@ export const manifests: Array<UmbExtensionManifest> = [
     alias: CONTENT_STUDIO_PROPOSAL_REVIEW_MODAL_ALIAS,
     name: "Content Studio Proposal Review Modal",
     element: () => import("./modals/proposal-review.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: CONTENT_STUDIO_REQUEST_MODAL_ALIAS,
+    name: "Content Studio Request Modal",
+    element: () => import("./modals/content-request.modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: CONTENT_STUDIO_REQUESTS_MODAL_ALIAS,
+    name: "Content Studio My Requests Modal",
+    element: () => import("./modals/content-requests.modal.element.js"),
   },
   {
     type: "modal",

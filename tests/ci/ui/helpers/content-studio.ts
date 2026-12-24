@@ -24,15 +24,15 @@ export async function openAiStudio(page: Page, documentKey: string, culture?: st
   // Prefer an authorized culture segment when provided; otherwise use invariant for culture-less docs.
   const variant = culture?.trim() ? encodeURIComponent(culture.trim()) : "invariant";
   const candidates = [
-    `/umbraco/section/content/workspace/document/edit/${documentKey}/${variant}/view/content-studio-ai-studio`,
+    `/umbraco/section/content/workspace/document/edit/${documentKey}/${variant}/view/content-studio#write`,
   ];
   if (variant !== "invariant") {
     candidates.push(
-      `/umbraco/section/content/workspace/document/edit/${documentKey}/invariant/view/content-studio-ai-studio`,
+      `/umbraco/section/content/workspace/document/edit/${documentKey}/invariant/view/content-studio#write`,
     );
   } else {
     candidates.push(
-      `/umbraco/section/content/workspace/document/edit/${documentKey}/en-US/view/content-studio-ai-studio`,
+      `/umbraco/section/content/workspace/document/edit/${documentKey}/en-US/view/content-studio#write`,
     );
   }
 

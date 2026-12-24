@@ -169,7 +169,7 @@ test.describe("Content Studio M3.10.1 Unified Studio", () => {
     await shot(page, "11-document-ai-studio");
 
     await page.goto(
-      `/umbraco/section/content/workspace/document/edit/${documentKey}/invariant/view/content-studio-health`,
+      `/umbraco/section/content/workspace/document/edit/${documentKey}/invariant/view/content-studio#check`,
     );
     await expect(page.locator("umbfy-content-studio-workspace").first()).toBeVisible({
       timeout: 60_000,

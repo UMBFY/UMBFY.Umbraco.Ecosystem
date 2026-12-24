@@ -55,6 +55,21 @@ test("document AI Studio workspace is reachable when a document key is provided"
   await capture(page, testInfo, "ai-studio");
 });
 
+test("the page tab lists requests and opens the request window", async ({ page }, testInfo) => {
+  const documentKey = process.env.UMBFY_CI_DOCUMENT_KEY;
+  test.skip(!documentKey, "UMBFY_CI_DOCUMENT_KEY not set — skip content request smoke.");
+
+  await page.setViewportSize({ width: viewports[0].width, height: viewports[0].height });
+  await login(page);
+  await openAiStudio(page, documentKey!);
+  await page.getByTestId("cs-document-tab-requests").click();
+  await expect(page.locator("umbfy-content-studio-request-list").first()).toBeVisible();
+  await page.getByTestId("cs-request-open").click();
+  const window = page.locator("umbfy-content-studio-request-modal");
+  await expect(window.getByRole("heading", { name: "Ask Content Studio" })).toBeVisible({ timeout: 30_000 });
+  await capture(page, testInfo, "content-request");
+});
+
 test("proposal review / apply / revert controls appear when a proposal id is provided", async ({ page }, testInfo) => {
   const proposalId = process.env.UMBFY_CI_PROPOSAL_ID;
   const documentKey = process.env.UMBFY_CI_DOCUMENT_KEY;

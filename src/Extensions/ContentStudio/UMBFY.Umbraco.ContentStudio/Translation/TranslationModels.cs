@@ -18,6 +18,9 @@ public sealed class TranslationStartRequest : TranslationRequest
 {
     public string? ConfirmationBound { get; set; }
     public string? IdempotencyKey { get; set; }
+
+    /// <summary>Set by the server only.</summary>
+    internal int Priority { get; set; } = Jobs.GenerationJobPriorities.Interactive;
 }
 
 public sealed class TranslationApplyRequest

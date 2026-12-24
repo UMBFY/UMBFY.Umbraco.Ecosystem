@@ -11,6 +11,7 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
 {
     public const string Id = "umbfy.test.scripted";
 
+    /// <summary>The plan for a new page. When empty, the asked fields are filled like a section.</summary>
     public string PlanJson { get; set; } = "{}";
 
     /// <summary>A section whose 'section' segment contains this text always gets an unusable answer.</summary>
@@ -60,7 +61,7 @@ public sealed class ScriptedAiProvider : IContentStudioAiProvider, IAiStructured
             return Task.FromResult(Answer(request, Translate(request.Instructions, JsonNode.Parse(texts)!.AsArray())));
         string? section = request.UntrustedSegments.FirstOrDefault(s => s.Label == "section")?.Text;
         string output = section is null
-            ? PlanJson
+            ? PlanJson == "{}" ? Fill(JsonNode.Parse(request.JsonSchema)!, "answer")!.ToJsonString() : PlanJson
             : BreakSection is not null && section.Contains(BreakSection, StringComparison.Ordinal)
                 ? "not json"
                 : Fill(JsonNode.Parse(request.JsonSchema)!, "answer")!.ToJsonString();

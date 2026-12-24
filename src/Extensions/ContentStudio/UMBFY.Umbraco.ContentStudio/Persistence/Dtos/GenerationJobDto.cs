@@ -191,4 +191,9 @@ public sealed class GenerationJobDto
 
     [Column("updatedUtc")]
     public DateTime UpdatedUtc { get; set; }
+
+    /// <summary>See <see cref="Jobs.GenerationJobPriorities"/>. The default matches jobs made before the column existed.</summary>
+    [Column("priority")]
+    [Constraint(Default = "10")]
+    public int Priority { get; set; } = Jobs.GenerationJobPriorities.Interactive;
 }

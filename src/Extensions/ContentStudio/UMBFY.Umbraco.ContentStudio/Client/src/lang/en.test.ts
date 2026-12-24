@@ -41,6 +41,9 @@ describe("Content Studio English localization", () => {
       ...readdirSync(join(src, "components/discovery"))
         .filter((name) => name.endsWith(".element.ts"))
         .flatMap((name) => termsUsedIn(`components/discovery/${name}`)),
+      ...readdirSync(join(src, "components/requests")).flatMap((name) => termsUsedIn(`components/requests/${name}`)),
+      ...termsUsedIn("modals/content-request.modal.element.ts"),
+      ...termsUsedIn("modals/content-requests.modal.element.ts"),
       ...termsUsedIn("components/health-terms.ts"),
       ...termsUsedIn("manifests.ts"),
       ...termsUsedIn("ui/content-studio-studio-toolbar.element.ts"),
@@ -59,6 +62,7 @@ describe("Content Studio English localization", () => {
       ...termsUsedIn("components/studio/content-studio-page-composer.element.ts"),
       ...termsUsedIn("components/studio/content-studio-page-content.element.ts"),
       ...termsUsedIn("components/studio/page-content.helpers.ts"),
+      ...termsUsedIn("components/studio/content-studio-translation.element.ts"),
       ...termsUsedIn("components/studio/content-studio-data-protection-readiness.element.ts"),
       ...termsUsedIn("components/studio/semantic-role-labels.ts"),
     ];

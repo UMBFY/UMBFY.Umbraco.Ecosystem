@@ -14,6 +14,9 @@ public interface IProposalStore
 
     Task<IReadOnlyList<ProposalItemDto>> ListItemsAsync(Guid proposalId, CancellationToken cancellationToken = default);
 
+    /// <summary>The state of each proposal that exists, in one read.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetStatesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
     Task<ProposalListResult> ListAsync(ProposalListQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>

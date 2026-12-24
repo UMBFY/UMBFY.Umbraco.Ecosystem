@@ -10,6 +10,7 @@ import {
   applyTranslation,
   fetchTranslation,
   previewTranslation,
+  rejectTranslation,
   startTranslation,
   type TranslationPreview,
   type TranslationRequest,
@@ -226,6 +227,14 @@ export class ContentStudioTranslationElement extends UmbLitElement {
       }
     });
 
+  #reject = () =>
+    this.#run(async (signal, isCurrent) => {
+      const view = this._view;
+      if (!view) return;
+      const rejected = await rejectTranslation(view.proposalId, view.proposalRevision, this.#auth, signal);
+      if (isCurrent()) this._view = rejected;
+    });
+
   #toggle(id: string, include: boolean) {
     const next = new Set(this._excluded);
     if (include) next.delete(id);
@@ -353,6 +362,10 @@ export class ContentStudioTranslationElement extends UmbLitElement {
           label=${this.localize.term("contentStudio_pageContentOpen")}
         ></uui-button>
       </uui-box>`;
+    if (view.state === "Rejected")
+      return html`<uui-box data-testid="cs-translation-rejected">
+        <p role="status">${this.localize.term("contentStudio_translationRejected")}</p>
+      </uui-box>`;
     return html`${groupTexts(view.texts).map(
         (g) => html`<uui-box headline=${g.name || this.localize.term("contentStudio_translationPageFields")}>
           ${g.texts.map((t) => this.#renderText(view, t))}
@@ -366,6 +379,13 @@ export class ContentStudioTranslationElement extends UmbLitElement {
           ?disabled=${this._busy || acceptedTextIds(view, this._excluded).length === 0}
           label=${this.localize.term("contentStudio_translationSave")}
           @click=${this.#save}
+        ></uui-button>
+        <uui-button
+          look="secondary"
+          data-testid="cs-translation-reject"
+          ?disabled=${this._busy}
+          label=${this.localize.term("contentStudio_translationReject")}
+          @click=${this.#reject}
         ></uui-button>
         <p class="muted">${this.localize.term("contentStudio_translationSaveHint")}</p>
       </div>`;

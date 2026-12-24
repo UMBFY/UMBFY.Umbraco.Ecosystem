@@ -47,6 +47,19 @@ public sealed class NPocoProposalStore : IProposalStore
         return Task.FromResult<IReadOnlyList<ProposalItemDto>>(items);
     }
 
+    public Task<IReadOnlyDictionary<Guid, string>> GetStatesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (ids.Count == 0)
+            return Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+
+        using IScope scope = _scopeProvider.CreateScope(autoComplete: true);
+        return Task.FromResult<IReadOnlyDictionary<Guid, string>>(scope.Database
+            .Fetch<ProposalDto>($"SELECT * FROM {Proposals} WHERE id IN (@ids)", new { ids })
+            .ToDictionary(p => p.Id, p => p.State));
+    }
+
     public Task<ProposalListResult> ListAsync(ProposalListQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);

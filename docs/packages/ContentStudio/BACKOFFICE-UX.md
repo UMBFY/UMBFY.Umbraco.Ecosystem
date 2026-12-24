@@ -29,6 +29,9 @@ Consent, key storage checks, review before saving and "never publish" are not sh
 | Intelligence | Business & Brand, Component Explorer, Knowledge |
 | Management | Proposals, Activity & Usage, Setup, Settings |
 
+In the page editor there is one Content Studio tab: Requests, Write now, Check this page. See
+[CONTENT-REQUESTS.md](CONTENT-REQUESTS.md).
+
 ## Navigation
 
 ```mermaid

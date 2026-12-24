@@ -24,6 +24,7 @@ using UMBFY.Umbraco.ContentStudio.Jobs;
 using UMBFY.Umbraco.ContentStudio.Knowledge;
 using UMBFY.Umbraco.ContentStudio.PageContent;
 using UMBFY.Umbraco.ContentStudio.PagePlanning;
+using UMBFY.Umbraco.ContentStudio.Requests;
 using UMBFY.Umbraco.ContentStudio.Translation;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Pictures;
@@ -118,6 +119,8 @@ public sealed class ContentStudioComposer : IComposer
         builder.Services.TryAddSingleton<TranslationSource>();
         builder.Services.TryAddSingleton<TranslationJobExecutor>();
         builder.Services.TryAddSingleton<ITranslationService, TranslationService>();
+        builder.Services.TryAddSingleton<IContentRequestPages, UmbracoContentRequestPages>();
+        builder.Services.TryAddSingleton<IContentRequestService, ContentRequestService>();
         builder.Services.TryAddSingleton<IGeneratedPictureStore, NPocoGeneratedPictureStore>();
         builder.Services.TryAddSingleton<PictureJobExecutor>();
         builder.Services.TryAddSingleton<IGeneratedPictureService, GeneratedPictureService>();

@@ -31,6 +31,7 @@ public sealed class GenerationJobView
     public required DateTime CreatedUtc { get; init; }
     public DateTime? StartedUtc { get; init; }
     public DateTime? CompletedUtc { get; init; }
+    public int Priority { get; init; }
     public required DateTime ExpiresUtc { get; init; }
 }
 
@@ -73,6 +74,9 @@ public sealed class GenerationJobSubmitRequest
     public IReadOnlyList<Guid>? ExcludedKnowledgeSourceIds { get; set; }
 
     public string? AudienceHint { get; set; }
+
+    /// <summary>Set by the server only.</summary>
+    internal int Priority { get; set; } = GenerationJobPriorities.Interactive;
 }
 
 public sealed class GenerationJobEstimate
