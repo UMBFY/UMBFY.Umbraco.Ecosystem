@@ -237,7 +237,7 @@ async function advanceToContext(page: Page): Promise<void> {
   });
   await page.locator('[data-testid="cs-ai-continue-context"]').click();
   await expect(
-    page.getByText(/Fields linked|Link the fields first|Consent given|Consent needed/i).first(),
+    page.getByText(/Fields linked|No clear fields on this page type|Consent given|Consent needed/i).first(),
   ).toBeVisible({ timeout: 60_000 });
 }
 

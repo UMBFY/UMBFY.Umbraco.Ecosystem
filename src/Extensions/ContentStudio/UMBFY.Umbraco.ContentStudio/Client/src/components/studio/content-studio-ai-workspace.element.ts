@@ -58,6 +58,7 @@ import { semanticRoleLabel } from "./semantic-role-labels.js";
 import { DestinationRequestGate, STUDIO_PAGE_SIZE, studioScopeKey } from "./studio-destination.shared.js";
 import { contentStudioPageStyles, pageHeader } from "../../ui/page.js";
 import { contentStudioSelectStyles, selectOptions } from "../../ui/select.js";
+import "../content-studio-ai-mapping.element.js";
 import "../../ui/content-studio-pager.element.js";
 
 const ERROR_TERMS: Record<ContentStudioRequestErrorKind, string> = {
@@ -923,7 +924,7 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
     `;
   }
 
-  /** AI can only change fields a person has linked, so without any the one useful step is to link them. */
+  /** AI can only change fields it knows the use of, so without any the one useful step is to settle them. */
   #needsMappings(): boolean {
     return !!this._readiness && !this._readiness.hasWriteEligibleMappings;
   }
@@ -945,10 +946,11 @@ export class ContentStudioAiWorkspaceElement extends UmbLitElement {
             this._selected ? this.#typeLabel(this._selected) : "",
           )}
         </p>
-        <uui-button look="primary" color="positive" href=${this.#settingsHref("mappings")}
+        <uui-button look="secondary" href=${this.#settingsHref("mappings")}
           >${this.localize.term("contentStudio_aiWorkspaceNeedsFieldsAction")}</uui-button
         >
       </uui-box>
+      <umbfy-content-studio-ai-mapping @mapped=${() => void this.#loadComposer(this.#gate.begin(this.#studio?.createScopeSignal()).signal)}></umbfy-content-studio-ai-mapping>
       <div class="step-actions">
         <uui-button look="secondary" @click=${() => (this._step = "operate")}
           >${this.localize.term("contentStudio_aiWorkspaceBack")}</uui-button

@@ -191,6 +191,9 @@ export class ContentStudioAiMappingElement extends UmbLitElement {
   }
 
   static override styles = css`
+    :host {
+      display: block;
+    }
     .row {
       display: flex;
       flex-wrap: wrap;
