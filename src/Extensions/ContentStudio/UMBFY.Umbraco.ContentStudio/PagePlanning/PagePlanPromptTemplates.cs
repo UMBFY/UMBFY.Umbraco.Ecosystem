@@ -9,12 +9,17 @@ public static class PagePlanPromptTemplates
 {
     public const string Version = "page-plan-v3";
 
+    /// <summary>Section-writing proposals carry the same envelope, so every page-plan guard applies to them too.</summary>
+    public const string PageContentVersion = "page-content-v1";
+
     /// <summary>
-    /// True for every shipped page-plan version. Older stored plans must stay isolated from generic apply, so match the
+    /// True for every shipped page-plan and page-content version. Older stored plans must stay isolated from generic apply, so match the
     /// prefix rather than only the current version.
     /// </summary>
     public static bool IsPagePlanVersion(string? version) =>
-        version?.StartsWith("page-plan-v", StringComparison.Ordinal) == true;
+        version is not null
+        && (version.StartsWith("page-plan-v", StringComparison.Ordinal)
+            || version.StartsWith("page-content-v", StringComparison.Ordinal));
 
     public static string BuildInstructions(
         PagePlanSubmitRequest request,
@@ -48,6 +53,14 @@ public static class PagePlanPromptTemplates
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(planningCatalogueJson);
 
+        List<AiUntrustedSegment> segments = BriefSegments(request);
+        segments.Add(new AiUntrustedSegment("planning-catalogue", planningCatalogueJson));
+        segments.AddRange(BusinessSegments(businessBundle));
+        return segments;
+    }
+
+    internal static List<AiUntrustedSegment> BriefSegments(PagePlanSubmitRequest request)
+    {
         var segments = new List<AiUntrustedSegment>();
         if (!string.IsNullOrWhiteSpace(request.Brief))
             segments.Add(new AiUntrustedSegment("editorial-brief", Truncate(request.Brief.Trim(), 4000)));
@@ -58,8 +71,12 @@ public static class PagePlanPromptTemplates
         if (!string.IsNullOrWhiteSpace(request.TargetAudience))
             segments.Add(new AiUntrustedSegment("target-audience", Truncate(request.TargetAudience.Trim(), 500)));
 
-        segments.Add(new AiUntrustedSegment("planning-catalogue", planningCatalogueJson));
+        return segments;
+    }
 
+    internal static List<AiUntrustedSegment> BusinessSegments(ContextIntelligenceBundle? businessBundle)
+    {
+        var segments = new List<AiUntrustedSegment>();
         if (businessBundle is { Included: true })
         {
             foreach (ContextIntelligenceBusinessSegment segment in businessBundle.Segments)

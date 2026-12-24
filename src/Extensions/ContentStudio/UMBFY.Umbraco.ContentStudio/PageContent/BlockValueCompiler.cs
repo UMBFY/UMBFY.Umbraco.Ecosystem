@@ -1,0 +1,214 @@
+using System.Text.Json.Nodes;
+using UMBFY.Umbraco.ContentStudio.ComponentIntelligence;
+using UMBFY.Umbraco.ContentStudio.Discovery.Models;
+using UMBFY.Umbraco.ContentStudio.PagePlanning;
+
+namespace UMBFY.Umbraco.ContentStudio.PageContent;
+
+/// <summary>
+/// Turns accepted sections into a native Block Grid or Block List value, in the format the backoffice editor sends.
+/// The server creates every key and takes spans, areas and settings types from the live configuration; nothing
+/// structural comes from the model.
+/// </summary>
+public sealed class BlockValueCompiler
+{
+    private const int DefaultGridColumns = 12;
+
+    private readonly ComponentIntelligenceCatalogue _catalogue;
+    private readonly string? _culture;
+    private readonly Func<Guid> _newKey;
+
+    /// <param name="catalogue">The live block configuration.</param>
+    /// <param name="culture">The culture being written, or null when the document does not vary by culture.</param>
+    /// <param name="newKey">Creates block keys; replaced in tests to make the output predictable.</param>
+    public BlockValueCompiler(ComponentIntelligenceCatalogue catalogue, string? culture, Func<Guid>? newKey = null)
+    {
+        _catalogue = catalogue ?? throw new ArgumentNullException(nameof(catalogue));
+        _culture = string.IsNullOrWhiteSpace(culture) ? null : culture.Trim();
+        _newKey = newKey ?? Guid.NewGuid;
+    }
+
+    /// <summary>
+    /// Compiles the sections of one property. <paramref name="written"/> holds the accepted sections by id; a planned
+    /// section that is missing from it, or whose parent is missing, is left out.
+    /// </summary>
+    public JsonObject Compile(
+        DocumentCompositionProperty property,
+        IReadOnlyList<PagePlanSection> sections,
+        IReadOnlyDictionary<string, PageContentSection> written)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        ArgumentNullException.ThrowIfNull(sections);
+        ArgumentNullException.ThrowIfNull(written);
+
+        BlockEditorIntelligence editor = _catalogue.BlockEditors.FirstOrDefault(e => e.DataTypeKey == property.DataTypeKey)
+            ?? throw new PagePlanningValidationException($"The block editor of '{property.PropertyName}' was not found.");
+        bool grid = editor.Kind == PropertyEditorKind.BlockGrid;
+
+        PagePlanSection[] accepted =
+            [.. sections.Where(s => written.ContainsKey(s.ClientTempId)).OrderBy(s => s.SortOrder)];
+        var data = new BlockData();
+        var layout = new JsonArray();
+        foreach (PagePlanSection section in accepted.Where(s => string.IsNullOrEmpty(s.ParentClientTempId)))
+            layout.Add(grid ? GridItem(section, areaColumns: null) : ListItem(section));
+
+        return data.ToValue(property.PropertyEditorAlias, layout);
+
+        JsonObject ListItem(PagePlanSection section) => Layout(section, Registration(section));
+
+        JsonObject GridItem(PagePlanSection section, int? areaColumns)
+        {
+            BlockTypeIntelligence registration = Registration(section);
+            JsonObject item = Layout(section, registration);
+            item["columnSpan"] = section.ColumnSpan ?? DefaultColumnSpan(registration, areaColumns ?? editor.GridColumns ?? DefaultGridColumns);
+            item["rowSpan"] = section.RowSpan ?? Math.Max(registration.RowMinSpan ?? 1, 1);
+
+            var areas = new JsonArray();
+            foreach (BlockAreaCapability area in registration.Areas)
+            {
+                int columns = area.ColumnSpan ?? registration.AreaGridColumns ?? editor.GridColumns ?? DefaultGridColumns;
+                areas.Add(new JsonObject
+                {
+                    ["key"] = area.Key.ToString(),
+                    ["items"] = new JsonArray(
+                    [
+                        .. accepted
+                            .Where(s => s.ParentClientTempId == section.ClientTempId && s.AreaKey == area.Key)
+                            .Select(s => (JsonNode)GridItem(s, columns)),
+                    ]),
+                });
+            }
+
+            item["areas"] = areas;
+            return item;
+        }
+
+        JsonObject Layout(PagePlanSection section, BlockTypeIntelligence registration)
+        {
+            ComponentIntelligenceEntry element = Element(section.ContentElementTypeKey);
+            PageContentFieldPlan plan = PageContentFieldPlanner.Plan(element, _catalogue);
+            Guid contentKey = AddContent(
+                data,
+                element.Key,
+                PageContentFieldPlanner.VariesByCulture(element.Variations),
+                plan.Fields,
+                written[section.ClientTempId].Values);
+            var item = new JsonObject { ["contentKey"] = contentKey.ToString() };
+            AddSettings(data, item, registration.SettingsElementTypeKey);
+            return item;
+        }
+
+        BlockTypeIntelligence Registration(PagePlanSection section) =>
+            editor.Blocks.FirstOrDefault(b => b.ContentElementTypeKey == section.ContentElementTypeKey)
+            ?? throw new PagePlanningValidationException(
+                $"'{section.ContentElementTypeName}' is no longer allowed in '{property.PropertyName}'.");
+    }
+
+    /// <summary>The value of one field in the format its editor sends to Umbraco.</summary>
+    public JsonNode EditorValue(PageContentField field, PageContentValue value)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(value);
+        return field.Kind switch
+        {
+            PropertyEditorKind.RichText => new JsonObject { ["markup"] = value.Text, ["blocks"] = null },
+            PropertyEditorKind.Dropdown => new JsonArray(value.Text),
+            PropertyEditorKind.BlockList => ItemList(field, value),
+            _ => JsonValue.Create(value.Text),
+        };
+    }
+
+    private JsonObject ItemList(PageContentField field, PageContentValue value)
+    {
+        var data = new BlockData();
+        var layout = new JsonArray();
+        foreach (PageContentItem item in value.Items)
+        {
+            Guid key = AddContent(data, field.ItemElementTypeKey, field.ItemVariesByCulture, field.ItemFields, item.Values);
+            var entry = new JsonObject { ["contentKey"] = key.ToString() };
+            AddSettings(data, entry, field.ItemSettingsElementTypeKey);
+            layout.Add(entry);
+        }
+
+        return data.ToValue(global::Umbraco.Cms.Core.Constants.PropertyEditors.Aliases.BlockList, layout);
+    }
+
+    private Guid AddContent(
+        BlockData data,
+        Guid elementTypeKey,
+        bool elementVaries,
+        IReadOnlyList<PageContentField> fields,
+        IReadOnlyList<PageContentValue> values)
+    {
+        Guid key = _newKey();
+        var stored = new JsonArray();
+        foreach (PageContentValue value in values)
+        {
+            PageContentField field = fields.FirstOrDefault(f => f.Key == value.Key)
+                ?? throw new PagePlanningValidationException($"The field '{value.Name}' no longer exists. Write the page again.");
+            stored.Add(new JsonObject
+            {
+                ["alias"] = field.Alias,
+                ["culture"] = field.VariesByCulture ? _culture : null,
+                ["segment"] = null,
+                ["value"] = EditorValue(field, value),
+            });
+        }
+
+        data.Content.Add(new JsonObject
+        {
+            ["contentTypeKey"] = elementTypeKey.ToString(),
+            ["key"] = key.ToString(),
+            ["values"] = stored,
+        });
+        data.Expose.Add(new JsonObject
+        {
+            ["contentKey"] = key.ToString(),
+            ["culture"] = elementVaries ? _culture : null,
+            ["segment"] = null,
+        });
+        return key;
+    }
+
+    /// <summary>Like the backoffice, a block with a settings type always gets settings, left at the site's defaults.</summary>
+    private void AddSettings(BlockData data, JsonObject layoutItem, Guid? settingsElementTypeKey)
+    {
+        if (settingsElementTypeKey is not { } typeKey || typeKey == Guid.Empty)
+            return;
+
+        Guid key = _newKey();
+        layoutItem["settingsKey"] = key.ToString();
+        data.Settings.Add(new JsonObject
+        {
+            ["contentTypeKey"] = typeKey.ToString(),
+            ["key"] = key.ToString(),
+            ["values"] = new JsonArray(),
+        });
+    }
+
+    private ComponentIntelligenceEntry Element(Guid key) =>
+        _catalogue.ElementTypes.FirstOrDefault(e => e.Key == key)
+        ?? throw new PagePlanningValidationException("A planned block type no longer exists. Create a new plan.");
+
+    /// <summary>The widest allowed span that fits, which is what the editor picks for a new block.</summary>
+    private static int DefaultColumnSpan(BlockTypeIntelligence registration, int available)
+    {
+        int[] fitting = [.. registration.ColumnSpanOptions.Where(o => o > 0 && o <= available)];
+        return fitting.Length > 0 ? fitting.Max() : available;
+    }
+
+    private sealed class BlockData
+    {
+        public JsonArray Content { get; } = [];
+        public JsonArray Settings { get; } = [];
+        public JsonArray Expose { get; } = [];
+
+        public JsonObject ToValue(string editorAlias, JsonArray layout) => new()
+        {
+            ["layout"] = new JsonObject { [editorAlias] = layout },
+            ["contentData"] = Content,
+            ["settingsData"] = Settings,
+            ["expose"] = Expose,
+        };
+    }
+}

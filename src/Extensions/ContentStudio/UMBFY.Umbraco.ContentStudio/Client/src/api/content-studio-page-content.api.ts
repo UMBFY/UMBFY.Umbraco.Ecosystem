@@ -1,0 +1,84 @@
+import { CONTENT_STUDIO_PAGE_CONTENT_PATH } from "../constants.js";
+import { contentStudioGet, contentStudioSendJson, type ContentStudioAuthConfig } from "./content-studio-http.js";
+import type { GenerationJobEstimate, GenerationJobView } from "./content-studio-jobs.api.js";
+
+export type PageSectionState = "written" | "no-text" | "failed";
+
+export type PageContentGapKind = "image" | "link" | "content-reference" | "custom-editor" | "value";
+
+export interface PageContentGap {
+  kind: PageContentGapKind;
+  propertyAlias: string;
+  propertyName: string;
+  mandatory: boolean;
+}
+
+export interface PageContentValue {
+  key: string;
+  name: string;
+  kind: string;
+  text: string;
+  items: { values: PageContentValue[] }[];
+}
+
+export interface PageContentSection {
+  sectionId: string;
+  name: string;
+  purpose: string;
+  parentSectionId?: string | null;
+  state: PageSectionState;
+  failureMessage?: string | null;
+  values: PageContentValue[];
+  gaps: PageContentGap[];
+}
+
+export interface PageContentView {
+  jobId: string;
+  proposalId: string;
+  planProposalId: string;
+  proposalRevision: number;
+  state: string;
+  pageName: string;
+  sections: PageContentSection[];
+  acceptedSectionIds: string[];
+  createdDocumentKey?: string | null;
+  incompleteFields: string[];
+}
+
+export interface PageContentRequest {
+  planProposalId: string;
+  expectedPlanRevision: number;
+}
+
+type Auth = () => Promise<ContentStudioAuthConfig>;
+
+export function estimatePageContent(body: PageContentRequest, auth: Auth, signal?: AbortSignal) {
+  return send<GenerationJobEstimate>("/estimate", body, auth, signal);
+}
+
+export function startPageContent(
+  body: PageContentRequest & { idempotencyKey: string; confirmationBound: string },
+  auth: Auth,
+  signal?: AbortSignal,
+) {
+  return send<GenerationJobView>("", body, auth, signal);
+}
+
+export function fetchPageContent(proposalId: string, auth: Auth, signal?: AbortSignal): Promise<PageContentView> {
+  return contentStudioGet<PageContentView>(`${CONTENT_STUDIO_PAGE_CONTENT_PATH}/${proposalId}`, auth, signal);
+}
+
+export function createPageDraft(
+  proposalId: string,
+  body: { expectedRevision: number; acceptedSectionIds: string[] },
+  auth: Auth,
+  signal?: AbortSignal,
+) {
+  return send<PageContentView>(`/${proposalId}/create-draft`, body, auth, signal);
+}
+
+async function send<T>(path: string, body: object, auth: Auth, signal?: AbortSignal): Promise<T> {
+  const result = await contentStudioSendJson<T>(`${CONTENT_STUDIO_PAGE_CONTENT_PATH}${path}`, "POST", auth, body, signal);
+  if (!result) throw new Error("The server returned an empty response.");
+  return result;
+}

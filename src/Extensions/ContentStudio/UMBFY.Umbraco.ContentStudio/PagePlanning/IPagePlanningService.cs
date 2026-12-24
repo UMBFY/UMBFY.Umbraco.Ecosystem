@@ -1,3 +1,4 @@
+using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
 using UMBFY.Umbraco.ContentStudio.Jobs;
 using Umbraco.Cms.Core.Models.Membership;
 
@@ -42,4 +43,19 @@ public interface IPagePlanningService
         int expectedRevision,
         IUser user,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The approved plan with everything a section-writing job must freeze. Repeats the permission, schema, connection
+    /// and business-knowledge checks of an approval, because time may have passed since then.
+    /// </summary>
+    Task<ApprovedPagePlan> GetApprovedPlanAsync(
+        Guid proposalId,
+        int expectedRevision,
+        IUser user,
+        CancellationToken cancellationToken = default);
 }
+
+public sealed record ApprovedPagePlan(
+    PagePlanDocument Plan,
+    PagePlanJobContext Context,
+    AiConnectionDto Connection);

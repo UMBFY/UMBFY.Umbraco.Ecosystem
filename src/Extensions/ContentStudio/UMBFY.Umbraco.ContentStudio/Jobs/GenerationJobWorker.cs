@@ -5,6 +5,8 @@ using Microsoft.Extensions.Options;
 using UMBFY.Umbraco.ContentStudio.BusinessDiscovery;
 using UMBFY.Umbraco.ContentStudio.Persistence;
 using UMBFY.Umbraco.ContentStudio.Persistence.Dtos;
+using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Services;
 
 namespace UMBFY.Umbraco.ContentStudio.Jobs;
 
@@ -42,7 +44,7 @@ public sealed class GenerationJobWorker : BackgroundService
             while (!stoppingToken.IsCancellationRequested)
             {
                 ContentStudioAiJobsOptions options = _options.CurrentValue;
-                if (options.Enabled && options.WorkerEnabled)
+                if (options.Enabled && options.WorkerEnabled && IsSiteReady())
                 {
                     try
                     {
@@ -73,6 +75,13 @@ public sealed class GenerationJobWorker : BackgroundService
             await ReleaseInFlightOnShutdownAsync().ConfigureAwait(false);
             _logger.LogInformation("Content Studio generation job worker stopped ({Owner}).", _leaseOwner);
         }
+    }
+
+    /// <summary>Umbraco can create this package's tables in the background, after hosted services have started.</summary>
+    private bool IsSiteReady()
+    {
+        using IServiceScope scope = _scopeFactory.CreateScope();
+        return scope.ServiceProvider.GetService<IRuntimeState>() is not { Level: not RuntimeLevel.Run };
     }
 
     internal async Task TickAsync(ContentStudioAiJobsOptions options, CancellationToken cancellationToken)

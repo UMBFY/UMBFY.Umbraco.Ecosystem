@@ -24,6 +24,14 @@ public sealed class PagePlanJobContext
 
     [JsonPropertyName("mappingRevision")]
     public int MappingRevision { get; set; }
+
+    /// <summary>Section writing only: the approved plan, frozen when the job was requested.</summary>
+    [JsonPropertyName("approvedPlan")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PagePlanDocument? ApprovedPlan { get; set; }
+
+    [JsonPropertyName("planProposalId")]
+    public Guid PlanProposalId { get; set; }
 }
 
 public static class PagePlanJobContextJson
